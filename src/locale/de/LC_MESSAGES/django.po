@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 11:37+0100\n"
+"POT-Creation-Date: 2026-12-01 11:08+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6079,6 +6079,10 @@ msgstr[1] ""
 "Achtung: Wird der Typ gewechselt oder entfernt, werden %(f)s hinterlegte "
 "Dateien entfernt — sie lassen sich nicht wiederherstellen."
 
+#: src/templates/core/cases/list.html:25
+msgid "Titel suchen..."
+msgstr "Titel suchen..."
+
 #: src/templates/core/cases/list.html:35
 #: src/templates/core/config/document_types/list.html:36
 #: src/templates/core/config/field_templates/list.html:47
@@ -8595,6 +8599,10 @@ msgstr "Alle Ergebnisse anzeigen"
 #: src/tests/test_i18n_loeschantrag_nav.py:107
 msgid "Erweiterte Suche öffnen"
 msgstr "Erweiterte Suche öffnen"
+
+#: src/templates/core/search/partials/results.html:23
+msgid "Gesucht wird im Pseudonym."
+msgstr "Gesucht wird im Pseudonym."
 
 #: src/templates/core/search/partials/results.html:36
 #, python-format
@@ -17526,6 +17534,10 @@ msgstr "Aufbewahrungssperren (Legal Holds)"
 msgid "Keine Aufbewahrungssperren vorhanden."
 msgstr "Keine Aufbewahrungssperren vorhanden."
 
+#: src/templates/core/search/partials/_empty.html:32
+msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+msgstr "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
+
 #: src/templates/core/search/partials/results.html:65
 msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
 msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
@@ -18864,27 +18876,3 @@ msgstr "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Ko
 #: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
-
-#: src/templates/core/search/partials/results.html:23
-msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“."
-msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“."
-
-#: src/templates/core/search/partials/_empty.html:36
-msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder der Schutzstufe „Normal“."
-msgstr "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder der Schutzstufe „Normal“."
-
-#: src/templates/core/search/partials/results.html:95
-msgid "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen."
-msgstr "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen."
-
-#: src/core/services/entity_list_filters.py:103
-msgid "Pseudonym oder Angaben suchen..."
-msgstr "Pseudonym oder Angaben suchen..."
-
-#: src/core/services/entity_list_filters.py:107
-msgid "Titel oder Angaben suchen..."
-msgstr "Titel oder Angaben suchen..."
-
-#: src/templates/components/_field_search_match.html:2
-msgid "Treffer in den Angaben"
-msgstr "Treffer in den Angaben"

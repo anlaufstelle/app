@@ -352,8 +352,11 @@ document.addEventListener("alpine:init", () => {
                 option.id = this.$root.dataset.optionPrefix + index;
                 option.setAttribute("aria-selected", "false");
             });
-            // The last option is the link to the full search, not a hit.
-            const hits = Math.max(options.length - 1, 0);
+            // Footer jumps are not hits. Marked ones (``data-search-action``,
+            // Refs #3188) are counted; otherwise the last option is the link
+            // to the full search.
+            const actions = options.filter((option) => option.hasAttribute("data-search-action")).length;
+            const hits = actions ? options.length - actions : Math.max(options.length - 1, 0);
             this.status = hits
                 ? (this.$root.dataset.statusCount || "").replace("{count}", hits)
                 : this.$root.dataset.statusNone || "";

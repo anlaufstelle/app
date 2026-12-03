@@ -31,7 +31,7 @@ Saved filters store encrypted names and versioned definitions. Every endpoint ch
 
 Column sources are allowlisted own values and direct person/case relations. Catalogue, stored selection and output recheck current role, facility, type, deletion and field boundaries. There is no Contact→Case→Person reconstruction; anonymous contacts yield no indirect person values. Only selected readable fields are decrypted, and file references stay bound to their owner and field. Read-display switches apply separately from search/filter eligibility. Output batches records for the page instead of fetching a detail view per cell. `LIST_COLUMN_READ` records each actual output of dynamic person/case values with sources, column identifiers and affected-record count, without values or person/case IDs; HEAD and empty values produce no entry. Authorized roles see more readable values directly in lists; related data is current, not historical.
 
-The people list, global search and case list use their field indexes as described in [ADR-043](../adr/043-suchraum-volltextsuche.md). The indexes contain unencrypted fields enabled for search at the effective Normal protection level. Queries enforce facility, documentation type and deletion boundaries. An authorized user can infer a match in an enabled field. Option A in #2865 leaves searches unaudited. Opening the detail page of a person with additional details is audited.
+Index maintenance for people, cases and events does not activate new queries or decide search logging. The #2865 decision remains open; ADR-043 still governs existing query scope and the absence of search auditing.
 
 ## Reviewed bulk actions
 
@@ -43,5 +43,5 @@ The preview projects and displays the protected report result. Suppressed values
 
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 9433424505fab70876755f4858214af593cd1d8a -->
+<!-- source-hash: bc5b56fff8e574bf4d23ab1e774c0a2242765215 -->
 <!-- translation-date: 2026-11-30 -->

@@ -5,6 +5,8 @@ Gemeinsames Suchfeld in der feststehenden Anwendungskopfzeile:
 Listenseite (``list_search``) filtert es deren Liste, die Vorschläge öffnen
 erst über „Überall suchen" oder Pfeil-nach-unten (Refs #2946);
 ``page`` aktualisiert auf der Suchseite direkt die vollständigen Ergebnisse.
+``field_template_search`` (nur Verwaltungsübersicht) schlägt Feldvorlagen vor;
+Enter öffnet die gefilterte Feldvorlagenliste (Refs #3188).
 Formular, Live-Trigger, Spinner und ARIA stehen im gemeinsamen Control.
 Die mobile Variante bleibt für isolierte Partial-Verwendungen verfügbar;
 das Online-Layout bindet ausschließlich header oder page ein.
@@ -12,6 +14,11 @@ das Online-Layout bindet ausschließlich header oder page ein.
 {% url 'core:global_search' as dropdown_url %}
 {% url 'core:search' as full_search_url %}
 {% trans "Suche..." as short_placeholder %}
+{% if field_template_search %}
+{# Refs #3188: on the administration hub the header field suggests field templates. #}
+{% url 'core:config_fieldtemplate_search' as dropdown_url %}
+{% trans "Feldvorlagen durchsuchen" as short_placeholder %}
+{% endif %}
 {% if offline_search %}
 {% trans "Pseudonym suchen..." as offline_placeholder %}
 {% include "partials/_search_field_control.html" with placeholder=offline_placeholder list_search_placeholder=offline_placeholder variant="header" results_id="client-table" input_testid="offline-client-search" form_class="relative" input_class="w-full pl-8 pr-14 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" icon_class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" %}

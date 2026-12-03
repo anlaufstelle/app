@@ -10,7 +10,6 @@ from core.constants import PERSON_LIST_COLLATION
 from core.models import Client, Event
 from core.modules import module_enabled
 from core.services.compliance import allowed_sensitivities_for_user
-from core.services.search_index import search_label_or_index
 from core.services.workitem_visibility import readable_person_filter
 
 logger = logging.getLogger(__name__)
@@ -24,21 +23,20 @@ DEFAULT_TRIGRAM_THRESHOLD = 0.3
 MIN_QUERY_LENGTH = 2
 
 
-def client_search_queryset(facility, query, *, include_fields=False):
-    """Find exact person hits, with field matches on global search surfaces.
+def client_search_queryset(facility, query):
+    """Exakte (Teilstring-)Treffer im Pseudonym — als Queryset, nicht als Liste.
 
-    Counting, overview and pagination use the same queryset. Person selection
-    for merges continues to match the pseudonym.
+    Refs #1803: Zaehlen (``search_result_counts``) und Paginieren
+    (``?type=person``) brauchen dasselbe Queryset, das auch die Uebersicht
+    kappt. Eine zweite, handgepflegte Filterkette waere genau die Stelle, an
+    der der Papierkorb-Filter beim naechsten Mal wieder fehlt.
     """
     # Refs #2983: hits in the order of the person list (German rules).
-    queryset = (
+    return (
         Client.objects.for_facility(facility)
-        .filter(is_active=True, is_deleted=False)
+        .filter(pseudonym__ilike=query, is_active=True, is_deleted=False)
         .order_by(Collate("pseudonym", PERSON_LIST_COLLATION), "pk")
     )
-    if include_fields:
-        return search_label_or_index(queryset, query, label="pseudonym")
-    return queryset.filter(pseudonym__ilike=query)
 
 
 def event_search_queryset(facility, user, query):
@@ -76,11 +74,7 @@ def search_result_counts(facility, user, query):
     if not query or len(query) < MIN_QUERY_LENGTH:
         return {"clients": 0, "events": 0}
     return {
-        "clients": (
-            client_search_queryset(facility, query, include_fields=True).count()
-            if module_enabled(facility, "clients")
-            else 0
-        ),
+        "clients": client_search_queryset(facility, query).count() if module_enabled(facility, "clients") else 0,
         "events": event_search_queryset(facility, user, query).count(),
     }
 
@@ -88,11 +82,12 @@ def search_result_counts(facility, user, query):
 def search_clients_and_events(facility, user, query, max_clients=20, max_events=20):
     """Search clients and events within a facility, returning two result lists.
 
-    Field matches use the GIN trigram indexes on Client.search_text and
-    Event.search_text (Refs #2865, #827). The write path indexes only unencrypted
-    fields with effective Normal sensitivity (ADR-016/043, Refs #2525).
-    The read path checks the person type for field hits and limits event
-    results to document types visible to the user's role.
+    Full-text matches use Event.search_text and its GIN trigram index rather
+    than raw data_json (Refs #827). At write time, the index excludes encrypted
+    fields and every field whose effective sensitivity is above Normal,
+    including inherited levels (ADR-016/043, Refs #2525). At read time, a
+    document-type filter additionally enforces role visibility. Pseudonym
+    search is independent of the field index and retains that role filter.
 
     Deleted clients and their events are excluded, matching the client list
     and detail visibility rules (Refs #1803).
@@ -100,11 +95,7 @@ def search_clients_and_events(facility, user, query, max_clients=20, max_events=
     if not query:
         return [], []
 
-    clients = (
-        list(client_search_queryset(facility, query, include_fields=True)[:max_clients])
-        if module_enabled(facility, "clients")
-        else []
-    )
+    clients = list(client_search_queryset(facility, query)[:max_clients]) if module_enabled(facility, "clients") else []
     events = list(event_search_queryset(facility, user, query)[:max_events])
 
     return clients, events
@@ -142,6 +133,6 @@ def search_similar_clients(facility, query, exclude_pks=None, max_results=10, th
         .exclude(pseudonym__ilike=query)
         .order_by("-similarity")
     )
-    if exclude_pks is not None:
+    if exclude_pks:
         qs = qs.exclude(pk__in=exclude_pks)
     return list(qs[:max_results])

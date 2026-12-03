@@ -20,12 +20,12 @@ Aufgaben sind eine eigene Etappe (#1842).
     <div class="mb-6" data-testid="search-group-clients">
         {% if counts.clients %}
         <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Personen" %} ({{ counts.clients }})</h2>
-        <p class="text-xs text-ink-muted mb-3">{% trans "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“." %}</p>
+        <p class="text-xs text-ink-muted mb-3">{% trans "Gesucht wird im Pseudonym." %}</p>
         <div class="bg-surface border border-subtle rounded-[10px] divide-y divide-subtle">
             {% for client in clients %}
             <a href="{% url 'core:client_detail' client.pk %}" data-testid="search-result-client" class="block px-4 py-3 min-h-[44px] hover:bg-canvas">
                 <div class="flex items-center justify-between">
-                    <span class="text-sm font-medium text-accent">{{ client.pseudonym }}{% if client.field_search_match %}<br>{% include "components/_field_search_match.html" only %}{% endif %}</span>
+                    <span class="text-sm font-medium text-accent">{{ client.pseudonym }}</span>
                     {% include "components/_client_badge.html" with client=client %}
                 </div>
             </a>
@@ -92,6 +92,5 @@ dass es zu genau diesem Suchbegriff hoeher eingestufte Daten gibt.
 <div class="mt-8 pt-4 border-t border-subtle text-sm text-ink-muted" data-testid="search-honesty-note">
     <h2 class="font-semibold text-ink mb-1">{% trans "Was die Suche nicht findet" %}</h2>
     <p>{% trans "Angaben in geschützten Feldern und Einträge, die deine Rolle nicht öffnen darf, erscheinen hier nie. Auch dann nicht, wenn es sie gibt." %}</p>
-    <p class="mt-1">{% trans "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen." %}</p>
     <p class="mt-1">{% trans "Dateien sind ebenfalls nicht durchsuchbar: Dateinamen liegen verschlüsselt im Dateitresor." %}</p>
 </div>

@@ -31,6 +31,7 @@ from core.services import config as config_service
 from core.services.compliance.sensitivity import field_protection
 from core.services.config import ConfigDeleteBlocked
 from core.services.config.copy_name import unique_copy_name
+from core.services.dashboard import MIN_QUERY_LENGTH
 from core.services.dynamic_protection import interactive_configuration_rewrite
 from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering
@@ -54,6 +55,32 @@ from core.views.mixins import (
 logger = logging.getLogger(__name__)
 
 FORM_TEMPLATE = "core/config/field_templates/form.html"
+SEARCH_SUGGESTION_LIMIT = 5
+
+
+class ConfigFieldTemplateSearchView(FacilityAdminRequiredMixin, View):
+    """HTMX partial: field-template suggestions for the header field of the administration hub.
+
+    Refs #3188. Same threshold and rate limit as the global search dropdown;
+    the footer always offers the filtered list and the global search.
+    """
+
+    @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
+    def get(self, request):
+        q = request.GET.get("q", "").strip()
+        too_short = bool(q) and len(q) < MIN_QUERY_LENGTH
+        field_templates = []
+        if q and not too_short:
+            field_templates = list(
+                FieldTemplate.objects.for_facility(request.current_facility)
+                .matching_name_or_slug(q)
+                .order_by("name", "pk")[:SEARCH_SUGGESTION_LIMIT]
+            )
+        return render(
+            request,
+            "core/config/field_templates/partials/search_results.html",
+            {"field_templates": field_templates, "q": q, "too_short": too_short},
+        )
 
 
 class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin, HTMXPartialMixin, View):
@@ -71,7 +98,7 @@ class ConfigFieldTemplateListView(FacilityAdminRequiredMixin, PaginatedListMixin
         q = request.GET.get("q", "").strip()
         if q:
             params["q"] = q
-            qs = qs.filter(name__icontains=q)
+            qs = qs.matching_name_or_slug(q)
 
         field_type = params.get("field_type", "")
         if field_type:

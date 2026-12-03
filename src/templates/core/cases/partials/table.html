@@ -38,7 +38,6 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                 <td class="{% if bulk %}pl-1 pr-4 py-0.5{% else %}px-4 py-2.5{% endif %}"><span class="flex flex-wrap items-center gap-1">
                     {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=case label=case.title variant="desktop" %}
                     <span class="text-[14px] font-semibold text-ink">{{ case.title }}</span>
-                    {% if case.field_search_match %}{% include "components/_field_search_match.html" only %}{% endif %}
                     {% url 'core:case_detail' case.pk as detail_url %}
                     {% include "components/_list_id.html" with pk=case.pk url=detail_url label=case.title testid="case-detail-id-link" only %}
                     {% include "core/cases/partials/_legal_hold_badge.html" %}
@@ -90,7 +89,6 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                 {% include "core/cases/partials/status_badge.html" with case=case %}
             </div>
         </div>
-        {% if case.field_search_match %}{% include "components/_field_search_match.html" only %}{% endif %}
         <div class="mt-1 text-[12px] text-ink-muted">
             {% include "core/cases/partials/_legal_hold_badge.html" %}
             {% if case.client %}{{ case.client.pseudonym }} · {% endif %}

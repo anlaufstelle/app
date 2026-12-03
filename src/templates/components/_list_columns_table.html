@@ -23,9 +23,6 @@
                 {% if cell.is_id and cell.linked %}{% include "components/_list_id.html" with pk=row.pk url=row.url label=row.navigation_label testid="column-row-open" only %}
                 {% elif cell.is_id %}{% include "components/_list_id.html" with pk=row.pk only %}
                 {% else %}{% include "components/_list_column_cell.html" %}{% endif %}
-                {% if forloop.first and row.field_search_match %}
-                <div>{% include "components/_field_search_match.html" only %}</div>
-                {% endif %}
             </td>
             {% endfor %}
             {% if show_case_budgets %}{% include "core/cases/partials/budget_cells.html" with budget=row.case_time_budget only %}{% endif %}

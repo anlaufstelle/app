@@ -3,6 +3,8 @@
 
 {% block title %}{% trans "Verwaltung" %} – Anlaufstelle{% endblock %}
 
+{% block header_search %}{% include "partials/_search_field.html" with variant="header" field_template_search=1 %}{% endblock %}
+
 {% block content %}
 <div class="mb-4">
     <h1 class="text-[22px] font-bold text-ink">{% trans "Verwaltung" %}</h1>

@@ -62,6 +62,47 @@ def _settle_after_delete(page) -> None:
     page.wait_for_load_state("load")
 
 
+class TestFieldTemplateHubSearch:
+    """The header field of the administration hub suggests field templates (Refs #3188).
+
+    Reads the seeded template "Dauer" (number) only; nothing is created.
+    """
+
+    def test_keyboard_opens_the_matching_template(self, authenticated_page, base_url):
+        page = authenticated_page
+        errors = track_console_errors(page)
+        page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
+        search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
+        search.fill("Dau")
+        hit = page.get_by_role("option", name="Dauer Zahl", exact=True)
+        expect(hit).to_be_visible()
+        expect(page.get_by_test_id("global-search-status")).to_have_text(re.compile(r"^1 "))
+        search.press("ArrowDown")
+        expect(hit).to_have_attribute("aria-selected", "true")
+        search.press("Enter")
+        page.wait_for_url(re.compile(r"/config/field-templates/[^/]+/edit/$"))
+        page.wait_for_load_state("load")
+        expect(page.locator("#id_name")).to_have_value("Dauer")
+        assert not errors, errors
+
+    def test_mobile_empty_state_and_jump_to_the_filtered_list(self, mobile_authenticated_page, base_url):
+        page = mobile_authenticated_page
+        page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
+        search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
+        search.fill("Keine E2E-Feldvorlage")
+        expect(page.get_by_text("Keine Feldvorlagen gefunden", exact=True)).to_be_visible()
+        all_results = page.get_by_role("option", name="Alle Feldvorlagen-Treffer")
+        expect(all_results).to_be_visible()
+        expect(page.get_by_role("option", name="Überall suchen")).to_be_visible()
+
+        search.fill("Dauer")
+        expect(page.get_by_role("option", name="Dauer Zahl", exact=True)).to_be_visible()
+        all_results.click()
+        page.wait_for_url(f"{base_url}{FIELDTEMPLATE_LIST}?q=Dauer")
+        page.wait_for_load_state("load")
+        expect(page.get_by_test_id("fieldtemplate-row")).to_have_count(1)
+
+
 def test_dynamic_link_opens_without_referrer_or_opener(browser):
     """A keyboard-activated dynamic field link protects the source URL (#2856)."""
     from django.template.loader import render_to_string

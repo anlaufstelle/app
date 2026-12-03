@@ -19,9 +19,10 @@ Flaechen identisch gilt:
 
 Parameter: ``variant`` ``alpine`` ``live_url`` ``results_id`` ``spinner_id``
 ``form_class`` ``input_class`` ``icon_class`` ``input_testid`` ``placeholder``
-``prefill`` ``push_url`` ``list_search`` ``list_search_params`` or ``list_search_param_pairs``.
+``prefill`` ``push_url`` ``list_search`` ``list_search_params`` or ``list_search_param_pairs``
+``field_template_search`` (Formularziel Feldvorlagenliste, Refs #3188).
 {% endcomment %}
-<form method="get" action="{% if list_search_action %}{{ list_search_action }}{% elif offline_search %}{% url 'core:client_list' %}{% else %}{% url 'core:search' %}{% endif %}" role="search" class="{{ form_class }}"{% if list_search_action %} data-local-search{% endif %}{% if offline_search %} data-offline-list-search{% endif %}{% if alpine %} @submit="submitSearch"{% endif %} data-testid="search-field-{{ variant }}">
+<form method="get" action="{% if list_search_action %}{{ list_search_action }}{% elif offline_search %}{% url 'core:client_list' %}{% elif field_template_search %}{% url 'core:config_fieldtemplate_list' %}{% else %}{% url 'core:search' %}{% endif %}" role="search" class="{{ form_class }}"{% if list_search_action %} data-local-search{% endif %}{% if offline_search %} data-offline-list-search{% endif %}{% if alpine %} @submit="submitSearch"{% endif %} data-testid="search-field-{{ variant }}">
     {% for name, value in list_search_params.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     {% for name, value in list_search_param_pairs %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
     <svg aria-hidden="true" class="{{ icon_class }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
@@ -30,7 +31,7 @@ Parameter: ``variant`` ``alpine`` ``live_url`` ``results_id`` ``spinner_id``
            {% if list_search %}data-list-search{% endif %}
            {% if list_search_action %}value="{{ q }}" maxlength="150" enterkeyhint="search" {% if not list_only %}:class="listSearchPadding"{% endif %}{% elif prefill %}value="{{ q }}" autofocus{% endif %}
            placeholder="{{ placeholder }}"
-           aria-label="{% if list_search_placeholder %}{{ list_search_placeholder }}{% else %}{% trans 'Suchfeld' %}{% endif %}"
+           aria-label="{% if list_search_placeholder %}{{ list_search_placeholder }}{% elif field_template_search %}{{ placeholder }}{% else %}{% trans 'Suchfeld' %}{% endif %}"
            {% if not list_only and not offline_search %}hx-get="{{ live_url }}"
            hx-trigger="{% if list_search %}global-search{% else %}input changed delay:400ms{% endif %}"
            hx-target="#{{ results_id }}"

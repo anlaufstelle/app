@@ -966,6 +966,7 @@ KNOWN_NON_NAV_ROUTES: dict[str, str] = {
     "config_condition_board": "HTMX-Refresh des Bedingungs-Boards, kein eigenständiges Dokument.",
     "config_condition_value_input": "HTMX-Teilfeld des Regel-Editors, kein eigenständiges Dokument.",
     "config_condition_operator_input": "HTMX-Teilfeld des Regel-Editors, kein eigenständiges Dokument.",
+    "config_fieldtemplate_search": "HTMX suggestions of the header field on the administration hub, not a page.",
     "config_time_filter_toggle": "POST-only activation change returns the time window row or redirects to the list.",
     # /import/
     "import_commit": "POST-only Übernahme-Schritt des Assistenten, leitet auf import_detail weiter.",

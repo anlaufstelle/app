@@ -9,7 +9,7 @@
     {% for client in clients %}
     <a href="{% url 'core:client_detail' pk=client.pk %}" role="option" class="flex items-center min-h-9 px-3 py-2 text-sm text-ink-soft hover:bg-accent-light hover:text-accent aria-selected:bg-accent-light aria-selected:text-accent aria-selected:shadow-[inset_3px_0_0_var(--accent)]">
         <svg aria-hidden="true" class="w-4 h-4 mr-2 text-ink-muted" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-        <span>{{ client.pseudonym }}{% if client.field_search_match %}<br>{% include "components/_field_search_match.html" only %}{% endif %}</span>
+        {{ client.pseudonym }}
         <span class="ml-auto text-xs text-ink-muted">{{ client.get_contact_stage_display }}</span>
     </a>
     {% endfor %}

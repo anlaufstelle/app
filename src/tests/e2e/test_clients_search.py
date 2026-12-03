@@ -16,7 +16,6 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell
 from ._selectors import find_client_link, header_search
 
 pytestmark = pytest.mark.e2e
@@ -44,67 +43,6 @@ class TestClientManagement:
         search.press("Enter")
         page.wait_for_url("**/search/?q=Blitz")
         expect(page.locator("#search-results")).to_contain_text("Blitz-08")
-
-    def test_field_search(self, staff_page, base_url, e2e_env):
-        suffix = uuid.uuid4().hex[:8]
-        query = f"Kieselwerk{suffix}"
-        pseudonym = f"Berg-{suffix}"
-        case_title = f"Recherchefall-{suffix}"
-        person_id, case_id, person_type_id, case_type_id, field_id = django_shell(
-            e2e_env,
-            f"""
-from core.models import Case, Client, DocumentType, DocumentTypeField, FieldTemplate
-
-facility = Client.objects.get(pseudonym="Stern-42").facility
-field = FieldTemplate.objects.create(facility=facility, name="Recherchefeld {suffix}", field_type="text")
-person_type = DocumentType.objects.create(facility=facility, entity_type="client", name="Rechercheperson {suffix}")
-case_type = DocumentType.objects.create(facility=facility, entity_type="case", name={case_title!r})
-for kind in (person_type, case_type):
-    DocumentTypeField.objects.create(document_type=kind, field_template=field)
-person = Client.objects.create(facility=facility, pseudonym={pseudonym!r}, document_type=person_type,
-                               data_json={{field.slug: "{query} Personalangabe"}})
-case = Case.objects.create(facility=facility, title={case_title!r}, client=person, document_type=case_type,
-                           data_json={{field.slug: "{query} Vorgangsangabe"}})
-print(person.pk, case.pk, person_type.pk, case_type.pk, field.pk)
-""",
-        )[-1].split()
-
-        page = staff_page
-        try:
-            page.goto(f"{base_url}/clients/")
-            search = header_search(page)
-            search.fill(query)
-            people = page.locator("#client-table")
-            expect(people).to_contain_text(pseudonym)
-            expect(people.get_by_test_id("field-search-match")).to_be_visible()
-            expect(people).not_to_contain_text(f"{query} Personalangabe")
-
-            page.get_by_test_id("global-search-open").click()
-            dropdown = page.get_by_test_id("global-search-results")
-            expect(dropdown).to_contain_text(pseudonym)
-            expect(dropdown.get_by_test_id("field-search-match")).to_be_visible()
-            search.press("Enter")
-            page.wait_for_url(f"**/search/?q={query}")
-            expect(page.get_by_test_id("search-result-client")).to_contain_text("Treffer in den Angaben")
-            expect(page.locator("#search-results")).not_to_contain_text(case_title)
-
-            page.goto(f"{base_url}/cases/?q={query}")
-            cases = page.locator("#case-table")
-            expect(cases).to_contain_text(case_title)
-            expect(cases.get_by_test_id("field-search-match").filter(visible=True)).to_be_visible()
-            expect(cases).not_to_contain_text(f"{query} Vorgangsangabe")
-        finally:
-            django_shell(
-                e2e_env,
-                f"""
-from core.models import Case, Client, DocumentType, FieldTemplate
-
-Case.objects.filter(pk={case_id!r}).delete()
-Client.objects.filter(pk={person_id!r}).delete()
-DocumentType.objects.filter(pk__in=[{person_type_id!r}, {case_type_id!r}]).delete()
-FieldTemplate.objects.filter(pk={field_id!r}).delete()
-""",
-            )
 
     def test_client_detail_event_timeline(self, authenticated_page, base_url):
         """Client-Detail → Event-Chronik sichtbar."""

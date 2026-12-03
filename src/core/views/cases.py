@@ -75,7 +75,6 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.services.scoping import get_scoped_object
-from core.services.search_index import search_label_or_index
 from core.utils.ratelimit import ratelimit
 from core.views._edit_errors import (
     file_reselection_context,
@@ -259,7 +258,7 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
         if budget_level == "planned":
             qs = qs.filter(time_budget_minutes__isnull=False)
 
-        qs = search_label_or_index(qs, self.get_search_term(request), label=self.search_fields[0])
+        qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
 
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CASE)

@@ -100,11 +100,11 @@ def resolve_entity_list_filters(params, facility, user, entity_type):
         has_ban_types = DocumentType.objects.for_facility(facility).filter(system_type="ban", is_active=True).exists()
         if has_ban_types and params.get("active_bans") == "1":
             filters["active_bans"] = "1"
-        placeholder = _("Pseudonym oder Angaben suchen...")
+        placeholder = _("Pseudonym suchen...")
     else:
         metadata = [("status", _("Status filtern"), Case.Status.choices, _("Alle Status"))]
         has_ban_types = False
-        placeholder = _("Titel oder Angaben suchen...")
+        placeholder = _("Titel suchen...")
     for name, _label, _choices, _empty in metadata:
         if params.get(name):
             filters[name] = params[name]

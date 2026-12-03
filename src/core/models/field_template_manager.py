@@ -1,6 +1,7 @@
 """Reject bulk changes that bypass option validation or encryption cleanup."""
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 
 from core.models.managers import FacilityScopedManager, FacilityScopedQuerySet
@@ -36,6 +37,10 @@ class FieldTemplateQuerySet(FacilityScopedQuerySet):
 
     This guards supported ORM writes, not raw SQL or concurrent reference writes.
     """
+
+    def matching_name_or_slug(self, query):
+        """Templates whose name or slug contains ``query``, ignoring case (Refs #3188)."""
+        return self.filter(Q(name__icontains=query) | Q(slug__icontains=query))
 
     def update(self, **kwargs):
         from core.services.knowledge_schema import PROTECTED_FIELDS, PROTECTED_KNOWLEDGE_SCHEMA

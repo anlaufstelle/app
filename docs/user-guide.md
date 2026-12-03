@@ -665,7 +665,7 @@ Jede Person hat eine **Kontaktstufe**:
 
 ### Personen suchen
 
-Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym oder freigegebenen, unverschlüsselten Angaben der Schutzstufe „Normal“ zu finden. Auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Treffer stehen in derselben alphabetischen Reihenfolge nach deutschen Regeln wie die Personenliste. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
+Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym zu finden; auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Treffer stehen in derselben alphabetischen Reihenfolge nach deutschen Regeln wie die Personenliste. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
 
 Im Block **Kontakt-Eintrag** können Sie einen Typ, Feldbedingungen und einen Zeitraum kombinieren. Der Zeitraum funktioniert auch ohne Typ. **Ohne sichtbaren passenden Kontakt** zeigt Personen, bei denen kein direkt zugeordneter, für Ihre Rolle sichtbarer Kontakt alle Bedingungen erfüllt. Personen ohne einen sichtbaren Kontakt erscheinen ebenfalls.
 
@@ -833,7 +833,7 @@ Sobald Sie eine solche Aufgabe auf Status **„Erledigt"** setzen, wird automati
 
 ## 6. Suche
 
-Die **Suche** findet Personen nach Pseudonym oder Angaben und Ereignisse nach Personen-Pseudonym oder Inhaltsfeldern. Durchsucht werden freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“. Reine Feldtreffer bei Personen zeigt die Suche mit „Treffer in den Angaben“. In der Fallliste gilt dieselbe Regel für Titel und Fallangaben. Personentreffer stehen in Schnellsuche, Suchseite und Zusammenführen-Suche alphabetisch nach deutschen Regeln wie in der Personenliste. Die Suche ist auf zwei Wegen erreichbar:
+Die **Suche** durchsucht gleichzeitig Personen (nach Pseudonym) und Ereignisse (nach Personen-Pseudonym und Inhaltsfeldern). Personentreffer stehen in Schnellsuche, Suchseite und Zusammenführen-Suche alphabetisch nach deutschen Regeln wie in der Personenliste. Sie ist auf zwei Wegen erreichbar:
 
 ### Globale Suche (Schnellsuche)
 

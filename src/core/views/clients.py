@@ -76,7 +76,6 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.services.scoping import get_scoped_object
-from core.services.search_index import search_label_or_index
 from core.services.security import RequireSudoModeMixin
 from core.services.system import active_ban_client_ids, get_active_bans_for_client
 from core.services.workitem_visibility import workitems_for_read
@@ -216,7 +215,7 @@ class ClientListView(
         column_config = column_configuration(request, "clients")
         qs = Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False)
 
-        qs = search_label_or_index(qs, self.get_search_term(request), label=self.search_fields[0])
+        qs = self.apply_search(qs, request)
         qs = self.apply_filters(qs, request)
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CLIENT)
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)

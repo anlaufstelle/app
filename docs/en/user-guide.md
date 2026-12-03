@@ -667,7 +667,7 @@ Each person has a **contact stage**:
 
 ### Searching for People
 
-Use header search to find people by pseudonym or by unencrypted fields enabled for search at the Normal protection level. On the **People list** (`/clients/`) it filters the list directly as you type. Hits appear in the same alphabetical order under German rules as the person list. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
+Use header search to find people by pseudonym; on the **People list** (`/clients/`) it filters the list directly as you type. Hits appear in the same alphabetical order under German rules as the person list. The toolbar above the list also offers **contact stage**, **age group** and the **filter panel**: choose a person type and its permitted field conditions. When only one person type is offered, the selector is omitted. The [Events list](#events-list) rules apply; people without the matching type satisfy neither **No** nor **Not filled in**. The explanation of the contact stages is a line below the table.
 
 The **Contact entry** block combines a type, field conditions and a period. The period also works on its own. **Without a visible matching contact** finds people without a directly assigned contact visible to your role that meets every condition, including people with no visible contact.
 
@@ -835,7 +835,7 @@ As soon as you set such a task to **"Done"**, a **follow-up task** with the same
 
 ## 6. Search
 
-**Search** finds people by pseudonym or field values and events by person pseudonym or content fields. It searches unencrypted fields enabled for search at the Normal protection level. People found only by a field value show “Match in field values”. In the case list, the same rule applies to titles and case fields. Person hits appear in quick search, on the search page and in the merge search alphabetically under German rules, as in the person list. Search is accessible in two ways:
+**Search** simultaneously searches people (by pseudonym) and events (by person pseudonym and content fields). Person hits appear in quick search, on the search page and in the merge search alphabetically under German rules, as in the person list. It is accessible in two ways:
 
 ### Global Search (Quick Search)
 
@@ -1453,5 +1453,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 716c89e9b7faf246b3bf948b938b851cff303e7a -->
+<!-- source-hash: c89512c5194d9d3fb0e665bcb6d5b4a18b35af89 -->
 <!-- translation-date: 2026-12-01 -->

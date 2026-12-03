@@ -1017,6 +1017,7 @@ EXPECTATIONS = (
         sudo=True,
     ),
     E("core:config_fieldtemplate_list", "config", get=ADMIN_ONLY),
+    E("core:config_fieldtemplate_search", "config", get=ADMIN_ONLY),
     E("core:config_report_list", "config", get=ADMIN_ONLY),
     E("core:config_report_reorder", "config", post=ADMIN_ONLY),
     E(

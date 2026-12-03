@@ -259,3 +259,37 @@ describe("on pages without a list", () => {
         expect(state.q).toBe("");
     });
 });
+
+describe("dropdown with several footer jumps", () => {
+    // Refs #3188: the field-template suggestions end with two jumps marked
+    // ``data-search-action``; the status counts only the templates above them.
+    function receiveWithActions(state, count) {
+        const hits = Array.from({ length: count }, () => '<a role="option" href="#">Hit</a>').join("");
+        state.listbox().innerHTML =
+            hits +
+            '<a role="option" href="#" data-search-action>Alle Feldvorlagen-Treffer</a>' +
+            '<a role="option" href="#" data-search-action>Überall suchen</a>';
+        state.$root.dispatchEvent(new Event("htmx:afterSwap", { bubbles: true }));
+    }
+
+    it("announces the hits without the marked footer jumps", () => {
+        const state = mount({ list: false });
+        type(state, "Dau");
+        state.focus();
+        receiveWithActions(state, 1);
+        expect(state.status).toBe("1 Vorschläge");
+        receiveWithActions(state, 0);
+        expect(state.status).toBe("Keine Ergebnisse");
+    });
+
+    it("reaches both footer jumps with the arrow keys", () => {
+        const state = mount({ list: false });
+        type(state, "Dau");
+        state.focus();
+        receiveWithActions(state, 1);
+        key(state, "ArrowUp");
+        expect(state.activeId).toBe("opt-2");
+        key(state, "ArrowUp");
+        expect(state.activeId).toBe("opt-1");
+    });
+});

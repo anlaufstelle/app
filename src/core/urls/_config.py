@@ -32,6 +32,7 @@ from core.views.config.field_templates import (
     ConfigFieldTemplateCreateView,
     ConfigFieldTemplateDeleteView,
     ConfigFieldTemplateListView,
+    ConfigFieldTemplateSearchView,
     ConfigFieldTemplateToggleActiveView,
     ConfigFieldTemplateUpdateView,
 )
@@ -174,6 +175,7 @@ urlpatterns = [
         name="config_condition_operator_input",
     ),
     path("config/field-templates/", ConfigFieldTemplateListView.as_view(), name="config_fieldtemplate_list"),
+    path("config/field-templates/search/", ConfigFieldTemplateSearchView.as_view(), name="config_fieldtemplate_search"),
     path("config/field-templates/new/", ConfigFieldTemplateCreateView.as_view(), name="config_fieldtemplate_create"),
     path(
         "config/field-templates/<uuid:pk>/edit/",

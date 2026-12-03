@@ -105,7 +105,8 @@ NAV_ROUTE_PREFIXES = (
 # The corrections move the handover to /handover/ and /handover/note/ (#3142) and the
 # timeline to /timeline/ (#3138) without adding or removing a route: 230 -> 230.
 # Goal and episode linking, milestone editing and configuration packages add nine routes.
-_EXPECTED_TOTAL_PATTERNS = 239
+# The field-template suggestions of the administration hub add one route (#3188).
+_EXPECTED_TOTAL_PATTERNS = 240
 
 
 def _prefixed_route_names() -> dict[str, str]:
