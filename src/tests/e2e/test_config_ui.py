@@ -73,7 +73,7 @@ class TestFieldTemplateHubSearch:
         # list behind "Alle Feldvorlagen-Treffer" does not.
         page = config_editor_page
         errors = track_console_errors(page)
-        page.goto(f"{base_url}/administration/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
         search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
         search.fill("Dau")
         hit = page.get_by_role("option", name="Dauer Zahl", exact=True)
@@ -89,7 +89,7 @@ class TestFieldTemplateHubSearch:
 
     def test_mobile_empty_state_and_jump_to_the_filtered_list(self, mobile_authenticated_page, base_url):
         page = mobile_authenticated_page
-        page.goto(f"{base_url}/administration/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
         search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
         search.fill("Keine E2E-Feldvorlage")
         expect(page.get_by_text("Keine Feldvorlagen gefunden", exact=True)).to_be_visible()
@@ -152,7 +152,7 @@ class TestFacilitySettingsHub:
         console_errors = track_console_errors(page)
         enter_sudo_mode(page, base_url)
 
-        page.goto(f"{base_url}/administration/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
         # Refs #3143: the report cards have their own tab between field templates and quick templates.
         tabs = page.locator('[data-testid^="subnav-tab-"]')
         expect(tabs).to_have_count(10)
@@ -171,10 +171,10 @@ class TestFacilitySettingsHub:
         expect(page.get_by_test_id("subnav-tab-user-access")).to_be_visible()
         expect(page.get_by_test_id("subnav-tab-config-quick-templates")).to_be_visible()
         expect(page.get_by_test_id("subnav-tab-config-time-filters")).to_be_visible()
-        warning_links = page.locator('[data-testid="settings-warnings-list"] a[href="/administration/settings/"]')
+        warning_links = page.locator('[data-testid="settings-warnings-list"] a[href="/verwaltung/einstellungen/"]')
         expect(warning_links).to_have_count(2)
 
-        page.goto(f"{base_url}/administration/settings/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
         expect(page.locator("fieldset")).to_have_count(8)
         expect(page.get_by_role("group", name="Module", exact=True)).to_be_visible()
         expect(page.get_by_role("group", name="Legal Holds", exact=True)).to_be_visible()
@@ -194,7 +194,7 @@ class TestFacilitySettingsHub:
             name_input.fill(changed_name)
             size_input.fill("11" if original_size != "11" else "12")
             submit.click()
-            page.wait_for_url(re.compile(r"/administration/settings/$"), timeout=10000)
+            page.wait_for_url(re.compile(r"/verwaltung/einstellungen/$"), timeout=10000)
             expect(page.get_by_text("Einstellungen wurden gespeichert.")).to_be_visible()
             expect(page.locator('input[name="facility_full_name"]')).to_have_value(changed_name)
 
@@ -209,11 +209,11 @@ class TestFacilitySettingsHub:
             # Die E2E-DB ist suite-weit geteilt: den Seed-Settings-Stand fuer
             # nachfolgende Tests wiederherstellen. Die Audit-Spur bleibt als
             # korrekter Nachweis beider echten UI-Mutationen bestehen.
-            page.goto(f"{base_url}/administration/settings/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/verwaltung/einstellungen/", wait_until="domcontentloaded")
             page.locator('input[name="facility_full_name"]').fill(original_name)
             page.locator('input[name="max_file_size_mb"]').fill(original_size)
             page.locator('form:has(input[name="expected_updated_at"]) button[type="submit"]').click()
-            page.wait_for_url(re.compile(r"/administration/settings/$"), timeout=10000)
+            page.wait_for_url(re.compile(r"/verwaltung/einstellungen/$"), timeout=10000)
 
 
 # ---------------------------------------------------------------------------

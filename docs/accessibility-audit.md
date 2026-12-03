@@ -42,7 +42,7 @@ Gescannt wurden 25 Seiten-Zustände (inklusive zweier Sonderzustände des Kontak
 | 2 | `password_reset` | `/password-reset/` | anonym |
 | 3 | `start_staff` | `/ (Startseite Fachkraft)` | Fachkraft |
 | 4 | `zeitstrom_assistant` | `/ (Startseite Assistenz)` | Assistenz |
-| 5 | `start_facility_admin` | `/administration/` | Anwendungsbetreuung |
+| 5 | `start_facility_admin` | `/verwaltung/` | Anwendungsbetreuung |
 | 6 | `client_list` | `/clients/` | angemeldet |
 | 7 | `client_detail` | `/clients/<id>/` | angemeldet |
 | 8 | `client_create` | `/clients/new/` | angemeldet |
@@ -59,7 +59,7 @@ Gescannt wurden 25 Seiten-Zustände (inklusive zweier Sonderzustände des Kontak
 | 19 | `retention` | `/retention/` | angemeldet |
 | 20 | `search` | `/search/?q=…` | angemeldet |
 | 21 | `account` | `/account/` | angemeldet |
-| 22 | `dsgvo` | `/gdpr/` | angemeldet |
+| 22 | `dsgvo` | `/dsgvo/` | angemeldet |
 | 23 | `offline_conflicts` | `/offline/conflicts/` | angemeldet |
 | 24 | `system_dashboard` | `/system/` | Betreiber-Administration |
 | 25 | `system_compliance` | `/system/compliance/` | Betreiber-Administration |

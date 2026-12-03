@@ -32,7 +32,6 @@ from core.models import (
     FieldCondition,
     FieldTemplate,
 )
-from core.models.field_template import ENCRYPTION_IRREVERSIBLE_HINT, ENCRYPTION_LOCKED_MESSAGE
 from core.services.config import create_field_condition
 from core.services.option_usage import option_slugs_in_use
 
@@ -201,15 +200,6 @@ class TestCreate:
         response = client.post(reverse("core:config_fieldtemplate_create"), {})
         assert response.status_code == 200
 
-    def test_encryption_checkbox_warns_that_it_cannot_be_undone(self, client, admin_user):
-        client.force_login(admin_user)
-        response = client.get(reverse("core:config_fieldtemplate_create"))
-
-        field = response.context["form"].fields["is_encrypted"]
-        assert not field.disabled
-        assert str(field.help_text) == str(ENCRYPTION_IRREVERSIBLE_HINT)
-        assert str(ENCRYPTION_IRREVERSIBLE_HINT) in response.content.decode()
-
 
 # ---------------------------------------------------------------------------
 # Update — Slug unveränderbar
@@ -232,27 +222,6 @@ class TestUpdate:
         field.refresh_from_db()
         assert field.name == "Neuer Name"
         assert field.is_encrypted
-
-    def test_unencrypted_template_warns_before_encryption_is_switched_on(self, client, admin_user, facility):
-        plain = FieldTemplate.objects.create(facility=facility, name="Offen", is_encrypted=False)
-        locked = FieldTemplate.objects.create(facility=facility, name="Geschützt", is_encrypted=True)
-        client.force_login(admin_user)
-
-        plain_field = (
-            client.get(reverse("core:config_fieldtemplate_update", args=[plain.pk]))
-            .context["form"]
-            .fields["is_encrypted"]
-        )
-        locked_field = (
-            client.get(reverse("core:config_fieldtemplate_update", args=[locked.pk]))
-            .context["form"]
-            .fields["is_encrypted"]
-        )
-
-        assert not plain_field.disabled
-        assert str(plain_field.help_text) == str(ENCRYPTION_IRREVERSIBLE_HINT)
-        assert locked_field.disabled
-        assert str(locked_field.help_text) == str(ENCRYPTION_LOCKED_MESSAGE)
 
     @pytest.mark.parametrize("update_fields", [None, ["is_encrypted"]])
     def test_model_rejects_removing_encryption(self, facility, update_fields):

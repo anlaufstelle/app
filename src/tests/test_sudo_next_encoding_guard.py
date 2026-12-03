@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
 
-SETTINGS_PATH = "/administration/settings/"
+SETTINGS_PATH = "/verwaltung/einstellungen/"
 # Mehrere Parameter, ein kodiertes Trennzeichen, ein Plus, ein Umlaut.
 QUERY = "tab=a%26b&q=x+y&z=%C3%A4&leer="
 PASSWORD = "testpass123"

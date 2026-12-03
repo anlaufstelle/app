@@ -613,10 +613,10 @@ class TestHomeAndTimelineAddresses:
         assert client.get("/zeitstrom/").status_code == 404
         assert client.get("/zeitstrom/?date=2026-11-29").status_code == 404
 
-    def test_background_endpoints_use_the_timeline_address(self):
-        assert reverse("core:zeitstrom_watch") == "/api/v1/timeline/watch/"
-        assert reverse("core:zeitstrom_feed_partial") == "/partials/timeline/feed/"
-        assert reverse("core:zeitstrom_ban_details") == "/timeline/ban-details/"
+    def test_background_endpoints_keep_their_addresses_and_names(self):
+        assert reverse("core:zeitstrom_watch") == "/api/v1/zeitstrom/watch/"
+        assert reverse("core:zeitstrom_feed_partial") == "/partials/zeitstrom/feed/"
+        assert reverse("core:zeitstrom_ban_details") == "/zeitstrom/ban-details/"
 
     @pytest.mark.parametrize(
         "query",

@@ -480,7 +480,7 @@ class TestFeedRowsAndGroups:
             });
         }""")
         select.focus()
-        with page.expect_response(lambda r: "/partials/timeline/feed/" in r.url and r.request.method == "GET"):
+        with page.expect_response(lambda r: "/partials/zeitstrom/feed/" in r.url and r.request.method == "GET"):
             select.select_option(index=1)
         page.wait_for_function("window.__feedSwapDone === true")
         expect(select).to_be_focused()

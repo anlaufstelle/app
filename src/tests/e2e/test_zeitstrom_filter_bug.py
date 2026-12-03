@@ -12,7 +12,7 @@ from ._helpers import wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
-FEED_PARTIAL = "/partials/timeline/feed/"
+FEED_PARTIAL = "/partials/zeitstrom/feed/"
 
 
 class _FeedTraffic:

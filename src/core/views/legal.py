@@ -238,7 +238,7 @@ class ConfigurableLegalView(TemplateView):
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
 class DemoImprintView(ConfigurableLegalView):
-    """GET /imprint/ — Demo- oder Betreiber-Impressum, oeffentlich."""
+    """GET /impressum/ — Demo- oder Betreiber-Impressum, oeffentlich."""
 
     demo_template_name = "core/legal/imprint.html"
     setting_name = "LEGAL_IMPRINT_FILE"
@@ -247,7 +247,7 @@ class DemoImprintView(ConfigurableLegalView):
 
 @method_decorator(require_http_methods(["GET", "HEAD", "OPTIONS"]), name="dispatch")
 class DemoPrivacyView(ConfigurableLegalView):
-    """GET /privacy-policy/ — Demo- oder Betreiber-Datenschutztext."""
+    """GET /datenschutzerklaerung/ — Demo- oder Betreiber-Datenschutztext."""
 
     demo_template_name = "core/legal/privacy.html"
     setting_name = "LEGAL_PRIVACY_FILE"

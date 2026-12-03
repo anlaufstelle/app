@@ -988,7 +988,6 @@ EXPECTATIONS = (
         post=ADMIN_ONLY,
         url_kwargs=(("pk", "doc_type_contact.pk"),),
         idor=(("pk", "foreign_doc_type.pk"),),
-        sudo=True,
     ),
     E("core:config_doctype_list", "config", get=ADMIN_ONLY),
     E("core:config_doctype_create", "config", get=ADMIN_ONLY, post=ADMIN_ONLY, sudo=True),

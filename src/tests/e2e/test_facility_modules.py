@@ -35,7 +35,7 @@ print(json.dumps([str(case.pk), str(case.client_id), case.client.pseudonym, type
     case_id, person_id, name, types = fixture
     person_url = f"{base_url}/clients/{person_id}/"
     case_url = f"{base_url}/cases/{case_id}/"
-    rights_url = f"{base_url}/privacy/data-subject-rights/"
+    rights_url = f"{base_url}/datenschutz/betroffenenrechte/"
     with browser.new_context(viewport={"width": 390, "height": 844}) as context:
         staff = context.new_page()
         do_real_login(staff, base_url, "miriam")

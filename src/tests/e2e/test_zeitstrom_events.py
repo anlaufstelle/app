@@ -146,7 +146,7 @@ class TestTimeFilterHTMX:
         wait_until_htmx_bound(page, shift)
         page.evaluate("window.__shiftNavigationMarker = 'alive'")
         with page.expect_response(
-            lambda response: "/partials/timeline/feed/" in response.url and response.status == 200
+            lambda response: "/partials/zeitstrom/feed/" in response.url and response.status == 200
         ):
             shift.select_option(target)
         expect(shift).to_have_value(target)
@@ -439,7 +439,7 @@ class TestNachtdienstShiftAssignment:
         other_shift = next(value for value in values if value not in ("all", shift.input_value()))
         wait_until_htmx_bound(page, shift)
         with page.expect_response(
-            lambda response: "/partials/timeline/feed/" in response.url and response.status == 200
+            lambda response: "/partials/zeitstrom/feed/" in response.url and response.status == 200
         ):
             shift.select_option(other_shift)
         expect(shift).to_have_value(other_shift)

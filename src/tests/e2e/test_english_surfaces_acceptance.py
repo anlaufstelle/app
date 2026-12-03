@@ -137,11 +137,11 @@ def _paths(who: str, ids: dict) -> list[str]:
         "/workitems/new/",
         "/mfa/settings/",
         "/offline/",
-        "/help/",
-        "/help/personen/",
-        "/help/faelle/",
-        "/help/statistik/",
-        "/help/datenschutz/",
+        "/hilfe/",
+        "/hilfe/personen/",
+        "/hilfe/faelle/",
+        "/hilfe/statistik/",
+        "/hilfe/datenschutz/",
     ]
     if who in {"lead", "admin"}:
         # The free-text review is reserved for lead and admin (a staff request answers 403).
@@ -152,7 +152,7 @@ def _paths(who: str, ids: dict) -> list[str]:
             "/config/document-types/new/",
             "/config/field-templates/",
             "/config/field-templates/new/",
-            "/gdpr/",
+            "/dsgvo/",
         ]
     return paths
 

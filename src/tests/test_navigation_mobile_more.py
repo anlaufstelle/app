@@ -38,7 +38,7 @@ from core.models.workitem import DeletionRequest
 SPRACHE = "sprache"  # set_language-POST-Form
 ABMELDEN = "abmelden"  # logout-POST-Form
 PROFIL = "/account/"
-ZEITSTROM_HILFE = "/help/zeitstrom/"
+ZEITSTROM_HILFE = "/hilfe/zeitstrom/"
 
 
 def _more_menu(content: str) -> str:
@@ -151,7 +151,7 @@ class TestMoreMenuPerRole:
             "/cases/",
             "/attachments/",
             "/knowledge/",
-            "/privacy/",
+            "/datenschutz/",
             ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
@@ -170,7 +170,7 @@ class TestMoreMenuPerRole:
             "/attachments/",
             "/knowledge/",
             "/statistics/",
-            "/privacy/",
+            "/datenschutz/",
             ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
@@ -192,8 +192,8 @@ class TestMoreMenuPerRole:
             "/attachments/",
             "/knowledge/",
             "/statistics/",
-            "/privacy/",
-            "/administration/",
+            "/datenschutz/",
+            "/verwaltung/",
             ZEITSTROM_HILFE,
             PROFIL,
             SPRACHE,
@@ -207,7 +207,7 @@ class TestMoreMenuPerRole:
         anzubieten — und beide Marker gleichzeitig leuchten zu lassen.
         """
         entries = _more_entries(_render(client, super_admin_user, "core:system_dashboard"))
-        assert entries == ["/admin-mgmt/", "/help/system/", PROFIL, SPRACHE, ABMELDEN]
+        assert entries == ["/admin-mgmt/", "/hilfe/system/", PROFIL, SPRACHE, ABMELDEN]
 
 
 @pytest.mark.django_db

@@ -75,13 +75,13 @@ class TestHelpPages:
     def test_overview_lists_the_start_page_help_for_operational_roles(self, client, staff_user, lead_user):
         client.force_login(staff_user)
         body = client.get(reverse("core:help_overview")).content.decode()
-        assert 'href="/help/startseite/"' in body
-        assert 'href="/help/arbeitszentrale/"' not in body
+        assert 'href="/hilfe/startseite/"' in body
+        assert 'href="/hilfe/arbeitszentrale/"' not in body
 
         client.force_login(lead_user)
         body = client.get(reverse("core:help_overview")).content.decode()
-        assert 'href="/help/arbeitszentrale/"' in body
-        assert 'href="/help/startseite/"' not in body
+        assert 'href="/hilfe/arbeitszentrale/"' in body
+        assert 'href="/hilfe/startseite/"' not in body
 
     @pytest.mark.parametrize(
         "role,href,label",
@@ -250,7 +250,7 @@ class TestHelpPages:
     def test_encoded_traversal_is_not_a_template_path(self, client, staff_user):
         client.force_login(staff_user)
 
-        response = client.get("/help/%2e%2e/base/")
+        response = client.get("/hilfe/%2e%2e/base/")
 
         assert response.status_code == 404
 
@@ -259,9 +259,9 @@ class TestHelpPages:
 
         body = client.get(reverse("core:help_overview")).content.decode()
 
-        assert 'href="/help/zeitstrom/"' in body
-        assert 'href="/help/personen/"' in body
-        assert 'href="/help/system/"' not in body
+        assert 'href="/hilfe/zeitstrom/"' in body
+        assert 'href="/hilfe/personen/"' in body
+        assert 'href="/hilfe/system/"' not in body
 
 
 @pytest.mark.django_db
@@ -274,7 +274,7 @@ class TestHelpEntryPoints:
         assert 'data-testid="footer-help"' in body
         assert 'data-testid="nav-help"' in body
         assert 'data-testid="mobile-nav-help"' in body
-        assert body.count('href="/help/"') >= 3
+        assert body.count('href="/hilfe/"') >= 3
 
 
 @pytest.mark.django_db
@@ -325,7 +325,7 @@ class TestContextHelpPlacements:
         body = client.get(reverse("core:offline_client_list_shell")).content.decode()
 
         assert 'data-context-help="contact-stage"' in body
-        assert 'href="/help/personen/"' not in body
+        assert 'href="/hilfe/personen/"' not in body
 
     def test_shared_component_uses_native_details_without_active_content(self):
         html = render_to_string(
@@ -333,7 +333,7 @@ class TestContextHelpPlacements:
             {
                 "help_id": "probe",
                 "help_text": "Erklärung",
-                "help_url": "/help/",
+                "help_url": "/hilfe/",
                 "summary_label": "Wie funktioniert die Probe?",
             },
         )

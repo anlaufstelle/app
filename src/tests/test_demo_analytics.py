@@ -50,7 +50,7 @@ def test_public_selection_uses_only_public_analytics(method):
     assert "recorder.example.org" not in output["Content-Security-Policy"]
 
 
-@pytest.mark.parametrize("path", ["/login/", "/demo/start/", "/privacy-policy/", "/imprint/"])
+@pytest.mark.parametrize("path", ["/login/", "/demo/start/", "/datenschutzerklaerung/", "/impressum/"])
 def test_other_anonymous_pages_receive_no_analytics(path):
     context = umami(request_for(path))
     assert context["UMAMI_WEBSITE_ID"] is None
@@ -58,7 +58,7 @@ def test_other_anonymous_pages_receive_no_analytics(path):
     assert context["UMAMI_RECORDER_SRC"] == ""
 
 
-@pytest.mark.parametrize("path", ["/privacy-policy/", "/imprint/", "/offline/", "/offline/client-shell/"])
+@pytest.mark.parametrize("path", ["/datenschutzerklaerung/", "/impressum/", "/offline/", "/offline/client-shell/"])
 def test_neutral_pages_suppress_authenticated_analytics(path):
     request = request_for(path, authenticated=True)
     context = umami(request)
@@ -114,7 +114,7 @@ def test_conversion_consumes_server_state_once_on_application_get():
 
 
 @pytest.mark.parametrize(
-    "path,method,htmx", [("/privacy-policy/", "get", False), ("/", "head", False), ("/", "get", True)]
+    "path,method,htmx", [("/datenschutzerklaerung/", "get", False), ("/", "head", False), ("/", "get", True)]
 )
 def test_conversion_survives_ineligible_intermediate_requests(path, method, htmx):
     request = request_for(path, authenticated=True, method=method)

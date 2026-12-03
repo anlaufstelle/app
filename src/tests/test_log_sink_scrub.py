@@ -929,7 +929,7 @@ class TestTopLevelSegmentAnalysis:
         assert self._segments([_FakeEntry("start/"), _FakeEntry(None)]) is None
 
     def test_placeholder_in_the_first_segment_disables_the_filter(self):
-        assert self._segments([_FakeEntry("<lang>/help/")]) is None
+        assert self._segments([_FakeEntry("<lang>/hilfe/")]) is None
 
     def test_include_without_separating_slash_disables_the_filter(self):
         """``path("api", include(...))`` — die Kinder setzen das Segment fort."""

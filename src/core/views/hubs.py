@@ -27,7 +27,7 @@ def _facility(request):
 
 
 class DatenschutzUebersichtView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
-    """`/privacy/` — Betroffenenrechte, Fristen und Nachweise.
+    """`/datenschutz/` — Betroffenenrechte, Fristen und Nachweise.
 
     Zugriff nach Regel N2: erreichbar ⟺ mindestens ein Reiter des Bereichs ist
     sichtbar. Damit deckt das Gate ohne Sonderfall auch die Fachkraft ab, die
@@ -60,7 +60,7 @@ class DatenschutzUebersichtView(LoginRequiredMixin, UserPassesTestMixin, Templat
 
 
 class VerwaltungUebersichtView(FacilityAdminRequiredMixin, TemplateView):
-    """`/administration/` — Anwendungsbetreuung: Settings, Formulare, Datenuebernahme, Zugaenge.
+    """`/verwaltung/` — Anwendungsbetreuung: Settings, Formulare, Datenuebernahme, Zugaenge.
 
     Keine Einzelreiter-Weiterleitung nötig: ``is_facility_admin`` sieht alle
     Reiter. Die Seite ersetzt die bisherige, fast leere

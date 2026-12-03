@@ -184,7 +184,7 @@ class TestSystemLegalHoldList:
 
 @pytest.mark.django_db
 class TestSystemVVTAccess:
-    """``GET /system/processing-records/`` — Zugriffsschutz und Smoke-Test."""
+    """``GET /system/vvt/`` — Zugriffsschutz und Smoke-Test."""
 
     def test_anonymous_redirects_to_login(self, client):
         response = client.get(reverse("core:system_vvt"))

@@ -433,7 +433,7 @@ class TestDSGVOPackageView:
     def test_localized_overview(self, admin_user, language, title, notice):
         client = DjangoClient()
         client.force_login(admin_user)
-        response = client.get("/gdpr/", {"lang": language})
+        response = client.get("/dsgvo/", {"lang": language})
 
         assert response.status_code == 200
         assert response.context["documents"][0]["name"] == title
@@ -442,24 +442,24 @@ class TestDSGVOPackageView:
     def test_admin_can_access(self, admin_user):
         client = DjangoClient()
         client.force_login(admin_user)
-        response = client.get("/gdpr/")
+        response = client.get("/dsgvo/")
         assert response.status_code == 200
 
     def test_lead_gets_403(self, lead_user):
         client = DjangoClient()
         client.force_login(lead_user)
-        response = client.get("/gdpr/")
+        response = client.get("/dsgvo/")
         assert response.status_code == 403
 
     def test_staff_gets_403(self, staff_user):
         client = DjangoClient()
         client.force_login(staff_user)
-        response = client.get("/gdpr/")
+        response = client.get("/dsgvo/")
         assert response.status_code == 403
 
     def test_unauthenticated_redirects(self):
         client = DjangoClient()
-        response = client.get("/gdpr/")
+        response = client.get("/dsgvo/")
         assert response.status_code == 302
 
 
@@ -470,7 +470,7 @@ class TestDSGVODocumentDownload:
     def test_admin_can_download(self, admin_user, facility):
         client = DjangoClient()
         client.force_login(admin_user)
-        response = client.get("/gdpr/verarbeitungsverzeichnis/")
+        response = client.get("/dsgvo/verarbeitungsverzeichnis/")
         assert response.status_code == 200
         assert response["Content-Type"] == "text/markdown; charset=utf-8"
         assert "attachment" in response["Content-Disposition"]
@@ -479,7 +479,7 @@ class TestDSGVODocumentDownload:
     def test_creates_audit_log(self, admin_user, facility):
         client = DjangoClient()
         client.force_login(admin_user)
-        response = client.get("/gdpr/toms/", {"lang": "en"})
+        response = client.get("/dsgvo/toms/", {"lang": "en"})
         assert response.status_code == 200
         assert "toms.md" in response["Content-Disposition"]
         entry = AuditLog.objects.get(
@@ -494,13 +494,13 @@ class TestDSGVODocumentDownload:
     def test_unknown_document_404(self, admin_user):
         client = DjangoClient()
         client.force_login(admin_user)
-        response = client.get("/gdpr/nonexistent/")
+        response = client.get("/dsgvo/nonexistent/")
         assert response.status_code == 404
 
     def test_lead_gets_403(self, lead_user):
         client = DjangoClient()
         client.force_login(lead_user)
-        response = client.get("/gdpr/toms/")
+        response = client.get("/dsgvo/toms/")
         assert response.status_code == 403
 
 
@@ -524,15 +524,15 @@ class TestDSGVORateLimit:
         client = DjangoClient()
         client.force_login(admin_user)
         for _ in range(30):
-            assert client.get("/gdpr/").status_code == 200
-        assert client.get("/gdpr/").status_code == 429
+            assert client.get("/dsgvo/").status_code == 200
+        assert client.get("/dsgvo/").status_code == 429
 
     def test_document_download_blocked_after_30_requests(self, admin_user):
         client = DjangoClient()
         client.force_login(admin_user)
         for _ in range(30):
-            assert client.get("/gdpr/toms/").status_code == 200
-        assert client.get("/gdpr/toms/").status_code == 429
+            assert client.get("/dsgvo/toms/").status_code == 200
+        assert client.get("/dsgvo/toms/").status_code == 429
 
 
 # Refs #840 (C-73): Versionsstempel-Footer in jedem gerenderten Dokument.

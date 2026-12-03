@@ -33,7 +33,7 @@ from core.models import (
     Settings,
 )
 from core.models.document_type import BAN_STAGE_REQUIRED_MESSAGE
-from core.models.field_template import ENCRYPTION_IRREVERSIBLE_HINT, ENCRYPTION_LOCKED_MESSAGE
+from core.models.field_template import ENCRYPTION_LOCKED_MESSAGE
 from core.models.report_key import EXCLUDED
 from core.models.slug import _RESERVED_SLUGS, _SLUG_RE, slug_base
 from core.modules import DOCUMENT_TYPE_MODULES, FILE_VAULT_DISABLED, facility_features, module_enabled
@@ -692,8 +692,6 @@ class FieldTemplateForm(ReportKeyFormMixin, TailwindFormMixin, forms.ModelForm):
         if not self.instance._state.adding and self.instance.is_encrypted:
             self.fields["is_encrypted"].disabled = True
             self.fields["is_encrypted"].help_text = ENCRYPTION_LOCKED_MESSAGE
-        else:
-            self.fields["is_encrypted"].help_text = ENCRYPTION_IRREVERSIBLE_HINT
         if not self.is_bound:
             self._normalize_capabilities(self.initial)
         # Refs #2381: ``sensitivity`` ist am Modell ``blank=True`` — Django
