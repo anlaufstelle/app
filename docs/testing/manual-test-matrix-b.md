@@ -5246,7 +5246,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 **Schritte:**
 1. Als `admin` ohne Sudo `/gdpr/` aufrufen.
-2. `/gdpr/verarbeitungsverzeichnis/` herunterladen.
+2. `/gdpr/processing-records/` herunterladen.
 3. Beide Pfade als Fachkraft aufrufen.
 
 **Erwartetes Ergebnis:**

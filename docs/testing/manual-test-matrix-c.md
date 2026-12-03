@@ -105,7 +105,7 @@
 - Template ist verfügbar, Facility-spezifische Platzhalter sind ersetzt.
 - Verteilung an Personen erfolgt **organisatorisch** (Mitarbeiter:in händigt aus, dokumentiert in Akte).
 
-**Erwarteter Audit-Eintrag:** `EXPORT` mit Slug `informationspflichten`.
+**Erwarteter Audit-Eintrag:** `EXPORT` mit Slug `information-obligations`.
 
 **Status:** ☐ Offen
 
