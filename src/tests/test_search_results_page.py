@@ -243,8 +243,8 @@ class TestThresholdAndEmptyStates:
 
         assert "Keine Ergebnisse" in content
         assert (
-            "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
-            in content
+            "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder "
+            "der Schutzstufe „Normal“." in content
         )
 
     def test_zero_hits_offers_a_way_out(self, client, staff_user):
@@ -456,8 +456,9 @@ class TestEnglishRenderingLock:
     EN = [
         ("Bitte mindestens 2 Zeichen eingeben.", "Please enter at least 2 characters."),
         (
-            "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“.",
-            "The search checked pseudonyms and unencrypted event fields enabled for search "
+            "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder "
+            "der Schutzstufe „Normal“.",
+            "The search checked pseudonyms and unencrypted person and event fields enabled for search "
             "at the Normal protection level.",
         ),
         ("Neue Personen legt eine Fachkraft an.", "New people are created by a staff member."),
@@ -465,7 +466,17 @@ class TestEnglishRenderingLock:
         ("Alle Typen", "All types"),
         ("Nur Personen", "People only"),
         ("Nur Ereignisse", "Events only"),
-        ("Gesucht wird im Pseudonym.", "Searches the pseudonym."),
+        (
+            "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“.",
+            "Search checks pseudonyms and unencrypted person fields enabled for search at the Normal protection level.",
+        ),
+        ("Treffer in den Angaben", "Match in field values"),
+        (
+            "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben "
+            "der Schutzstufe „Normal“ suchen.",
+            "If you can open the case list, you can search unencrypted fields enabled for search "
+            "at the Normal protection level there.",
+        ),
         (
             "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. "
             "Sie zeigt nur Treffer, die deine Rolle öffnen darf.",

@@ -652,6 +652,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             {
                 "object": item,
                 "pk": item.pk,
+                "field_search_match": getattr(original, "field_search_match", False),
                 "cells": cells,
                 "show_open_action": kind == "knowledge" and not any(cell.get("article_link") for cell in cells),
                 "show_open": not any(cell.get("linked") for cell in cells),

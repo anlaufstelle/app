@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-01 11:08+0100\n"
+"POT-Creation-Date: 2026-12-02 11:37+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6030,10 +6030,6 @@ msgstr[1] ""
 "Caution: if the type is switched or removed, %(f)s stored files will be "
 "removed — they cannot be restored."
 
-#: src/templates/core/cases/list.html:25
-msgid "Titel suchen..."
-msgstr "Search title..."
-
 #: src/templates/core/cases/list.html:35
 #: src/templates/core/config/document_types/list.html:36
 #: src/templates/core/config/field_templates/list.html:47
@@ -8526,10 +8522,6 @@ msgstr "Show all results"
 #: src/tests/test_i18n_loeschantrag_nav.py:107
 msgid "Erweiterte Suche öffnen"
 msgstr "Open advanced search"
-
-#: src/templates/core/search/partials/results.html:23
-msgid "Gesucht wird im Pseudonym."
-msgstr "Searches the pseudonym."
 
 #: src/templates/core/search/partials/results.html:36
 #, python-format
@@ -17451,10 +17443,6 @@ msgstr "Retention holds (legal holds)"
 msgid "Keine Aufbewahrungssperren vorhanden."
 msgstr "No retention holds."
 
-#: src/templates/core/search/partials/_empty.html:32
-msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
-msgstr "The search checked pseudonyms and unencrypted event fields enabled for search at the Normal protection level."
-
 #: src/templates/core/search/partials/results.html:65
 msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
 msgstr "Search checks pseudonyms and unencrypted event fields enabled for search at the Normal protection level. It only shows results your role can open."
@@ -18784,3 +18772,27 @@ msgstr "Importing a changed package again creates additional copies."
 #: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Encryption cannot be turned off for this field template."
+
+#: src/templates/core/search/partials/results.html:23
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“."
+msgstr "Search checks pseudonyms and unencrypted person fields enabled for search at the Normal protection level."
+
+#: src/templates/core/search/partials/_empty.html:36
+msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder der Schutzstufe „Normal“."
+msgstr "The search checked pseudonyms and unencrypted person and event fields enabled for search at the Normal protection level."
+
+#: src/templates/core/search/partials/results.html:95
+msgid "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen."
+msgstr "If you can open the case list, you can search unencrypted fields enabled for search at the Normal protection level there."
+
+#: src/core/services/entity_list_filters.py:103
+msgid "Pseudonym oder Angaben suchen..."
+msgstr "Search by pseudonym or field values..."
+
+#: src/core/services/entity_list_filters.py:107
+msgid "Titel oder Angaben suchen..."
+msgstr "Search by title or field values..."
+
+#: src/templates/components/_field_search_match.html:2
+msgid "Treffer in den Angaben"
+msgstr "Match in field values"

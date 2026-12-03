@@ -35,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Standard-Artikeltyp** (#2994) — Unter „Verwaltung → Einstellungen → Dokumentationstypen“ lässt sich ein Standard für Wissensartikel festlegen, den die Artikelanlage vorauswählt. „Artikel anlegen“ in einer nach Typ gefilterten Redaktion übernimmt den gefilterten Typ.
 - **Typ einer Schnellvorlage wechseln** (#2843) — Unter „Verwaltung → Schnellvorlagen“ lässt sich der Dokumentationstyp einer gespeicherten Vorlage wechseln, zulässige Vorbelegungen bleiben erhalten, und das Audit nennt die entfallenen. Die Liste kennzeichnet Vorlagen mit inzwischen unzulässigen Vorbelegungen mit „Vorbelegungen prüfen“.
 - **Eigener Name auf der Anmeldeseite** (#2855) — Mit `PUBLIC_INSTANCE_NAME` legen Betreiber einen gemeinsamen öffentlichen Namen für Überschrift und Browsertitel der Anmeldeseite fest. Ohne Angabe bleibt „Anlaufstelle“.
+- **Feldsuche in Personen und Fällen** (#2865) — Die Personenliste und die globale Suche finden Personen auch über unverschlüsselte Felder der Schutzstufe „Normal“. Die Fallliste findet entsprechende Fallangaben und kennzeichnet ebenso wie die Personensuche reine Feldtreffer mit „Treffer in den Angaben“.
 
 ### Changed
 

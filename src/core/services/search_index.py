@@ -1,14 +1,30 @@
 """One eligible plaintext search index for people, cases and contacts."""
 
 from django.db import transaction
+from django.db.models import F, Q
 
-from core.models import Case, Client, Event
+from core.models import Case, Client, DocumentType, Event
 
 SEARCH_SOURCE_FIELDS = frozenset(
     {"data_json", "document_type", "document_type_id", "is_deleted", "is_active", "anonymized_at"}
 )
 SEARCH_STATE_FIELDS = ("is_deleted", "is_active", "anonymized_at")
 SEARCH_INDEX_MODELS = (Client, Case, Event)
+
+
+def search_label_or_index(queryset, query: str, *, label: str):
+    """Search an already scoped person or case queryset and mark field-only hits."""
+    if not query:
+        return queryset
+
+    label_match = Q(**{f"{label}__ilike": query})
+    field_match = Q(
+        search_text__ilike=query,
+        document_type__sensitivity=DocumentType.Sensitivity.NORMAL,
+        document_type__facility_id=F("facility_id"),
+        document_type__entity_type=queryset.model._meta.model_name,
+    )
+    return queryset.filter(label_match | field_match).annotate(field_search_match=~label_match)
 
 
 def clears_search_index(record, update_fields):
