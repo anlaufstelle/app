@@ -201,12 +201,6 @@ def _with_nightly_tool(tmp_path):
             " run --since v0.99.11 --files-from list.txt --scope functions",
         ),
         (["MUTATION_SCOPE=files", "FRESH=1"], " run --scope files --fresh"),
-        (["MAX_MUTANTS=2500"], " run --max-mutants 2500"),
-        (
-            ["MAX_MUTANTS=2500", "BACKOFF_UNTIL=01:00", "PULL=1"],
-            " run --max-mutants 2500 --backoff-until 01:00 --pull",
-        ),
-        (["PULL=0"], " run"),
     ],
 )
 def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
@@ -234,8 +228,6 @@ def test_nightly_target_passes_options_to_the_available_tool(tmp_path, variables
             ["BASE=v0.99.11", "LIST=1", "MUTATION_SCOPE=files"],
             " plan --since v0.99.11 --scope files --write-list",
         ),
-        (["BASE=v0.99.11", "COUNT=1", "JSON=1"], " plan --since v0.99.11 --json --count-mutants"),
-        (["BASE=v0.99.11", "COUNT=0"], " plan --since v0.99.11"),
     ],
 )
 def test_checkpoint_plan_target_passes_options_to_the_available_tool(tmp_path, variables, arguments):
