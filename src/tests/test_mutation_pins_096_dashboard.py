@@ -7,7 +7,7 @@ Funktion ``facility_admin_dashboard_context``:
 * der **Facility-Scope der Nutzer-Query**: ohne ihn zaehlen ``users_total``
   und ``users_without_mfa`` alle aktiven Nutzer ALLER Einrichtungen — ein
   Scoping-Leak in einer Kachel, die jede Anwendungsbetreuung auf
-  ``/verwaltung/`` sieht. Der Bestandstest
+  ``/administration/`` sieht. Der Bestandstest
   ``test_mfa_zaehler_skaliert_nicht_mit_der_nutzerzahl`` legt nur Nutzer der
   eigenen Einrichtung an und bemerkt das nicht;
 * die **Richtung der K-Anonymisierungs-Warnung**: sie gehoert in den

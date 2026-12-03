@@ -595,7 +595,7 @@ class TestBanDetailsToggle:
             page.set_default_timeout(30000)
             held = []
             # The server answers at once; the browser gets the answer only when the test lets it.
-            page.route("**/zeitstrom/ban-details/", lambda route: held.append((route, route.fetch())))
+            page.route("**/timeline/ban-details/", lambda route: held.append((route, route.fetch())))
             _open_settled_zeitstrom(page, base_url)
             before = int(page.get_by_test_id("zeitstrom-kpi-bans").get_attribute("data-count"))
 
@@ -641,7 +641,7 @@ class TestBanDetailsToggle:
                 else:
                     held.append((route, route.fetch()))
 
-            page.route("**/partials/zeitstrom/feed/**", hold_feed_refresh)
+            page.route("**/partials/timeline/feed/**", hold_feed_refresh)
             _open_settled_zeitstrom(page, base_url)
             before = int(page.get_by_test_id("zeitstrom-kpi-bans").get_attribute("data-count"))
             page.get_by_role("button", name="Hausverbot-Details ausblenden").click()
@@ -693,12 +693,12 @@ class TestBanDetailsToggle:
                 else:
                     route.continue_()
 
-            page.route("**/partials/zeitstrom/kpi/**", hold_slots)
-            page.route("**/partials/zeitstrom/bans/**", hold_slots)
+            page.route("**/partials/timeline/kpi/**", hold_slots)
+            page.route("**/partials/timeline/bans/**", hold_slots)
             failed = []
             page.on(
                 "requestfailed",
-                lambda request: failed.append(request.url) if "/partials/zeitstrom/" in request.url else None,
+                lambda request: failed.append(request.url) if "/partials/timeline/" in request.url else None,
             )
             _open_settled_zeitstrom(page, base_url)
             page.get_by_role("button", name="Hausverbot-Details ausblenden").click()
@@ -753,7 +753,7 @@ class TestBanDetailsToggle:
                 else:
                     held.append(route)
 
-            page.route("**/zeitstrom/ban-details/", hold_first_post)
+            page.route("**/timeline/ban-details/", hold_first_post)
             _open_settled_zeitstrom(page, base_url)
             before = int(page.get_by_test_id("zeitstrom-kpi-bans").get_attribute("data-count"))
 
@@ -775,7 +775,7 @@ class TestBanDetailsToggle:
 
             with page.expect_response(
                 lambda response: (
-                    "/zeitstrom/ban-details/" in response.url and _posted_ban_details(response.request) == "show"
+                    "/timeline/ban-details/" in response.url and _posted_ban_details(response.request) == "show"
                 )
             ):
                 held[0].continue_()
@@ -804,7 +804,7 @@ class TestBanDetailsToggle:
             page = context.new_page()
             page.set_default_timeout(30000)
             held = []
-            page.route("**/zeitstrom/ban-details/", lambda route: held.append((route, route.fetch())))
+            page.route("**/timeline/ban-details/", lambda route: held.append((route, route.fetch())))
             _open_settled_zeitstrom(page, base_url)
             before = int(page.get_by_test_id("zeitstrom-kpi-bans").get_attribute("data-count"))
 

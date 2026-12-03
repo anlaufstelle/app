@@ -70,7 +70,7 @@ FieldTemplate.objects.filter(pk__in={values["core_ids"]!r}, document_type_fields
 def test_personal_editorial_view_retains_fields_and_reviews_bulk_actions(lead_page, base_url, editorial_articles):
     page = lead_page
     data, suffix, view_name = editorial_articles
-    editorial = f"{base_url}/knowledge/redaktion/"
+    editorial = f"{base_url}/knowledge/editorial/"
     query = urlencode({"doc_type": data["type"], f"f.{data['slug']}": "1"})
     page.goto(f"{editorial}?{query}")
     table = page.get_by_role("table", name="Redaktion")
@@ -114,11 +114,11 @@ def test_editorial_column_links_and_mobile_open_action(lead_page, base_url, edit
     page = lead_page
     _data, suffix, _view_name = editorial_articles
     title = f"Alpha {suffix}"
-    page.goto(f"{base_url}/knowledge/redaktion/?{urlencode({'q': title})}")
+    page.goto(f"{base_url}/knowledge/editorial/?{urlencode({'q': title})}")
     table = page.get_by_role("table", name="Redaktion")
     row = table.get_by_role("row").filter(has_text=title)
     expect(table.get_by_role("columnheader").last).to_have_text("Aktionen")
-    expect(row.get_by_role("link", name=title, exact=True)).to_have_attribute("href", re.compile("/bearbeiten/$"))
+    expect(row.get_by_role("link", name=title, exact=True)).to_have_attribute("href", re.compile("/edit/$"))
     expect(row.get_by_role("link", name=f"Veröffentlichte Fassung · {title}")).to_be_visible()
 
     views_menu(page)
@@ -144,4 +144,4 @@ def test_editorial_column_links_and_mobile_open_action(lead_page, base_url, edit
     expect(open_action).to_be_visible()
     open_action.focus()
     open_action.press("Enter")
-    expect(page).to_have_url(re.compile("/bearbeiten/$"))
+    expect(page).to_have_url(re.compile("/edit/$"))

@@ -896,7 +896,7 @@ class TestZeitstromHeaderAndFiguresAt390:
         shift = page.get_by_test_id("zeitstrom-shift-select")
         expect(shift).to_be_focused()
         with page.expect_response(
-            lambda response: "/partials/zeitstrom/feed/" in response.url and response.status == 200
+            lambda response: "/partials/timeline/feed/" in response.url and response.status == 200
         ):
             shift.press("End")
         expect(sheet).to_be_hidden()

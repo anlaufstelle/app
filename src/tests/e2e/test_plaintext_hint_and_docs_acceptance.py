@@ -229,14 +229,14 @@ class TestHelpAndDsgvoPages:
             page = context.new_page()
             page.set_default_timeout(20000)
             errors = track_console_errors(page)
-            for path in ["/hilfe/"] + [f"/hilfe/{slug}/" for slug in HELP_SLUGS]:
+            for path in ["/help/"] + [f"/help/{slug}/" for slug in HELP_SLUGS]:
                 response = page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
                 assert response is not None and response.status == 200, f"{path}: {response and response.status}"
                 expect(page.locator("#main-content h1")).to_be_visible()
                 leaks = PLACEHOLDER_LEAK.findall(page.locator("#main-content").inner_text())
                 assert not leaks, f"{path}: placeholder leak {leaks}"
             # external documentation links of the overview point to files that exist in the repository
-            page.goto(f"{base_url}/hilfe/", wait_until="domcontentloaded")
+            page.goto(f"{base_url}/help/", wait_until="domcontentloaded")
             hrefs = page.locator("#main-content a[target='_blank']").evaluate_all("els => els.map(e => e.href)")
             assert hrefs, "the help overview must link the manual"
             assert errors == [], f"console errors: {errors}"
@@ -251,7 +251,7 @@ class TestHelpAndDsgvoPages:
         ) as context:
             page = context.new_page()
             page.set_default_timeout(20000)
-            response = page.goto(f"{base_url}/dsgvo/", wait_until="domcontentloaded")
+            response = page.goto(f"{base_url}/gdpr/", wait_until="domcontentloaded")
             assert response is not None and response.status == 200
             title, notice = (
                 ("Record of processing activities", "The templates are available in German.")
@@ -261,10 +261,10 @@ class TestHelpAndDsgvoPages:
             main = page.locator("#main-content")
             expect(main.get_by_role("cell", name=title, exact=True)).to_be_visible()
             expect(main.get_by_text(notice)).to_be_visible()
-            links = page.locator("#main-content a[href^='/dsgvo/']").evaluate_all(
+            links = page.locator("#main-content a[href^='/gdpr/']").evaluate_all(
                 "els => els.map(e => e.getAttribute('href'))"
             )
-            documents = sorted(set(links) - {"/dsgvo/"})
+            documents = sorted(set(links) - {"/gdpr/"})
             assert len(documents) == 7, f"expected seven linked documents, got {documents}"
             for document in documents:
                 download = context.request.get(f"{base_url}{document}")

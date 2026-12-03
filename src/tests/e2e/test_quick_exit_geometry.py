@@ -63,7 +63,7 @@ ONLINE_PATHS = [
     "/config/document-types/",
     "/config/field-templates/",
     "/import/",
-    "/verwaltung/zugaenge/",
+    "/administration/access/",
     # Standalone page (no layout) with its own copy of the button, see the module docstring.
     "/password-change/",
 ]

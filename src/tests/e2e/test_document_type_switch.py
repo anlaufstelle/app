@@ -85,7 +85,7 @@ def _create_url(base_url: str, kind: str, seed: dict) -> str:
         "case": f"{base_url}/cases/new/",
         "episode": f"{base_url}/cases/{seed['case_pk']}/episodes/new/",
         "workitem": f"{base_url}/workitems/new/",
-        "knowledge": f"{base_url}/knowledge/neu/",
+        "knowledge": f"{base_url}/knowledge/new/",
     }[kind]
 
 

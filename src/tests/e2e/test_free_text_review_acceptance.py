@@ -243,7 +243,7 @@ def test_staff_gets_403_on_list_and_target_page(staff_page, base_url, e2e_env):
 
 
 def test_lead_reaches_the_review_through_the_privacy_hub_tab(lead_page, base_url):
-    lead_page.goto(f"{base_url}/datenschutz/", wait_until="domcontentloaded")
+    lead_page.goto(f"{base_url}/privacy/", wait_until="domcontentloaded")
     assert lead_page.get_by_test_id("nav-free-text-review").count() == 0
     lead_page.get_by_test_id("subnav-tab-free-text-review").click()
     expect(lead_page.get_by_role("heading", name="Freitext-Review", level=1)).to_be_visible()

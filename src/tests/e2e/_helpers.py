@@ -359,7 +359,7 @@ def enter_sudo_mode(page, base_url, password=SEED_PASSWORD):
 
 def set_facility_module(page, base_url, field, enabled):
     """Toggle a module through the facility settings form."""
-    url = f"{base_url}/verwaltung/einstellungen/"
+    url = f"{base_url}/administration/settings/"
     page.goto(url, wait_until="domcontentloaded")
     switch = page.locator(f'input[name="{field}"]')
     if not switch.count():

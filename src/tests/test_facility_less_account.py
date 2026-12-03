@@ -79,7 +79,7 @@ def _named_routes():
 class TestTicketwegHilfeRueckweg:
     """Der im Ticket beschriebene Weg, mit ``follow=True``.
 
-    ``/hilfe/`` traegt nur ``LoginRequiredMixin`` und ist damit erreichbar; der
+    ``/help/`` traegt nur ``LoginRequiredMixin`` und ist damit erreichbar; der
     Rueckweg der Uebersicht zeigt fuer Nicht-Superadmins auf die Startseite
     (``core:home`` = ``/``, Refs #2991), und ``build_zeitstrom_page_scope`` brach dort an
     ``str(facility.pk)``. Die AuthZ-Matrix folgt Redirects NICHT und sah den
@@ -146,7 +146,7 @@ class TestAttributzugriffsKlasse:
     """Die gefaehrlichere Klasse: Dereferenzierung von ``None`` ohne pk in der
     URL — diese Routen sind ohne jedes Vorwissen erreichbar.
 
-    ``/verwaltung/`` bricht in ``services/dashboard/main.py`` an
+    ``/administration/`` bricht in ``services/dashboard/main.py`` an
     ``facility.settings``, ``/retention/`` in ``retention/proposals.py`` an
     derselben Stelle.
     """
@@ -168,7 +168,7 @@ class TestGegenprobeRolle:
     Rollen sperrt. ``super_admin`` traegt ``facility=None`` per Design — 70 der
     257 AuthZ-Matrix-Methodenzeilen haengen daran."""
 
-    @pytest.mark.parametrize("path", ["/hilfe/", "/account/", "/start/", "/system/"])
+    @pytest.mark.parametrize("path", ["/help/", "/account/", "/start/", "/system/"])
     def test_super_admin_passiert_unveraendert(self, client, super_admin_user, path):
         client.force_login(super_admin_user)
 
@@ -182,7 +182,7 @@ class TestGegenprobeZustand:
     """Ein ``facility_admin`` MIT Einrichtung bleibt unberuehrt — der Guard
     haengt am Zustand, nicht an der Rolle."""
 
-    @pytest.mark.parametrize("path", ["/", "/hilfe/", "/account/", "/start/", "/verwaltung/", "/retention/"])
+    @pytest.mark.parametrize("path", ["/", "/help/", "/account/", "/start/", "/administration/", "/retention/"])
     def test_admin_mit_einrichtung_unveraendert(self, client, admin_user, path):
         client.force_login(admin_user)
 
@@ -200,7 +200,7 @@ class TestGuardMechanik:
     """Der Guard sitzt in ``FacilityScopeMiddleware`` — nicht als neue
     Middleware und nicht als Mixin.
 
-    Als Mixin waere er wirkungslos: ``/hilfe/``, ``/account/``, ``/start/``,
+    Als Mixin waere er wirkungslos: ``/help/``, ``/account/``, ``/start/``,
     ``/sudo/``, die MFA-Kette und der Rueckzugs-Dialog tragen gar kein
     Rollen-Mixin, und alle Access-Mixins in ``views/mixins.py`` sind reine
     Rollenvergleiche ohne Facility-Bezug. Als eigene Middleware waere die
@@ -414,7 +414,7 @@ class TestWhitelistIstAusDerAuthzTabelleAbgeleitet:
 
     def test_jede_public_und_auth_flow_route_ist_erreichbar(self):
         """Gegenrichtung: ohne sie sperrte der Guard Login, MFA, Sudo,
-        Passwort-Reset, /hilfe/, /account/, /start/, die Offline-Shells und
+        Passwort-Reset, /help/, /account/, /start/, die Offline-Shells und
         /health/ aus — das Konto saesse fest."""
         routes = _named_routes()
 

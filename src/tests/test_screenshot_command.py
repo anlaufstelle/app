@@ -112,7 +112,7 @@ class TestNeueFlaechenV081:
     """
 
     def test_hub_shots_exist_with_admin_role(self):
-        """Beide Hubs zeigen Verwaltungs-Statuslisten; ``/verwaltung/`` sitzt
+        """Beide Hubs zeigen Verwaltungs-Statuslisten; ``/administration/`` sitzt
         hinter ``FacilityAdminRequiredMixin`` — wie beim dsgvo-paket-Shot
         braucht es den admin-Login (emma ist nur LEAD).
         """

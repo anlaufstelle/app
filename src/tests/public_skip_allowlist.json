@@ -105,14 +105,14 @@
     "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
   },
   {
-    "nodeid": "src/tests/e2e/test_demo_scenario_switch.py::test_anonymous_legal_pages_have_no_demo_offline_alert[chromium-/datenschutzerklaerung/]",
+    "nodeid": "src/tests/e2e/test_demo_scenario_switch.py::test_anonymous_legal_pages_have_no_demo_offline_alert[chromium-/privacy-policy/]",
     "profile": "public",
     "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
     "requires_env": "E2E_DEMO_MODE=1",
     "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
   },
   {
-    "nodeid": "src/tests/e2e/test_demo_scenario_switch.py::test_anonymous_legal_pages_have_no_demo_offline_alert[chromium-/impressum/]",
+    "nodeid": "src/tests/e2e/test_demo_scenario_switch.py::test_anonymous_legal_pages_have_no_demo_offline_alert[chromium-/imprint/]",
     "profile": "public",
     "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
     "requires_env": "E2E_DEMO_MODE=1",
