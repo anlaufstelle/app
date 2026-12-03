@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- **Links auf die Anwendung anpassen** (#3194) — Alle Adressen sind englisch und die alten liefern 404; Links von außen, etwa von der eigenen Webseite auf `/impressum/` und `/datenschutzerklaerung/`, müssen auf `/imprint/` und `/privacy-policy/` zeigen.
+- Keine.
 
 ### Security
 
@@ -21,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Konfiguration übertragen** (#2827, #2844) — Die Anwendungsbetreuung kann Konfigurationen herunterladen und in einer Einrichtung aus einem Upload oder aus dem Katalog übernehmen. Eine Vorschau zeigt Änderungen und erstellt vor der Übernahme eine Sicherung, einzelne Typen lassen sich kopieren.
 - **Konfigurationspakete auf der Kommandozeile** (#2834, #2831) — `export_package` schreibt die Konfiguration einer Einrichtung als Paket im Format v2, `load_package` übernimmt daraus auch Zeitfenster und Schnellvorlagen. Aufbewahrungsfristen aus einem Paket übernimmt es nur mit `--apply-retention`, die Aufrufe stehen im [Ops-Runbook § 3.5](docs/ops-runbook.md#35-manuelle-ausfuehrung).
-- **Zeiterfassung mit Fallbezug** (#2801, #2802, #2803, #2804, #2805, #2806) — Kontakte lassen sich Wirkungszielen, Meilensteinen und Episoden zuordnen und als abrechenbar markieren. Die Fallliste zeigt Budgetwerte, der Zeitbericht wertet sichtbare Kontaktzeiten aus.
+- **Zeiterfassung mit Fallbezug** (#2801, #2802, #2803, #2804, #2805, #2806) — Kontakte lassen sich Wirkungszielen, Meilensteinen und Episoden zuordnen und als abrechenbar markieren. Fallliste, Ziele und Meilensteine zeigen Budgetwerte wie die Fallakte in Stunden und Minuten, der Zeitbericht wertet sichtbare Kontaktzeiten aus.
 - **Tag und Schicht auf der Startseite und in Listen** (#3124) — Der Startseiten-Baustein „Tag und Schicht“ öffnet Zeitstrom, Ereignisse und Aktivitäten mit denselben Einträgen für den gewählten Tag und die gewählte Schicht. In den Listen „Ereignisse“ und „Aktivitäten“ lässt sich diese Auswahl ein- und ausschalten, übrige Filter und die Sortierung bleiben erhalten.
 - **Navigationszähler aktualisieren sich selbst** (#2036) — Die Zähler für Aufgaben, Löschanträge, Berichtigungen und den Bereich Datenschutz aktualisieren sich in sichtbaren Tabs alle 30 Sekunden und bei Rückkehr in den Tab. Der Abruf zählt nicht als Aktivität und verlängert die Sitzung nicht.
 - **Schnellvorlagen auf der Startseite und Kategorien im Wissen** (#2991) — Unter „Startseite anpassen“ lassen sich Bausteine mit Schnellvorlagen für Personen, Fälle, Episoden und Aufgaben einblenden, für Leitung und Anwendungsbetreuung auch für Artikel. Die Übersicht unter Wissen lässt sich nach Kategorie eingrenzen, auch zusammen mit der Suche.
@@ -50,7 +50,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Übergabe als eigene Seite** (#2791) — Die Übergabe öffnet sich über einen eigenen Eintrag in der Seitenleiste und mobil unter „Mehr“ unter `/handover/`, der Umschalter „Feed | Übergabe“ im Zeitstrom entfällt. Links mit `?view=uebergabe` öffnen die Übergabe mit Datum und Schicht, `/uebergabe/` antwortet weiter mit 404.
 - **Erster Statistik-Snapshot gleich nach der Installation** (#2922) — Der Migrationsjob führt nach Installation und Updates einen Snapshot-Lauf aus, solange es noch keinen erfolgreichen gibt; ein Fehlschlag hält das Deployment nicht an und wird beim nächsten Migrationsjob wiederholt. Die Compliance-Karte „Statistik-Snapshots“ nennt Zeitplan, Zeitzone und nächsten Lauf.
 - **Personenliste sortiert nach deutschen Regeln** (#2983) — Personenliste, Personensuche und Personenauswahl sortieren Namen jetzt wie ein Wörterbuch, online und offline gleich: Groß- und Kleinbuchstaben stehen beieinander, Umlaute beim Grundbuchstaben und Zahlen nach ihrem Wert. Bisher galt „Zora, anna, Ärger“, jetzt „anna, Ärger, Zora“.
-- **Englische Adressen** (#3194) — Alle Seiten haben englische Pfade wie `/administration/`, `/privacy/`, `/help/`, `/notes/` und `/gdpr/`, die Rechtstexte liegen unter `/imprint/` und `/privacy-policy/`; die alten Adressen liefern 404, Lesezeichen und externe Links darauf müssen angepasst werden.
 
 ### Removed
 

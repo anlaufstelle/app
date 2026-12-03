@@ -1,6 +1,6 @@
 """In-app help links to the published user guide and FAQ (Refs #1904).
 
-The help overview already exists (``/help/``, footer link); it lacked a way
+The help overview already exists (``/hilfe/``, footer link); it lacked a way
 to the full user guide and the FAQ, both shipped as Markdown files in the
 public repository. The links must follow ``settings.SOURCE_CODE_URL`` so a
 fork automatically points at its own mirror, exactly like the existing

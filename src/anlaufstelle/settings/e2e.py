@@ -48,5 +48,5 @@ if DEMO_MODE:
     UMAMI_SCRIPT_SRC = os.environ.get("E2E_UMAMI_SCRIPT_SRC", "")
     UMAMI_RECORDER_SRC = os.environ.get("E2E_UMAMI_RECORDER_SRC", "")
     UMAMI_REQUIRE_CONSENT = True
-    DEMO_LEGAL_IMPRINT_URL = "/imprint/"
-    DEMO_LEGAL_PRIVACY_URL = "/privacy-policy/"
+    DEMO_LEGAL_IMPRINT_URL = "/impressum/"
+    DEMO_LEGAL_PRIVACY_URL = "/datenschutzerklaerung/"

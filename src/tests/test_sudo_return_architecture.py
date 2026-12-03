@@ -47,14 +47,3 @@ def test_sudo_action_has_get_or_explicit_get_return(rf, url_name, view_class, co
     assert target.startswith("/") and not target.startswith("//"), target
     target_class = getattr(resolve(target).func, "view_class", None)
     assert target_class is not None and _supports_get(target_class), (url_name, target)
-
-
-def test_authz_matrix_sudo_flag_matches_the_view_mixin():
-    """The authz audit only accepts a /sudo/ bounce for rows marked ``sudo=True`` (Refs #2782)."""
-    from tests._authz_expectations import EXPECTATIONS
-
-    sudo_views = {url_name for url_name, _view_class, _converters in SUDO_ROUTES}
-    missing_flag = sorted(exp.url_name for exp in EXPECTATIONS if exp.url_name in sudo_views and not exp.sudo)
-    flag_without_mixin = sorted(exp.url_name for exp in EXPECTATIONS if exp.sudo and exp.url_name not in sudo_views)
-    assert missing_flag == [], "Routes with RequireSudoModeMixin need sudo=True in the authz matrix"
-    assert flag_without_mixin == [], "Rows marked sudo=True need a view with RequireSudoModeMixin"

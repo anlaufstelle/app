@@ -245,7 +245,7 @@ class TestSchichtnotizSichtbarkeit:
     ):
         admin = authenticated_page
         enter_sudo_mode(admin, base_url)
-        settings_url = f"{base_url}/administration/settings/"
+        settings_url = f"{base_url}/verwaltung/einstellungen/"
         handover_url = f"{base_url}/handover/?date={VERGANGENES_DATUM}&time_filter={alte_notiz}"
 
         def set_handover(enabled):

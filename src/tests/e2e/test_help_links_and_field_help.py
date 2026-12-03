@@ -64,7 +64,7 @@ class TestFieldConditionsHelpLink:
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(f"{base_url}/cases/", wait_until="domcontentloaded")
 
-        expect(page.get_by_test_id("footer-help")).to_have_attribute("href", "/help/faelle/")
+        expect(page.get_by_test_id("footer-help")).to_have_attribute("href", "/hilfe/faelle/")
         _open_help_from_mobile_more(page)
         expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
         # The back link returns to the reading page the help was opened from (#1802).
@@ -76,7 +76,7 @@ class TestFieldConditionsHelpLink:
         _open_help_from_mobile_more(page)
         overview = page.get_by_test_id("help-overview")
         expect(overview).to_be_visible()
-        overview.locator('a[href="/help/faelle/"]').click()
+        overview.locator('a[href="/hilfe/faelle/"]').click()
         expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
         page.get_by_role("link", name="Hilfe-Übersicht").click()
         expect(page.get_by_test_id("help-overview")).to_be_visible()
@@ -101,7 +101,7 @@ class TestFieldConditionsHelpLink:
         expect(help_block).to_have_attribute("open", "")
         help_block.get_by_role("link", name="Mehr erfahren").click()
 
-        page.wait_for_url("**/help/verwaltung/#feldbedingungen")
+        page.wait_for_url("**/hilfe/verwaltung/#feldbedingungen")
         section = page.locator("#feldbedingungen")
         expect(section).to_be_visible()
         expect(section).to_be_in_viewport()
@@ -113,7 +113,7 @@ class TestFieldConditionsHelpLink:
     @pytest.mark.parametrize("slug", ("verwaltung", "datenschutz"))
     def test_help_pages_with_sections_pass_axe(self, config_editor_page, base_url, slug):
         page = config_editor_page
-        page.goto(f"{base_url}/help/{slug}/", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/hilfe/{slug}/", wait_until="domcontentloaded")
         expect(page.locator(f'[data-help-slug="{slug}"]')).to_be_visible(timeout=15000)
 
         _scan(page, base_url, f"help-{slug}")

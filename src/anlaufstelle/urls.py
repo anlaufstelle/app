@@ -106,8 +106,8 @@ urlpatterns = [
     ),
     # Oeffentliche Rechtstexte: unveraenderte Demo-Templates oder konfigurierte
     # Betreiberdateien; ohne beides 404. Refs #1641, #2076.
-    path("imprint/", DemoImprintView.as_view(), name="demo_imprint"),
-    path("privacy-policy/", DemoPrivacyView.as_view(), name="demo_privacy"),
+    path("impressum/", DemoImprintView.as_view(), name="demo_imprint"),
+    path("datenschutzerklaerung/", DemoPrivacyView.as_view(), name="demo_privacy"),
     # Demo-Bereichsauswahl + -wechsel (Refs #2285): nur bei DEMO_MODE erreichbar
     # (404 sonst, dieselbe Doktrin wie die beiden Rechtstexte oben).
     path("demo/", DemoScenarioSelectView.as_view(), name="demo_scenario_select"),

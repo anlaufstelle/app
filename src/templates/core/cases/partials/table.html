@@ -1,4 +1,4 @@
-{% load i18n list_bulk_tags %}
+{% load i18n list_bulk_tags core_tags %}
 
 {% if filter_form_oob %}
 {% include "components/_entity_list_filter_form.html" %}
@@ -99,10 +99,10 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
         {% if show_case_budgets and case.list_time_budget %}
         {% with budget=case.list_time_budget %}
         <dl class="mt-2 flex flex-wrap gap-x-4 text-xs text-ink">
-            <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{% blocktranslate with minutes=budget.planned %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+            <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{{ budget.planned|budget_duration }}</dd></div>
             {% if budget.has_duration_field %}
-            <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{% blocktranslate with minutes=budget.used|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
-            <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{% blocktranslate with minutes=budget.remaining|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}</dd></div>
+            <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{{ budget.used|budget_duration }}</dd></div>
+            <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{{ budget.remaining|budget_duration }}</dd></div>
             {% endif %}
         </dl>
         <p class="my-1 text-xs">{% include "core/cases/partials/budget_state.html" %}</p>

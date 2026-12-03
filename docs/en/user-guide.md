@@ -4,7 +4,7 @@
 
 This guide is intended for social workers, managers, and assistants working in open consultation hours and advice centers, drop-in centers, emergency shelters, awareness teams, women's shelters, youth work, and other low-threshold social service facilities that use Anlaufstelle.
 
-This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are linked inside the application under "Help" (`/help/`) (Refs #1904).
+This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are linked inside the application under "Help" (`/hilfe/`) (Refs #1904).
 
 ---
 
@@ -653,7 +653,7 @@ Each person has a **contact stage**:
 | **Pseudonym only** | Only the pseudonym is stored, plus the age group |
 | **With additional details** | Additional personal details are stored (restricted access, opening the person detail page (once per page request) is logged) |
 
-> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request), as is opening that person's page under **Privacy → Data subject rights** (`/privacy/data-subject-rights/<id>/`). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
+> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request), as is opening that person's page under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/<id>/`). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
 
 ### Creating a Person
 
@@ -1211,8 +1211,8 @@ A case groups related contacts. Case management stays enabled unless application
 
 Budgets are editable in open cases without a legal hold.
 
-The list shows planned, used and remaining time along with the budget
-status. Filter for planned, nearly used or exceeded budgets. Sort by
+The list shows planned, used and remaining time in hours and minutes,
+like the case record, along with the budget status. Filter for planned, nearly used or exceeded budgets. Sort by
 utilization in either direction.
 
 ### Case List
@@ -1383,7 +1383,7 @@ Choose a contact from the case at an outcome goal and select a milestone if need
 2. Click **+**.
 3. The milestone appears as a checklist entry.
 
-**Time budgets for goals and milestones:** With **Time budget** enabled, enter hours and minutes when creating or editing a goal or milestone. Use **Edit milestone** to change its title and budget. A goal includes time from contacts linked to it and to its milestones. The case also includes contacts without a goal. The case record warns when the sum of the child budgets exceeds the parent budget.
+**Time budgets for goals and milestones:** With **Time budget** enabled, enter hours and minutes when creating or editing a goal or milestone. Use **Edit milestone** to change its title and budget. Goals and milestones show planned, used and remaining time in hours and minutes, like the case record. A goal includes time from contacts linked to it and to its milestones. The case also includes contacts without a goal. The case record warns when the sum of the child budgets exceeds the parent budget.
 
 **Checking off a milestone:** Click the circle next to the milestone. Checked milestones are shown with a strikethrough. Clicking again removes the checkmark.
 
@@ -1455,5 +1455,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 4a8833eae980e70fefcf8afb143a4be93ecaf8c6 -->
+<!-- source-hash: f637652115d37140bac149ecd501ce87f65540ee -->
 <!-- translation-date: 2026-12-03 -->

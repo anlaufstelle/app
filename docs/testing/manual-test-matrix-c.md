@@ -97,7 +97,7 @@
 
 **Schritte:**
 1. Mit `admin` einloggen, Sudo-Mode betreten.
-2. `/gdpr/` öffnen — DSGVO-Paket-View.
+2. `/dsgvo/` öffnen — DSGVO-Paket-View.
 3. Einwilligungs-Template (Information für Personen, Art. 13/14) als Markdown herunterladen.
 4. Inhalt prüfen: Hinweise auf Zweck, Speicherdauer, Widerruflichkeit, Empfänger:innen.
 
@@ -517,7 +517,7 @@
 **Voraussetzung:** Sudo-Mode.
 
 **Schritte:**
-1. `/gdpr/` öffnen, **„DSFA"** herunterladen.
+1. `/dsgvo/` öffnen, **„DSFA"** herunterladen.
 2. Template prüfen:
    - Beschreibung der Verarbeitung.
    - Notwendigkeit + Verhältnismäßigkeit.
@@ -804,7 +804,7 @@ Stammdaten, Session/MFA, Retention-Basis, Retention-Workflow, K-Anonymisierung, 
 
 **Schritte:**
 1. Als `super_admin` einloggen.
-2. Nacheinander aufrufen: `/system/`, `/system/audit/`, `/system/lockouts/`, `/system/retention/`, `/system/legal-holds/`, `/system/processing-records/`, `/system/maintenance/`.
+2. Nacheinander aufrufen: `/system/`, `/system/audit/`, `/system/lockouts/`, `/system/retention/`, `/system/legal-holds/`, `/system/vvt/`, `/system/maintenance/`.
 3. Im System-Audit (`/system/audit/`) auf `Action=SYSTEM_VIEW` filtern.
 4. Pro Aufruf muss ein Eintrag erscheinen mit `target_type=<View-Klassenname>` und `ip_address` aus dem Request.
 

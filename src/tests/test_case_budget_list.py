@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -78,3 +80,31 @@ def test_one_contact_query_for_all_budgeted_cases(
     with django_assert_num_queries(1):
         budgets = time_budget.case_time_budgets(facility.pk, staff_user, {case_open.pk: 45})
     assert budgets[case_open.pk].used == 30
+
+
+def test_list_shows_budget_values_in_hours_and_minutes(
+    client, staff_user, client_identified, settings_obj, doc_type_contact
+):
+    """Table cells and mobile cards use the case-file format (Refs #2805 of #2799)."""
+    facility = staff_user.facility
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    case = Case.objects.create(
+        facility=facility, client=client_identified, title="Stundenfall", time_budget_minutes=100
+    )
+    Event.objects.create(
+        facility=facility,
+        case=case,
+        client=client_identified,
+        document_type=doc_type_contact,
+        occurred_at=timezone.now(),
+        data_json={"dauer": 130},
+    )
+    client.force_login(staff_user)
+
+    html = re.sub(r"\s+", " ", client.get(reverse("core:case_list")).content.decode())
+
+    for text in ("1 Std. 40 Min.", "2 Std. 10 Min.", "-30 Min."):
+        # once in the table cell and once in the mobile card
+        assert html.count(text) == 2, text
+    assert "100 Min." not in html and "130 Min." not in html

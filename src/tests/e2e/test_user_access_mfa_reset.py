@@ -152,32 +152,32 @@ def test_facility_admin_resets_second_factor_and_next_sign_in_sets_it_up(
     console_errors = track_console_errors(page)
     username = f"e2e_mfa_reset_{uuid.uuid4().hex[:8]}"
     user_pk = _create_enrolled_user(e2e_env, username, facility_of="admin")
-    detail_url = f"{base_url}/administration/access/{user_pk}/"
+    detail_url = f"{base_url}/verwaltung/zugaenge/{user_pk}/"
 
     # The account page is a management page: the sudo step comes first.
     page.goto(detail_url, wait_until="domcontentloaded")
     page.wait_for_url(lambda url: "/sudo/" in url, timeout=30000, wait_until="domcontentloaded")
     page.fill('input[name="password"]', SEED_PASSWORD)
     page.get_by_role("button", name="Bestätigen und fortfahren").click()
-    page.wait_for_url(lambda url: url.rstrip("/").endswith(f"/access/{user_pk}"), timeout=30000)
+    page.wait_for_url(lambda url: url.rstrip("/").endswith(f"/zugaenge/{user_pk}"), timeout=30000)
 
     reset_link = page.locator('[data-testid="user-access-mfa-reset"]')
     expect(reset_link).to_be_visible()
     reset_link.click()
-    page.wait_for_url(lambda url: url.endswith(f"/access/{user_pk}/second-factor/"), timeout=30000)
+    page.wait_for_url(lambda url: url.endswith(f"/zugaenge/{user_pk}/zweiter-faktor/"), timeout=30000)
     confirm = page.locator('[data-testid="user-access-mfa-reset-confirm"]')
     expect(confirm).to_contain_text("Authenticator-Apps, Passkeys und Backup-Codes")
     expect(page.locator("h1")).to_have_text("Zweiten Faktor zurücksetzen")
 
     # Cancel leaves everything in place.
     page.locator('[data-testid="user-access-mfa-reset-cancel"]').click()
-    page.wait_for_url(lambda url: url.rstrip("/").endswith(f"/access/{user_pk}"), timeout=30000)
+    page.wait_for_url(lambda url: url.rstrip("/").endswith(f"/zugaenge/{user_pk}"), timeout=30000)
     assert _factor_state(e2e_env, user_pk, "admin")["totp"] == 1
 
     page.locator('[data-testid="user-access-mfa-reset"]').click()
-    page.wait_for_url(lambda url: url.endswith("/second-factor/"), timeout=30000)
+    page.wait_for_url(lambda url: url.endswith("/zweiter-faktor/"), timeout=30000)
     page.locator('[data-testid="user-access-mfa-reset-submit"]').click()
-    page.wait_for_url(lambda url: url.rstrip("/").endswith(f"/access/{user_pk}"), timeout=30000)
+    page.wait_for_url(lambda url: url.rstrip("/").endswith(f"/zugaenge/{user_pk}"), timeout=30000)
     expect(
         page.get_by_text("Der zweite Faktor wurde zurückgesetzt und alle Sitzungen des Zugangs wurden beendet.")
     ).to_be_visible()
@@ -198,7 +198,7 @@ def test_facility_admin_resets_second_factor_and_next_sign_in_sets_it_up(
 
     # The own account is not resettable through this path.
     own_pk = _shell(e2e_env, "from core.models import User; print(User.objects.get(username='admin').pk)")
-    own_response = page.goto(f"{base_url}/administration/access/{own_pk}/second-factor/")
+    own_response = page.goto(f"{base_url}/verwaltung/zugaenge/{own_pk}/zweiter-faktor/")
     assert own_response is not None and own_response.status == 403
 
     # Next sign-in of the target: mandatory 2FA, no factor -> setup.

@@ -2,7 +2,7 @@
 
 Dieses Handbuch richtet sich an Fachkräfte, Leitungen und Assistenzen in offenen Sprechstunden und Beratungsstellen, Kontaktläden, Notschlafstellen, Awareness-Teams, Frauenhäusern, der Jugendarbeit und anderen niedrigschwelligen sozialen Einrichtungen, die mit Anlaufstelle arbeiten.
 
-Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilfe" (`/help/`) verlinkt (Refs #1904).
+Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilfe" (`/hilfe/`) verlinkt (Refs #1904).
 
 ---
 
@@ -651,7 +651,7 @@ Jede Person hat eine **Kontaktstufe**:
 | **Nur Pseudonym** | Es ist nur das Pseudonym hinterlegt, dazu die Altersgruppe |
 | **Mit Zusatzangaben** | Zusätzliche persönliche Angaben sind hinterlegt (eingeschränkter Zugriff, das Öffnen der Personen-Detailseite (einmal je Seitenaufruf) wird protokolliert) |
 
-> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf), ebenso das Öffnen ihrer Personenseite unter **Datenschutz → Betroffenenrechte** (`/privacy/data-subject-rights/<id>/`). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
+> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf), ebenso das Öffnen ihrer Personenseite unter **Datenschutz → Betroffenenrechte** (`/datenschutz/betroffenenrechte/<id>/`). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
 
 ### Person anlegen
 
@@ -1211,7 +1211,8 @@ Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist 
 
 Budgets lassen sich in offenen Fällen ohne Aufbewahrungssperre ändern.
 
-Die Liste zeigt **Soll**, **Ist**, **Rest** und den Budgetstand. Filtern
+Die Liste zeigt **Soll**, **Ist** und **Rest** wie die Fallakte in Stunden
+und Minuten, dazu den Budgetstand. Filtern
 Sie nach geplanten, fast aufgebrauchten oder überschrittenen Budgets.
 Die Auslastung lässt sich auf- oder absteigend sortieren.
 
@@ -1384,7 +1385,7 @@ Wählen Sie bei einem Wirkungsziel einen Kontakt aus dem Fall und bei Bedarf ein
 2. Klicken Sie auf **+**.
 3. Der Meilenstein erscheint als Checklisten-Eintrag.
 
-**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis.
+**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Ziel und Meilenstein zeigen Soll, Ist und Rest wie die Fallakte in Stunden und Minuten. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis.
 
 **Meilenstein abhaken:** Klicken Sie auf den Kreis neben dem Meilenstein. Abgehakte Meilensteine werden durchgestrichen dargestellt. Erneutes Klicken hebt die Markierung wieder auf.
 
