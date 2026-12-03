@@ -326,25 +326,35 @@ class TestComplianceServiceLayerDirectionGuard:
 
 
 class TestPackageCommandEntryGuard:
-    """``apply_package_from_command`` bleibt ein Einstieg nur fuer Verwaltungsbefehle.
+    """Die rechtefreien Einstiege des Paketdienstes bleiben dort, wo sie hingehoeren.
 
-    Refs #2835: Die Funktion nimmt jede Einrichtung und prueft keine Rechte — sie
-    ist der Kommandozeilen-Weg mit BYPASSRLS-Rolle. Request-Code muss
-    ``apply_package`` nehmen, das Einrichtung und Rolle aus dem Request liest.
-    Geprueft wird jede Verwendung des Namens im App-Code, auch Lazy-Imports.
+    Refs #2835: ``apply_package_from_command`` nimmt jede Einrichtung und prueft
+    keine Rechte — der Kommandozeilen-Weg mit BYPASSRLS-Rolle, erlaubt nur in
+    Verwaltungsbefehlen. Der gemeinsame Kern ``_apply_and_audit`` hat dieselben
+    Befugnisse und bleibt in ``services/packages/apply.py``. Request-Code nimmt
+    ``apply_package``, das Einrichtung und Rolle aus dem Request liest.
+
+    Geprueft wird jede Verwendung der Namen im App-Code (Import, Attribut, Name,
+    auch Lazy-Imports). Das faengt Versehen ab, keine absichtliche Umgehung
+    ueber ``getattr`` mit berechnetem Namen oder ``importlib`` — dagegen
+    schuetzen Review und die Rechtepruefung in ``apply_package``.
     """
 
     _APP_DIR = Path("src/core")
     _ALLOWED = {"core/services/packages/apply.py"}
     _ALLOWED_DIR = "core/management/commands/"
+    # Name -> may management commands use it?
+    _GUARDED = {"apply_package_from_command": True, "_apply_and_audit": False}
 
     @classmethod
     def _violations(cls, sources):
         """``sources``: pairs of path relative to ``src`` and module text."""
         found = []
         for rel, text in sources:
-            if rel in cls._ALLOWED or rel.startswith(cls._ALLOWED_DIR):
+            if rel in cls._ALLOWED:
                 continue
+            in_command = rel.startswith(cls._ALLOWED_DIR)
+            guarded = {name for name, commands_ok in cls._GUARDED.items() if not (in_command and commands_ok)}
             tree = ast.parse(text)
             for node in ast.walk(tree):
                 names = []
@@ -354,7 +364,7 @@ class TestPackageCommandEntryGuard:
                     names = [node.attr]
                 elif isinstance(node, ast.Name):
                     names = [node.id]
-                if "apply_package_from_command" in names:
+                if guarded.intersection(names):
                     found.append(f"{rel}:{node.lineno}")
         return found
 
@@ -364,8 +374,8 @@ class TestPackageCommandEntryGuard:
             for path in sorted(self._APP_DIR.rglob("*.py"))
         )
         assert not violations, (
-            "apply_package_from_command prueft keine Rechte und nimmt jede Einrichtung — "
-            "ausserhalb von core/management/commands bitte apply_package(request, ...) nutzen:\n"
+            "apply_package_from_command und _apply_and_audit pruefen keine Rechte und nehmen jede "
+            "Einrichtung — bitte apply_package(request, ...) nutzen (Befehle: apply_package_from_command):\n"
             + "\n".join(violations)
         )
 
@@ -377,9 +387,17 @@ class TestPackageCommandEntryGuard:
                 ("core/views/probe.py", imported),
                 ("core/services/probe.py", attribute),
                 ("core/management/commands/probe.py", imported),
+                (
+                    "core/management/commands/core_probe.py",
+                    "from core.services.packages.apply import _apply_and_audit\n",
+                ),
             ]
         )
-        assert found == ["core/views/probe.py:1", "core/services/probe.py:2"]
+        assert found == [
+            "core/views/probe.py:1",
+            "core/services/probe.py:2",
+            "core/management/commands/core_probe.py:1",
+        ]
 
 
 class TestKAnonBridgeRedactionParity:

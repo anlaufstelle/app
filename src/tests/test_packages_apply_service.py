@@ -163,3 +163,37 @@ class TestAuditOfEveryAttempt:
             _apply(_request(admin_user, facility), _package("kontakt"), dry_run=True)
 
         assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT).exists()
+
+    def test_failing_audit_write_never_hides_the_original_error(self, admin_user, facility, monkeypatch, caplog):
+        def broken_load(*args, **kwargs):
+            raise RuntimeError("original")
+
+        def broken_audit(*args, **kwargs):
+            raise ValueError("undeclared detail key")
+
+        monkeypatch.setattr(apply, "load_package", broken_load)
+        monkeypatch.setattr(apply, "log_audit_event", broken_audit)
+
+        with caplog.at_level("ERROR", logger="core.services.packages.apply"):
+            with pytest.raises(RuntimeError, match="original"):
+                _apply(_request(admin_user, facility), _package("kontakt"))
+
+        assert any("undeclared detail key" in str(record.exc_info[1]) for record in caplog.records if record.exc_info)
+        assert not DocumentType.objects.filter(facility=facility).exists()
+
+    def test_keyboard_interrupt_rolls_back_without_an_entry(self, facility, monkeypatch):
+        """Documented behaviour: Ctrl-C on the command line leaves neither changes nor an entry."""
+
+        def interrupted(*args, **kwargs):
+            DocumentType.objects.create(facility=facility, slug="halb", name="Halb")
+            raise KeyboardInterrupt
+
+        monkeypatch.setattr(apply, "load_package", interrupted)
+
+        with pytest.raises(KeyboardInterrupt):
+            apply.apply_package_from_command(
+                facility, _package("kontakt"), dry_run=False, apply_retention=False, source_sha256=_CHECKSUM
+            )
+
+        assert not DocumentType.objects.filter(facility=facility).exists()
+        assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT).exists()

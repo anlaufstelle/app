@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Callable
 from contextlib import nullcontext
 from typing import TYPE_CHECKING, Literal
 
 from django.core.exceptions import PermissionDenied
-from django.db import DatabaseError, transaction
+from django.db import transaction
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog, User
@@ -22,6 +23,8 @@ if TYPE_CHECKING:
 
     from core.models.organization import Facility
     from core.packages.schema import Package
+
+logger = logging.getLogger(__name__)
 
 MAX_REQUEST_PACKAGE_OBJECTS = 500
 MAX_REQUEST_REWRITE_RECORDS = 1_000
@@ -147,8 +150,10 @@ def _apply_and_audit(
     Every real run that reaches this point leaves an entry: an applied one, a
     rejection by the loader or a limit, and also an unexpected error, written
     after the configuration writes were rolled back. If that entry cannot be
-    written either (for instance a facility the RLS context does not allow),
-    the original error wins.
+    written either (for instance a facility the RLS context does not allow, or
+    a detail the strict audit policy refuses), the original error wins and the
+    audit failure is logged. ``BaseException`` such as a keyboard interrupt is
+    not caught: everything is rolled back and no entry is written.
     """
     checksum = _validated_checksum(source_sha256)
     backup = _validated_checksum(backup_sha256) if backup_sha256 is not None else None
@@ -206,9 +211,11 @@ def _apply_and_audit(
                         apply_retention=apply_retention,
                         rejected=error is not None,
                     )
-            except DatabaseError:
+            except Exception:
                 if not unexpected:
                     raise
+                # The original error wins; the failed audit write must not disappear either.
+                logger.exception("CONFIG_IMPORT entry for a failed package import could not be written")
     if error is not None:
         raise error
     return report

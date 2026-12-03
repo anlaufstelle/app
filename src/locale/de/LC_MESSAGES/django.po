@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 13:36+0100\n"
+"POT-Creation-Date: 2026-12-03 15:08+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18913,3 +18913,6 @@ msgstr "An erreichtem Wirkungsziel"
 
 msgid "Angaben nach Fallbezug unterdrückt (k-Anonymität)."
 msgstr "Angaben nach Fallbezug unterdrückt (k-Anonymität)."
+
+msgid "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
+msgstr "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
