@@ -154,7 +154,7 @@ User manual, admin manual, and domain concept are available in the [docs/](docs/
 
 Obtain the complete production source with `git clone https://github.com/anlaufstelle/app.git /opt/anlaufstelle`; individual Compose files are insufficient. Copy `.env.example` to `.env` there, fill in the mandatory values (keys, database roles, `ALLOWED_HOSTS` including `localhost,127.0.0.1` for the container health check), and run the first-time setup with `./scripts/initial-setup.sh`. The authoritative step-by-step guide — prerequisites, migration path, first sign-in via `create_super_admin`, backups, and operations — is [docs/en/admin-guide.md § 1](docs/en/admin-guide.md#1-installation-docker-compose).
 
-Then set up the **mandatory information** (imprint, privacy policy): until then, `/impressum/` and `/datenschutzerklaerung/` return 404, because Anlaufstelle deliberately ships no boilerplate text. Setup: [docs/en/admin-guide.md § 2 "Configure Mandatory Information (Imprint/Privacy)"](docs/en/admin-guide.md#configure-mandatory-information-imprintprivacy).
+Then set up the **mandatory information** (imprint, privacy policy): until then, `/imprint/` and `/privacy-policy/` return 404, because Anlaufstelle deliberately ships no boilerplate text. Setup: [docs/en/admin-guide.md § 2 "Configure Mandatory Information (Imprint/Privacy)"](docs/en/admin-guide.md#configure-mandatory-information-imprintprivacy).
 
 Create the audit anchor once before the **first backup**: `.env.example` ships `DJANGO_AUDIT_HWM_PATH=/data/audit_hwm.json` active out of the box, but the file itself is only created by the first green run of the chain verification. Without it a backup set contains six instead of seven files, and a later recovery cannot verify the audit chain against the backed-up original. The mandatory step is described in [docs/en/admin-guide.md § 3.1 "Encrypted Database and Media Backup"](docs/en/admin-guide.md#31-encrypted-database-and-media-backup).
 
@@ -231,4 +231,4 @@ For Tailwind watch mode (`docker compose --profile tailwind up tailwind`), local
 <!-- translation-source: README.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-16 -->
-<!-- source-hash: 2d0e34ed9d173896bb9d524a82e825ce9b1ac75f -->
+<!-- source-hash: 76aa040b948cdb26c11e7bd62bfdfae65b2247c0 -->
