@@ -89,7 +89,7 @@ def datenschutz_overview(facility: Any, user: Any, *, pending: PendingReviewCoun
     """Statuszeilen der Datenschutz-Übersicht (max. 5 Zeilen, max. 5 Queries).
 
     Drei Zeilen für Leitung und Anwendungsbetreuung, zwei weitere nur für die
-    Anwendungsbetreuung — deren Zielseiten (``/audit/``, ``/dsgvo/``) sind
+    Anwendungsbetreuung — deren Zielseiten (``/audit/``, ``/gdpr/``) sind
     ``ADMIN_ONLY``.
     """
     metrics: list[HubMetric] = []

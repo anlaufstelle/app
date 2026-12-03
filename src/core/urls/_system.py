@@ -44,7 +44,7 @@ urlpatterns = [
     # Refs #875: Cross-Facility-Retention.
     path("system/retention/", SystemRetentionView.as_view(), name="system_retention"),
     # Refs #876: Verzeichnis Verarbeitungstaetigkeiten (Art. 30).
-    path("system/vvt/", SystemVVTView.as_view(), name="system_vvt"),
+    path("system/processing-records/", SystemVVTView.as_view(), name="system_vvt"),
     # Refs #877: Cross-Facility-Legal-Holds.
     path("system/legal-holds/", SystemLegalHoldListView.as_view(), name="system_legal_hold_list"),
     # Refs #919: Compliance-Dashboard (DB-Rollen, Backup, ClamAV, Retention, MFA, Audit-Events).
