@@ -355,6 +355,47 @@ class TestPrepareAuditObjectsEnsuresTheAnchors:
 
         assert helpers.require_audit_samples(ids, facility.pk) is None
 
+    def test_sample_workitem_hangs_on_a_readable_person(self, facility, lead_user, client_identified, sample_workitem):
+        """The work item views read through ``workitems_for_read``; a pick on an unreadable person means 404s."""
+        from core.models import Client, WorkItem
+        from core.services.workitem_visibility import workitems_for_read
+
+        trashed = self._trash_anchor(facility, lead_user)
+        inactive = Client.objects.create(
+            id=uuid.UUID(int=5),
+            facility=facility,
+            contact_stage=Client.ContactStage.IDENTIFIED,
+            pseudonym="Inactive-01",
+            is_active=False,
+            created_by=lead_user,
+        )
+        unreadable = []
+        for number, owner in ((1, trashed), (2, inactive)):
+            unreadable.append(
+                WorkItem.objects.create(
+                    id=uuid.UUID(int=number),
+                    facility=facility,
+                    client=owner,
+                    created_by=sample_workitem.created_by,
+                    item_type=WorkItem.ItemType.TASK,
+                    status=WorkItem.Status.OPEN,
+                    title=f"Unreadable {number}",
+                )
+            )
+
+        ids = self._prepare(facility)
+        self._prepare(facility)
+
+        assert Client.objects.get(pk=trashed.pk).is_deleted
+        assert ids["sample_workitem"] == sample_workitem.pk
+        assert workitems_for_read(facility).filter(pk=ids["sample_workitem"]).exists()
+        picked = WorkItem.objects.get(pk=sample_workitem.pk)
+        assert picked.created_by_id == lead_user.pk
+        assert picked.assigned_to_id is None
+        # Step 5 must not rewrite a work item the audit will not use.
+        for item in unreadable:
+            assert WorkItem.objects.get(pk=item.pk).created_by_id == sample_workitem.created_by_id
+
     def test_keeps_an_existing_field_group(self, facility, sample_event, doc_type_field, field_group):
         from core.models import FieldGroup
 
