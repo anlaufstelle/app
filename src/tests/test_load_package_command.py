@@ -481,3 +481,108 @@ class TestNamedDomainPackage:
         output = _run(package="default", facility=facility.id, dry_run=True)
 
         assert "Dry-Run" in output
+
+
+@pytest.mark.django_db
+class TestServiceAndAudit:
+    """Refs #2835: the command shares the write path and the audit of the import page.
+
+    No person acts on the command line, so the entry carries no user — the
+    convention of the other maintenance commands (``export_facility``,
+    ``enforce_retention``, ``unlock``).
+    """
+
+    @staticmethod
+    def _imports():
+        from core.models import AuditLog
+
+        return AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT)
+
+    def test_real_run_uses_the_service_and_writes_one_import_entry(self, monkeypatch, tmp_path, facility):
+        import hashlib
+
+        from core.management.commands import load_package as cmd
+
+        calls = []
+        original = cmd.apply_package_from_command
+
+        def spy(*args, **kwargs):
+            calls.append(kwargs)
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(cmd, "apply_package_from_command", spy)
+        path = _write_yaml(tmp_path, _MINI_PACKAGE)
+
+        _run(file=path, facility=facility.id)
+
+        assert len(calls) == 1
+        entry = self._imports().get()
+        assert (entry.user_id, entry.facility_id, entry.target_type, entry.target_id) == (
+            None,
+            facility.pk,
+            "Facility",
+            str(facility.pk),
+        )
+        assert entry.detail == {
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "counts": {
+                name: {
+                    "created": int(name in {"field_templates", "document_types", "field_refs"}),
+                    "updated": 0,
+                    "unchanged": 0,
+                    "kept": 0,
+                }
+                for name in (
+                    "field_templates",
+                    "document_types",
+                    "groups",
+                    "field_refs",
+                    "conditions",
+                    "time_filters",
+                    "quick_templates",
+                )
+            },
+            "on_existing": "update",
+            "apply_retention": False,
+            "command": "load_package",
+            "operation": "applied",
+        }
+
+    def test_dry_run_writes_no_import_entry(self, tmp_path, facility):
+        _run(file=_write_yaml(tmp_path, _MINI_PACKAGE), facility=facility.id, dry_run=True)
+
+        assert not self._imports().exists()
+
+    def test_failed_run_is_recorded_as_rejected_and_applies_nothing(self, tmp_path, facility):
+        FieldTemplate.objects.create(facility=facility, slug="dauer", name="Dauer alt", field_type="text")
+        conflicting = dict(_MINI_PACKAGE)
+        conflicting["field_templates"] = [{"slug": "dauer", "name": "Dauer neu", "field_type": "number"}]
+
+        with pytest.raises(CommandError, match="nichts wurde übernommen"):
+            _run(file=_write_yaml(tmp_path, conflicting), facility=facility.id)
+
+        assert not DocumentType.objects.filter(facility=facility, slug="kontakt").exists()
+        assert self._imports().get().detail["operation"] == "rejected"
+
+    def test_catalog_run_names_the_package_and_hashes_the_shipped_file(self, facility):
+        import hashlib
+
+        from core.packages.catalog import read_catalog_package
+
+        out = io.StringIO()
+        call_command("load_package", "--apply-retention", default=True, facility=str(facility.id), stdout=out)
+
+        detail = self._imports().get().detail
+        assert detail["sha256"] == hashlib.sha256(read_catalog_package("default")).hexdigest()
+        assert (detail["source"], detail["package_name"]) == ("catalog", "default")
+        assert detail["apply_retention"] is True
+
+    def test_large_package_is_not_bound_to_the_browser_limit(self, monkeypatch, tmp_path, facility):
+        from core.services.packages import apply
+
+        monkeypatch.setattr(apply, "MAX_REQUEST_PACKAGE_OBJECTS", 1)
+
+        output = _run(file=_write_yaml(tmp_path, _MINI_PACKAGE), facility=facility.id)
+
+        assert "Import abgeschlossen" in output
+        assert DocumentType.objects.filter(facility=facility, slug="kontakt").exists()

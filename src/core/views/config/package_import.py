@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import secrets
 import time
 
@@ -42,6 +43,8 @@ from core.services.packages.import_preview import (
 from core.services.security import RequireSudoModeMixin
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin
+
+logger = logging.getLogger(__name__)
 
 _DRAFT_KEY = "configuration_package_import"
 _DRAFT_SALT = "core.config.package_import"
@@ -242,6 +245,17 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
                     result = import_report(request, draft, package, dry_run=False)
                 except PackageLoadError as exc:
                     return self._preview_page(request, draft, exc.report, has_backup=True)
+                except Exception:
+                    # Returning inside the block commits the rejected CONFIG_IMPORT the
+                    # service wrote after rolling back the configuration (Refs #2835).
+                    logger.exception("Configuration package import failed unexpectedly")
+                    return self._preview_page(
+                        request,
+                        draft,
+                        report,
+                        has_backup=True,
+                        error=_("Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."),
+                    )
         except (PackageValidationError, ConfigurationRewriteTimeoutError, yaml.YAMLError) as exc:
             return self._preview_page(request, draft, report, has_backup=False, error=str(exc))
         request.session.pop(_DRAFT_KEY, None)

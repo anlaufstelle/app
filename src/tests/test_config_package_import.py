@@ -247,3 +247,35 @@ def test_yaml_export_transfers_selected_configuration_between_facilities(admin_u
     assert assignment.field_template.facility_id == second_facility.pk
     assert AuditLog.objects.for_facility(source).filter(action=AuditLog.Action.CONFIG_EXPORT).count() == 1
     assert AuditLog.objects.for_facility(second_facility).filter(action=AuditLog.Action.CONFIG_IMPORT).count() == 1
+
+
+def test_unexpected_error_on_confirm_keeps_the_rejection_and_answers_with_the_page(
+    admin_user, client, monkeypatch, caplog
+):
+    """Refs #2835: the page records the failed attempt like the command and shows no internals."""
+    from core.services.packages import apply
+
+    original = apply.load_package
+
+    def broken(*args, **kwargs):
+        if kwargs.get("dry_run"):
+            return original(*args, **kwargs)
+        DocumentType.objects.create(facility=admin_user.facility, slug="halb", name="Halb")
+        raise RuntimeError("geheimer Paketinhalt")
+
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    preview = _preview(client, url, _upload(client, url))
+    monkeypatch.setattr(apply, "load_package", broken)
+
+    with caplog.at_level("ERROR", logger="core.views.config.package_import"):
+        response = client.post(url, {"action": "confirm", "draft": preview.context["draft_token"]})
+
+    assert response.status_code == 200
+    page = response.content.decode()
+    assert "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert." in page
+    assert "geheimer Paketinhalt" not in page
+    assert not admin_user.facility.document_types.exists()
+    entry = AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT)
+    assert entry.detail["operation"] == "rejected"
+    assert any(record.exc_info for record in caplog.records)

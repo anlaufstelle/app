@@ -96,7 +96,8 @@ def test_budget_appears_in_both_access_exports_and_is_redacted(facility, admin_u
     case_open.save(update_fields=["time_budget_minutes"])
     assert export_client_data(case_open.client, facility, admin_user)["cases"][0]["time_budget_minutes"] == 137
     html = render_client_export_html(case_open.client, facility, admin_user)
-    assert "Zeitbudget in Minuten" in html and "<td>137</td>" in html
+    # Refs #2799: the access report shows the budget in hours and minutes like the case file.
+    assert "<td>2 Std. 17 Min.</td>" in html and "<td>137</td>" not in html
     redact_case_content(case_open)
     case_open.refresh_from_db()
     assert case_open.time_budget_minutes is None

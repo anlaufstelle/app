@@ -986,8 +986,17 @@ and documented minutes for each active contact type with a duration
 field. It includes billable minutes, minutes linked to a case, and totals.
 Contacts without a usable duration still count as events. The preview,
 CSV and PDF use the same suppression. Subtotals and totals remain hidden
-when differences could reveal small groups. The report is grouped by
-contact type.
+when differences could reveal small groups. A second breakdown, “Time
+by case link”, shows the same contacts without a case, with a case but
+no impact goal, at open and at achieved impact goals. A goal counts as
+achieved when it was marked achieved by the last day of the period. A
+row appears only with at least k different people; contacts without a
+person count individually. The “Breakdown” column separates both
+tables in the preview, CSV and PDF. It appears only while the first
+table shows its total event count; otherwise a notice reports the
+suppression. Its minutes appear only in full and only while the totals
+are visible too. There are no rows per case,
+person or staff member.
 
 The **Dataset Reports** tab lists every reporting standard configured for your facility -- the example activity report as well as any others your administrator has added. The **Sum of number fields** report appears when at least one active, non-excluded event type has an active number field bound to the `quantity_units` report key. Types without a bound number field or with the type report key `excluded` (“Explicitly belongs in no report”) are neither counted nor listed for this report under “Appears in”. It shows events, contributing events, and the quantity total for the selected period by type. The preview and CSV/PDF use the same suppressed values; if fewer than *k* events contribute to a sum, that sum remains hidden.
 
@@ -1211,8 +1220,8 @@ A case groups related contacts. Case management stays enabled unless application
 
 Budgets are editable in open cases without a legal hold.
 
-The list shows planned, used and remaining time along with the budget
-status. Filter for planned, nearly used or exceeded budgets. Sort by
+The list shows planned, used and remaining time in hours and minutes,
+like the case record, along with the budget status. Filter for planned, nearly used or exceeded budgets. Sort by
 utilization in either direction.
 
 ### Case List
@@ -1383,7 +1392,7 @@ Choose a contact from the case at an outcome goal and select a milestone if need
 2. Click **+**.
 3. The milestone appears as a checklist entry.
 
-**Time budgets for goals and milestones:** With **Time budget** enabled, enter hours and minutes when creating or editing a goal or milestone. Use **Edit milestone** to change its title and budget. A goal includes time from contacts linked to it and to its milestones. The case also includes contacts without a goal. The case record warns when the sum of the child budgets exceeds the parent budget.
+**Time budgets for goals and milestones:** With **Time budget** enabled, enter hours and minutes when creating or editing a goal or milestone. Use **Edit milestone** to change its title and budget. Goals and milestones show planned, used and remaining time in hours and minutes, like the case record. A goal includes time from contacts linked to it and to its milestones. The case also includes contacts without a goal. The case record warns when the sum of the child budgets exceeds the parent budget.
 
 **Checking off a milestone:** Click the circle next to the milestone. Checked milestones are shown with a strikethrough. Clicking again removes the checkmark.
 
@@ -1455,5 +1464,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 98b4c9fe7fcc9e933f6226e8555d352165ba327d -->
+<!-- source-hash: d466817f91fb386b89a05a096fbc9713a7d4ff2e -->
 <!-- translation-date: 2026-12-03 -->

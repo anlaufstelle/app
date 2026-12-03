@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
@@ -90,7 +92,9 @@ def test_goal_and_milestone_budgets_are_exported_and_anonymized(case_open, staff
     personal = export_client_data(person, facility, admin_user)["outcome_goals"][0]
     assert (personal["time_budget_minutes"], personal["milestones"][0]["time_budget_minutes"]) == (120, 75)
     pdf = render_client_export_html(person, facility, admin_user)
-    assert "120 Min." in pdf and "75 Min." in pdf
+    # Refs #2799: the access report shows budgets in hours and minutes like the case file.
+    assert "2 Std. 0 Min." in pdf and "1 Std. 15 Min." in pdf
+    assert "120 Min." not in pdf and "75 Min." not in pdf
     exported = build_facility_export(facility, with_file_hashes=False)["entities"]["goals"][0]
     assert (exported["time_budget_minutes"], exported["milestones"][0]["time_budget_minutes"]) == (120, 75)
 
@@ -154,3 +158,40 @@ def test_case_state_blocks_budget_changes_at_all_levels(
         assert response["Location"] == reverse("core:case_detail", args=[case_open.pk])
     detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
     assert "new_time_budget_form" not in detail.context
+
+
+def test_goal_section_shows_budgets_in_hours_and_minutes(client, case_open, staff_user, settings_obj, doc_type_contact):
+    """Goal and milestone use the case-file format for planned, used and remaining time (Refs #2802)."""
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    goal = create_goal(case_open, staff_user, "Beratung", time_budget_minutes=110)
+    milestone = create_milestone(goal, staff_user, "Erstgespräch", time_budget_minutes=45)
+    for duration, link_milestone in ((75, milestone), (20, None)):
+        Event.objects.create(
+            facility=case_open.facility,
+            client=case_open.client,
+            case=case_open,
+            goal=goal,
+            milestone=link_milestone,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            data_json={"dauer": duration},
+        )
+    client.force_login(staff_user)
+
+    html = client.get(reverse("core:case_detail", args=[case_open.pk])).content.decode()
+    blocks = [
+        re.sub(r"\s+", " ", block)
+        for block in re.findall(r'<div[^>]*data-testid="goal-time-budget".*?</dl>', html, re.S)
+    ]
+
+    assert len(blocks) == 2
+    goal_block, milestone_block = blocks
+    assert "<dd>1 Std. 50 Min.</dd>" in goal_block
+    assert "<dd>1 Std. 35 Min.</dd>" in goal_block
+    assert "<dd>15 Min.</dd>" in goal_block
+    assert "<dd>45 Min.</dd>" in milestone_block
+    assert "<dd>1 Std. 15 Min.</dd>" in milestone_block
+    assert "<dd>-30 Min.</dd>" in milestone_block
+    assert "110 Min." not in html and "95 Min." not in html
+    assert "· 1 Std. 15 Min." in re.sub(r"\s+", " ", html)
