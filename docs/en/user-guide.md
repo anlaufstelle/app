@@ -988,8 +988,10 @@ Contacts without a usable duration still count as events. The preview,
 CSV and PDF use the same suppression. Subtotals and totals remain hidden
 when differences could reveal small groups. A second breakdown, “Time
 by case link”, shows the same contacts without a case, with a case but
-no impact goal, at open and at achieved impact goals; the goal state at
-the time of the request applies. The “Breakdown” column separates both
+no impact goal, at open and at achieved impact goals. A goal counts as
+achieved when it was marked achieved by the last day of the period. A
+row appears only with at least k different people; contacts without a
+person count individually. The “Breakdown” column separates both
 tables in the preview, CSV and PDF. It appears only while the first
 table shows its total event count; otherwise a notice reports the
 suppression. Its minutes appear only in full and only while the totals
@@ -1462,5 +1464,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 2ec5ee7551dcfee5f5430885a3303eac3f23a170 -->
+<!-- source-hash: 3ef067828376a2cda8e153f5a4a668c27e3526c7 -->
 <!-- translation-date: 2026-12-03 -->

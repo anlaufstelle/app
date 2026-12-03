@@ -987,7 +987,10 @@ Vorschau, CSV und PDF verwenden dieselbe Unterdrückung. Sind kleine
 Gruppen über Differenzen ermittelbar, bleiben auch Teil- und Gesamtsummen
 verborgen. Eine zweite Aufschlüsselung „Zeit nach Fallbezug“ zeigt
 dieselben Kontakte ohne Fall, mit Fall ohne Wirkungsziel, an offenen und
-an erreichten Wirkungszielen; maßgeblich ist der Zielstand beim Abruf.
+an erreichten Wirkungszielen. Ein Ziel zählt als erreicht, wenn es
+spätestens am letzten Tag des Zeitraums als erreicht markiert wurde.
+Eine Zeile erscheint erst ab k verschiedenen Personen; Kontakte ohne
+Person zählen dabei einzeln.
 Die Spalte „Aufschlüsselung“ trennt beide Tabellen in Vorschau, CSV und
 PDF. Sie erscheint nur, solange die erste Tabelle ihre Gesamtzahl der
 Ereignisse zeigt; sonst nennt ein Hinweis die Unterdrückung. Ihre Minuten

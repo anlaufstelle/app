@@ -1,5 +1,7 @@
 import csv
 import io
+import uuid
+from datetime import timedelta
 
 import pytest
 from django.db import connection
@@ -7,7 +9,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate, OutcomeGoal
+from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate, OutcomeGoal
 from core.reporting import registry
 from core.reporting.backends import contact_time
 from core.reporting.export import export_dataset
@@ -37,12 +39,30 @@ def _type(facility, name, *, encrypted=False, active=True):
     return kind, duration
 
 
-def _contact(kind, field, minutes, *, case=None, billable=False, goal=None):
+def _person_case(facility):
+    """A case of its own person, so that person counts equal event counts."""
+    person = Client.objects.create(
+        facility=facility, contact_stage=Client.ContactStage.IDENTIFIED, pseudonym=f"P-{uuid.uuid4().hex[:8]}"
+    )
+    return Case.objects.create(facility=facility, client=person, title="Fall")
+
+
+def _contact(kind, field, minutes, *, case=None, billable=False, goal=None, link=None, occurred_at=None):
+    """A contact; ``link`` gives it a new person with a case and, for "open"/"achieved", a goal."""
+    if link is not None:
+        case = _person_case(kind.facility)
+        if link in {"open", "achieved"}:
+            goal = OutcomeGoal.objects.create(
+                case=case,
+                title="Ziel",
+                is_achieved=link == "achieved",
+                achieved_at=timezone.localdate() if link == "achieved" else None,
+            )
     case = goal.case if goal is not None else case
     return Event.objects.create(
         facility=kind.facility,
         document_type=kind,
-        occurred_at=timezone.now(),
+        occurred_at=occurred_at or timezone.now(),
         case=case,
         client=case.client if case else None,
         goal=goal,
@@ -53,7 +73,7 @@ def _contact(kind, field, minutes, *, case=None, billable=False, goal=None):
 
 def _goals(case):
     open_goal = OutcomeGoal.objects.create(case=case, title="Wohnung")
-    achieved = OutcomeGoal.objects.create(case=case, title="Arbeit", is_achieved=True)
+    achieved = OutcomeGoal.objects.create(case=case, title="Arbeit", is_achieved=True, achieved_at=timezone.localdate())
     return open_goal, achieved
 
 
@@ -137,8 +157,8 @@ def test_time_report_hides_small_contributor_and_intersection_cells(case_open, s
     kind, duration = _type(facility, "Termin")
     for _ in range(5):
         _contact(kind, duration, 10, billable=True)
-        _contact(kind, duration, 5, case=case_open)
-    _contact(kind, duration, 70, case=case_open, billable=True)
+        _contact(kind, duration, 5, link="case")
+    _contact(kind, duration, 70, link="case", billable=True)
     second, second_duration = _type(facility, "Vorgespräch")
     for value in [15, None, None, None, None]:
         _contact(second, second_duration, value)
@@ -290,9 +310,8 @@ def test_time_by_case_link_hides_small_counts_and_their_complement(case_open, se
     facility = case_open.facility
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["k_anonymity_threshold"])
-    open_goal, achieved = _goals(case_open)
     kind, duration = _type(facility, "Termin")
-    for count, link in ((5, {}), (6, {"case": case_open}), (7, {"goal": open_goal}), (2, {"goal": achieved})):
+    for count, link in ((5, {}), (6, {"link": "case"}), (7, {"link": "open"}), (2, {"link": "achieved"})):
         for _ in range(count):
             _contact(kind, duration, 10, **link)
 
@@ -316,14 +335,13 @@ def test_time_by_case_link_hides_all_minutes_when_one_category_falls(case_open, 
     facility = case_open.facility
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["k_anonymity_threshold"])
-    open_goal, achieved = _goals(case_open)
     kind, duration = _type(facility, "Termin")
     for _ in range(5):
         _contact(kind, duration, 10)
-        _contact(kind, duration, 20, goal=open_goal)
-        _contact(kind, duration, 20, case=case_open)
-        _contact(kind, duration, None, goal=achieved)
-    _contact(kind, duration, 30, goal=achieved)
+        _contact(kind, duration, 20, link="open")
+        _contact(kind, duration, 20, link="case")
+        _contact(kind, duration, None, link="achieved")
+    _contact(kind, duration, 30, link="achieved")
 
     result = _prepared(facility, date_range)
     rows = _link_rows(result)
@@ -343,8 +361,8 @@ def test_time_by_case_link_follows_hidden_case_minutes_of_the_first_breakdown(ca
     kind, duration = _type(facility, "Termin")
     for _ in range(5):
         _contact(kind, duration, 10)
-        _contact(kind, duration, 15, case=case_open)
-    _contact(kind, duration, 70, case=case_open, billable=True)
+        _contact(kind, duration, 15, link="case")
+    _contact(kind, duration, 70, link="case", billable=True)
 
     result = _prepared(facility, date_range)
     total = next(row for row in result.records if row["document_type"] == "Gesamt")
@@ -361,16 +379,15 @@ def test_time_by_case_link_hides_billable_minutes_of_a_small_intersection(case_o
     facility = case_open.facility
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["k_anonymity_threshold"])
-    open_goal, _achieved = _goals(case_open)
     kind, duration = _type(facility, "Termin")
     for _ in range(5):
         _contact(kind, duration, 10, billable=True)
         _contact(kind, duration, 10)
-        _contact(kind, duration, 20, case=case_open, billable=True)
-        _contact(kind, duration, 20, case=case_open)
-        _contact(kind, duration, 30, goal=open_goal)
+        _contact(kind, duration, 20, link="case", billable=True)
+        _contact(kind, duration, 20, link="case")
+        _contact(kind, duration, 30, link="open")
     for _ in range(2):
-        _contact(kind, duration, 30, goal=open_goal, billable=True)
+        _contact(kind, duration, 30, link="open", billable=True)
 
     result = _prepared(facility, date_range)
     rows = _link_rows(result)
@@ -424,6 +441,7 @@ def test_time_by_case_link_reaches_preview_csv_and_pdf_for_leads_only(
 
     client.force_login(staff_user)
     assert client.get(reverse("core:statistics_report_export"), {**params, "format": "csv"}).status_code == 403
+    assert client.get(reverse("core:statistics_report_panel"), {**params, "period": "frei"}).status_code == 403
 
     client.force_login(lead_user)
     panel = client.get(reverse("core:statistics_report_panel"), {**params, "period": "frei"})
@@ -456,11 +474,10 @@ def _attack_setup(case_open, settings_obj):
     settings_obj.feature_time_budget = True
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["feature_time_budget", "k_anonymity_threshold"])
-    open_goal, _achieved = _goals(case_open)
     kind, duration = _type(facility, "Termin")
     for _ in range(5):
         _contact(kind, duration, 10)
-        _contact(kind, duration, 20, goal=open_goal)
+        _contact(kind, duration, 20, link="open")
     small, small_duration = _type(facility, "Klein")
     for _ in range(2):
         _contact(small, small_duration, 30)
@@ -503,11 +520,10 @@ def test_type_missing_from_the_shared_counts_withholds_the_second_breakdown(
     facility = case_open.facility
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["k_anonymity_threshold"])
-    open_goal, _achieved = _goals(case_open)
     kind, duration = _type(facility, "Termin")
     for _ in range(5):
         _contact(kind, duration, 10)
-        _contact(kind, duration, 20, goal=open_goal)
+        _contact(kind, duration, 20, link="open")
     omitted, omitted_duration = _type(facility, "Weggelassen")
     for _ in range(6):
         _contact(omitted, omitted_duration, 30)
@@ -528,9 +544,8 @@ def test_hidden_case_link_cell_is_not_the_difference_of_the_published_total(
     settings_obj.feature_time_budget = True
     settings_obj.k_anonymity_threshold = 5
     settings_obj.save(update_fields=["feature_time_budget", "k_anonymity_threshold"])
-    open_goal, achieved = _goals(case_open)
     kind, duration = _type(facility, "Termin")
-    for count, link in ((5, {}), (6, {"case": case_open}), (7, {"goal": open_goal}), (2, {"goal": achieved})):
+    for count, link in ((5, {}), (6, {"link": "case"}), (7, {"link": "open"}), (2, {"link": "achieved"})):
         for _ in range(count):
             _contact(kind, duration, 10, **link)
     client.force_login(lead_user)
@@ -544,3 +559,109 @@ def test_hidden_case_link_cell_is_not_the_difference_of_the_published_total(
     assert total == 20 and len(hidden) == 2
     assert total - sum(int(row[2]) for row in links if row[2]) == 7  # two hidden cells share 7, no unique split
     assert all(row[3] == "" for row in links)  # minutes all or nothing
+
+
+def test_goal_state_is_taken_at_the_end_of_the_period(case_open, staff_user, settings_obj):
+    """A goal counts as achieved only when it was achieved by the last day of the period (Refs #2806)."""
+    facility = case_open.facility
+    settings_obj.k_anonymity_threshold = 1
+    settings_obj.save(update_fields=["k_anonymity_threshold"])
+    today = timezone.localdate()
+    period = (today - timedelta(days=20), today - timedelta(days=5))
+    occurred = timezone.now() - timedelta(days=10)
+    kind, duration = _type(facility, "Termin")
+    for minutes, is_achieved, achieved_at in (
+        (11, True, period[1]),  # achieved on the last day: achieved
+        (13, True, period[1] + timedelta(days=1)),  # achieved after the period: still open then
+        (17, True, None),  # achieved without a date: not provably achieved, counted as open
+        (19, False, None),
+    ):
+        goal = OutcomeGoal.objects.create(
+            case=case_open, title="Ziel", is_achieved=is_achieved, achieved_at=achieved_at
+        )
+        _contact(kind, duration, minutes, goal=goal, occurred_at=occurred)
+
+    rows = _link_rows(_prepared(facility, period))
+
+    assert (rows[ACHIEVED_GOAL]["events"], rows[ACHIEVED_GOAL]["minutes"]) == (1, 11)
+    assert (rows[OPEN_GOAL]["events"], rows[OPEN_GOAL]["minutes"]) == (3, 49)
+
+
+def test_closed_period_stays_the_same_when_a_goal_is_achieved_later(staff_user, settings_obj, facility):
+    """Two requests of a past period around an "achieved" click must not differ (difference over time)."""
+    from core.services.case.goals import achieve_goal
+
+    settings_obj.k_anonymity_threshold = 5
+    settings_obj.save(update_fields=["k_anonymity_threshold"])
+    today = timezone.localdate()
+    period = (today - timedelta(days=20), today - timedelta(days=5))
+    occurred = timezone.now() - timedelta(days=10)
+    kind, duration = _type(facility, "Termin")
+    for _ in range(6):
+        _contact(kind, duration, 15, occurred_at=occurred)
+        _contact(kind, duration, 20, link="open", occurred_at=occurred)
+        _contact(kind, duration, 30, link="achieved", occurred_at=occurred)
+    clicked = OutcomeGoal.objects.create(case=_person_case(facility), title="Ziel C")
+    _contact(kind, duration, 45, goal=clicked, occurred_at=occurred)
+
+    before = _prepared(facility, period).records
+    achieve_goal(clicked, staff_user)
+    after = _prepared(facility, period).records
+
+    clicked.refresh_from_db()
+    assert clicked.is_achieved
+    assert before == after
+
+
+def test_single_person_at_an_achieved_goal_is_not_published_as_its_own_row(case_open, settings_obj, date_range):
+    """K0-b: a category with fewer than k persons is hidden even with k contacts ( of #2799)."""
+    facility = case_open.facility
+    settings_obj.k_anonymity_threshold = 5
+    settings_obj.save(update_fields=["k_anonymity_threshold"])
+    _open_goal, achieved = _goals(case_open)
+    kind, duration = _type(facility, "Termin")
+    for minutes in (30, 45, 60, 20, 25):
+        _contact(kind, duration, minutes, goal=achieved)
+    for _ in range(10):
+        _contact(kind, duration, 15)
+
+    result = _prepared(facility, date_range)
+    rows = _link_rows(result)
+    total = next(row for row in result.records if row["document_type"] == "Gesamt")
+
+    assert total["events"] == 15
+    assert rows[ACHIEVED_GOAL]["events"] is None and rows[ACHIEVED_GOAL]["minutes"] is None
+    # 15 - 10 would pin the person's 5 contacts, so the other category falls as well.
+    assert rows[NO_CASE]["events"] is None
+
+
+def test_anonymous_contacts_count_as_separate_people(facility, settings_obj, date_range):
+    """Contacts without a person cannot single anyone out; each counts as one person."""
+    settings_obj.k_anonymity_threshold = 5
+    settings_obj.save(update_fields=["k_anonymity_threshold"])
+    kind, duration = _type(facility, "Termin")
+    for _ in range(5):
+        _contact(kind, duration, 10)
+
+    rows = _link_rows(_prepared(facility, date_range))
+
+    assert (rows[NO_CASE]["events"], rows[NO_CASE]["minutes"]) == (5, 50)
+
+
+def test_first_breakdown_hides_the_case_subtotal_of_a_single_person(case_open, settings_obj, date_range):
+    """In a facility with one case, "davon mit Fallbezug" would be one person's minutes."""
+    facility = case_open.facility
+    settings_obj.k_anonymity_threshold = 5
+    settings_obj.save(update_fields=["k_anonymity_threshold"])
+    kind, duration = _type(facility, "Termin")
+    for _ in range(6):
+        _contact(kind, duration, 10)
+    for _ in range(5):
+        _contact(kind, duration, 20, case=case_open)
+
+    result = _prepared(facility, date_range)
+    termin = next(row for row in result.records if row["document_type"] == "Termin")
+
+    assert (termin["events"], termin["minutes"]) == (11, 160)
+    assert termin["case_minutes"] is None and termin["billable_minutes"] is None
+    assert not _link_rows(result) or all(row["minutes"] is None for row in _link_rows(result).values())

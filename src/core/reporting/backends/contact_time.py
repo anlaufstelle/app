@@ -7,9 +7,17 @@ publishes its event total, so both partition the same published margin; their
 event counts then share one residual guard. The minutes of the second breakdown
 are published only as a whole and only while the totals they add up to are
 published themselves.
+
+A goal counts as achieved when it was achieved by the last day of the period
+(``achieved_at <= date_to``), so a later click cannot shift contacts of a past
+period between two requests. A category is a bucket of people (K0-b): each row
+carries its distinct persons, contacts without a person counting as one each,
+and falls below the threshold on either count. The subtotal columns of both
+breakdowns fall when one of their intersections has fewer than k contacts or
+k persons.
 """
 
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import replace
 from fractions import Fraction
 
@@ -28,7 +36,7 @@ from core.reporting.base import (
     project_records,
     stamp_threshold,
 )
-from core.reporting.data_source import TYPED_EVENTS
+from core.reporting.data_source import PERSONS_KEY, TYPED_EVENTS
 from core.reporting.external_report import (
     ORDER_INPUT,
     _Breakdown,
@@ -64,12 +72,39 @@ _CASE_LINKS = (
 )
 
 
-def _case_link(case_id, goal_id, goal_achieved) -> str:
+def _case_link(case_id, goal_id, goal_achieved, achieved_at, date_to) -> str:
+    """Goal state on the last day of the period; achieved without a date counts as open."""
     if case_id is None:
         return "no_case"
     if goal_id is None:
         return "case_without_goal"
-    return "achieved_goal" if goal_achieved else "open_goal"
+    if goal_achieved and achieved_at is not None and achieved_at <= date_to:
+        return "achieved_goal"
+    return "open_goal"
+
+
+class _People:
+    """Distinct persons of a bucket; a contact without a person is one person of its own."""
+
+    __slots__ = ("anonymous", "clients")
+
+    def __init__(self):
+        self.clients: set = set()
+        self.anonymous = 0
+
+    def add(self, client_id) -> None:
+        if client_id is None:
+            self.anonymous += 1
+        else:
+            self.clients.add(client_id)
+
+    def __len__(self) -> int:
+        return len(self.clients) + self.anonymous
+
+
+def _small_part(contributors: Counter, people: dict, threshold: int) -> bool:
+    """An intersection with fewer than k contacts or k persons would be isolated by a subtotal."""
+    return any(count < threshold or len(people[part]) < threshold for part, count in contributors.items())
 
 
 @register_backend("contact-time")
@@ -85,7 +120,10 @@ class ContactTimeBackend(DatasetBackend):
     verfuegbarkeit = (Anforderung(feld_bindungen=(_DURATION_FIELD,), entity_type=DocumentType.EntityType.EVENT),)
     _EXPORT_BREAKDOWN = _Breakdown("records", "events_total", ORDER_INPUT, count_key="events")
     # Same margin: the guard also sees what one table reveals about the other.
-    _CASE_LINK_BREAKDOWN = _Breakdown("case_link_records", "events_total", ORDER_INPUT, count_key="events")
+    # A category is a bucket of people: a pinned value is a finding even at >= k contacts (K0-b).
+    _CASE_LINK_BREAKDOWN = _Breakdown(
+        "case_link_records", "events_total", ORDER_INPUT, count_key="events", reveals_person_gap=True
+    )
 
     def contributions_for_type(self, document_type, facility, **kwargs):
         if not document_type.is_active:
@@ -116,6 +154,7 @@ class ContactTimeBackend(DatasetBackend):
                 "billable_minutes": Fraction(),
                 "case_minutes": Fraction(),
                 "contributors_by_part": Counter(),
+                "people_by_part": defaultdict(_People),
             }
             for kind in kinds
         }
@@ -126,20 +165,34 @@ class ContactTimeBackend(DatasetBackend):
                 "minutes": Fraction(),
                 "billable_minutes": Fraction(),
                 "contributors_by_part": Counter(),
+                "people_by_part": defaultdict(_People),
+                "people": _People(),
             }
             for code, _label in _CASE_LINKS
         }
         events = (
             Event.objects.for_facility(facility)
             .filter(document_type_id__in=rows, is_deleted=False, occurred_at__date__range=(date_from, date_to))
-            .values_list("document_type_id", "data_json", "is_billable", "case_id", "goal_id", "goal__is_achieved")
+            .values_list(
+                "document_type_id",
+                "data_json",
+                "is_billable",
+                "case_id",
+                "client_id",
+                "goal_id",
+                "goal__is_achieved",
+                "goal__achieved_at",
+            )
         )
         missing = 0
-        for type_id, data, billable, case_id, goal_id, goal_achieved in events.iterator(chunk_size=2000):
+        for type_id, data, billable, case_id, client_id, goal_id, achieved, achieved_at in events.iterator(
+            chunk_size=2000
+        ):
             row = rows[type_id]
-            link = links[_case_link(case_id, goal_id, goal_achieved)]
+            link = links[_case_link(case_id, goal_id, achieved, achieved_at, date_to)]
             row["events"] += 1
             link["events"] += 1
+            link["people"].add(client_id)
             duration = contact_duration(data, binding.je_typ.get(type_id)) if isinstance(data, dict) else None
             if duration is None:
                 missing += 1
@@ -147,7 +200,9 @@ class ContactTimeBackend(DatasetBackend):
             minutes = Fraction(str(duration))
             with_case = case_id is not None
             row["contributors_by_part"][billable, with_case] += 1
+            row["people_by_part"][billable, with_case].add(client_id)
             link["contributors_by_part"][billable] += 1
+            link["people_by_part"][billable].add(client_id)
             row["minutes"] += minutes
             link["minutes"] += minutes
             if billable:
@@ -182,11 +237,10 @@ class ContactTimeBackend(DatasetBackend):
             if counts[name] != row["events"]:
                 row.update(dict.fromkeys(_SUM_KEYS))
             else:
-                parts = row["contributors_by_part"].values()
-                contributors = sum(parts)
+                contributors = sum(row["contributors_by_part"].values())
                 if contributors < threshold or 0 < row["events"] - contributors < threshold:
                     row.update(dict.fromkeys(_MINUTE_KEYS))
-                elif any(value < threshold for value in parts):
+                elif _small_part(row["contributors_by_part"], row["people_by_part"], threshold):
                     # A published subtotal and its complements can isolate an intersection.
                     row["billable_minutes"] = row["case_minutes"] = None
             visible.append(row)
@@ -253,12 +307,14 @@ class ContactTimeBackend(DatasetBackend):
 
 
 def _guard_minutes(link: dict, threshold: int) -> dict:
-    """Row rule of the first breakdown: few contributors hide minutes, a small part the billable share."""
-    parts = link.pop("contributors_by_part").values()
-    contributors = sum(parts)
+    """Row rule of the first breakdown, plus the person count that gates the row (K0-b)."""
+    parts = link.pop("contributors_by_part")
+    people = link.pop("people_by_part")
+    link[PERSONS_KEY] = len(link.pop("people"))
+    contributors = sum(parts.values())
     if contributors < threshold or 0 < link["events"] - contributors < threshold:
         link["minutes"] = link["billable_minutes"] = None
-    elif any(value < threshold for value in parts):
+    elif _small_part(parts, people, threshold):
         link["billable_minutes"] = None
     return link
 
