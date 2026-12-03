@@ -240,10 +240,23 @@ def test_bulk_token_is_bound_to_actor_and_facility(staff_user, lead_user, client
     assert not DeletionRequest.objects.exists()
 
 
-@pytest.mark.parametrize("ids", [[], ["not-a-uuid"], [str(uuid4())] * 201])
-def test_invalid_or_unbounded_selection_is_rejected(staff_user, ids):
-    with pytest.raises(ValidationError):
+@pytest.mark.parametrize(
+    "ids,message",
+    [
+        ([], "Bitte zwischen 1 und 200 Einträgen auswählen."),
+        (["not-a-uuid"], "Die Auswahl ist ungültig."),
+        ([str(uuid4())] * 201, "Bitte zwischen 1 und 200 Einträgen auswählen."),
+    ],
+)
+def test_invalid_or_unbounded_selection_is_rejected(staff_user, ids, message):
+    with pytest.raises(ValidationError) as rejected:
         prepare_bulk_action(request_for(staff_user), "clients", "request_delete", ids)
+    assert rejected.value.messages == [message]
+
+
+def test_full_selection_keeps_one_row_for_repeated_ids(staff_user, client_identified):
+    prepared = selection(staff_user, "clients", "request_delete", [client_identified] * 200)
+    assert [row["label"] for row in prepared["rows"]] == [client_identified.pseudonym]
 
 
 def test_assistant_has_no_person_deletion_bulk_action(assistant_user, client_identified):

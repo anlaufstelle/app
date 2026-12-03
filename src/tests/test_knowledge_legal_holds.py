@@ -3,6 +3,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -10,9 +11,12 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connections, transaction
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.translation import override
 
+from core.forms.legal_holds import HoldDismissalForm
 from core.models import (
     AuditLog,
+    Client,
     DocumentType,
     DocumentTypeField,
     FieldTemplate,
@@ -25,6 +29,7 @@ from core.models.settings import LEGAL_HOLD_SETTINGS
 from core.retention.legal_holds import create_hold_for_target, create_legal_hold
 from core.services.knowledge import save_article
 from core.services.knowledge_deletion import delete_article, purge_expired_articles
+from core.services.knowledge_holds import articles_without_hold, held_field_values
 from core.services.knowledge_schema import assign_knowledge_core_fields
 from core.services.system.settings import update_settings
 
@@ -46,6 +51,16 @@ def _hold(article, admin):
         reason="AZ 12",
         review_on=timezone.localdate(),
     )
+
+
+def test_hold_dismissal_reason_accepts_4000_characters_and_explains_the_limit():
+    accepted = HoldDismissalForm({"reason": "x" * 4000})
+    assert accepted.is_valid()
+    assert len(accepted.cleaned_data["reason"]) == 4000
+
+    rejected = HoldDismissalForm({"reason": "x" * 4001})
+    with override("de"):
+        assert rejected.errors.get("reason") == ["Bitte eine Begründung mit höchstens 4000 Zeichen angeben."]
 
 
 @pytest.mark.parametrize("target_type", LEGAL_HOLD_SETTINGS)
@@ -83,13 +98,36 @@ def test_snapshot_and_dismissal(client, facility, second_facility, admin_user, l
         options_json=[{"slug": "telefon", "label": "Telefonisch"}, {"slug": "vor-ort", "label": "Vor Ort"}],
     )
     DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+    channel = FieldTemplate.objects.create(
+        facility=facility,
+        name="Kanal",
+        field_type="select",
+        options_json=[{"slug": "online", "label": "Online"}],
+    )
+    DocumentTypeField.objects.create(document_type=document_type, field_template=channel)
     article = save_article(
-        facility, lead_user, {**VALUES, field.slug: ["telefon", "vor-ort"]}, document_type=document_type, publish=True
+        facility,
+        lead_user,
+        {**VALUES, field.slug: ["telefon", "vor-ort"], channel.slug: "online"},
+        document_type=document_type,
+        publish=True,
     )
     published = article.published_revision
     article = save_article(facility, lead_user, VALUES, article=article, expected_revision=published.pk)
+    # A decryption placeholder must not be captured as a selected legacy option.
+    legacy_choice = FieldTemplate.objects.create(
+        facility=facility,
+        name="Alter Kanal",
+        field_type="select",
+        options_json=[{"slug": "[verschlüsselt]", "label": "Historische Option"}],
+    )
     KnowledgeArticleRevision.objects.filter(pk=published.pk).update(
-        data_json={**published.data_json, field.slug: ["telefon", "vor-ort", "alte-option"]}
+        data_json={
+            **published.data_json,
+            "a": "Alter Wert ohne Vorlage",
+            field.slug: ["telefon", "vor-ort", "alte-option"],
+            legacy_choice.slug: {"__encrypted__": True, "value": "invalid-token"},
+        }
     )
 
     url = reverse("core:knowledge_hold", args=[article.pk])
@@ -103,6 +141,15 @@ def test_snapshot_and_dismissal(client, facility, second_facility, admin_user, l
     assert client.post(url, {"reason": "AZ 12", "review_on": timezone.localdate()}).status_code == 302
     hold = LegalHold.objects.get(target_id=article.pk)
     assert hold.article_schema["fields"][field.slug]["options"] == {"telefon": "Telefonisch", "vor-ort": "Vor Ort"}
+    assert hold.article_schema["fields"][channel.slug]["options"] == {"online": "Online"}
+    assert hold.article_schema["fields"][legacy_choice.slug]["options"] == {}
+    assert "a" not in hold.article_schema["fields"]
+    assert hold.article_schema["document_type"] == {
+        "id": str(document_type.pk),
+        "slug": document_type.slug,
+        "name": document_type.name,
+        "sensitivity": document_type.sensitivity,
+    }
 
     document_type.name = "Neuer Typname"
     document_type.save(update_fields=["name"])
@@ -135,6 +182,70 @@ def test_snapshot_and_dismissal(client, facility, second_facility, admin_user, l
     assert article.revisions.count() == 2
     assert not LegalHold.objects.get(pk=hold.pk).is_active
     assert client.get(reverse("core:knowledge_detail", args=[article.pk])).status_code == 200
+
+
+def test_held_values_respect_historical_and_current_protection(facility, staff_user, admin_user):
+    article = save_article(facility, admin_user, VALUES)
+    normal = DocumentType.Sensitivity.NORMAL
+    high = DocumentType.Sensitivity.HIGH
+    fields = {
+        "frueher-hoch": ("Früher hoch", "text", "Historischer Schutz", high, normal),
+        "heute-hoch": ("Heute hoch", "text", "Heutiger Schutz", normal, high),
+        "ohne-vorlage": ("Entfernte Vorlage", "text", "Alter Wert", normal, None),
+        "ohne-metadaten": ("Ohne Metadaten", "text", "Unbekanntes Feld", None, normal),
+        "auswahl": ("Auswahl", "select", "bekannt", normal, normal),
+        "mehrfach": ("Mehrfach", "multi_select", ["bekannt", "entfallen"], normal, normal),
+        "kennzeichen": ("Kennzeichen", "boolean", True, normal, normal),
+        "defekt": ("Verschlüsselt", "text", {"__encrypted__": True, "value": "invalid-token"}, normal, normal),
+    }
+    schema = {"document_type": {"sensitivity": normal}, "fields": {}}
+    for slug, (name, field_type, _, stored_sensitivity, current_sensitivity) in fields.items():
+        if current_sensitivity is not None:
+            FieldTemplate.objects.create(
+                facility=facility,
+                slug=slug,
+                name=name,
+                field_type=field_type,
+                sensitivity=current_sensitivity,
+                is_encrypted=current_sensitivity == high,
+            )
+        if stored_sensitivity is not None:
+            schema["fields"][slug] = {
+                "name": name,
+                "field_type": field_type,
+                "sensitivity": stored_sensitivity,
+                "options": {"bekannt": "Bekannter Eintrag"},
+            }
+    revision = SimpleNamespace(data_json={slug: entry[2] for slug, entry in fields.items()})
+
+    def displayed(user):
+        values = held_field_values(schema, revision, user, article)
+        return {name: (str(value), missing) for name, value, missing in values}
+
+    expected = {
+        "Auswahl": ("Bekannter Eintrag", False),
+        "Mehrfach": ("Bekannter Eintrag\nentfallen", True),
+        "Kennzeichen": ("Yes", False),
+        "Verschlüsselt": ("[encrypted]", False),
+    }
+    with override("en"):
+        assert displayed(staff_user) == expected
+        assert displayed(admin_user) == {
+            **expected,
+            "Früher hoch": ("Historischer Schutz", False),
+            "Heute hoch": ("Heutiger Schutz", False),
+            "Entfernte Vorlage": ("Alter Wert", False),
+            "ohne-metadaten": ("Unbekanntes Feld", True),
+        }
+
+
+def test_hold_of_a_client_with_the_same_id_does_not_hide_the_article(facility, admin_user):
+    article = save_article(facility, admin_user, VALUES)
+    person = Client.objects.create(pk=article.pk, facility=facility, pseudonym="Berg-45")
+    create_hold_for_target(
+        facility, target_type="Client", target_id=person.pk, user=admin_user, reason="Synthetischer Prüffall"
+    )
+    assert articles_without_hold(facility).filter(pk=article.pk).exists()
 
 
 def test_trash_and_storage_remain_protected(facility, admin_user, settings_obj):
@@ -188,8 +299,9 @@ def test_save_waiting_for_article_lock_observes_committed_hold(facility, admin_u
             _hold(article, admin_user)
             result = pool.submit(try_to_save)
             assert waiting_for_article.wait(10)
-        with pytest.raises(ValidationError, match="Aufbewahrungssperre"):
+        with pytest.raises(ValidationError) as blocked:
             result.result(timeout=10)
+        assert blocked.value.messages == ["Für diesen Artikel besteht eine aktive Aufbewahrungssperre."]
     assert article.revisions.count() == 1
 
 
