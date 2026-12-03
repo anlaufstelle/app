@@ -52,7 +52,7 @@ def test_rendered_package_explains_two_person_contract(facility, settings_obj, s
 @pytest.mark.django_db
 def test_help_response_explains_two_person_contract(client, lead_user):
     client.force_login(lead_user)
-    response = client.get(reverse("core:help_page", kwargs={"slug": "datenschutz"}))
+    response = client.get(reverse("core:help_page", kwargs={"slug": "privacy"}))
     assert response.status_code == 200
     assert_retention_contract(response.content.decode())
 

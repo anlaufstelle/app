@@ -64,9 +64,9 @@ class TestFieldConditionsHelpLink:
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(f"{base_url}/cases/", wait_until="domcontentloaded")
 
-        expect(page.get_by_test_id("footer-help")).to_have_attribute("href", "/help/faelle/")
+        expect(page.get_by_test_id("footer-help")).to_have_attribute("href", "/help/cases/")
         _open_help_from_mobile_more(page)
-        expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
+        expect(page.locator('[data-help-slug="cases"]')).to_be_visible()
         # The back link returns to the reading page the help was opened from (#1802).
         back = page.get_by_test_id("back-link")
         expect(back).to_have_attribute("href", "/cases/")
@@ -76,8 +76,8 @@ class TestFieldConditionsHelpLink:
         _open_help_from_mobile_more(page)
         overview = page.get_by_test_id("help-overview")
         expect(overview).to_be_visible()
-        overview.locator('a[href="/help/faelle/"]').click()
-        expect(page.locator('[data-help-slug="faelle"]')).to_be_visible()
+        overview.locator('a[href="/help/cases/"]').click()
+        expect(page.locator('[data-help-slug="cases"]')).to_be_visible()
         page.get_by_role("link", name="Hilfe-Übersicht").click()
         expect(page.get_by_test_id("help-overview")).to_be_visible()
 
@@ -101,8 +101,8 @@ class TestFieldConditionsHelpLink:
         expect(help_block).to_have_attribute("open", "")
         help_block.get_by_role("link", name="Mehr erfahren").click()
 
-        page.wait_for_url("**/help/verwaltung/#feldbedingungen")
-        section = page.locator("#feldbedingungen")
+        page.wait_for_url("**/help/administration/#field-conditions")
+        section = page.locator("#field-conditions")
         expect(section).to_be_visible()
         expect(section).to_be_in_viewport()
         expect(section.get_by_role("heading", name="Feldbedingungen (bedingte Sichtbarkeit)")).to_be_visible()
@@ -110,7 +110,7 @@ class TestFieldConditionsHelpLink:
         expect(section).to_contain_text("ODER über Gruppen hinweg")
         expect(section).to_contain_text("Pflichtfeld")
 
-    @pytest.mark.parametrize("slug", ("verwaltung", "datenschutz"))
+    @pytest.mark.parametrize("slug", ("administration", "privacy"))
     def test_help_pages_with_sections_pass_axe(self, config_editor_page, base_url, slug):
         page = config_editor_page
         page.goto(f"{base_url}/help/{slug}/", wait_until="domcontentloaded")

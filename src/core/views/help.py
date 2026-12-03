@@ -34,7 +34,7 @@ HELP_PAGES = {
     page.slug: page
     for page in (
         HelpPage(
-            slug="startseite",
+            slug="home",
             nav_key="start",
             intro=_("Die Startseite bündelt die Arbeitsbausteine Ihrer Rolle auf einer Seite."),
             topics=(
@@ -46,7 +46,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="arbeitszentrale",
+            slug="work-center",
             nav_key="dashboard",
             intro=_("Die Arbeitszentrale bündelt die wichtigsten offenen Punkte für die Leitung."),
             topics=(
@@ -58,7 +58,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="zeitstrom",
+            slug="timeline",
             nav_key="zeitstrom",
             intro=_("Der Zeitstrom zeigt dokumentierte Kontakte in zeitlicher Reihenfolge."),
             topics=(
@@ -67,7 +67,7 @@ HELP_PAGES = {
             ),
             sections=(
                 HelpSection(
-                    anchor="kontakte-liste",
+                    anchor="events-list",
                     heading=_("Ereignisliste"),
                     paragraphs=(
                         _(
@@ -100,7 +100,7 @@ HELP_PAGES = {
                     ),
                 ),
                 HelpSection(
-                    anchor="stoppuhr",
+                    anchor="stopwatch",
                     heading=_("Dauer mit der Stoppuhr messen"),
                     paragraphs=(
                         _(
@@ -125,7 +125,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="aufgaben",
+            slug="workitems",
             nav_key="workitems",
             intro=_("Aufgaben halten nächste Schritte, Zuständigkeiten und Fristen fest."),
             topics=(
@@ -134,7 +134,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="personen",
+            slug="clients",
             nav_key="clients",
             intro=_("Personenakten verbinden Pseudonym, Kontakte, Fälle, Aufgaben und Dateien."),
             topics=(
@@ -143,7 +143,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="faelle",
+            slug="cases",
             nav_key="cases",
             intro=_("Fälle bündeln länger laufende Begleitungen und die zugehörigen Kontakte."),
             topics=(
@@ -153,7 +153,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="dateien",
+            slug="attachments",
             nav_key="attachments",
             intro=_("Die Dateiübersicht führt Anhänge aus Kontakten, Personenakten und Fällen zusammen."),
             topics=(
@@ -162,7 +162,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="statistik",
+            slug="statistics",
             nav_key="statistics",
             intro=_("Die Statistik verdichtet dokumentierte Arbeit für Auswertung und Berichte."),
             topics=(
@@ -202,7 +202,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="datenschutz",
+            slug="privacy",
             nav_key="datenschutz",
             intro=_("Der Datenschutzbereich bündelt Betroffenenrechte, Löschfristen und Nachweise."),
             topics=(
@@ -211,7 +211,7 @@ HELP_PAGES = {
             ),
             sections=(
                 HelpSection(
-                    anchor="vier-augen-prinzip",
+                    anchor="four-eyes-principle",
                     heading=_("Vier-Augen-Prinzip bei Löschungen"),
                     paragraphs=(
                         _(
@@ -232,7 +232,7 @@ HELP_PAGES = {
                     ),
                 ),
                 HelpSection(
-                    anchor="loeschfristen",
+                    anchor="retention-periods",
                     heading=_("Löschfristen und Löschvorschläge"),
                     paragraphs=(
                         _(
@@ -278,7 +278,7 @@ HELP_PAGES = {
             ),
         ),
         HelpPage(
-            slug="verwaltung",
+            slug="administration",
             nav_key="verwaltung",
             intro=_("Die Verwaltung passt die Anwendung an die Abläufe der Einrichtung an."),
             topics=(
@@ -292,7 +292,7 @@ HELP_PAGES = {
             ),
             sections=(
                 HelpSection(
-                    anchor="feldbedingungen",
+                    anchor="field-conditions",
                     heading=_("Feldbedingungen (bedingte Sichtbarkeit)"),
                     paragraphs=(
                         _(
@@ -336,7 +336,7 @@ HELP_PAGES = {
                     ),
                 ),
                 HelpSection(
-                    anchor="stoppuhr-zahlenfelder",
+                    anchor="stopwatch-number-fields",
                     heading=_("Stoppuhr an Zahlenfeldern"),
                     paragraphs=(
                         _(
@@ -402,7 +402,7 @@ class HelpPageView(LoginRequiredMixin, TemplateView):
         # erreichbar. Deshalb duerfen sie keine rolleninternen Informationen
         # enthalten; nur der Sprung in einen Bereich folgt dessen Nav-Gate.
         nav_item = nav.item(page.nav_key)
-        if page.slug == "faelle":
+        if page.slug == "cases":
             features = self.request.user.facility_features
             topics = page.topics
             if "episodes" in features:

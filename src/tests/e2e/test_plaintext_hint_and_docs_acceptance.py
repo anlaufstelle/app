@@ -37,16 +37,16 @@ HINT = {
     "en": "Keep it brief: no real names or information covered by Art. 9 GDPR. This field is stored unencrypted.",
 }
 HELP_SLUGS = [
-    "startseite",
-    "arbeitszentrale",
-    "zeitstrom",
-    "aufgaben",
-    "personen",
-    "faelle",
-    "dateien",
-    "statistik",
-    "datenschutz",
-    "verwaltung",
+    "home",
+    "work-center",
+    "timeline",
+    "workitems",
+    "clients",
+    "cases",
+    "attachments",
+    "statistics",
+    "privacy",
+    "administration",
     "system",
 ]
 PLACEHOLDER_LEAK = re.compile(r"%\([a-z_]+\)[sd]|\{\{|\}\}|\{%|%\}")

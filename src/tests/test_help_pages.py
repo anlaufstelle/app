@@ -14,16 +14,16 @@ from core.services.client import create_or_get_client_deletion_request
 from core.views.help import HELP_PAGES
 
 HELP_SLUGS = (
-    "startseite",
-    "arbeitszentrale",
-    "zeitstrom",
-    "aufgaben",
-    "personen",
-    "faelle",
-    "dateien",
-    "statistik",
-    "datenschutz",
-    "verwaltung",
+    "home",
+    "work-center",
+    "timeline",
+    "workitems",
+    "clients",
+    "cases",
+    "attachments",
+    "statistics",
+    "privacy",
+    "administration",
     "system",
 )
 
@@ -33,12 +33,12 @@ class TestHelpPages:
     @pytest.mark.parametrize(
         ("route", "slug", "role"),
         (
-            ("zeitstrom", "zeitstrom", "staff_user"),
-            ("workitem_inbox", "aufgaben", "staff_user"),
-            ("client_list", "personen", "staff_user"),
-            ("case_list", "faelle", "staff_user"),
-            ("attachment_list", "dateien", "staff_user"),
-            ("config_doctype_list", "verwaltung", "admin_user"),
+            ("zeitstrom", "timeline", "staff_user"),
+            ("workitem_inbox", "workitems", "staff_user"),
+            ("client_list", "clients", "staff_user"),
+            ("case_list", "cases", "staff_user"),
+            ("attachment_list", "attachments", "staff_user"),
+            ("config_doctype_list", "administration", "admin_user"),
             ("account_profile", None, "staff_user"),
         ),
     )
@@ -55,10 +55,10 @@ class TestHelpPages:
     @pytest.mark.parametrize(
         ("role", "slug"),
         (
-            ("assistant_user", "startseite"),
-            ("staff_user", "startseite"),
-            ("admin_user", "startseite"),
-            ("lead_user", "arbeitszentrale"),
+            ("assistant_user", "home"),
+            ("staff_user", "home"),
+            ("admin_user", "home"),
+            ("lead_user", "work-center"),
         ),
     )
     def test_start_page_help_follows_the_role(self, client, request, role, slug):
@@ -75,13 +75,13 @@ class TestHelpPages:
     def test_overview_lists_the_start_page_help_for_operational_roles(self, client, staff_user, lead_user):
         client.force_login(staff_user)
         body = client.get(reverse("core:help_overview")).content.decode()
-        assert 'href="/help/startseite/"' in body
-        assert 'href="/help/arbeitszentrale/"' not in body
+        assert 'href="/help/home/"' in body
+        assert 'href="/help/work-center/"' not in body
 
         client.force_login(lead_user)
         body = client.get(reverse("core:help_overview")).content.decode()
-        assert 'href="/help/arbeitszentrale/"' in body
-        assert 'href="/help/startseite/"' not in body
+        assert 'href="/help/work-center/"' in body
+        assert 'href="/help/home/"' not in body
 
     @pytest.mark.parametrize(
         "role,href,label",
@@ -122,7 +122,7 @@ class TestHelpPages:
         """The storage destination uses the visible page title (Refs #2489)."""
         client.force_login(lead_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "arbeitszentrale"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "work-center"}))
 
         assert response.status_code == 200
         assert "die Zeile „Speicher“ zur Seite „Dateien“." in response.content.decode()
@@ -131,7 +131,7 @@ class TestHelpPages:
         """Explain the current statistics navigation through the help view."""
         client.force_login(lead_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "statistik"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "statistics"}))
 
         assert response.status_code == 200
         body = response.content.decode()
@@ -147,7 +147,7 @@ class TestHelpPages:
     def test_administration_help_explains_report_display_settings(self, client, admin_user):
         client.force_login(admin_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "administration"}))
 
         assert response.status_code == 200
         body = response.content.decode()
@@ -158,11 +158,11 @@ class TestHelpPages:
         """Explain the contacts entry and its limited search scope (Refs #2521)."""
         client.force_login(staff_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "timeline"}))
 
         assert response.status_code == 200
         body = response.content.decode()
-        assert 'id="kontakte-liste"' in body
+        assert 'id="events-list"' in body
         for guidance in (
             "Ereignisliste",
             "direkt unter „Zeitstrom“",
@@ -177,9 +177,9 @@ class TestHelpPages:
         """Refs #2783: what Stop and saving do, and where the measurement ends."""
         client.force_login(staff_user)
 
-        body = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"})).content.decode()
+        body = client.get(reverse("core:help_page", kwargs={"slug": "timeline"})).content.decode()
 
-        assert 'id="stoppuhr"' in body
+        assert 'id="stopwatch"' in body
         for guidance in (
             "Dauer mit der Stoppuhr messen",
             "trägt die Dauer in ganzen Minuten ein",
@@ -191,16 +191,16 @@ class TestHelpPages:
     def test_administration_help_names_the_stopwatch_option(self, client, admin_user):
         client.force_login(admin_user)
 
-        body = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"})).content.decode()
+        body = client.get(reverse("core:help_page", kwargs={"slug": "administration"})).content.decode()
 
-        assert 'id="stoppuhr-zahlenfelder"' in body
+        assert 'id="stopwatch-number-fields"' in body
         assert "„Stoppuhr anbieten“" in body
 
     def test_timeline_help_names_current_contact_entry_and_expandable_fields(self, client, staff_user):
         """Explain the figures-row entry and field expansion through the public help page."""
         client.force_login(staff_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "timeline"}))
 
         assert response.status_code == 200
         body = response.content.decode()
@@ -228,14 +228,14 @@ class TestHelpPages:
         """Render both current contact instructions in the selected visit language."""
         client.force_login(staff_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "zeitstrom"}), {"lang": "en"})
+        response = client.get(reverse("core:help_page", kwargs={"slug": "timeline"}), {"lang": "en"})
 
         assert response.status_code == 200
         assert response.wsgi_request.LANGUAGE_CODE == "en"
         assert guidance in unescape(response.content.decode())
 
     def test_help_page_is_login_required(self, client):
-        response = client.get(reverse("core:help_page", kwargs={"slug": "personen"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "clients"}))
 
         assert response.status_code == 302
         assert response.url.startswith(f"{reverse('login')}?next=")
@@ -259,8 +259,8 @@ class TestHelpPages:
 
         body = client.get(reverse("core:help_overview")).content.decode()
 
-        assert 'href="/help/zeitstrom/"' in body
-        assert 'href="/help/personen/"' in body
+        assert 'href="/help/timeline/"' in body
+        assert 'href="/help/clients/"' in body
         assert 'href="/help/system/"' not in body
 
 
@@ -325,7 +325,7 @@ class TestContextHelpPlacements:
         body = client.get(reverse("core:offline_client_list_shell")).content.decode()
 
         assert 'data-context-help="contact-stage"' in body
-        assert 'href="/help/personen/"' not in body
+        assert 'href="/help/clients/"' not in body
 
     def test_shared_component_uses_native_details_without_active_content(self):
         html = render_to_string(

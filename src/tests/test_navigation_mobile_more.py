@@ -38,7 +38,7 @@ from core.models.workitem import DeletionRequest
 SPRACHE = "sprache"  # set_language-POST-Form
 ABMELDEN = "abmelden"  # logout-POST-Form
 PROFIL = "/account/"
-ZEITSTROM_HILFE = "/help/zeitstrom/"
+ZEITSTROM_HILFE = "/help/timeline/"
 
 
 def _more_menu(content: str) -> str:

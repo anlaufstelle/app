@@ -67,7 +67,7 @@ GERMAN_TO_ENGLISH_PATHS = [
     ("/api/v1/zeitstrom/watch/", "/api/v1/timeline/watch/", "core:zeitstrom_watch"),
     ("/offline/zeitstrom/", "/offline/timeline/", "core:offline_zeitstrom_shell"),
     ("/hilfe/", "/help/", "core:help_overview"),
-    ("/hilfe/personen/", "/help/personen/", "core:help_page"),
+    ("/hilfe/personen/", "/help/clients/", "core:help_page"),
     ("/system/vvt/", "/system/processing-records/", "core:system_vvt"),
     ("/knowledge/redaktion/", "/knowledge/editorial/", "core:knowledge_editorial"),
     ("/knowledge/redaktion/legal-holds/", "/knowledge/editorial/legal-holds/", "core:knowledge_hold_list"),
@@ -115,3 +115,29 @@ def test_demo_legal_page_answers_only_at_its_english_path(client, settings, form
 
     assert client.get(current).status_code == 200
     assert client.get(former).status_code == 404
+
+
+# Refs #3194: help page slugs are English as well. The former German slug is
+# a value of the ``<slug:slug>`` converter, so it still resolves to the help
+# view; the view answers 404 because the slug is no longer registered.
+GERMAN_TO_ENGLISH_HELP_SLUGS = [
+    ("startseite", "home"),
+    ("arbeitszentrale", "work-center"),
+    ("zeitstrom", "timeline"),
+    ("aufgaben", "workitems"),
+    ("personen", "clients"),
+    ("faelle", "cases"),
+    ("dateien", "attachments"),
+    ("statistik", "statistics"),
+    ("datenschutz", "privacy"),
+    ("verwaltung", "administration"),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("former", "current"), GERMAN_TO_ENGLISH_HELP_SLUGS)
+def test_help_page_answers_only_at_its_english_slug(client, staff_user, former, current):
+    client.force_login(staff_user)
+
+    assert client.get(f"/help/{current}/").status_code == 200
+    assert client.get(f"/help/{former}/").status_code == 404

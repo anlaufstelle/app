@@ -358,7 +358,7 @@ EXPECTATIONS = (
         "core:help_page",
         "auth-flow",
         get=ALL_AUTH,
-        url_kwargs=(("slug", "personen"),),
+        url_kwargs=(("slug", "clients"),),
         idor_exempt="Feste Inhalts-Whitelist ohne Objektbezug",
     ),
     E("offline_key_salt", "auth-flow", post=ALL_AUTH),

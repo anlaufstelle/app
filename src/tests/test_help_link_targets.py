@@ -86,9 +86,9 @@ class TestFieldConditionsHelpLink:
         body = client.get(reverse("core:config_condition_board", kwargs={"pk": doc_type_contact.pk})).content.decode()
         hrefs = _context_help_links(body)["document-conditions"]
 
-        assert hrefs == [f"{reverse('core:help_page', kwargs={'slug': 'verwaltung'})}#feldbedingungen"]
-        page = _assert_link_lands_on_existing_anchor(client, hrefs[0], "feldbedingungen")
-        section = page.split('id="feldbedingungen"', 1)[1]
+        assert hrefs == [f"{reverse('core:help_page', kwargs={'slug': 'administration'})}#field-conditions"]
+        page = _assert_link_lands_on_existing_anchor(client, hrefs[0], "field-conditions")
+        section = page.split('id="field-conditions"', 1)[1]
         # The section answers the questions of the form text: AND / OR, an example,
         # the operators and the hidden-required rule.
         for needle in ("UND", "ODER", "Beispiel", "ist gleich", "Pflichtfeld"):
@@ -97,7 +97,7 @@ class TestFieldConditionsHelpLink:
     def test_general_administration_page_stays_available_as_overview(self, client, admin_user):
         client.force_login(admin_user)
 
-        response = client.get(reverse("core:help_page", kwargs={"slug": "verwaltung"}))
+        response = client.get(reverse("core:help_page", kwargs={"slug": "administration"}))
 
         assert response.status_code == 200
         assert "Die Verwaltung passt die Anwendung an die Abläufe der Einrichtung an." in response.content.decode()
@@ -112,9 +112,9 @@ class TestPrivacyHelpLinks:
         body = client.get(reverse("core:client_detail", kwargs={"pk": client_identified.pk})).content.decode()
         hrefs = _context_help_links(body)["four-eyes"]
 
-        assert hrefs == [f"{reverse('core:help_page', kwargs={'slug': 'datenschutz'})}#vier-augen-prinzip"]
-        page = _assert_link_lands_on_existing_anchor(client, hrefs[0], "vier-augen-prinzip")
-        section = page.split('id="vier-augen-prinzip"', 1)[1]
+        assert hrefs == [f"{reverse('core:help_page', kwargs={'slug': 'privacy'})}#four-eyes-principle"]
+        page = _assert_link_lands_on_existing_anchor(client, hrefs[0], "four-eyes-principle")
+        section = page.split('id="four-eyes-principle"', 1)[1]
         assert "Vier-Augen-Prinzip" in section
         assert "Antrag" in section
 
@@ -124,9 +124,9 @@ class TestPrivacyHelpLinks:
         body = client.get(reverse("core:retention_dashboard")).content.decode()
         hrefs = _context_help_links(body)["retention"]
 
-        assert hrefs == [f"{reverse('core:help_page', kwargs={'slug': 'datenschutz'})}#loeschfristen"]
-        page = _assert_link_lands_on_existing_anchor(client, hrefs[0], "loeschfristen")
-        section = page.split('id="loeschfristen"', 1)[1]
+        assert hrefs == [f"{reverse('core:help_page', kwargs={'slug': 'privacy'})}#retention-periods"]
+        page = _assert_link_lands_on_existing_anchor(client, hrefs[0], "retention-periods")
+        section = page.split('id="retention-periods"', 1)[1]
         for needle in ("Aufbewahrungsfrist", "Löschvorschlag", "Legal Hold"):
             assert needle in section, needle
 
@@ -139,7 +139,7 @@ class TestOtherContextHelpLinks:
         body = client.get(reverse("core:client_list")).content.decode()
         hrefs = _context_help_links(body)["contact-stage"]
 
-        assert hrefs == [reverse("core:help_page", kwargs={"slug": "personen"})]
+        assert hrefs == [reverse("core:help_page", kwargs={"slug": "clients"})]
         page = client.get(hrefs[0]).content.decode()
         assert "Kontaktstufe" in page
 

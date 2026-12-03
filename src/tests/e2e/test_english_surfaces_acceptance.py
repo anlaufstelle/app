@@ -138,10 +138,10 @@ def _paths(who: str, ids: dict) -> list[str]:
         "/mfa/settings/",
         "/offline/",
         "/help/",
-        "/help/personen/",
-        "/help/faelle/",
-        "/help/statistik/",
-        "/help/datenschutz/",
+        "/help/clients/",
+        "/help/cases/",
+        "/help/statistics/",
+        "/help/privacy/",
     ]
     if who in {"lead", "admin"}:
         # The free-text review is reserved for lead and admin (a staff request answers 403).
