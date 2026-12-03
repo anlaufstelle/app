@@ -122,7 +122,7 @@ urlpatterns = [
     # Worker serviert ihn offline) — Muster #1322. PII-frei; die aggregierte
     # lokale Chronik liest die Alpine-Komponente aus IndexedDB.
     path(
-        "offline/zeitstrom/",
+        "offline/timeline/",
         OfflineZeitstromShellView.as_view(),
         name="offline_zeitstrom_shell",
     ),

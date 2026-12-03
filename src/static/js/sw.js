@@ -207,7 +207,10 @@ importScripts("/static/js/url-patterns.js");
 // offline-shell.js), and the navigation gains the handover icon. The bump
 // brings the changed modules and shells to installed devices.
 // Refs #2804, #2783: refresh the offline contact form and account-scoped stopwatch.
-const CACHE_NAME = "anlaufstelle-v82";
+// Refs #3194: v82 -> v83 -- the precached timeline shell moves from
+// /offline/zeitstrom/ to /offline/timeline/; the bump replaces the old entry
+// on installed devices.
+const CACHE_NAME = "anlaufstelle-v83";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -251,7 +254,7 @@ const OFFLINE_WORKITEM_LIST_SHELL_URL = "/offline/workitems/";
 // das In-Place-Rendern an /timeline/ (offline). PII-frei; offline-
 // zeitstrom.js fuellt sie aus der verschluesselten IndexedDB
 // (listOfflineEventsAggregated, chronologisch inkl. anonymer Eintraege).
-const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/zeitstrom/";
+const OFFLINE_ZEITSTROM_SHELL_URL = "/offline/timeline/";
 // Refs #1386: Timeouts gegen Lie-Fi (Verbindung meldet sich als "online",
 // haengt aber ohne Antwort/Fehler). Ohne Timeout haengt respondWith()
 // endlos, statt in die vorhandenen Queue-/Offline-Fallback-Ketten zu laufen.

@@ -611,7 +611,7 @@ class TestRetentionNavigation:
 
         assert sidebar_item(page, "datenschutz").count() >= 1
 
-        page.goto(f"{base_url}/datenschutz/")
+        page.goto(f"{base_url}/privacy/")
         page.wait_for_load_state("domcontentloaded")
         assert subnav_tab(page, "retention").count() >= 1
 
@@ -622,7 +622,7 @@ class TestRetentionNavigation:
         page.wait_for_load_state("domcontentloaded")
 
         sidebar_item(page, "datenschutz").click()
-        page.wait_for_url(re.compile(r"/datenschutz/"))
+        page.wait_for_url(re.compile(r"/privacy/"))
         subnav_tab(page, "retention").click()
         page.wait_for_url(re.compile(r"/retention/"))
         assert page.locator("h1:has-text('Löschfristen')").is_visible()

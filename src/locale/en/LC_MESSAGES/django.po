@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 11:05+0100\n"
+"POT-Creation-Date: 2026-12-03 14:32+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18800,3 +18800,7 @@ msgstr "Match in field values"
 #: src/templates/core/config/field_templates/partials/search_results.html:26
 msgid "Alle Feldvorlagen-Treffer"
 msgstr "All field template results"
+
+#: src/core/models/field_template.py:16
+msgid "Nach dem Speichern lässt sich die Verschlüsselung nicht mehr abschalten."
+msgstr "Once saved, encryption cannot be turned off."

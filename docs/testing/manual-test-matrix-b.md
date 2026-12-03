@@ -4265,7 +4265,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>📰 ZS — Zeitstrom (5 Cases)</strong></summary>
 
-**Routen:** `/` (Home/Zeitstrom), `/partials/zeitstrom/feed/` (HTMX-Partial)  
+**Routen:** `/` (Home/Zeitstrom), `/partials/timeline/feed/` (HTMX-Partial)  
 **Views:** `src/core/views/zeitstrom.py`  
 **Services:** `src/core/services/events/feed.py`  
 **E2E-Coverage:** `test_zeitstrom_enrichment.py`, `test_zeitstrom_events.py`, `test_zeitstrom_filter_bug.py`
@@ -4317,7 +4317,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 3. Netzwerk-Tab beobachten.
 
 **Erwartetes Ergebnis:**
-- HTMX-Request an `/partials/zeitstrom/feed/?page=2` löst aus.
+- HTMX-Request an `/partials/timeline/feed/?page=2` löst aus.
 - Neue Einträge werden ans Ende angehängt.
 - Kein Full-Page-Reload.
 - Bei Live-Polling: alle 30 s Request, neue Einträge oben hinzufügen.
@@ -5196,7 +5196,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>📜 DSGVO — DSGVO-Paket (10 Cases)</strong></summary>
 
-**Routen:** `/dsgvo/`, `/dsgvo/<slug>/`  
+**Routen:** `/gdpr/`, `/gdpr/<slug>/`  
 **Views:** `src/core/views/dsgvo.py` (DSGVOPackageView, DSGVODocumentDownloadView)  
 **Services:** `src/core/services/client/dsgvo_package.py`  
 **Command:** `src/core/management/commands/generate_dsgvo_package.py`  
@@ -5218,7 +5218,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Keine zusätzliche Re-Auth für das Dokumentationspaket durchführen.
 
 **Schritte:**
-1. `/dsgvo/` aufrufen.
+1. `/gdpr/` aufrufen.
 2. Übersicht aller 7 Templates sichtbar: Art. 13/14, Art. 28, Art. 30, Art. 32, Art. 35, Beschäftigten-Information und Löschkonzept.
 3. Pro Vorlage: Dokumentname, DSGVO-Artikel und Download-Link prüfen.
 4. Hinweis zur Prüfung und Ergänzung der automatisch befüllten Vorlagen lesen.
@@ -5245,8 +5245,8 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** Angemeldete Anwendungsbetreuung ohne gültigen Sudo-Token; zweite Sitzung als Fachkraft.
 
 **Schritte:**
-1. Als `admin` ohne Sudo `/dsgvo/` aufrufen.
-2. `/dsgvo/verarbeitungsverzeichnis/` herunterladen.
+1. Als `admin` ohne Sudo `/gdpr/` aufrufen.
+2. `/gdpr/verarbeitungsverzeichnis/` herunterladen.
 3. Beide Pfade als Fachkraft aufrufen.
 
 **Erwartetes Ergebnis:**
@@ -5271,7 +5271,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. Auf „Art. 30 — Verarbeitungsverzeichnis" Download klicken.
@@ -5306,7 +5306,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. Auf „Art. 35 — DSFA (Datenschutz-Folgenabschätzung)" Download klicken.
@@ -5341,7 +5341,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. Auf „Art. 28 — AV-Vertrag (Auftragsverarbeitung)" klicken.
@@ -5377,7 +5377,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. Auf „Art. 32 — Technische und organisatorische Maßnahmen (TOMs)" klicken.
@@ -5412,7 +5412,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. Auf „Art. 13/14 — Informationspflichten" klicken.
@@ -5449,7 +5449,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. „Löschkonzept" herunterladen.
@@ -5477,7 +5477,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-DSGVO-01 erfolgreich.
 
 **Vorbereitung:**
-- `/dsgvo/` als Anwendungsbetreuung geöffnet.
+- `/gdpr/` als Anwendungsbetreuung geöffnet.
 
 **Schritte:**
 1. „Informationspflichten für Beschäftigte" herunterladen.
@@ -6853,7 +6853,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Hinweis: Seit der Navigations-Neuordnung (#1801) ist der Einstieg kein Sidebar-Eintrag „Konfiguration" mehr, sondern der Reiter „Dokumentationstypen" im Bereich „Verwaltung"; die Adresse `/config/document-types/` ist unverändert.
 
 **Schritte:**
-1. `/verwaltung/` aufrufen (bzw. „Verwaltung" in der Desktop-Sidebar anklicken), Reiterzeile auf „Dokumentationstypen" prüfen.
+1. `/administration/` aufrufen (bzw. „Verwaltung" in der Desktop-Sidebar anklicken), Reiterzeile auf „Dokumentationstypen" prüfen.
 2. Viewport auf Mobile (iPhone 15) umschalten, mobiles „Mehr"-Menü öffnen.
 3. Nacheinander mit `emma` (lead), `miriam` (staff), `lena` (assistant) und `superadmin` einloggen, jeweils Sidebar/Mehr-Menü prüfen.
 
@@ -7777,7 +7777,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>📥 IMPORT — CSV-Import-Wizard (9 Cases)</strong></summary>
 
-**Routen:** `/import/`, `/import/neu/`, `/import/<uuid>/`, `/import/<uuid>/zuordnung/`, `/import/<uuid>/probelauf/`, `/import/<uuid>/uebernehmen/`, `/import/<uuid>/abbrechen/`  
+**Routen:** `/import/`, `/import/new/`, `/import/<uuid>/`, `/import/<uuid>/mapping/`, `/import/<uuid>/dry-run/`, `/import/<uuid>/apply/`, `/import/<uuid>/cancel/`  
 **Views:** `src/core/views/import_wizard.py` (`ImportListView`, `ImportCreateView`, `ImportDetailView`, `ImportMappingView`, `ImportPreviewView`, `ImportCommitView`, `ImportAbortView`) — alle mit `FacilityAdminRequiredMixin`, kein Sudo-Mode  
 **Services:** `src/core/services/import_engine.py` (`store_import_upload`, `apply_mapping`, `available_targets`, `run_import`, `commit_import`, `abort_import`, `cleanup_stale_import_jobs`) — schreibt ausschließlich über `create_client`/`create_event`  
 **Forms:** `src/core/forms/import_data.py` (`ImportUploadForm` — Zieltyp, Dokumentationstyp, Datei, Trennzeichen-/Zeichensatz-Auswahl)  
@@ -7821,8 +7821,8 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-IMPORT-01 (Zugriff auf `/import/`).
 
 **Schritte:**
-1. `/import/neu/` aufrufen, Zieltyp „Person" wählen, eine saubere semikolon-getrennte CSV mit Kopfzeile hochladen, Trennzeichen auf „Automatisch erkennen" belassen.
-2. Speichern → Redirect auf Zuordnungs-Schritt (`/import/<uuid>/zuordnung/`).
+1. `/import/new/` aufrufen, Zieltyp „Person" wählen, eine saubere semikolon-getrennte CSV mit Kopfzeile hochladen, Trennzeichen auf „Automatisch erkennen" belassen.
+2. Speichern → Redirect auf Zuordnungs-Schritt (`/import/<uuid>/mapping/`).
 3. Zweiten Lauf mit einer Datei starten, die **1001** Datenzeilen enthält.
 4. Dritten Lauf mit einer Datei > 5 MB starten.
 5. Vierten Lauf mit Zieltyp „Ereignis" **ohne** Dokumentationstyp starten.
@@ -7849,7 +7849,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** eine CSV-Datei, in Windows-1252 exportiert (z.B. Umlaute aus älterem Excel).
 
 **Schritte:**
-1. `/import/neu/` aufrufen, die cp1252-Datei hochladen, Zeichensatz auf „Automatisch erkennen" belassen.
+1. `/import/new/` aufrufen, die cp1252-Datei hochladen, Zeichensatz auf „Automatisch erkennen" belassen.
 2. Vorschau (erste Zeilen) auf der Zuordnungsseite prüfen.
 
 **Erwartetes Ergebnis:**
@@ -7894,7 +7894,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** CSV mit mind. zwei fehlerhaften Zeilen (z.B. eine mit bereits vergebenem Pseudonym, eine mit unbekannter Kontaktstufe).
 
 **Schritte:**
-1. Zuordnung speichern, „Probelauf" auslösen (`/import/<uuid>/probelauf/`).
+1. Zuordnung speichern, „Probelauf" auslösen (`/import/<uuid>/dry-run/`).
 2. Fehlertabelle auf der Detailseite sichten.
 3. Seitenquelltext (Strg+U bzw. „Seitenquelltext anzeigen") nach den eingegebenen Testzellwerten durchsuchen (z.B. dem konkreten Pseudonym-String).
 
@@ -7920,7 +7920,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-IMPORT-05 durchgeführt (fehlerhafter Lauf liegt vor) **und** ein zweiter, fehlerfreier Lauf vorbereitet.
 
 **Schritte:**
-1. Beim fehlerhaften Lauf aus ENT-IMPORT-05 versuchen, „Übernehmen" auszulösen (`/import/<uuid>/uebernehmen/`).
+1. Beim fehlerhaften Lauf aus ENT-IMPORT-05 versuchen, „Übernehmen" auszulösen (`/import/<uuid>/apply/`).
 2. Beim fehlerfreien Lauf: Probelauf durchführen (0 Fehler), dann „Übernehmen" auslösen.
 3. Nach der Übernahme: `/import/<uuid>/` erneut öffnen; die angelegten Personen/Ereignisse im jeweiligen Modul stichprobenartig prüfen (inkl. Activity, EventHistory/Audit falls Ereignis-Import).
 4. Prüfen, ob die verschlüsselte Quelldatei unter `MEDIA_ROOT/<facility>/imports/` noch existiert (per SSH/Dev-Zugriff, siehe Sektion D).
@@ -7947,7 +7947,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ein Lauf im Status `uploaded` oder `mapped` (noch keine Übernahme).
 
 **Schritte:**
-1. Auf der Detail- oder Zuordnungsseite „Abbrechen" auslösen (`/import/<uuid>/abbrechen/`).
+1. Auf der Detail- oder Zuordnungsseite „Abbrechen" auslösen (`/import/<uuid>/cancel/`).
 2. Detailseite erneut öffnen.
 3. Abbrechen ein zweites Mal auf demselben Lauf versuchen.
 
@@ -7971,7 +7971,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Schritte:**
 1. Als `admin` (F1) einen Lauf anlegen, UUID notieren.
 2. Als `admin_1` (F2) einloggen, `/import/` aufrufen — Liste sichten.
-3. Direkt-URL `/import/<F1-uuid>/`, `/import/<F1-uuid>/zuordnung/` und `/import/<F1-uuid>/abbrechen/` aufrufen.
+3. Direkt-URL `/import/<F1-uuid>/`, `/import/<F1-uuid>/mapping/` und `/import/<F1-uuid>/cancel/` aufrufen.
 
 **Erwartetes Ergebnis:**
 - Schritt 2: Liste zeigt ausschließlich eigene (F2-)Läufe.
@@ -7993,9 +7993,9 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ein frisch hochgeladener Lauf ohne Zuordnung (Status `uploaded`).
 
 **Schritte:**
-1. Direkt `/import/<uuid>/probelauf/` aufrufen, ohne vorher die Zuordnung zu speichern.
-2. Direkt `/import/<uuid>/uebernehmen/` aufrufen, ohne vorherigen Probelauf.
-3. Nach Übernahme (ENT-IMPORT-06) versuchen, dieselbe Zuordnung erneut zu ändern (`/import/<uuid>/zuordnung/`).
+1. Direkt `/import/<uuid>/dry-run/` aufrufen, ohne vorher die Zuordnung zu speichern.
+2. Direkt `/import/<uuid>/apply/` aufrufen, ohne vorherigen Probelauf.
+3. Nach Übernahme (ENT-IMPORT-06) versuchen, dieselbe Zuordnung erneut zu ändern (`/import/<uuid>/mapping/`).
 
 **Erwartetes Ergebnis:**
 - Jeder Schritt außer der Reihe endet in `messages.error` + Redirect auf die Detailseite — **nie** ein 500er.

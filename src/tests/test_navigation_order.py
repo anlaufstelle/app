@@ -74,7 +74,7 @@ class TestOperativeNavOrder:
             for href in ("/timeline/", "/workitems/", "/clients/", "/cases/", "/attachments/")
         ]
         statistik = nav.index('href="/statistics/"')
-        hubs = [nav.index('href="/datenschutz/"'), nav.index('href="/verwaltung/"')]
+        hubs = [nav.index('href="/privacy/"'), nav.index('href="/administration/"')]
 
         assert operativ == sorted(operativ), "Der operative Block ist in sich vertauscht."
         assert max(operativ) < statistik, "Statistik steht vor einem operativen Eintrag."
@@ -85,8 +85,8 @@ class TestOperativeNavOrder:
         client.force_login(admin_user)
         nav = _desktop_nav(client.get(reverse("core:zeitstrom")).content.decode())
 
-        verwaltung = nav.index('href="/verwaltung/"')
-        assert nav.index('href="/datenschutz/"') < verwaltung
+        verwaltung = nav.index('href="/administration/"')
+        assert nav.index('href="/privacy/"') < verwaltung
         assert 'href="' not in nav[nav.index(">", verwaltung) :], (
             "Nach dem letzten Hub steht noch ein Sidebar-Eintrag — die Ziel-IA endet mit den Hubs."
         )

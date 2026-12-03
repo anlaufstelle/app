@@ -214,11 +214,11 @@ Die **Startseite** (`/`, ebenso unter `/start/` erreichbar) öffnet sich nach de
 | Rolle | Was die Startseite zeigt |
 |-------|---------------------|
 | **Fachkraft / Assistenz** (`staff`, `assistant`) | Die operative **Startseite** mit Bausteinen wie Hausverbote, Kennzahlen, Strichliste, Schnellvorlagen, kurzer Feed-Vorschau, Übergabe, Aufgaben und Wiedervorlagen |
-| **Anwendungsbetreuung** (`facility_admin`) | Dieselbe operative Startseite, dazu der Baustein **Verwaltung** (u. a. User ohne MFA und Settings-Warnungen) mit Link zur Verwaltungsübersicht (`/verwaltung/`) |
+| **Anwendungsbetreuung** (`facility_admin`) | Dieselbe operative Startseite, dazu der Baustein **Verwaltung** (u. a. User ohne MFA und Settings-Warnungen) mit Link zur Verwaltungsübersicht (`/administration/`) |
 | **Leitung** (`lead`) | Die **Arbeitszentrale**: die Karten **Löschanträge**, **Löschvorschläge** und **Statistik**; daneben die Statuszeile **Speicher** mit Belegung und Link zur Seite **Dateien** |
 | **Systemadministration** (`super_admin`) | Weiterleitung auf den **Systembereich** (`/system/`) mit der einrichtungsübergreifenden Sicht |
 
-Über **Startseite anpassen** (`/start/anpassen/`) blendet jede Person die Bausteine ihrer Rolle ein oder aus und ändert die Reihenfolge; die Auswahl gilt für das eigene Konto in der jeweiligen Einrichtung. Was ein Baustein zeigt, folgt den Leserechten der Rolle auf der Zielseite. Im Menü heißt der Eintrag „Startseite“, bei der Leitung „Arbeitszentrale“. Die Weiche erfolgt strikt über `user.role`.
+Über **Startseite anpassen** (`/start/customize/`) blendet jede Person die Bausteine ihrer Rolle ein oder aus und ändert die Reihenfolge; die Auswahl gilt für das eigene Konto in der jeweiligen Einrichtung. Was ein Baustein zeigt, folgt den Leserechten der Rolle auf der Zielseite. Im Menü heißt der Eintrag „Startseite“, bei der Leitung „Arbeitszentrale“. Die Weiche erfolgt strikt über `user.role`.
 
 **Relevante Dateien:**
 - [`src/core/views/dashboard.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/dashboard.py) — `RoleDashboardView` (Rollen-Weiche)
@@ -444,8 +444,8 @@ Navigation und Aktions-Buttons passen sich automatisch der Rolle an:
   - „Arbeitszentrale" ausschließlich für die Leitung (siehe [Frage 5a](#5a-was-zeigt-mir-die-startseite))
   - „Fälle" erscheint erst ab Fachkraft
   - „Statistik" ab Leitung
-  - Bereich „Datenschutz" (`/datenschutz/`) erscheint, sobald mindestens einer seiner Reiter sichtbar ist — „Löschanträge" für Leitung/Anwendungsbetreuung, Personen mit Löschbestätigung und Antragstellende mit eigenen offenen Anträgen, „Audit-Log" und „DSGVO-Paket" für die Anwendungsbetreuung
-  - Bereich „Verwaltung" (`/verwaltung/`) für die Anwendungsbetreuung
+  - Bereich „Datenschutz" (`/privacy/`) erscheint, sobald mindestens einer seiner Reiter sichtbar ist — „Löschanträge" für Leitung/Anwendungsbetreuung, Personen mit Löschbestätigung und Antragstellende mit eigenen offenen Anträgen, „Audit-Log" und „DSGVO-Paket" für die Anwendungsbetreuung
+  - Bereich „Verwaltung" (`/administration/`) für die Anwendungsbetreuung
   - „Systembereich" (`/system/`) und „Administration ↗" (Django-Admin) ausschließlich für die Systemadministration — die Anwendungsbetreuung erreicht den Django-Admin über eine eigens markierte Zeile auf der Verwaltungs-Übersicht
 - **Erstellen-Menü:** „Person anlegen", „Aufgabe erstellen" und „Fall anlegen" erst ab Fachkraft sichtbar
 - **Detail-Seiten:** „Bearbeiten"- und „Löschen"-Buttons je nach Rolle und Eigentümerschaft ein-/ausgeblendet

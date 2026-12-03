@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from datetime import timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import Promise
 
@@ -210,6 +211,44 @@ class TestBuildDataset:
         result = backend.build_dataset(facility, *date_range)
 
         assert result.records == []
+
+
+class TestStopwatchMeasurements:
+    """Refs #2783: the stopwatch writes whole minutes into the ordinary number
+    field ``dauer`` (E-1 b), so measured contacts are summed like typed ones.
+    """
+
+    def test_measured_minutes_are_summed_with_typed_minutes(
+        self, backend, client, staff_user, client_identified, facility, doc_type_contact, date_range
+    ):
+        FieldTemplate.objects.filter(facility=facility, name="Dauer").update(stopwatch_enabled=True)
+        client.force_login(staff_user)
+        create_page = client.get(reverse("core:event_create"), {"document_type": doc_type_contact.pk})
+        assert "x-stopwatch" in create_page.content.decode()
+
+        # 137 and 1 are what stopwatch.js enters after a stop (rounded half up,
+        # at least one minute); 20 was typed or corrected by hand.
+        for minutes in ("137", "1", "20"):
+            response = client.post(
+                reverse("core:event_create"),
+                {
+                    "client": str(client_identified.pk),
+                    "document_type": str(doc_type_contact.pk),
+                    "occurred_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+                    "dauer": minutes,
+                },
+            )
+            assert response.status_code == 302
+
+        stored = sorted(event.data_json["dauer"] for event in Event.objects.filter(document_type=doc_type_contact))
+        assert stored == [1, 20, 137]
+
+        result = backend.build_dataset(facility, *date_range)
+
+        assert [(row["kategorie"], row["events"], row["minuten"]) for row in result.records] == [("contact", 3, 158)]
+        assert result.records[0][BEITRAGENDE_KEY] == 3
+        assert result.summary == {"events_gesamt": 3, "minuten_gesamt": 158}
+        assert result.completeness == []
 
 
 class TestTypaufloesung:

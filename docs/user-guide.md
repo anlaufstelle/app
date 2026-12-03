@@ -2,7 +2,7 @@
 
 Dieses Handbuch richtet sich an Fachkräfte, Leitungen und Assistenzen in offenen Sprechstunden und Beratungsstellen, Kontaktläden, Notschlafstellen, Awareness-Teams, Frauenhäusern, der Jugendarbeit und anderen niedrigschwelligen sozialen Einrichtungen, die mit Anlaufstelle arbeiten.
 
-Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilfe" (`/hilfe/`) verlinkt (Refs #1904).
+Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilfe" (`/help/`) verlinkt (Refs #1904).
 
 ---
 
@@ -651,7 +651,7 @@ Jede Person hat eine **Kontaktstufe**:
 | **Nur Pseudonym** | Es ist nur das Pseudonym hinterlegt, dazu die Altersgruppe |
 | **Mit Zusatzangaben** | Zusätzliche persönliche Angaben sind hinterlegt (eingeschränkter Zugriff, das Öffnen der Personen-Detailseite (einmal je Seitenaufruf) wird protokolliert) |
 
-> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf), ebenso das Öffnen ihrer Personenseite unter **Datenschutz → Betroffenenrechte** (`/datenschutz/betroffenenrechte/<id>/`). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
+> **Hinweis:** Protokolliert (`VIEW_QUALIFIED`) wird das Öffnen der **Detailseite** (`/clients/<id>/`) einer Person der Kontaktstufe „Mit Zusatzangaben" (einmal je Seitenaufruf), ebenso das Öffnen ihrer Personenseite unter **Datenschutz → Betroffenenrechte** (`/privacy/data-subject-rights/<id>/`). Die Freitext-Prüfliste, das Bearbeiten-Formular derselben Person, ein Ereignis, ein Fall und ein Suchtreffer erzeugen keinen solchen `VIEW_QUALIFIED`-Eintrag. Für Personen-/Fall-Feldfilter und ausgegebene dynamische Personen-/Fallspalten bestehen die gesonderten Listen-Audits unten.
 
 ### Person anlegen
 

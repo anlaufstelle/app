@@ -115,7 +115,7 @@ def _active_row_testid(page):
 def _wait_for_feed_reload(page, action):
     """Run ``action`` and wait until the feed has reloaded itself afterwards."""
     with page.expect_response(
-        lambda response: response.request.method == "GET" and "/partials/zeitstrom/feed/" in response.url
+        lambda response: response.request.method == "GET" and "/partials/timeline/feed/" in response.url
     ):
         action()
     # The swap and the focus handler run right after the response arrived.

@@ -44,7 +44,7 @@ def test_switching_article_type_retains_shared_fields_and_names_lost_values(lead
     suffix, first, second = article_types
     lead_page.get_by_test_id("nav-knowledge").click()
     lead_page.get_by_role("link", name="Artikel anlegen").click()
-    lead_page.wait_for_url("**/knowledge/neu/", wait_until="load")
+    lead_page.wait_for_url("**/knowledge/new/", wait_until="load")
     selector = lead_page.locator('select[name="document_type"]')
     with lead_page.expect_response(lambda r: r.request.method == "GET" and f"document_type={first}" in r.url):
         selector.select_option(first)

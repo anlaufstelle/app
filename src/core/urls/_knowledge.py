@@ -20,26 +20,26 @@ from core.views.knowledge_holds import KnowledgeHoldDismissView, KnowledgeHoldLi
 
 urlpatterns = [
     path("", KnowledgeIndexView.as_view(), name="knowledge_index"),
-    path("redaktion/", KnowledgeEditorialView.as_view(), name="knowledge_editorial"),
-    path("neu/", KnowledgeEditView.as_view(), name="knowledge_create"),
+    path("editorial/", KnowledgeEditorialView.as_view(), name="knowledge_editorial"),
+    path("new/", KnowledgeEditView.as_view(), name="knowledge_create"),
     path("<uuid:pk>/", KnowledgeArticleView.as_view(), name="knowledge_detail"),
-    path("<uuid:pk>/bearbeiten/", KnowledgeEditView.as_view(), name="knowledge_edit"),
-    path("<uuid:pk>/versionen/", KnowledgeHistoryView.as_view(), name="knowledge_history"),
-    path("<uuid:pk>/archivieren/", KnowledgeArchiveView.as_view(), name="knowledge_archive"),
-    path("<uuid:pk>/reaktivieren/", KnowledgeReactivateView.as_view(), name="knowledge_reactivate"),
+    path("<uuid:pk>/edit/", KnowledgeEditView.as_view(), name="knowledge_edit"),
+    path("<uuid:pk>/versions/", KnowledgeHistoryView.as_view(), name="knowledge_history"),
+    path("<uuid:pk>/archive/", KnowledgeArchiveView.as_view(), name="knowledge_archive"),
+    path("<uuid:pk>/reactivate/", KnowledgeReactivateView.as_view(), name="knowledge_reactivate"),
 ]
 
 urlpatterns += [
     path("statistic/", KnowledgeStatisticView.as_view(), name="knowledge_statistic"),
-    path("redaktion/legal-holds/", KnowledgeHoldListView.as_view(), name="knowledge_hold_list"),
+    path("editorial/legal-holds/", KnowledgeHoldListView.as_view(), name="knowledge_hold_list"),
     path("<uuid:pk>/legal-hold/", KnowledgeHoldView.as_view(), name="knowledge_hold"),
     path(
-        "<uuid:pk>/legal-hold/<uuid:hold_pk>/aufheben/",
+        "<uuid:pk>/legal-hold/<uuid:hold_pk>/dismiss/",
         KnowledgeHoldDismissView.as_view(),
         name="knowledge_hold_dismiss",
     ),
-    path("papierkorb/", KnowledgeTrashView.as_view(), name="knowledge_trash"),
-    path("<uuid:pk>/loeschen/", KnowledgeDeleteView.as_view(), name="knowledge_delete"),
-    path("papierkorb/<uuid:pk>/wiederherstellen/", KnowledgeRestoreView.as_view(), name="knowledge_restore"),
-    path("papierkorb/<uuid:pk>/endgueltig-loeschen/", KnowledgePurgeView.as_view(), name="knowledge_purge"),
+    path("trash/", KnowledgeTrashView.as_view(), name="knowledge_trash"),
+    path("<uuid:pk>/delete/", KnowledgeDeleteView.as_view(), name="knowledge_delete"),
+    path("trash/<uuid:pk>/restore/", KnowledgeRestoreView.as_view(), name="knowledge_restore"),
+    path("trash/<uuid:pk>/purge/", KnowledgePurgeView.as_view(), name="knowledge_purge"),
 ]
