@@ -2338,7 +2338,7 @@ The audit log is **append-only** and immutable. Among other things, it automatic
 | Contact unlinked from outcome goal | The outcome goal link was removed. Details contain the previous IDs. |
 | Attachment uploaded | Successfully adding or replacing a file on a person, case or event |
 | Attachment deleted | Successfully deleting an attachment version chain; a documentation-type switch produces one aggregate row |
-| Configuration package applied (`CONFIG_IMPORT`) | Every real package import under **Administration → Configuration packages** or with `manage.py load_package`, including a rejected one (`operation: rejected`); a dry run writes no entry. Details contain the checksum, counts per object kind, the handling of existing objects and whether retention periods were applied, no names from the package. A command-line run is recorded without a user. |
+| Configuration package applied (`CONFIG_IMPORT`) | Every real package import under **Administration → Configuration packages** or with `manage.py load_package` that reaches the import service, including a rejected or aborted one (`operation: rejected`); a dry run and aborts before the import (such as schema errors) write no entry. Details contain the checksum, counts per object kind, the handling of existing objects and whether retention periods were applied, no names from the package. A command-line run is recorded without a user and with `command: load_package`. |
 | Configuration package exported (`CONFIG_EXPORT`) | Downloading a configuration under **Administration → Configuration packages**. Details contain the checksum and the object count. |
 
 These edit, link and attachment actions store **no field contents, free text
@@ -2747,5 +2747,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: f68039028e36964eb8c9e6fc44045a9152678892 -->
+<!-- source-hash: bc477a9b7a7f0f1c61f7892b69307d0853de2e3c -->
 <!-- translation-date: 2026-11-30 -->

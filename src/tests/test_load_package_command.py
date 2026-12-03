@@ -544,6 +544,7 @@ class TestServiceAndAudit:
             },
             "on_existing": "update",
             "apply_retention": False,
+            "command": "load_package",
             "operation": "applied",
         }
 

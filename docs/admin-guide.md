@@ -2341,7 +2341,7 @@ Das Audit-Log ist **append-only** und unveränderlich. Es protokolliert automati
 | Kontakt vom Wirkungsziel gelöst | Wirkungszielbezug am Kontakt entfernt. Das Detail enthält die bisherigen Kennungen. |
 | Anhang hochgeladen | Erfolgreiches Hinzufügen oder Ersetzen einer Datei an Person, Fall oder Ereignis |
 | Anhang gelöscht | Erfolgreiches Löschen einer Anhang-Versionskette; beim Dokumentationstyp-Wechsel als eine Sammelzeile |
-| Konfigurationspaket angewendet (`CONFIG_IMPORT`) | Jeder echte Paketimport unter **Verwaltung → Konfigurationspakete** oder mit `manage.py load_package`, auch ein abgewiesener (`operation: rejected`); ein Trockenlauf schreibt keinen Eintrag. Das Detail enthält Prüfsumme, Zähler je Objektart, Umgang mit Bestand und Fristenübernahme, keine Namen aus dem Paket. Ein Lauf über die Kommandozeile steht ohne Benutzer im Protokoll. |
+| Konfigurationspaket angewendet (`CONFIG_IMPORT`) | Jeder echte Paketimport unter **Verwaltung → Konfigurationspakete** oder mit `manage.py load_package`, der den Importdienst erreicht, auch ein abgewiesener oder abgebrochener (`operation: rejected`); ein Trockenlauf und Abbrüche vor dem Import (etwa Schemafehler) schreiben keinen Eintrag. Das Detail enthält Prüfsumme, Zähler je Objektart, Umgang mit Bestand und Fristenübernahme, keine Namen aus dem Paket. Ein Lauf über die Kommandozeile steht ohne Benutzer und mit `command: load_package` im Protokoll. |
 | Konfigurationspaket exportiert (`CONFIG_EXPORT`) | Download einer Konfiguration unter **Verwaltung → Konfigurationspakete**. Das Detail enthält Prüfsumme und Objektzahl. |
 
 Die sieben Bearbeitungs-, Zuordnungs- und Anhangaktionen speichern **keine

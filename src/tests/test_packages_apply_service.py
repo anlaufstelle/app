@@ -124,3 +124,42 @@ class TestAppRoleScope:
         assert DocumentType.objects.filter(facility=second_facility).count() == 1
         assert FieldTemplate.objects.filter(facility=second_facility).count() == 1
         assert DocumentType.objects.get(facility=facility, slug="kontakt").name == "Kontakt"
+
+
+@pytest.mark.django_db
+class TestAuditOfEveryAttempt:
+    """Refs #2835: an unexpected failure inside the service still leaves one rejected entry."""
+
+    def test_unexpected_error_rolls_back_and_records_a_rejection(self, admin_user, facility, monkeypatch):
+        def broken(*args, **kwargs):
+            DocumentType.objects.create(facility=facility, slug="halb", name="Halb")
+            raise RuntimeError("boom")
+
+        monkeypatch.setattr(apply, "load_package", broken)
+
+        with pytest.raises(RuntimeError, match="boom"):
+            _apply(_request(admin_user, facility), _package("kontakt"))
+
+        assert not DocumentType.objects.filter(facility=facility).exists()
+        entry = AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT)
+        assert entry.detail["operation"] == "rejected"
+        assert "command" not in entry.detail
+
+    def test_command_run_records_a_rejection_on_an_unexpected_error(self, facility, monkeypatch):
+        monkeypatch.setattr(apply, "load_package", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("x")))
+
+        with pytest.raises(RuntimeError):
+            apply.apply_package_from_command(
+                facility, _package("kontakt"), dry_run=False, apply_retention=False, source_sha256=_CHECKSUM
+            )
+
+        entry = AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT)
+        assert (entry.user_id, entry.detail["operation"], entry.detail["command"]) == (None, "rejected", "load_package")
+
+    def test_dry_run_failure_writes_no_entry(self, admin_user, facility, monkeypatch):
+        monkeypatch.setattr(apply, "load_package", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("x")))
+
+        with pytest.raises(RuntimeError):
+            _apply(_request(admin_user, facility), _package("kontakt"), dry_run=True)
+
+        assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT).exists()

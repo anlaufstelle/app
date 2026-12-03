@@ -325,6 +325,63 @@ class TestComplianceServiceLayerDirectionGuard:
         )
 
 
+class TestPackageCommandEntryGuard:
+    """``apply_package_from_command`` bleibt ein Einstieg nur fuer Verwaltungsbefehle.
+
+    Refs #2835: Die Funktion nimmt jede Einrichtung und prueft keine Rechte — sie
+    ist der Kommandozeilen-Weg mit BYPASSRLS-Rolle. Request-Code muss
+    ``apply_package`` nehmen, das Einrichtung und Rolle aus dem Request liest.
+    Geprueft wird jede Verwendung des Namens im App-Code, auch Lazy-Imports.
+    """
+
+    _APP_DIR = Path("src/core")
+    _ALLOWED = {"core/services/packages/apply.py"}
+    _ALLOWED_DIR = "core/management/commands/"
+
+    @classmethod
+    def _violations(cls, sources):
+        """``sources``: pairs of path relative to ``src`` and module text."""
+        found = []
+        for rel, text in sources:
+            if rel in cls._ALLOWED or rel.startswith(cls._ALLOWED_DIR):
+                continue
+            tree = ast.parse(text)
+            for node in ast.walk(tree):
+                names = []
+                if isinstance(node, ast.ImportFrom):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.Attribute):
+                    names = [node.attr]
+                elif isinstance(node, ast.Name):
+                    names = [node.id]
+                if "apply_package_from_command" in names:
+                    found.append(f"{rel}:{node.lineno}")
+        return found
+
+    def test_command_entry_is_used_only_by_management_commands(self):
+        violations = self._violations(
+            (str(path.relative_to("src")), path.read_text(encoding="utf-8"))
+            for path in sorted(self._APP_DIR.rglob("*.py"))
+        )
+        assert not violations, (
+            "apply_package_from_command prueft keine Rechte und nimmt jede Einrichtung — "
+            "ausserhalb von core/management/commands bitte apply_package(request, ...) nutzen:\n"
+            + "\n".join(violations)
+        )
+
+    def test_synthetic_violations_are_detected(self):
+        imported = "from core.services.packages.apply import apply_package_from_command\n"
+        attribute = "from core.services.packages import apply\napply.apply_package_from_command(None, None)\n"
+        found = self._violations(
+            [
+                ("core/views/probe.py", imported),
+                ("core/services/probe.py", attribute),
+                ("core/management/commands/probe.py", imported),
+            ]
+        )
+        assert found == ["core/views/probe.py:1", "core/services/probe.py:2"]
+
+
 class TestKAnonBridgeRedactionParity:
     """Der K-Anon-Retention-Pfad muss dieselbe Redaktionskaskade fahren wie der Hard-Pfad.
 
