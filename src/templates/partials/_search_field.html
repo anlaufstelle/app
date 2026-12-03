@@ -18,8 +18,8 @@ das Online-Layout bindet ausschließlich header oder page ein.
 {# Refs #3188: on the administration hub the header field suggests field templates. #}
 {% url 'core:config_fieldtemplate_search' as dropdown_url %}
 {% trans "Feldvorlagen durchsuchen" as short_placeholder %}
-{% endif %}
-{% if offline_search %}
+{# endif and the next if share a line: the precached offline list renders unchanged. #}
+{% endif %}{% if offline_search %}
 {% trans "Pseudonym suchen..." as offline_placeholder %}
 {% include "partials/_search_field_control.html" with placeholder=offline_placeholder list_search_placeholder=offline_placeholder variant="header" results_id="client-table" input_testid="offline-client-search" form_class="relative" input_class="w-full pl-8 pr-14 py-3 rounded-md border border-subtle bg-canvas text-[13px] text-ink" icon_class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-ink-muted pointer-events-none" %}
 {% elif variant == "mobile" %}

@@ -890,7 +890,12 @@ class TestPrecachedShellBumpGuard:
     # offline_detail.html keeps 44 px action buttons; v81 is still unreleased and
     # covers these shell changes, so only this hash moves.
     # Keep the canonical quick-create URL sources for the offline shell in v82.
-    _PINNED_SHELL_HASH = "f17361a78d6641eecc6cf1698d750080b3f966448e59a5627227be9cb04b380d"
+    # Refs #3188: _search_field.html and _search_field_control.html gain the
+    # field-template search of the administration hub. The offline list takes
+    # the offline_search branch, which renders byte-identical to before (the
+    # new block shares its endif line with the next if); only the hash moves,
+    # no CACHE_NAME bump (precedent #1900).
+    _PINNED_SHELL_HASH = "02841dcffe37d1f6fce6fc6777c3b809a2782c255800d10e8ce5eba02c28634c"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
