@@ -68,8 +68,10 @@ class TestFieldTemplateHubSearch:
     Reads the seeded template "Dauer" (number) only; nothing is created.
     """
 
-    def test_keyboard_opens_the_matching_template(self, authenticated_page, base_url):
-        page = authenticated_page
+    def test_keyboard_opens_the_matching_template(self, config_editor_page, base_url):
+        # Opening the edit page needs a fresh Sudo confirmation (#2782); the
+        # list behind "Alle Feldvorlagen-Treffer" does not.
+        page = config_editor_page
         errors = track_console_errors(page)
         page.goto(f"{base_url}/verwaltung/", wait_until="domcontentloaded")
         search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
