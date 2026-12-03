@@ -1,0 +1,126 @@
+"""Request service for configuration packages: object limit and RLS scope (Refs #2835)."""
+
+import pytest
+from django.db import DatabaseError
+from django.test import RequestFactory
+
+from core.models import AuditLog, DocumentType, FieldTemplate, User
+from core.packages.loader import PackageLoadError
+from core.packages.schema import parse_package
+from core.services.packages import apply
+from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
+
+_CHECKSUM = "a" * 64
+
+
+def _request(user, facility):
+    request = RequestFactory().post("/")
+    request.user = user
+    request.current_facility = facility
+    return request
+
+
+def _package(*slugs, field=False):
+    raw = {"schema_version": 2, "document_types": [{"slug": slug, "name": slug.title()} for slug in slugs]}
+    if field:
+        raw["field_templates"] = [{"slug": "dauer", "name": "Dauer", "field_type": "number"}]
+        raw["document_types"][0]["field_refs"] = [{"template_slug": "dauer"}]
+    return parse_package(raw)
+
+
+def _apply(request, package, *, dry_run=False):
+    return apply.apply_package(
+        request, package, dry_run=dry_run, on_existing="update", apply_retention=False, source_sha256=_CHECKSUM
+    )
+
+
+@pytest.mark.django_db
+class TestObjectLimit:
+    def test_browser_limit_is_500_objects(self):
+        assert apply.MAX_REQUEST_PACKAGE_OBJECTS == 500
+
+    def test_package_at_the_limit_is_applied(self, admin_user, facility, monkeypatch):
+        monkeypatch.setattr(apply, "MAX_REQUEST_PACKAGE_OBJECTS", 3)
+
+        report = _apply(_request(admin_user, facility), _package("a", "b", "c"))
+
+        assert report.document_types.created == ["a", "b", "c"]
+        assert AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT).detail["operation"] == "applied"
+
+    def test_package_over_the_limit_is_rejected_readably_and_writes_nothing(self, admin_user, facility, monkeypatch):
+        monkeypatch.setattr(apply, "MAX_REQUEST_PACKAGE_OBJECTS", 3)
+
+        with pytest.raises(PackageLoadError) as raised:
+            _apply(_request(admin_user, facility), _package("a", "b", "c", "d"))
+
+        assert raised.value.report.errors == [
+            ("package", "Im Browser sind höchstens 3 Konfigurationsobjekte je Paket erlaubt.")
+        ]
+        assert not DocumentType.objects.filter(facility=facility).exists()
+        assert AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT).detail["operation"] == "rejected"
+
+    def test_dry_run_over_the_limit_reports_without_an_audit_entry(self, admin_user, facility, monkeypatch):
+        monkeypatch.setattr(apply, "MAX_REQUEST_PACKAGE_OBJECTS", 3)
+
+        with pytest.raises(PackageLoadError):
+            _apply(_request(admin_user, facility), _package("a", "b", "c", "d"), dry_run=True)
+
+        assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT).exists()
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+class TestAppRoleScope:
+    """The service runs under the app role without BYPASSRLS ( of #2827)."""
+
+    def test_own_facility_is_written_and_a_foreign_one_is_refused(
+        self,
+        rls_test_role,  # noqa: F811
+        admin_user,
+        facility,
+        second_facility,
+    ):
+        foreign_admin = User.objects.create_user(
+            username="foreign-admin", role=User.Role.FACILITY_ADMIN, facility=second_facility
+        )
+
+        with as_rls_role(rls_test_role, facility.pk):
+            report = _apply(_request(admin_user, facility), _package("kontakt", field=True))
+            with pytest.raises(DatabaseError, match="row-level security"):
+                _apply(_request(foreign_admin, second_facility), _package("fremd"))
+
+        assert report.document_types.created == ["kontakt"]
+        assert DocumentType.objects.filter(facility=facility, slug="kontakt").exists()
+        assert not DocumentType.objects.filter(facility=second_facility).exists()
+        imports = AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT)
+        assert list(imports.values_list("facility_id", flat=True)) == [facility.pk]
+
+    def test_super_admin_bypass_still_touches_only_the_target_facility(
+        self,
+        rls_test_role,  # noqa: F811
+        admin_user,
+        facility,
+        second_facility,
+    ):
+        foreign_kind = DocumentType.objects.create(facility=second_facility, slug="kontakt", name="Fremd")
+        foreign_field = FieldTemplate.objects.create(
+            facility=second_facility, slug="dauer", name="Dauer fremd", field_type="text"
+        )
+
+        with as_rls_role(rls_test_role) as cursor:
+            cursor.execute("SELECT set_config('app.current_facility_id', '', false)")
+            cursor.execute("SELECT set_config('app.is_super_admin', 'true', false)")
+            try:
+                report = _apply(_request(admin_user, facility), _package("kontakt", field=True))
+            finally:
+                cursor.execute("SELECT set_config('app.is_super_admin', '', false)")
+
+        # A read of the foreign rows would report "unchanged" or a field type conflict.
+        assert report.document_types.created == ["kontakt"]
+        assert report.field_templates.created == ["dauer"]
+        foreign_kind.refresh_from_db()
+        foreign_field.refresh_from_db()
+        assert (foreign_kind.name, foreign_field.name, foreign_field.field_type) == ("Fremd", "Dauer fremd", "text")
+        assert DocumentType.objects.filter(facility=second_facility).count() == 1
+        assert FieldTemplate.objects.filter(facility=second_facility).count() == 1
+        assert DocumentType.objects.get(facility=facility, slug="kontakt").name == "Kontakt"

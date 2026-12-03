@@ -53,5 +53,5 @@ its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: a56cabe1523db812418d618d2b2d1bb7395a8320 -->
+<!-- source-hash: 1a1b107d2b3dc4677051400f1a2d092720440398 -->
 <!-- translation-date: 2026-11-21 -->

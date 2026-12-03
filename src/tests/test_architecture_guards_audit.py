@@ -297,9 +297,11 @@ class TestAuditDetailKeyInventory:
             "keys are declared in AUDIT_DETAIL_KEYS and carry registry slugs or field names only.",
         ),
         "core/services/packages/apply.py": (
-            1,
+            2,
             "CONFIG_IMPORT ergänzt backup_sha256 bei vorhandener Sicherung sowie source und "
-            "package_name bei einer Katalogübernahme. Alle drei Schlüssel stehen in AUDIT_DETAIL_KEYS.",
+            "package_name bei einer Katalogübernahme. Alle drei Schlüssel stehen in AUDIT_DETAIL_KEYS. "
+            "Zwei Schreibstellen für dasselbe Detail: Importseite (log_audit_event) und load_package "
+            "(audit_event ohne Benutzer, Refs #2835).",
         ),
         "core/services/events/crud.py": (1, "audit_detail-Variable mit optionalem source"),
         # ``log_attachment_violation`` bekommt sein ``**extra`` ueber die

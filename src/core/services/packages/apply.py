@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Literal
 
 from django.core.exceptions import PermissionDenied
@@ -12,7 +14,7 @@ from django.utils.translation import gettext as _
 from core.models import AuditLog, User
 from core.packages.catalog import list_packages
 from core.packages.loader import PackageLoadError, PackageReport, load_package
-from core.services.audit import log_audit_event
+from core.services.audit import audit_event, log_audit_event
 from core.services.dynamic_protection import ConfigurationRewriteTimeoutError, interactive_configuration_rewrite
 
 if TYPE_CHECKING:
@@ -67,6 +69,72 @@ def apply_package(
 ) -> PackageReport:
     """Apply to the request's facility and audit each authenticated write attempt."""
     facility, user = _request_facility(request)
+    return _apply_and_audit(
+        facility,
+        package,
+        lambda detail: log_audit_event(request, AuditLog.Action.CONFIG_IMPORT, target_obj=facility, detail=detail),
+        dry_run=dry_run,
+        on_existing=on_existing,
+        apply_retention=apply_retention,
+        source_sha256=source_sha256,
+        backup_sha256=backup_sha256,
+        catalog_name=catalog_name,
+        created_by=user,
+        object_limit=MAX_REQUEST_PACKAGE_OBJECTS,
+        rewrite_record_limit=MAX_REQUEST_REWRITE_RECORDS,
+        interactive=True,
+        inactive_prefill_slugs=inactive_prefill_slugs,
+    )
+
+
+def apply_package_from_command(
+    facility: Facility,
+    package: Package,
+    *,
+    dry_run: bool,
+    apply_retention: bool,
+    source_sha256: str,
+    catalog_name: str | None = None,
+) -> PackageReport:
+    """Apply from ``load_package`` with the same write path and audit as the import page.
+
+    The maintenance run keeps its bypass role and has no browser limits: no
+    object limit, no rewrite limit and no request timeout. No person acts, so
+    the ``CONFIG_IMPORT`` entry carries no user, like the other maintenance
+    commands (``export_facility``, ``enforce_retention``).
+    """
+    return _apply_and_audit(
+        facility,
+        package,
+        lambda detail: audit_event(
+            AuditLog.Action.CONFIG_IMPORT, user=None, facility=facility, target_obj=facility, detail=detail
+        ),
+        dry_run=dry_run,
+        on_existing="update",
+        apply_retention=apply_retention,
+        source_sha256=source_sha256,
+        catalog_name=catalog_name,
+    )
+
+
+def _apply_and_audit(
+    facility: Facility,
+    package: Package,
+    write_audit: Callable[[dict], object],
+    *,
+    dry_run: bool,
+    on_existing: Literal["keep", "update", "copy"],
+    apply_retention: bool,
+    source_sha256: str,
+    backup_sha256: str | None = None,
+    catalog_name: str | None = None,
+    created_by: User | None = None,
+    object_limit: int | None = None,
+    rewrite_record_limit: int | None = None,
+    interactive: bool = False,
+    inactive_prefill_slugs: frozenset[str] = frozenset(),
+) -> PackageReport:
+    """Shared core: one ``CONFIG_IMPORT`` per real run, none in a dry run (Refs #2835)."""
     checksum = _validated_checksum(source_sha256)
     backup = _validated_checksum(backup_sha256) if backup_sha256 is not None else None
     if catalog_name is not None and catalog_name not in list_packages():
@@ -74,25 +142,25 @@ def apply_package(
     error = None
     with transaction.atomic():
         try:
-            if _object_count(package) > MAX_REQUEST_PACKAGE_OBJECTS:
+            if object_limit is not None and _object_count(package) > object_limit:
                 rejected = PackageReport(dry_run=dry_run)
                 rejected.errors.append(
                     (
                         "package",
                         _("Im Browser sind höchstens %(limit)s Konfigurationsobjekte je Paket erlaubt.")
-                        % {"limit": MAX_REQUEST_PACKAGE_OBJECTS},
+                        % {"limit": object_limit},
                     )
                 )
                 raise PackageLoadError(rejected)
-            with interactive_configuration_rewrite(), transaction.atomic():
+            with interactive_configuration_rewrite() if interactive else nullcontext(), transaction.atomic():
                 report = load_package(
                     facility,
                     package,
                     dry_run=dry_run,
                     on_existing="keep" if on_existing == "copy" else on_existing,
                     apply_retention=apply_retention,
-                    created_by=user,
-                    rewrite_record_limit=MAX_REQUEST_REWRITE_RECORDS,
+                    created_by=created_by,
+                    rewrite_record_limit=rewrite_record_limit,
                     inactive_prefill_slugs=inactive_prefill_slugs if on_existing == "copy" else frozenset(),
                 )
                 if on_existing == "copy" and any(section.updated for _, section in report.sections()):
@@ -105,11 +173,8 @@ def apply_package(
             report = PackageReport(dry_run=dry_run, errors=[("dynamic-records", exc.messages[0])])
             error = PackageLoadError(report)
         if not dry_run:
-            log_audit_event(
-                request,
-                AuditLog.Action.CONFIG_IMPORT,
-                target_obj=facility,
-                detail={
+            write_audit(
+                {
                     "sha256": checksum,
                     **({"backup_sha256": backup} if backup is not None else {}),
                     **({"source": "catalog", "package_name": catalog_name} if catalog_name is not None else {}),
@@ -125,7 +190,7 @@ def apply_package(
                     "on_existing": on_existing,
                     "apply_retention": apply_retention,
                     "operation": "rejected" if error is not None else "applied",
-                },
+                }
             )
     if error is not None:
         raise error
