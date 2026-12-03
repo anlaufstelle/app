@@ -349,11 +349,22 @@ class TestPrepareAuditObjectsEnsuresTheAnchors:
         with pytest.raises(RuntimeError, match=f"sample_event.*{FREE_TEXT_REVIEW_FIELD_KEY}"):
             helpers.require_audit_samples(ids, facility.pk)
 
-    def test_harvested_samples_pass_the_check(self, facility, lead_user, sample_event):
+    def test_harvested_samples_pass_the_check(self, facility, lead_user, sample_event, sample_workitem):
         self._trash_anchor(facility, lead_user)
         ids = self._prepare(facility)
 
         assert helpers.require_audit_samples(ids, facility.pk) is None
+
+    def test_unreadable_work_items_stop_the_harvest_with_a_clear_message(self, facility, lead_user, sample_workitem):
+        from core.models import Client
+
+        Client.objects.filter(pk=sample_workitem.client_id).update(is_active=False)
+
+        ids = self._prepare(facility)
+
+        assert ids["sample_workitem"] is None
+        with pytest.raises(RuntimeError, match="sample_workitem.*workitem_update"):
+            helpers.require_audit_samples(ids, facility.pk)
 
     def test_sample_workitem_hangs_on_a_readable_person(self, facility, lead_user, client_identified, sample_workitem):
         """The work item views read through ``workitems_for_read``; a pick on an unreadable person means 404s."""

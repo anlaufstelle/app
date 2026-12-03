@@ -264,6 +264,17 @@ _REVIEW_TARGET_WHERE = f"""
     )
 """
 _SAMPLE_EVENT_WHERE = f"{_EVENT_CONTRACT_WHERE} AND {_REVIEW_TARGET_WHERE}"
+# The work item views read through ``workitems_for_read``, which drops work
+# items of a trashed or inactive person (step 1 of the preparation trashes a
+# client). A sample on such a person made workitem_detail/_update/_status_update
+# answer 404 and the audit report false deviations (Refs #2990). Shared by the
+# preparation and the harvest so both pick the same work item.
+_READABLE_WORKITEM_WHERE = """
+    (w.client_id IS NULL OR EXISTS (
+        SELECT 1 FROM core_client wc
+        WHERE wc.id = w.client_id AND wc.is_deleted = false AND wc.is_active = true
+    ))
+"""
 # Events with a current attachment first, so that sample_event and
 # authz_attachment point at the same event (attachment_download combines both
 # kwargs). One fragment for the preparation and both harvest queries.
@@ -528,8 +539,10 @@ def prepare_audit_objects(conn, fac_id):
        (``case_remove_event`` binds case AND event in the URL); then set the
        owner of the first NORMAL event of that case to lead.
     5. Vertragskonformes sample_workitem (core:workitem_update LEAD_PLUS):
-       erstes WorkItem auf created_by = lead, assigned_to = NULL setzen —
-       weder created_by noch assigned_to dürfen staff/assistant sein.
+       erstes WorkItem einer lesbaren Person (ohne Person oder nicht im
+       Papierkorb und aktiv, Refs #2990) auf created_by = lead,
+       assigned_to = NULL setzen — weder created_by noch assigned_to dürfen
+       staff/assistant sein.
     7./8. Vertragskonforme authz_client_attachment/authz_case_attachment
        (M24, Refs #1738): Der Seed hängt seine beiden owner-generischen
        Beispielanhänge an den ERSTEN Client bzw. Fall der Facility
@@ -661,9 +674,9 @@ def prepare_audit_objects(conn, fac_id):
         f"""
         UPDATE core_workitem SET created_by_id = {_LEAD_OF_FACILITY}, assigned_to_id = NULL
         WHERE id = (
-            SELECT id FROM core_workitem
-            WHERE facility_id = %(fac)s AND is_deleted = false
-            ORDER BY id LIMIT 1
+            SELECT w.id FROM core_workitem w
+            WHERE w.facility_id = %(fac)s AND w.is_deleted = false AND {_READABLE_WORKITEM_WHERE}
+            ORDER BY w.id LIMIT 1
         )
         """,  # noqa: S608
         params,
@@ -810,6 +823,7 @@ HARVEST_SQL = {
         "WHERE w.facility_id = %(fac)s AND w.is_deleted = false "
         "AND w.created_by_id IN (SELECT u.id FROM core_user u WHERE u.role = 'lead' AND u.facility_id = %(fac)s) "
         "AND (w.assigned_to_id IS NULL OR w.assigned_to_id = w.created_by_id) "
+        f"AND {_READABLE_WORKITEM_WHERE} "
         "ORDER BY w.id LIMIT 1"
     ),
     # Attachment am selben Event, das die sample_event-Query liefert —
@@ -976,6 +990,10 @@ _REQUIRED_SAMPLES = {
     "sample_event": (
         "no contract-conforming event with non-blank text in the field "
         f"{FREE_TEXT_REVIEW_FIELD_KEY!r} (core:free_text_review_target)"
+    ),
+    "sample_workitem": (
+        "no work item without a person or of a readable (active, not trashed) person "
+        "(core:workitem_detail, core:workitem_update, core:workitem_status_update)"
     ),
 }
 
