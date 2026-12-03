@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - **Konfiguration übertragen** (#2827, #2844) — Die Anwendungsbetreuung kann Konfigurationen herunterladen und in einer Einrichtung aus einem Upload oder aus dem Katalog übernehmen. Eine Vorschau zeigt Änderungen und erstellt vor der Übernahme eine Sicherung, einzelne Typen lassen sich kopieren.
+- **Konfigurationspakete auf der Kommandozeile** (#2834, #2831) — `export_package` schreibt die Konfiguration einer Einrichtung als Paket im Format v2, `load_package` übernimmt daraus auch Zeitfenster und Schnellvorlagen. Aufbewahrungsfristen aus einem Paket übernimmt es nur mit `--apply-retention`, die Aufrufe stehen im [Ops-Runbook § 3.5](docs/ops-runbook.md#35-manuelle-ausfuehrung).
 - **Zeiterfassung mit Fallbezug** (#2801, #2802, #2803, #2804, #2805, #2806) — Kontakte lassen sich Wirkungszielen, Meilensteinen und Episoden zuordnen und als abrechenbar markieren. Die Fallliste zeigt Budgetwerte, der Zeitbericht wertet sichtbare Kontaktzeiten aus.
 - **Tag und Schicht auf der Startseite und in Listen** (#3124) — Der Startseiten-Baustein „Tag und Schicht“ öffnet Zeitstrom, Ereignisse und Aktivitäten mit denselben Einträgen für den gewählten Tag und die gewählte Schicht. In den Listen „Ereignisse“ und „Aktivitäten“ lässt sich diese Auswahl ein- und ausschalten, übrige Filter und die Sortierung bleiben erhalten.
 - **Navigationszähler aktualisieren sich selbst** (#2036) — Die Zähler für Aufgaben, Löschanträge, Berichtigungen und den Bereich Datenschutz aktualisieren sich in sichtbaren Tabs alle 30 Sekunden und bei Rückkehr in den Tab. Der Abruf zählt nicht als Aktivität und verlängert die Sitzung nicht.
@@ -34,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Standard-Artikeltyp** (#2994) — Unter „Verwaltung → Einstellungen → Dokumentationstypen“ lässt sich ein Standard für Wissensartikel festlegen, den die Artikelanlage vorauswählt. „Artikel anlegen“ in einer nach Typ gefilterten Redaktion übernimmt den gefilterten Typ.
 - **Typ einer Schnellvorlage wechseln** (#2843) — Unter „Verwaltung → Schnellvorlagen“ lässt sich der Dokumentationstyp einer gespeicherten Vorlage wechseln, zulässige Vorbelegungen bleiben erhalten, und das Audit nennt die entfallenen. Die Liste kennzeichnet Vorlagen mit inzwischen unzulässigen Vorbelegungen mit „Vorbelegungen prüfen“.
 - **Eigener Name auf der Anmeldeseite** (#2855) — Mit `PUBLIC_INSTANCE_NAME` legen Betreiber einen gemeinsamen öffentlichen Namen für Überschrift und Browsertitel der Anmeldeseite fest. Ohne Angabe bleibt „Anlaufstelle“.
+- **Feldsuche in Personen und Fällen** (#2865) — Die Personenliste und die globale Suche finden Personen auch über unverschlüsselte Felder der Schutzstufe „Normal“. Die Fallliste findet entsprechende Fallangaben und kennzeichnet ebenso wie die Personensuche reine Feldtreffer mit „Treffer in den Angaben“.
 - **Feldvorlagen aus der Verwaltungsübersicht finden** (#3188) — Auf der Seite „Verwaltung“ schlägt das Suchfeld der Kopfzeile der Anwendungsbetreuung Feldvorlagen nach Name oder Slug vor, ein Treffer öffnet die Vorlage zum Bearbeiten. Die Eingabetaste öffnet die gefilterte Feldvorlagenliste, deren Suche jetzt ebenfalls den Slug findet.
 
 ### Changed
@@ -63,6 +65,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Uhrzeiten am Tag der Zeitumstellung** (#2982) — Offline erfasste Kontakte fragen in der doppelten Stunde im Herbst nach Sommer- oder Winterzeit und weisen eine Uhrzeit in der übersprungenen Stunde im Frühjahr zurück.
 - **Kurzer Serverausfall** (#2983) — Antwortet der Server ohne Wartungshinweis mit 502, 503 oder 504, zeigt die installierte App die lokale Ansicht statt einer Fehlerseite.
 - **Installation unter einem Unterpfad** (#2036) — Läuft die Anwendung unter einem Unterpfad, greifen die Ausnahmen für Wartungsmodus und Admin-Oberfläche wieder, Rücklinks führen zur Herkunftsseite, und Konten ohne Einrichtung können sich abmelden. Erzwungener Passwortwechsel und zweiter Faktor leiten nicht mehr im Kreis oder aus der Installation hinaus.
+
+### Docs
+
+- **Datenschutzvorlagen zur Zeitauswertung** (#2808) — Verarbeitungsverzeichnis und VVT-Ansicht nennen bei eingeschaltetem Modul „Zeitbudget“ Kontaktdauer, Fallbudget, Zielbezug und das Kennzeichen „abrechenbar“. Die Informationspflichten für Mitarbeitende beschreiben die Zeitauswertung und schließen ihren Einsatz zur Leistungs- oder Verhaltenskontrolle aus.
 
 ## [0.99.12] - 2026-11-28
 

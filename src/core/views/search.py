@@ -83,7 +83,7 @@ class SearchView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPartialM
         similar_clients = []
 
         if result_type == "person":
-            page = self.paginate(client_search_queryset(facility, q), request)
+            page = self.paginate(client_search_queryset(facility, q, include_fields=True), request)
             clients, events = list(page.object_list), []
         elif result_type == "event":
             page = self.paginate(event_search_queryset(facility, request.user, q), request)
@@ -140,7 +140,8 @@ class GlobalSearchPartialView(AssistantOrAboveRequiredMixin, View):
         clients, events, similar_clients = [], [], []
         if q and not too_short:
             clients, events = search_clients_and_events(facility, request.user, q, max_clients=5, max_events=5)
-            similar_clients = search_similar_clients(facility, q, exclude_pks={c.pk for c in clients}, max_results=5)
+            exact_person_ids = client_search_queryset(facility, q, include_fields=True).values("pk")
+            similar_clients = search_similar_clients(facility, q, exclude_pks=exact_person_ids, max_results=5)
 
         return render(
             request,

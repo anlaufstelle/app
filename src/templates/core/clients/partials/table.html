@@ -68,6 +68,7 @@ steht.{% endcomment %}
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="text-[14px] font-semibold text-ink break-words min-w-0">{{ client.pseudonym }}</span>
+                            {% if client.field_search_match %}{% include "components/_field_search_match.html" only %}{% endif %}
                             <span x-show="isOffline" x-cloak
                                   class="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-semibold bg-yellow-100 text-yellow-800 flex-shrink-0"
                                   data-testid="client-row-offline-badge"
