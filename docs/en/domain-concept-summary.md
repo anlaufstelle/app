@@ -74,7 +74,8 @@ own slugs. Operational records stay with their facility.
 Time budget plans contact time in hours and minutes. Cases, outcome goals
 and milestones can each have a budget. Contacts can be linked to an
 episode, a goal or a milestone. The contact time report groups minutes by
-contact type and shows billable and case-linked subtotals. Hourly rates,
+contact type and by case link (no case, case without goal, open goal,
+achieved goal) and shows billable and case-linked subtotals. Hourly rates,
 amounts, cost approvals and invoices belong in a billing system. Staff
 performance or conduct monitoring is outside the purpose of the report.
 
@@ -406,5 +407,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 0300e8e80c2354ecf26ba2783e7ddad9734f07cd -->
+<!-- source-hash: 1017d37154954baa404bf38c453a058030f80a2f -->
 <!-- translation-date: 2026-12-01 -->

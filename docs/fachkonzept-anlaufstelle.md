@@ -1035,7 +1035,7 @@ gehören in ein Abrechnungssystem.
 **Personalverwaltung.** Arbeitszeiterfassung, Urlaubsplanung und
 Gehaltsabrechnung gehören in HR-Software. Anlaufstelle verwaltet
 Benutzer und Rollen. Die Zeitauswertung gruppiert dokumentierte Zeiten
-nach Kontaktart. Der Einsatz zur Leistungs- oder Verhaltenskontrolle
+nach Kontaktart und nach Fallbezug. Der Einsatz zur Leistungs- oder Verhaltenskontrolle
 einzelner Mitarbeitender bleibt ausgeschlossen.
 
 **Einrichtungsübergreifender Datenaustausch (Zielbild).** Gemeinsame Personenakten zwischen Einrichtungen sind nicht implementiert. Ein solches Zielbild erfordert eine eigene fachliche und datenschutzrechtliche Entscheidung; eine gemeinsame Organisation hebt die Einrichtungsgrenze nicht auf.
@@ -1287,6 +1287,8 @@ Die konfigurierbare k-Anonymitäts-Schwelle ist die Mindestgruppengröße für s
 Im Bericht „Beratungsstunden“ sind Felddefinition, Datenvollständigkeit und Unterdrückung zu unterscheiden: Für Minutenbeiträge ist ein passendes Dauerfeld nötig; auch bei vorhandener Definition können gespeicherte Werte fehlen oder unbrauchbar sein. Das Vorhandensein eines Minutenfeldes garantiert deshalb keinen veröffentlichten Minutenwert. Minuten einer Zeile werden unterdrückt, wenn ihre Ereigniszahl unterdrückt ist oder weniger als k Ereignisse verwertbare Dauerwerte beitragen. Auch größere Ereigniszellen können durch Sekundärunterdrückung entfallen, damit kleine Gruppen nicht aus Summen zurückgerechnet werden können. Sobald ein Zeilen-Minutenwert nicht veröffentlicht wird, entfällt auch die Minuten-Gesamtsumme.
 
 **Beispiel:** Zwei Kontakte mit je 30 Minuten und vollständig definierten Dauerfeldern ergeben intern 60 Minuten. Bei `k=5` werden die Ereigniszahl und die Minutenwerte in der Veröffentlichung unterdrückt; die Minuten-Gesamtsumme wird ebenfalls nicht veröffentlicht.
+
+Die „Zeitauswertung“ (Modul Zeitbudget) folgt denselben Regeln und hat zwei Aufschlüsselungen derselben Kontakte: nach Kontaktart sowie nach Fallbezug (ohne Fall, mit Fall ohne Wirkungsziel, an offenem und an erreichtem Wirkungsziel, nach dem Zielstand beim Abruf). Beide teilen die Ereignis-Gesamtzahl; der Rückrechnungsschutz prüft sie deshalb gemeinsam. Lässt die erste Aufschlüsselung eine Kontaktart weg oder verbirgt sie mit abweichender Zahl, fehlt diese gemeinsame Gesamtzahl; die zweite Aufschlüsselung entfällt dann ganz, weil ihre Summe sonst die verborgene Kontaktart als Differenz zeigte. Die Teilspalten „davon abrechenbar“ und „davon mit Fallbezug“ entfallen, wenn eine ihrer Schnittmengen unter k liegt. Die Minuten nach Fallbezug ergeben zusammen die Minuten-Gesamtsumme, und „ohne Fall“ ist die Gesamtsumme abzüglich der Minuten mit Fallbezug. Sie erscheinen deshalb nur vollständig und nur, solange diese Summen selbst veröffentlicht sind. Zeilen je Fall, Person oder Fachkraft gibt es nicht (#2806).
 
 ---
 

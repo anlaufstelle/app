@@ -985,7 +985,15 @@ die Anteile „Davon abrechenbar“ und „Davon mit Fallbezug“ sowie die
 Gesamtsummen. Kontakte ohne verwertbare Dauer zählen zur Ereigniszahl.
 Vorschau, CSV und PDF verwenden dieselbe Unterdrückung. Sind kleine
 Gruppen über Differenzen ermittelbar, bleiben auch Teil- und Gesamtsummen
-verborgen. Die Auswertung ist nach Kontaktarten aufgebaut.
+verborgen. Eine zweite Aufschlüsselung „Zeit nach Fallbezug“ zeigt
+dieselben Kontakte ohne Fall, mit Fall ohne Wirkungsziel, an offenen und
+an erreichten Wirkungszielen; maßgeblich ist der Zielstand beim Abruf.
+Die Spalte „Aufschlüsselung“ trennt beide Tabellen in Vorschau, CSV und
+PDF. Sie erscheint nur, solange die erste Tabelle ihre Gesamtzahl der
+Ereignisse zeigt; sonst nennt ein Hinweis die Unterdrückung. Ihre Minuten
+erscheinen nur vollständig und nur, solange auch die Gesamtsummen
+sichtbar sind. Zeilen je Fall, Person oder Fachkraft gibt
+es nicht.
 
 Der Bericht **„Summe von Zahlenfeldern“** erscheint im Reiter **Datensatz-Berichte**, sobald mindestens ein aktiver, nicht ausgeschlossener Ereignis-Typ ein aktives Zahlenfeld zum Berichtsschlüssel `quantity_units` trägt. Typen ohne gebundenes Zahlenfeld oder mit Typ-Berichtsschlüssel `excluded` („Gehört ausdrücklich in keinen Bericht“) werden weder gezählt noch für diesen Bericht unter „Erscheint in“ genannt. Er zeigt je Typ Ereignisse, beitragende Ereignisse und die Stückzahl-Summe des gewählten Zeitraums. Vorschau und CSV/PDF geben dieselben unterdrückten Werte aus; wenn weniger als *k* Ereignisse zur Summe beitragen, bleibt die Summe verborgen.
 

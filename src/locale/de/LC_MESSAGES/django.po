@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 11:05+0100\n"
+"POT-Creation-Date: 2026-12-03 13:36+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18551,9 +18551,6 @@ msgstr "Neue Kontakte als abrechenbar vorbelegen"
 msgid "Davon mit Fallbezug"
 msgstr "Davon mit Fallbezug"
 
-msgid "Kontaktart"
-msgstr "Kontaktart"
-
 msgid "Minuten gesamt"
 msgstr "Minuten gesamt"
 
@@ -18892,3 +18889,27 @@ msgstr "Treffer in den Angaben"
 #: src/templates/core/config/field_templates/partials/search_results.html:26
 msgid "Alle Feldvorlagen-Treffer"
 msgstr "Alle Feldvorlagen-Treffer"
+
+msgid "Aufschlüsselung"
+msgstr "Aufschlüsselung"
+
+msgid "Zeit nach Kontaktart"
+msgstr "Zeit nach Kontaktart"
+
+msgid "Zeit nach Fallbezug"
+msgstr "Zeit nach Fallbezug"
+
+msgid "Ohne Fall"
+msgstr "Ohne Fall"
+
+msgid "Mit Fall, ohne Wirkungsziel"
+msgstr "Mit Fall, ohne Wirkungsziel"
+
+msgid "An offenem Wirkungsziel"
+msgstr "An offenem Wirkungsziel"
+
+msgid "An erreichtem Wirkungsziel"
+msgstr "An erreichtem Wirkungsziel"
+
+msgid "Angaben nach Fallbezug unterdrückt (k-Anonymität)."
+msgstr "Angaben nach Fallbezug unterdrückt (k-Anonymität)."

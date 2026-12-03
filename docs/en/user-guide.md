@@ -986,8 +986,15 @@ and documented minutes for each active contact type with a duration
 field. It includes billable minutes, minutes linked to a case, and totals.
 Contacts without a usable duration still count as events. The preview,
 CSV and PDF use the same suppression. Subtotals and totals remain hidden
-when differences could reveal small groups. The report is grouped by
-contact type.
+when differences could reveal small groups. A second breakdown, “Time
+by case link”, shows the same contacts without a case, with a case but
+no impact goal, at open and at achieved impact goals; the goal state at
+the time of the request applies. The “Breakdown” column separates both
+tables in the preview, CSV and PDF. It appears only while the first
+table shows its total event count; otherwise a notice reports the
+suppression. Its minutes appear only in full and only while the totals
+are visible too. There are no rows per case,
+person or staff member.
 
 The **Dataset Reports** tab lists every reporting standard configured for your facility -- the example activity report as well as any others your administrator has added. The **Sum of number fields** report appears when at least one active, non-excluded event type has an active number field bound to the `quantity_units` report key. Types without a bound number field or with the type report key `excluded` (“Explicitly belongs in no report”) are neither counted nor listed for this report under “Appears in”. It shows events, contributing events, and the quantity total for the selected period by type. The preview and CSV/PDF use the same suppressed values; if fewer than *k* events contribute to a sum, that sum remains hidden.
 
@@ -1455,5 +1462,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: f637652115d37140bac149ecd501ce87f65540ee -->
+<!-- source-hash: 2ec5ee7551dcfee5f5430885a3303eac3f23a170 -->
 <!-- translation-date: 2026-12-03 -->
