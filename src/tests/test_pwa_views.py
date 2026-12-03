@@ -158,7 +158,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v82"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v83"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -263,7 +263,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = client.get(reverse("service_worker")).content.decode()
         shell_block = _app_shell_block(body)
         assert "/offline/workitems/" in body, "Aufgaben-Listen-Shell fehlt im APP_SHELL."
-        assert "/offline/zeitstrom/" in body, "Zeitstrom-Chronik-Shell fehlt im APP_SHELL."
+        assert "/offline/timeline/" in body, "Zeitstrom-Chronik-Shell fehlt im APP_SHELL."
         assert "/static/js/offline-workitem-list.js" in shell_block, "offline-workitem-list.js fehlt im APP_SHELL."
         assert "/static/js/offline-zeitstrom.js" in shell_block, "offline-zeitstrom.js fehlt im APP_SHELL."
 
@@ -768,7 +768,8 @@ class TestPrecachedShellBumpGuard:
     # cookies, the offline store retry and replay paths, the home address and
     # /timeline/ in the shell routes, the handover navigation icon.
     # Refs #2804, #2783: v82 refreshes the offline contact form and stopwatch.
-    _PINNED_CACHE_NAME = "anlaufstelle-v82"
+    # Refs #3194: v83 moves the precached timeline shell to /offline/timeline/.
+    _PINNED_CACHE_NAME = "anlaufstelle-v83"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -1895,13 +1896,13 @@ class TestOfflineShellLegalLinks:
 
     def test_demo_mode_shell_shows_the_configured_legal_links(self, client, settings):
         settings.DEMO_MODE = True
-        settings.DEMO_LEGAL_IMPRINT_URL = "https://example.org/impressum/"
-        settings.DEMO_LEGAL_PRIVACY_URL = "https://example.org/datenschutz/"
+        settings.DEMO_LEGAL_IMPRINT_URL = "https://example.org/imprint/"
+        settings.DEMO_LEGAL_PRIVACY_URL = "https://example.org/privacy/"
         response = client.get(reverse("core:offline_client_list_shell"))
         assert response.status_code == 200
         body = response.content.decode()
-        assert "https://example.org/impressum/" in body
-        assert "https://example.org/datenschutz/" in body
+        assert "https://example.org/imprint/" in body
+        assert "https://example.org/privacy/" in body
 
     def test_shell_without_configured_legal_pages_shows_none(self, client, settings):
         """Gegen-Check: ohne konfigurierte Rechtstexte bleibt der Footer leer —

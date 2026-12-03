@@ -36,10 +36,10 @@ NAV_ROUTE_PREFIXES = (
     # Refs #1813 (Etappe 2): die beiden Bereichs-Hubs. Ihre eigenen Landing-
     # Routen stehen ohnehin in einer Reiter-Familie; der Präfix steht hier für
     # das, was noch kommt (F1: Konfigurationspakete/Einrichtungs-Export unter
-    # ``/verwaltung/…``) — eine neue Seite unter einem Hub-Präfix ohne
+    # ``/administration/…``) — eine neue Seite unter einem Hub-Präfix ohne
     # Reiter/Familie soll auffallen, nicht erst im Handtest.
-    "datenschutz/",
-    "verwaltung/",
+    "privacy/",
+    "administration/",
     # Verify-Befund #1813: Ereignis-Vollseiten (Detail/Neu/Edit/Lösch-
     # Bestätigung) sind Zeitstrom-Territorium — ohne den Präfix fiele eine
     # neue events/-Seite ohne Familien-Mitgliedschaft nicht auf (dieselbe
@@ -53,7 +53,7 @@ NAV_ROUTE_PREFIXES = (
     "free-text-review/",
     "retention/",
     "audit/",
-    "dsgvo/",
+    "gdpr/",
     "statistics/",
     "knowledge/",
 )

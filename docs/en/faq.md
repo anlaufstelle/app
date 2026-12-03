@@ -109,4 +109,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-30 -->
-<!-- source-hash: a580d7948b753bdc9df9b9ca78995a0509262a05 -->
+<!-- source-hash: 488d30286e514951986d7fddfb98b8a250b6b4b4 -->

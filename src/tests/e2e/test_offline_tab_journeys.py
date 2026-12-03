@@ -222,7 +222,7 @@ def test_cold_offline_zeitstrom_renders_chronicle_including_anonymous(browser, b
         _wait_for_active_service_worker(page)
 
         cached = _precached_paths(page)
-        assert "/offline/zeitstrom/" in cached, f"Zeitstrom-Shell nicht im Precache: {cached}"
+        assert "/offline/timeline/" in cached, f"Zeitstrom-Shell nicht im Precache: {cached}"
         assert "/static/js/offline-zeitstrom.js" in cached, f"Renderer nicht im Precache: {cached}"
 
         _go_cold_offline(page, base_url, "/timeline/")

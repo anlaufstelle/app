@@ -1,7 +1,7 @@
 """Verzeichnis Verarbeitungstaetigkeiten (VVT) gem. DSGVO Art. 30.
 
 Statisches Verzeichnis aller Verarbeitungstaetigkeiten der Anlaufstelle-
-Installation. Wird im ``/system/vvt/``-Bereich (Refs #876) read-only
+Installation. Wird im ``/system/processing-records/``-Bereich (Refs #876) read-only
 angezeigt und kann fuer Audits / Datenschutzerklaerungen herangezogen
 werden.
 

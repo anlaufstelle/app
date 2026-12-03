@@ -19,7 +19,7 @@ from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, run_child, track_con
 
 pytestmark = pytest.mark.e2e
 
-_DETAIL_RE = re.compile(r"/verwaltung/zugaenge/(\d+)/$")
+_DETAIL_RE = re.compile(r"/administration/access/(\d+)/$")
 
 
 def _shell(e2e_env, code: str) -> str:
@@ -74,7 +74,7 @@ def test_admin_manages_invited_user_and_unlocks_account(authenticated_page, base
     console_errors = track_console_errors(page)
     username = f"e2e_access_{uuid.uuid4().hex[:8]}"
 
-    page.goto(f"{base_url}/verwaltung/zugaenge/", wait_until="domcontentloaded")
+    page.goto(f"{base_url}/administration/access/", wait_until="domcontentloaded")
     expect(page.locator('[data-testid="user-access-list"]')).to_be_visible()
     expect(page.locator("#main-content")).not_to_contain_text("superadmin")
 
@@ -86,7 +86,7 @@ def test_admin_manages_invited_user_and_unlocks_account(authenticated_page, base
     page.fill('input[name="password"]', SEED_PASSWORD)
     page.get_by_role("button", name="Bestätigen und fortfahren").click()
     page.wait_for_url(
-        lambda url: url.endswith("/verwaltung/zugaenge/neu/"), timeout=30000, wait_until="domcontentloaded"
+        lambda url: url.endswith("/administration/access/new/"), timeout=30000, wait_until="domcontentloaded"
     )
 
     role_values = page.locator('select[name="role"] option').evaluate_all("options => options.map(o => o.value)")

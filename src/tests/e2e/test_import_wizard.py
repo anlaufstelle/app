@@ -36,8 +36,8 @@ from ._selectors import find_client_link
 pytestmark = pytest.mark.e2e
 
 #: Wizard-URLs (Single Source of Truth für die Waits).
-_MAPPING_RE = re.compile(r"/import/[0-9a-f-]{36}/zuordnung/$")
-_PREVIEW_RE = re.compile(r"/import/[0-9a-f-]{36}/probelauf/$")
+_MAPPING_RE = re.compile(r"/import/[0-9a-f-]{36}/mapping/$")
+_PREVIEW_RE = re.compile(r"/import/[0-9a-f-]{36}/dry-run/$")
 _DETAIL_RE = re.compile(r"/import/[0-9a-f-]{36}/$")
 
 
@@ -122,7 +122,7 @@ def _upload(page, base_url, csv_path, *, target_type, document_type_label=None):
     """
     page.goto(f"{base_url}/import/", wait_until="domcontentloaded")
     page.locator("[data-testid='import-new-link']").click()
-    page.wait_for_url(re.compile(r"/import/neu/$"))
+    page.wait_for_url(re.compile(r"/import/new/$"))
 
     page.locator(f"input[name='target_type'][value='{target_type}']").check()
     if document_type_label is not None:
@@ -360,7 +360,7 @@ class TestImportAccessControl:
         assert resp.status == 403
 
     def test_lead_gets_403_on_import_create(self, lead_page, base_url):
-        resp = lead_page.goto(f"{base_url}/import/neu/")
+        resp = lead_page.goto(f"{base_url}/import/new/")
         assert resp.status == 403
 
     def test_staff_gets_403_on_import_list(self, staff_page, base_url):
