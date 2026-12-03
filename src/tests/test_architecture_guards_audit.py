@@ -240,9 +240,7 @@ class TestAuditDetailKeyInventory:
         "audit_system_view": {"request", "action", "target_type", "target_id"},
         "audit_admin_view": {"request", "target_obj", "target_type", "target_id"},
     }
-    # ``write_audit`` is the injected writer of the package import core
-    # (``services/packages/apply.py``); it receives the literal detail dict.
-    _DETAIL_HELPERS: ClassVar[set[str]] = {"log_audit_event", "audit_event", "write_audit"}
+    _DETAIL_HELPERS: ClassVar[set[str]] = {"log_audit_event", "audit_event"}
 
     # ``helpers.py`` ist die Heimat des Guards selbst (es reicht ``detail``
     # weiter, statt es zu bauen) — kein Schreibpunkt im Sinne dieses Tests.
@@ -299,12 +297,9 @@ class TestAuditDetailKeyInventory:
             "keys are declared in AUDIT_DETAIL_KEYS and carry registry slugs or field names only.",
         ),
         "core/services/packages/apply.py": (
-            3,
-            "CONFIG_IMPORT: Das literale Detail steht im Aufruf write_audit(detail={...}) und wird "
-            "gelesen; dynamisch sind nur backup_sha256 bei vorhandener Sicherung sowie source und "
-            "package_name bei einer Katalogübernahme. Die beiden Schreiber reichen dieses Detail weiter: "
-            "Importseite (log_audit_event) und load_package (audit_event ohne Benutzer, ergänzt um das "
-            "literale command). Alle Schlüssel stehen in AUDIT_DETAIL_KEYS (Refs #2835).",
+            1,
+            "CONFIG_IMPORT ergänzt backup_sha256 bei vorhandener Sicherung sowie source und "
+            "package_name bei einer Katalogübernahme. Alle drei Schlüssel stehen in AUDIT_DETAIL_KEYS.",
         ),
         "core/services/events/crud.py": (1, "audit_detail-Variable mit optionalem source"),
         # ``log_attachment_violation`` bekommt sein ``**extra`` ueber die

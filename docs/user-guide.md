@@ -985,18 +985,7 @@ die Anteile „Davon abrechenbar“ und „Davon mit Fallbezug“ sowie die
 Gesamtsummen. Kontakte ohne verwertbare Dauer zählen zur Ereigniszahl.
 Vorschau, CSV und PDF verwenden dieselbe Unterdrückung. Sind kleine
 Gruppen über Differenzen ermittelbar, bleiben auch Teil- und Gesamtsummen
-verborgen. Eine zweite Aufschlüsselung „Zeit nach Fallbezug“ zeigt
-dieselben Kontakte ohne Fall, mit Fall ohne Wirkungsziel, an offenen und
-an erreichten Wirkungszielen. Ein Ziel zählt als erreicht, wenn es
-spätestens am letzten Tag des Zeitraums als erreicht markiert wurde.
-Eine Zeile erscheint erst ab k verschiedenen Personen; Kontakte ohne
-Person zählen dabei einzeln.
-Die Spalte „Aufschlüsselung“ trennt beide Tabellen in Vorschau, CSV und
-PDF. Sie erscheint nur, solange die erste Tabelle ihre Gesamtzahl der
-Ereignisse zeigt; sonst nennt ein Hinweis die Unterdrückung. Ihre Minuten
-erscheinen nur vollständig und nur, solange auch die Gesamtsummen
-sichtbar sind. Zeilen je Fall, Person oder Fachkraft gibt
-es nicht.
+verborgen. Die Auswertung ist nach Kontaktarten aufgebaut.
 
 Der Bericht **„Summe von Zahlenfeldern“** erscheint im Reiter **Datensatz-Berichte**, sobald mindestens ein aktiver, nicht ausgeschlossener Ereignis-Typ ein aktives Zahlenfeld zum Berichtsschlüssel `quantity_units` trägt. Typen ohne gebundenes Zahlenfeld oder mit Typ-Berichtsschlüssel `excluded` („Gehört ausdrücklich in keinen Bericht“) werden weder gezählt noch für diesen Bericht unter „Erscheint in“ genannt. Er zeigt je Typ Ereignisse, beitragende Ereignisse und die Stückzahl-Summe des gewählten Zeitraums. Vorschau und CSV/PDF geben dieselben unterdrückten Werte aus; wenn weniger als *k* Ereignisse zur Summe beitragen, bleibt die Summe verborgen.
 
@@ -1222,8 +1211,7 @@ Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist 
 
 Budgets lassen sich in offenen Fällen ohne Aufbewahrungssperre ändern.
 
-Die Liste zeigt **Soll**, **Ist** und **Rest** wie die Fallakte in Stunden
-und Minuten, dazu den Budgetstand. Filtern
+Die Liste zeigt **Soll**, **Ist**, **Rest** und den Budgetstand. Filtern
 Sie nach geplanten, fast aufgebrauchten oder überschrittenen Budgets.
 Die Auslastung lässt sich auf- oder absteigend sortieren.
 
@@ -1396,7 +1384,7 @@ Wählen Sie bei einem Wirkungsziel einen Kontakt aus dem Fall und bei Bedarf ein
 2. Klicken Sie auf **+**.
 3. Der Meilenstein erscheint als Checklisten-Eintrag.
 
-**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Ziel und Meilenstein zeigen Soll, Ist und Rest wie die Fallakte in Stunden und Minuten. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis.
+**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis.
 
 **Meilenstein abhaken:** Klicken Sie auf den Kreis neben dem Meilenstein. Abgehakte Meilensteine werden durchgestrichen dargestellt. Erneutes Klicken hebt die Markierung wieder auf.
 

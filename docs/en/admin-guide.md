@@ -2342,8 +2342,6 @@ The audit log is **append-only** and immutable. Among other things, it automatic
 | Contact unlinked from outcome goal | The outcome goal link was removed. Details contain the previous IDs. |
 | Attachment uploaded | Successfully adding or replacing a file on a person, case or event |
 | Attachment deleted | Successfully deleting an attachment version chain; a documentation-type switch produces one aggregate row |
-| Configuration package applied (`CONFIG_IMPORT`) | Every real package import under **Administration → Configuration packages** or with `manage.py load_package` that reaches the import service, including a rejected one or one that failed with an error (`operation: rejected`; the import page then reports “The import failed. Nothing was changed.”). A dry run, aborts before the import (such as schema errors) and a Ctrl-C abort on the command line write no entry. Details contain the checksum, counts per object kind, the handling of existing objects and whether retention periods were applied, no names from the package. A command-line run is recorded without a user and with `command: load_package`. |
-| Configuration package exported (`CONFIG_EXPORT`) | Downloading a configuration under **Administration → Configuration packages**. Details contain the checksum and the object count. |
 
 These edit, link and attachment actions store **no field contents, free text
 or plaintext file names**. Edit rows name only the affected field identifiers;
@@ -2751,5 +2749,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: ee3a1857e4be43766def3319d16c945cc186ba54 -->
+<!-- source-hash: 93603d0f48ff8864af1fa59ea4186aec1de61814 -->
 <!-- translation-date: 2026-12-03 -->

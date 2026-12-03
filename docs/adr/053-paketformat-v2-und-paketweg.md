@@ -59,8 +59,8 @@ Inhaltlich gleiche Objekte werden in jedem Modus wiederverwendet und als unverä
 
 ### Offene Punkte
 
-- **Audit bei `load_package` ohne Nutzer — entschieden.** Der CLI-Lauf geht über denselben Importdienst wie die Oberfläche und schreibt je echtem Lauf einen `CONFIG_IMPORT` ohne Benutzer, gekennzeichnet mit `command: load_package` (Muster `export_facility`, `setup_facility`). #2835
-- **Audit bei fehlgeschlagenen Importen — entschieden.** Nach dem Rollback steht ein Eintrag `operation: rejected` mit Prüfsumme und den bis dahin bekannten Zählern, auch bei einem unerwarteten Fehler im Dienst, auf der Importseite wie auf der Kommandozeile; ein erfolgreicher Import wird nie ausgewiesen. Abbrüche vor dem Dienst, Trockenläufe und ein Abbruch mit Strg-C (`BaseException`, alles zurückgerollt) schreiben keinen Eintrag. #2835
+- **Audit bei `load_package` ohne Nutzer.** Offen bleibt, ob der CLI-Lauf einen eigenen Audit-Eintrag erhält und wie er zugeordnet wird. #2835
+- **Audit bei fehlgeschlagenen Importen.** Ein Rollback darf keinen erfolgreichen Import ausweisen. Offen bleiben eigener Fehler-Eintrag und Umfang der protokollierten Metadaten. #2835
 - **`load_package --default` im Bestand.** Offen bleibt, ob der explizite CLI-Aufruf bestehende Zeitfenster und Schnellvorlagen angleicht. Der Vorschlag für den Katalogumbau ist, den Abgleich auszuführen und im Bericht zu zeigen. Der Einrichtungs-Bootstrap legt diese Einträge weiterhin nur an, wenn der jeweilige Bestand leer ist. #2833
 
 ## Consequences

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 16:27+0100\n"
+"POT-Creation-Date: 2026-12-03 14:32+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18459,6 +18459,9 @@ msgstr "Mark new contacts as billable by default"
 msgid "Davon mit Fallbezug"
 msgstr "Of which linked to a case"
 
+msgid "Kontaktart"
+msgstr "Contact type"
+
 msgid "Minuten gesamt"
 msgstr "Total minutes"
 
@@ -18801,30 +18804,3 @@ msgstr "All field template results"
 #: src/core/models/field_template.py:16
 msgid "Nach dem Speichern lässt sich die Verschlüsselung nicht mehr abschalten."
 msgstr "Once saved, encryption cannot be turned off."
-
-msgid "Aufschlüsselung"
-msgstr "Breakdown"
-
-msgid "Zeit nach Kontaktart"
-msgstr "Time by contact type"
-
-msgid "Zeit nach Fallbezug"
-msgstr "Time by case link"
-
-msgid "Ohne Fall"
-msgstr "Without a case"
-
-msgid "Mit Fall, ohne Wirkungsziel"
-msgstr "With a case, without an impact goal"
-
-msgid "An offenem Wirkungsziel"
-msgstr "At an open impact goal"
-
-msgid "An erreichtem Wirkungsziel"
-msgstr "At an achieved impact goal"
-
-msgid "Angaben nach Fallbezug unterdrückt (k-Anonymität)."
-msgstr "Figures by case link suppressed (k-anonymity)."
-
-msgid "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
-msgstr "The import failed. Nothing was changed."

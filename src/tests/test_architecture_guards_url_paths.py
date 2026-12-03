@@ -6,6 +6,13 @@ such as ``<uuid:pk>`` and named regex groups are values, not names, and are
 skipped. A segment fails when it is one of the former German segments or when
 it contains anything other than lowercase ASCII letters, digits, ``.``, ``-``
 and ``_`` (``_`` only because Django's admin site ships ``password_change``).
+
+Some values fill a converter and still end up in the address: the help page
+slugs (``/help/<slug>/``), the section anchors the application links to
+(``/help/<slug>/#<anchor>``) and the keys of the GDPR documents
+(``/gdpr/<document>/``). The second half of this module checks them against
+the same rule: only ``a-z``, ``0-9`` and ``-``, and no word of a former German
+value.
 """
 
 from __future__ import annotations
@@ -14,6 +21,9 @@ import re
 
 import pytest
 from django.urls import URLResolver, get_resolver, path, re_path
+
+from core.services.client import DOCUMENTS
+from core.views.help import HELP_PAGES
 
 pytestmark = pytest.mark.architecture
 
@@ -140,3 +150,82 @@ def test_every_ticket_segment_is_listed():
     }  # fmt: skip
 
     assert ticket_segments <= GERMAN_SEGMENTS
+
+
+# Former German help slugs, help section anchors and GDPR document keys. A
+# value fails when it is one of them or contains one of their words.
+GERMAN_URL_VALUES = frozenset(
+    {
+        # Help page slugs
+        "startseite",
+        "arbeitszentrale",
+        "zeitstrom",
+        "aufgaben",
+        "personen",
+        "faelle",
+        "dateien",
+        "statistik",
+        "datenschutz",
+        "verwaltung",
+        # Help section anchors
+        "kontakte-liste",
+        "stoppuhr",
+        "vier-augen-prinzip",
+        "loeschfristen",
+        "feldbedingungen",
+        "stoppuhr-zahlenfelder",
+        # GDPR document keys
+        "verarbeitungsverzeichnis",
+        "dsfa",
+        "loeschkonzept",
+        "av-vertrag",
+        "informationspflichten",
+        "mitarbeiter-informationspflichten",
+    }
+)
+GERMAN_URL_WORDS = frozenset(word for value in GERMAN_URL_VALUES for word in value.split("-"))
+
+ALLOWED_VALUE = re.compile(r"[a-z0-9-]+")
+
+
+def value_violations(kind: str, values) -> list[str]:
+    """Describe every URL value that is German or uses a forbidden character."""
+    findings = []
+    for value in values:
+        if not ALLOWED_VALUE.fullmatch(value):
+            findings.append(f"{kind} {value!r} has characters outside a-z, 0-9, '-'")
+        elif value in GERMAN_URL_VALUES or GERMAN_URL_WORDS.intersection(value.split("-")):
+            findings.append(f"{kind} {value!r} is German")
+    return findings
+
+
+def test_help_slugs_are_english():
+    assert value_violations("help slug", HELP_PAGES) == []
+
+
+def test_help_section_anchors_are_english():
+    anchors = [section.anchor for page in HELP_PAGES.values() for section in page.sections]
+    assert anchors, "Expected help sections with anchors"
+
+    assert value_violations("help anchor", anchors) == []
+
+
+def test_gdpr_document_keys_are_english():
+    assert value_violations("GDPR document", DOCUMENTS) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("clients", []),
+        ("four-eyes-principle", []),
+        ("personen", ["help slug 'personen' is German"]),
+        ("stoppuhr-number-fields", ["help slug 'stoppuhr-number-fields' is German"]),
+        ("employee-informationspflichten", ["help slug 'employee-informationspflichten' is German"]),
+        ("Clients", ["help slug 'Clients' has characters outside a-z, 0-9, '-'"]),
+        ("work_center", ["help slug 'work_center' has characters outside a-z, 0-9, '-'"]),
+        ("fälle", ["help slug 'fälle' has characters outside a-z, 0-9, '-'"]),
+    ],
+)
+def test_value_check_flags_german_words_and_forbidden_characters(value, expected):
+    assert value_violations("help slug", [value]) == expected

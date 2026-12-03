@@ -1,4 +1,4 @@
-{% load i18n core_tags %}
+{% load i18n %}
 
 {% if contacts %}
 <ul class="mt-2 space-y-1 text-sm text-ink-muted">
@@ -6,7 +6,7 @@
     <li>
         <a href="{% url 'core:event_detail' contact.pk %}" class="underline hover:text-ink">{{ contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ contact.document_type.name }}</a>
         {% if contact.duration_minutes is not None %}
-        · {{ contact.duration_minutes|budget_duration }}
+        · {% blocktranslate with minutes=contact.duration_minutes|floatformat:"-2" %}{{ minutes }} Min.{% endblocktranslate %}
         {% endif %}
     </li>
     {% endfor %}

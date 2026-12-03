@@ -76,9 +76,7 @@ def test_contact_time_report_preview_and_downloads(authenticated_page, base_url,
         expect(panel.get_by_role("heading", name="Zeitauswertung")).to_be_visible()
         with page.expect_download() as csv_file:
             page.get_by_test_id("export-bar").get_by_role("button", name="CSV-Export").click()
-        exported = csv_file.value.path().read_text(encoding="utf-8-sig")
-        assert "Davon mit Fallbezug" in exported
-        assert "Aufschlüsselung" in exported  # both breakdowns share one table (#2806)
+        assert "Davon mit Fallbezug" in csv_file.value.path().read_text(encoding="utf-8-sig")
         with page.expect_download() as pdf_file:
             page.get_by_test_id("export-bar").get_by_role("button", name="PDF-Export").click()
         assert pdf_file.value.path().read_bytes().startswith(b"%PDF-")

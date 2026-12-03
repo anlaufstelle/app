@@ -16,15 +16,6 @@ ersten INSERT an einer ``ProgrammingError``. :func:`has_rls_bypass_context`
 prüft das vorab und bricht fail-loud ab — Muster der Schwester-Commands
 (``enforce_retention`` Refs #1016, ``detect_breaches`` Refs #1512).
 
-Schreibweg und Audit (Refs #2835): Der Command wendet das Paket über
-:func:`core.services.packages.apply.apply_package_from_command` an, also über
-denselben Dienst-Kern wie die Importseite. Jeder echte Lauf schreibt genau
-einen ``CONFIG_IMPORT`` mit Prüfsumme der Quelle und Zählern, auch einen
-abgewiesenen; der Dry-Run schreibt keinen. Weil keine Person handelt, steht
-im Eintrag kein Benutzer — wie bei ``export_facility`` und ``unlock``. Die
-Browser-Grenzen (Objektzahl, neu zu prüfende Datensätze, Request-Zeitlimit)
-gelten für den Wartungslauf nicht.
-
 ``--default`` (Refs #1883) ersetzt ``--file`` durch den mitgelieferten
 Standardkatalog ``core/packages/default.yaml``. Damit bekommt eine
 **Bestands**-Einrichtung den Auslieferungsstand, ohne dass der Operator den
@@ -41,7 +32,6 @@ deduplizieren.
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from pathlib import Path
 from typing import Any
@@ -50,13 +40,12 @@ import yaml
 from django.core.management.base import BaseCommand, CommandError, CommandParser
 
 from core.models.organization import Facility
-from core.packages.catalog import UnknownPackageError, load_package_data, read_catalog_package
+from core.packages.catalog import UnknownPackageError, load_package_data
 from core.packages.default_catalog import DEFAULT_PACKAGE_PATH
-from core.packages.loader import PackageLoadError, PackageReport
+from core.packages.loader import PackageLoadError, PackageReport, load_package
 from core.packages.schema import PackageV1, PackageValidationError, parse_package
 from core.packages.yaml_io import MAX_PACKAGE_BYTES, safe_load_unique
 from core.services.facility_bootstrap import foreign_catalog_slugs
-from core.services.packages.apply import apply_package_from_command
 
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
@@ -126,7 +115,7 @@ class Command(BaseCommand):
                 "(siehe docs/ops-runbook.md § 9.5)."
             )
         facility = self._resolve_facility(options["facility"])
-        raw, package_name, source_sha256 = self._read_source(options)
+        raw, package_name = self._read_source(options)
         package = self._parse_package(raw)
 
         if package_name is not None and package_name != "default":
@@ -141,14 +130,7 @@ class Command(BaseCommand):
 
         dry_run: bool = bool(options["dry_run"])
         try:
-            report = apply_package_from_command(
-                facility,
-                package,
-                dry_run=dry_run,
-                apply_retention=bool(options["apply_retention"]),
-                source_sha256=source_sha256,
-                catalog_name=package_name,
-            )
+            report = load_package(facility, package, dry_run=dry_run, apply_retention=options["apply_retention"])
         except PackageLoadError as exc:
             # Trotz Rollback: der (verworfene) Report zeigt, was ohne die
             # Fehler angelegt/aktualisiert worden wäre — für die Fehlersuche
@@ -174,11 +156,8 @@ class Command(BaseCommand):
         except Facility.DoesNotExist as exc:
             raise CommandError(f"Einrichtung mit UUID {raw_uuid!r} nicht gefunden.") from exc
 
-    def _read_source(self, options: dict[str, Any]) -> tuple[dict[str, Any], str | None, str]:
+    def _read_source(self, options: dict[str, Any]) -> tuple[dict[str, Any], str | None]:
         """Paketquelle bestimmen: genau eines von Datei, Alias oder Katalogname.
-
-        Liefert Rohdaten, Katalognamen (bei Datei ``None``) und die SHA-256 der
-        gelesenen Bytes für den ``CONFIG_IMPORT``-Eintrag (Refs #2835).
 
         Refs #1883: ``--default`` schliesst die Bestandsluecke des
         Kaltstart-Tickets — ``setup_facility`` stattet nur NEUE Einrichtungen
@@ -195,7 +174,7 @@ class Command(BaseCommand):
             raise CommandError("--file, --default und --package schließen sich aus — genau eine Paketquelle angeben.")
         if use_default:
             self.stdout.write(self.style.MIGRATE_HEADING(f"Standardkatalog: {DEFAULT_PACKAGE_PATH}\n"))
-            return load_package_data("default"), "default", _catalog_sha256("default")
+            return load_package_data("default"), "default"
         if package_name is not None:
             try:
                 data = load_package_data(package_name)
@@ -205,7 +184,7 @@ class Command(BaseCommand):
                 package_path = f"core/packages/{package_name}.yaml"
                 raise CommandError(f"YAML-Fehler in {package_path!r}:\n{exc}") from exc
             self.stdout.write(self.style.MIGRATE_HEADING(f"Katalogpaket: core/packages/{package_name}.yaml\n"))
-            return data, package_name, _catalog_sha256(package_name)
+            return data, package_name
         # Reihenfolge ist bewusst: erst der ``--default``-Zweig, dann die
         # Leerpruefung. Ein zusammengefasstes ``if not path_str and not
         # use_default`` narrowt ``path_str`` fuer mypy NICHT auf ``str``
@@ -216,10 +195,9 @@ class Command(BaseCommand):
                 f"Keine Paketquelle angegeben — entweder --file <pfad>, --package <name> oder --default "
                 f"(mitgelieferter Standardkatalog {DEFAULT_PACKAGE_PATH})."
             )
-        data, checksum = self._read_package_file(path_str)
-        return data, None, checksum
+        return self._read_package_file(path_str), None
 
-    def _read_package_file(self, path_str: str) -> tuple[dict[str, Any], str]:
+    def _read_package_file(self, path_str: str) -> dict[str, Any]:
         path = Path(path_str)
         try:
             with path.open("rb") as package_file:
@@ -236,7 +214,7 @@ class Command(BaseCommand):
             raise CommandError(
                 f"{path_str!r} enthält kein Mapping auf oberster Ebene (erhalten: {type(data).__name__})."
             )
-        return data, hashlib.sha256(source).hexdigest()
+        return data
 
     def _parse_package(self, raw: dict[str, Any]) -> PackageV1:
         try:
@@ -297,8 +275,3 @@ class Command(BaseCommand):
         self.stdout.write(style(header) if style else header)
         for identifier, message in messages:
             self.stdout.write(f"  {identifier}: {message}")
-
-
-def _catalog_sha256(name: str) -> str:
-    """Checksum of the shipped YAML, the same value the catalog import page audits."""
-    return hashlib.sha256(read_catalog_package(name)).hexdigest()
