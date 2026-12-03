@@ -136,6 +136,9 @@ das Header-Feld die Liste; die Vorschläge der globalen Suche öffnen erst über
 **Überall suchen** oder Pfeil-nach-unten. Unter 400 px zeigt der Knopf zum
 Öffnen der globalen Vorschläge einen Globus. Eigene Suchfelder der Fall- und
 Feldvorlagenliste gibt es nicht; ohne JavaScript steht ein Suchfeld im Filterformular.
+Auf der Verwaltungsübersicht schlägt das Header-Feld Feldvorlagen nach Name und
+Slug vor. Enter öffnet die gefilterte Feldvorlagenliste, die Fußzeile bietet
+zusätzlich den Sprung zur globalen Suche.
 Auf den Unterseiten von **Ansichten** entfällt die Header-Suche. Im Spalteneditor
 grenzt die Eingabe unter **Angaben hinzufügen** den geladenen Katalog direkt ein.
 Ohne JavaScript übernimmt **Suchen** diese Funktion.

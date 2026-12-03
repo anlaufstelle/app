@@ -848,6 +848,8 @@ Das gemeinsame Suchfeld ist auf angemeldeten Online-Seiten **dauerhaft in der Ko
 
 **Auf Listenseiten:** Bei Personen, Kontakten, Fällen und Feldvorlagen filtert das Suchfeld die Liste direkt während der Eingabe. Der Begriff steht bei Personen, Kontakten und Fällen als Chip **Suche: …** bei den aktiven Filtern; die Adresse wird dabei ersetzt, sodass der Browser-Verlauf nicht mit jedem Zwischenstand wächst. Das Dropdown öffnet sich hier nicht von selbst: Ab zwei Zeichen öffnen Sie es mit dem Knopf **Überall suchen ↓** im Feld oder mit der Pfeil-nach-unten-Taste. Die Eingabetaste führt weiterhin zur vollständigen Suchseite. Fälle und Feldvorlagen haben kein eigenes Suchfeld mehr. Ohne JavaScript steht im Filter-Panel das Feld **Suchbegriff** mit **Filtern**; bei den Feldvorlagen steht ein Suchfeld mit **Filtern** in der Leiste.
 
+**In der Verwaltungsübersicht:** Auf der Seite **Verwaltung** schlägt das Suchfeld der Anwendungsbetreuung statt Personen und Kontakten bis zu fünf Feldvorlagen vor, deren Name oder Slug den Begriff enthält; inaktive Vorlagen tragen den Vermerk „Inaktiv“. Ein Treffer öffnet die Vorlage zum Bearbeiten. Darunter führen **Alle Feldvorlagen-Treffer** in die gefilterte Feldvorlagenliste und **Überall suchen** zur globalen Suche. Die Eingabetaste öffnet die gefilterte Feldvorlagenliste. Die Suche der Feldvorlagenliste findet Vorlagen ebenfalls über den Slug.
+
 Die Suche ist auf 30 Anfragen pro Minute begrenzt. Ist die Grenze erreicht, steht im Dropdown und auf der Suchseite: „Zu viele Anfragen in kurzer Zeit. Bitte kurz warten und es erneut versuchen.“
 
 ### Vollständige Suchseite

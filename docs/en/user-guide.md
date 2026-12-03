@@ -850,6 +850,8 @@ The shared search field is **always visible in the header** on signed-in online 
 
 **On list pages:** On People, Contacts, Cases and field templates the search field filters the list directly as you type. On People, Contacts and Cases the term appears as a **Search: …** chip beside the active filters; the address is replaced, so the browser history does not grow with every intermediate term. The dropdown does not open by itself here: from two characters, open it with the **Search everywhere ↓** button inside the field or with the Arrow-down key. Enter still leads to the full search page. Cases and field templates no longer have a search field of their own. Without JavaScript, the filter panel contains a **Search term** field with **Filter**; on field templates a search field with **Filter** is in the toolbar.
 
+**On the management overview:** On the **Management** page, the search field suggests up to five field templates to the application support instead of people and contacts, matching the term in the name or slug; inactive templates are marked “Inactive”. A result opens the template for editing. Below the results, **All field template results** leads to the filtered field-template list and **Search everywhere** to global search. Enter opens the filtered field-template list. The search of the field-template list now also matches the slug.
+
 Search is limited to 30 requests per minute. When the limit is reached, the dropdown and the search page say: “Too many requests in a short time. Please wait a moment and try again.”
 
 ### Full Search Page
@@ -1453,5 +1455,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: c89512c5194d9d3fb0e665bcb6d5b4a18b35af89 -->
-<!-- translation-date: 2026-12-01 -->
+<!-- source-hash: 3a2f6a15e8fe4bc4de00599da43ceaa6c00467e5 -->
+<!-- translation-date: 2026-12-03 -->
