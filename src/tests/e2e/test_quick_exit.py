@@ -403,7 +403,7 @@ class TestSchnellVerlassen:
             # exists is not held by it, and as long as it stays open the watch returns its
             # running cycle and starts no poll of its own.
             page.route(
-                re.compile(r"/api/v1/zeitstrom/watch/|/partials/zeitstrom/"),
+                re.compile(r"/api/v1/timeline/watch/|/partials/timeline/"),
                 lambda route: gehaltene_polls.append(route),
             )
             page.route(EXIT_TARGET_GLOB, lambda route: gehaltenes_ziel.append(route))

@@ -721,7 +721,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Schritte:**
 1. `python src/manage.py generate_dsgvo_package --facility "<Einrichtungsname>" --output-dir /tmp/dsgvo-handtest` aus dem Repository mit aktivierter virtueller Umgebung ausführen (Einrichtungsname ersetzen) → erzeugt Markdown-Dateien mit Einrichtungsdaten.
-2. Mit dem Einrichtungs-Admin einloggen, `/dsgvo/` öffnen, ohne Sudo-Mode zu betreten.
+2. Mit dem Einrichtungs-Admin einloggen, `/gdpr/` öffnen, ohne Sudo-Mode zu betreten.
 3. **„Verarbeitungsverzeichnis"** herunterladen.
 4. Inhalt prüfen:
    - Verarbeitungszwecke benannt (Soziale Beratung, Falldokumentation).

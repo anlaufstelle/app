@@ -162,7 +162,7 @@ class TestFacilityAdminDashboardContext:
         ``users_without_mfa`` lief ueber die Python-Property
         ``User.has_confirmed_totp_device``, die pro Nutzer eine eigene Query
         gegen ``EncryptedTOTPDevice`` absetzt. Die Kachel kostete damit eine
-        Query je aktivem Nutzer der Einrichtung — auf ``/verwaltung/``, das
+        Query je aktivem Nutzer der Einrichtung — auf ``/administration/``, das
         jede Leitung bei jedem Aufruf sieht.
 
         Der Test pinnt keine absolute Query-Zahl (die driftet mit jeder

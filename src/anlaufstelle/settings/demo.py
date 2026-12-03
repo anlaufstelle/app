@@ -47,8 +47,8 @@ if UMAMI_PUBLIC_WEBSITE_ID:
 # Impressum-/Datenschutz-Seiten statt Links auf die Webseite (deren .html-URLs
 # lieferten ausserdem 404). Die Views (DemoImprintView/DemoPrivacyView) sind nur
 # bei DEMO_MODE erreichbar und oeffentlich ohne Login.
-DEMO_LEGAL_IMPRINT_URL = "/impressum/"
-DEMO_LEGAL_PRIVACY_URL = "/datenschutzerklaerung/"
+DEMO_LEGAL_IMPRINT_URL = "/imprint/"
+DEMO_LEGAL_PRIVACY_URL = "/privacy-policy/"
 
 # CSP zurueck auf STRIKT (frische Deep-Copy aus base): devlive gibt den
 # Umami-Host GLOBAL frei — auf der oeffentlichen Demo mit Art-9-Offline-Daten

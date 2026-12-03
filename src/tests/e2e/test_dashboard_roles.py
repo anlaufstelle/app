@@ -45,7 +45,7 @@ def test_quick_template_blocks_can_be_enabled_independently(base_url, config_edi
         page.get_by_role("button", name="Anlegen", exact=True).click()
         expect(page.get_by_role("link", name=name)).to_be_visible()
 
-        edit_dashboard = f"{base_url}/start/anpassen/"
+        edit_dashboard = f"{base_url}/start/customize/"
         try:
             page.goto(edit_dashboard)
             contacts = page.get_by_role("checkbox", name="Schnellvorlagen Kontakte", exact=True)
@@ -65,7 +65,7 @@ def test_quick_template_blocks_can_be_enabled_independently(base_url, config_edi
             page.get_by_role("button", name="Speichern", exact=True).click()
             expect(page.get_by_test_id("dashboard-quick-templates")).to_be_visible()
             expect(panel).to_have_count(0)
-            page.goto(f"{base_url}/knowledge/neu/")
+            page.goto(f"{base_url}/knowledge/new/")
             chooser = page.locator("[data-quick-template-choices]")
             link = chooser.get_by_role("link", name=name)
             expect(link).to_be_visible()
@@ -190,7 +190,7 @@ class TestRoleDashboardLanding:
         expect(page).to_have_url(f"{base_url}/start/")
         expect(page.get_by_test_id("operational-dashboard")).to_be_visible()
         page.get_by_test_id("nav-verwaltung").click()
-        expect(page).to_have_url(f"{base_url}/verwaltung/")
+        expect(page).to_have_url(f"{base_url}/administration/")
 
         expect(page.locator("[data-testid='subnav-verwaltung']")).to_be_visible()
         expect(page.locator("[data-testid='card-users-without-mfa']")).to_be_visible()

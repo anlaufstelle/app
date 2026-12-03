@@ -51,10 +51,10 @@ function staleRequests() {
 function renderPage(options = {}) {
     document.body.innerHTML = `<main id="zeitstrom-live-watch"
             data-page-scope="scope" data-watch-url="/w/" data-feed-url="/f/" data-tally-counts-url="/t/"
-            data-kpi-url="/partials/zeitstrom/kpi/" data-focus-box-url="/fb/" data-bans-url="/partials/zeitstrom/bans/">
+            data-kpi-url="/partials/timeline/kpi/" data-focus-box-url="/fb/" data-bans-url="/partials/timeline/bans/">
         <form id="zeitstrom-filter-state"><input name="date" value="2026-08-16"><input name="time_filter" value="all">
             <input name="type" value=""><input name="doc_type" value=""><input name="view" value=""></form>
-        <form id="zeitstrom-ban-details-form" method="post" action="/zeitstrom/ban-details/">
+        <form id="zeitstrom-ban-details-form" method="post" action="/timeline/ban-details/">
             <input type="hidden" name="csrfmiddlewaretoken" value="token-1"><input type="hidden" name="next" value="/timeline/">
         </form>
         ${kpiSlot(options)}${bansSlot(options)}<div id="feed-list"></div></main>`;
@@ -165,7 +165,7 @@ describe("own requests", () => {
         expect(toggle().value).toBe("show");
         expect(document.activeElement).toBe(toggle());
         const [url, init] = fetch.mock.calls[0];
-        expect(url).toContain("/zeitstrom/ban-details/");
+        expect(url).toContain("/timeline/ban-details/");
         expect(init.method).toBe("POST");
         expect(init.body.get("ban_details")).toBe("hide:fp1");
         expect(init.body.get("csrfmiddlewaretoken")).toBe("token-1");

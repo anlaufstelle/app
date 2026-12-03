@@ -1,4 +1,4 @@
-"""Privater Notizblock — Seite ``/notizen/`` (Refs #2935)."""
+"""Privater Notizblock — Seite ``/notes/`` (Refs #2935)."""
 
 from uuid import UUID
 

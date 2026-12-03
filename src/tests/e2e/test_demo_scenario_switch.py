@@ -333,7 +333,7 @@ class TestOldTabAfterSwitch:
 
 
 @pytest.mark.usefixtures("demo_mode_or_skip")
-@pytest.mark.parametrize("path", ["/impressum/", "/datenschutzerklaerung/"])
+@pytest.mark.parametrize("path", ["/imprint/", "/privacy-policy/"])
 def test_anonymous_legal_pages_have_no_demo_offline_alert(base_url, browser, path):
     """Anonymous legal pages in the demo must not announce a key failure."""
     context = browser.new_context(locale="de-DE")

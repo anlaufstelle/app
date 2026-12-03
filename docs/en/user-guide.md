@@ -4,7 +4,7 @@
 
 This guide is intended for social workers, managers, and assistants working in open consultation hours and advice centers, drop-in centers, emergency shelters, awareness teams, women's shelters, youth work, and other low-threshold social service facilities that use Anlaufstelle.
 
-This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are linked inside the application under "Help" (`/hilfe/`) (Refs #1904).
+This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are linked inside the application under "Help" (`/help/`) (Refs #1904).
 
 ---
 
@@ -653,7 +653,7 @@ Each person has a **contact stage**:
 | **Pseudonym only** | Only the pseudonym is stored, plus the age group |
 | **With additional details** | Additional personal details are stored (restricted access, opening the person detail page (once per page request) is logged) |
 
-> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request), as is opening that person's page under **Privacy → Data subject rights** (`/datenschutz/betroffenenrechte/<id>/`). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
+> **Note:** Opening the **detail page** (`/clients/<id>/`) of a person at the "With additional details" contact stage is logged (`VIEW_QUALIFIED`, once per page request), as is opening that person's page under **Privacy → Data subject rights** (`/privacy/data-subject-rights/<id>/`). Free-text review, the edit form for the same person, an event, a case and a search result do not generate this `VIEW_QUALIFIED` entry. Person/case field filters and delivered dynamic person/case columns have the separate list audits described below.
 
 ### Creating a Person
 
@@ -1464,5 +1464,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 3ef067828376a2cda8e153f5a4a668c27e3526c7 -->
+<!-- source-hash: a556e30eececeb68e30599bdc06ccf5d42128129 -->
 <!-- translation-date: 2026-12-03 -->

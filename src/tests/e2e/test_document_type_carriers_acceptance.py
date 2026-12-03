@@ -220,7 +220,7 @@ def test_saving_without_a_type_choice_assigns_the_only_active_type(config_editor
 def test_configured_task_default_is_preselected_with_multiple_types(config_editor_page, base_url):
     page = config_editor_page
     pk = _create_entity_doctype(page, base_url, f"E2E-Car-Default-{_suffix()}", "workitem")
-    settings_url = f"{base_url}/verwaltung/einstellungen/"
+    settings_url = f"{base_url}/administration/settings/"
     task_default = page.get_by_label("Standard-Dokumentationstyp für Aufgaben")
     save = page.get_by_role("button", name="Speichern", exact=True)
     original = None

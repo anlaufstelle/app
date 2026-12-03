@@ -593,17 +593,21 @@ mutation-file-scores:
 # LIST=1 writes the files without valid evidence to a work list.
 # Both measure and require the functions changed since the base by default;
 # MUTATION_SCOPE=files measures and requires whole files (Refs #3121).
+# Unattended runs (Refs #3121): MAX_MUTANTS=<n> measures one portion of the
+# open files, BACKOFF_UNTIL=<HH:MM> holds starts after two failures on the same
+# HEAD until that time (UTC), PULL=1 (only with BACKOFF_UNTIL) runs git pull
+# --ff-only first unless an open run is continued. COUNT=1 makes the plan count the mutants per open file.
 # Maintainer/dev only: the tool is stripped from the public snapshot.
 .PHONY: mutation-nightly mutation-checkpoint-plan
 mutation-nightly:
-	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py run$(if $(SINCE), --since "$(SINCE)",)$(if $(FILES_FROM), --files-from "$(FILES_FROM)",)$(if $(MUTATION_SCOPE), --scope "$(MUTATION_SCOPE)",)$(if $(filter 1,$(FRESH)), --fresh,); \
+	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py run$(if $(SINCE), --since "$(SINCE)",)$(if $(FILES_FROM), --files-from "$(FILES_FROM)",)$(if $(MUTATION_SCOPE), --scope "$(MUTATION_SCOPE)",)$(if $(filter 1,$(FRESH)), --fresh,)$(if $(MAX_MUTANTS), --max-mutants "$(MAX_MUTANTS)",)$(if $(BACKOFF_UNTIL), --backoff-until "$(BACKOFF_UNTIL)",)$(if $(filter 1,$(PULL)), --pull,); \
 	else echo "mutation-nightly: not available in the public source tree (maintainer tool)"; fi
 
 mutation-checkpoint-plan:
 ifneq ($(wildcard scripts/dev/mutation_nightly.py),)
 	@[ -n "$(BASE)" ] || { echo "mutation-checkpoint-plan: BASE=<release tag> required"; exit 2; }
 endif
-	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py plan --since "$(BASE)"$(if $(MUTATION_SCOPE), --scope "$(MUTATION_SCOPE)",)$(if $(filter 1,$(LIST)), --write-list,)$(if $(filter 1,$(JSON)), --json,); \
+	@if [ -f scripts/dev/mutation_nightly.py ]; then $(PYTHON) scripts/dev/mutation_nightly.py plan --since "$(BASE)"$(if $(MUTATION_SCOPE), --scope "$(MUTATION_SCOPE)",)$(if $(filter 1,$(LIST)), --write-list,)$(if $(filter 1,$(JSON)), --json,)$(if $(filter 1,$(COUNT)), --count-mutants,); \
 	else echo "mutation-checkpoint-plan: not available in the public source tree (maintainer tool)"; fi
 
 # Versions-Stempel des Doc-Sync §1.2 (Refs #1953): schreibt alle "Immer"-

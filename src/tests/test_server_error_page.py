@@ -68,7 +68,7 @@ class TestServerErrorPageRequestLevel:
         assert "unmistakable-user-zzz1" not in body
         assert "Unmistakable Facility ZZZ1" not in body
         assert "leak-me-token" not in body
-        assert "/hilfe/" not in body
+        assert "/help/" not in body
         assert "Content-Security-Policy" in response.headers
 
     def test_operator_contact_from_settings_is_shown(self, monkeypatch, staff_user):

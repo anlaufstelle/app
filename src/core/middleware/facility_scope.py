@@ -110,15 +110,15 @@ FACILITY_MISSING_EXEMPT_URLS = (
     # Eigenes Konto inklusive Lockout-Selbsthilfe (/account/recovery/...)
     "/account/",
     # Hilfe
-    "/hilfe/",
+    "/help/",
     # Refresh-Pfad des Offline-Replays; die uebrigen /api/v1/offline/-Endpunkte
     # sind facility-gebunden und bleiben BEWUSST draussen.
     "/api/v1/offline/csrf/",
     # oeffentlich und PII-frei
     "/robots.txt",
     "/csp-report/",
-    "/impressum/",
-    "/datenschutzerklaerung/",
+    "/imprint/",
+    "/privacy-policy/",
 )
 
 #: Refs #2090: der ``/offline/``-Baum, Pfad fuer Pfad statt als Praefix.
@@ -139,7 +139,7 @@ FACILITY_MISSING_EXEMPT_PATHS = (
     "/offline/event-shell/",
     "/offline/workitem-shell/",
     "/offline/workitems/",
-    "/offline/zeitstrom/",
+    "/offline/timeline/",
     "/offline/conflicts/",
     "/offline/conflict-shell/",
     # Demo-Bereichsauswahl (nur bei DEMO_MODE, sonst 404) — oeffentlich, PII-frei.

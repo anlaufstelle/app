@@ -29,7 +29,7 @@ def _query(page):
 
 
 def _set_block_visible(page, base_url, visible):
-    page.goto(f"{base_url}/start/anpassen/")
+    page.goto(f"{base_url}/start/customize/")
     editor = page.get_by_test_id("dashboard-layout-editor")
     checkbox = editor.locator('input[name="visible"][value="day_window"]')
     checkbox.set_checked(visible)

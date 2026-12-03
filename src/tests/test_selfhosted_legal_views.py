@@ -40,8 +40,8 @@ class TestSelfHostedLegalPages:
         configured = tmp_path / "imprint.md"
         configured.write_text("SELBSTHOSTER-MARKER", encoding="utf-8")
         settings.DEMO_MODE = True
-        settings.DEMO_LEGAL_IMPRINT_URL = "/impressum/"
-        settings.DEMO_LEGAL_PRIVACY_URL = "/datenschutzerklaerung/"
+        settings.DEMO_LEGAL_IMPRINT_URL = "/imprint/"
+        settings.DEMO_LEGAL_PRIVACY_URL = "/privacy-policy/"
         settings.LEGAL_IMPRINT_FILE = str(configured)
 
         response = client.get(reverse("demo_imprint"))
@@ -128,22 +128,22 @@ class TestLegalLinks:
 
         login_body = client.get(reverse("login")).content.decode()
 
-        assert 'href="/impressum/"' not in login_body
-        assert 'href="/datenschutzerklaerung/"' not in login_body
+        assert 'href="/imprint/"' not in login_body
+        assert 'href="/privacy-policy/"' not in login_body
 
     def test_login_and_base_footer_link_configured_operator_pages(self, client, legal_files):
         login_body = client.get(reverse("login")).content.decode()
         legal_body = client.get(reverse("demo_imprint")).content.decode()
 
         for body in (login_body, legal_body):
-            assert 'href="/impressum/"' in body
-            assert 'href="/datenschutzerklaerung/"' in body
+            assert 'href="/imprint/"' in body
+            assert 'href="/privacy-policy/"' in body
 
     def test_password_reset_page_inherits_configured_legal_links(self, client, legal_files):
         body = client.get(reverse("password_reset")).content.decode()
 
-        assert 'href="/impressum/"' in body
-        assert 'href="/datenschutzerklaerung/"' in body
+        assert 'href="/imprint/"' in body
+        assert 'href="/privacy-policy/"' in body
 
     def test_only_existing_configured_page_is_linked(self, client, settings, tmp_path):
         imprint = tmp_path / "imprint.md"
@@ -154,8 +154,8 @@ class TestLegalLinks:
 
         body = client.get(reverse("login")).content.decode()
 
-        assert 'href="/impressum/"' in body
-        assert 'href="/datenschutzerklaerung/"' not in body
+        assert 'href="/imprint/"' in body
+        assert 'href="/privacy-policy/"' not in body
 
     @pytest.mark.timeout(2)
     def test_fifo_is_not_opened_by_global_template_context(self, client, settings, tmp_path):
@@ -167,7 +167,7 @@ class TestLegalLinks:
 
         body = client.get(reverse("login")).content.decode()
 
-        assert 'href="/impressum/"' not in body
+        assert 'href="/imprint/"' not in body
 
     def test_global_template_context_does_not_read_legal_content(self, client, legal_files):
         with patch(
@@ -176,7 +176,7 @@ class TestLegalLinks:
         ):
             body = client.get(reverse("login")).content.decode()
 
-        assert 'href="/impressum/"' in body
+        assert 'href="/imprint/"' in body
 
     def test_empty_or_non_regular_file_is_not_linked(self, client, settings, tmp_path):
         empty = tmp_path / "empty.md"
@@ -187,8 +187,8 @@ class TestLegalLinks:
 
         body = client.get(reverse("login")).content.decode()
 
-        assert 'href="/impressum/"' not in body
-        assert 'href="/datenschutzerklaerung/"' not in body
+        assert 'href="/imprint/"' not in body
+        assert 'href="/privacy-policy/"' not in body
 
 
 class TestLegalMarkdownRenderer:
