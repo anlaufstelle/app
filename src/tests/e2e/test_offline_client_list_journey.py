@@ -247,7 +247,7 @@ def test_cold_offline_client_list_search_and_filters(browser, base_url):
     Substringsuche, Stufe-Filter und Alter-Filter blenden rein lokal (kein
     Netz/HTMX) die passenden Zeilen ein; ohne Treffer erscheint „Keine
     Personen für diese Filter gefunden" (#2984)."""
-    context = browser.new_context(locale="de-DE")
+    context = browser.new_context(locale="de-DE", viewport={"width": 390, "height": 844})
     page = context.new_page()
     page.set_default_timeout(30000)
     try:
@@ -312,10 +312,21 @@ def test_cold_offline_client_list_search_and_filters(browser, base_url):
         expect(page.get_by_text("Keine Personen für diese Filter gefunden")).to_be_visible()
         expect(page).to_have_url(filters)
         search.fill("Anton")
-        _row(page, ANTON_PK).get_by_test_id("client-detail-link").click()
+        detail_link = _row(page, ANTON_PK).get_by_test_id("client-detail-link")
+        expect(detail_link).to_have_attribute("href", f"/clients/{ANTON_PK}/")
+        expect(detail_link).to_be_visible()
+        detail_link.press("Enter")
         expect(page.get_by_test_id("offline-client-view")).to_be_visible()
-        page.get_by_test_id("back-link").click()
+        page.go_back(wait_until="domcontentloaded")
         expect(page).to_have_url(filters)
+        expect(detail_link).to_be_visible()
+        expect(search).to_have_value("Anton")
+
+        detail_link.press("Enter")
+        expect(page.get_by_test_id("offline-client-view")).to_be_visible()
+        page.get_by_test_id("back-link").press("Enter")
+        expect(page).to_have_url(filters)
+        expect(detail_link).to_be_visible()
 
         page.goto(f"{base_url}/clients/?saved={ANTON_PK}&f.example=x", wait_until="domcontentloaded")
         expect(page.get_by_test_id("offline-client-unsupported")).to_be_visible()
