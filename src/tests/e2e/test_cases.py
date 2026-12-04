@@ -638,6 +638,53 @@ def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_pag
     expect(goals).to_be_visible()
 
 
+def test_linked_person_hold_disables_case_actions_on_desktop_and_mobile(staff_page, lead_page, base_url, e2e_env):
+    marker = uuid.uuid4().hex[:8]
+    title = f"LH-Fall-{marker}"
+    script = (
+        "from core.models import Case, Client, User; "
+        "u = User.objects.get(username='miriam'); "
+        "c = Client.objects.create(facility=u.facility, contact_stage='identified', "
+        f"pseudonym='LH-{marker}', created_by=u); "
+        f"k = Case.objects.create(facility=u.facility, client=c, title={title!r}, created_by=u, lead_user=u); "
+        "print('client=' + str(c.pk)); print('case=' + str(k.pk))"
+    )
+    ids = dict(line.partition("=")[::2] for line in django_shell(e2e_env, script) if "=" in line)
+    detail = f"{base_url}/cases/{ids['case']}/"
+    hold_url = f"{base_url}/clients/{ids['client']}/legal-hold/"
+    actions = ("case-action-contact", "case-action-edit", "case-action-task")
+    status = staff_page.get_by_test_id("legal-hold-status")
+    staff_page.set_viewport_size({"width": 390, "height": 844})
+    staff_page.goto(detail, wait_until="domcontentloaded")
+    for key in actions:
+        expect(staff_page.get_by_test_id("case-actions-mobile").get_by_test_id(key)).to_be_visible()
+
+    lead_page.goto(hold_url, wait_until="domcontentloaded")
+    lead_page.get_by_label("Begründung").fill("Synthetische Prüfung der verknüpften Aufbewahrungssperre.")
+    lead_page.get_by_role("button", name="Legal Hold setzen").click()
+    try:
+        expect(lead_page.get_by_text("Legal Hold wurde gesetzt.")).to_be_visible()
+        staff_page.reload(wait_until="domcontentloaded")
+        expect(status).to_contain_text("Schreibgeschützt")
+        for key in actions:
+            expect(staff_page.get_by_test_id(key)).to_have_count(0)
+        staff_page.set_viewport_size({"width": 1280, "height": 850})
+        expect(status).to_be_visible()
+        staff_page.goto(f"{base_url}/cases/?q={title}", wait_until="domcontentloaded")
+        expect(staff_page.get_by_text("Legal Hold", exact=True).filter(visible=True)).to_be_visible()
+        staff_page.goto(f"{detail}edit/", wait_until="domcontentloaded")
+        expect(staff_page).to_have_url(detail)
+    finally:
+        lead_page.goto(hold_url, wait_until="domcontentloaded")
+        lead_page.get_by_role("button", name="Aufheben").click()
+        expect(lead_page.get_by_text("Legal Hold wurde aufgehoben.")).to_be_visible()
+
+    staff_page.goto(detail, wait_until="domcontentloaded")
+    expect(status).to_have_count(0)
+    for key in actions:
+        expect(staff_page.get_by_test_id("case-actions-desktop").get_by_test_id(key)).to_be_visible()
+
+
 def test_case_time_budget_module_planned_used_and_remaining(staff_page, authenticated_page, base_url, e2e_env):
     """Refs #2800, #2807: switch on, set the budget, add a contact with duration, switch off and on."""
     marker = uuid.uuid4().hex[:8]
