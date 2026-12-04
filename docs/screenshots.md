@@ -69,6 +69,18 @@ Paket Beratungsstelle (Zweigstelle Nord).
 ### Datensatz-Berichte — fertige Auswertungen als Karten
 ![Datensatz-Berichte](screenshots/statistik-berichte.webp)
 
+### Berichte je Einrichtung einstellen
+
+![Verwaltung der Berichtskarten](screenshots/berichte-einstellungen.webp)
+
+[Berichtskarten auf Englisch](screenshots/berichte-einstellungen-en.webp)
+
+### Geschützte Diagrammvorschau
+
+![Balkendiagramm mit unterdrücktem Wert und aufgeklappter Tabelle](screenshots/bericht-balkendiagramm.webp)
+
+[Diagrammvorschau auf Englisch](screenshots/bericht-balkendiagramm-en.webp)
+
 ### Datenschutzfreundlicher externer Bericht
 ![Externer Bericht](screenshots/statistik-extern.webp)
 

@@ -304,7 +304,7 @@ Methodik:
 | B | Personen / Retention | 1 | 1 | 0 | 100 % |
 | B | Personen / Zusatzfelder | 3 | 0 | 3 | 0 % |
 | B | Pwa | 6 | 4 | 2 | 67 % |
-| B | Statistik | 15 | 14 | 1 | 93 % |
+| B | Statistik | 16 | 15 | 1 | 94 % |
 | B | Suche | 6 | 6 | 0 | 100 % |
 | B | Sudo | 4 | 0 | 4 | 0 % |
 | B | Sys | 6 | 1 | 5 | 17 % |
@@ -331,10 +331,10 @@ Methodik:
 | Sektion | Cases | mit E2E | Manuell-only | E2E-Quote |
 |---------|------:|--------:|-------------:|----------:|
 | A | 12 | 11 | 1 | 92 % |
-| B | 269 | 183 | 86 | 68 % |
+| B | 270 | 184 | 86 | 68 % |
 | C | 38 | 10 | 28 | 26 % |
 | D | 46 | 14 | 32 | 30 % |
-| **Gesamt** | **365** | **218** | **147** | **60 %** |
+| **Gesamt** | **366** | **219** | **147** | **60 %** |
 
 > Auto-generiert per `python scripts/build_test_matrix_index.py` (#909).
 <!-- ANHANG-C:END -->

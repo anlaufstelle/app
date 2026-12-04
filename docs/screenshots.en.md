@@ -69,6 +69,18 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 ### Dataset reports — ready-made exports as cards
 ![Dataset reports](screenshots/statistik-berichte-en.webp)
 
+### Facility report settings
+
+![Report card settings](screenshots/berichte-einstellungen-en.webp)
+
+[Report cards in German](screenshots/berichte-einstellungen.webp)
+
+### Protected chart preview
+
+![Bar chart with a suppressed value and the data table expanded](screenshots/bericht-balkendiagramm-en.webp)
+
+[Chart preview in German](screenshots/bericht-balkendiagramm.webp)
+
 ### Privacy-friendly external report
 ![External report](screenshots/statistik-extern-en.webp)
 
@@ -101,4 +113,4 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 <!-- translation-source: docs/screenshots.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-11-13 -->
-<!-- source-hash: b44b66a499f5d8b6640416d136edeb25b5c4396f -->
+<!-- source-hash: 4d4d4079702cd18b940713f3334d79030f28a546 -->

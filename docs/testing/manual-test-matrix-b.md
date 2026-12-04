@@ -4574,7 +4574,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 </details>
 
 <details open>
-<summary><strong>📊 STAT — Statistik (15 Cases)</strong></summary>
+<summary><strong>📊 STAT — Statistik (16 Cases)</strong></summary>
 
 **Routen:** `/statistics/`, `/statistics/chart-data/`, `/statistics/export/csv/`, `/statistics/export/pdf/`, `/statistics/export/sample-report-1/`, `/statistics/reports/panel/`, `/statistics/reports/export/`  
 **Views:** `src/core/views/statistics.py`  
@@ -5017,6 +5017,29 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 ---
 
+
+### TC-ID: ENT-STAT-17 — Berichtskarten, Spalten und geschützte Diagrammvorschau
+
+| Bereich | Rolle | Browser | Mobile | E2E |
+|---------|-------|---------|--------|-----|
+| Statistik | admin, leitung | C | ✅ | `src/tests/e2e/test_reporting_backends.py` |
+
+**Voraussetzung:** Testeinrichtung mit verfügbaren Berichten und einem Dokumentationstyp, dessen Zahl im gewählten Zeitraum unter der Kleinstfallzahl-Schwelle liegt. Einstellungen der Berichtskarten vor dem Test festhalten.
+
+**Schritte:**
+1. Als Anwendungsbetreuung `/config/reports/` öffnen. In **Speist sich aus** die Zuordnung eines Berichts und die Meldung **0 Bindungen** bei einem Bericht ohne passende Zuordnung prüfen.
+2. Eine Berichtskarte verschieben, eine verfügbare Karte ausblenden und speichern. Die Statistik als Leitung öffnen. Die Kartenreihenfolge und die direkte Adresse des ausgeblendeten Berichts prüfen.
+3. Unter `/config/reports/example/` **Dokumentationstyp** und **Anzahl** ausgewählt lassen, **System-Typ** abwählen, **Balkendiagramm** wählen und speichern. Den Beispielbericht in `/statistics/?ansicht=datensaetze&bericht=example` öffnen. **Daten als Tabelle** aufklappen und CSV herunterladen.
+4. Berichtskarten und Diagramm auch bei 390 px aufrufen. Zum Schluss die ursprünglichen Einstellungen wiederherstellen.
+
+**Erwartetes Ergebnis:**
+- Die Reihenfolge bleibt nach einem Neuladen erhalten. Die ausgeblendete Karte fehlt in der Liste, ihre direkte Adresse bleibt für die Leitung erreichbar.
+- Im Diagramm steht bei der unterdrückten Kategorie ein Strich anstelle eines Balkens. Tabelle und CSV geben denselben geschützten Wert aus. **System-Typ** ist in beiden Ausgaben ausgeblendet.
+- Karten und Vorschau bleiben bei 390 px innerhalb des Seitenrahmens. Das Audit des Exports nennt die ausgegebenen Spalten, ohne die Berichtswerte zu wiederholen.
+
+**Status:** ☐ Offen
+
+---
 
 </details>
 
