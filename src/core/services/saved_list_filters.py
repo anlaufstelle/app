@@ -496,7 +496,7 @@ def saved_filter_context(request, kind, filters, *, configuration=None):
                 state,
                 facility,
                 user,
-                [column["key"] for column in config["columns"]],
+                config["column_keys"],
                 linked_columns=config["linked_columns"],
                 layout=config["layout"],
             )
@@ -678,7 +678,7 @@ def make_view_definition(kind, params, facility, user, columns, *, linked_column
         or len(columns) != len(set(columns))
     ):
         raise ValidationError(_("Wählen Sie höchstens 100 unterschiedliche Spalten."))
-    catalogue = column_catalogue(facility, user, kind)
+    catalogue = column_catalogue(facility, user, kind, include_hidden_budget=True)
     sort = catalogue_ordering(catalogue, params.get("sort", ""), strict=True)
     schema = _view_field_schema([*columns, *([sort.lstrip("-")] if sort else [])], catalogue, facility)
     definition = {"version": 2, "filters": filters, "columns": columns, "sort": sort, "schema": schema}
@@ -769,7 +769,7 @@ def view_column_configuration(request, kind):
 def repair_view_columns(definition, kind, facility, user):
     from core.services.list_columns import column_catalogue
 
-    catalogue = column_catalogue(facility, user, kind)
+    catalogue = column_catalogue(facility, user, kind, include_hidden_budget=True)
     if not isinstance(definition, dict) or not isinstance(definition.get("columns"), list):
         return []
     schema = definition.get("schema")
@@ -821,11 +821,16 @@ def _view_draft(request, kind, saved):
 
 
 def set_view_columns(request, kind, columns, revision, *, linked_columns=None, layout=None):
+    from core.services.list_columns import hidden_budget_columns, preserve_hidden_budget_columns
+
     saved = read_saved_filter(
         request.current_facility, request.user, kind, request.GET.get("saved") or request.GET.get("adjust_saved")
     )
     if not saved.is_view or saved.revision != revision:
         raise SavedFilterConflictError
+    if hidden := hidden_budget_columns(kind, request.user):
+        previous = view_column_configuration(request, kind) or {}
+        columns = preserve_hidden_budget_columns(columns, previous.get("columns", []), hidden)
     definition = make_view_definition(
         kind, {}, request.current_facility, request.user, columns, linked_columns=linked_columns, layout=layout
     )

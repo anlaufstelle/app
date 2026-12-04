@@ -102,7 +102,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                         request.GET,
                         facility,
                         user,
-                        [column["key"] for column in config["columns"]],
+                        config["column_keys"],
                         linked_columns=config["linked_columns"],
                         layout=config["layout"],
                     )
@@ -128,7 +128,9 @@ class SavedFilterView(LoginRequiredMixin, View):
 
             catalogue = column_catalogue(facility, user, list_kind)
             context["view_columns"] = [
-                catalogue[key]["label"] for key in repair_view_columns(definition, list_kind, facility, user)
+                catalogue[key]["label"]
+                for key in repair_view_columns(definition, list_kind, facility, user)
+                if key in catalogue
             ]
             sort = (
                 definition.get("sort", "")

@@ -31,6 +31,7 @@ from core.services.list_columns import (
     column_configuration,
     default_column_keys,
     editorial_linked_columns,
+    hidden_budget_columns,
     record_link_layout,
     save_columns,
 )
@@ -76,10 +77,13 @@ class ListColumnsView(LoginRequiredMixin, View):
                     for pin in pins
                     if restore_saved_definition(pin, list_kind, request.current_facility, request.user)[1]
                 ]
+        hidden = hidden_budget_columns(list_kind, request.user)
         return ListColumnsForm(
             *args,
             catalogue=config["catalogue"],
-            stored_columns=config["preference"].columns if config["preference"] else [],
+            stored_columns=[
+                key for key in (config["preference"].columns if config["preference"] else []) if key not in hidden
+            ],
             quick_choices=quick_choices,
             pin_choices=pin_choices,
             choose_links=list_kind == "knowledge"

@@ -7,6 +7,10 @@
 </ul>
 {% else %}
 {% if cell.linked or cell.article_link %}<a href="{{ row.url }}" class="inline-flex min-h-11 items-center text-accent underline" data-testid="{% if cell.article_link %}editorial-column-link{% else %}column-row-open{% endif %}">{% endif %}
+{% if cell.is_case_budget %}
+<span data-cell-state="{{ cell.state }}" class="whitespace-nowrap{% if cell.state != 'value' %} text-ink-muted{% endif %}">{% if cell.state == 'value' %}{{ cell.value|budget_duration }}{% else %}–{% endif %}</span>
+{% else %}
 <span class="break-words {% if cell.state != 'value' %}text-ink-muted{% endif %}" data-cell-state="{{ cell.state }}">{% if cell.show_as_badge %}{% include "components/_badge.html" with text=cell.value|display_dynamic_value color="gray" only %}{% else %}{{ cell.value|display_dynamic_value }}{% endif %}</span>
+{% endif %}
 {% if cell.linked or cell.article_link %}{% if not cell.article_link %}<span class="sr-only"> · {{ row.navigation_label }}</span>{% endif %}</a>{% endif %}
 {% endif %}

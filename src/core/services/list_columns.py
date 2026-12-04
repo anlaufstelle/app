@@ -48,6 +48,11 @@ RECORD_LINK_LISTS = frozenset(ENTITY) - {"knowledge"}
 CREATOR_COLUMN = "own:base:created_by"
 EDITORIAL_TITLE_COLUMN = "own:base:title"
 CREATOR_LABEL = gettext_lazy("Erstellt von")
+CASE_BUDGET_COLUMNS = {
+    "own:budget:planned": gettext_lazy("Soll"),
+    "own:budget:used": gettext_lazy("Ist"),
+    "own:budget:remaining": gettext_lazy("Rest"),
+}
 LEGACY_CREATOR_LISTS = frozenset(LIST_ROUTES).difference(ENTITY)
 CREATOR_ONLY_LISTS = LEGACY_CREATOR_LISTS.difference(EXTENDED_LISTS)
 LIST_ROUTES.update({kind: spec.route for kind, spec in EXTENDED_LISTS.items()})
@@ -165,7 +170,23 @@ def _source_label(source):
     return {"own": _("Eigene Angaben"), "client": _("Person · aktuell"), "case": _("Fall · aktuell")}[source]
 
 
-def column_catalogue(facility, user, kind):
+def hidden_budget_columns(kind, user):
+    if kind == "cases" and "time_budget" not in user.facility_features:
+        return CASE_BUDGET_COLUMNS.keys()
+    return ()
+
+
+def preserve_hidden_budget_columns(columns, previous, hidden):
+    if not hidden:
+        return columns
+    columns = list(columns)
+    for index, key in enumerate(previous):
+        if key in hidden and key not in columns:
+            columns.insert(index, key)
+    return columns
+
+
+def column_catalogue(facility, user, kind, *, include_hidden_budget=False):
     _access(facility, user, kind)
     if kind in EXTENDED_LISTS:
         spec = EXTENDED_LISTS[kind]
@@ -214,6 +235,22 @@ def column_catalogue(facility, user, kind):
                 "current": source != "own",
                 "linkable": True,
             }
+    if kind == "cases" and (include_hidden_budget or not hidden_budget_columns(kind, user)):
+        catalogue.update(
+            {
+                key: {
+                    "key": key,
+                    "source": "own",
+                    "entity": "case",
+                    "kind": "budget",
+                    "base": key.rsplit(":", 1)[-1],
+                    "label": label,
+                    "group": _("Zeitbudget"),
+                    "linkable": False,
+                }
+                for key, label in CASE_BUDGET_COLUMNS.items()
+            }
+        )
     if kind == "field_templates":
         return catalogue
     assignments = (
@@ -301,7 +338,9 @@ def save_columns(
                 current = PersonalListColumns(facility=facility, owner=user, list_kind=kind)
             else:
                 current.revision += 1
-            current.columns = columns
+            current.columns = preserve_hidden_budget_columns(
+                columns, current.columns, hidden_budget_columns(kind, user)
+            )
             if kind == "knowledge" and linked_columns is not None:
                 current.linked_columns = editorial_linked_columns(
                     [key for key in columns if key in catalogue], linked_columns
@@ -366,7 +405,14 @@ def column_configuration(request, kind, *, editor=False):
         keys = [key for key in keys if not key.startswith(disabled_sources)]
         if catalogue and not keys:
             keys = [key for key in default_column_keys(kind) if key in catalogue]
-    columns = [catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in keys]
+    visible_keys = keys
+    if hidden := hidden_budget_columns(kind, user):
+        visible_keys = [key for key in keys if key not in hidden]
+        if keys and not visible_keys:
+            visible_keys = [key for key in default_column_keys(kind) if key in catalogue]
+    columns = [
+        catalogue.get(key, {"key": key, "kind": "unavailable", "label": _("Nicht verfügbar")}) for key in visible_keys
+    ]
     linked_columns = []
     layout = None
     if kind == "knowledge":
@@ -386,6 +432,7 @@ def column_configuration(request, kind, *, editor=False):
         "customized": preference is not None or active is not None,
         "active_view": active,
         "columns": columns,
+        "column_keys": keys,
         "linked_columns": linked_columns,
         "layout": layout,
         "catalogue": catalogue,
@@ -397,6 +444,8 @@ def column_configuration(request, kind, *, editor=False):
 def default_column_keys(kind):
     if kind in EXTENDED_LISTS:
         return [f"own:base:{key}" for key, column in EXTENDED_LISTS[kind].columns.items() if column.visible]
+    if kind == "cases":
+        return [*DEFAULT_KEYS[kind], *CASE_BUDGET_COLUMNS]
     return DEFAULT_KEYS[kind]
 
 
@@ -633,6 +682,11 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                 cell = _empty("unavailable")
             elif column["kind"] == "base":
                 cell = _base_cell(target, column, user, usage, categories=categories)
+            elif column["kind"] == "budget":
+                budget = getattr(original, "list_time_budget", None)
+                key = column["base"]
+                value = getattr(budget, key) if budget and (key == "planned" or budget.has_duration_field) else None
+                cell = {"state": "value" if value is not None else "missing", "value": value, "is_case_budget": True}
             else:
                 cell = _field_cell(target, column, user, assignments, attachment_indexes)
                 if cell["state"] == "value" and column["field"].show_as_badge:
