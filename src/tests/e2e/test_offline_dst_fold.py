@@ -153,6 +153,52 @@ def test_offline_contact_uses_application_timezone(browser, base_url, e2e_env, d
         _wait_until(lambda: _shell(e2e_env, script)[-1] == "True", desc="der erwartete UTC-Zeitpunkt wurde gespeichert")
 
 
+def test_legacy_offline_contact_replays_without_a_device_timezone_conversion(browser, base_url, e2e_env):
+    """Replay a v0.99.12 queue entry with a Berlin wall time and no fold (Refs #2982)."""
+    berlin = ZoneInfo("Europe/Berlin")
+    wall_time = (datetime.now(berlin) - timedelta(days=1)).date().isoformat() + "T00:04"
+    expected_utc = datetime.fromisoformat(wall_time).replace(tzinfo=berlin).astimezone(UTC)
+    document_type = _shell(
+        e2e_env,
+        "from core.models import DocumentType;"
+        " print(DocumentType.objects.get(facility__name='Hauptstelle', slug='kontakt').pk)",
+    )[-1]
+    key = str(uuid.uuid4())
+    legacy = {
+        "pk": str(uuid.uuid4()),
+        "clientPk": "",
+        "occurredAt": wall_time,
+        "localStatus": "new",
+        "data": {
+            "formData": {"dauer": "4"},
+            "documentTypePk": document_type,
+            "documentTypeName": "Kontakt",
+            "casePk": "",
+            "occurredAt": wall_time,
+            "createdAt": expected_utc.isoformat(),
+            "idempotencyKey": key,
+            "lastEditedAt": int(expected_utc.timestamp() * 1000),
+        },
+    }
+
+    with browser.new_context(locale="de-DE", timezone_id="America/Los_Angeles") as context:
+        page = context.new_page()
+        _open_offline_create_shell(page, base_url)
+        page.evaluate("record => window.offlineStore.saveOfflineEdit(record)", legacy)
+        assert _unsynced_event_count(page) == 1
+
+        context.set_offline(False)
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+
+        script = (
+            "from datetime import datetime; from core.models import Event;"
+            f" print(Event.objects.filter(idempotency_key={key!r},"
+            f" occurred_at=datetime.fromisoformat({expected_utc.isoformat()!r})).exists())"
+        )
+        _wait_until(lambda: _shell(e2e_env, script)[-1] == "True", desc="alter Warteschlangeneintrag gespeichert")
+        _wait_until(lambda: _unsynced_event_count(page) == 0, desc="alter Warteschlangeneintrag bestätigt")
+
+
 class TestOfflineDoubleHour:
     @pytest.mark.parametrize("fold", ["0", "1"])
     def test_ambiguous_hour_requires_a_choice_and_stores_either_fold(self, browser, base_url, fold):
