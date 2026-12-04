@@ -156,7 +156,11 @@ def test_existing_configuration_can_be_kept_changed_and_restored(admin_user, cli
     assert kind.name == "Vorher"
 
     changed = _preview(client, url, _upload(client, url), mode="update")
-    assert "Vorher → Neues Formular" in changed.content.decode()
+    content = changed.content.decode()
+    assert "0 neu · 1 geändert · 0 behalten · 0 unverändert" in content
+    assert "Vorher → Neues Formular" in content
+    kind.refresh_from_db()
+    assert kind.name == "Vorher"
     state = {"draft": changed.context["draft_token"]}
     backup = client.post(url, {**state, "action": "backup"})
     client.post(url, {**state, "action": "confirm"})
@@ -182,6 +186,27 @@ def test_opening_another_facility_draft_requires_a_new_upload(admin_user, client
     assert "form" in client.get(url).context
     response = client.post(url, {"action": "preview", "draft": token, "scope": "all", "on_existing": "keep"})
     assert response.status_code == 400
+
+
+def test_preview_explains_immutable_field_type_and_keeps_configuration(admin_user, client):
+    facility = admin_user.facility
+    field = FieldTemplate.objects.create(facility=facility, slug="notiz", name="Notiz", field_type="text")
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    upload = _upload(
+        client,
+        url,
+        b"schema_version: 2\nfield_templates:\n  - slug: notiz\n    name: Notiz\n    field_type: number\n",
+    )
+    preview = _preview(client, url, upload, mode="update")
+    content = preview.content.decode()
+    assert 'role="alert"' in content
+    assert "notiz · Feldtyp ist nach dem Anlegen unveränderlich" in content
+    assert 'value="confirm"' not in content
+    field.refresh_from_db()
+    assert field.field_type == "text"
+    assert FieldTemplate.objects.for_facility(facility).count() == 1
+    assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT).exists()
 
 
 def test_preview_reports_held_back_retention_and_blocks_large_sensitivity_change(
@@ -210,7 +235,11 @@ def test_preview_reports_held_back_retention_and_blocks_large_sensitivity_change
     preview = _preview(client, url, upload, mode="update")
     assert preview.context["report"].held_back == {kind.slug: (180, 90)}
     assert preview.context["report"].rewrite_record_count == 2
-    assert "load_package" in preview.content.decode()
+    content = preview.content.decode()
+    assert "Zurückgehaltene Aufbewahrungsfristen" in content
+    assert "kontakt · 180 → 90" in content
+    assert "Betroffene Datensätze · 2" in content
+    assert "Verwenden Sie load_package." in content
     assert not preview.context["can_confirm"]
     client.post(url, {"action": "confirm", "draft": preview.context["draft_token"]})
     kind.refresh_from_db()
