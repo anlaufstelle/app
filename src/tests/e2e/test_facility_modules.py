@@ -6,7 +6,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, do_real_login, set_facility_module
+from ._helpers import django_shell, do_real_login, set_facility_module, tally_tile
 
 pytestmark = pytest.mark.e2e
 _MODULES = ("feature_clients", "feature_workitems", "feature_file_vault", "feature_handover")
@@ -21,20 +21,23 @@ def test_anonymous_facility_hides_work_surfaces_and_keeps_data_subject_rights(
             """
 import json
 import uuid
-from core.models import Case, DocumentType, Facility
+from core.models import Case, DocumentType, Facility, WorkItem
 from django.core.serializers.json import DjangoJSONEncoder
 f = Facility.objects.get(name="Hauptstelle")
 case = Case.objects.filter(facility=f, is_deleted=False, client__is_deleted=False).select_related("client").first()
 types = list(
     DocumentType.objects.filter(facility=f, is_active=True).values_list("pk", "min_contact_stage", "system_type")
 )
-print(json.dumps([str(case.pk), str(case.client_id), case.client.pseudonym, types], cls=DjangoJSONEncoder))
+task = WorkItem.objects.filter(facility=f, assigned_to__username="miriam", is_deleted=False).order_by("pk").first()
+print(json.dumps([str(case.pk), str(case.client_id), case.client.pseudonym, types, str(task.pk), task.title],
+                 cls=DjangoJSONEncoder))
 """,
         )[-1]
     )
-    case_id, person_id, name, types = fixture
+    case_id, person_id, name, types, task_id, task_title = fixture
     person_url = f"{base_url}/clients/{person_id}/"
     case_url = f"{base_url}/cases/{case_id}/"
+    task_url = f"{base_url}/workitems/{task_id}/"
     rights_url = f"{base_url}/privacy/data-subject-rights/"
     with browser.new_context(viewport={"width": 390, "height": 844}) as context:
         staff = context.new_page()
@@ -45,6 +48,7 @@ print(json.dumps([str(case.pk), str(case.client_id), case.client.pseudonym, type
             do_real_login(lead, base_url, "emma")
             try:
                 assert staff.request.get(person_url).ok
+                assert staff.request.get(task_url).ok
                 django_shell(
                     e2e_env,
                     """
@@ -58,12 +62,33 @@ types.exclude(system_type=DocumentType.SystemType.BAN).update(min_contact_stage=
                 for field in _MODULES:
                     set_facility_module(authenticated_page, base_url, field, False)
 
-                for url in (person_url, case_url, f"{base_url}/workitems/", f"{base_url}/attachments/"):
+                for url in (person_url, case_url, task_url, f"{base_url}/workitems/", f"{base_url}/attachments/"):
                     assert staff.request.get(url).status == 404
                 assert staff.request.get(rights_url).status == 403
 
                 staff.goto(f"{base_url}/events/new/")
                 expect(staff.locator('input[name="client"]')).to_have_count(0)
+                staff.locator("#id_document_type").select_option(label="Kontakt")
+                staff.locator('#dynamic-fields [name="dauer"]').fill("8")
+                with staff.expect_response(
+                    lambda response: response.request.method == "POST" and response.url.endswith("/events/new/")
+                ) as posted:
+                    staff.locator("#event-submit-btn").click()
+                assert posted.value.status == 302
+
+                staff.goto(f"{base_url}/timeline/?time_filter=all", wait_until="domcontentloaded")
+                contact = tally_tile(staff, "Kontakt")
+                counter = contact.locator('[data-testid^="tally-count-"]')
+                count_before = int(counter.inner_text())
+                contact.locator('[data-testid^="tally-increment-"]').click()
+                expect(counter).to_have_text(str(count_before + 1))
+                staff.get_by_test_id("tally-undo").click()
+                expect(counter).to_have_text(str(count_before))
+
+                assert lead.goto(f"{base_url}/statistics/", wait_until="domcontentloaded").ok
+                expect(lead.get_by_text("Gesamtkontakte", exact=True)).to_be_visible()
+                expect(lead.get_by_text("Unterschiedliche Personen", exact=True)).to_have_count(0)
+
                 features = staff.request.get(f"{base_url}/api/v1/offline/bundle/facility/").json()["features"]
                 assert not {"clients", "cases", "episodes", "goals", "workitems", "file_vault", "handover"} & set(
                     features
@@ -88,6 +113,8 @@ for pk, stage, _type in {types!r}:
 
         assert staff.request.get(person_url).ok
         assert staff.request.get(case_url).ok
+        assert staff.goto(task_url, wait_until="domcontentloaded").ok
+        expect(staff.get_by_role("heading", name=task_title, exact=True)).to_be_visible()
 
 
 def test_service_worker_installs_with_a_session_while_tasks_are_switched_off(browser, authenticated_page, base_url):

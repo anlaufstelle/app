@@ -662,7 +662,17 @@ All modules except **Time budget** are enabled by default. Changes appear in the
 
 **Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active entry ban. Entry ban types always carry a minimum stage; deactivate them first. The message names the affected types and entry bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact. The import wizard accepts no files, because both the person and the event import need people. If a delete dialog under *Configuration* names people in the trash, its link leads to **Privacy → Data subject rights**, where application support can restore or anonymize them.
 
-Retention rules and the designated data protection exports apply to stored data. An awareness facility can start with People, Cases and Files disabled. A counseling facility that manages cases keeps People and Cases enabled.
+The unsynced count may still include previously recorded offline contacts linked to a person, while the timeline hides them in anonymous mode. Retention rules and the designated data protection exports apply to stored data. In minimal mode, anonymous contacts, the tally, the timeline and statistics remain available. Statistics still count all contacts and hide person and case breakdowns.
+
+Packages provide documentation types, templates and time windows. Choose modules for the facility's workflows.
+
+| Package | Modules to start with |
+| --- | --- |
+| Standard | Keep the modules your team uses. For exclusively anonymous contacts, start with People and Cases off. |
+| Counseling center | Keep People and Cases on for casework. Enable Episodes, Outcome goals and Time budget as required by the team's casework. |
+| Awareness | For anonymous incident recording, start with People, Cases and Files off. Enable Handover if the team uses shift notes. |
+| Women's shelter | Keep People and Cases on when the team links accompaniment or protective measures to a case. Use Handover between shifts and Files for attachments the team needs. |
+| Youth work | Anonymous activities and tallies can use People and Cases off. Enable People for outreach contacts linked to a person and Cases for casework. |
 
 | Field | Default | Description |
 |---|---|---|
@@ -2751,5 +2761,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: ee3a1857e4be43766def3319d16c945cc186ba54 -->
+<!-- source-hash: a7b616837ecd80c3c8d68c3a52f6e0eabd7cf658 -->
 <!-- translation-date: 2026-12-03 -->
