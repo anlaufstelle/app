@@ -2,7 +2,7 @@
 
 This excerpt covers the standard types in the [German package reference](../packages.md).
 
-The five YAML packages (`default`, `beratungsstelle`, `awareness`, `frauenhaus`, `jugendarbeit`) provide respectively 13, 12, 11, 12 and 12 documentation types, including one each for person, case, episode and task. Package format remains schema v1; the separate [facility export](facility-export-schema.md) uses schema v2.
+The five YAML packages (`default`, `beratungsstelle`, `awareness`, `frauenhaus`, `jugendarbeit`) provide respectively 13, 12, 11, 12 and 12 documentation types, including one each for person, case, episode and task. The shipped packages use schema v2. The [facility export](facility-export-schema.md) has its own schema.
 
 The optional `icon` and `color` values are metadata for packages and exports. They currently have no visible effect in the app.
 
@@ -30,7 +30,7 @@ The optional event type setting `default_billable` marks new contacts as billabl
 Schema v2 can include time windows (`time_filters`) and quick templates
 (`quick_templates`). Quote times in `"HH:MM"` format. Quick templates refer to
 document types and fields defined in the package. Import warns when it
-discards part or all of a preset. Duplicate identities abort the import.
+discards part or all of a preset. Duplicate identities abort the import. The quick-template example in the German reference uses the `kontakt` type and its `dauer` field from the full example. Add the two lists to that example and set `schema_version: 2`.
 `load_package --default` reconciles both lists and reports the changes. Initial
 facility setup populates each list when it is empty.
 
@@ -53,5 +53,5 @@ its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 13253e6c0ae9592a6beda03e22b2c0f1714c9bc3 -->
+<!-- source-hash: d5921c7424c45de9d37c687df42bd6fad6f5acb0 -->
 <!-- translation-date: 2026-11-21 -->

@@ -279,12 +279,14 @@ Schnellvorlagen werden je Einrichtung über `document_type` (Typ-Slug) und
 `name` zugeordnet. Der Typ muss im Paket stehen. `prefilled_data` verweist
 auf dessen `field_refs`. Der Lader prüft die Vorbelegung gegen die tatsächlich
 vorhandene Konfiguration und meldet jedes ganz oder teilweise verworfene Feld.
+Für das folgende Beispiel setzen Sie oben `schema_version: 2` und hängen
+die beiden Listen an das [vollständige Beispiel](#vollständiges-beispiel) an.
 
 ```yaml
 time_filters:
   - {label: Nacht, start_time: "22:00", end_time: "08:00", is_active: true}
 quick_templates:
-  - {document_type: beratung, name: Beratung 30 Min, prefilled_data: {dauer: 30}}
+  - {document_type: kontakt, name: Kontakt 30 Min, prefilled_data: {dauer: 30}}
 ```
 
 Beide Listen können `is_active` und `sort_order` mitführen. Bei fehlendem

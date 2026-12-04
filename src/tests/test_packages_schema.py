@@ -13,6 +13,7 @@ importiert die Modelle nur, um gegen deren **echte** Choices zu validieren.
 from __future__ import annotations
 
 from dataclasses import FrozenInstanceError
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -29,6 +30,18 @@ from core.packages.schema import (
     PackageValidationError,
     parse_package,
 )
+from core.packages.yaml_io import safe_load_unique
+
+
+@pytest.mark.architecture
+def test_examples_in_package_documentation_match_the_schema() -> None:
+    guide = Path(__file__).resolve().parents[2] / "docs/packages.md"
+    complete, extension = [
+        safe_load_unique(section.split("\n```", 1)[0])
+        for section in guide.read_text(encoding="utf-8").split("```yaml\n")[1:]
+    ]
+    assert parse_package(complete).schema_version == 1
+    assert parse_package({**complete, **extension, "schema_version": 2}).schema_version == 2
 
 
 def _valid_raw() -> dict[str, Any]:

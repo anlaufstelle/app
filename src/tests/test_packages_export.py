@@ -78,6 +78,15 @@ def test_configuration_export_round_trip_preserves_billable_and_preset(facility)
     assert all(not section.created and not section.updated for _, section in report.sections())
 
 
+def test_unchanged_configuration_exports_identical_yaml_except_timestamp(facility, doc_type_contact):
+    from core.services.packages.export import export_package, package_to_yaml
+
+    first, second = export_package(facility), export_package(facility)
+    for snapshot in (first, second):
+        snapshot["package"].pop("exported_at")
+    assert package_to_yaml(first).encode("utf-8") == package_to_yaml(second).encode("utf-8")
+
+
 def test_export_preview_normalizes_duplicate_block_positions_without_writing(facility):
     from core.services.packages.export import PackageExportWarning, export_package
 

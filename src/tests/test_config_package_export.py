@@ -6,6 +6,7 @@ from django.urls import reverse
 from core.models import AuditLog, QuickTemplate
 from core.packages.schema import parse_package
 from core.packages.yaml_io import safe_load_unique
+from core.services.packages.export import export_package, package_to_yaml
 
 pytestmark = pytest.mark.django_db
 
@@ -32,7 +33,18 @@ def test_export_download_pulls_type_fields_omits_prefills_and_audits_bytes(clien
     assert response["Content-Type"] == "application/x-yaml; charset=utf-8"
     assert "no-store" in response["Cache-Control"]
     assert response["Content-Disposition"].endswith('.yaml"')
-    package = parse_package(safe_load_unique(response.content))
+    downloaded = safe_load_unique(response.content)
+    expected = export_package(
+        facility,
+        document_types=[doc_type_contact.slug],
+        field_templates=[],
+        include_time_filters=False,
+        include_quick_templates=True,
+        include_prefilled=False,
+    )
+    expected["package"]["exported_at"] = downloaded["package"]["exported_at"]
+    assert response.content == package_to_yaml(expected).encode("utf-8")
+    package = parse_package(downloaded)
     assert [entry.slug for entry in package.document_types] == [doc_type_contact.slug]
     assert package.document_types[0].is_active is False
     assert "dauer" in {entry.slug for entry in package.field_templates}
