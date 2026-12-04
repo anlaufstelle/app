@@ -346,6 +346,7 @@ class TestBannerContrast:
             context.close()
 
 
+@pytest.mark.usefixtures("config_editor_page")
 class TestFieldBoardKeyboard:
     """#2554 — operate the field board without a mouse; announcement through the live region."""
 
