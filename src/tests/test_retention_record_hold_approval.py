@@ -9,7 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Case, Event, LegalHold, RetentionProposal
-from core.services.retention import approve_proposal
+from core.retention.proposals import approve_proposal
 from tests.test_retention_two_person_approval import decisions
 from tests.test_retention_two_person_approval import proposal as proposal
 
@@ -66,7 +66,7 @@ def test_record_hold_locks_all_affected_proposals_before_clear_audit(
     proposal, lead_user, admin_user, client, target_type
 ):
     from core.models import Client
-    from core.services.retention import create_proposal
+    from core.retention.proposals import create_proposal
     from tests._retention_race_helpers import immediately_lockable, record_timeline
 
     event = Event.objects.get(pk=proposal.target_id)

@@ -114,8 +114,8 @@ def test_audit_pruning_preserves_held_carrier_targets(carrier, staff_user, hold_
     from types import SimpleNamespace
 
     from core.models import AuditLog, LegalHold
+    from core.retention.audit_pruning import prune_auditlog
     from core.services.audit import audit_event
-    from core.services.retention import prune_auditlog
 
     kwargs = {"client": carrier[2]["facility"].clients.first()} if carrier[0] == "workitem" else {}
     record = make_record(carrier, **kwargs)

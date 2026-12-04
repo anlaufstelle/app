@@ -21,6 +21,12 @@ from core.models.settings import (
     DEFAULT_RETENTION_IDENTIFIED_DAYS,
     DEFAULT_RETENTION_QUALIFIED_DAYS,
 )
+from core.retention.legal_holds import (
+    create_legal_hold,
+    dismiss_legal_hold,
+    get_active_hold_target_ids,
+    has_active_hold,
+)
 
 # Private dashboard-context helpers (#1161): imported directly from the
 # implementation module — the service facade only re-exports public symbols.
@@ -30,16 +36,10 @@ from core.retention.proposals import (
     _retention_settings_for,
     _status_counts,
     annotate_urgency,
-    build_retention_dashboard_context,
-)
-from core.services.retention import (
     approve_proposal,
+    build_retention_dashboard_context,
     cleanup_stale_proposals,
-    create_legal_hold,
     create_proposal,
-    dismiss_legal_hold,
-    get_active_hold_target_ids,
-    has_active_hold,
 )
 from tests._retention_approval_helpers import prime_first_approval
 

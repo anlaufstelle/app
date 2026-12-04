@@ -16,17 +16,16 @@ from django.views import View
 
 from core.constants import RATELIMIT_BULK_ACTION, RATELIMIT_MUTATION
 from core.models import LegalHold, RetentionProposal
-from core.retention.proposals import lock_bulk_selection
-from core.services.retention import (
+from core.retention.legal_holds import create_legal_hold, dismiss_legal_hold
+from core.retention.proposals import (
     annotate_urgency,
     approve_proposal,
     build_retention_dashboard_context,
     bulk_approve_proposals,
     bulk_defer_proposals,
     bulk_reject_proposals,
-    create_legal_hold,
-    dismiss_legal_hold,
     eligible_retention_approvers,
+    lock_bulk_selection,
 )
 from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit

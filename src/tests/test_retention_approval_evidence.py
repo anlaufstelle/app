@@ -16,13 +16,13 @@ from django.utils import timezone
 from core.forms.facility_settings import FacilitySettingsForm
 from core.models import Event, RetentionProposal
 from core.retention.enforcement import enforce_document_type_retention, process_facility_retention
-from core.seed.deletions import seed_retention_proposals
-from core.services.retention import (
+from core.retention.proposals import (
     approve_proposal,
     bulk_defer_proposals,
     defer_proposal,
     reactivate_deferred_proposals,
 )
+from core.seed.deletions import seed_retention_proposals
 from tests.test_retention_two_person_approval import proposal as proposal
 
 pytestmark = pytest.mark.django_db

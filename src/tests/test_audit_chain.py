@@ -24,11 +24,11 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from core.models import AuditLog
+from core.retention.audit_pruning import prune_auditlog
 from core.services.audit import audit_event, log_audit_event
 from core.services.audit import chain as chain_mod
 from core.services.audit.chain import compute_entry_hash, verify_chain
 from core.services.audit.hwm import HighWaterMarkStore, HwmIntegrityError
-from core.services.retention import prune_auditlog
 from core.services.system import bypass_replication_triggers
 
 

@@ -16,8 +16,8 @@ from django.utils import timezone
 
 from core.models import AuditLog, Case, Event, RetentionProposal, Settings
 from core.retention.enforcement import _soft_delete_events
+from core.retention.proposals import approve_proposal, create_proposal
 from core.services.compliance import detect_mass_delete
-from core.services.retention import approve_proposal, create_proposal
 
 pytestmark = pytest.mark.django_db
 

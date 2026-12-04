@@ -1,6 +1,6 @@
 """Management command to enforce data retention policies by soft-deleting expired events.
 
-Thin wrapper around :mod:`core.services.retention` — all business logic lives in the
+Thin wrapper around :mod:`core.retention` — all business logic lives in the
 service module; the command handles only argument parsing, iteration over facilities,
 and ``stdout``/``stderr`` formatting.
 """
@@ -13,22 +13,24 @@ from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from core.models import AuditLog, Facility, Settings
-from core.retention.audit_pruning import AuditPruneIntegrityError, prune_system_auditlog
-from core.retention.enforcement import enforce_handover_notes, enforce_personal_notes
+from core.retention.anonymization import anonymize_clients
+from core.retention.audit_pruning import AuditPruneIntegrityError, prune_auditlog, prune_system_auditlog
+from core.retention.enforcement import (
+    enforce_activities,
+    enforce_handover_notes,
+    enforce_personal_notes,
+    process_facility_retention,
+)
 from core.retention.eventhistory import enforce_eventhistory_retention
+from core.retention.proposals import (
+    cleanup_stale_proposals,
+    create_proposals_for_facility,
+    reactivate_deferred_proposals,
+)
 from core.retention.requests import prune_deletion_requests
 from core.services.audit import audit_event
 from core.services.import_engine import cleanup_stale_import_jobs
 from core.services.knowledge_deletion import purge_expired_articles
-from core.services.retention import (
-    anonymize_clients,
-    cleanup_stale_proposals,
-    create_proposals_for_facility,
-    enforce_activities,
-    process_facility_retention,
-    prune_auditlog,
-    reactivate_deferred_proposals,
-)
 
 # Refs #1016/#1070: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.

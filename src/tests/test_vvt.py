@@ -555,7 +555,7 @@ class TestAuditLogPruningRespectsLegalHolds:
 
         from django.utils import timezone
 
-        from core.services.retention import prune_auditlog
+        from core.retention.audit_pruning import prune_auditlog
 
         settings_obj.auditlog_retention_months = 24
         settings_obj.save()
@@ -574,7 +574,7 @@ class TestAuditLogPruningRespectsLegalHolds:
         from django.utils import timezone
 
         from core.models import LegalHold
-        from core.services.retention import prune_auditlog
+        from core.retention.audit_pruning import prune_auditlog
 
         settings_obj.auditlog_retention_months = 24
         settings_obj.save()

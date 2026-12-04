@@ -31,10 +31,10 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from core.models import Case, Client, Event, EventHistory
+from core.retention.enforcement import _soft_delete_events
 from core.retention.legal_holds import create_hold_for_target
 from core.services.client.merge import merge_clients
 from core.services.events import create_event, soft_delete_event
-from core.services.retention import _soft_delete_events
 
 pytestmark = pytest.mark.django_db
 

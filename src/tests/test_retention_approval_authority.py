@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.db import transaction
 
 from core.models import Client, Event, RetentionProposal, User
-from core.services.retention import approve_proposal, bulk_approve_proposals
+from core.retention.proposals import approve_proposal, bulk_approve_proposals
 from tests._retention_race_helpers import (
     immediately_lockable,
     park_until_the_other_session_waits,
@@ -110,7 +110,7 @@ def test_bulk_locks_every_reviewer_before_first_audit(proposal, lead_user, admin
     from django.urls import reverse
     from django.utils import timezone
 
-    from core.services.retention import create_proposal
+    from core.retention.proposals import create_proposal
 
     third = User.objects.create_user(
         username="bulk-first-reviewer",

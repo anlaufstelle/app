@@ -7,8 +7,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import User
+from core.retention.proposals import approve_proposal, build_retention_dashboard_context, create_proposal
 from core.services.compliance import ComplianceStatus, aggregate_checks
-from core.services.retention import approve_proposal, build_retention_dashboard_context, create_proposal
 
 pytestmark = pytest.mark.django_db
 

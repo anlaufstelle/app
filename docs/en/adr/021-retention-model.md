@@ -62,4 +62,4 @@ For backups predating #2177, the [archived v0.99.12 guide](https://github.com/an
 <!-- translation-source: docs/adr/021-retention-modell.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-10-14 -->
-<!-- source-hash: 4ecda1ca6ea1e690e822627c54a8c51bf154dffb -->
+<!-- source-hash: 16e3f041e4d169fa1faeb62c54daa856ee4d2888 -->

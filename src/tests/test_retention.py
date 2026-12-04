@@ -692,7 +692,7 @@ def test_collect_doomed_events_covers_all_strategies(
     facility_with_settings, client_identified, client_qualified, doc_type_contact, staff_user
 ):
     """collect_doomed_events returns events matching all 4 retention strategies."""
-    from core.services.retention import collect_doomed_events
+    from core.retention.enforcement import collect_doomed_events
 
     now = timezone.now()
 

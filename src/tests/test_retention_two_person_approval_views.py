@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Event
-from core.services.retention import approve_proposal, create_proposal
+from core.retention.proposals import approve_proposal, create_proposal
 from tests.test_retention_two_person_approval import proposal as proposal
 from tests.test_retention_two_person_approval import snapshot
 

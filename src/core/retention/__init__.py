@@ -11,7 +11,4 @@ fachlich abgegrenzte Module:
 - :mod:`core.retention.proposals` — RetentionProposal-Lifecycle
   (CRUD, Bulk, Dashboard, Reactivate, Cleanup).
 - :mod:`core.retention.legal_holds` — LegalHold-Lifecycle.
-
-``services/retention.py`` bleibt als Re-Export-Stub fuer
-Rueckwaertskompatibilitaet bestehen.
 """

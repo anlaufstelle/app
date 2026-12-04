@@ -11,13 +11,12 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from core.models import AuditLog, Client, Event, RetentionProposal, User
-from core.services.retention import (
+from core.retention.legal_holds import create_legal_hold, dismiss_legal_hold
+from core.retention.proposals import (
     approve_proposal,
     bulk_approve_proposals,
-    create_legal_hold,
     create_proposal,
     defer_proposal,
-    dismiss_legal_hold,
     reactivate_deferred_proposals,
     reject_proposal,
 )

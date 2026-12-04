@@ -1,4 +1,4 @@
-"""Tests für ``services.retention.prune_auditlog`` (Refs #129 Teil B, Refs #733).
+"""Tests für ``core.retention.audit_pruning.prune_auditlog`` (Refs #129 Teil B, Refs #733).
 
 Verifiziert die AuditLog-Retention:
 - Alte AuditLog-Eintraege werden geloescht
@@ -15,8 +15,8 @@ from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 
 from core.models import AuditLog, Settings
+from core.retention.audit_pruning import prune_auditlog
 from core.services.audit.chain import compute_entry_hash, verify_chain
-from core.services.retention import prune_auditlog
 
 
 @pytest.mark.django_db(transaction=True)

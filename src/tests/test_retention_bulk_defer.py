@@ -9,7 +9,7 @@ from django.core.management import call_command
 from django.utils import timezone
 
 from core.models import AuditLog, Client, Event, RetentionProposal, Settings
-from core.services.retention import (
+from core.retention.proposals import (
     bulk_approve_proposals,
     bulk_defer_proposals,
     bulk_reject_proposals,

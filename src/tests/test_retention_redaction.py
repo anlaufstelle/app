@@ -24,12 +24,12 @@ from core.models import (
     Settings,
 )
 from core.retention import enforcement as enforcement_mod
+from core.retention.enforcement import _soft_delete_events
 from core.retention.legal_holds import create_hold_for_target
 from core.retention.proposals import approve_proposal, create_proposals_for_facility
 from core.services.events import build_redacted_delete_history, soft_delete_event
 from core.services.file_vault import store_encrypted_file
 from core.services.file_vault.storage import get_attachment_path
-from core.services.retention import _soft_delete_events
 from tests._retention_approval_helpers import prime_first_approval
 
 # Minimal gueltiges PDF, das die libmagic-Pruefung in ``store_encrypted_file`` passiert.
