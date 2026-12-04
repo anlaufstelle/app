@@ -1227,6 +1227,8 @@ und Minuten, dazu den Budgetstand. Filtern
 Sie nach geplanten, fast aufgebrauchten oder überschrittenen Budgets.
 Die Auslastung lässt sich auf- oder absteigend sortieren.
 
+[Zeitbudget in der Fallakte](screenshots/zeitbudget-fallakte.webp) · [Budgetstände in der Fallliste](screenshots/zeitbudget-fallliste.webp).
+
 ### Fallliste
 
 1. Navigieren Sie zu **Fälle** (`/cases/`).

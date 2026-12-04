@@ -1224,6 +1224,8 @@ The list shows planned, used and remaining time in hours and minutes,
 like the case record, along with the budget status. Filter for planned, nearly used or exceeded budgets. Sort by
 utilization in either direction.
 
+[Time budget in the case record](../screenshots/zeitbudget-fallakte-en.webp) · [Budget statuses in the case list](../screenshots/zeitbudget-fallliste-en.webp).
+
 ### Case List
 
 1. Navigate to **Cases** (`/cases/`).
@@ -1464,5 +1466,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: d466817f91fb386b89a05a096fbc9713a7d4ff2e -->
+<!-- source-hash: 25c4f22c4fffd38d184002b89cbe179eabac4457 -->
 <!-- translation-date: 2026-12-03 -->
