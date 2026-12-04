@@ -745,10 +745,11 @@ class TestSachberichtPdfWeistDenLiveTermAus:
     """
 
     def _pdf_context(self, facility, date_from, date_to):
-        from core.services.dashboard import get_statistics_hybrid, suppress_report_stats
+        from core.reporting.external_report import suppress_sample_report_1_stats
+        from core.services.dashboard import get_sample_report_1_statistics_hybrid
 
-        stats = get_statistics_hybrid(facility, date_from, date_to)
-        return suppress_report_stats(facility, stats)
+        stats = get_sample_report_1_statistics_hybrid(facility, date_from, date_to)
+        return suppress_sample_report_1_stats(facility, stats)
 
     def test_summierte_personenzahl_erscheint_nicht_im_pdf_pfad(
         self, facility, client_identified, doc_type_contact, staff_user

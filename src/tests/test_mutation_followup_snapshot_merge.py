@@ -340,7 +340,7 @@ class TestGetStatisticsHybridCutoff:
     """Refs ``get_statistics_hybrid`` (Line 248).
 
     Adressierte Mutationen:
-    - ``if use_snapshot: stats = get_snapshot(...)`` — Conditional kippt.
+    - ``_iter_segments`` selecting the monthly snapshot — Conditional kippt.
     - ``if stats is None: stats = get_statistics(...)`` — Fallback bei
       fehlendem Snapshot.
     - ``stats.pop("top_clients", None)`` im Segment-Loop.

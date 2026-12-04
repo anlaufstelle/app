@@ -18,7 +18,6 @@ Module:
 from core.reporting.external_report import (
     build_external_report,
     k_threshold_warning,
-    suppress_report_stats,
     suppress_sample_report_1_stats,
 )
 from core.services.dashboard.activity import log_activity, render_activity_summary
@@ -57,7 +56,6 @@ from core.services.dashboard.snapshot import (
     carry_deleted_event,
     create_or_update_snapshot,
     get_sample_report_1_statistics_hybrid,
-    get_snapshot,
     get_statistics_hybrid,
     get_statistics_trend,
 )
@@ -99,7 +97,6 @@ __all__ = [
     "facility_admin_dashboard_context",
     "filter_prefilled_data",
     "get_sample_report_1_statistics_hybrid",
-    "get_snapshot",
     "get_statistics",
     "get_statistics_for_events",
     "get_statistics_hybrid",
@@ -120,6 +117,5 @@ __all__ = [
     "search_similar_clients",
     "super_admin_dashboard_context",
     "suppress_sample_report_1_stats",
-    "suppress_report_stats",
     "validate_statistics_range",
 ]

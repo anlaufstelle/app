@@ -41,8 +41,9 @@ from weasyprint.formatting_structure import boxes
 
 from core.models import Client, DocumentType, Event
 from core.reporting.external_report import DEFAULT_K_THRESHOLD
-from core.services.dashboard import suppress_report_stats, suppress_sample_report_1_stats
+from core.services.dashboard import suppress_sample_report_1_stats
 from core.services.dashboard.release_log import build_release_overview
+from tests._reporting_helpers import build_external_report_from_statistics
 
 # Obergrenze der aufgezaehlten Randsumme. Sie ist der Grund fuer die Auflage
 # unten: die Aufzaehlung kennt nur Welten mit Σ <= ENUMERATION_LIMIT, also ist
@@ -87,7 +88,7 @@ def _publish_document_types(facility, world: dict[str, int]) -> dict[str, Any]:
     leere Kontaktstufen, grosse Personenzahl), damit die Aufzaehlung genau
     **einen** Kanal misst: Randsumme + Dokumenttyp-Aufschluesselung.
     """
-    return suppress_report_stats(
+    return build_external_report_from_statistics(
         facility,
         {
             "total_contacts": sum(world.values()),
@@ -658,7 +659,6 @@ class TestOrdnungAnDerArtefaktgrenze:
         waere gleiche Ausgabe trivial), und beide Welten muessen wirklich
         unterdrueckte Alterszeilen haben.
         """
-        from core.services.dashboard import suppress_report_stats
 
         welt_a, welt_b = _swapped_worlds()
         assert [row["cluster"] for row in welt_a["by_age_cluster"]] != [
@@ -666,7 +666,7 @@ class TestOrdnungAnDerArtefaktgrenze:
         ], "Die Query-Ordnung beider Welten ist identisch — der Ordnungstest waere trivial"
 
         for welt in (welt_a, welt_b):
-            out = suppress_report_stats(facility, welt)
+            out = build_external_report_from_statistics(facility, welt)
             unterdrueckt = [row["cluster"] for row in out["by_age_cluster"] if row["suppressed"]]
             # K3-A1 (Refs #1770): die Restzeile „ohne Personenbezug" laeuft mit
             # (hier W = 35 − 35 = 0) und ist deshalb ebenfalls unterdrueckt.
@@ -704,9 +704,8 @@ class TestFailSafePfadIstNichtIrrefuehrend:
     """
 
     def _stats(self, facility):
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(facility, dict(_KOLLAPS_STATS))
+        out = build_external_report_from_statistics(facility, dict(_KOLLAPS_STATS))
         assert "by_document_type" not in out, "Vorbedingung: der Fail-safe hat die Tabelle fallen lassen"
         return out
 
@@ -1222,7 +1221,7 @@ def _age_rows(world: dict[str, int]) -> list[dict[str, Any]]:
 
 def _publish_age_table(facility, world: dict[str, int]) -> dict[str, Any]:
     """Die publizierte Sicht des Halbjahres-Sachberichts auf die Alterstabelle."""
-    return suppress_report_stats(
+    return build_external_report_from_statistics(
         facility,
         {
             "total_contacts": sum(world.values()),

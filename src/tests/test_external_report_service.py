@@ -14,6 +14,7 @@ import pytest
 from django.utils import timezone
 
 from core.models import Event
+from tests._reporting_helpers import build_external_report_from_statistics
 
 
 @pytest.fixture
@@ -392,8 +393,6 @@ class TestKanonischeOrdnungInDenWrappern:
     """
 
     def test_suppress_report_stats_ordnet_beide_tabellen_kanonisch(self, facility):
-        from core.services.dashboard import suppress_report_stats
-
         stats = {
             "total_contacts": 40,
             "unique_clients": 12,
@@ -410,7 +409,7 @@ class TestKanonischeOrdnungInDenWrappern:
                 {"cluster": "u18", "label": "Unter 18", "count": 3, "persons": 3},
             ],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert [row["name"] for row in out["by_document_type"]] == ["Notiz", "Aufnahme", "Beratung"]
         # K3-A1 (Refs #1770): die Restzeile „ohne Personenbezug" steht **fest** am Ende
@@ -550,8 +549,6 @@ class TestPersonenabgeleiteteTabellenFailSafe:
         assert report["by_contact_stage"]
 
     def test_suppress_report_stats_laesst_beide_personen_tabellen_fallen(self, facility):
-        from core.services.dashboard import suppress_report_stats
-
         stats = {
             "total_contacts": 40,
             "unique_clients": 3,
@@ -559,7 +556,7 @@ class TestPersonenabgeleiteteTabellenFailSafe:
             "by_document_type": [{"name": "Kontakt", "count": 40}],
             "by_age_cluster": [{"cluster": "u18", "label": "Unter 18", "count": 40}],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert "by_age_cluster" not in out
         assert "by_contact_stage" not in out
@@ -568,8 +565,6 @@ class TestPersonenabgeleiteteTabellenFailSafe:
         assert out["by_document_type"][0]["count"] == 40
 
     def test_suppress_report_stats_behaelt_die_tabellen_ab_der_schwelle(self, facility):
-        from core.services.dashboard import suppress_report_stats
-
         stats = {
             "total_contacts": 40,
             "unique_clients": 5,
@@ -578,7 +573,7 @@ class TestPersonenabgeleiteteTabellenFailSafe:
             "by_document_type": [{"name": "Kontakt", "count": 40}],
             "by_age_cluster": [{"cluster": "u18", "label": "Unter 18", "count": 40, "persons": 5}],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         # K3-A1 (Refs #1770): die Restzeile „ohne Personenbezug" kommt hinzu (hier
         # W = 40 − 40 = 0 und damit unterdrueckt) — sie ist datenunabhaengig da.
@@ -606,7 +601,6 @@ class TestPersonenabgeleiteteTabellenFailSafe:
 
     def test_ohne_personenzahl_greift_der_fail_safe(self, facility):
         """``unique_clients`` fehlt/ist ``None`` ⇒ wie „unter der Schwelle" behandeln."""
-        from core.services.dashboard import suppress_report_stats
 
         stats = {
             "total_contacts": 40,
@@ -615,7 +609,7 @@ class TestPersonenabgeleiteteTabellenFailSafe:
             "by_document_type": [{"name": "Kontakt", "count": 40}],
             "by_age_cluster": [],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert "by_age_cluster" not in out
         assert "by_contact_stage" not in out
@@ -920,8 +914,6 @@ class TestMarginTotalSuppression:
         assert out["total"] is None
 
     def test_report_stats_total_below_threshold_suppressed(self, facility):
-        from core.services.dashboard import suppress_report_stats
-
         stats = {
             "total_contacts": 3,
             "unique_clients": 0,
@@ -929,7 +921,7 @@ class TestMarginTotalSuppression:
             "by_document_type": [],
             "by_age_cluster": [],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
         assert out["total_contacts"] is None
 
     @pytest.mark.parametrize("total_contacts", [5, 12])
@@ -938,7 +930,6 @@ class TestMarginTotalSuppression:
         exakt gleich der Default-Schwelle 5) und ein Wert deutlich darueber (12)
         bleiben beide roh — nur ``< k`` ist eine Kleinstfallzahl, ``>= k`` nicht,
         auch nicht direkt an der Grenze."""
-        from core.services.dashboard import suppress_report_stats
 
         stats = {
             "total_contacts": total_contacts,
@@ -947,7 +938,7 @@ class TestMarginTotalSuppression:
             "by_document_type": [],
             "by_age_cluster": [],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
         assert out["total_contacts"] == total_contacts
 
 
@@ -1117,7 +1108,6 @@ class TestPersonenkriteriumInDenWrappern:
     def test_suppress_report_stats_behandelt_alt_format_ohne_personenzahlen_fail_safe(self, facility):
         """Alt-Snapshot-Format: ``by_age_cluster`` ohne ``persons``,
         kein ``persons_by_contact_stage`` ⇒ alles unterdrueckt."""
-        from core.services.dashboard import suppress_report_stats
 
         stats = {
             "total_contacts": 40,
@@ -1126,7 +1116,7 @@ class TestPersonenkriteriumInDenWrappern:
             "by_document_type": [{"name": "Kontakt", "count": 40}],
             "by_age_cluster": [{"cluster": "u18", "label": "Unter 18", "count": 40}],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert out["by_age_cluster"][0]["suppressed"] is True
         assert out["by_contact_stage"] == {"anonym": None, "identifiziert": None, "qualifiziert": None}
@@ -1134,8 +1124,6 @@ class TestPersonenkriteriumInDenWrappern:
         assert out["by_document_type"][0]["count"] == 40
 
     def test_suppress_report_stats_gibt_die_personenzahlen_nicht_weiter(self, facility):
-        from core.services.dashboard import suppress_report_stats
-
         stats = {
             "total_contacts": 40,
             "unique_clients": 12,
@@ -1144,7 +1132,7 @@ class TestPersonenkriteriumInDenWrappern:
             "by_document_type": [{"name": "Kontakt", "count": 40}],
             "by_age_cluster": [{"cluster": "u18", "label": "Unter 18", "count": 40, "persons": 12}],
         }
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert "persons_by_contact_stage" not in out
         # K3-A1 (Refs #1770): plus die datenunabhaengige Restzeile (W = 0).
@@ -1207,7 +1195,7 @@ class TestResidualGuardEskalation:
 
     Diese Tests rufen den Guard deshalb direkt auf konstruierten publizierten
     Sichten auf. Zwei davon (Cross-Partition und Fail-safe) sind **keine**
-    Konstruktion, sondern ein realer, über `suppress_report_stats` erreichbarer
+    Konstruktion, sondern ein realer, über `build_external_report` erreichbarer
     Zustand.
     """
 
@@ -1309,9 +1297,8 @@ class TestResidualGuardEskalation:
         Begründung für den „unterdrückt"-Zweig in den Templates: „Keine Daten im
         Zeitraum" wäre hier sachlich falsch.
         """
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(
+        out = build_external_report_from_statistics(
             facility,
             {
                 "total_contacts": 15,
@@ -1323,6 +1310,7 @@ class TestResidualGuardEskalation:
             },
         )
 
+        assert out.pop("metadata")["privacy_profile"] == "external"
         assert out == {"total_contacts": None, "unique_clients": None}
 
     def test_iterationsgrenze_faellt_fail_safe_auf_die_ganze_aufschluesselung(self, monkeypatch):
@@ -1367,9 +1355,8 @@ class TestRestzeileOhnePersonenbezug:
         Vollstaendigkeitsblock beseitigt hat.
         """
         from core.reporting.external_report import NO_PERSON_CLUSTER
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(
+        out = build_external_report_from_statistics(
             facility,
             {
                 "total_contacts": 40,
@@ -1388,9 +1375,8 @@ class TestRestzeileOhnePersonenbezug:
 
     def test_restzeile_traegt_die_ereignisse_ohne_personenbezug(self, facility):
         from core.reporting.external_report import NO_PERSON_CLUSTER
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(
+        out = build_external_report_from_statistics(
             facility,
             {
                 "total_contacts": 40,
@@ -1410,9 +1396,8 @@ class TestRestzeileOhnePersonenbezug:
         """K5-Kopplung: die Restzeile hat einen **festen** Platz in der
         wertunabhaengigen Ordnung — sonst waere ihre Position eine Rangaussage."""
         from core.reporting.external_report import NO_PERSON_CLUSTER
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(
+        out = build_external_report_from_statistics(
             facility,
             {
                 "total_contacts": 10,
@@ -1443,9 +1428,8 @@ class TestRestzeileOhnePersonenbezug:
         weitere sichtbare Zelle — vorher lief das Audit dort mit ``margin=None``
         gar nicht."""
         from core.reporting.external_report import NO_PERSON_CLUSTER
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(
+        out = build_external_report_from_statistics(
             facility,
             {
                 "total_contacts": 22,
@@ -1496,7 +1480,6 @@ class TestRestzeileOhnePersonenbezug:
         Snapshot uebernommen. Damit gibt es keinen Alt-/Neu-Snapshot-Split.
         """
         from core.reporting.external_report import NO_PERSON_CLUSTER
-        from core.services.dashboard import suppress_report_stats
 
         # Ein gemergter Alt-Bestand ohne jede Restzeile.
         merged_alt = {
@@ -1508,7 +1491,7 @@ class TestRestzeileOhnePersonenbezug:
             "by_age_cluster": [{"cluster": "27_plus", "label": "27+", "count": 18, "persons": 18}],
         }
 
-        out = suppress_report_stats(facility, merged_alt)
+        out = build_external_report_from_statistics(facility, merged_alt)
 
         rest = next(row for row in out["by_age_cluster"] if row["cluster"] == NO_PERSON_CLUSTER)
         assert rest["count"] == 12
@@ -1518,9 +1501,8 @@ class TestRestzeileOhnePersonenbezug:
         mit, duerfte sie hier nicht ein zweites Mal entstehen (W waere sonst
         doppelt gezaehlt)."""
         from core.reporting.external_report import NO_PERSON_CLUSTER
-        from core.services.dashboard import suppress_report_stats
 
-        out = suppress_report_stats(
+        out = build_external_report_from_statistics(
             facility,
             {
                 "total_contacts": 30,

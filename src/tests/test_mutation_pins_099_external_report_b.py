@@ -65,9 +65,9 @@ from core.reporting.external_report import (
 )
 from core.services.dashboard import (
     build_external_report,
-    suppress_report_stats,
     suppress_sample_report_1_stats,
 )
+from tests._reporting_helpers import build_external_report_from_statistics
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
 
@@ -284,7 +284,7 @@ class TestPersonGatedStageAgeProtection:
             "by_age_cluster": [{"cluster": "unknown", "count": total, "persons": 5 + (persons or 0)}],
         }
 
-        report = suppress_report_stats(facility, stats)
+        report = build_external_report_from_statistics(facility, stats)
 
         age = next(row for row in report["by_age_cluster"] if row["cluster"] == "unknown")
         assert report["by_contact_stage"][visible_stage] == 5
@@ -311,7 +311,7 @@ class TestPersonGatedStageAgeProtection:
             ],
         }
 
-        report = suppress_report_stats(facility, stats)
+        report = build_external_report_from_statistics(facility, stats)
 
         assert report["by_contact_stage"]["identifiziert"] == 10
         assert all(row["count"] is None and row["suppressed"] for row in report["by_age_cluster"])
@@ -326,7 +326,7 @@ class TestPersonGatedStageAgeProtection:
             "by_age_cluster": [{"cluster": "unknown", "count": 8, "persons": 8}],
         }
 
-        report = suppress_report_stats(facility, stats)
+        report = build_external_report_from_statistics(facility, stats)
 
         assert report["by_contact_stage"]["identifiziert"] is None
         assert report["by_contact_stage"]["qualifiziert"] is None
@@ -438,7 +438,7 @@ class TestSuppressReportStatsThresholdEdgeCase:
             # "total_contacts" bewusst weggelassen.
         }
 
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert out["total_contacts"] is None
         # K3-A1-Restzeile: bei korrektem Default (0) ist W=0 und faellt unter
@@ -459,7 +459,7 @@ class TestSuppressReportStatsThresholdEdgeCase:
             # "unique_clients" bewusst weggelassen.
         }
 
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert out["unique_clients"] is None
 
@@ -484,7 +484,7 @@ class TestSuppressReportStatsContactStageMarginAudit:
             "by_age_cluster": [{"cluster": "27_plus", "count": 15, "persons": 12}],
         }
 
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert out["by_contact_stage"]["identifiziert"] == 6
         assert out["by_contact_stage"]["qualifiziert"] is None
@@ -510,7 +510,7 @@ class TestSuppressReportStatsUniqueClientsOverride:
             "by_age_cluster": [{"cluster": "27_plus", "count": 40, "persons": 20}],
         }
 
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert out["unique_clients"] == 20
 
@@ -535,7 +535,7 @@ class TestSuppressStageDictContactStagePersonGatedZeroCellAtThreshold1:
     nachgeschaltete K1-Guard (``apply_residual_guard``, laeuft in
     ``suppress_report_stats`` in jedem Fall danach) holt das nicht nach.
     Getestet ueber den vollstaendigen Suppressions-/Report-Pfad
-    (``suppress_report_stats``), nicht nur den isolierten Helfer.
+    (``build_external_report``) mit synthetischen Rohzahlen.
     """
 
     def test_kontaktstufe_mit_nullzelle_bleibt_bei_schwelle_1_vollstaendig_unterdrueckt(self, facility):
@@ -549,7 +549,7 @@ class TestSuppressStageDictContactStagePersonGatedZeroCellAtThreshold1:
             "by_age_cluster": [{"cluster": "27_plus", "label": "27+", "count": 2, "persons": None}],
         }
 
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert out["by_contact_stage"] == {"anonym": None, "identifiziert": None, "qualifiziert": None}
 
@@ -569,7 +569,7 @@ class TestSuppressSmallAgeClusterPersonGatedZeroCellAtThreshold1:
     in die unbeschraenkte ``[1, ∞)``-Branche und macht dadurch das Intervall
     einer zweiten, gleichzeitig personenbedingt unterdrueckten Zelle leer
     statt exakt. Getestet ueber den vollstaendigen Suppressions-/Report-Pfad
-    (``suppress_report_stats``), nicht nur den isolierten Helfer.
+    (``build_external_report``) mit synthetischen Rohzahlen.
     """
 
     def test_altersgruppe_mit_nullzeile_bleibt_bei_schwelle_1_vollstaendig_unterdrueckt(self, facility):
@@ -586,7 +586,7 @@ class TestSuppressSmallAgeClusterPersonGatedZeroCellAtThreshold1:
             ],
         }
 
-        out = suppress_report_stats(facility, stats)
+        out = build_external_report_from_statistics(facility, stats)
 
         assert all(row["suppressed"] for row in out["by_age_cluster"])
 

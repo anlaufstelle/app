@@ -12,6 +12,7 @@ from core.models import Client, DocumentType, Event, Settings, StatisticsSnapsho
 from core.reporting.data_source import LIVE
 from core.services.dashboard.snapshot import SNAPSHOT_AS_OF_KEY, create_or_update_snapshot, get_statistics_hybrid
 from core.services.dashboard.statistics import get_live_client_statistics, get_statistics
+from tests._reporting_helpers import build_external_report_from_statistics
 
 pytestmark = pytest.mark.django_db
 
@@ -95,8 +96,6 @@ def test_statistics_page_person_terms_match_live_service(request, facility, popu
 
 @pytest.mark.parametrize("persons", [4, 5])
 def test_hybrid_person_count_at_suppression_boundary(facility, admin_user, persons):
-    from core.services.dashboard import suppress_report_stats
-
     doc = DocumentType.objects.create(facility=facility, name="Boundary")
     Settings.objects.update_or_create(facility=facility, defaults={"k_anonymity_threshold": 5})
     for index in range(persons):
@@ -118,13 +117,15 @@ def test_hybrid_person_count_at_suppression_boundary(facility, admin_user, perso
     actual = get_statistics_hybrid(facility, start, end)
     assert actual["unique_clients"] == expected["unique_clients"] == persons
     assert actual["top_clients"] == expected["top_clients"]
-    protected_actual = suppress_report_stats(facility, actual)
-    protected_expected = suppress_report_stats(facility, expected)
+    protected_actual = build_external_report_from_statistics(facility, actual)
+    protected_expected = build_external_report_from_statistics(facility, expected)
     # Hybrid output also carries snapshot provenance and document type metadata.
     for row in protected_expected["by_document_type"]:
         row.update(system_type=doc.system_type or "", document_type_id=str(doc.pk))
-    protected_expected[SNAPSHOT_AS_OF_KEY] = max(snapshot.updated_at for snapshot in snapshots)
-    protected_expected["unique_clients_data_source"] = LIVE
+    assert actual[SNAPSHOT_AS_OF_KEY] == max(snapshot.updated_at for snapshot in snapshots)
+    assert actual["unique_clients_data_source"] == LIVE
+    for report in (protected_actual, protected_expected):
+        report["metadata"].pop("generated_at")
     assert protected_actual == protected_expected
     assert protected_actual["unique_clients"] == (None if persons < 5 else persons)
     assert protected_actual["total_contacts"] == persons * 2

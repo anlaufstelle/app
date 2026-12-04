@@ -259,12 +259,6 @@ def _merge_backend_summaries(slug, summaries):
     return _SUMMARY_MERGERS[slug](summaries)
 
 
-def get_snapshot(facility, year, month):
-    """Return snapshot data dict or None if no snapshot exists."""
-    snap = StatisticsSnapshot.objects.for_facility(facility).filter(year=year, month=month).first()
-    return snap.data if snap else None
-
-
 # K4c (Refs #1770): Schluessel des Herkunfts-/Stand-Stempels. #1743 hat die
 # **Quelle** jedes Artefakts ausgewiesen (live vs. Monats-Aggregate) — nicht
 # aber deren **Stand**. Genau der fehlte: „Monats-Aggregate" beantwortet nicht,

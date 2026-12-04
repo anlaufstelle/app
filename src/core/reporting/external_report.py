@@ -781,9 +781,8 @@ def drop_person_margin_on_person_suppression(
     zweite Kopie waere eine zweite Suppressionslogik, und die verbietet der
     Architektur-Guard aus gutem Grund (sie driftet).
 
-    Die Defaults sind die Bestandsschluessel — alle drei Bestandsaufrufer
-    (``build_external_report``, ``suppress_sample_report_1_stats``,
-    ``suppress_report_stats``) rufen unveraendert weiter.
+    Die Defaults entsprechen den Schluesseln in ``build_external_report``
+    und ``suppress_sample_report_1_stats``.
 
     ``age_rows`` sind die **rohen** Zeilen mit ihren Personenzahlen, nicht die
     bereits suppressierten: nach :func:`_suppress_small` ist die Zahl aus der
@@ -951,14 +950,7 @@ def _drop_breakdowns(report: dict[str, Any], breakdowns: Sequence[_Breakdown]) -
 def _published_if_above(value: int | None, threshold: int) -> int | None:
     """Security R14: Eine Randsumme < *k* ist selbst eine Kleinstfallzahl → ``None``.
 
-    Vier Aufrufer wiederholten dieselbe Regel in zwei Varianten — mit und ohne
-    ``is not None``-Guard. ``value`` ist an zwei Stellen (``build_external_report``,
-    ``suppress_single_margin``) immer ein ``.count()``-Ergebnis, also nie
-    ``None``; der Guard ist dort ein No-Op. An den anderen beiden
-    (``suppress_sample_report_1_stats``, ``suppress_report_stats``) kommt der
-    Wert aus einem bereits gebauten Stats-Dict und **kann** ``None`` sein —
-    dort ist der Guard notwendig. Eine einzige, defensive Fassung deckt beide
-    Faelle ab, ohne fuer die ersten beiden Aufrufer etwas zu aendern.
+    Aus gespeicherten Berichten kann bereits ``None`` kommen.
     """
     return value if value is not None and value >= threshold else None
 
@@ -970,11 +962,9 @@ def _finalize_report(
     threshold: int,
     breakdowns: Sequence[_Breakdown],
 ) -> dict[str, Any]:
-    """K0-Fail-safe-Abschluss + K1-Residual-Guard — 3x identisch kopiert.
+    """Gemeinsamer Abschluss fuer externe Berichte und den Beispiel-Sachbericht.
 
-    ``build_external_report``, ``suppress_sample_report_1_stats`` und
-    ``suppress_report_stats`` schlossen alle drei mit derselben Reihenfolge ab:
-    erst die Personen-abgeleiteten Tabellen faellen lassen (K0-Fail-safe, Refs
+    Erst die Personen-abgeleiteten Tabellen faellen lassen (K0-Fail-safe, Refs
     #1768), dann die Personen-Randsumme bei Personen-Suppression (Refs #1770),
     dann als letzter Schritt der Residual-Guard (K1, Refs #1770). Mutiert
     ``report`` in place und gibt es zurueck (Aufrufer schreiben ``return
@@ -1232,46 +1222,3 @@ def suppress_sample_report_1_stats(facility, stats: dict[str, Any]) -> dict[str,
     # K0-Fail-safe (Refs #1768): hier gibt es nur ``by_age_cluster`` — der
     # Beispiel-Sachbericht fuehrt keine Kontaktstufen.
     return _finalize_report(out, unique, age_rows, threshold, _SAMPLE_REPORT_1_BREAKDOWNS)
-
-
-def suppress_report_stats(facility, stats: dict[str, Any]) -> dict[str, Any]:
-    """K-Anon-Kleinstfallzahl-Suppression fuer den Halbjahres-Sachbericht.
-
-    Security R4: Das Sachbericht-PDF (Standard-Modus = externes Artefakt fuer
-    Traeger/Foerderer, Refs #792) lieferte rohe Kleinstfallzahlen, waehrend
-    Sachbericht-PDF (#1278) und On-Screen-Bericht laengst unterdruecken.
-    Gleiche Semantik wie ``build_external_report``: Zellen < Schwelle werden
-    ``count=None``/``suppressed=True`` (inkl. sekundaerer Suppression),
-    ``by_contact_stage`` ueber die Dict-Variante, ``unique_clients`` < k -> None.
-    Nicht mutierend — gibt eine Kopie zurueck.
-    """
-    threshold = _get_threshold(facility)
-    out = dict(stats)
-    total = stats.get("total_contacts", 0)
-    # Security R14: Randsumme < k ist selbst eine Kleinstfallzahl.
-    published_total = _published_if_above(total, threshold)
-    out["by_document_type"] = _suppress_small(
-        list(stats.get("by_document_type", [])), threshold, margin=published_total, order=ORDER_DOCUMENT_TYPE
-    )
-    age_rows = require_person_counts(list(stats.get("by_age_cluster", [])))
-    # K3-A1 (Refs #1770) — siehe ``build_external_report``: Restzeile aus dem
-    # ROHEN ``total_contacts`` (nicht aus ``published_total``, das R14 schon
-    # genullt haben kann) und Randsummen-Deklaration.
-    out["by_age_cluster"] = _suppress_small(
-        with_no_person_row(age_rows, total),
-        threshold,
-        margin=published_total,
-        order=ORDER_AGE_CLUSTER,
-    )
-    out["by_contact_stage"] = _suppress_stage_dict(
-        dict(stats.get("by_contact_stage", {})),
-        threshold,
-        persons=stats.get("persons_by_contact_stage"),
-        margin=published_total,
-    )
-    unique = stats.get("unique_clients", 0)
-    out["unique_clients"] = _published_if_above(unique, threshold)
-    out["total_contacts"] = published_total
-    # K0-Fail-safe (Refs #1768): Altersgruppen UND Kontaktstufen sind
-    # personenabgeleitet und fallen gemeinsam mit der Personenzahl.
-    return _finalize_report(out, unique, age_rows, threshold, _EXTERNAL_REPORT_BREAKDOWNS)

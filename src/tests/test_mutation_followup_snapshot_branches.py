@@ -3,7 +3,7 @@
 Refs #930. Sub-File aus ``test_mutation_followup_snapshot``;
 enthält die Test-Klassen für die Boundary-/Datums-Helfer:
 ``TestCreateOrUpdateSnapshotBranches``,
-``TestGetSnapshot`` und ``TestSplitIntoSegmentsBoundaries``.
+``TestSplitIntoSegmentsBoundaries``.
 
 ``TestIsMultiMonthRange`` ist mit ``is_multi_month_range`` entfallen (K4b,
 Refs #1770): der Helfer trug allein den "ca."-Approximationshinweis aus #533,
@@ -28,7 +28,6 @@ from core.models import (
 from core.services.dashboard import (
     _split_into_segments,
     create_or_update_snapshot,
-    get_snapshot,
 )
 from tests._mutation_followup_snapshot_helpers import _make_event
 
@@ -214,50 +213,6 @@ class TestCreateOrUpdateSnapshotBranches:
         assert entry["system_type"] == ""
         # document_type_id wird trotzdem gesetzt, weil dt gefunden wurde
         assert entry["document_type_id"] == str(doc_type_contact.id)
-
-
-# ---------------------------------------------------------------------------
-# get_snapshot — beide Branches
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.django_db
-class TestGetSnapshot:
-    """Refs ``get_snapshot`` (Line 93).
-
-    Adressierte Mutationen:
-    - ``snap.data if snap else None`` → ``snap.backend_data`` Vertauschung.
-    - ``if snap else None`` → ``if snap else {}`` würde Aufrufer kippen.
-    """
-
-    def test_returns_none_when_no_snapshot(self, facility):
-        """Negativbranch: keine Row → None."""
-        assert get_snapshot(facility, 2025, 1) is None
-
-    def test_returns_data_dict_when_exists(self, facility):
-        """Positivbranch: Row vorhanden → ``snap.data`` (nicht backend_data)."""
-        StatisticsSnapshot.objects.create(
-            facility=facility,
-            year=2025,
-            month=1,
-            data={"marker_data": "yes", "total_contacts": 5},
-            backend_data={"sample-report-1": {"marker_jg": "yes", "total": 99}},
-        )
-        result = get_snapshot(facility, 2025, 1)
-        assert result is not None
-        assert result.get("marker_data") == "yes", "get_snapshot muss .data zurückgeben, nicht .backend_data"
-        assert "marker_jg" not in result
-
-    def test_other_year_returns_none(self, facility):
-        """Year-Filter greift — Mutation ``year=year`` → ``year=year+1`` etc."""
-        StatisticsSnapshot.objects.create(facility=facility, year=2025, month=1, data={"x": 1})
-        assert get_snapshot(facility, 2024, 1) is None
-        assert get_snapshot(facility, 2026, 1) is None
-
-    def test_other_month_returns_none(self, facility):
-        """Month-Filter greift."""
-        StatisticsSnapshot.objects.create(facility=facility, year=2025, month=1, data={"x": 1})
-        assert get_snapshot(facility, 2025, 2) is None
 
 
 # ---------------------------------------------------------------------------

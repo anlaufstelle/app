@@ -18,8 +18,7 @@ pytestmark = pytest.mark.django_db
 class TestFinalizeReport:
     """Distinguish secondary event suppression from a small person population."""
 
-    @pytest.mark.parametrize("entry_point", ["build_external_report", "suppress_report_stats"])
-    def test_secondary_stage_suppression_preserves_safe_age_values(self, facility, monkeypatch, entry_point):
+    def test_secondary_stage_suppression_preserves_safe_age_values(self, facility, monkeypatch):
         """Keep safe age values beside a secondarily hidden, person-safe stage.
 
         x__finalize_report__mutmut_50, x__finalize_report__mutmut_54.
@@ -37,11 +36,8 @@ class TestFinalizeReport:
             ],
         }
         original = deepcopy(raw)
-        if entry_point == "build_external_report":
-            monkeypatch.setattr("core.services.dashboard.statistics.get_statistics", lambda *args, **kwargs: raw)
-            protected = external_report.build_external_report(facility, date(2026, 1, 1), date(2026, 12, 31))
-        else:
-            protected = external_report.suppress_report_stats(facility, raw)
+        monkeypatch.setattr("core.services.dashboard.statistics.get_statistics", lambda *args, **kwargs: raw)
+        protected = external_report.build_external_report(facility, date(2026, 1, 1), date(2026, 12, 31))
 
         # The hidden identified stage has enough persons; only event arithmetic
         # required its suppression, so it must not trigger the person-gap guard.

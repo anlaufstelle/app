@@ -296,18 +296,16 @@ class TestSnapshotStandStempel:
         nicht mitnehmen, sonst waere das Artefakt wieder herkunftslos."""
         from django.utils import timezone
 
-        from core.services.dashboard import suppress_report_stats
+        from core.reporting.external_report import suppress_sample_report_1_stats
         from core.services.dashboard.snapshot import SNAPSHOT_AS_OF_KEY
 
         moment = timezone.now()
-        out = suppress_report_stats(
+        out = suppress_sample_report_1_stats(
             facility,
             {
-                "total_contacts": 40,
+                "total": 40,
                 "unique_clients": 20,
-                "by_contact_stage": {},
-                "persons_by_contact_stage": {},
-                "by_document_type": [],
+                "by_category": [],
                 "by_age_cluster": [],
                 SNAPSHOT_AS_OF_KEY: moment,
             },

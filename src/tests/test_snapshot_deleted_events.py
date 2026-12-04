@@ -14,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from core.models import Event, Settings, StatisticsSnapshot
+from tests._reporting_helpers import build_external_report_from_statistics
 
 
 def _past_month_noon():
@@ -329,7 +330,7 @@ class TestHistoricalSnapshotRefresh:
         doc_type_contact,
         settings_obj,
     ):
-        from core.services.dashboard import create_or_update_snapshot, suppress_report_stats
+        from core.services.dashboard import create_or_update_snapshot
 
         occurred_at = _past_month_noon()
         first = _event(facility, doc_type_contact, staff_user, occurred_at, client_identified)
@@ -350,7 +351,7 @@ class TestHistoricalSnapshotRefresh:
             assert row.data["by_document_type"][0]["count"] == 6
             assert row.data["persons_by_contact_stage"]["identifiziert"] == 1
             assert row.data["by_age_cluster"][0]["persons"] == 1
-            published = suppress_report_stats(facility, row.data)
+            published = build_external_report_from_statistics(facility, row.data)
             assert "by_contact_stage" not in published
             assert "by_age_cluster" not in published
         for event in live_events:

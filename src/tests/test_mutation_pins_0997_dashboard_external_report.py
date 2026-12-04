@@ -15,6 +15,7 @@ from core.models import DocumentType, Settings
 from core.reporting import external_report
 from core.reporting.base import DatasetResult, FieldSpec
 from core.reporting.registry import get_backend
+from tests._reporting_helpers import build_external_report_from_statistics
 
 pytestmark = pytest.mark.django_db
 
@@ -107,7 +108,7 @@ def test_legacy_statistics_accept_missing_breakdowns(facility, missing):
     }
     stats.pop(missing)
 
-    protected = external_report.suppress_report_stats(facility, stats)
+    protected = build_external_report_from_statistics(facility, stats)
 
     assert protected["by_document_type"] == []
     assert protected["by_contact_stage"] == {}

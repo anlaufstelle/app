@@ -12,7 +12,11 @@ k-Anon-Fassung des Export-/Panel-Pfads hat mit ``test_reporting_sample_report_1.
 eine eigene Testfamilie.
 """
 
+from datetime import date
+from unittest.mock import patch
+
 from core.models.slug import slug_base
+from core.reporting.external_report import build_external_report
 from core.reporting.registry import get_backend
 
 
@@ -57,3 +61,17 @@ def feld_report_key_fuer(name: str) -> str | None:
     Abbildung geht deshalb ueber denselben Weg.
     """
     return _FELD_REPORT_KEY_JE_SLUG.get(slug_base(name))
+
+
+def build_external_report_from_statistics(facility, statistics):
+    """Feed synthetic aggregates through the application's external report path."""
+    raw = {
+        "total_contacts": 0,
+        "unique_clients": 0,
+        "by_contact_stage": {},
+        "by_document_type": [],
+        "by_age_cluster": [],
+    }
+    raw.update(statistics)
+    with patch("core.services.dashboard.statistics.get_statistics", return_value=raw):
+        return build_external_report(facility, date(2026, 1, 1), date(2026, 1, 31))

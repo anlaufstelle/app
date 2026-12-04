@@ -17,8 +17,8 @@ from core.reporting.base import CompletenessIssue, DatasetBackend, DatasetResult
 from core.reporting.data_source import ALL_EVENTS, LIVE, table_note
 from core.reporting.export import SuppressionContractError, export_dataset
 from core.reporting.external_report import NO_PERSON_CLUSTER
-from core.services.dashboard import suppress_report_stats
 from core.services.dashboard.release_log import build_release_overview
+from tests._reporting_helpers import build_external_report_from_statistics
 
 START = date(2026, 1, 1)
 END = date(2026, 1, 31)
@@ -126,7 +126,7 @@ def test_pdf_rejects_missing_suppression_stamp_before_layout():
 def test_pdf_preserves_primary_secondary_suppression_and_no_person_row(facility, pdf_text):
     class DisclosureBackend(PreparedBackend):
         def prepare_export(self, facility, result):
-            protected = suppress_report_stats(
+            protected = build_external_report_from_statistics(
                 facility,
                 {
                     "total_contacts": 23,

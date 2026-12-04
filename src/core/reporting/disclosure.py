@@ -142,13 +142,8 @@ def _bounds(cells: Sequence[Cell], residual: int, index: int) -> tuple[int, int]
 def _hidden_bounds(partition: Partition, margin: int | None) -> Iterator[tuple[Cell, int | None, int | None]]:
     """Verdeckte Zellen einer Aufschluesselung samt Intervallgrenzen.
 
-    Refs #1827: gemeinsamer Kern von :func:`feasible_spans`/:func:`findings`
-    — beide iterierten dieselben verdeckten Zellen und berechneten bei
-    bekannter Randsumme dieselben Grenzen ueber :func:`_bounds`; nur die
-    Auswertung des Intervalls unterscheidet sich (Spannweite vs. die drei
-    Ausnahme-Pruefungen in ``findings``). Ist ``margin`` unbekannt, liefert
-    dieser Generator ``(cell, None, None)`` je verdeckter Zelle — „unbeschraenkt"
-    — statt Grenzen zu berechnen.
+    Ist ``margin`` unbekannt, liefert der Generator ``(cell, None, None)``
+    je verdeckter Zelle. Andernfalls berechnet :func:`_bounds` die Grenzen.
     """
     hidden = [cell for cell in partition.cells if cell.published is None]
     if margin is None:
@@ -159,23 +154,6 @@ def _hidden_bounds(partition: Partition, margin: int | None) -> Iterator[tuple[C
     for index, cell in enumerate(hidden):
         lower, upper = _bounds(hidden, residual, index)
         yield cell, lower, upper
-
-
-def feasible_spans(partitions: Sequence[Partition]) -> dict[tuple[str, str], int | None]:
-    """Anzahl der Werte, die jeder unterdrueckten Zelle noch offenstehen.
-
-    ``None`` = unbeschraenkt, weil die Randsumme der Aufschluesselung weder
-    publiziert noch rekonstruierbar ist; ``1`` = exakt zurueckrechenbar; ``0``
-    = das Modell ist in sich unerfuellbar (kann nur durch falsche Schranken
-    entstehen und wird wie ein Pin behandelt).
-    """
-    margins = _resolved_margins(partitions)
-    spans: dict[tuple[str, str], int | None] = {}
-    for partition in partitions:
-        margin = margins.get(partition.margin_key) if partition.margin_key is not None else None
-        for cell, lower, upper in _hidden_bounds(partition, margin):
-            spans[(partition.name, cell.key)] = None if lower is None or upper is None else max(0, upper - lower + 1)
-    return spans
 
 
 def findings(partitions: Sequence[Partition], *, threshold: int) -> list[tuple[str, str]]:

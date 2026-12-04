@@ -878,7 +878,6 @@ class TestZentraleSuppressionsfunktion:
                 # Backends mit genau einer Randsumme.
                 if calls & {
                     "suppress_sample_report_1_stats",
-                    "suppress_report_stats",
                     "build_external_report",
                     "suppress_single_margin",
                 }:
