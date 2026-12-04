@@ -6,6 +6,8 @@ the original rationale and earlier dated history.
 
 ## Decision
 
+The application imports retention operations directly from [`core.retention`](../../../src/core/retention/).
+
 Retention uses anonymous, identified, qualified and document-type strategies.
 Anonymous and pseudonym-only events expire from their own event date; a newer
 contact does not extend older events. A document-type setting is a **maximum
@@ -61,5 +63,5 @@ For backups predating #2177, the [archived v0.99.12 guide](https://github.com/an
 
 <!-- translation-source: docs/adr/021-retention-modell.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-10-14 -->
-<!-- source-hash: 16e3f041e4d169fa1faeb62c54daa856ee4d2888 -->
+<!-- translation-date: 2026-12-04 -->
+<!-- source-hash: 0455529289f1d67db0b264fb61e1fa5858f3f32b -->

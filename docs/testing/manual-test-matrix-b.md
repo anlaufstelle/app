@@ -4006,7 +4006,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 **Routen:** `/retention/`, `/partials/retention/<uuid>/approve/`, `/partials/retention/<uuid>/hold/`, `/retention/bulk-approve/`, `/retention/bulk-defer/`, `/retention/bulk-reject/`  
 **Views:** `src/core/views/retention.py`  
-**Services:** `src/core/services/retention.py`  
+**Services:** `src/core/retention/proposals.py`, `src/core/retention/enforcement.py`\
 **Management-Commands:** `enforce_retention`, `reencrypt_fields`  
 **E2E-Coverage:** `test_retention_dashboard.py`  
 **Spezial-Setup:** Testereignisse nach Kategorie (anonym, Kontaktstufe „Nur Pseudonym“/„Mit Zusatzangaben“) vorbereiten; Für anonyme/identifizierte Ereignisse `occurred_at` zurückdatieren; für qualifizierte Personen Ereignisse einem geschlossenen Fall zuordnen und dessen `closed_at` zurückdatieren. Trockenlauf über `docker compose -f docker-compose.prod.yml run --rm maintenance enforce_retention --dry-run`.

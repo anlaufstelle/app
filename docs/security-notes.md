@@ -749,15 +749,14 @@ Row-Level-Zugriff auf die Rohdaten haben.
 
 - On-Screen-**External-Report** `/statistics/external/` (HTML **und** `?format=json`) — [`build_external_report`](../src/core/reporting/external_report.py), Refs #921.
 - **Beispiel-Sachbericht-PDF** (`generate_sample_report_1_pdf` → `suppress_sample_report_1_stats`) — das am ehesten extern zirkulierende Artefakt, Refs #1278.
-- **Halbjahres-Sachbericht-PDF** im Standard-(externen-)Modus (`generate_report_pdf` → `suppress_report_stats`); `?internal=1` mit INTERN-Banner (Lead/Admin) bleibt roh — Security-Review R4.
 - **Randsummen** (`total_contacts`/`total`) unterhalb der Schwelle sind selbst Kleinstfallzahlen und werden ebenfalls unterdrückt — Security-Review R14.
 
 Gemeinsame Logik (Single Source of Truth): `_suppress_small` / `_suppress_stage_dict` /
 `_audit_feasible_span` / `apply_residual_guard` in
 [`external_report.py`](../src/core/reporting/external_report.py), gestützt auf den reinen
-Inferenz-Rechenkern [`disclosure.py`](../src/core/reporting/disclosure.py); die drei
-Public-Wrapper (`build_external_report`, `suppress_sample_report_1_stats`, `suppress_report_stats`)
-normalisieren nur die jeweilige Datenform — kein Copy-Paste der Suppression selbst. Seit
+Inferenz-Rechenkern [`disclosure.py`](../src/core/reporting/disclosure.py).
+`build_external_report` und `suppress_sample_report_1_stats` bereiten die jeweilige Datenform
+auf und nutzen dieselbe Unterdrückungslogik. Seit
 #1770 erzwingt das ein Architektur-Guard
 (`TestZentraleSuppressionsfunktion`), und die beiden sicherheitsrelevanten Entscheidungen jeder
 Aufrufstelle — gibt es eine publizierte **Randsumme** (`margin`) und welche kanonische
@@ -1289,9 +1288,9 @@ gehandhabt wie bei der Alterstabelle: ein wirklich leerer Zeitraum bekommt dense
 dass eine vorhandene Tabelle unverändert ihre Zeilen zeigt).
 
 *Erreichbar, nicht theoretisch:* 15 Dokumenttypen mit je einem Ereignis und drei gleich große
-Kontaktstufen lassen `suppress_report_stats` auf `{'total_contacts': None, 'unique_clients': None}`
-kollabieren — jede Zeile ist bei Randsumme 15 zwingend „1", und die vollständig sichtbare
-Stufentabelle hält die Randsumme rekonstruierbar. Der Fall ist als Utility-Reserve notiert: eine
+Kontaktstufen führen in `build_external_report` dazu, dass sämtliche Aufschlüsselungen
+und die beiden Kennzahlen unterdrückt werden. Bei Randsumme 15 muss jede Zeile „1“ sein.
+Die vollständig sichtbare Stufentabelle hält die Randsumme rekonstruierbar. Der Fall ist als Utility-Reserve notiert: eine
 gezieltere Eskalation (statt der Randsumme eine Zelle der *rekonstruierenden* Schwestertabelle
 opfern) würde die Dokumenttyp-Zeilen erhalten; sie ist nicht umgesetzt, weil die Fail-safe-Richtung
 Vorrang hatte.
@@ -1365,9 +1364,8 @@ irreführend.
 
 *Status (A1): **mitigiert*** (#1770).
 `with_no_person_row` in [`external_report.py`](../src/core/reporting/external_report.py) hängt
-die Zeile „Ohne Personenbezug" an `by_age_cluster` an — in `build_external_report` und
-`suppress_report_stats`, also in **jedem** Artefakt, das `total_contacts` publiziert. Die drei Auflagen
-sind einzeln verankert:
+die Zeile „Ohne Personenbezug" an `by_age_cluster` in `build_external_report` an. Die drei
+Auflagen sind einzeln verankert:
 
 1. **Immer emittiert, auch bei W = 0.** Datenunabhängige Existenz; W = 0 läuft als reguläre
    Kleinstzelle in die Suppression. Erschiene die Zeile nur bei W > 0, wäre ihre bloße Existenz die

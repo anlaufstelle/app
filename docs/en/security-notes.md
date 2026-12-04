@@ -44,9 +44,9 @@ Marks contain no source text: only target, field, date, account, timestamp and a
 
 ## Report display after disclosure protection
 
-Preview and export check the result protected by `prepare_export` before projecting columns. The bar chart receives published categories and counts in report order. Suppressed values remain marked gaps. The browser derives neither totals nor percentages. Successful exports record the published column keys in `report_columns`. The fixed-layout example activity report PDF omits the column list. Residual risks from different populations or combined releases still apply. See the [German disclosure analysis](../security-notes.md#berichtsdarstellung-nach-dem-schutz).
+The external HTML and JSON report and the example activity report share disclosure protection. Preview and export check the result protected by `prepare_export` before projecting columns. The bar chart receives published categories and counts in report order. Suppressed values remain marked gaps. The browser derives neither totals nor percentages. Successful exports record the published column keys in `report_columns`. The fixed-layout example activity report PDF omits the column list. Residual risks from different populations or combined releases still apply. See the [German disclosure analysis](../security-notes.md#berichtsdarstellung-nach-dem-schutz).
 
 <!-- translation-source: docs/security-notes.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: defcccb5145dd36df11be24397715fb562658927 -->
-<!-- translation-date: 2026-12-01 -->
+<!-- source-hash: 30b245b050f11b23d66b11b1040857c3a9aa42d6 -->
+<!-- translation-date: 2026-12-04 -->

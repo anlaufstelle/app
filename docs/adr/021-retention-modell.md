@@ -17,7 +17,7 @@ Die Defaults muessen mit den Datenschutzvorlagen in [`src/core/dsgvo_templates/`
 
 ## Decision
 
-Anlaufstelle implementiert ein **mehrstufiges Retention-Modell** mit getrennten Fristen pro Entitaetstyp, expliziter Legal-Hold-Schicht und eigener AuditLog-Pruning-Politik. Die Logik lebt im Submodul [`core.retention`](../../src/core/retention/), re-exportiert via `src/core/services/retention.py`.
+Anlaufstelle implementiert ein **mehrstufiges Retention-Modell** mit getrennten Fristen pro Entitaetstyp, expliziter Legal-Hold-Schicht und eigener AuditLog-Pruning-Politik. Die Aufrufer importieren die Funktionen direkt aus den Modulen unter [`core.retention`](../../src/core/retention/).
 
 - **Fristen pro Entitaet, nicht global.** Events, Cases, Clients, WorkItems und AuditLog haben je eigene Fristen, die in den Einrichtungs-Settings konfigurierbar sind. Default-Werte sind mit den DSGVO-Templates (Verarbeitungs-Verzeichnis, Aufbewahrungs- und Loeschkonzept) abgeglichen — eine Aenderung im Code zwingt zu einem Abgleich der Templates.
 - **Vier Soft-Delete-Strategien** statt Hard-Delete:
@@ -110,7 +110,6 @@ Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung 
 ## References
 
 - [`src/core/retention/`](../../src/core/retention/) — Submodule (`anonymization`, `audit_pruning`, `enforcement`, `eventhistory`, `legal_holds`, `proposals`, `strategies`)
-- `src/core/services/retention.py` — Re-Export-Stub fuer Bestands-Aufrufer
 - [`src/core/management/commands/enforce_retention.py`](../../src/core/management/commands/enforce_retention.py)
 - [`src/core/dsgvo_templates/`](../../src/core/dsgvo_templates/) — Verarbeitungs-Verzeichnis und Loeschkonzept
 - [`docs/ops-runbook.md` § 3 Cron-Jobs](../ops-runbook.md#3-cron-jobs)
