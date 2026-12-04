@@ -1,10 +1,11 @@
 # Performance Budgets (Refs #825)
 
-Diese Budgets sind 95-Perzentil-Antwortzeiten in Millisekunden für einen [Locust](https://locust.io/)-Lauf gegen eine isolierte Testdatenbank mit `seed --scale large`. Im Entwicklungs-Repository prüft ein nächtlicher Lauf (Nightly) sie automatisch: Überschreitet ein Endpunkt sein Budget, endet der Nightly rot und legt ein Issue an. Der Nightly-Workflow und seine Hilfsskripte gibt es nur im Entwicklungs-Repository, der veröffentlichte Quellstand enthält sie nicht. Dort sind die Budgets Referenzwerte für eine eigene Messung.
+Diese Budgets sind Vergleichswerte für das 95. Perzentil der Antwortzeiten in Millisekunden. Die Messung läuft mit Locust gegen eine isolierte Testdatenbank mit `seed --scale large`. [Locust](https://locust.io/)
+
 
 | Endpoint | Aufruf | Budget (p95) | Begründung |
 |---|---|---|---|
-| Zeitstrom | `GET /` | **500 ms** | Übersicht über Kontakte und Übergabe |
+| Startseite | `GET /` | **500 ms** | Rollenabhängige Übersicht. Locust erfasst den Aufruf unter `/timeline`. |
 | Personen-Liste | `GET /clients/` | **500 ms** | Pagination und Zeitpunkt des letzten sichtbaren Kontakts |
 | Kontakte-Liste | `GET /events/` | **500 ms** | Rollenbegrenzte Feldfilter und Hausverbots-Schalter — Refs #2825 |
 | Fall-Liste | `GET /cases/` | **500 ms** | Select-related auf `client` und `lead_user` |
@@ -20,7 +21,7 @@ Diese Budgets sind 95-Perzentil-Antwortzeiten in Millisekunden für einen [Locus
 
 ## Lokale Prüfung
 
-Der Nightly startet Gunicorn mit zwei Workern und je zwei Threads. Locust verwendet 25 gleichzeitige Nutzer:innen, startet fünf pro Sekunde und misst zwei Minuten. Zum Wiederholen lokal Gunicorn mit denselben Einstellungen starten und die isolierte Datenbank `anlaufstelle_perf` mit dem Django-Modul `anlaufstelle.settings.e2e` migrieren und befüllen.
+Gunicorn läuft mit zwei Workern und je zwei Threads. Locust verwendet 25 gleichzeitige Nutzer:innen, startet fünf pro Sekunde und misst zwei Minuten. Für die lokale Messung die isolierte Datenbank `anlaufstelle_perf` mit dem Django-Modul `anlaufstelle.settings.e2e` migrieren und befüllen und Gunicorn starten.
 
 ```bash
 export DJANGO_SETTINGS_MODULE=anlaufstelle.settings.e2e
@@ -34,7 +35,7 @@ Die Zusatzlast erfasst anonyme Kontakte, aktualisiert eigens angelegte Aufgaben 
 
 Die Spalte `95%` in `perf_stats.csv` wird mit [`performance-budgets.json`](performance-budgets.json) abgeglichen. Für vergleichbare Messungen Hardware, Datenmenge, Commit-SHA und Profil angeben.
 
-Die Startwerte für die vier neuen Endpunkte verwenden den lokalen Lauf mit 25 Nutzenden und `seed --scale large` vom 29. November 2026. Er maß 1.000 ms für die Kontakterfassung, 150 ms für den Aufgabenstatus, 160 ms für die Formularsuche und 2.000 ms für das Offline-Paket im 95. Perzentil. 590 Aufrufe waren erfolgreich. Im selben lokalen Lauf lagen sechs der bestehenden Lese-Budgets über ihrem Wert. Welche Budgets auf dem Nightly-Runner überschritten werden, stellt dessen erster Lauf fest. Bis dahin bleiben die bisherigen Budgets als Vergleichswerte unverändert stehen. Liegen sie auch dort darüber, endet der Nightly rot; dann wird der Pfad beschleunigt oder das Budget nach [Budget-Updates](#budget-updates) begründet angepasst.
+Die Startwerte für die vier neuen Endpunkte verwenden den lokalen Lauf mit 25 Nutzenden und `seed --scale large` vom 29. November 2026. Er maß 1.000 ms für die Kontakterfassung, 150 ms für den Aufgabenstatus, 160 ms für die Formularsuche und 2.000 ms für das Offline-Paket im 95. Perzentil. 590 Aufrufe waren erfolgreich. Im selben lokalen Lauf lagen sechs der bestehenden Lese-Budgets über ihrem Wert. Die Kalibrierung vergleicht wiederholte Messungen auf derselben Hardware. Bei dauerhaften Überschreitungen zuerst die Ursache prüfen und dann den Pfad beschleunigen oder das Budget begründet anpassen. [Budget-Updates](#budget-updates)
 
 ## Budget-Updates
 
