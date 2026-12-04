@@ -464,6 +464,43 @@ class TestColdStartShellAssets:
         finally:
             context.close()
 
+    @pytest.mark.parametrize(("width", "nav_label"), [(1280, "Hauptnavigation"), (390, "Mobile Navigation")])
+    def test_shared_navigation_links_match_after_a_cold_offline_start(self, browser, base_url, width, nav_label):
+        with browser.new_context(locale="de-DE", viewport={"width": width, "height": 920}) as context:
+            page = context.new_page()
+            _do_real_login(page, base_url)
+            _wait_for_active_service_worker(page)
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+            status = page.evaluate("async () => window.offlineStore.revalidateCachedFacility()")
+            assert status in {"refreshed", "not-modified"}
+
+            nav = page.get_by_role("navigation", name=nav_label)
+            links = nav.locator(
+                'a[href="/timeline/"][aria-current]:visible, a[href="/workitems/"]:visible, a[href="/clients/"]:visible'
+            )
+            describe_links = """nodes => nodes.map(node => ({
+                path: node.getAttribute('href'),
+                label: Array.from(node.childNodes).filter(item => item.nodeType === 3)
+                    .map(item => item.textContent.trim()).join(' ').trim()
+                    || node.querySelector('span')?.textContent?.trim(),
+                icon: node.querySelector('svg')?.innerHTML.trim(),
+                current: node.getAttribute('aria-current'),
+            }))"""
+            expect(links).to_have_count(3)
+            online = links.evaluate_all(describe_links)
+            _isolate_http_cache(page)
+            _go_offline(page)
+            page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+
+            expect(page.get_by_test_id("offline-zeitstrom")).to_be_visible()
+            expect(links).to_have_count(3)
+            assert links.evaluate_all(describe_links) == online
+            expect(nav.locator('a[href="/timeline/"][aria-current="page"]')).to_be_visible()
+            page.keyboard.press("Tab")
+            expect(page.get_by_role("link", name="Zum Inhalt springen")).to_be_focused()
+            page.keyboard.press("Tab")
+            expect(page.get_by_test_id("quick-exit-button")).to_be_focused()
+
 
 class TestOfflineCreateEntryFallback:
     """Refs #1524 (#1499): Kalt-Navigation auf die Create-Formulare
