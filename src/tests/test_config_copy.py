@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from django.urls import reverse
 
-from core.models import AuditLog, DocumentType, QuickTemplate
+from core.models import AuditLog, DocumentType, DocumentTypeField, FieldTemplate, QuickTemplate
 from core.packages.loader import load_package
 from core.packages.schema import parse_package
 
@@ -75,6 +75,62 @@ def test_copy_retargets_fields_conditions_and_quick_templates(source, admin_user
     second = copy_document_type(request, source)
     assert second.name == "Beratung (Kopie 2)"
     assert set(second.fields.values_list("field_template__slug", flat=True)) == {"dauer", "aufwand"}
+
+
+def test_copy_keeps_block_order_and_isolates_cloned_options(source, admin_user):
+    from core.services.config.block_order import iter_blocks_in_order
+    from core.services.packages.copy import copy_document_type
+
+    selection = FieldTemplate.objects.create(
+        facility=source.facility,
+        name="Auswahl",
+        field_type=FieldTemplate.FieldType.SELECT,
+        options_json=[{"slug": "a", "label": "Original"}],
+    )
+    DocumentTypeField.objects.create(
+        document_type=source, field_template=selection, field_group=source.field_groups.get(), sort_order=1
+    )
+    request = SimpleNamespace(user=admin_user, current_facility=source.facility, META={})
+    copied = copy_document_type(request, source, name="Title", clone_fields=True)
+    assert copied.slug == "title-2"
+
+    def block_positions(kind):
+        return [
+            ("group", block["group"].sort_order, [field.sort_order for field in block["fields"]])
+            if block["kind"] == "group"
+            else ("field", block["field"].sort_order)
+            for block in iter_blocks_in_order(kind)
+        ]
+
+    assert block_positions(copied) == block_positions(source) == [("group", 1, [0, 1]), ("field", 2)]
+    cloned_selection = copied.fields.get(field_template__field_type=FieldTemplate.FieldType.SELECT).field_template
+    assert cloned_selection.pk != selection.pk
+    cloned_selection.options_json = [{"slug": "a", "label": "Kopie"}]
+    cloned_selection.save(update_fields=["options_json"])
+    selection.refresh_from_db()
+    assert selection.options_json[0]["label"] == "Original"
+
+
+def test_copy_rolls_back_type_fields_and_presets_if_audit_fails(source, admin_user, monkeypatch):
+    from core.services.packages import copy
+
+    request = SimpleNamespace(user=admin_user, current_facility=source.facility, META={})
+    models = (DocumentType, FieldTemplate, QuickTemplate)
+    counts = [model.objects.for_facility(source.facility).count() for model in models]
+
+    def fail_audit(*args, **kwargs):
+        assert [model.objects.for_facility(source.facility).count() for model in models] == [
+            counts[0] + 1,
+            counts[1] + 2,
+            counts[2] + 1,
+        ]
+        raise RuntimeError("audit unavailable")
+
+    monkeypatch.setattr(copy, "log_audit_event", fail_audit)
+    with pytest.raises(RuntimeError, match="audit unavailable"):
+        copy.copy_document_type(request, source, clone_fields=True, include_quick_templates=True)
+
+    assert [model.objects.for_facility(source.facility).count() for model in models] == counts
 
 
 def test_copy_form_rejects_conditions_without_fields(client, admin_user, source):
