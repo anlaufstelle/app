@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
+from django.utils.translation import override
 
 from core.forms.knowledge import KnowledgeArticleForm
 from core.models import (
@@ -20,10 +21,17 @@ from core.services.knowledge_schema import (
     KNOWLEDGE_TITLE,
     assign_knowledge_core_fields,
     ensure_knowledge_schema,
+    knowledge_category_label,
     knowledge_field_templates,
 )
 
 pytestmark = pytest.mark.django_db
+
+
+def test_seeded_category_labels_translate_and_custom_categories_keep_their_label():
+    with override("en"):
+        assert knowledge_category_label("ablaeufe", "Abläufe") == "Procedures"
+        assert knowledge_category_label("eigene-kategorie", "Abläufe") == "Abläufe"
 
 
 def test_knowledge_schema_is_read_only_until_first_article(facility, doc_type_contact):
@@ -31,6 +39,10 @@ def test_knowledge_schema_is_read_only_until_first_article(facility, doc_type_co
     contact_field_ids = set(doc_type_contact.fields.values_list("field_template_id", flat=True))
     defaults = knowledge_field_templates(facility)
     assert [field.slug for field in defaults] == expected_slugs
+    assert [field.name for field in defaults] == ["Artikeltitel", "Artikelkategorie", "Artikelinhalt"]
+    assert all(field.facility_id == facility.pk for field in defaults)
+    assert defaults[0].options_json == defaults[2].options_json == []
+    assert defaults[1].options_json
     assert all(field._state.adding for field in defaults)
     assert not DocumentType.objects.for_facility(facility).filter(entity_type="knowledge").exists()
 
@@ -39,6 +51,7 @@ def test_knowledge_schema_is_read_only_until_first_article(facility, doc_type_co
     stored = knowledge_field_templates(facility)
     assert [field.slug for field in stored] == expected_slugs
     assert [field.field_type for field in stored] == ["text", "select", "textarea"]
+    assert [field.slug for field in knowledge_field_templates(facility, knowledge_type)] == expected_slugs
     assert all(not field._state.adding for field in stored)
     assert set(doc_type_contact.fields.values_list("field_template_id", flat=True)) == contact_field_ids
 
@@ -70,9 +83,10 @@ def test_existing_field_collision_keeps_other_catalogue_intact(facility, doc_typ
     )
     DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=unrelated)
 
-    with pytest.raises(ValidationError):
+    with override("de"), pytest.raises(ValidationError) as error:
         ensure_knowledge_schema(facility)
 
+    assert error.value.messages == ["Eine vorhandene Feldvorlage verwendet eine Kennung der Wissensdatenbank."]
     unrelated.refresh_from_db()
     assert unrelated.field_type == "number"
     assert not DocumentType.objects.for_facility(facility).filter(entity_type="knowledge").exists()
@@ -80,6 +94,7 @@ def test_existing_field_collision_keeps_other_catalogue_intact(facility, doc_typ
 
 def test_knowledge_schema_keeps_existing_catalogue_labels(facility):
     document_type = DocumentType.objects.create(facility=facility, name="Wissensartikel")
+    DocumentType.objects.create(facility=facility, name="Wissensartikel (2)")
     existing_field = FieldTemplate.objects.create(
         facility=facility, name="Artikeltitel", slug="bisheriger-artikeltitel"
     )
@@ -91,9 +106,19 @@ def test_knowledge_schema_keeps_existing_catalogue_labels(facility):
 
     assert document_type.name == "Wissensartikel"
     assert existing_field.name == "Artikeltitel"
-    assert knowledge_type.name != document_type.name
-    assert title.name != existing_field.name
+    assert knowledge_type.name == "Wissensartikel (3)"
+    assert title.name == "Artikeltitel (2)"
     assert title.slug == KNOWLEDGE_TITLE
+
+
+def test_core_article_field_cannot_be_added_to_a_contact_type(facility, doc_type_contact):
+    ensure_knowledge_schema(facility)
+    title = FieldTemplate.objects.for_facility(facility).get(slug=KNOWLEDGE_TITLE)
+
+    with pytest.raises(ValidationError):
+        DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=title)
+
+    assert not doc_type_contact.fields.filter(field_template=title).exists()
 
 
 def test_knowledge_document_type_config_shows_the_protected_templates(client, admin_user, facility):
