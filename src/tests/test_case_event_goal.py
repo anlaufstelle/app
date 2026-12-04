@@ -2,11 +2,13 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
-from core.models import AuditLog, Case, LegalHold
+from core.models import AuditLog, Case, Event, LegalHold
 from core.services.case.cases import assign_event_to_case, remove_event_from_case
 from core.services.case.goals import create_goal, create_milestone, delete_milestone
+from core.services.case.state_contract import EVENT_WRITE_GONE_MESSAGE
 from core.services.events import create_event
 from core.services.events.crud import event_form_state_token
+from tests._row_lock_helpers import mitschnitt
 
 pytestmark = pytest.mark.django_db
 
@@ -63,6 +65,25 @@ def test_moving_or_removing_the_contact_clears_both_links(contact, case_open, st
     remove_event_from_case(contact, staff_user, expected_case=target)
     contact.refresh_from_db()
     assert (contact.case, contact.goal, contact.milestone) == (None, None, None)
+
+
+def test_contact_moved_before_the_event_lock_cannot_be_linked_to_the_old_goal(contact, case_open, staff_user):
+    from core.services.case.goals import set_event_goal
+
+    target = Case.objects.create(facility=case_open.facility, client=case_open.client, title="Anderer Fall")
+    goal = create_goal(case_open, staff_user, "Beratung")
+    milestone = create_milestone(goal, staff_user, "Erstgespräch")
+    with mitschnitt() as recording:
+        recording.nach_sperre("core_client", lambda: Event.objects.filter(pk=contact.pk).update(case=target))
+        with pytest.raises(ValidationError) as error:
+            set_event_goal(case_open, contact, staff_user, goal=goal, milestone=milestone)
+
+    assert error.value.messages == [EVENT_WRITE_GONE_MESSAGE]
+    assert recording.offene_schranken() == []
+    assert [query.traegt(case_id=[case_open.pk]) for query in recording.sperren("core_event")] == [True]
+    contact.refresh_from_db()
+    assert (contact.goal_id, contact.milestone_id) == (None, None)
+    assert not AuditLog.objects.filter(action=AuditLog.Action.EVENT_GOAL_ASSIGNED, target_id=contact.pk).exists()
 
 
 def test_contact_hold_prevents_goal_assignment(contact, case_open, staff_user, admin_user):
