@@ -30,6 +30,7 @@ from playwright.sync_api import expect
 
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
+from .test_offline_create_shell_journeys import _cache_client_bundle, _shell
 
 pytestmark = pytest.mark.e2e
 
@@ -248,6 +249,65 @@ def test_cold_offline_zeitstrom_renders_chronicle_including_anonymous(browser, b
             page.context.set_offline(False)
             page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
         context.close()
+
+
+def test_zeitstrom_date_and_type_match_online_and_cold_offline(browser, base_url, e2e_env):
+    day, person_id, type_id, other_type_id, matching_id = _shell(
+        e2e_env,
+        """
+from datetime import datetime, time, timedelta
+from uuid import uuid4
+
+from django.utils import timezone
+
+from core.models import Client, DocumentType, Event, User
+
+staff = User.objects.get(username='miriam')
+suffix = uuid4().hex[:8]
+person = Client.objects.create(facility=staff.facility, contact_stage='identified',
+                               pseudonym=f'E2E-Chronik-{suffix}', created_by=staff)
+kind = DocumentType.objects.create(facility=staff.facility, name=f'E2E-Chronik-Kontakt-{suffix}')
+other_kind = DocumentType.objects.create(facility=staff.facility, name=f'E2E-Chronik-Termin-{suffix}')
+day = timezone.localdate() - timedelta(days=1)
+start = timezone.make_aware(datetime.combine(day, time.min))
+
+def add_contact(document_type, occurred_at):
+    return Event.objects.create(facility=staff.facility, client=person, created_by=staff,
+                                document_type=document_type, occurred_at=occurred_at)
+
+matching = add_contact(kind, start + timedelta(minutes=30))
+add_contact(kind, start - timedelta(minutes=1))
+add_contact(other_kind, start + timedelta(hours=12))
+print(day.isoformat(), person.pk, kind.pk, other_kind.pk, matching.pk)
+""",
+    )[-1].split()
+
+    try:
+        # A browser in a different time zone must use the application's date boundary.
+        with browser.new_context(locale="de-DE", timezone_id="America/Los_Angeles") as context:
+            page = context.new_page()
+            _do_real_login(page, base_url)
+            _wait_for_active_service_worker(page)
+            assert _cache_client_bundle(page, person_id)["ok"]
+            path = f"/timeline/?date={day}&time_filter=all&doc_type={type_id}"
+
+            page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
+            online_row = page.locator("#feed-list").get_by_test_id("event-card-toggle")
+            expect(online_row).to_have_count(1)
+            expect(online_row).to_have_attribute("aria-controls", f"event-detail-{matching_id}")
+
+            _go_cold_offline(page, base_url, path)
+            offline_row = page.get_by_test_id("offline-zeitstrom-row")
+            expect(offline_row).to_have_count(1)
+            expect(offline_row).to_have_attribute("data-pk", matching_id)
+    finally:
+        _shell(
+            e2e_env,
+            "from core.models import Client, DocumentType, Event;"
+            f" Event.objects.filter(client_id={person_id!r}).delete();"
+            f" Client.objects.filter(pk={person_id!r}).delete();"
+            f" DocumentType.objects.filter(pk__in={[type_id, other_type_id]!r}).delete()",
+        )
 
 
 def test_cold_offline_home_opens_the_local_chronicle(browser, base_url):
