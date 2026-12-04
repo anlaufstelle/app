@@ -478,11 +478,18 @@
                     </template>
                     <div class="space-y-2" x-show="hasCases">
                         <template x-for="caseRec in data.cases" :key="caseRec.pk">
-                            <div class="block bg-surface border border-subtle rounded-[10px] p-3">
+                            <div class="block bg-surface border border-subtle rounded-[10px] p-3" data-testid="offline-case-row">
                                 <div class="flex items-center justify-between">
                                     <span class="text-[12px] font-semibold text-ink break-words" x-text="caseRec.title"></span>
                                     <span class="text-xs text-ink-muted" x-text="caseRec.status_display"></span>
                                 </div>
+                                <template x-if="caseRec.active_legal_hold">
+                                    <p class="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-soft"
+                                       data-testid="offline-case-hold-status">
+                                        <strong>{% trans "Aufbewahrungssperre (Legal Hold)" %}</strong>
+                                        <span>{% trans "Schreibgeschützt" %}</span>
+                                    </p>
+                                </template>
                             </div>
                         </template>
                     </div>

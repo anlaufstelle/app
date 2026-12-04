@@ -33,9 +33,10 @@ import uuid
 from contextlib import suppress
 
 import pytest
+from playwright.sync_api import expect
 
 from ._axe import AXE_TAGS, run_axe
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, wait_for_active_service_worker
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 
@@ -117,6 +118,43 @@ def _open_offline_detail(page, base_url, client_pk):
 def _go_offline(page):
     page.context.set_offline(True)
     page.evaluate("window.dispatchEvent(new Event('offline'))")
+
+
+def test_offline_case_card_identifies_the_held_case(browser, base_url, e2e_env):
+    suffix = uuid.uuid4().hex[:8]
+    held_title, free_title = f"Gesperrter Fall {suffix}", f"Freier Fall {suffix}"
+    reason = "Interner synthetischer Prüfgrund"
+    person_id = _shell(
+        e2e_env,
+        "from core.models import Case, Client, LegalHold, User;"
+        " user = User.objects.get(username='miriam');"
+        " person = Client.objects.create(facility=user.facility, created_by=user, contact_stage='identified',"
+        f" pseudonym='E2E-Hold-{suffix}');"
+        f" held = Case.objects.create(facility=user.facility, client=person, title={held_title!r});"
+        f" Case.objects.create(facility=user.facility, client=person, title={free_title!r});"
+        " LegalHold.objects.create(facility=user.facility, target_type='Case', target_id=held.pk,"
+        f" created_by=User.objects.get(username='emma'), reason={reason!r});"
+        " print(person.pk)",
+    )[-1]
+
+    with browser.new_context(locale="de-DE", viewport={"width": 390, "height": 844}) as context:
+        page = context.new_page()
+        page.set_default_timeout(15000)
+        _do_real_login(page, base_url)
+        wait_for_active_service_worker(page)
+        assert _cache_bundle(page, person_id)["ok"]
+        _go_offline(page)
+        page.goto(f"{base_url}/clients/{person_id}/", wait_until="domcontentloaded")
+
+        cases = page.get_by_test_id("offline-case-section")
+        expect(cases.get_by_text(held_title, exact=True)).to_be_visible()
+        expect(cases.get_by_text(free_title, exact=True)).to_be_visible()
+        rows = cases.get_by_test_id("offline-case-row")
+        status = rows.filter(has_text=held_title).get_by_test_id("offline-case-hold-status")
+        expect(status.get_by_text("Aufbewahrungssperre (Legal Hold)", exact=True)).to_be_visible()
+        expect(status.get_by_text("Schreibgeschützt", exact=True)).to_be_visible()
+        expect(rows.filter(has_text=free_title).get_by_test_id("offline-case-hold-status")).to_have_count(0)
+        expect(cases.get_by_text(reason, exact=True)).to_have_count(0)
 
 
 class TestOfflineDetailTouchTargets:

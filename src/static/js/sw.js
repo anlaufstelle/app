@@ -213,7 +213,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3194: v83 -> v84 -- the precached client list links the help page
 // under /help/clients/ instead of /help/personen/; the bump replaces the
 // cached shell on installed devices.
-const CACHE_NAME = "anlaufstelle-v84";
+// Refs #3123: v85 refreshes the offline person dossier to show held cases.
+const CACHE_NAME = "anlaufstelle-v85";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
