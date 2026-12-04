@@ -34,7 +34,7 @@ Contact stages affect permitted [documentation types](glossary.md), deletion wor
 
 The [event](glossary.md) is the fundamental unit of documentation: a timestamped record of something that happened -- a brief visit, a crisis conversation, a needle exchange, an accompaniment to the social welfare office. Every event belongs to a documentation type and optionally to a person.
 
-The start page shows events as a chronological stream, optionally filtered by a named [time filter](glossary.md). Time filters are saved time windows with a label (e.g. "Night shift 21:30--09:00") used by the timeline, handover and tally views, not statistics. Events do not reference them; shift handover notes do, with deletion protection and frozen window boundaries.
+The dedicated timeline page (`/timeline/`) shows events for the selected day, with an optional named [time filter](glossary.md). The role-based start page offers quick actions, a short feed preview, tasks and handover for operational staff. Managers land on a work centre with links to deletion requests, retention proposals and statistics. Time filters are saved time windows with a label (e.g. "Night shift 21:30--09:00") used by the timeline, handover and tally views, not statistics. Events do not reference them; shift handover notes do, with deletion protection and frozen window boundaries.
 
 ### Contacts list
 
@@ -407,5 +407,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 0c536ee573bfef2081c2426aebc41f91e2bb7c53 -->
+<!-- source-hash: 9d28547c76aff51120e3c795a046133549cfdfcd -->
 <!-- translation-date: 2026-12-01 -->

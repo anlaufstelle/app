@@ -217,7 +217,7 @@ Anlaufstelle folgt acht Leitprinzipien, die als Entscheidungsregeln bei Zielkonf
 
 Die primäre Organisationseinheit der Dokumentation ist die Chronik einer Person — der zeitliche Verlauf aller Kontakte, Leistungen und Ereignisse, zugeordnet über das Pseudonym. Zeitliche Gruppierungen (benannte Zeitfilter wie „Nachtdienst" oder „Vormittag") sind Sichten auf diese Chronik, nicht deren Container.
 
-*Das bedeutet konkret:* Jedes dokumentierte Ereignis gehört zu einer Person (oder ist anonym). Die Startseite zeigt den aktuellen Zeitstrom — gefiltert nach dem aktiven Zeitfilter der Einrichtung oder einem frei wählbaren Zeitraum. Zeitfilter sind gespeicherte Konfiguration; Ereignisse bleiben zeitgestempelte Einzelobjekte. Schichtnotizen sind an ein Schichtdatum und optional an einen Zeitfilter gebunden; ihre Fenstergrenzen werden bei der Anlage eingefroren.
+*Das bedeutet konkret:* Jedes dokumentierte Ereignis gehört zu einer Person (oder ist anonym). Der Zeitstrom ist eine eigene Seite. Er zeigt die Ereignisse für den gewählten Tag und bei Bedarf für eine Schicht. Die Startseite bietet eine kurze Feed-Vorschau und einen Einstieg zum Zeitstrom. Zeitfilter sind gespeicherte Konfiguration; Ereignisse bleiben zeitgestempelte Einzelobjekte. Schichtnotizen sind an ein Schichtdatum und optional an einen Zeitfilter gebunden; ihre Fenstergrenzen werden bei der Anlage eingefroren.
 
 ### Prinzip 2: Einrichtung als Ausgangspunkt
 
@@ -313,12 +313,12 @@ Jonas ist 41, zuständig für die IT bei einem Trägerverband, der fünf niedrig
 
 Selin sitzt am PC im Büro. Eine Besucherin kommt herein, nimmt einen Kaffee und setzt sich in den Aufenthaltsraum.
 
-1. Selin öffnet die Startseite — sie sieht den aktuellen Zeitstrom (gefiltert auf den Zeitraum „Nachtdienst 21:30–09:00", den die Einrichtung als benannten Zeitfilter konfiguriert hat).
+1. Selin öffnet die Startseite. Sie sieht unter anderem die Vorschau der jüngsten Einträge und die Schnellaktionen.
 2. Sie öffnet „Neu erstellen“ → „Kontakt dokumentieren“.
 3. Sie sucht im Personenfeld das vorhandene Pseudonym „Maus“ und wählt den Treffer.
 4. Sie wählt den Dokumentationstyp „Kontakt“ — der Standardkatalog bietet unter anderem „Dauer“ (Zahl in Minuten) und „Leistungen“ (Mehrfachauswahl, etwa Essen, Kleidung, Duschen oder Beratung).
 5. Sie trägt beispielsweise 10 Minuten ein, wählt „Essen“ und klickt „Speichern“.
-6. Der Eintrag erscheint sofort in der Übersicht.
+6. Der Eintrag erscheint im Zeitstrom.
 
 Für einen anonymen Kontakt bleibt die Personenzuordnung leer; die Dokumentation wird als anonymes Ereignis gespeichert.
 
@@ -372,7 +372,7 @@ Das Versprechen „Erlernbar in 2–3 Stunden" ist bewusst ambitioniert. Es bezi
 
 Die Einstiegshürde wird niedrig gehalten durch:
 
-- **Zeitstrombasierte Startseite** — beim Login sieht man sofort, was relevant ist: die Ereignisse des aktuellen Zeitraums, offene Hinweise und Aufgaben, aktive Hausverbote. Kein Dashboard mit 20 Kacheln.
+- **Startseite nach Rolle** — Fachkräfte und Assistenz sehen unter anderem Schnellaktionen, eine Feed-Vorschau, offene Aufgaben und die Übergabe. Die Leitung öffnet ihre Arbeitszentrale mit Einstiegen zu Löschanträgen, Löschvorschlägen und Statistik. Mitarbeitende können die Bausteine für ihr Konto und ihre Einrichtung anpassen.
 - **Ein-Formular-Erfassung** — der häufigste Vorgang (Kontakt dokumentieren) braucht maximal drei Klicks und zwei Eingabefelder.
 - **Kontexthilfe** — an ausgewählten Stellen (Kontaktstufe, Feldbedingungen, 4-Augen-Löschung, Löschfristen und Offline-Modus) mit Erläuterung und gegebenenfalls Link zur In-App-Hilfe; die Hilfe-Übersicht verlinkt das Benutzerhandbuch.
 - **Domänenbibliothek** — vorkonfigurierte Dokumentationstypen für typische Einrichtungstypen. Keine leere Datenbank, sondern ein sinnvoller Startzustand.
@@ -385,7 +385,7 @@ Die Einstiegshürde wird niedrig gehalten durch:
 
 Alles in Anlaufstelle ist ein Ereignis in einer Chronik. Ein Kurzbesuch, ein Krisengespräch, ein Spritzentausch, eine Begleitung zum Sozialamt — jedes dieser Vorkommnisse wird als zeitgestempeltes Ereignis festgehalten, zugeordnet zu einer Person (oder anonym) und einem Dokumentationstyp.
 
-Es gibt kein Formulararchiv, das man durchblättert. Die Dokumentation ist ein Zeitstrom: Was ist wann passiert? Die Startseite zeigt die Ereignisse des aktuellen Zeitraums. Die Personenansicht zeigt die Chronik einer Person. Die Statistik aggregiert über Ereignisse. Alles bezieht sich auf denselben Grundbaustein: das Ereignis.
+Es gibt kein Formulararchiv, das man durchblättert. Die Dokumentation ist ein Zeitstrom: Was ist wann passiert? Die Zeitstrom-Seite zeigt die Ereignisse des gewählten Tages und bei Bedarf einer Schicht. Die Personenansicht zeigt die Chronik einer Person. Die Statistik aggregiert über Ereignisse. Alles bezieht sich auf denselben Grundbaustein: das Ereignis.
 
 Jedes Ereignis gehört zu einem Dokumentationstyp, der festlegt, welche Felder es hat, welche Sensitivitätsstufe gilt und wie lange es aufbewahrt wird. Die Dokumentationstypen sind konfigurierbar — eine Einrichtung kann eigene Typen definieren, ohne den Code zu ändern.
 
@@ -401,7 +401,7 @@ Anlaufstelle bildet diese Vielfalt durch benannte Zeitfilter ab. Ein Zeitfilter 
 | Frühdienst | 08:00 | 14:00 |
 | Nachmittag | 13:00 | 17:00 |
 
-Zeitfilter sind optional. Eine Einrichtung kann beliebig viele definieren oder gar keine — dann arbeitet die Startseite mit einem Standardzeitraum (z.B. „Heute" oder „Letzte 24 Stunden"). Zeitfilter werden in Zeitstrom, Übergabe und Strichliste verwendet, nicht in der Statistik. Sie ändern keine Ereigniszeitpunkte. Schichtnotizen referenzieren ihren Zeitfilter mit Löschschutz (`PROTECT`); die bei der Anlage gespeicherten Schicht- und Bearbeitungsgrenzen bleiben bei späteren Filteränderungen unverändert.
+Zeitfilter sind optional. Eine Einrichtung kann beliebig viele definieren oder gar keine — dann zeigt der Zeitstrom den gewählten Tag ohne Schichtfilter. Zeitfilter werden in Zeitstrom, Übergabe und Strichliste verwendet, nicht in der Statistik. Sie ändern keine Ereigniszeitpunkte. Schichtnotizen referenzieren ihren Zeitfilter mit Löschschutz (`PROTECT`); die bei der Anlage gespeicherten Schicht- und Bearbeitungsgrenzen bleiben bei späteren Filteränderungen unverändert.
 
 ### Kontaktstufen und Pseudonymisierung
 
