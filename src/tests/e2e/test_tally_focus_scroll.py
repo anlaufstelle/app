@@ -9,6 +9,7 @@ is long enough for the page to scroll, at a desktop and a phone viewport.
 import re
 
 import pytest
+from django.utils import timezone
 from playwright.sync_api import expect
 
 from ._helpers import (
@@ -184,8 +185,9 @@ class TestTallyStrokeKeepsPlace:
 
     def _open(self, page, base_url, viewport_name):
         page.set_viewport_size(VIEWPORTS[viewport_name])
-        # The seeded feed can straddle the start of the active shift.
-        page.goto(f"{base_url}/timeline/?time_filter=all", wait_until="domcontentloaded")
+        # The seeded night shift covers both sides of midnight. A calendar day covers the shift changes.
+        query = "" if timezone.localtime().hour in (23, 0) else "?time_filter=all"
+        page.goto(f"{base_url}/timeline/{query}", wait_until="domcontentloaded")
         tile = tally_tile(page, "Kontakt")
         expect(tile).to_be_visible()
         page.evaluate("() => window.scrollTo(0, 0)")
