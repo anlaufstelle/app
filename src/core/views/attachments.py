@@ -229,8 +229,7 @@ class AttachmentListView(
     eine personen-/falleigene Zeile waere ueber den Event-Join unsichtbar
     gewesen.
 
-    Sichtbarkeit (alles VOR dem ``[:200]``-Slice, damit unsichtbare Zeilen
-    keine sichtbaren aus dem Fenster draengen):
+    Die Sichtbarkeitsregeln gelten vor Trefferzählung und Seitennavigation:
 
     * Owner nicht im Papierkorb (je Owner-Typ, ``NULL``-tolerant),
     * Doc-Type-Sensitivity des Owners ueber eine ``Coalesce``-Annotation ueber
