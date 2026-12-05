@@ -1,11 +1,12 @@
 """A contact dated past its retention deadline is refused instead of wiped overnight (Refs #3029)."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from core.forms.events import EventMetaForm
 from core.models import Event, LegalHold
 
 
@@ -58,6 +59,27 @@ class TestOccurredAtBeyondRetention:
         assert response.status_code == 302
         assert Event.objects.filter(document_type=doc_type_contact).exists()
 
+    @pytest.mark.parametrize(("minutes_from_cutoff", "expired"), [(-1, True), (0, False)])
+    def test_anonymous_contact_at_the_retention_cutoff(
+        self, facility, staff_user, doc_type_contact, settings_obj, monkeypatch, minutes_from_cutoff, expired
+    ):
+        now = datetime(2026, 2, 1, 12, 0, tzinfo=UTC)
+        monkeypatch.setattr(timezone, "now", lambda: now)
+        occurred_at = (
+            now - timedelta(days=settings_obj.retention_anonymous_days) + timedelta(minutes=minutes_from_cutoff)
+        )
+        form = EventMetaForm(
+            data={
+                "document_type": str(doc_type_contact.pk),
+                "occurred_at": timezone.localtime(occurred_at).strftime("%Y-%m-%dT%H:%M"),
+            },
+            facility=facility,
+            user=staff_user,
+        )
+
+        assert form.is_valid() is not expired, form.errors
+        assert form.has_error("occurred_at", code="retention_expired") is expired
+
     def test_identified_person_uses_the_longer_period(self, client, staff_user, doc_type_contact, client_identified):
         client.force_login(staff_user)
 
@@ -80,6 +102,34 @@ class TestOccurredAtBeyondRetention:
         response = _create(client, doc_type_contact, 400, client=str(client_identified.pk))
 
         assert response.status_code == 302
+
+    @pytest.mark.parametrize("held", [False, True])
+    def test_expired_date_depends_on_whether_the_linked_case_is_held(
+        self, facility, staff_user, doc_type_contact, case_open, held
+    ):
+        if held:
+            LegalHold.objects.create(
+                facility=facility,
+                target_type="Case",
+                target_id=case_open.pk,
+                reason="Verfahren",
+                created_by=staff_user,
+            )
+
+        # A hold changes the date validation here, not the permission to write to the case.
+        form = EventMetaForm(
+            data={
+                "document_type": str(doc_type_contact.pk),
+                "occurred_at": _days_back(400).strftime("%Y-%m-%dT%H:%M"),
+                "client": str(case_open.client_id),
+                "case": str(case_open.pk),
+            },
+            facility=facility,
+            user=staff_user,
+        )
+
+        assert form.is_valid() is held, form.errors
+        assert form.has_error("occurred_at", code="retention_expired") is not held
 
     def test_old_contact_stays_editable(self, client, staff_user, facility, doc_type_contact):
         event = Event.objects.create(
