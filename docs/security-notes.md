@@ -747,8 +747,8 @@ Row-Level-Zugriff auf die Rohdaten haben.
 
 **Suppression aktiv (verdrahtet + getestet):**
 
-- On-Screen-**External-Report** `/statistics/external/` (HTML **und** `?format=json`) — [`build_external_report`](../src/core/reporting/external_report.py), Refs #921.
-- **Beispiel-Sachbericht-PDF** (`generate_sample_report_1_pdf` → `suppress_sample_report_1_stats`) — das am ehesten extern zirkulierende Artefakt, Refs #1278.
+- **Allgemeine Kennzahlen** unter Statistik → Datensatz-Berichte. Vorschau und Downloads verwenden die mit `build_external_report` geschützten Live-Zahlen. [Berichts-Backend](../src/core/reporting/backends/general_key_figures.py)
+- **Beispiel-Sachbericht**. `prepare_export` wendet `suppress_sample_report_1_stats` auf die Daten des jeweiligen Formats an. Das PDF kann gespeicherte Monatswerte enthalten. [Berichts-Backend](../src/core/reporting/backends/sample_report_1.py)
 - **Randsummen** (`total_contacts`/`total`) unterhalb der Schwelle sind selbst Kleinstfallzahlen und werden ebenfalls unterdrückt — Security-Review R14.
 
 Gemeinsame Logik (Single Source of Truth): `_suppress_small` / `_suppress_stage_dict` /
@@ -774,7 +774,7 @@ Einzelfälle direkt einsehen. Eine Aggregat-Suppression brächte hier **keinen P
 aber **Usability-Kosten** (das eigene operative Dashboard zeigte „unterdrückt" auf Zahlen,
 die die Rolle regulär sehen darf). Die Schutzgrenze ist der **Zweck des Artefakts** (externe
 Weitergabe vs. interne Steuerung), **nicht** die betrachtende Person — deshalb unterdrückt der
-On-Screen-External-Report (WYSIWYG-Vorschau des Herausgabe-Artefakts) trotz identischer
+Bericht „Allgemeine Kennzahlen“ schon in der Vorschau trotz identischer
 Betrachterrolle. Ändert sich diese Entscheidung (Suppression im internen Pfad), muss diese
 Notiz mit — festgeschrieben in `test_statistics_hybrid.py::TestDashboardKAnonScopeRaw` und
 `test_statistics_trend.py::TestTrendKAnonScopeRaw`.
