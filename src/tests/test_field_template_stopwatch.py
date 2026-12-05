@@ -35,6 +35,28 @@ def test_translated_stopwatch_messages(language, singular, plural):
     assert attrs["data-stopwatch-msg-stopped"].format(minutes=3) == plural
 
 
+@pytest.mark.parametrize(
+    ("attribute", "german", "english"),
+    [
+        ("label", "Stoppuhr", "Stopwatch"),
+        ("pause", "Pause", "Pause"),
+        ("reset", "Zurücksetzen", "Reset"),
+        ("running", "läuft seit {time}", "running since {time}"),
+        ("paused", "pausiert", "paused"),
+        ("msg-started", "Stoppuhr läuft.", "Stopwatch running."),
+        ("msg-paused", "Stoppuhr pausiert.", "Stopwatch paused."),
+        ("msg-reset", "Stoppuhr zurückgesetzt.", "Stopwatch reset."),
+    ],
+)
+def test_translated_stopwatch_controls(attribute, german, english):
+    for language, expected in (("de", german), ("en", english)):
+        with translation.override(language):
+            # The HTML parser normalizes attribute names before JavaScript reads them.
+            attrs = {key.lower(): value for key, value in stopwatch_attributes().items()}
+
+        assert attrs[f"data-stopwatch-{attribute}"] == expected
+
+
 def _duration_type(facility, *, stopwatch=True, name="Beratung", **template_kwargs):
     document_type = DocumentType.objects.create(facility=facility, name=name, tally_enabled=True)
     field_template = FieldTemplate.objects.create(
