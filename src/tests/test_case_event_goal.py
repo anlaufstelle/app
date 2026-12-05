@@ -3,7 +3,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from core.models import AuditLog, Case, Event, LegalHold
-from core.services.case.cases import assign_event_to_case, remove_event_from_case
+from core.services.case.cases import assign_event_to_case, close_case, remove_event_from_case
 from core.services.case.goals import create_goal, create_milestone, delete_milestone
 from core.services.case.state_contract import EVENT_WRITE_GONE_MESSAGE
 from core.services.events import create_event
@@ -101,6 +101,20 @@ def test_contact_hold_prevents_goal_assignment(contact, case_open, staff_user, a
         set_event_goal(case_open, contact, staff_user, goal=goal)
     contact.refresh_from_db()
     assert contact.goal_id is None
+
+
+def test_closed_case_rejects_goal_assignment_from_a_stale_form(contact, case_open, staff_user):
+    from core.services.case.goals import set_event_goal
+
+    goal = create_goal(case_open, staff_user, "Beratung")
+    close_case(Case.objects.get(pk=case_open.pk), staff_user)
+
+    with pytest.raises(ValidationError, match="Fall ist nicht mehr verfügbar"):
+        set_event_goal(case_open, contact, staff_user, goal=goal)
+
+    contact.refresh_from_db()
+    assert contact.goal_id is None
+    assert not AuditLog.objects.filter(action=AuditLog.Action.EVENT_GOAL_ASSIGNED, target_id=contact.pk).exists()
 
 
 def test_contact_time_fields_are_in_access_export_and_offline_bundle(

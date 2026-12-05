@@ -13,7 +13,7 @@ from core.services.form_state import FormStateConflictError
 pytestmark = pytest.mark.django_db
 
 
-def test_budgets_sum_contacts_in_their_own_scope(settings_obj, case_open, staff_user, doc_type_contact):
+def test_budgets_sum_contacts_in_their_own_scope(settings_obj, case_open, staff_user, admin_user, doc_type_contact):
     settings_obj.feature_time_budget = True
     settings_obj.save(update_fields=["feature_time_budget"])
     case_open.time_budget_minutes = 100
@@ -53,6 +53,10 @@ def test_budgets_sum_contacts_in_their_own_scope(settings_obj, case_open, staff_
     assert context["goal_budgets_exceed_case_plan"]
     assert case_time_budget(case_open, staff_user).used == 40
     assert case_time_budget(case_open, staff_user).billable == 30
+    assert all(contact.document_type_id != high.pk for contact in context["goal_candidate_contacts"])
+    admin_context = goal_contact_context(case_open, admin_user)
+    admin_milestone = admin_context["goals"][0].milestones.all()[0]
+    assert any(contact.document_type_id == high.pk for contact in admin_milestone.contacts)
     assert "goal_budgets_exceed_case_plan" not in goal_contact_context(case_open, staff_user)
 
 
