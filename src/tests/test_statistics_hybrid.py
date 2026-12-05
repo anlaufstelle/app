@@ -745,11 +745,11 @@ class TestSachberichtPdfWeistDenLiveTermAus:
     """
 
     def _pdf_context(self, facility, date_from, date_to):
-        from core.reporting.external_report import suppress_sample_report_1_stats
-        from core.services.dashboard import get_sample_report_1_statistics_hybrid
+        from core.reporting.registry import get_backend
 
-        stats = get_sample_report_1_statistics_hybrid(facility, date_from, date_to)
-        return suppress_sample_report_1_stats(facility, stats)
+        backend = get_backend("sample-report-1")
+        dataset = backend.build_format_dataset(facility, date_from, date_to, format="pdf")
+        return backend.prepare_export(facility, dataset).summary
 
     def test_summierte_personenzahl_erscheint_nicht_im_pdf_pfad(
         self, facility, client_identified, doc_type_contact, staff_user
@@ -760,13 +760,14 @@ class TestSachberichtPdfWeistDenLiveTermAus:
                 facility=facility,
                 year=2025,
                 month=monat,
-                data=_snapshot_data(total=1, anonym=0, identifiziert=1, qualifiziert=0, unique=3),
+                backend_data={"sample-report-1": _sample_report_1_snapshot_data(total=3, unique=3)},
             )
 
         with patch("core.services.dashboard.snapshot.timezone") as mock_tz:
             mock_tz.localdate.return_value = date(2025, 9, 15)
             stats = self._pdf_context(facility, date(2025, 1, 1), date(2025, 6, 30))
 
+        assert stats["total"] == 18
         # Live-DISTINCT = 1 Person < k ⇒ unterdrueckt statt "18".
         assert stats["unique_clients"] is None
         assert stats["unique_clients_data_source"] == "live"
