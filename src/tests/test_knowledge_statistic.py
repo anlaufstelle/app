@@ -1,6 +1,7 @@
 """Article statistics count historical first publications across one filtered population."""
 
-from datetime import UTC, date, datetime
+from collections import Counter
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from django.urls import reverse
@@ -9,8 +10,10 @@ from django.utils import timezone
 from core.forms.knowledge import KnowledgeStatisticForm
 from core.models import DocumentType, KnowledgeArticle, KnowledgeArticleRevision, Settings
 from core.retention.legal_holds import create_hold_for_target
+from core.services.dashboard.statistics import STATISTICS_MAX_CUSTOM_RANGE_DAYS
 from core.services.knowledge import archive_article, save_article
 from core.services.knowledge_schema import KNOWLEDGE_CATEGORY, assign_knowledge_core_fields
+from core.services.knowledge_statistic import _build_trend
 
 pytestmark = pytest.mark.django_db
 
@@ -130,6 +133,28 @@ def test_statistic_period_presets(period, start):
     assert form.dates(today) == (start, today)
 
 
+@pytest.mark.parametrize(
+    ("days", "expected_interval", "first_counts"),
+    [
+        (31, "day", (2, 3)),
+        (32, "week", (5, 0)),
+        (90, "week", (5, 0)),
+        (91, "month", (5, 0)),
+        (STATISTICS_MAX_CUSTOM_RANGE_DAYS + 1, "month", (5, 0)),
+        (STATISTICS_MAX_CUSTOM_RANGE_DAYS + 2, "year", (5, 0)),
+    ],
+)
+def test_trend_uses_inclusive_range_boundaries(days, expected_interval, first_counts):
+    start = date(2024, 1, 1)
+    counts = Counter({start: 2, start + timedelta(days=1): 3})
+
+    interval, trend = _build_trend(counts, start, start + timedelta(days=days - 1))
+
+    assert interval == expected_interval
+    assert tuple(count for _, count in trend[:2]) == first_counts
+    assert sum(count for _, count in trend) == 5
+
+
 def test_statistic_long_ranges_and_empty_selection(client, facility, lead_user):
     _publish(facility, lead_user, "checklisten", datetime(2020, 12, 31, tzinfo=UTC))
     _publish(facility, lead_user, "checklisten", datetime(2022, 1, 1, tzinfo=UTC))
@@ -149,6 +174,7 @@ def test_statistic_long_ranges_and_empty_selection(client, facility, lead_user):
     ]
     empty = client.get(url, {**query, "category": "ablaeufe"}).context["statistic"]
     assert empty["total"] == sum(count for _, count in empty["trend"]) == 0
+    assert empty["trend_max"] == statistic["trend_max"] == 1
 
 
 def test_held_article_disappears_from_statistics(client, facility, lead_user, admin_user, settings_obj):
