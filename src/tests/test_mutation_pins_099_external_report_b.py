@@ -418,50 +418,34 @@ class TestSuppressSampleReport1StatsMissingKeysGraceful:
         assert out.get("by_age_cluster") is None or out["by_age_cluster"] == []
 
 
-class TestSuppressReportStatsThresholdEdgeCase:
-    """``total_contacts``/``unique_clients``-Default (0) bei Schwelle 1.
+class TestExternalReportZeroCounts:
+    """Nullwerte liegen unter der kleinsten gespeicherten Schwelle."""
 
-    Killt ``x_suppress_report_stats__mutmut_12`` (Default 0 -> 1 fuer
-    ``total_contacts``, wirkt sich zusaetzlich auf die K3-A1-Restzeile in
-    ``with_no_person_row`` aus) und ``_93`` (Default 0 -> 1 fuer
-    ``unique_clients``).
-    """
+    def test_leerer_zeitraum_bleibt_bei_schwelle_1_unterdrueckt(self, facility, report_period):
+        Settings.objects.update_or_create(facility=facility, defaults={"k_anonymity_threshold": 1})
 
-    def test_fehlendes_total_contacts_bleibt_bei_schwelle_1_unterdrueckt(self, facility):
+        out = build_external_report(facility, *report_period)
+
+        assert out["total_contacts"] is None
+        assert out["unique_clients"] is None
+
+    def test_leere_restzeile_bleibt_bei_schwelle_1_unterdrueckt(self, facility):
         Settings.objects.update_or_create(facility=facility, defaults={"k_anonymity_threshold": 1})
         stats = {
+            "total_contacts": 5,
             "unique_clients": 5,
-            "by_contact_stage": {"anonym": 0, "identifiziert": 0, "qualifiziert": 0},
-            "persons_by_contact_stage": {"anonym": 0, "identifiziert": 0, "qualifiziert": 0},
-            "by_document_type": [],
-            "by_age_cluster": [],
-            # "total_contacts" bewusst weggelassen.
+            "by_contact_stage": {"anonym": 0, "identifiziert": 5, "qualifiziert": 0},
+            "persons_by_contact_stage": {"anonym": 0, "identifiziert": 5, "qualifiziert": 0},
+            "by_document_type": [{"name": "Kontakt", "count": 5}],
+            "by_age_cluster": [{"cluster": "unknown", "count": 5, "persons": 5}],
         }
 
         out = build_external_report_from_statistics(facility, stats)
 
-        assert out["total_contacts"] is None
-        # K3-A1-Restzeile: bei korrektem Default (0) ist W=0 und faellt unter
-        # Schwelle 1 -> unterdrueckt; beim falschen Default (1) waere W=1 und
-        # damit >= Schwelle 1 -> faelschlich sichtbar.
+        assert out["total_contacts"] == 5
         rest = next(row for row in out["by_age_cluster"] if row["cluster"] == "__no_person__")
         assert rest["count"] is None
         assert rest["suppressed"] is True
-
-    def test_fehlendes_unique_clients_bleibt_bei_schwelle_1_unterdrueckt(self, facility):
-        Settings.objects.update_or_create(facility=facility, defaults={"k_anonymity_threshold": 1})
-        stats = {
-            "total_contacts": 20,
-            "by_contact_stage": {"anonym": 20, "identifiziert": 0, "qualifiziert": 0},
-            "persons_by_contact_stage": {"anonym": 20, "identifiziert": 0, "qualifiziert": 0},
-            "by_document_type": [{"name": "Kontakt", "count": 20}],
-            "by_age_cluster": [{"cluster": "27_plus", "count": 20, "persons": 20}],
-            # "unique_clients" bewusst weggelassen.
-        }
-
-        out = build_external_report_from_statistics(facility, stats)
-
-        assert out["unique_clients"] is None
 
 
 class TestSuppressReportStatsContactStageMarginAudit:

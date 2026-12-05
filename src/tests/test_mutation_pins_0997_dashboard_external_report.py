@@ -15,7 +15,7 @@ from core.models import DocumentType, Settings
 from core.reporting import external_report
 from core.reporting.base import DatasetResult, FieldSpec
 from core.reporting.registry import get_backend
-from tests._reporting_helpers import build_external_report_from_statistics
+from core.services.dashboard.snapshot import aggregate_trend_segments
 
 pytestmark = pytest.mark.django_db
 
@@ -92,34 +92,26 @@ def test_removed_sample_categories_hide_mapped_shared_counts(facility, shared_re
 @pytest.mark.parametrize(
     "missing", ["by_document_type", "by_age_cluster", "by_contact_stage"], ids=["types", "ages", "stages"]
 )
-def test_legacy_statistics_accept_missing_breakdowns(facility, missing):
-    """Missing legacy lists and stage mappings retain safe empty output semantics.
-
-    x_suppress_report_stats__mutmut_31, x_suppress_report_stats__mutmut_33,
-    x_suppress_report_stats__mutmut_40, x_suppress_report_stats__mutmut_42,
-    x_suppress_report_stats__mutmut_73, x_suppress_report_stats__mutmut_75.
-    """
+def test_legacy_statistics_accept_missing_breakdowns(missing):
+    """The trend reader accepts historical segments that omit a breakdown."""
     stats = {
         "total_contacts": 10,
-        "unique_clients": 10,
-        "by_document_type": [],
-        "by_age_cluster": [],
-        "by_contact_stage": {},
+        "by_document_type": [{"name": "Kontakt", "count": 10}],
+        "by_age_cluster": [{"cluster": "unknown", "count": 10, "persons": 5}],
+        "by_contact_stage": {"identifiziert": 10},
     }
     stats.pop(missing)
 
-    protected = build_external_report_from_statistics(facility, stats)
+    merged = aggregate_trend_segments([stats])
 
-    assert protected["by_document_type"] == []
-    assert protected["by_contact_stage"] == {}
-    assert protected["by_age_cluster"] == [
-        {
-            "cluster": external_report.NO_PERSON_CLUSTER,
-            "label": str(external_report.NO_PERSON_LABEL),
-            "count": 10,
-            "suppressed": False,
-        }
-    ]
+    assert merged["total_contacts"] == 10
+    assert merged["by_document_type"] == stats.get("by_document_type", [])
+    assert merged["by_age_cluster"] == stats.get("by_age_cluster", [])
+    assert merged["by_contact_stage"] == {
+        "anonym": 0,
+        "identifiziert": 0 if missing == "by_contact_stage" else 10,
+        "qualifiziert": 0,
+    }
     assert missing not in stats
 
 

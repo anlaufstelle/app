@@ -65,13 +65,5 @@ def feld_report_key_fuer(name: str) -> str | None:
 
 def build_external_report_from_statistics(facility, statistics):
     """Feed synthetic aggregates through the application's external report path."""
-    raw = {
-        "total_contacts": 0,
-        "unique_clients": 0,
-        "by_contact_stage": {},
-        "by_document_type": [],
-        "by_age_cluster": [],
-    }
-    raw.update(statistics)
-    with patch("core.services.dashboard.statistics.get_statistics", return_value=raw):
+    with patch("core.services.dashboard.statistics.get_statistics", return_value=statistics):
         return build_external_report(facility, date(2026, 1, 1), date(2026, 1, 31))
