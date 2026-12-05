@@ -184,7 +184,8 @@ class TestTallyStrokeKeepsPlace:
 
     def _open(self, page, base_url, viewport_name):
         page.set_viewport_size(VIEWPORTS[viewport_name])
-        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+        # The seeded feed can straddle the start of the active shift.
+        page.goto(f"{base_url}/timeline/?time_filter=all", wait_until="domcontentloaded")
         tile = tally_tile(page, "Kontakt")
         expect(tile).to_be_visible()
         page.evaluate("() => window.scrollTo(0, 0)")
