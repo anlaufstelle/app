@@ -26,6 +26,11 @@ def test_configuration_export_round_trip_preserves_billable_and_preset(facility)
                 "min_value": 1,
                 "max_value": 220,
                 "stopwatch_enabled": True,
+                "is_required": True,
+                "is_filterable": True,
+                "show_in_read_views": False,
+                "show_as_badge": True,
+                "help_text": "Tatsächliche Gesprächsdauer",
                 "default_value": "15",
                 "report_key": "dauer_minuten",
             },
@@ -33,8 +38,14 @@ def test_configuration_export_round_trip_preserves_billable_and_preset(facility)
                 "slug": "entscheidung",
                 "name": "Auswahl",
                 "field_type": "select",
-                "options": [{"slug": "on", "label": "on"}, {"slug": "no", "label": "no", "is_active": False}],
+                "is_active": False,
+                "options": [
+                    {"slug": "on", "label": "on", "is_active": True},
+                    {"slug": "no", "label": "no", "is_active": False},
+                ],
             },
+            {"slug": "thema", "name": "Thema", "field_type": "text", "is_searchable": True},
+            {"slug": "intern", "name": "Intern", "field_type": "text", "is_encrypted": True, "sensitivity": "high"},
         ],
         "document_types": [
             {
@@ -42,6 +53,12 @@ def test_configuration_export_round_trip_preserves_billable_and_preset(facility)
                 "name": "Gespräch",
                 "default_billable": True,
                 "description": "Planung",
+                "entity_type": "event",
+                "system_type": "crisis",
+                "report_key": "contact",
+                "color": "blue",
+                "icon": "heart",
+                "is_active": False,
                 "tally_enabled": True,
                 "retention_days": 180,
                 "sort_order": 3,
@@ -55,20 +72,57 @@ def test_configuration_export_round_trip_preserves_billable_and_preset(facility)
                     }
                 ],
                 "field_refs": [
-                    {"template_slug": "zeit", "sort_order": 0},
-                    {"template_slug": "entscheidung", "group_slug": "detail"},
+                    {"template_slug": "zeit", "sort_order": 1},
+                    {"template_slug": "entscheidung", "group_slug": "detail", "sort_order": 3},
                 ],
+                "conditions": [
+                    {
+                        "target": "entscheidung",
+                        "depends_on": "zeit",
+                        "operator": "greater_than",
+                        "value": 10,
+                        "group_index": 1,
+                    }
+                ],
+            },
+            {
+                "slug": "ausschluss",
+                "name": "Ausschluss",
+                "system_type": "ban",
+                "sensitivity": "elevated",
+                "min_contact_stage": "qualified",
+            },
+        ],
+        "time_filters": [
+            {"label": "Nacht", "start_time": "22:00", "end_time": "08:00", "is_active": False, "sort_order": 8}
+        ],
+        "quick_templates": [
+            {
+                "document_type": "kontakt",
+                "name": "Muster",
+                "prefilled_data": {"zeit": 30},
+                "is_active": False,
+                "sort_order": 3,
             }
         ],
-        "time_filters": [{"label": "Nacht", "start_time": "22:00", "end_time": "08:00", "is_active": False}],
-        "quick_templates": [{"document_type": "kontakt", "name": "Muster", "prefilled_data": {"zeit": 30}}],
     }
     load_package(facility, parse_package(raw), apply_retention=True)
     exported = export_package(facility)
     yaml_text = package_to_yaml(exported)
     assert 'start_time: "22:00"' in yaml_text and 'end_time: "08:00"' in yaml_text
     assert "default_billable: true" in yaml_text
-    package = parse_package(safe_load_unique(yaml_text))
+    raw_export = safe_load_unique(yaml_text)
+    for section, key in (
+        ("field_templates", "slug"),
+        ("document_types", "slug"),
+        ("time_filters", "label"),
+        ("quick_templates", "name"),
+    ):
+        exported_by_key = {item[key]: item for item in raw_export[section]}
+        for expected in raw[section]:
+            actual = exported_by_key[expected[key]]
+            assert {field: actual[field] for field in expected} == expected
+    package = parse_package(raw_export)
     load_package(other, package, apply_retention=True)
     second = export_package(other)
     for snapshot in (exported, second):
