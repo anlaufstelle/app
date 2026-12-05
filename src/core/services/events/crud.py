@@ -911,10 +911,11 @@ def soft_delete_event(event, user, *, source=None, rows_locked=False):
     # berechneten Leerwert nicht und der Klartext-PII bliebe im Suchindex
     # stehen (Refs #1092) — dieselbe Liste wie im Retention-Loeschpfad.
     event.save(update_fields=["is_deleted", "deleted_at", "deleted_by", "data_json", "search_text", "updated_at"])
-    # Preserve anonymous monthly counts before the irreversible file cleanup.
+    # Update anonymous monthly counts before the irreversible file cleanup.
     from core.services.dashboard.snapshot import carry_deleted_event
 
-    carry_deleted_event(event.facility, event)
+    # Refs #2925: a tally undo corrects a miscount rather than erasing a real contact.
+    carry_deleted_event(event.facility, event, preserve_contribution=source != "tally_undo")
     # Refs #3029: a later step or the commit can still fail and bring the rows back.
     delete_attachments_for(event, defer_file_unlink=True)
     EventHistory.objects.create(

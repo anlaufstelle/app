@@ -59,6 +59,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Strichlisten-Rücknahme korrigiert die Monatsstatistik** (#2925) — Ein rückgängig gemachter Strich zählt nicht mehr im Monatsaggregat. Aufbewahrungsüberträge bleiben unverändert.
 - **Reservierte Feldkennungen beim Kopieren** (#2836) — Die Kopie von Feldzuordnungen bricht ab, wenn eine alte Feldvorlage eine reservierte Kennung trägt. Der Dialog nennt die kollidierende Kennung.
 - **Rücksprung nach der Zwei-Faktor-Prüfung** (#2933) — Die Anmeldung folgt nach der Zwei-Faktor-Prüfung nur zulässigen internen Rücksprungzielen.
 - **Gesperrte Schaltflächen besser sichtbar** (#3152) — Gesperrte Standardknöpfe haben eine gestrichelte Kontur und kontrastreiche Texte im hellen und dunklen Farbschema.

@@ -1,5 +1,6 @@
-"""Current deletion paths preserve monthly event totals (Refs #2584)."""
+"""Erasure preserves monthly event totals, but a tally undo corrects them (Refs #2584, #2925)."""
 
+from calendar import monthrange
 from datetime import timedelta
 
 import pytest
@@ -38,18 +39,66 @@ def _assert_totals(facility, occurred_at, expected, backfill):
 
 
 @pytest.mark.parametrize("backfill", [False, True], ids=["standard", "backfill"])
+def test_tally_undo_corrects_monthly_snapshot_and_keeps_retention_carry(
+    facility, staff_user, doc_type_contact, settings_obj, monkeypatch, backfill
+):
+    retained_at = _past_month_noon()
+    year, month = retained_at.year, retained_at.month
+    booked_at = retained_at.replace(day=monthrange(year, month)[1], hour=23, minute=59, second=50)
+    settings_obj.retention_anonymous_days = 1
+    settings_obj.save(update_fields=["retention_anonymous_days"])
+    doc_type_contact.tally_enabled = True
+    doc_type_contact.save(update_fields=["tally_enabled"])
+    retained = _event(facility, doc_type_contact, staff_user, retained_at)
+
+    with monkeypatch.context() as clock:
+        clock.setattr(timezone, "now", lambda: booked_at)
+        call_command("enforce_retention")
+        retained.refresh_from_db()
+        assert retained.is_deleted
+        row = StatisticsSnapshot.objects.get(facility=facility, year=year, month=month)
+        carry = row.backend_data["_deleted"]
+
+        tally = create_event(
+            facility,
+            staff_user,
+            doc_type_contact,
+            booked_at,
+            {},
+            is_anonymous=True,
+            created_via=Event.CreatedVia.TALLY,
+            idempotency_key="snapshot-undo",
+        )
+        create_or_update_snapshot(facility, year, month)
+        row.refresh_from_db()
+        assert row.data["total_contacts"] == 2
+        assert row.backend_data["sample-report-1"]["total"] == 2
+
+        tally.refresh_from_db()
+        token = mint_tally_undo_token(tally)
+        clock.setattr(timezone, "now", lambda: booked_at + timedelta(seconds=20))
+        assert undo_tally_event(facility, staff_user, token).is_deleted
+        row.refresh_from_db()
+        assert row.data["total_contacts"] == 1
+        assert row.backend_data["sample-report-1"]["total"] == 1
+        assert row.backend_data["_deleted"] == carry
+
+    assert _assert_totals(facility, booked_at, 1, backfill).backend_data["_deleted"] == carry
+
+
+@pytest.mark.parametrize("backfill", [False, True], ids=["standard", "backfill"])
 @pytest.mark.parametrize(
     "path",
-    ["anonymous", "identified", "qualified", "document_type", "k_anonymization", "manual", "approval", "tally_undo"],
+    ["anonymous", "identified", "qualified", "document_type", "k_anonymization", "manual", "manual_tally", "approval"],
 )
 def test_deleted_event_survives_refresh_and_later_carry(
-    facility, staff_user, lead_user, client_identified, doc_type_contact, settings_obj, monkeypatch, path, backfill
+    facility, staff_user, lead_user, client_identified, doc_type_contact, settings_obj, path, backfill
 ):
     occurred_at = _past_month_noon() - timedelta(days=32)
     settings_obj.retention_anonymous_days = 3650
     settings_obj.retention_identified_days = 3650
     settings_obj.retention_qualified_days = 3650
-    client = None if path in {"anonymous", "document_type", "tally_undo"} else client_identified
+    client = None if path in {"anonymous", "document_type", "manual_tally"} else client_identified
     if path in {"qualified", "approval"}:
         client.contact_stage = Client.ContactStage.QUALIFIED
         client.save(update_fields=["contact_stage"])
@@ -71,40 +120,22 @@ def test_deleted_event_survives_refresh_and_later_carry(
         doc_type_contact.save(update_fields=["retention_days"])
     settings_obj.save()
 
-    if path == "tally_undo":
-        doc_type_contact.tally_enabled = True
-        doc_type_contact.save(update_fields=["tally_enabled"])
-        # Create and undo within the public capability window, then advance
-        # back to today's clock for the historical refresh commands.
-        with monkeypatch.context() as clock:
-            clock.setattr(timezone, "now", lambda: occurred_at)
-            event = create_event(
-                facility,
-                staff_user,
-                doc_type_contact,
-                occurred_at,
-                {},
-                is_anonymous=True,
-                created_via=Event.CreatedVia.TALLY,
-                idempotency_key="snapshot-undo",
-            )
-            create_or_update_snapshot(facility, occurred_at.year, occurred_at.month)
-            event.refresh_from_db()
-            undo_tally_event(facility, staff_user, mint_tally_undo_token(event))
+    event = _event(facility, doc_type_contact, staff_user, occurred_at, client)
+    if path == "manual_tally":
+        event.created_via = Event.CreatedVia.TALLY
+        event.save(update_fields=["created_via"])
+    create_or_update_snapshot(facility, occurred_at.year, occurred_at.month)
+    if path in {"manual", "manual_tally"}:
+        soft_delete_event(event, staff_user)
+    elif path == "approval":
+        approve_deletion(create_or_get_event_deletion_request(event, staff_user, "delete test event")[0], lead_user)
     else:
-        event = _event(facility, doc_type_contact, staff_user, occurred_at, client)
-        create_or_update_snapshot(facility, occurred_at.year, occurred_at.month)
-        if path == "manual":
-            soft_delete_event(event, staff_user)
-        elif path == "approval":
-            approve_deletion(create_or_get_event_deletion_request(event, staff_user, "delete test event")[0], lead_user)
-        else:
-            if path == "qualified":
-                create_proposals_for_facility(facility, settings_obj, timezone.now())
-                proposal = RetentionProposal.objects.get(facility=facility, target_id=event.pk)
-                prime_first_approval(proposal)
-                approve_proposal(proposal, lead_user)
-            call_command("enforce_retention")
+        if path == "qualified":
+            create_proposals_for_facility(facility, settings_obj, timezone.now())
+            proposal = RetentionProposal.objects.get(facility=facility, target_id=event.pk)
+            prime_first_approval(proposal)
+            approve_proposal(proposal, lead_user)
+        call_command("enforce_retention")
     event.refresh_from_db()
     assert event.is_deleted
     if path == "k_anonymization":

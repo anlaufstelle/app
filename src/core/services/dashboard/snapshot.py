@@ -209,21 +209,22 @@ def _to_json(value):
     return json.loads(json.dumps(value, cls=DjangoJSONEncoder))
 
 
-def carry_deleted_event(facility, event):
-    """Carry one event from a manual deletion into its monthly snapshot."""
-    carry_deleted_events(facility, (event,))
+def carry_deleted_event(facility, event, *, preserve_contribution=True):
+    """Recompute the month after a deletion, normally carrying the event over."""
+    carry_deleted_events(facility, (event,), preserve_contribution=preserve_contribution)
 
 
-def carry_deleted_events(facility, events):
-    """Carry deleted events from one local month in the deletion transaction."""
+def carry_deleted_events(facility, events, *, preserve_contribution=True):
+    """Recompute one local month in the same transaction that deletes events."""
     first = events[0]
     try:
         occurred = timezone.localtime(first.occurred_at)
         row = _lock_snapshot_row(facility, occurred.year, occurred.month)
-        deleted = _add_deleted_events(
-            dict(row.backend_data.get(SNAPSHOT_DELETED_KEY) or {}),
-            Event.objects.for_facility(facility).filter(pk__in=[event.pk for event in events]),
-        )
+        deleted = dict(row.backend_data.get(SNAPSHOT_DELETED_KEY) or {})
+        if preserve_contribution:
+            deleted = _add_deleted_events(
+                deleted, Event.objects.for_facility(facility).filter(pk__in=[event.pk for event in events])
+            )
         _recompute_locked_row(facility, row, deleted)
         if row.backend_data.get(SNAPSHOT_BACKEND_ERRORS_KEY):
             raise SnapshotCarryError("monthly snapshot backend recomputation failed")

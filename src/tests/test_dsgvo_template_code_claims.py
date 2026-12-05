@@ -602,7 +602,7 @@ class TestDomainConceptRetentionAndRls:
         assert "unbefristet" in row
 
     def test_retention_bullets_name_the_monthly_aggregate_remainder(self):
-        """``carry_deleted_event`` adds every deleted event to its month's snapshot."""
+        """Erasure carries counts to the monthly snapshot, unlike tally undo."""
         de = _bullet(DOMAIN_CONCEPT_DE.read_text(encoding="utf-8"), "Löschfristen.")
         assert "nicht zu einer verbleibenden Zählung" not in de
         assert "Monatsaggregat" in de
