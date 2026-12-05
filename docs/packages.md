@@ -50,7 +50,7 @@ Ein Paket verwendet die folgenden Schlüssel auf oberster Ebene.
 | `schema_version` | **ja** | `1` für das ältere Format, `2` für die vollständigen Konfigurationspakete. |
 | `field_templates` | nein | Feldvorlagen der Einrichtung (facility-weit, wiederverwendbar über mehrere Typen). |
 | `document_types` | nein | Dokumentationstypen mit ihren Gruppen, Feldzuordnungen und Bedingungen. |
-| `package` | nein, ab v2 | Paketkopf mit Name, Domäne und Herkunft. |
+| `package` | nein, ab v2 | Paketkopf mit Metadaten wie Name und Herkunft. |
 | `time_filters` | nein, ab v2 | Zeitfenster mit Bezeichnung und Uhrzeiten. |
 | `quick_templates` | nein, ab v2 | Schnellvorlagen für deklarierte Typen. |
 
@@ -195,7 +195,10 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 | `is_required` | Bool | `false` | Pflichtfeld im Formular |
 | `is_encrypted` | Bool | `false` | **Unveränderlich**; bei `file` und `sensitivity: high` erzwungen |
 | `stopwatch_enabled` | Bool oder Schlüssel weglassen | `false` bei Neuanlage | Nur bei `field_type: number`. Bietet beim Anlegen eines Kontakts eine Stoppuhr an, die die Dauer misst und in ganzen Minuten einträgt (#2783). Ohne Schlüssel gilt die gespeicherte Einstellung weiter; ein Paket mit dem Schlüssel setzt seinen Wert bei jedem Lauf. |
+| `show_in_read_views` | Bool oder Schlüssel weglassen | `true` bei Neuanlage | Steuert die Anzeige in Details, Kontaktvorschauen und Offline-Leseansichten. Die Werte bleiben für Bearbeitung, Auskunft und Auswertungen verfügbar. Ohne Schlüssel gilt die gespeicherte Einstellung weiter. |
 | `show_as_badge` | Bool oder Schlüssel weglassen | `false` bei Neuanlage | Zeigt Feldwerte in eingeblendeten Spalten der Personen-, Kontakt- und Falllisten als Badge. Ohne Schlüssel gilt die gespeicherte Einstellung weiter. |
+| `is_searchable` | Bool oder Schlüssel weglassen | `true` bei Neuanlage | Berücksichtigt das Feld in der Freitextsuche. Durchsuchbar sind nur unverschlüsselte Werte mit wirksamer Sensibilität `normal`. Ohne Schlüssel gilt die gespeicherte Einstellung weiter. |
+| `is_filterable` | Bool oder Schlüssel weglassen | `true` bei Neuanlage | Bietet das Feld als Filter an, unabhängig von Anzeige und Freitextsuche. Feldart, Aktivität, Verschlüsselung und Rollenrechte begrenzen die Filterbarkeit. Ohne Schlüssel gilt die gespeicherte Einstellung weiter. |
 | `sensitivity` | `""`, `normal`, `elevated`, `high` | `""` | `""` = erbt vom Dokumentationstyp; `high` erfordert `is_encrypted: true` |
 | `options` | Liste | *(leer)* | Nur bei `select`/`multi_select`. **Weglassen leert die Liste** |
 | `help_text` | String | `""` | |
@@ -257,7 +260,7 @@ Pflicht sind nur **Identität** und Werte ohne sinnvollen Modell-Default. Alles 
 
 > **Entfallene `system_type`-Werte (#1850):** Die sieben reinen Berichtswerte (`contact`, `medical`, `needle_exchange`, `accompaniment`, `counseling`, `referral`, `note`) sind aus dem Enum entfernt. Ein Paket, das einen davon noch mitführt, **bleibt ladbar** — der Wert entfällt ersatzlos, mit einer **Warnung** im Report (dieselbe Linie wie bei `category`: kein Fehler, aber auch kein stiller Wegfall). Ein *unbekannter* Wert bleibt dagegen ein Fehler: Anders als beim `report_key` ist der Werteraum hier eine feste, eingefrorene Liste (RFC #1748) und kein Fremdvokabular. Die Berichtszuordnung, die die sieben Werte trugen, steht im `report_key`; beim Update hat sie eine Datenmigration übernommen. Empfehlung: beim nächsten Pflege-Durchgang aus dem Paket entfernen.
 
-> **Ignorierter Schlüssel `category` (#1749, [ADR-040](adr/040-documenttype-category-entfernt.md)):** `DocumentType.category` gibt es nicht mehr. Ein Paket darf den Schlüssel weiterhin enthalten — es bleibt gültig und ladbar, es gibt **keine** Schemaversion 2 —, aber der Wert wird nicht angewendet. Jeder betroffene Typ erscheint mit einer **Warnung** im Report („Diese Schlüssel gibt es im Datenmodell nicht mehr …“), damit die Zeile nicht still verschwindet. Empfehlung: beim nächsten Pflege-Durchgang aus dem Paket entfernen.
+> **Ignorierter Schlüssel `category` (#1749, [ADR-040](adr/040-documenttype-category-entfernt.md)):** `DocumentType.category` gibt es nicht mehr. Pakete mit diesem Schlüssel bleiben in beiden Schemaversionen ladbar. Der Lader ignoriert den Wert und meldet jeden betroffenen Typ mit einer **Warnung** im Report („Diese Schlüssel gibt es im Datenmodell nicht mehr …“). Entfernen Sie den Schlüssel bei der nächsten Überarbeitung des Pakets.
 
 ### `groups[]` · `field_refs[]` · `conditions[]`
 
@@ -346,10 +349,11 @@ Verwaltung → Dokumentationstypen → Notiz tun.
 | Angabe im Paket | Wirkung |
 |---|---|
 | Wert steht drin | wird geschrieben (auch wenn er per UI geändert wurde — **Rücksync**) |
-| Einzelwert-Schlüssel fehlt (z. B. `icon`, `help_text`, `options`) | Der **Modell-Default** wird geschrieben; das ist **nicht** „unangetastet lassen" |
+| Einzelwert ohne gesonderte Regel fehlt (z. B. `help_text`, `options`) | Der **Modell-Default** wird geschrieben. |
+| `icon`, `color` oder `sort_order` am Typ fehlen | Die gespeicherte Einstellung des jeweiligen Schlüssels gilt weiter. |
 | `tally_enabled` fehlt | Ausnahme: Am bestehenden Typ bleibt ein in der Konfigurationsoberfläche gepflegter Wert **unangetastet**; beim Anlegen gilt der Modell-Default `false` |
 | `stopwatch_enabled` fehlt | Die bestehende Einstellung der Feldvorlage gilt weiter. Beim Anlegen gilt `false`. |
-| `show_as_badge` fehlt | Die bestehende Einstellung der Feldvorlage gilt weiter. Beim Anlegen gilt `false`. |
+| `show_in_read_views`, `show_as_badge`, `is_searchable` oder `is_filterable` fehlen | Die gespeicherte Einstellung des jeweiligen Schlüssels gilt weiter. Neue Vorlagen verwenden die in der [Feld-Referenz](#field_templates) aufgeführten Standardwerte. |
 | `min_value`/`max_value` fehlen (#1934) | Ausnahme, je Grenze einzeln: An der bestehenden Vorlage bleibt eine gepflegte Grenze **unangetastet**; `null` löscht sie bewusst; beim Anlegen gilt der Modell-Default `null` (keine Grenze) |
 | `default_value` mit Wert | Wird geschrieben — auch wenn der Default per Oberfläche geändert wurde (**Rücksync**); `--dry-run` zeigt es als `aktualisiert` |
 | `default_value` fehlt | Ausnahme: An der bestehenden Vorlage bleibt ein in der Konfigurationsoberfläche gepflegter Default **unangetastet**; `null` (oder `""`) löscht ihn bewusst; beim Anlegen gilt der Modell-Default `""` (keine Vorbelegung). Der Report führt den erhaltenen Wert unter „Unverändert, weil das Paket den Schlüssel nicht führt“ |
@@ -530,12 +534,13 @@ Diese Punkte sind die häufigsten Fehlerquellen. Sie gelten für den Standardkat
 
 **Rücksync — was ein Lauf überschreibt**
 
-Alle vom Schema abgedeckten Werte werden bei **jedem** Lauf auf die Paketwerte gezogen, auch wenn sie zwischenzeitlich per Konfigurations-UI geändert wurden. Das betrifft insbesondere:
+Beim Angleichen können Paketwerte auch Einstellungen überschreiben, die zwischenzeitlich in der Konfigurationsoberfläche geändert wurden.
 
 | Was | Folge eines Laufs |
 |---|---|
 | `name` des Typs | wird zurückbenannt — bei einem gleichnamigen betreiber-eigenen Typ bricht der Lauf am Unique-Constraint `(facility, name)` ab, bis das manuell aufgelöst ist |
-| `icon`, `color`, `sensitivity`, `min_contact_stage`, `sort_order` | zurückgesetzt — bei Typen mit `system_type: ban` auf die im Paket stehende Stufe, die dort Pflicht ist; ein Lauf kann sie also ändern, aber nie entfernen |
+| `sensitivity`, `min_contact_stage` | zurückgesetzt — bei Typen mit `system_type: ban` auf die im Paket stehende Stufe, die dort Pflicht ist; ein Lauf kann sie also ändern, aber nie entfernen |
+| `icon`, `color`, `sort_order` am Typ | übernommen, wenn der jeweilige Schlüssel im Paket steht |
 | `sort_order` der Feldzuordnungen | zurückgesetzt — auch bei Typen **ohne** Gruppen; eine per Drag-and-Drop geänderte Reihenfolge geht verloren |
 | `help_text`, `options_json` der Vorlage | zurückgesetzt |
 | `sensitivity` der Vorlage | zurückgesetzt — eine **Absenkung** wird zusätzlich als Warnung gemeldet |
@@ -548,7 +553,7 @@ Alle vom Schema abgedeckten Werte werden bei **jedem** Lauf auf die Paketwerte g
 
 Maßgeblich ist die **effektive** Sensibilität `max(Typ, Feld)`, nicht der rohe Feldwert. Eine Feld-`sensitivity` von `""` heißt „erbt vom Typ" (nicht Rang 0): Wird eine Vorlage von `elevated` auf `""` gesetzt, während der referenzierende Typ selbst `elevated` (oder höher) ist, ändert sich effektiv **nichts** — dann **keine** Warnung. Sinkt die effektive Schranke dagegen für mindestens einen referenzierenden Typ (z. B. dieselbe Absenkung unter einem `normal`-Typ), wird gewarnt. Ist die Vorlage noch keinem Typ zugeordnet, greift ein konservativer Roh-Vergleich (`""` ⇒ Rang 0).
 
-Was **nicht** angefasst wird: `is_active`, `description`, `retention_days` am Typ und `is_active` an der Vorlage. Eine Einrichtung kann einen Paket-Typ also deaktivieren, ohne dass der nächste Lauf ihn reaktiviert.
+Bei v2-Paketen übernimmt der Modus „Angleichen“ `is_active` und `description` am Typ und `is_active` an der Vorlage, wenn der jeweilige Schlüssel angegeben ist. `retention_days` wird nur mit ausdrücklicher Fristenübernahme angewendet. Fehlt einer dieser Schlüssel, gilt am vorhandenen Objekt der gespeicherte Wert weiter.
 
 **Konflikte, die den ganzen Lauf abbrechen**
 
@@ -557,9 +562,9 @@ Was **nicht** angefasst wird: `is_active`, `description`, `retention_days` am Ty
 
 In beiden Fällen wird **nichts** angewendet, auch nicht für die übrigen Typen — der Report zeigt trotzdem, was ohne den Konflikt passiert wäre.
 
-**Weitere Grenzen von v1**
+**Geltungsbereich eines Imports**
 
-- Der Loader schreibt **kein AuditLog**. Nachvollziehbarkeit entsteht über die Versionsverwaltung des Pakets, nicht über das Audit-Log der App.
+- Der Importdienst protokolliert Importe, die ihn erreichen, mit `CONFIG_IMPORT`. Die [Audit-Regeln](#4-managepy-load_package) erklären, welche Läufe protokolliert werden.
 - Ein Paket wirkt immer auf **genau eine** Einrichtung. Für mehrere Einrichtungen den Befehl je Facility-UUID wiederholen.
 
 ---

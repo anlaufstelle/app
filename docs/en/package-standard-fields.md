@@ -21,6 +21,8 @@ The types have normal sensitivity. Effective visibility follows the higher type/
 
 The optional field template setting `show_as_badge` enables badges for values in visible columns in People, Contacts and Cases. New templates default to `false`. Omitting the key preserves the saved setting.
 
+The optional field template settings `show_in_read_views`, `is_searchable` and `is_filterable` control display in read views, inclusion in free-text search and availability as a field filter, respectively. All three default to `true` on new templates. Omitting a key preserves its saved setting. Search and filters still follow field eligibility and role permissions.
+
 The optional field template setting `stopwatch_enabled` is valid for number fields only. It offers a stopwatch when a contact is created; the measured duration is entered in whole minutes. New templates default to `false`. Omitting the key preserves the saved setting; a package that carries the key applies its value on every run. All five packages enable it for `dauer` (duration).
 
 `tally_enabled` opts active event types without a minimum contact stage into the tally. The tally can capture unconditional required numbers, single choices, and yes/no answers.
@@ -53,5 +55,5 @@ its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: d5921c7424c45de9d37c687df42bd6fad6f5acb0 -->
-<!-- translation-date: 2026-11-21 -->
+<!-- source-hash: 80d81de32fb020b7c847a49c6d7bb95c32d2154d -->
+<!-- translation-date: 2026-12-05 -->

@@ -56,7 +56,7 @@ Templates included:
 | Document | Description |
 |----------|-------------|
 | [architecture.md](../architecture.md) | Architecture overview as a signpost: layers (views → services → models), security architecture in brief, no-code configuration core, offline PWA, test landscape — with pointers into the in-depth documents (Refs #1062) |
-| [Standard fields](package-standard-fields.md) / (DE: [full package reference](../packages.md)) | Configuration packages (YAML, schema v1): format reference, loader semantics, `manage.py load_package`, maintenance rules (Refs #1058, [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md)) |
+| [Standard fields](package-standard-fields.md) / (DE: [full package reference](../packages.md)) | Configuration packages (YAML, schemas v1 and v2), loader semantics, `manage.py load_package` and maintenance rules (Refs #1058, [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md)) |
 | [packages-beratungsstelle.md](../packages-beratungsstelle.md) | “Beratungsstelle” package: eight documentation types, sensitivity matrix, reports, and operator recommendations (Refs #2145) |
 | [packages-awareness.md](../packages-awareness.md) | “Awareness” package: seven documentation types, sensitivity matrix, reports, and operator recommendations (Refs #2137) |
 | [Shelter standard fields](shelter-standard-fields.md) / (DE: [full package reference](../packages-frauenhaus.md)) | “Frauenhaus” package: eight documentation types, effective sensitivity matrix, reports, and recommendations for 24/7 operation (Refs #2138) |
