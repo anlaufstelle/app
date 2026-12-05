@@ -138,7 +138,7 @@ def test_unsupported_field_cannot_be_assigned_to_an_article_type(facility, slug,
 
 @pytest.mark.parametrize(
     "invalid",
-    [{"field_type": "number"}, {"is_required": False}, {"is_encrypted": True}, {"sensitivity": "high"}],
+    [{"field_type": "number"}, {"is_required": False}, {"is_encrypted": True}, {"sensitivity": "elevated"}],
 )
 def test_article_type_rejects_an_invalid_core_template(facility, invalid):
     article_type = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
