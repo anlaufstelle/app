@@ -1,10 +1,11 @@
 from types import SimpleNamespace
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldTemplate, QuickTemplate
-from core.packages.loader import load_package
+from core.packages.loader import PackageLoadError, load_package
 from core.packages.schema import parse_package
 
 pytestmark = pytest.mark.django_db
@@ -23,6 +24,7 @@ def source(facility):
                 "slug": "beratung",
                 "name": "Beratung",
                 "report_key": "contact",
+                "system_type": "crisis",
                 "tally_enabled": True,
                 "retention_days": 90,
                 "default_billable": True,
@@ -53,6 +55,7 @@ def test_copy_preserves_type_policy_and_can_omit_every_child(source, admin_user)
     assert copied.name == "Beratung (Kopie)"
     assert not copied.is_active
     assert copied.default_billable and copied.tally_enabled
+    assert copied.system_type == source.system_type == DocumentType.SystemType.CRISIS
     assert copied.report_key == source.report_key and copied.retention_days == 90
     assert not copied.fields.exists()
     assert not copied.quick_templates.exists()
@@ -72,9 +75,10 @@ def test_copy_retargets_fields_conditions_and_quick_templates(source, admin_user
     assert target.conditions.get().depends_on_field_id == duration.pk
     assert duration.document_type_id == copied.pk
     assert source.quick_templates.get().prefilled_data == {"dauer": 30}
-    second = copy_document_type(request, source)
+    second = copy_document_type(request, source, include_conditions=False)
     assert second.name == "Beratung (Kopie 2)"
     assert set(second.fields.values_list("field_template__slug", flat=True)) == {"dauer", "aufwand"}
+    assert not second.fields.filter(conditions__isnull=False).exists()
 
 
 def test_copy_keeps_block_order_and_isolates_cloned_options(source, admin_user):
@@ -131,6 +135,53 @@ def test_copy_rolls_back_type_fields_and_presets_if_audit_fails(source, admin_us
         copy.copy_document_type(request, source, clone_fields=True, include_quick_templates=True)
 
     assert [model.objects.for_facility(source.facility).count() for model in models] == counts
+
+
+def test_copy_can_include_quick_templates_without_fields(source, admin_user):
+    from core.services.packages.copy import copy_document_type
+
+    request = SimpleNamespace(user=admin_user, current_facility=source.facility, META={})
+    copied = copy_document_type(
+        request, source, include_fields=False, include_conditions=False, include_quick_templates=True
+    )
+
+    assert copied.quick_templates.get(name="Standard").prefilled_data == {}
+    assert not copied.fields.exists()
+    assert source.quick_templates.get(name="Standard").prefilled_data == {"dauer": 30}
+
+
+def test_copy_rejects_an_existing_target_slug(source, admin_user, monkeypatch):
+    from core.services.packages import copy
+
+    request = SimpleNamespace(user=admin_user, current_facility=source.facility, META={})
+    monkeypatch.setattr(copy, "generate_unique_slug", lambda *args, **kwargs: source.slug)
+
+    with pytest.raises(PackageLoadError, match="bestehende Konfiguration"):
+        copy.copy_document_type(request, source)
+
+    source.refresh_from_db()
+    assert (source.name, source.is_active) == ("Beratung", True)
+    assert DocumentType.objects.for_facility(source.facility).count() == 1
+    assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_CREATE).exists()
+
+
+@pytest.mark.parametrize("clone_fields", [False, True])
+def test_copy_rejects_a_legacy_field_with_a_reserved_slug(source, admin_user, clone_fields, monkeypatch):
+    from core.services.packages import copy
+
+    package = copy.export_package(source.facility, document_types=[source.slug], include_time_filters=False)
+    next(field for field in package["field_templates"] if field["slug"] == "aufwand")["slug"] = "notes"
+    kind = package["document_types"][0]
+    next(ref for ref in kind["field_refs"] if ref["template_slug"] == "aufwand")["template_slug"] = "notes"
+    kind["conditions"][0]["target"] = "notes"
+    monkeypatch.setattr(copy, "export_package", lambda *args, **kwargs: package)
+    request = SimpleNamespace(user=admin_user, current_facility=source.facility, META={})
+
+    with pytest.raises(ValidationError, match="festen Formularfeld"):
+        copy.copy_document_type(request, source, clone_fields=clone_fields)
+
+    assert DocumentType.objects.for_facility(source.facility).count() == 1
+    assert FieldTemplate.objects.for_facility(source.facility).count() == 2
 
 
 def test_copy_form_rejects_conditions_without_fields(client, admin_user, source):

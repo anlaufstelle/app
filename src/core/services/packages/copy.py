@@ -146,9 +146,14 @@ def copy_document_type(
         reserved_names: set[str] = set()
         reserved_slugs = set(_RESERVED_SLUGS)
         for field in source_package["field_templates"]:
+            source_slug = field["slug"]
+            if source_slug in _RESERVED_SLUGS:
+                raise ValidationError(
+                    _("Der Slug „%(slug)s“ kollidiert mit einem festen Formularfeld.") % {"slug": source_slug}
+                )
             field_name = unique_copy_name(templates, field["name"], reserved_names=reserved_names)
             field_slug = generate_unique_slug(field_name, templates, reserved=frozenset(reserved_slugs))
-            field_copies[field["slug"]] = field_slug, field_name
+            field_copies[source_slug] = field_slug, field_name
             reserved_names.add(field_name)
             reserved_slugs.add(field_slug)
 
