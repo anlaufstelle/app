@@ -1119,6 +1119,7 @@ For assignments without a reliable internet connection -- for example, outreach 
 - If nothing has been **prepared for offline capture** yet (the facility was never opened online, the local cache is empty, or the installed app is not updated yet), the form shows a short **"open it once online"** hint instead of the fields.
 - **`/offline/` is a purely technical fallback**, no longer an entry point: the "No local view available" page appears only when **no** local view matches the requested address (e.g. an unknown URL, or the app has not yet been updated to the current version) -- with links to the person list, tasks, and the timeline, plus "Try again".
 - The interface shows a hint that you are working offline and how many entries are still waiting to be synced.
+- **People module switched off.** Contacts linked to a person that you already recorded offline still count as changes waiting to sync. The timeline and person record hide them. If the server permanently rejects the transfer, the entry appears under **Non-transferable**.
 
 **Back online:**
 
@@ -1139,7 +1140,7 @@ If an event was edited online (by someone else) and offline (by you) at the same
 **`/offline/conflicts/`** shows every entry that needs a decision -- the page opens even without a network connection (#1396). Two sections:
 
 - **"Awaiting decision"** -- open conflicts; click through to the side-by-side diff above.
-- **"Undeliverable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
+- **"Non-transferable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
 
 > **Important -- avoid data loss:** **Logout** and **password change** delete the locally stored offline data -- always **sync first** before signing out or changing your password. After a period of inactivity, offline access is **locked** for security reasons; after signing in again, any not-yet-synced entries become available again. Simply **closing the tab**, however, deletes nothing. If you have not-yet-synced entries when changing your password, Anlaufstelle warns you before you submit, showing the number of affected entries.
 
@@ -1466,5 +1467,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 25c4f22c4fffd38d184002b89cbe179eabac4457 -->
-<!-- translation-date: 2026-12-03 -->
+<!-- source-hash: 227319f3222d5906379058ce94cd0913dcba41c3 -->
+<!-- translation-date: 2026-12-05 -->

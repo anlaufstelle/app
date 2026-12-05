@@ -1121,6 +1121,7 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 - Ist für die Offline-Erfassung **noch nichts vorbereitet** (die Einrichtung wurde nie online geöffnet, der lokale Cache ist leer, oder die installierte App ist noch nicht aktualisiert), zeigt die Maske einen kurzen Hinweis **„einmal online öffnen"** statt der Formularfelder.
 - **`/offline/` ist ein technischer Fallback**, kein Einstiegspunkt mehr: Die Seite „Keine lokale Ansicht verfügbar" erscheint ausschließlich, wenn für die aufgerufene Adresse **keine** lokale Ansicht vorliegt (z. B. eine unbekannte URL, oder die App wurde noch nicht auf den aktuellen Stand aktualisiert) — mit Links zur Personenliste, den Aufgaben und zum Zeitstrom sowie „Erneut versuchen".
 - In der Oberfläche sehen Sie einen Hinweis, dass Sie offline arbeiten und wie viele Einträge noch auf die Synchronisation warten.
+- **Modul „Personen“ ausgeschaltet.** Bereits offline erfasste Kontakte mit Personenbezug werden weiter als wartende Änderungen gezählt. Zeitstrom und Personenakte blenden sie aus. Lehnt der Server die Übertragung dauerhaft ab, finden Sie den Eintrag unter **Nicht übertragbar**.
 
 **Zurück im Netz:**
 
