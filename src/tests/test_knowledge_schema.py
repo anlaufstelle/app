@@ -15,6 +15,7 @@ from core.models import (
     KnowledgeArticle,
     KnowledgeArticleRevision,
 )
+from core.models.report_key import EXCLUDED
 from core.services.knowledge_schema import (
     KNOWLEDGE_BODY,
     KNOWLEDGE_CATEGORY,
@@ -48,6 +49,7 @@ def test_knowledge_schema_is_read_only_until_first_article(facility, doc_type_co
 
     knowledge_type = ensure_knowledge_schema(facility)
     assert ensure_knowledge_schema(facility) == knowledge_type
+    assert knowledge_type.report_key == EXCLUDED
     stored = knowledge_field_templates(facility)
     assert [field.slug for field in stored] == expected_slugs
     assert [field.field_type for field in stored] == ["text", "select", "textarea"]
@@ -82,6 +84,8 @@ def test_existing_field_collision_keeps_other_catalogue_intact(facility, doc_typ
         facility=facility, name="Kontakt: Artikeltitel", slug=KNOWLEDGE_TITLE, field_type="number"
     )
     DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=unrelated)
+    title = knowledge_field_templates(facility)[0]
+    assert (title.slug, title.field_type, title._state.adding) == (KNOWLEDGE_TITLE, "text", True)
 
     with override("de"), pytest.raises(ValidationError) as error:
         ensure_knowledge_schema(facility)
@@ -119,6 +123,44 @@ def test_core_article_field_cannot_be_added_to_a_contact_type(facility, doc_type
         DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=title)
 
     assert not doc_type_contact.fields.filter(field_template=title).exists()
+
+
+@pytest.mark.parametrize(("slug", "field_type"), [("attachment", "file"), ("action", "text")])
+def test_unsupported_field_cannot_be_assigned_to_an_article_type(facility, slug, field_type):
+    article_type = ensure_knowledge_schema(facility)
+    field = FieldTemplate.objects.create(facility=facility, name="Zusatzfeld", slug=slug, field_type=field_type)
+
+    with pytest.raises(ValidationError):
+        DocumentTypeField.objects.create(document_type=article_type, field_template=field)
+
+    assert not article_type.fields.filter(field_template=field).exists()
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [{"field_type": "number"}, {"is_required": False}, {"is_encrypted": True}, {"sensitivity": "high"}],
+)
+def test_article_type_rejects_an_invalid_core_template(facility, invalid):
+    article_type = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
+    options = {"field_type": "text", "is_required": True, **invalid}
+    title = FieldTemplate.objects.create(facility=facility, name="Titel", slug=KNOWLEDGE_TITLE, **options)
+
+    with pytest.raises(ValidationError):
+        DocumentTypeField.objects.create(document_type=article_type, field_template=title)
+
+    assert not article_type.fields.exists()
+
+
+def test_article_fields_with_the_same_position_are_ordered_by_slug(facility):
+    article_type = ensure_knowledge_schema(facility)
+    for slug in ("zweites-feld", "erstes-feld"):
+        template = FieldTemplate.objects.create(facility=facility, name=slug)
+        DocumentTypeField.objects.create(document_type=article_type, field_template=template, sort_order=9)
+
+    assert [field.slug for field in knowledge_field_templates(facility, article_type)][-2:] == [
+        "erstes-feld",
+        "zweites-feld",
+    ]
 
 
 def test_knowledge_document_type_config_shows_the_protected_templates(client, admin_user, facility):
@@ -159,6 +201,21 @@ def _article_type_with_field(facility, field_type="text"):
     field = FieldTemplate.objects.create(facility=facility, name=f"Feld {field_type}", field_type=field_type)
     assignment = DocumentTypeField.objects.create(document_type=document_type, field_template=field, sort_order=9)
     return document_type, field, assignment
+
+
+def test_article_field_assignment_can_be_reordered_but_cannot_be_moved(facility):
+    ensure_knowledge_schema(facility)
+    article_type, _, assignment = _article_type_with_field(facility)
+    another_type = DocumentType.objects.create(facility=facility, name="Anleitung", entity_type="knowledge")
+    assignment.sort_order = 10
+    assignment.save(update_fields=["sort_order"])
+
+    assignment.document_type = another_type
+    with pytest.raises(ValidationError):
+        assignment.save(update_fields=["document_type"])
+
+    assignment.refresh_from_db()
+    assert (assignment.document_type_id, assignment.sort_order) == (article_type.pk, 10)
 
 
 def _stored(document_type, user, values):
