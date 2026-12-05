@@ -97,6 +97,22 @@ def test_only_readable_labels_appear_in_catalogue(facility, staff_user, doc_type
     assert "Geheimer Name" not in str(catalogue)
 
 
+@pytest.mark.parametrize(
+    ("language", "groups"),
+    [
+        ("de", ("Eigene Angaben", "Person · aktuell", "Fall · aktuell")),
+        ("en", ("Own details", "Person · current", "Case · current")),
+    ],
+)
+def test_event_column_catalogue_distinguishes_own_and_referenced_values(facility, staff_user, language, groups):
+    from django.utils.translation import override
+
+    with override(language):
+        catalogue = column_catalogue(facility, staff_user, "events")
+        representative_keys = ("own:base:occurred_at", "client:base:pseudonym", "case:base:title")
+        assert tuple(str(catalogue[key]["group"]) for key in representative_keys) == groups
+
+
 def test_zero_and_false_are_values_and_only_selected_values_are_decrypted(
     facility, staff_user, client_qualified, doc_type_client_profile
 ):
@@ -190,6 +206,7 @@ def test_anonymous_contacts_never_reconstruct_person_from_case(
     cells = list_column_context(req(staff_user, facility), "events", [event])["list_columns"]["rows"][0]["cells"]
     cells = [cell for cell in cells if not cell.get("is_id")]
     assert cells[0]["state"] == "not_applicable"
+    assert str(cells[0]["value"]) == "Nicht zutreffend"
     assert cells[1]["value"] == "Fall"
     assert "PERSON SECRET" not in str(cells)
 
