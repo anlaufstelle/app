@@ -418,6 +418,7 @@ class TestZZMfaRoleEnforcement:
 
             # ... and a running session without one (cleared behind its back) gets it started
             # by the next request, once: further requests neither move nor extend it.
+            page.goto("about:blank")  # Stop background requests from the previous page.
             django_shell(
                 e2e_env,
                 "from core.models import User; User.objects.filter(username='miriam').update(mfa_setup_deadline=None)",
