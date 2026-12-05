@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import Settings
 from core.services.compliance import ComplianceCheck, ComplianceStatus
 from core.services.compliance._types import ComplianceCategory
+from tests.test_a11y_board_navigation import TreeParser
 
 
 @pytest.fixture
@@ -160,6 +163,33 @@ class TestSystemComplianceRender:
         assert after == before + 1
         entry = AuditLog.objects.filter(action=AuditLog.Action.SYSTEM_VIEW).latest("timestamp")
         assert entry.target_type == "SystemComplianceView"
+
+    @pytest.mark.parametrize(
+        ("days_since_installation", "status", "message"),
+        [
+            (0, "unknown", "Noch kein erfolgreicher Snapshot-Lauf."),
+            (40, "warning", "Erster geplanter Termin überschritten. Es gibt noch keinen erfolgreichen Snapshot-Lauf."),
+        ],
+    )
+    def test_renders_the_missing_first_snapshot_run(
+        self, client, super_admin_user, days_since_installation, status, message
+    ):
+        """Refs #2922: exercise both states without touching the browser suite's shared database."""
+        client.force_login(super_admin_user)
+        installed_at = timezone.now() - timedelta(days=days_since_installation)
+        with patch("core.services.compliance.cron._installed_at", return_value=installed_at):
+            response = client.get(reverse("core:system_compliance"))
+
+        assert response.status_code == 200
+        page = TreeParser(response.content.decode()).root
+        card = page.find(".//*[@data-testid='compliance-check-snapshot_last_run']")
+        assert card is not None
+        assert card.get("data-status") == status
+        text = " ".join(card.itertext())
+        assert message in text
+        assert "Erster geplanter Lauf nach der Installation" in text
+        assert "monatlich am 1. um 04:00 Uhr (Europe/Berlin)" in text
+        assert ("create_statistics_snapshots --initial" in text) == (status == "unknown")
 
     def test_renders_unlimited_audit_retention_warning(
         self,
