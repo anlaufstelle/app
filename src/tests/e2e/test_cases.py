@@ -590,25 +590,41 @@ class TestCasePermissions:
         assert close_buttons.count() == 0
 
 
-def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_page, base_url, e2e_env):
+def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_page, base_url, e2e_env, request):
     marker = uuid.uuid4().hex[:8]
+    episode_title, goal_title = f"MS-Episode-{marker}", f"MS-Ziel-{marker}"
     script = (
-        "from core.models import Case, Client, Facility, User; "
+        "from django.utils import timezone; "
+        "from core.models import Case, Client, Episode, Facility, OutcomeGoal, User; "
         "f = Facility.objects.get(name='Hauptstelle'); "
         "u = User.objects.get(username='miriam'); "
         f"c = Client.objects.create(facility=f, contact_stage='identified', pseudonym='MS-{marker}', created_by=u); "
         f"k = Case.objects.create(facility=f, client=c, title='MS-Fall-{marker}', created_by=u, lead_user=u); "
-        "print('case=' + str(k.pk))"
+        f"Episode.objects.create(case=k, title={episode_title!r}, started_at=timezone.localdate(), created_by=u); "
+        f"OutcomeGoal.objects.create(case=k, title={goal_title!r}, created_by=u); "
+        "print('case=' + str(k.pk)); print('person=' + str(c.pk))"
     )
-    case_pk = next(line.partition("=")[2] for line in django_shell(e2e_env, script) if line.startswith("case="))
+    ids = dict(line.partition("=")[::2] for line in django_shell(e2e_env, script) if "=" in line)
+    request.addfinalizer(
+        lambda: django_shell(
+            e2e_env,
+            "from core.models import Case, Client; "
+            f"Case.objects.filter(pk={ids['case']!r}).delete(); Client.objects.filter(pk={ids['person']!r}).delete()",
+        )
+    )
+    case_pk = ids["case"]
     detail = f"{base_url}/cases/{case_pk}/"
     staff_page.goto(detail, wait_until="domcontentloaded")
     heading = staff_page.get_by_role("heading", level=1)
     case_title = heading.inner_text()
     episodes = staff_page.get_by_role("heading", level=2, name="Episoden", exact=True)
     goals = staff_page.get_by_role("heading", level=2, name="Wirkungsziele", exact=True)
+    episode = staff_page.get_by_text(episode_title, exact=True)
+    goal = staff_page.get_by_text(goal_title, exact=True)
     expect(episodes).to_be_visible()
     expect(goals).to_be_visible()
+    expect(episode).to_be_visible()
+    expect(goal).to_be_visible()
 
     try:
         set_facility_module(authenticated_page, base_url, "feature_episodes", False)
@@ -617,6 +633,8 @@ def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_pag
         expect(heading).to_have_text(case_title)
         expect(episodes).to_have_count(0)
         expect(goals).to_have_count(0)
+        expect(episode).to_have_count(0)
+        expect(goal).to_have_count(0)
         assert staff_page.request.get(f"{detail}episodes/new/").status == 404
         assert staff_page.request.get(f"{detail}goals/new/").status == 404
 
@@ -636,6 +654,8 @@ def test_case_modules_hide_routes_and_restore_case(staff_page, authenticated_pag
     expect(heading).to_have_text(case_title)
     expect(episodes).to_be_visible()
     expect(goals).to_be_visible()
+    expect(episode).to_be_visible()
+    expect(goal).to_be_visible()
 
 
 def test_linked_person_hold_disables_case_actions_on_desktop_and_mobile(staff_page, lead_page, base_url, e2e_env):

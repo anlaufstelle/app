@@ -6,7 +6,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, do_real_login, set_facility_module, tally_tile
+from ._helpers import django_shell, do_real_login, enter_sudo_mode, set_facility_module, tally_tile
 
 pytestmark = pytest.mark.e2e
 _MODULES = ("feature_clients", "feature_workitems", "feature_file_vault", "feature_handover")
@@ -94,11 +94,16 @@ types.exclude(system_type=DocumentType.SystemType.BAN).update(min_contact_stage=
                     features
                 )
 
+                enter_sudo_mode(lead, base_url)
                 lead.goto(rights_url)
                 lead.get_by_label("Pseudonym", exact=True).fill(name)
                 lead.get_by_role("button", name="Suchen", exact=True).click()
                 lead.get_by_role("link", name=name, exact=True).click()
                 expect(lead.get_by_role("heading", level=1)).to_contain_text(name)
+                with lead.expect_download() as downloaded:
+                    lead.get_by_role("link", name="PDF-Auskunft (Art. 15)").click()
+                with downloaded.value.path().open("rb") as pdf:
+                    assert pdf.read(5) == b"%PDF-"
             finally:
                 for field in _MODULES:
                     set_facility_module(authenticated_page, base_url, field, True)
@@ -134,6 +139,9 @@ def test_service_worker_installs_with_a_session_while_tasks_are_switched_off(bro
             assert staff.request.get(f"{base_url}/offline/workitem-shell/").status == 404
 
             staff.goto(f"{base_url}/", wait_until="domcontentloaded")
+            mobile_nav = staff.get_by_role("navigation", name="Mobile Navigation")
+            expect(mobile_nav.locator(":scope > div > *")).to_have_count(4)
+            expect(mobile_nav.get_by_test_id("mobile-nav-workitems")).to_have_count(0)
             result = staff.evaluate(
                 """async (probe) => {
                     const registration = await navigator.serviceWorker.register('/sw.js?' + probe, { scope: '/' });
