@@ -151,8 +151,8 @@ class ListColumnsView(LoginRequiredMixin, View):
         parsed = urlsplit(back)
         if parsed.netloc or parsed.scheme or parsed.path != fallback:
             back = fallback + "?no_default=1"
-        elif not parsed.query:
-            back = urlunsplit(parsed._replace(query="no_default=1"))
+        else:
+            back = urlunsplit(("", "", fallback, parsed.query or "no_default=1", parsed.fragment))
         return {
             "form": form,
             "list_kind": list_kind,

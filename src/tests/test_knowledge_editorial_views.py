@@ -144,6 +144,17 @@ def test_editorial_default_actions_and_personal_column_links(client, facility, l
     assert 'name="linked_columns"' in client.get(editor).content.decode()
 
 
+def test_editorial_column_back_link_uses_the_canonical_list_path(client, lead_user):
+    client.force_login(lead_user)
+    back = reverse("core:knowledge_editorial", query={"no_default": "1", "sort": "titel"}, fragment="results")
+    editor = reverse("core:list_columns", args=["knowledge"], query={"back": f" {back}"})
+
+    response = client.get(editor)
+
+    assert response.status_code == 200
+    assert response.context["back_url"] == back
+
+
 def test_editorial_named_view_saves_empty_links_and_keeps_legacy_view_valid(client, facility, lead_user):
     save_article(
         facility,
