@@ -495,9 +495,11 @@ def main(argv: list[str] | None = None) -> int:
     # sonst liefe der Guard auf einer stale Liste. build-release.sh fehlt im
     # gestrippten Public-Tree → dort moot, nicht failen.
     build_script: Path = args.build_script
+    stripped: list[str] = []
     if build_script.is_file():
         try:
             n_strip, n_forbidden = assert_strip_lists_in_sync(build_script, leak_script)
+            stripped = parse_stripped_paths_from_build_release(build_script)
         except ValueError as exc:
             print(f"FEHLER: {exc}", file=sys.stderr)
             return 2
@@ -511,13 +513,17 @@ def main(argv: list[str] | None = None) -> int:
             "Sync-Check übersprungen (im Public-Snapshot per Definition moot).",
         )
 
-    tests_dir: Path = args.tests_dir
+    tests_dir: Path = args.tests_dir.resolve()
     if not tests_dir.is_dir():
         print(f"FEHLER: Test-Verzeichnis nicht gefunden: {tests_dir}", file=sys.stderr)
         return 2
 
     findings: list[tuple[Path, str, str]] = []
     for path in iter_test_files(tests_dir):
+        if path.is_relative_to(ROOT):
+            relative = path.relative_to(ROOT).as_posix()
+            if any(relative == entry or relative.startswith(entry.rstrip("/") + "/") for entry in stripped):
+                continue
         for prefix, literal in scan_file(path, prefixes):
             findings.append((path, prefix, literal))
 
