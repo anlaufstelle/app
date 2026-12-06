@@ -241,7 +241,11 @@ class ContactTimeBackend(DatasetBackend):
                 row.update(dict.fromkeys(_SUM_KEYS))
             else:
                 contributors = sum(row["contributors_by_part"].values())
-                if contributors < threshold or 0 < row["events"] - contributors < threshold:
+                if (
+                    contributors < threshold
+                    or 0 < row["events"] - contributors < threshold
+                    or _people_count(row["people_by_part"].values()) < threshold
+                ):
                     row.update(dict.fromkeys(_MINUTE_KEYS))
                 elif _small_part(row["contributors_by_part"], row["people_by_part"], threshold):
                     # A published subtotal and its complements can isolate an intersection.

@@ -695,6 +695,22 @@ def test_first_breakdown_hides_the_case_subtotal_of_a_single_person(case_open, s
     assert not _link_rows(result) or all(row["minutes"] is None for row in _link_rows(result).values())
 
 
+def test_first_breakdown_and_total_hide_minutes_of_one_person(case_open, settings_obj, date_range):
+    settings_obj.k_anonymity_threshold = 5
+    settings_obj.save(update_fields=["k_anonymity_threshold"])
+    facility = case_open.facility
+    kind, duration = _type(facility, "Termin")
+    for _ in range(5):
+        _contact(kind, duration, 20, case=case_open)
+        _contact(kind, duration, None, link="case")
+
+    result = _prepared(facility, date_range)
+    by_type = {row["document_type"]: row for row in result.records if row["table"] != BY_LINK}
+    for label in ("Termin", "Gesamt"):
+        assert by_type[label]["events"] == 10
+        assert all(by_type[label][key] is None for key in ("minutes", "billable_minutes", "case_minutes"))
+
+
 def _one_person_carries_the_achieved_goal_minutes(case_open, settings_obj):
     """10 contacts by 6 persons at achieved goals, but only the 5 contacts of one person have a duration."""
     facility = case_open.facility
