@@ -116,7 +116,7 @@ class ConfigQuickTemplateEditView(FacilityAdminRequiredMixin, View):
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, pk=None):
         with transaction.atomic():
-            lock_dynamic_protection(request.current_facility.pk)
+            lock_dynamic_protection(request.current_facility.pk, exclusive=True)
             document_type = None
             if pk is None:
                 type_form = QuickTemplateTypeForm(request.POST, facility=request.current_facility)

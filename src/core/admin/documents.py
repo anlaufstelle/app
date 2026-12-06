@@ -394,7 +394,7 @@ class QuickTemplateAdmin(FacilityScopedAdminMixin, ModelAdmin):
 
         if not request.user.is_super_admin and (facility := getattr(request, "current_facility", None)) is not None:
             obj.facility = facility
-        lock_dynamic_protection(obj.facility_id)
+        lock_dynamic_protection(obj.facility_id, exclusive=True)
         obj.document_type = DocumentType.objects.for_facility(obj.facility_id).get(pk=obj.document_type_id)
         obj.prefilled_data = filter_template_data(obj.document_type, obj.prefilled_data or {})
         if not change and obj.created_by_id is None:

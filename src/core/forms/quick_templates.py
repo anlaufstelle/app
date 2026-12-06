@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.dynamic import build_dynamic_form_field
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, FieldTemplate, QuickTemplate
+from core.models.quick_template import DUPLICATE_NAME_ERROR
 from core.modules import DOCUMENT_TYPE_MODULES, facility_features
 from core.services.dashboard.quick_templates import (
     CORE_VALUES_KEY,
@@ -78,13 +79,8 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
     def clean_name(self):
         name = self.cleaned_data["name"]
         # Packages identify quick templates by type and name, so a duplicate blocks export and import.
-        duplicates = QuickTemplate.objects.for_facility(self.instance.facility_id).filter(
-            document_type=self.document_type, name=name
-        )
-        if duplicates.exclude(pk=self.instance.pk).exists():
-            raise ValidationError(
-                _("Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits.")
-            )
+        if self.instance.has_name_conflict(name, self.document_type.pk):
+            raise ValidationError(DUPLICATE_NAME_ERROR)
         return name
 
     def clean(self):

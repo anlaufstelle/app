@@ -6,10 +6,13 @@ Refs #494.
 import uuid
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from core.models.managers import FacilityScopedManager
+
+DUPLICATE_NAME_ERROR = _("Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits.")
 
 
 class QuickTemplate(models.Model):
@@ -93,8 +96,6 @@ class QuickTemplate(models.Model):
         super().clean()
         if self.facility_id is None or self.document_type_id is None:
             return
-        from django.core.exceptions import ValidationError
-
         from core.models.document_type import DocumentType
 
         type_facility_id = (
@@ -102,6 +103,23 @@ class QuickTemplate(models.Model):
         )
         if type_facility_id is not None and type_facility_id != self.facility_id:
             raise ValidationError({"document_type": _("Der Dokumentationstyp gehört nicht zu dieser Einrichtung.")})
+
+    def validate_constraints(self, exclude=None):
+        super().validate_constraints(exclude)
+        if not {"facility", "document_type", "name"}.intersection(exclude or ()):
+            self._validate_name()
+
+    def has_name_conflict(self, name, document_type_id):
+        return (
+            QuickTemplate.objects.for_facility(self.facility_id)
+            .filter(document_type_id=document_type_id, name=name)
+            .exclude(pk=self.pk)
+            .exists()
+        )
+
+    def _validate_name(self):
+        if self.has_name_conflict(self.name, self.document_type_id):
+            raise ValidationError({"name": DUPLICATE_NAME_ERROR})
 
     def __str__(self):
         return f"{self.name} ({self.document_type.name})"
@@ -116,7 +134,12 @@ class QuickTemplate(models.Model):
         if update_fields is not None:
             update_fields = kwargs["update_fields"] = frozenset(update_fields)
         with transaction.atomic():
-            lock_dynamic_protection(self.facility_id)
+            lock_dynamic_protection(self.facility_id, exclusive=True)
+            if update_fields is None or update_fields.intersection(
+                {"name", "document_type", "document_type_id", "facility", "facility_id"}
+            ):
+                # The form check alone cannot see a name inserted by a concurrent write.
+                self._validate_name()
             if update_fields is not None and "prefilled_data" not in update_fields:
                 return super().save(*args, **kwargs)
             previous = (

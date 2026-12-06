@@ -78,10 +78,13 @@ def test_existing_duplicate_quick_template_names_are_reported_readably(client, a
     from django.utils.translation import override
 
     facility = admin_user.facility
-    for active in (True, False):
-        QuickTemplate.objects.create(
-            facility=facility, document_type=doc_type_contact, name="Kurzkontakt", is_active=active
-        )
+    # Rows may predate the uniqueness check at the model's write boundary.
+    QuickTemplate.objects.bulk_create(
+        [
+            QuickTemplate(facility=facility, document_type=doc_type_contact, name="Kurzkontakt", is_active=active)
+            for active in (True, False)
+        ]
+    )
     client.force_login(admin_user)
     expected = (
         f"Die Schnellvorlage „Kurzkontakt“ ist am Dokumentationstyp „{doc_type_contact.name}“ mehrfach vorhanden."

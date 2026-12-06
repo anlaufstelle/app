@@ -3,6 +3,8 @@
 import re
 
 import pytest
+from django.core.exceptions import ValidationError
+from django.forms import modelform_factory
 from django.urls import reverse
 from django.utils.translation import override
 
@@ -370,6 +372,23 @@ def test_config_save_validates_under_the_configuration_gate(client, admin_user, 
 
 
 _DUPLICATE_NAME_ERROR = "Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits."
+
+
+@pytest.mark.django_db
+def test_quick_template_name_is_validated_in_model_forms_and_rechecked_on_save(facility, doc_type_contact):
+    form_class = modelform_factory(QuickTemplate, fields=("facility", "document_type", "name"))
+    data = {"facility": facility.pk, "document_type": doc_type_contact.pk, "name": "Kurzkontakt"}
+    first, racing = form_class(data), form_class(data)
+    assert first.is_valid() and racing.is_valid()
+    first.save()
+
+    with override("de"):
+        later = form_class(data)
+        assert not later.is_valid()
+        assert later.errors["name"] == [_DUPLICATE_NAME_ERROR]
+        with pytest.raises(ValidationError, match="bereits"):
+            racing.save()
+    assert QuickTemplate.objects.for_facility(facility).filter(name="Kurzkontakt").count() == 1
 
 
 @pytest.mark.django_db
