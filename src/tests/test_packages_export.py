@@ -282,14 +282,21 @@ def test_loader_rejects_package_changes_to_existing_knowledge_core_templates(fac
     assert (category.name, category.help_text, category.options_json) == before
 
 
-def test_loose_template_with_knowledge_core_slug_still_round_trips(facility, doc_type_contact):
+def test_loose_template_with_knowledge_core_slug_only_round_trips_in_a_local_backup(facility, doc_type_contact):
     from core.models import DocumentTypeField, FieldTemplate
+    from core.packages.schema import PackageValidationError
     from core.services.knowledge_schema import KNOWLEDGE_TITLE
     from core.services.packages.export import export_package, package_to_yaml
+    from core.services.packages.import_preview import current_backup
 
     loose = FieldTemplate.objects.create(facility=facility, slug=KNOWLEDGE_TITLE, name="Titel", field_type="text")
     DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=loose, sort_order=5)
-    exported = safe_load_unique(package_to_yaml(export_package(facility)))
+    with pytest.raises(PackageValidationError, match=KNOWLEDGE_TITLE):
+        export_package(facility, document_types=[doc_type_contact.slug])
+    with pytest.raises(PackageValidationError, match=KNOWLEDGE_TITLE):
+        export_package(facility)
+
+    exported = safe_load_unique(package_to_yaml(current_backup(facility)))
     assert KNOWLEDGE_TITLE in {template["slug"] for template in exported["field_templates"]}
 
     report = load_package(facility, parse_package(exported), on_existing="update")

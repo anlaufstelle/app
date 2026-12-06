@@ -26,7 +26,7 @@ from core.packages.schema import PackageValidationError, parse_package
 from core.packages.yaml_io import safe_load_unique
 from core.services.config.block_order import iter_blocks_in_order
 from core.services.dashboard.quick_templates import filter_prefilled_data
-from core.services.knowledge_schema import without_knowledge_core_templates
+from core.services.knowledge_schema import FIELD_TYPES, without_knowledge_core_templates
 from core.services.system.health import app_versions
 
 if TYPE_CHECKING:
@@ -203,6 +203,7 @@ def export_package(
     include_time_filters: bool = True,
     include_prefilled: bool = True,
     include_quick_templates: bool = True,
+    same_facility_backup: bool = False,
 ) -> dict[str, Any]:
     """Export complete or selected configuration without changing the facility."""
     kinds = DocumentType.objects.for_facility(facility).exclude(entity_type=DocumentType.EntityType.KNOWLEDGE)
@@ -239,6 +240,23 @@ def export_package(
                     for slug in missing_templates
                 ]
             )
+
+    if not same_facility_backup:
+        reserved = templates.filter(slug__in=FIELD_TYPES).order_by("slug").values_list("slug", flat=True)
+        errors = [
+            (
+                "field_templates",
+                _(
+                    "Die Feldvorlage %(slug)s nutzt eine reservierte Kennung und kann nicht in eine andere "
+                    "Einrichtung übernommen werden. Wählen Sie diese Vorlage und die darauf verweisenden "
+                    "Dokumentationstypen beim Export ab."
+                )
+                % {"slug": repr(slug)},
+            )
+            for slug in reserved
+        ]
+        if errors:
+            raise PackageValidationError(errors)
 
     shifts = (
         TimeFilter.objects.for_facility(facility).order_by("sort_order", "label", "pk") if include_time_filters else ()

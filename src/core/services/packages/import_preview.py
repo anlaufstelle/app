@@ -115,7 +115,7 @@ def preview_fingerprint(report, backup, draft):
 
 
 def current_backup(facility):
-    return export_package(facility)
+    return export_package(facility, same_facility_backup=True)
 
 
 def snapshot_preview(draft, report, backup):
