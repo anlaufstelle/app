@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.dynamic_data`` (Refs #2174).
 
-Quelle: Füllauftrag #2174
+Quelle: Ticket #2174
 (Refs auch #2193), Batch
-``dynamic_data-a`` aus ``reports/m-scratch/batch-dynamic_data-a.json`` — 70
+``dynamic_data-a`` — 70
 Survivor-Mutanten in ``core.services.dynamic_data`` (Teil a der beiden
 Batches a/b des Moduls): ``_display_entry`` (20),
 ``decrypt_dynamic_text_data`` (11), ``_file_display_entry`` (11),

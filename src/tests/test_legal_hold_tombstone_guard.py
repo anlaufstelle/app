@@ -1,4 +1,4 @@
-"""Aufbewahrungssperre auf einen Merge-Tombstone (Refs #2144, Review).
+"""Aufbewahrungssperre auf einen Merge-Tombstone (Refs #2144).
 
 ``create_hold_for_target`` sperrte fuer ``target_type="Client"`` zwar die
 Personenzeile (Refs #2108/#2122), las auf ihr aber **nicht** ``merged_into_id``.
@@ -24,7 +24,7 @@ beide Stufen auf" (Refs #2123 baut darauf auf), und der Hold auf eine redigierte
 Person traegt das bestehende Verspaetungsmerkmal
 ``history_already_redacted=True``, statt zu knallen.
 
-Der Renn-Guard ist **beobachtend** gebaut (Prüfrunde-Lehre 36): zwei Faeden,
+Der Renn-Guard ist **beobachtend** gebaut: zwei Faeden,
 endliche Wartezeit, Auswertung NACH dem Rennen — kein ``assert`` im gesperrten
 Fenster.
 """
@@ -279,8 +279,8 @@ class TestHoldWaehrendDesMergeRennens:
                     # Genau der Anker, den ``_locked_clients`` nimmt.
                     list(Client.objects.filter(pk__in=[quelle.pk, ziel.pk]).order_by("pk").select_for_update())
                     merge_haelt_die_sperre.set()
-                    # NUR notieren, auch die Harness-Vorbedingung (Lehre 36
-                    # woertlich): kein ``assert`` im gesperrten Fenster.
+                    # NUR notieren, auch die Harness-Vorbedingung
+                    # (ausnahmslos): kein ``assert`` im gesperrten Fenster.
                     beobachtung["hold_ist_gestartet"] = hold_ist_gestartet.wait(timeout=_JOIN_TIMEOUT)
                     time.sleep(_BLOCKED_GRACE_SECONDS)
                     beobachtung["hold_im_fenster_fertig"] = hold_ist_fertig.is_set()

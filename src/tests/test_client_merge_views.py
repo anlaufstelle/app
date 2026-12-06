@@ -452,7 +452,7 @@ class TestTombstoneInvisibility:
 
 
 class TestMergeFactsSensitivity:
-    """Refs #2112 (Review): Die Bestandszahlen enden an der Sichtbarkeitsgrenze.
+    """Refs #2112: Die Bestandszahlen enden an der Sichtbarkeitsgrenze.
 
     ``merge_facts`` zaehlte Ereignisse, Anhaenge und den letzten Kontakt ohne
     ``visible_to(user)`` — anders als Personenakte, Zeitstrom und

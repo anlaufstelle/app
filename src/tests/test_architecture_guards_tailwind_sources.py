@@ -27,6 +27,7 @@ Der Guard prüft:
 
 from __future__ import annotations
 
+import importlib
 import json
 import posixpath
 import re
@@ -594,3 +595,12 @@ class TestTailwindSourcesRepo:
         assert "src/static/js/offline-db.js" in files
         assert "src/static/js/offline-home.js" in files
         assert "src/static/js/time-filter-tabs.js" in files
+
+
+@pytest.mark.skipif(not (REPO_ROOT / ".dockerignore").exists(), reason="tree without .dockerignore")
+class TestBuildContextExcludesLocalMedia:
+    def test_local_media_root_stays_out_of_the_image(self) -> None:
+        """``COPY src/ ./`` would otherwise put the uploads of local runs into a locally built image."""
+        base = importlib.import_module("anlaufstelle.settings.base")
+        media = Path(base.MEDIA_ROOT).resolve().relative_to(REPO_ROOT).as_posix()
+        assert _dockerignore_exclusion(f"{media}/upload.bin", dockerignore_rules(REPO_ROOT)) is not None

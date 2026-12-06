@@ -1,12 +1,12 @@
 """Mutation regression tests for ``core.services.file_vault.encryption`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``encryption-b``
-(``Prüfrunde-0.99/reports/m-scratch/batch-encryption-b.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-encryption-b/triage-099-encryption-b.json``). Die Batch hat
+(Mutations-Batch, Triage
+der Survivor). Die Batch hat
 8 Survivor-Mutanten in ``_reset_fernet_cache`` (2), ``decrypt_field`` (3), ``generate_key`` (1),
 ``_file_binding`` (1) und ``_chunk_context`` (1). Vier davon sind reine Codec-Namen-Case-Varianten
 (``"utf-8"`` -> ``"UTF-8"``) — Python-Codec-Lookup ist case-insensitiv, ``encode``/``decode``
-liefern byteidentische Ergebnisse, daher ``equivalent`` (siehe Bericht, kein Pin). Ein weiterer
+liefern byteidentische Ergebnisse, daher ``equivalent`` (kein Pin). Ein weiterer
 (``decrypt_field__mutmut_13``, Fehlermeldung -> ``None``) ist ``skip`` (Text fliesst nirgends in
 Hash/Vergleich). Ein anderes Batch (``encryption-a``, parallel) behandelt die restlichen
 Survivor-Mutanten desselben Moduls — diese Datei behandelt ausschliesslich die 3

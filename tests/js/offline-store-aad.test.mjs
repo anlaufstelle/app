@@ -40,7 +40,7 @@ function bundle(pk, pseudonym) {
         generated_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 3600_000).toISOString(),
         ttl: 3600,
-        schema_version: 3,
+        schema_version: 4,
     };
 }
 
@@ -101,7 +101,34 @@ it("encrypts selection arrays in bundles, pending edits and conflict states", as
     }
 });
 
-it("keeps typed person fields in schema 3 and discards a schema 2 bundle", async () => {
+it("discards a v3 person bundle with cases on upgrade and keeps pending work", async () => {
+    const legacy = bundle("person", "Person");
+    legacy.schema_version = 3;
+    legacy.cases = [{ pk: "case", title: "Open case" }];
+    legacy.events = [{ pk: "contact", case_pk: "case" }];
+    await store.saveClientBundle(legacy);
+    const current = bundle("current-person", "Current person");
+    current.client.can_view_cases = true;
+    current.cases = [{ pk: "current-case", title: "Current case" }];
+    await store.saveClientBundle(current);
+    await store.saveOfflineEdit({
+        pk: "pending", clientPk: "person", localStatus: "new", data: { formData: { text: "note" } },
+    });
+    await store.putEncrypted("drafts", { formKey: "draft", data: { text: "draft" } });
+    const queued = await store.putEncrypted("queue", {
+        url: "/workitems/new/", createdAt: Date.now(), data: { method: "POST" },
+    });
+
+    expect(await store.getOfflineClient("person")).toBeNull();
+    expect(await store.getDecrypted("cases", "case")).toBeNull();
+    expect((await store.getOfflineClient("current-person")).cases).toEqual(current.cases);
+    expect(await store.getOfflineEvent("contact")).toBeNull();
+    expect((await store.getOfflineEvent("pending")).data.formData.text).toBe("note");
+    expect((await store.getDecrypted("drafts", "draft")).data.text).toBe("draft");
+    expect((await store.getDecrypted("queue", queued)).data.method).toBe("POST");
+});
+
+it("keeps typed person fields in the current schema and discards a schema 2 bundle", async () => {
     const payload = bundle("typed-person", "Typed person");
     payload.client.data_fields = { "client-notes": "Private person note" };
     payload.client.field_metadata = [{ slug: "client-notes", name: "Notes", field_type: "textarea" }];

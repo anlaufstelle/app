@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.client.merge``.
 
-Quelle: Füllauftrag #2193,
-Batch ``merge-crud`` (``triage-096-merge-1.json``/``triage-096-merge-2-misc.json``).
+Quelle: Ticket #2193,
+Batch ``merge-crud``.
 Der Batch benennt 26 Mutanten in ``reject_client_merge`` und ``unmerge_client``.
 
 **Befund vor dem Pinnen (bindend fuer die Klassifikation unten):** die
@@ -11,7 +11,7 @@ Zeilen-/Begruendungstexte des Batches fuer ``unmerge_client`` stammen aus der
 neu — jeder Mutant wurde deshalb einzeln gegen seinen TATSAECHLICHEN
 Funktionskoerper verifiziert (nicht gegen den Batch-Text). Ergebnis: 13 der 15
 ``unmerge_client``-Survivors sind nach Verifikation bereits von bestehenden
-Tests getoetet (siehe Bericht), nur zwei sind echte Luecken:
+Tests getoetet, nur zwei sind echte Luecken:
 
 * ``x_unmerge_client__mutmut_136`` — ``Attachment.objects.filter(pk__in=
   moved_attachments, client=target)`` verliert das Kwarg ``client=target``.

@@ -8,5 +8,5 @@ The agreement also covers age groups, contact stages, event documentation, encry
 
 <!-- translation-source: src/core/dsgvo_templates/av-vertrag.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: a80f62c9e5ab1892a7076c5eb8695255b09d56c2 -->
+<!-- source-hash: f61901d8ab23e5651f49ee707eb3610f9e6e7e9e -->
 <!-- translation-date: 2026-10-26 -->

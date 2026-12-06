@@ -118,9 +118,9 @@ Die automatisierte Prüfung fand **11** dieser Befunde; die übrigen **36** stam
 
 ### 2.2 Befundliste
 
-Reihenfolge nach Schwere. Status: „behoben" (Korrekturen B2/B2' — Commit-Bereich auf dem Hauptzweig main siehe § 2.4), „offen" (bewusst, mit Grund) oder „Handtest § 3" (nur mit Screenreader entscheidbar). Die Korrekturwellen B2/B2' sind in § 2.4 beschrieben.
+Reihenfolge nach Schwere. Status: „behoben" (Korrekturrunde B2/B2' — Commit-Bereich auf dem Hauptzweig main siehe § 2.4), „offen" (bewusst, mit Grund) oder „Handtest § 3" (nur mit Screenreader entscheidbar). Die Korrekturrunden B2/B2' sind in § 2.4 beschrieben.
 
-| ID | Erfolgskriterium | Schwere | Welle | Status / Fix |
+| ID | Erfolgskriterium | Schwere | Runde | Status / Fix |
 |---|---|---|---|---|
 | A11Y-001 | 4.1.2 Name, Rolle, Wert | critical | B2 | behoben — `aria-label` am Zuordnungs-Select |
 | A11Y-002 | 1.3.1 / 3.3.2 / 4.1.2 | critical | B2 | behoben — `for`/`id` an den Datumsfeldern der Zeitraumleiste |
@@ -187,7 +187,7 @@ Reihenfolge nach Schwere. Status: „behoben" (Korrekturen B2/B2' — Commit-Ber
 
 ### 2.3 Kontraste — vorher/nachher
 
-Die „Vorher“-Werte stammen aus den Design-Tokens der Stilvorlage bzw. der Farbpalette des CSS-Rahmenwerks nach der WCAG-Leuchtdichteformel (Vorlagen-Audit 2026-09-06); die „Nachher“-Werte aus den rechnerischen Nachweisen der Fix-Wellen mechanisch (B2) und Semantik/JS (B2'), siehe § 2.4. „Soll“ richtet sich nach Textgröße und -stärke (4,5:1 für Fließtext, 3:1 für großen Text ab 18,66 px fett bzw. 24 px, 3:1 für Bedienelement-Begrenzungen).
+Die „Vorher“-Werte stammen aus den Design-Tokens der Stilvorlage bzw. der Farbpalette des CSS-Rahmenwerks nach der WCAG-Leuchtdichteformel (Vorlagen-Audit 2026-09-06); die „Nachher“-Werte aus den rechnerischen Nachweisen der Korrekturrunden mechanisch (B2) und Semantik/JS (B2'), siehe § 2.4. „Soll“ richtet sich nach Textgröße und -stärke (4,5:1 für Fließtext, 3:1 für großen Text ab 18,66 px fett bzw. 24 px, 3:1 für Bedienelement-Begrenzungen).
 
 | ID | Element | Ist (vorher) | Nachher | Bewertung |
 |---|---|---|---|---|
@@ -203,7 +203,7 @@ Die „Vorher“-Werte stammen aus den Design-Tokens der Stilvorlage bzw. der Fa
 | — (Nachtrag) | Feed-Karten-Labels | `text-ink-muted` bei 70 %: 2,82:1 | volles `text-ink-muted`: **5,066:1** (Karte) / **4,574:1** (Seite) | bestanden |
 | — (Nachtrag) | Übergabe-Zeitstempel | `text-ink-muted`: 4,314:1 | `text-ink`: **16,021:1** | bestanden |
 
-Die beiden mit „— (Nachtrag)" markierten Zeilen sind keine der 47 Befunde aus § 2.2: Es sind datenabhängige Kontrastknoten (Feed-Karten-Labels, Übergabe-Zeitstempel), die erst während der Fix-Wellen am gerenderten Feed bzw. an der Übergabe-Zusammenfassung auffielen und deshalb keine eigene A11Y-ID tragen; behoben als Teil der Korrekturen mechanisch (B2, siehe § 2.4).
+Die beiden mit „— (Nachtrag)" markierten Zeilen sind keine der 47 Befunde aus § 2.2: Es sind datenabhängige Kontrastknoten (Feed-Karten-Labels, Übergabe-Zeitstempel), die erst während der Korrekturrunden am gerenderten Feed bzw. an der Übergabe-Zusammenfassung auffielen und deshalb keine eigene A11Y-ID tragen; behoben als Teil der Korrekturrunde mechanisch (B2, siehe § 2.4).
 
 Zusätzlich bestätige (bewusst akzeptierte) Ausgangswerte ohne Korrekturbedarf: gedämpfter Fließtext 5,07:1 (Kartenweiß) bzw. 4,57:1 (Seitenhintergrund), Akzentgrün auf Weiß 7,13:1, Orange auf Weiß bei ≥ 20 px fett 3,56:1 (große Schrift, Schwelle 3:1), Statusabzeichen 4,57–8,75:1 — Einzelheiten in § 4 (A-09, A-10).
 
@@ -234,18 +234,18 @@ Rechenweg: OKLCH → OKLab (`a=C·cos(h)`, `b=C·sin(h)`) → lineares sRGB (Kan
 
 Die genannten Prüfungen ersetzen weder die vollständige WCAG-Abnahme noch eine Prüfung mit assistiver Technik. Die Demo-Vorabnahme läuft für Fachkraft und Assistenz als `test_demo_preacceptance.py` im Demo-Profil. Sie besucht Zeitstrom, Kontakte (alle Karten der ersten Seite aufgeklappt), Personenliste, „Abmelden“ (bei 390 px im Menü „Mehr“, bei 1280 px in der Navigation) und den Verlassen-Knopf (nur bei 390 px angeklickt); Rückgängig-Leiste und Zahlenformular der Strichliste folgen nur, wenn der Zeitstrom Strichlisten-Kacheln zeigt. Bei 1280 und 390 px prüft sie Seitenüberlauf, axe-Verstöße der Stufen `critical` und `serious` sowie den Demo-Hinweis (beim geöffneten Zahlenformular entfällt dessen Prüfung). Die Zielgröße von mindestens 44 px wird nur bei 390 px geprüft, und zwar für die sichtbaren Links, Knöpfe, aufklappbaren Bereiche (`summary`), Eingabefelder und Auswahllisten im Hauptinhalt sowie für den Verlassen-Knopf; bei „Abmelden“ wird nur die Höhe geprüft. Bei 1280 px werden die Maße nur erfasst, nicht geprüft. Bei 390 px nimmt die Prüfung nur den Schalter des Demo-Hinweises mit 24 px Höhe (WCAG 2.5.8 AA, nur in Demo-Instanzen) vom 44-px-Ziel aus.
 
-### 2.4 Korrektur-Wellen
+### 2.4 Korrekturrunden
 
-Zählweise: je Welle alle Commits auf dem Hauptzweig (main), einschließlich der jeweiligen ersten Korrekturrunde und der unmittelbar dadurch nötigen Folge-Commits (Integrationsnachträge) — belegt per `git log --oneline`.
+Zählweise: je Runde alle Commits auf dem Hauptzweig (main), einschließlich der jeweiligen ersten Nachbesserung und der unmittelbar dadurch nötigen Folge-Commits (Integrationsnachträge) — belegt per `git log --oneline`.
 
-| Welle | Inhalt | Befunde | Commits auf main (Basis + erste Korrekturrunde + Integrationsnachträge) |
+| Runde | Inhalt | Befunde | Commits auf main (Basis + erste Nachbesserung + Integrationsnachträge) |
 |---|---|---|---|
-| B2 — Korrekturen mechanisch | Rein additive Auszeichnungen: Beschriftungen, `aria-label`, `for`/`id`, Tabellen-Zeilenköpfe, Farbklassen, der Rahmen-Token | 37 | 14 — `af01a9f3`…`40de9876` (7 Basis-Commits) + `073b7693` (Kontrast-Nachtrag Übergabe-Zeitstempel) + `ee497379`…`fe945d77` (4 Commits der ersten Korrekturrunde) + `47128fe2`, `68400340` (2 Integrationsnachträge: PWA-Shell-Cache-Version, E2E-Selektoren) |
-| B2' — Korrekturen Semantik/JS | Zustandsbehaftete Bedienmuster (Aufklapp-/Auswahlzustände, Kombinationsfeld), Live-Bereiche nach Teilaktualisierung, Fokus-Manager, Alpine-/JS-Anbindung | 10 | 12 — `b1a8c70f`…`2d768a15` (5 Basis-Commits) + `f94f2822`…`58e0d9ee` (4 Commits der ersten Korrekturrunde) + `b6081408`, `b514fbfa`, `c4873161` (3 Integrationsnachträge: E2E-Selektoren, Kommentar-Angleichung, Eingrenzung eines Rendering-Tests nach dem Zusammenführen mit der mechanischen Welle) |
+| B2 — Korrekturrunde mechanisch | Rein additive Auszeichnungen: Beschriftungen, `aria-label`, `for`/`id`, Tabellen-Zeilenköpfe, Farbklassen, der Rahmen-Token | 37 | 14 — `af01a9f3`…`40de9876` (7 Basis-Commits) + `073b7693` (Kontrast-Nachtrag Übergabe-Zeitstempel) + `ee497379`…`fe945d77` (4 Commits der ersten Nachbesserung) + `47128fe2`, `68400340` (2 Integrationsnachträge: PWA-Shell-Cache-Version, E2E-Selektoren) |
+| B2' — Korrekturrunde Semantik/JS | Zustandsbehaftete Bedienmuster (Aufklapp-/Auswahlzustände, Kombinationsfeld), Live-Bereiche nach Teilaktualisierung, Fokus-Manager, Alpine-/JS-Anbindung | 10 | 12 — `b1a8c70f`…`2d768a15` (5 Basis-Commits) + `f94f2822`…`58e0d9ee` (4 Commits der ersten Nachbesserung) + `b6081408`, `b514fbfa`, `c4873161` (3 Integrationsnachträge: E2E-Selektoren, Kommentar-Angleichung, Eingrenzung eines Rendering-Tests nach dem Zusammenführen mit der mechanischen Runde) |
 
 ### 2.5 Gelöst in #2154: `role="alert"` überschrieb die Listenrolle
 
-Auf dem Kontaktformular mit ausgelöstem Pflichtfeld-Fehler meldete die automatisierte Prüfung ein Listenelement außerhalb einer Liste (`listitem`, erheblich, ein Element, Text „Dieses Feld ist zwingend erforderlich.“). Sämtliche Fehlerausgaben der beteiligten Vorlagen verwendeten nachweislich einen Listen-Container — die Stelle ließ sich weder im Vorlagen-Audit noch im Rahmen der Korrektur-Wellen im Quelltext bestimmen, weil ein reines Markup-Grep sie nicht sieht: `role="alert"` direkt am `<ul id="id_occurred_at-error" ...>` überschrieb dessen implizite `list`-Rolle; die Kind-`<li>` behielten ihre implizite `listitem`-Rolle, standen dadurch aber ohne Listen-Elternteil im Accessibility-Tree — nur eine Live-DOM-Prüfung wie axe deckt das auf. Gelöst in #2154: Die Rolle `alert` sitzt jetzt auf einem umschließenden `<div>`, das `<ul>` bekommt seine Listenrolle über `role="list"` explizit zurück; `id`/`aria-describedby` bleiben unverändert auf dem `<ul>` gerichtet. Dieselbe Fehlerklasse (`<ul ... role="alert">`) fand sich repo-weit an über einem Dutzend weiteren Stellen (Formularfeld-Partial, dynamische Zusatzfelder, Personen-Autocomplete, Aufgaben-/Fall-Formular, mehrere Konfigurations-Partials, Passwort-Formulare) und wurde im selben Zug behoben.
+Auf dem Kontaktformular mit ausgelöstem Pflichtfeld-Fehler meldete die automatisierte Prüfung ein Listenelement außerhalb einer Liste (`listitem`, erheblich, ein Element, Text „Dieses Feld ist zwingend erforderlich.“). Sämtliche Fehlerausgaben der beteiligten Vorlagen verwendeten nachweislich einen Listen-Container — die Stelle ließ sich weder im Vorlagen-Audit noch im Rahmen der Korrekturrunden im Quelltext bestimmen, weil ein reines Markup-Grep sie nicht sieht: `role="alert"` direkt am `<ul id="id_occurred_at-error" ...>` überschrieb dessen implizite `list`-Rolle; die Kind-`<li>` behielten ihre implizite `listitem`-Rolle, standen dadurch aber ohne Listen-Elternteil im Accessibility-Tree — nur eine Live-DOM-Prüfung wie axe deckt das auf. Gelöst in #2154: Die Rolle `alert` sitzt jetzt auf einem umschließenden `<div>`, das `<ul>` bekommt seine Listenrolle über `role="list"` explizit zurück; `id`/`aria-describedby` bleiben unverändert auf dem `<ul>` gerichtet. Dieselbe Fehlerklasse (`<ul ... role="alert">`) fand sich repo-weit an über einem Dutzend weiteren Stellen (Formularfeld-Partial, dynamische Zusatzfelder, Personen-Autocomplete, Aufgaben-/Fall-Formular, mehrere Konfigurations-Partials, Passwort-Formulare) und wurde im selben Zug behoben.
 
 ---
 
@@ -261,7 +261,7 @@ Auf dem Kontaktformular mit ausgelöstem Pflichtfeld-Fehler meldete die automati
 | VoiceOver / macOS / Safari | _(auszufüllen)_ |
 | VoiceOver / iOS / Safari | _(auszufüllen)_ |
 | Prüfdatum, prüfende Person | _(auszufüllen)_ |
-| Stand der Anwendung (Version) | _(auszufüllen — nach Abschluss der Korrektur-Wellen)_ |
+| Stand der Anwendung (Version) | _(auszufüllen — nach Abschluss der Korrekturrunden)_ |
 
 ### 3.2 Prüfschritte
 
@@ -347,4 +347,4 @@ Für folgende Kriterien reicht weder die automatisierte Prüfung noch das Quellt
 
 ---
 
-*Dieses Dokument entstand aus dem automatisierten Gate-Lauf (axe-Erstlauf 2026-09-05, Gate-Einführung), dem Vorlagen-Audit 2026-09-06, den Fix-Wellen mechanisch (B2) und Semantik/JS (B2') sowie dem axe-Endstand 2026-09-06 auf main. Änderungen an Befunden gehören in diese Quellen, nicht in die Fließtext-Fassung.*
+*Dieses Dokument entstand aus dem automatisierten Gate-Lauf (axe-Erstlauf 2026-09-05, Gate-Einführung), dem Vorlagen-Audit 2026-09-06, den Korrekturrunden mechanisch (B2) und Semantik/JS (B2') sowie dem axe-Endstand 2026-09-06 auf main. Änderungen an Befunden gehören in diese Quellen, nicht in die Fließtext-Fassung.*

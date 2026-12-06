@@ -1,6 +1,6 @@
 """E2E: Offline-Tab-Shells an /workitems/ (Aufgaben) und /timeline/ (Zeitstrom-Chronik).
 
-Refs #1545 (#1499). Deckt die Kern-Journeys der Welle ab: offline
+Refs #1545 (#1499). Deckt die Kern-Journeys ab: offline
 rendert der Service Worker die kanonischen Tab-URLs IN-PLACE aus precachten,
 pk-losen Shells (``OfflineWorkItemListShellView`` / ``OfflineZeitstromShellView``,
 W3-C/W3-D) — kein Bounce mehr auf die ``/offline/``-Home. Die Renderer

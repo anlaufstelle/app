@@ -4,6 +4,7 @@ import re
 
 import pytest
 from django.urls import reverse
+from django.utils.translation import override
 
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldTemplate, QuickTemplate
 
@@ -366,3 +367,81 @@ def test_config_save_validates_under_the_configuration_gate(client, admin_user, 
 
     assert response.status_code == 400
     assert not QuickTemplate.objects.filter(facility=facility, prefilled_data__has_key=field.slug).exists()
+
+
+_DUPLICATE_NAME_ERROR = "Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits."
+
+
+@pytest.mark.django_db
+def test_quick_template_name_is_unique_per_document_type_on_create(client, facility, admin_user):
+    contact = DocumentType.objects.create(facility=facility, name="Kontakt")
+    other = DocumentType.objects.create(facility=facility, name="Beratung")
+    QuickTemplate.objects.create(facility=facility, document_type=contact, name="Kurzkontakt")
+    url = reverse("core:config_quick_template_create")
+    client.force_login(admin_user)
+
+    with override("de"):
+        rejected = client.post(url, {"document_type": contact.pk, "name": "Kurzkontakt", "sort_order": 0})
+    assert rejected.status_code == 400
+    assert rejected.context["form"].errors["name"] == [_DUPLICATE_NAME_ERROR]
+    assert QuickTemplate.objects.for_facility(facility).filter(name="Kurzkontakt").count() == 1
+
+    allowed = client.post(url, {"document_type": other.pk, "name": "Kurzkontakt", "sort_order": 0})
+    assert allowed.status_code == 302
+    assert QuickTemplate.objects.for_facility(facility).filter(name="Kurzkontakt").count() == 2
+
+
+@pytest.mark.django_db
+def test_quick_template_rename_and_type_switch_reject_duplicate_names(client, facility, admin_user):
+    contact = DocumentType.objects.create(facility=facility, name="Kontakt")
+    other = DocumentType.objects.create(facility=facility, name="Beratung")
+    QuickTemplate.objects.create(facility=facility, document_type=contact, name="Kurzkontakt")
+    QuickTemplate.objects.create(facility=facility, document_type=other, name="Kurzkontakt")
+    template = QuickTemplate.objects.create(facility=facility, document_type=contact, name="Langkontakt")
+    edit = reverse("core:config_quick_template_update", args=[template.pk])
+    client.force_login(admin_user)
+    data = {"sort_order": 0, "is_active": "on", "expected_type": contact.pk}
+
+    unchanged = client.post(edit, {**data, "name": "Langkontakt"})
+    assert unchanged.status_code == 302
+
+    with override("de"):
+        renamed = client.post(edit, {**data, "name": "Kurzkontakt"})
+        switched = client.post(edit, {**data, "name": "Kurzkontakt", "document_type": other.pk})
+    for response in (renamed, switched):
+        assert response.status_code == 400
+        assert response.context["form"].errors["name"] == [_DUPLICATE_NAME_ERROR]
+    template.refresh_from_db()
+    assert (template.name, template.document_type) == ("Langkontakt", contact)
+
+    moved = client.post(edit, {**data, "name": "Langkontakt", "document_type": other.pk})
+    assert moved.status_code == 302
+    template.refresh_from_db()
+    assert template.document_type == other
+
+
+@pytest.mark.django_db
+def test_prefill_rejected_after_validation_raises_validation_error(facility, doc_type_contact):
+    from django.core.exceptions import ValidationError
+
+    from core.forms.quick_templates import QuickTemplateForm
+
+    field = assign_field(
+        doc_type_contact,
+        "Auswahl",
+        "select",
+        options_json=[{"slug": "a", "label": "A", "is_active": True}, {"slug": "b", "label": "B", "is_active": True}],
+    )
+    template = QuickTemplate(facility=facility, document_type=doc_type_contact)
+    form = QuickTemplateForm({"name": "Vorlage", "sort_order": 0, f"value-{field.slug}": "b"}, instance=template)
+    assert form.is_valid()
+    # The option is switched off after validation, so saving finds a value it may no longer prefill.
+    field.options_json = [
+        {"slug": "a", "label": "A", "is_active": True},
+        {"slug": "b", "label": "B", "is_active": False},
+    ]
+    field.save()
+
+    with override("de"), pytest.raises(ValidationError) as error:
+        form.prefilled_data()
+    assert error.value.messages == ["Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."]

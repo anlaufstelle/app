@@ -31,6 +31,7 @@ from core.services.dynamic_protection import (
     interactive_configuration_rewrite,
     lock_dynamic_protection,
 )
+from core.services.packages.apply import audit_package_export
 from core.services.packages.import_preview import (
     current_backup,
     import_report,
@@ -129,7 +130,7 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
             request.session[_DRAFT_KEY] = draft
             return self._preview(request, draft)
         if action == "backup" and "backup" in draft:
-            return self._download_backup(draft)
+            return self._download_backup(request, draft)
         if action == "confirm" and "fingerprint" in draft:
             return self._confirm(request, draft)
         if action == "cancel":
@@ -268,7 +269,9 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
             {"report": result, "sections": result.sections(), "document_types": types},
         )
 
-    def _download_backup(self, draft):
+    def _download_backup(self, request, draft):
+        # The backup is a full configuration export, so it is audited like one.
+        audit_package_export(request, parse_package(safe_load_unique(draft["backup"])), sha256=draft["backup_sha256"])
         name = f"konfiguration-vor-import-{timezone.localdate().isoformat()}.yaml"
         return HttpResponse(
             draft["backup"].encode("utf-8"),

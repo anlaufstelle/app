@@ -4,6 +4,8 @@ Covers: Happy-Path (200 + korrekter Content-Type + Scope-Header),
 FileNotFoundError-Pfad (404), und die @lru_cache-Idempotenz.
 """
 
+import ast
+import functools
 import hashlib
 import json
 import re
@@ -158,7 +160,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v85"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v86"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -702,13 +704,13 @@ class TestPrecachedShellBumpGuard:
     # #1900 also MIT CACHE_NAME-Bump (v37 -> v38): Bestandsgeraete tragen genau
     # die personalisierte Shell im Precache, die der Fix entfernt, und
     # bekaemen sie ohne Bump nie ersetzt.
-    # Refs #1828: v39 -> v40 — Quick-Win-Welle Offline-JS. Sechs precachte
+    # Refs #1828: v39 -> v40 — Quick-Win-Paket Offline-JS. Sechs precachte
     # Shell-Templates laden offline-form-fields.js neu per Script-Tag
     # (gemeinsame Formatter/Spiegel-Helfer); zusammen mit den konsolidierten
     # precachten JS-Modulen (ENDPOINTS in url-patterns.js, awaitReady in
     # crypto.js, SHELL_ROUTES in sw.js) ist das eine echte Shell-/Modul-
     # Aenderung im Feld => Bump + Hash gemeinsam nachgezogen (EIN Bump fuer
-    # die ganze Welle). Der Review-Nachtrag (offline.html laedt url-patterns.js
+    # die ganze Aenderung). Der Review-Nachtrag (offline.html laedt url-patterns.js
     # wieder — ENDPOINTS-Konsument) zieht NUR den Hash nach, KEIN v41:
     # anlaufstelle-v40 entstand im selben unveroeffentlichten Lauf und steht
     # in keinem Tag und keinem Deploy — kein Geraet im Feld traegt v40, also
@@ -771,7 +773,7 @@ class TestPrecachedShellBumpGuard:
     # Refs #3194: v83 moves the precached timeline shell to /offline/timeline/.
     # Refs #3194: v84 follows the English help slug in the precached client list.
     # Refs #3123: v85 shows the hold status in the offline case overview.
-    _PINNED_CACHE_NAME = "anlaufstelle-v85"
+    _PINNED_CACHE_NAME = "anlaufstelle-v86"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -900,7 +902,27 @@ class TestPrecachedShellBumpGuard:
     # no CACHE_NAME bump (precedent #1900).
     # Refs #3194: the contact stage legend in the offline client list links
     # /help/clients/ now; hash and CACHE_NAME (v84) move together.
-    _PINNED_SHELL_HASH = "5ee3fe2cfc0409e220d7c4e47ef0d325fd442d2e3381d5aee1eb9313157e636d"
+    # The filter and status fields of the offline task list get a visible
+    # frame (class changes only); v85 is still unreleased, so only this hash
+    # moves.
+    # The offline contact and task forms take the frame and padding classes of
+    # the server-rendered fields; v85 is still unreleased, so only this hash
+    # moves.
+    # The offline task list announces filter results and queued status changes
+    # in a permanent live region; v85 is still unreleased, so only this hash
+    # moves.
+    # The offline task form links the document type choice and the additional
+    # fields to their error messages; v85 is still unreleased, so only this
+    # hash moves.
+    # A required checkbox among the additional fields is linked to its error
+    # message as well; v85 is still unreleased, so only this hash moves.
+    # The field choice on the conflict review gets a frame width next to its
+    # frame colour; v85 is still unreleased, so only this hash moves.
+    # The hash now also follows the inclusion tags (navigation, back link);
+    # the rendered shells are unchanged by that, so only this hash moves.
+    # The offline task shells say "ausgeschaltet" for a disabled module, like
+    # the other offline shells; v85 is still unreleased, so only this hash moves.
+    _PINNED_SHELL_HASH = "fb3ccf14afd9abfbd25e1c7ad33c4e6bcda92147dcb49a4cfb7aeb0b392b5f4d"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
@@ -919,9 +941,38 @@ class TestPrecachedShellBumpGuard:
     _TEMPLATE_REFERENCE = re.compile(r"{%\s*(?P<tag>include|extends)\s+(?P<rest>[^%]*?)%}")
     _LITERAL_REFERENCE = re.compile(r"""^\s*(?P<quote>["'])(?P<target>.+?)(?P=quote)(?=\s|$)""")
 
+    _TAG_NAME = re.compile(r"{%\s*(?P<name>\w+)")
+    _TEMPLATE_COMMENT = re.compile(r"{#.*?#}")
+
+    @staticmethod
+    @functools.cache
+    def _inclusion_tag_templates() -> dict[str, str]:
+        """Map every inclusion tag of the project to the template it renders.
+
+        The navigation tags (``{% nav_sidebar %}`` and its siblings) render
+        their own templates into the shells, outside ``include``/``extends``.
+        """
+        templates = {}
+        for path in sorted(Path(settings.BASE_DIR).glob("*/templatetags/*.py")):
+            for node in ast.walk(ast.parse(path.read_text())):
+                if not isinstance(node, ast.FunctionDef):
+                    continue
+                for decorator in node.decorator_list:
+                    if not (isinstance(decorator, ast.Call) and getattr(decorator.func, "attr", "") == "inclusion_tag"):
+                        continue
+                    keywords = {keyword.arg: keyword.value for keyword in decorator.keywords}
+                    target = decorator.args[0] if decorator.args else keywords.get("filename")
+                    assert isinstance(target, ast.Constant) and isinstance(target.value, str), (
+                        f"Inclusion tag {node.name} in {path} renders a template the shell hash cannot resolve."
+                    )
+                    name = keywords["name"].value if "name" in keywords else node.name
+                    assert name not in templates, f"Inclusion tag {name} is registered twice."
+                    templates[name] = target.value
+        return templates
+
     @classmethod
     def _template_targets(cls, source: str, origin: str) -> list[str]:
-        """Find statically resolvable include and inheritance targets."""
+        """Find statically resolvable include, inheritance and inclusion tag targets."""
         targets = []
         for match in cls._TEMPLATE_REFERENCE.finditer(source):
             literal = cls._LITERAL_REFERENCE.match(match.group("rest"))
@@ -930,8 +981,14 @@ class TestPrecachedShellBumpGuard:
                 "Der Shell-Hash braucht einen statisch auflösbaren Namen."
             )
             name = literal.group(0).strip()
-            targets.append(construct_relative_path(origin, name, allow_recursion=True)[1:-1])
-        return targets
+            targets.append((match.start(), construct_relative_path(origin, name, allow_recursion=True)[1:-1]))
+        # Comments only mention tags; the length is kept so positions stay in source order.
+        uncommented = cls._TEMPLATE_COMMENT.sub(lambda comment: " " * len(comment.group(0)), source)
+        for match in cls._TAG_NAME.finditer(uncommented):
+            template = cls._inclusion_tag_templates().get(match.group("name"))
+            if template:
+                targets.append((match.start(), template))
+        return [target for _position, target in sorted(targets)]
 
     @classmethod
     def _shell_sources(cls, templates_dir: Path) -> list[tuple[str, str]]:
@@ -1056,6 +1113,29 @@ class TestPrecachedShellBumpGuard:
         assert set(sources) == {"shell.html", "base.html", "outer.html", "snippet.html"}
         (tmp_path / "outer.html").write_text('{% include "snippet.html" %} changed')
         assert dict(self._shell_sources(tmp_path)) != sources
+
+    def test_shell_guard_walks_inclusion_tags(self, tmp_path, monkeypatch):
+        """A navigation tag renders its own template into the shell; that template belongs in the hash."""
+        monkeypatch.setattr(type(self), "_SHELL_TEMPLATES", ("shell.html",))
+        (tmp_path / "partials").mkdir()
+        (tmp_path / "shell.html").write_text("{% load nav_tags %}{# {% nav_mobile_more %} #}{% nav_sidebar %}")
+        (tmp_path / "partials" / "_nav_sidebar_items.html").write_text('{% include "partials/link.html" %}')
+        (tmp_path / "partials" / "link.html").write_text("<a>Before</a>")
+
+        sources = dict(self._shell_sources(tmp_path))
+        assert set(sources) == {"shell.html", "partials/_nav_sidebar_items.html", "partials/link.html"}
+        (tmp_path / "partials" / "link.html").write_text("<a>After</a>")
+        assert dict(self._shell_sources(tmp_path)) != sources
+
+    def test_shell_hash_covers_navigation_tag_templates(self):
+        names = [name for name, _source in self._shell_sources(Path(settings.BASE_DIR) / "templates")]
+        for template in (
+            "partials/_nav_sidebar_items.html",
+            "partials/_nav_mobile_more_items.html",
+            "partials/_nav_mobile_bottom_items.html",
+            "partials/_nav_link_href.html",
+        ):
+            assert template in names, f"{template} reaches the precached shells but is missing from the shell hash."
 
     @pytest.mark.parametrize(
         ("source", "message"),
@@ -1457,6 +1537,40 @@ class TestOfflineShellRendersAppTimeZone:
         assert f'data-testid="{testid}"' in body
         assert 'data-app-timezone="Europe/Berlin"' in body
         assert 'data-app-timezone=""' not in body
+
+    @staticmethod
+    def _live_capture_form_tag(body: str, mode: str) -> str:
+        tags = [tag for tag in re.findall(r"<form\b[^>]*>", body) if f'data-live-offline-create="{mode}"' in tag]
+        assert len(tags) == 1, tags
+        return tags[0]
+
+    def test_open_contact_form_carries_configured_time_zone(self, client, settings, staff_user):
+        """An online-opened contact form checks repeated and skipped hours offline in the app zone."""
+        settings.TIME_ZONE = "America/New_York"
+        client.force_login(staff_user)
+        body = client.get(reverse("core:event_create")).content.decode()
+        assert 'data-app-timezone="America/New_York"' in self._live_capture_form_tag(body, "event")
+
+    def test_open_task_form_stays_without_time_zone(self, client, staff_user):
+        """Tasks have no wall-clock occurrence, so their capture form needs no zone."""
+        client.force_login(staff_user)
+        body = client.get(reverse("core:workitem_create")).content.decode()
+        assert "data-app-timezone" not in self._live_capture_form_tag(body, "workitem")
+
+    @pytest.mark.parametrize(
+        ("url_name", "label"),
+        [("core:event_create", "Weitere Erfassung"), ("core:workitem_create", "Weitere Aufgabe")],
+    )
+    def test_open_form_offers_a_fresh_form_after_saving_offline(self, client, staff_user, url_name, label):
+        """After a local save the form is done; the page links to a fresh one, hidden until then."""
+        client.force_login(staff_user)
+        url = reverse(url_name)
+        body = client.get(url).content.decode()
+        links = re.findall(r"<a\b[^>]*\bdata-live-offline-again\b[^>]*>([^<]*)</a>", body)
+        tags = re.findall(r"<a\b[^>]*\bdata-live-offline-again\b[^>]*>", body)
+        assert links == [label]
+        assert f'href="{url}"' in tags[0]
+        assert re.search(r"\shidden(\s|>)", tags[0])
 
     @pytest.mark.parametrize(
         ("url_name", "consumer"),

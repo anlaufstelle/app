@@ -4,7 +4,6 @@ from urllib.parse import parse_qs, urlencode, urlsplit, urlunsplit
 
 from django.core.exceptions import ValidationError
 from django.db.models import Case, CharField, F, Func, Q, Value, When
-from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.functions import Coalesce, Collate, Concat, NullIf, Trim
 from django.db.models.lookups import Exact
 from django.http import QueryDict
@@ -18,6 +17,7 @@ from core.services.dynamic_data import option_label_map
 from core.services.events.feed import last_contact_time
 from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.field_filters import _TypedFieldValue
+from core.services.json_keys import ObjectKey, ObjectKeyText
 from core.services.list_columns import (
     BASE_FIELDS,
     DEFAULT_KEYS,
@@ -99,11 +99,11 @@ def _scalar_value(field, source="data_json"):
     if field.field_type in ("number", "date"):
         return _TypedFieldValue(field.slug, field.field_type, source)
     expected = "boolean" if field.field_type == "boolean" else "string"
-    text_value = NullIf(KeyTextTransform(field.slug, source), Value(""))
+    text_value = NullIf(ObjectKeyText(field.slug, source), Value(""))
     if field.field_type == "select":
         text_value = Case(
             *[
-                When(Exact(KeyTextTransform(field.slug, source), Value(slug)), then=Value(str(label)))
+                When(Exact(ObjectKeyText(field.slug, source), Value(slug)), then=Value(str(label)))
                 for slug, label in option_label_map(field.options_json).items()
             ],
             default=text_value,
@@ -112,7 +112,7 @@ def _scalar_value(field, source="data_json"):
     return Case(
         When(
             Exact(
-                Func(KeyTransform(field.slug, source), function="jsonb_typeof", output_field=CharField()),
+                Func(ObjectKey(field.slug, source), function="jsonb_typeof", output_field=CharField()),
                 Value(expected),
             ),
             then=text_value,

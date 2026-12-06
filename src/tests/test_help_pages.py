@@ -165,13 +165,34 @@ class TestHelpPages:
         assert 'id="events-list"' in body
         for guidance in (
             "Ereignisliste",
-            "direkt unter „Zeitstrom“",
+            "im Arbeitsbereich der Seitenleiste",
             "Mehr → Ereignisse",
             "Pseudonym und Ereignis-Suchtext",
             "keine Suchvorschläge",
             "keinen Export und keine Massenaktionen",
         ):
             assert guidance in body
+        # The handover entry sits between the timeline and the events entry.
+        assert "direkt unter „Zeitstrom“" not in body
+
+    def test_cases_help_names_episode_and_goal_links_only_for_enabled_modules(self, client, staff_user, settings_obj):
+        client.force_login(staff_user)
+        url = reverse("core:help_page", kwargs={"slug": "cases"})
+
+        body = client.get(url).content.decode()
+
+        assert "Kontakte lassen sich einer Episode zuordnen." in body
+        assert "Kontakte lassen sich einem Wirkungsziel oder Meilenstein zuordnen." in body
+
+        settings_obj.feature_episodes = False
+        settings_obj.feature_goals = False
+        settings_obj.save(update_fields=["feature_episodes", "feature_goals"])
+        staff_user = User.objects.get(pk=staff_user.pk)
+        client.force_login(staff_user)
+
+        body = client.get(url).content.decode()
+
+        assert "Kontakte lassen sich" not in body
 
     def test_timeline_help_explains_the_stopwatch_at_the_duration_field(self, client, staff_user):
         """Refs #2783: what Stop and saving do, and where the measurement ends."""
@@ -216,7 +237,7 @@ class TestHelpPages:
     @pytest.mark.parametrize(
         "guidance",
         (
-            '"Events" is directly below "Timeline" in the sidebar, or "More → Events" on mobile. '
+            '"Events" is in the work area of the sidebar, or "More → Events" on mobile. '
             "The contact figure in the key figures row carries over day, document type and shift "
             "and opens the list without tally entries.",
             "Expand rows to see field values permitted for your role; the ID above the row opens the detail view. "

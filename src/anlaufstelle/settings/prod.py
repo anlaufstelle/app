@@ -118,8 +118,8 @@ OTP_WEBAUTHN_ALLOWED_ORIGINS = env_csv("OTP_WEBAUTHN_ALLOWED_ORIGINS") or [f"htt
 # Loopback-Namen zaehlen dabei NICHT als oeffentlicher Host: sie stehen in
 # ALLOWED_HOSTS ausschliesslich, weil der Container-Healthcheck (Dockerfile:
 # ``http://localhost:8000/health/``) sonst einen DisallowedHost-400 bekaeme.
-# Die ausgelieferten Deploy-Vorlagen (.env.demo.example,
-# dev-ops/deploy/barbara/.env.barbara.example) fuehren genau diese Kombination
+# Die Deploy-Vorlagen der eigenen Stacks (.env.demo.example und die Vorlage
+# der Instanz unter dev-ops/deploy/) fuehren genau diese Kombination
 # aus Domain + localhost + 127.0.0.1 — zaehlten die Loopback-Eintraege mit,
 # haette der Pflicht-Guard sie fuer mehrdeutig gehalten und den Start
 # abgebrochen. Als Basis eines Token-Links kommen sie ohnehin nie in Frage:

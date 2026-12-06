@@ -166,7 +166,7 @@ def create_or_get_client_merge_request(source, target, user, reason):
     # Einrichtung — sie darf waehrend bestrittener Richtigkeit nicht einmal
     # beantragt werden. Beide Seiten, wie beim Direkt-Merge.
     #
-    # Review 2: Die erste Fassung sperrte Quelle und Ziel EINZELN in
+    # Die erste Fassung sperrte Quelle und Ziel EINZELN in
     # semantischer Reihenfolge. Zwei invertierte Antraege (A->B und B->A)
     # nahmen die beiden Client-Zeilen damit ueber Kreuz und konnten
     # Client<->Client deadlocken. ``_locked_clients`` nimmt beide in EINEM
@@ -174,7 +174,7 @@ def create_or_get_client_merge_request(source, target, user, reason):
     # Direkt-Merge, Genehmigung und Unmerge — und gatet sie auf den frisch
     # gesperrten Zeilen.
     #
-    # Die ``atomic``-Klammer liegt am FUNKTIONSKOPF (Review).
+    # Die ``atomic``-Klammer liegt am FUNKTIONSKOPF.
     # Eine Klammer nur um ``_locked_clients`` endete vor Lookup, Validierung,
     # Create und Audit — beim Direktaufruf fielen die Sperren also VOR der
     # Mutation. Damit war beides offen, was sie schuetzen sollen: die
@@ -460,7 +460,7 @@ def _locked_clients(source, target, *, facility=None):
     # Vorgang ab, statt Daten zu verarbeiten. Sie zu blockieren liesse einen
     # offenen Antrag an einer eingeschraenkten Person unaufloesbar haengen.
 
-    # Die PK-Ordnung ist Pflicht, nicht Kosmetik (Review): ohne
+    # Die PK-Ordnung ist Pflicht, nicht Kosmetik: ohne
     # deterministische Reihenfolge koennen zwei gleichzeitige Merges mit
     # vertauschtem Quell-/Zielpaar dieselben zwei Zeilen ueber Kreuz sperren.
     # Sie liegt seit Refs #2268 im gemeinsamen Personen-Sperrhelfer — dieselbe

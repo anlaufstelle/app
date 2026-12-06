@@ -21,6 +21,9 @@ eigenen Erneuerungs-Zeitstempel in der Session.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -28,6 +31,7 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
 from django.http import HttpResponse
 from django.test import RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 
 from core.middleware.session_idle import (
@@ -50,6 +54,14 @@ FAR_FUTURE = 12 * 3600
 NAV_BADGES_PATH = "/partials/navigation/badges/"
 SCRIPT_PREFIX = "/sub"
 
+# Headers of the start page's ban poll (ban_watch.html); htmx adds HX-Request.
+BAN_WATCH_HEADERS = {
+    "HX-Request": "true",
+    "X-Dashboard-Bans-Revision": "stale",
+    "X-Dashboard-Layout-Revision": "stale",
+}
+TIMELINE_TEMPLATE = Path(__file__).resolve().parents[1] / "templates" / "core" / "zeitstrom" / "index.html"
+
 
 def _make_middleware():
     return SessionIdleRefreshMiddleware(lambda r: HttpResponse("ok"))
@@ -64,6 +76,8 @@ def _request_with_session(
     deadline_in=FAR_FUTURE,
     path="/clients/",
     script_name="",
+    method="get",
+    data=None,
 ):
     """RequestFactory-Request mit frischer (ungespeicherter) DB-Session.
 
@@ -78,8 +92,12 @@ def _request_with_session(
 
     ``script_name`` simulates an installation below a URL prefix: ``path``
     stays the routed ``PATH_INFO`` while ``request.path`` gains the prefix.
+
+    ``method`` and ``data`` build a request of another HTTP method, e.g. the
+    POST of a form on the same page.
     """
-    request = RequestFactory().get(path, headers=headers or {}, SCRIPT_NAME=script_name)
+    build = getattr(RequestFactory(), method)
+    request = build(path, data=data, headers=headers or {}, SCRIPT_NAME=script_name)
     request.user = user
     session = SessionStore()
     session.set_expiry(expiry)
@@ -220,6 +238,112 @@ class TestSessionIdleRefreshUnit:
 
         assert request.session.modified is False
 
+    @pytest.mark.parametrize("script_name", ["", SCRIPT_PREFIX], ids=["root", "below-script-prefix"])
+    def test_start_page_ban_poll_is_not_user_activity(self, staff_user, script_name):
+        """The start page polls its ban list every 12 seconds and on window
+        focus. An open start page nobody uses must still be logged out after
+        the idle window instead of living until the absolute maximum."""
+        request = _request_with_session(
+            staff_user,
+            renewed_ago=WINDOW,
+            path=reverse("core:dashboard") + "?partial=bans",
+            headers=BAN_WATCH_HEADERS,
+            script_name=script_name,
+        )
+
+        _make_middleware()(request)
+
+        assert request.session.modified is False
+
+    @pytest.mark.parametrize(
+        ("method", "path", "headers", "data"),
+        [
+            ("get", "/start/", None, None),
+            ("get", "/start/?partial=bans", None, None),
+            ("get", "/start/?partial=feed", {"HX-Request": "true"}, None),
+            ("post", "/start/", {"HX-Request": "true"}, {"ban_details": "show"}),
+            ("post", "/start/?partial=bans", BAN_WATCH_HEADERS, {"ban_details": "show"}),
+            ("get", "/?partial=bans", BAN_WATCH_HEADERS, None),
+            ("get", "/clients/?partial=bans", BAN_WATCH_HEADERS, None),
+        ],
+        ids=[
+            "page",
+            "ban-partial-without-htmx-is-the-page",
+            "feed-refresh-after-own-save",
+            "ban-details-toggle",
+            "post-with-poll-headers",
+            "home-address",
+            "other-page",
+        ],
+    )
+    def test_start_page_use_still_renews(self, staff_user, method, path, headers, data):
+        request = _request_with_session(
+            staff_user,
+            renewed_ago=WINDOW,
+            path=path,
+            headers=headers,
+            method=method,
+            data=data,
+        )
+
+        _make_middleware()(request)
+
+        assert request.session.modified is True
+
+    @pytest.mark.parametrize("url_name", ["core:zeitstrom_bans_partial", "core:handover_note"])
+    def test_watch_ban_and_handover_note_followups_are_not_user_activity(self, staff_user, url_name):
+        """The live watcher reloads the ban banner and the shift note when a
+        colleague changes them; these follow-ups carry the watch header and
+        happen without any input on this device."""
+        request = _request_with_session(
+            staff_user,
+            renewed_ago=WINDOW,
+            path=reverse(url_name),
+            headers={"X-Zeitstrom-Watch": "1"},
+        )
+
+        _make_middleware()(request)
+
+        assert request.session.modified is False
+
+    @pytest.mark.parametrize(
+        ("method", "url_name", "data"),
+        [
+            ("get", "core:zeitstrom_bans_partial", None),
+            ("get", "core:handover_note", None),
+            ("post", "core:handover_note", {"note": "Handover note"}),
+        ],
+        ids=["bans-without-watch-header", "note-without-watch-header", "note-save"],
+    )
+    def test_ban_and_handover_note_requests_without_watch_header_renew(self, staff_user, method, url_name, data):
+        request = _request_with_session(
+            staff_user,
+            renewed_ago=WINDOW,
+            path=reverse(url_name),
+            headers={"HX-Request": "true"},
+            method=method,
+            data=data,
+        )
+
+        _make_middleware()(request)
+
+        assert request.session.modified is True
+
+    def test_every_watch_followup_url_of_the_timeline_page_is_exempt(self):
+        """The watcher fetches each ``data-*-url`` of its root element with the
+        watch header. A follow-up added there without an exemption would let an
+        open timeline or handover page keep the session alive."""
+        followups = {
+            name: reverse(url_name)
+            for name, url_name in re.findall(
+                r"data-([a-z-]+)-url=\"\{% url '([\w:]+)' %\}\"", TIMELINE_TEMPLATE.read_text(encoding="utf-8")
+            )
+            if name != "watch"
+        }
+
+        assert len(followups) >= 6
+        assert {name: path for name, path in followups.items() if path not in ZEITSTROM_WATCH_FOLLOWUP_PATHS} == {}
+
     @pytest.mark.parametrize(
         ("path", "headers"),
         [
@@ -325,6 +449,30 @@ class TestSessionIdleRefreshIntegration:
         assert response.status_code == 200
         expiry_after = Session.objects.get(session_key=session.session_key).expire_date
         assert expiry_after == expiry_before
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize(
+        ("query", "headers", "renews"),
+        [
+            ({"partial": "bans"}, {"HX-Request": "true"}, False),
+            ({}, {}, True),
+        ],
+        ids=["ban-poll", "page-view"],
+    )
+    def test_start_page_ban_poll_keeps_expire_date(self, client, staff_user, query, headers, renews):
+        client.force_login(staff_user)
+        session = client.session
+        session[LAST_RENEWAL_KEY] = timezone.now().timestamp() - (WINDOW * RENEWAL_FRACTION + 1)
+        session[ABSOLUTE_DEADLINE_KEY] = timezone.now().timestamp() + FAR_FUTURE
+        session.save()
+        expiry_before = Session.objects.get(session_key=session.session_key).expire_date
+
+        response = client.get(reverse("core:dashboard"), query, headers=headers)
+
+        assert response.status_code == 200
+        expiry_after = Session.objects.get(session_key=session.session_key).expire_date
+        assert (expiry_after > expiry_before) is renews
+        assert expiry_after >= expiry_before
 
 
 class TestSessionAbsoluteCap:

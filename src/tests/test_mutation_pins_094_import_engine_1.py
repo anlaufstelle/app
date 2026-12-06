@@ -3,7 +3,7 @@
 Quelle: ``src/core/services/import_engine.py``; Mutantenbaum
 ``mutants/src/core/services/import_engine.py``. Gepinnt wird
 das triagierte, killbare Set aus der
-Survivor-Triage release-0.94 (Ledger des Meilensteins) (60 Mutanten).
+Survivor-Triage release-0.94 (60 Mutanten).
 
 Schwerpunkte dieses Batches:
 

@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.forms.fields`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
-``triage-099-forms-3.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 * **``xǁDstAwareDateTimeFieldǁ__init____mutmut_4``**:
   ``super().__init__(*args, **kwargs)`` wird zu ``super().__init__(*args,
@@ -12,7 +12,7 @@ Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
   (``forms.DateTimeField``/``forms.Field``) nicht mehr, das Feld faellt auf
   Djangos Default-Label und -Widget zurueck.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``. Diese Datei braucht
 keine Datenbank (reine Feld-Konstruktion) — der Marker steht trotzdem
 aus Konsistenzgruenden mit den Schwesterdateien.

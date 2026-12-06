@@ -62,7 +62,7 @@ dasselbe. Wer beide Berichte desselben Zeitraums herausgibt, publiziert damit
 implizit eine dritte, ungeprueft kleine Zahl.
 
 **(2) Reproduktion der Sachbericht-Kategorien — inklusive Aufhebung von dessen
-Sekundaer-Suppression** (Refs #1754, finale Korrekturen). Die Kategorien dieses
+Sekundaer-Suppression** (Refs #1754). Die Kategorien dieses
 Berichts sind die Kategorien des Sachberichts
 (:mod:`core.reporting.backends.sample_report_1`): dieselbe Aufloesung,
 dieselben Schluessel, dieselbe Basismenge (sichtbare Ereignisse des Zeitraums je

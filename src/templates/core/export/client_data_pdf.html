@@ -438,12 +438,12 @@
                 <td>{{ entry.changed_by|default:"-" }}</td>
                 <td>
                     {% for field in entry.data_before %}
-                        {{ field.label }}: {% if field.value is None %}{% trans "– (gelöscht)" %}{% else %}{{ field.value }}{% endif %}{% if not forloop.last %}<br>{% endif %}
+                        {{ field.label }}: {% if field.value is None %}{% trans "– (gelöscht)" %}{% elif field.value is True %}{% trans "Ja" %}{% elif field.value is False %}{% trans "Nein" %}{% else %}{{ field.value }}{% endif %}{% if not forloop.last %}<br>{% endif %}
                     {% empty %}-{% endfor %}
                 </td>
                 <td>
                     {% for field in entry.data_after %}
-                        {{ field.label }}: {% if field.value is None %}{% trans "– (gelöscht)" %}{% else %}{{ field.value }}{% endif %}{% if not forloop.last %}<br>{% endif %}
+                        {{ field.label }}: {% if field.value is None %}{% trans "– (gelöscht)" %}{% elif field.value is True %}{% trans "Ja" %}{% elif field.value is False %}{% trans "Nein" %}{% else %}{{ field.value }}{% endif %}{% if not forloop.last %}<br>{% endif %}
                     {% empty %}-{% endfor %}
                 </td>
             </tr>

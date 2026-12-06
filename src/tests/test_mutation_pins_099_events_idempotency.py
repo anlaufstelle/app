@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.idempotency`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-2.json`` (Triage
-``triage-099-events-2.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Getoetete Mutanten (voller ``x...__mutmut_N``-Name, Modul
 ``core.services.events.idempotency``):
@@ -52,8 +52,8 @@ Getoetete Mutanten (voller ``x...__mutmut_N``-Name, Modul
   typischerweise wenige Minuten statt 72 h) — beides verletzt die im
   Modul-Docstring dokumentierte Invariante ``TTL >= Bundle-Lease``.
 
-``_encryption_key`` liegt modulweit an (Lehre 112), auch wenn nicht jeder
-Test hier tatsaechlich verschluesselt — Standard-Vorgabe der Welle.
+``_encryption_key`` liegt modulweit an, auch wenn nicht jeder
+Test hier tatsaechlich verschluesselt — Standard-Vorgabe dieser Pin-Dateien.
 """
 
 from __future__ import annotations

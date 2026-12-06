@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.zeitstrom_watch`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``zeitstrom_watch-d``
-(``Prüfrunde-0.99/reports/m-scratch/batch-zeitstrom_watch-d.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-zeitstrom_watch-d/triage-099-zeitstrom_watch-d.json``).
+(Mutations-Batch, Triage
+der Survivor).
 60 Survivor-Mutanten in vier Funktionen: ``build_zeitstrom_page_scope``,
 ``_opaque_validator``, ``_page_etag`` (alle drei opake HMAC-Validatoren) und
 ``_tally_topology_projection`` (Datenprojektion der Strichlisten-Topologie).

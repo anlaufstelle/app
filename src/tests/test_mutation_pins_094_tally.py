@@ -3,7 +3,7 @@
 Quelle: Survivor-Triage des Moduls ``src/core/services/events/tally.py``
 (Mutantenbaum ``mutants/src/core/services/events/tally.py``, Rumpf-Vergleich
 ``x_<fn>__mutmut_orig`` vs. ``x_<fn>__mutmut_N``). Vorgabe ist die Survivor-Triage release-0.94
-(Ledger des Meilensteins) (36 Mutanten, Modul-Batch ``tally``).
+(36 Mutanten, Modul-Batch ``tally``).
 Schwerpunkte:
 
 * die **kanonische Block-Reihenfolge** der Feldzuordnungen

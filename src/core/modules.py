@@ -17,7 +17,7 @@ class FacilityModule:
 
 
 FILE_VAULT_DISABLED_VALUE = _("Datei (Modul ausgeschaltet)")
-FILE_VAULT_DISABLED = _("Das Dateimodul ist ausgeschaltet.")
+FILE_VAULT_DISABLED = _("Das Modul „Dateien“ ist ausgeschaltet.")
 
 
 MODULES = {

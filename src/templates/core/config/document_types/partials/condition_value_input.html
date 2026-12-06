@@ -8,7 +8,7 @@ oder Operator ändern. Je Quelltyp+Operator das passende Eingabefeld — immer m
 name="value" (der Server konvertiert das generische Feld typabhängig nach JSON,
 FieldConditionForm.clean).
 
-WICHTIG (Review): Dieses Partial rendert seinen EIGENEN Wurzel-Wrapper
+WICHTIG: Dieses Partial rendert seinen EIGENEN Wurzel-Wrapper
 `<div class="condition-value-slot">` mit. Die auslösenden Selects erben vom
 umgebenden <form> `hx-swap="outerHTML"` und zielen auf `next .condition-value-slot`
 — ohne eigenen Wrapper würde der erste Swap den Wrapper samt Klasse entfernen und

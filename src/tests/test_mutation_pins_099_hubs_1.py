@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.hubs`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-hubs-1.json`` (Triage
-``reports/m-scratch/pins-hubs-1/triage-099-hubs-1.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Alle 36 gepinnten Survivors dieses Batches mutieren woertliche Konstanten:
 ``testid``-Selektoren (27 Mutanten, je Zeile ``None``/XX-Marker/GROSSSCHREIBUNG)
@@ -18,7 +18,7 @@ dashboard_context(user, facility)`` -> ``facility_admin_dashboard_context
 gepinnt: ``facility_admin_dashboard_context`` (``core/services/dashboard/
 main.py``) liest ihren ``user``-Parameter im gesamten Funktionskoerper nie.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

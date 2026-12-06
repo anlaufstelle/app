@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/dashboard/activity.py``
 (Mutantenbaum ``mutants/src/core/services/dashboard/activity.py``). Vorgabe ist
-die Survivor-Triage release-0.94 (Ledger des Meilensteins) (14 triagierte
+die Survivor-Triage release-0.94 (14 triagierte
 Mutanten); gepinnt sind alle 14. Drei Bloecke:
 
 * **``_target_model`` ohne gesetzten Zieltyp (4 Mutanten).** Beide ``getattr``

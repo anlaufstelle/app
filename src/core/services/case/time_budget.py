@@ -7,9 +7,13 @@ from math import isfinite
 from operator import itemgetter
 from uuid import UUID
 
+from django.db import models
+
 from core.models import Case, DocumentType, DocumentTypeField, Event, FieldTemplate
 from core.reporting.field_values import DURATION_REPORT_KEY, read_number_field
 from core.services.compliance import user_can_see_field
+from core.services.json_keys import ObjectKey
+from core.services.system.field_types import NUMBER_VALUE_LIMIT
 
 
 @dataclass(frozen=True)
@@ -76,6 +80,9 @@ def contact_duration(data: dict, slug: str | None) -> int | float | None:
     minutes = read_number_field(data or {}, slug)
     if minutes is None or minutes < 0 or (isinstance(minutes, float) and not isfinite(minutes)):
         return None
+    # Values stored before the input limit, or passed through encrypted, would overflow float sums.
+    if minutes > NUMBER_VALUE_LIMIT:
+        return None
     return minutes
 
 
@@ -118,18 +125,30 @@ def case_time_budgets(facility_id, user, plans: dict[UUID, int]) -> dict[UUID, C
         return {}
     slugs = visible_duration_slugs(facility_id, user)
     available = any(slugs.values())
+    # Read only the value of each type's duration field, not the whole field content of every
+    # contact; a type without a visible duration field yields NULL, like a missing value.
+    duration = models.Case(
+        *(
+            models.When(document_type_id=type_id, then=ObjectKey(slug, "data_json"))
+            for type_id, slug in slugs.items()
+            if slug
+        ),
+        default=None,
+        output_field=models.JSONField(),
+    )
     contacts = (
         Event.objects.visible_to(user)
         .filter(facility_id=facility_id, case_id__in=plans, is_deleted=False)
+        .annotate(duration_value=duration)
         .order_by("case_id")
-        .values_list("case_id", "document_type_id", "data_json", "is_billable")
+        .values_list("case_id", "duration_value", "is_billable")
         .iterator(chunk_size=2000)
     )
     budgets = {case_id: CaseTimeBudget(plan, 0, 0, 0, available) for case_id, plan in plans.items()}
     for case_id, rows in groupby(contacts, key=itemgetter(0)):
         budgets[case_id] = summarize_contact_time(
             plans[case_id],
-            ((contact_duration(data, slugs.get(type_id)), billable) for _, type_id, data, billable in rows),
+            ((contact_duration({"minutes": value}, "minutes"), billable) for _, value, billable in rows),
             has_duration_field=available,
         )
     return budgets

@@ -71,7 +71,7 @@ HELP_PAGES = {
                     heading=_("Ereignisliste"),
                     paragraphs=(
                         _(
-                            "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter "
+                            "„Ereignisse“ steht im Arbeitsbereich der Seitenleiste, mobil unter "
                             "„Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, "
                             "Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
                         ),
@@ -149,7 +149,6 @@ HELP_PAGES = {
             topics=(
                 _("Ein Fall kann geschlossen und bei Bedarf wieder geöffnet werden."),
                 _("Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."),
-                _("Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."),
             ),
         ),
         HelpPage(
@@ -406,9 +405,15 @@ class HelpPageView(LoginRequiredMixin, TemplateView):
             features = self.request.user.facility_features
             topics = page.topics
             if "episodes" in features:
-                topics += (_("Episoden gliedern die Fallarbeit in Phasen."),)
+                topics += (
+                    _("Episoden gliedern die Fallarbeit in Phasen."),
+                    _("Kontakte lassen sich einer Episode zuordnen."),
+                )
             if "goals" in features:
-                topics += (_("Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."),)
+                topics += (
+                    _("Wirkungsziele und Meilensteine halten die angestrebten Ergebnisse fest."),
+                    _("Kontakte lassen sich einem Wirkungsziel oder Meilenstein zuordnen."),
+                )
             page = replace(page, topics=topics)
         context.update(
             {

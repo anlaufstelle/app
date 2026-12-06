@@ -236,7 +236,7 @@ def _used_bytes(facility) -> int:
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.postgres
 class TestKontingentGegenNebenlaeufigeUploads:
-    """Refs #2178 (Review): Ueberzug 0 Byte, egal wie viele parallel."""
+    """Refs #2178: Ueberzug 0 Byte, egal wie viele parallel."""
 
     def test_zwei_parallele_uploads_am_limit_gewinnt_nur_einer(
         self, quota_facility, upload_target, staff_user, occupy, stage
@@ -265,7 +265,7 @@ class TestKontingentGegenNebenlaeufigeUploads:
     ):
         """Platz fuer genau ZWEI Dateien, sechs gleichzeitige Commits.
 
-        Das ist der gemessene Befund aus Runde 6 im Kleinen: ohne Backstop
+        Das ist der gemessene Befund im Kleinen: ohne Backstop
         kommen alle sechs durch, der Ueberzug skaliert mit der Nebenlaeufigkeit.
         """
         limit = 3 * MB

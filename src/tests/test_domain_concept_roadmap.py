@@ -134,10 +134,9 @@ def test_roadmap_lists_the_agreed_topics(concept):
     table = "\n".join(_roadmap_table(concept))
     for topic in (
         "Externe API für Trägersysteme",
-        "Berichte je Einrichtung konfigurierbar",
-        "Module je Einrichtung schaltbar",
+        "Standardzeitraum je Bericht",
         "Einrichtung und erste Schritte im Browser",
-        "Konfigurationspakete exportieren und erweitern",
+        "Einrichtungs-Einstellungen im Konfigurationspaket",
         "Rechtstexte und E-Mail-Vorlagen in der Oberfläche pflegen",
     ):
         assert topic in table, topic

@@ -1,20 +1,20 @@
 """Mutation regression tests for ``core.services.events.tally_undo`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``events-5``
-(``Prüfrunde-0.99/reports/m-scratch/batch-events-5.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-events-5/triage-099-events-5.json``).
+(Mutations-Batch, Triage
+der Survivor).
 28 Survivor-/No-tests-Mutanten in drei Modulen: ``core.services.events.tally_undo``
 (11), ``core.services.events.feed`` (9), ``core.services.events.tally`` (8).
 
-Nach Triage sind 16 der 28 Mutanten ``equivalent`` (siehe Begruendungen in der
-Triage-Datei; alle NEUN ``feed.py``-Mutanten fallen in diese Klasse — sie
+Nach Triage sind 16 der 28 Mutanten ``equivalent`` (Begruendung je Mutante;
+alle NEUN ``feed.py``-Mutanten fallen in diese Klasse — sie
 betreffen ausschliesslich das ``flat``-Argument von ``values_list()``, das nur
 die Python-Iterationsverpackung steuert und die als Subquery eingebettete SQL
 NICHT aendert, bzw. einen beweisbar unerreichbaren ``.get()``-Default; sechs
 weitere in ``tally.py`` sind DB-Constraint- bzw. Default-Wert-Aequivalente —
 darunter ``x_build_tally_summary__mutmut_17`` (fehlender ``facility=facility``-
 Filter in der Zaehl-Abfrage): NICHT ueber „pk ist global eindeutig" (laut
-bindender Aequivalenzregel dieser Welle explizit KEIN Beweis), sondern ueber
+bindender Aequivalenzregel explizit KEIN Beweis), sondern ueber
 die zusammengesetzte Fremdschluessel-Bindung ``core_event_document_type_facility_fk``
 (Migration ``0166_event_composite_fk.py``, Refs #2066): sie erzwingt fuer JEDE
 committete Event-Zeile ``event.facility_id == event.document_type.facility_id``

@@ -76,7 +76,7 @@ data-i18n-conflict-replay="{% trans 'Synchronisation fehlgeschlagen ({status}).'
                                 <td class="px-4 py-2 text-ink whitespace-pre-wrap" x-text="row.serverFmt" data-testid="conflict-server"></td>
                                 <td class="px-4 py-2">
                                     <select x-model="row.choice" aria-label="{% trans 'Version für dieses Feld wählen' %}"
-                                            class="text-xs rounded border-subtle" data-testid="conflict-choice">
+                                            class="bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="conflict-choice">
                                         <option value="local">{% trans "Meine" %}</option>
                                         <option value="server">{% trans "Server" %}</option>
                                     </select>

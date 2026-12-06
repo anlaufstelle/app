@@ -4,7 +4,7 @@ Refs #2174.
 Refs #2193.
 
 Quelle: Vollmutations-Lauf auf main@c2fae01d (frischer Mutantenbaum), Batch
-``option_usage-1`` aus ``reports/m-scratch/batch-option_usage-1.json`` — drei
+``option_usage-1`` — drei
 Survivor-Mutanten in ``core.services.option_usage``: ``_collect_option_values``
 (1) und ``_dynamic_values`` (2).
 
@@ -28,7 +28,7 @@ Zwei Mutationsachsen:
 Konventionen wie ``test_mutation_pins_099_delete_blockers_a.py``: Zusicherungen
 vergleichen EXAKT (``==``), Fixtures aus ``src/tests/conftest.py`` bzw. echte
 Model-Objekte; jeder Test nennt seinen Mutanten mit vollem Namen in der
-Docstring. ``_encryption_key`` liegt modulweit an (Lehre 112) — der
+Docstring. ``_encryption_key`` liegt modulweit an — der
 Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

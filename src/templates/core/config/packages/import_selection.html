@@ -11,7 +11,7 @@
     <input type="hidden" name="draft" value="{{ draft_token }}">
     {% if catalog_label %}<p class="text-sm font-semibold text-ink">{{ catalog_label }}</p>{% endif %}
     {% if form.errors %}
-    <div role="alert" class="rounded-md border border-danger p-3 text-sm text-danger">
+    <div role="alert" class="bg-red-50 border border-red-200 rounded-[10px] p-3 text-sm text-red-700">
         {{ form.non_field_errors }}
         {% for field in form %}{{ field.errors }}{% endfor %}
     </div>

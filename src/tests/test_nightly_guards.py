@@ -349,6 +349,7 @@ def test_public_snapshot_holds_tracked_files_only_and_no_env_file(nightly, tmp_p
     (repo / "untracked.py").write_text("Z = 1\n")  # not part of what a release would contain
     (repo / ".env").write_text("SECRET_KEY=do-not-copy\n")
     monkeypatch.setattr(nightly, "ROOT", repo)
+    monkeypatch.setattr(nightly, "SANITIZER", tmp_path / "absent-sanitizer.py")  # As in the public tree.
     fake_strip_list(monkeypatch, ["stripped.py"])
     snapshot = tmp_path / "state" / "public-tree"
 

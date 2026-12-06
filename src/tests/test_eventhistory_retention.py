@@ -2391,7 +2391,7 @@ class TestAnonymisierteFallenInDenSweep:
 
 @pytest.mark.django_db
 class TestDryRunZaehltJedeZeileEinmal:
-    """Refs #2085 (Review, MEDIUM 1): der Dry-run darf nicht
+    """Refs #2085: der Dry-run darf nicht
     ueberzeichnen.
 
     Die vier Kandidatenmengen sind **absichtlich nicht disjunkt** — eine

@@ -664,7 +664,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Erwartetes Ergebnis:**
 - Hold blockiert Auto-Löschung dauerhaft, bis er aufgehoben wird.
-- AuditLog: `RETENTION_HOLD_SET` und `RETENTION_HOLD_DISMISSED`.
+- AuditLog: `LEGAL_HOLD` mit `detail.category = legal_hold_created` (Hold setzen) und `legal_hold_dismissed` (Hold aufheben).
 
 **Status:** ☐ Offen
 
@@ -789,7 +789,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 2. Pwd-Wechsel mit `password1234` → Fehler (Common-Password).
 3. Pwd-Wechsel mit `Anlaufstelle2026!` → Erfolg.
 4. Login mit `fachkraft` + falschem Pwd 11× hintereinander.
-5. Nach 10. Versuch → AuditLog `LOGIN_LOCKED`, weitere Versuche → 429.
+5. Nach 10. Versuch → Konto gesperrt (die Sperre hat keine eigene Audit-Aktion; sie wird aus den `LOGIN_FAILED`-Einträgen abgeleitet, ein Versuch mit richtigem Passwort gegen das gesperrte Konto schreibt `LOGIN_FAILED` mit `reason=locked`), weitere Versuche → 429.
 6. Admin entsperrt: `python src/manage.py unlock "<Benutzername>"` (den tatsächlich gesperrten Account einsetzen).
 
 **Erwartetes Ergebnis:**
@@ -949,7 +949,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 1. Fachkraft hat alle Backup-Codes verloren + TOTP-App weg.
 2. Admin entfernt MFA via `python manage.py shell` oder Admin-UI.
 3. Fachkraft loggt sich neu ein → wird zu MFA-Setup geführt (falls `mfa_required=True`).
-4. AuditLog: `MFA_DISABLED_BY_ADMIN`.
+4. AuditLog: `MFA_RESET_BY_ADMIN`.
 
 **Erwartetes Ergebnis:**
 - Admin-Recovery möglich, vollständig auditiert.
@@ -1033,7 +1033,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Erwartetes Ergebnis:**
 - Key-Rotation ohne Datenverlust.
-- Audit: `ENCRYPTION_REENCRYPTED`.
+- Audit: `reencrypt_fields` schreibt keinen eigenen Audit-Eintrag; das Umschlüsseln der Dateianhänge (`reencrypt_files`) schreibt `FILE_REENCRYPTION_COMPLETED`.
 
 **Status:** ☐ Offen
 
@@ -1234,9 +1234,9 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Schritte:**
 1. SSH: Cron-Log einsehen — `enforce_retention` lief in den letzten 24 h.
-2. Letzter erfolgreicher Lauf: Audit-Eintrag `RETENTION_EXECUTED` in AuditLog vorhanden.
+2. Letzter erfolgreicher Lauf: Audit-Eintrag `RETENTION_RUN_COMPLETED` in AuditLog vorhanden (nur nach einem vollständigen Lauf ohne Fehler und ohne Filter).
 3. `docker compose -f docker-compose.prod.yml run --rm maintenance enforce_retention --dry-run` → zeigt aktuelle Pipeline.
-4. Bei Fehlerfall: Audit-Eintrag `RETENTION_FAILED` mit Begründung.
+4. Bei Fehlerfall: Das Kommando endet mit `CommandError` (Exit-Code ≠ 0) und schreibt **keinen** `RETENTION_RUN_COMPLETED`-Eintrag; die Begründung steht in der Ausgabe und in den Anwendungs-Logs.
 
 **Erwartetes Ergebnis:**
 - Cron läuft, Audit ist vollständig.
@@ -1347,7 +1347,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 ### D.PKG
 
-> Refs #1058 (M2): Konfigurationspakete (YAML, Schema v1) werden über `manage.py load_package` eingespielt — ein reiner LOKAL/SSH-Pfad ohne UI. Format, Loader-Semantik und Pflegeregeln: [`docs/packages.md`](../packages.md), Begründung: [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md).
+> Refs #1058 (M2): Konfigurationspakete (YAML, Schema v1 und v2) lassen sich über `manage.py load_package` einspielen; die Fälle dieses Abschnitts prüfen diesen LOKAL/SSH-Pfad. In der Oberfläche gibt es zusätzlich **Verwaltung → Konfigurationspakete** (Katalog, Import mit Vorschau und Sicherung, Export; [`docs/packages.md`](../packages.md), Abschnitt „Pakete in der Oberfläche anwenden“); dafür enthält die Matrix keinen Handtestfall, die Abläufe deckt `test_config_packages.py` ab. Format, Loader-Semantik und Pflegeregeln: [`docs/packages.md`](../packages.md), Begründung: [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md).
 >
 > **Gemeinsame Voraussetzung für D.PKG:** Facility-UUID zur Hand (`python src/manage.py shell -c "from core.models import Facility; print(*Facility.objects.values_list('id', 'name'), sep='\n')"`) und eine Kopie von `src/core/packages/default.yaml` als Arbeitsdatei (z. B. `/tmp/paket.yaml`). Die produktive `default.yaml` dabei **nicht** verändern.
 

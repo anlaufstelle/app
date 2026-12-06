@@ -38,16 +38,13 @@ def test_bundle_hides_client_data_without_a_visible_type(facility, client_identi
     assert not any('FROM "core_documenttypefield"' in query["sql"] for query in queries)
 
 
-def test_missing_staff_flag_excludes_closed_cases_and_roster(
-    facility, client_identified, staff_user, case_open, case_closed
-):
+def test_missing_staff_flag_excludes_cases_and_roster(facility, client_identified, staff_user, case_open, case_closed):
     """An absent role flag grants no staff bundle data: x_build_client_offline_bundle__mutmut_69."""
     actor = SimpleNamespace(role=User.Role.ASSISTANT, pk=staff_user.pk, is_authenticated=True)
 
     bundle = build_client_offline_bundle(actor, facility, client_identified)
 
-    assert [item["pk"] for item in bundle["cases"]] == [str(case_open.pk)]
-    assert str(case_closed.pk) not in {item["pk"] for item in bundle["cases"]}
+    assert bundle["cases"] == []
     assert bundle["assignable_users"] == []
 
 

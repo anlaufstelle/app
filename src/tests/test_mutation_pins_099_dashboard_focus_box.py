@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.dashboard.focus_box`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-dashboard-1.json`` (Triage
-``reports/m-scratch/pins-dashboard-1/triage-099-dashboard-1.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 ``build_focus_box()`` sortiert offene/laufende Team-Aufgaben über eine
 mehrstufige DB-Query (``order_by("due_date_bucket", "due_date",
@@ -21,10 +21,10 @@ soll aber genau auf akuten Handlungsbedarf aufmerksam machen (Refs #1128).
 Das ist keine Darstellungsfrage, sondern ein fachlicher Fristen-Fehler
 (Prio 1).
 
-Empirisch verifiziert (nicht nur aus dem Diff geraten, Lehre 137): jede
+Empirisch verifiziert (nicht nur aus dem Diff geraten): jede
 Pin-Idee wurde vor dem Schreiben gegen eine dynamisch aus dem Mutantenbaum
 geladene Kopie der jeweiligen ``x_build_focus_box__mutmut_<n>``-Funktion
-laufen gelassen (Scratch-Explorer, nicht Teil dieses Commits). Dabei zeigte
+laufen gelassen (Einmal-Skript, nicht Teil dieses Commits). Dabei zeigte
 sich u.a.: Case()-Mutationen, die eine Teilgruppe auf ``NULL`` setzen,
 werden von Postgres unter ASC-Sortierung IMMER ans Ende sortiert
 (``NULLS LAST``) — das ist fuer die je LETZTE Stufe einer Case-Kette
@@ -32,7 +32,7 @@ werden von Postgres unter ASC-Sortierung IMMER ans Ende sortiert
 ``due_date_bucket``) bereits die korrekte Position UND ohne fachliche
 Wirkung; siehe ``skip``/``equivalent``-Liste im Bericht.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 
@@ -94,7 +94,7 @@ class TestPriorityOrderWithinSameDueDateTier:
 
         Gegenprobe zur Aequivalenz-Klasse: eine NORMAL-Mutation (``_31`` u.a.)
         wuerde NICHT auffallen, weil NORMAL ohnehin die letzte Stufe ist —
-        bewusst nicht Teil dieses Pins (siehe Bericht, Abschnitt 3).
+        bewusst nicht Teil dieses Pins.
         """
         today = timezone.localdate()
         urgent = _make_item(

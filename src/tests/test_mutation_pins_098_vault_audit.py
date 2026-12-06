@@ -1,8 +1,8 @@
 """Pin-Tests zum Meilenstein release-0.98 (#2193) — Modul-Batch ``file_vault.audit``.
 
 Quelle: ``src/core/services/file_vault/audit.py``. Vorgabe ist die
-Prio-2-Survivor-Triage aus ``reports/c-scratch/batch-vault.json`` (Quelle
-``triage-096-audit-settings-forms.json``): die drei betroffenen Funktionen
+Prio-2-Survivor-Triage aus einem Mutations-Batch
+(Triage-Ergebnis): die drei betroffenen Funktionen
 bleiben nutzbar, verlieren aber Rechenschaftsinformation (Dateiendung als
 Typmarker, Owner-Zuordnung/Zieltyp der Kontingent-Zeile, deren MB-Werte,
 verifizierter MIME-Typ beim Upload) — kein PII-Leak, keine fehlende Zeile.

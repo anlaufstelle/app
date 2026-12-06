@@ -45,10 +45,10 @@ Die vier als ``equivalent`` eingestuften Survivors (``x__query_role__mutmut_6``,
 sind reine SQL-Keyword-/Identifier-Gross-Kleinschreib-Varianten — unter
 PostgreSQL aequivalent (unquoted Identifier/Keywords werden auf
 Kleinschreibung gefaltet) und je einmal live gegen die Test-DB verifiziert
-(gleiches Ergebnis wie das Original, siehe Triage-Begruendung); dafuer gibt
+(gleiches Ergebnis wie das Original); dafuer gibt
 es bewusst KEINEN Pin.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

@@ -206,3 +206,63 @@ def test_template_widgets_follow_their_module(admin_user, facility, settings_obj
     settings_obj.save(update_fields=[field])
     user = type(admin_user).objects.get(pk=admin_user.pk)
     assert dashboard_widgets(user, facility) == (kept, "metrics")
+
+
+def _switch_module(settings_obj, field, enabled):
+    setattr(settings_obj, field, enabled)
+    settings_obj.save(update_fields=[field])
+
+
+def test_first_save_while_tasks_are_off_keeps_their_default_widgets(client, staff_user, facility, settings_obj):
+    _switch_module(settings_obj, "feature_workitems", False)
+    client.force_login(staff_user)
+    editor_url = reverse("core:dashboard_layout")
+    editor = client.get(editor_url)
+    visible = [row["key"] for row in editor.context["rows"] if row["visible"]]
+    assert visible[:2] == ["bans", "metrics"]
+    assert not {"my_tasks", "my_reminders", "tasks"}.intersection(visible)
+
+    data = editor_data(editor, visible=visible)
+    data["order"][:2] = ["metrics", "bans"]
+    assert client.post(editor_url, data).status_code == 302
+
+    _switch_module(settings_obj, "feature_workitems", True)
+    defaults = list(ROLE_DEFAULTS[staff_user.Role.STAFF])
+    defaults[:2] = ["metrics", "bans"]
+    assert dashboard_widgets(type(staff_user).objects.get(pk=staff_user.pk), facility) == tuple(defaults)
+
+
+@pytest.mark.parametrize("stored", [None, ["metrics", "my_tasks", "tally"]])
+def test_empty_selection_saved_while_tasks_are_off_stays_empty(client, staff_user, facility, settings_obj, stored):
+    if stored is not None:
+        PersonalDashboardLayout.objects.create(owner=staff_user, facility=facility, widgets=stored)
+    _switch_module(settings_obj, "feature_workitems", False)
+    client.force_login(staff_user)
+    editor_url = reverse("core:dashboard_layout")
+    editor = client.get(editor_url)
+
+    assert client.post(editor_url, editor_data(editor, visible=[])).status_code == 302
+
+    assert dashboard_widgets(type(staff_user).objects.get(pk=staff_user.pk), facility) == ()
+
+
+@pytest.mark.parametrize(
+    ("previous_role", "stored"),
+    [
+        ("lead_user", ["deletion_requests", "my_reminders"]),
+        ("admin_user", ["quick_templates_articles", "my_tasks"]),
+    ],
+)
+def test_role_change_falls_back_even_when_a_hidden_module_widget_fits_the_new_role(
+    request, facility, settings_obj, previous_role, stored
+):
+    user = request.getfixturevalue(previous_role)
+    PersonalDashboardLayout.objects.create(owner=user, facility=facility, widgets=stored)
+    _switch_module(settings_obj, "feature_workitems", False)
+    user.role = user.Role.STAFF
+    user.save(update_fields=["role"])
+
+    widgets = dashboard_widgets(type(user).objects.get(pk=user.pk), facility)
+
+    tasks = {"my_tasks", "my_reminders", "tasks"}
+    assert widgets == tuple(key for key in ROLE_DEFAULTS[user.Role.STAFF] if key not in tasks)

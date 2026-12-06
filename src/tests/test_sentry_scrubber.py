@@ -39,7 +39,7 @@ RESET_TOKEN = "cx3d4e-1122334455667788990011223344556f"
 # **Doppelpunkte**. Hier formatgetreu und synthetisch erzeugt (keine DB, keine
 # Sonde) — der Guard prüft die Maskierung genau dieses Formats.
 RECOVERY_TOKEN = TimestampSigner(salt="lockout-recovery").sign("7:0f2c1e94-8a3b-4c5d-9e6f-0a1b2c3d4e5f")
-# Refs #2198 / Review Befund 8: derselbe Token, wie ihn ein Browser im
+# Refs #2198: derselbe Token, wie ihn ein Browser im
 # ``Referer`` schickt — die Doppelpunkte prozentkodiert. ``%2F`` ist bewusst
 # NICHT dabei; dafür gibt es einen eigenen Guard.
 RECOVERY_TOKEN_ENCODED = quote(RECOVERY_TOKEN, safe="")
@@ -914,7 +914,7 @@ class TestScriptPrefixEdges:
         assert scrubbed["request"]["url"] == f"{HOST}/gibt-es-nicht/[scrubbed]/"
 
 
-# --- Review Befund 8: prozentkodierte Token ------------------------------
+# --- prozentkodierte Token ------------------------------
 # Ein Browser schickt den Recovery-Link im ``Referer`` so, wie er in der
 # Adresszeile steht — die Doppelpunkte des ``TimestampSigner``-Tokens also als
 # ``%3A``. Der Guard fährt jede Form über jeden URL-tragenden Kanal.
@@ -968,7 +968,7 @@ def assert_no_token_form_left(event):
 
 
 class TestPercentEncodedTokens:
-    """Review Befund 8 (BLOCKER): ``%3A``-kodierte ``TimestampSigner``-Token.
+    """``%3A``-kodierte ``TimestampSigner``-Token.
 
     Ohne ``%`` in den Zeichenklassen brach der Pfad-Treffer an der ersten
     Prozentsequenz ab: der Präfix wurde brav zum Route-Schema, der Rest des
@@ -1256,7 +1256,7 @@ class LogRecordStub:
 
 
 class TestLogentryIsReducedToItsTemplate:
-    """Review 4 / Befund 10: der Snapshot-Carrier blieb offen.
+    """Der Snapshot-Carrier blieb offen.
 
     ``logger.exception("… (facility=%s …)", …, facility.name, …)`` schreibt den
     Einrichtungsnamen in ``logentry.formatted`` UND in ``logentry.params``.
@@ -1433,7 +1433,7 @@ PERSON_VALUE_FORMS = [
 
 
 class TestPersonValuesInStructuredData:
-    """Review 4 / Befund 11: Mehrwort-, JSON- und Mapping-Formen."""
+    """Mehrwort-, JSON- und Mapping-Formen."""
 
     @pytest.mark.parametrize("raw", [parameter.values[0] for parameter in PERSON_VALUE_FORMS])
     def test_multiword_and_quoted_values_in_exception_messages(self, raw):
@@ -1478,7 +1478,7 @@ class TestPersonValuesInStructuredData:
 
 
 class TestProxyHeadersWithClientAddress:
-    """Review 4 / Befund 12: der standardisierte ``Forwarded``-Header.
+    """Der standardisierte ``Forwarded``-Header.
 
     Das SDK filtert ``X-Forwarded-For``/``X-Real-IP`` selbst, kennt aber
     ``Forwarded`` (RFC 7239) nicht — dort steht die Klienten-IP im Klartext.
@@ -1542,7 +1542,7 @@ class TestProxyHeadersWithClientAddress:
 
 
 class TestLogBreadcrumbDataIsRebuilt:
-    """Review 5 / Befund 13: ``breadcrumb.data`` ist vollständig fremdbefüllt.
+    """``breadcrumb.data`` ist vollständig fremdbefüllt.
 
     ``BreadcrumbHandler._extra_from_record`` kippt **alle** Nicht-Standard-
     Attribute eines ``LogRecord`` in ``data`` — und `logger`, `level` und

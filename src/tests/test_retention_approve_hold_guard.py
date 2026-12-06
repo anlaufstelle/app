@@ -328,7 +328,7 @@ def _committet_innerhalb(beobachtet, sekunden=1.0):
 
 @pytest.mark.django_db(transaction=True)
 class TestApproveKoordiniertMitDerHoldAnlage:
-    """Review (BLOCKER): Der Hold-Check braucht den gemeinsamen Anker.
+    """Der Hold-Check braucht den gemeinsamen Anker.
 
     Die erste Fassung sperrte nur ``core_retentionproposal`` und las die Holds
     danach ungesperrt. ``create_hold_for_target`` koordiniert aber über die
@@ -495,7 +495,7 @@ class TestApproveKoordiniertMitDerHoldAnlage:
         assert _approved_audit_rows(proposal).count() == 1
 
     def test_hold_anlage_ueber_create_legal_hold_gewinnt_und_verhindert_das_approve(self, bestand, monkeypatch):
-        """Die Gegenprobe gegen den PROPOSAL-gebundenen Hold-Pfad (Review 1).
+        """Die Gegenprobe gegen den PROPOSAL-gebundenen Hold-Pfad.
 
         ``RetentionHoldView`` nimmt nicht ``create_hold_for_target``, sondern
         ``create_legal_hold`` — und zwar in **einer** ``transaction.atomic()``.

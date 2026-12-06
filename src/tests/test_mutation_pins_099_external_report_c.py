@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.reporting.external_report`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-c.json`` (Triage
-``reports/m-scratch/pins-external_report-c/triage-099-external_report-c.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Alle sechs Funktionen sind Teil der K-Anonymity-Suppressionskette (K0-K5,
 Refs #1770): ``_is_below_threshold`` entscheidet je Zeile, ob sie unter der
@@ -11,7 +11,7 @@ liefern die wertunabhaengige K5-Opferordnung fuer Wertgleichstaende,
 Sekundaer-Suppression, ``_finalize_report`` verdrahtet den K1-Fixpunkt-Guard
 am Berichtsabschluss. Alle Tests rufen die privaten Funktionen direkt auf
 (reiner Rechenkern, keine DB-Zugriffe noetig) — ``django_db`` liegt trotzdem
-modulweit an (Lehre 112: der Mutantenbaum hat keine ``.env`` und damit keinen
+modulweit an (der Mutantenbaum hat keine ``.env`` und damit keinen
 ``ENCRYPTION_KEYS``, ``_encryption_key`` muss vor jedem Import-Pfad greifen).
 """
 

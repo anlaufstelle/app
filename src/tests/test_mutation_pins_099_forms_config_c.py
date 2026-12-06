@@ -9,8 +9,8 @@ andere Dateien) — diese Datei deckt ausschließlich die ``config-c``-Batch ab:
 5 Survivor-Mutanten aus ``FieldGroupForm.clean_name`` (2),
 ``DocumentTypeFieldAddForm.__init__`` (2) und ``FieldTemplateForm.__init__``
 (1). Die vollständige Triage (Klasse ``test``/``skip``/``equivalent``/``bug``
-je Mutante, Begründung, Prio) steht in
-``reports/m-scratch/pins-config-c/triage-099-config-c.json``; hier stehen nur
+je Mutante, Begründung, Prio) wird nicht
+wiederholt; hier stehen nur
 die als ``test`` klassifizierten Survivor mit Pin. ``xǁFieldGroupFormǁ
 clean_name__mutmut_5`` ist ``equivalent`` (``name`` ist beim Erreichen von
 ``clean_name()`` immer wahr — Pflichtfeld ohne ``blank=True`` — und

@@ -133,7 +133,7 @@ importScripts("/static/js/url-patterns.js");
 // base.html/offline_base.html sowie offline-tally.js liegen in precachten
 // Shells. Der Bump ersetzt die alten Farben und 36-px-Touchziele auch auf
 // bereits installierten Geraeten.
-// Refs #1828: v39 -> v40 -- Quick-Win-Welle Offline-JS. Praktisch alle
+// Refs #1828: v39 -> v40 -- Quick-Win-Paket Offline-JS. Praktisch alle
 // precachten Offline-Module aendern sich zusammen: url-patterns.js traegt den
 // neuen ENDPOINTS-Block, crypto.js das awaitReady-Gate, offline-store/
 // offline-queue/offline-edit/offline-client/sync-orchestrator konsumieren
@@ -214,7 +214,8 @@ importScripts("/static/js/url-patterns.js");
 // under /help/clients/ instead of /help/personen/; the bump replaces the
 // cached shell on installed devices.
 // Refs #3123: v85 refreshes the offline person dossier to show held cases.
-const CACHE_NAME = "anlaufstelle-v85";
+// Refs #3232: refresh the offline reader which invalidates older person bundles.
+const CACHE_NAME = "anlaufstelle-v86";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

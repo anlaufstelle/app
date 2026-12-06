@@ -10,7 +10,7 @@
     {% csrf_token %}
     <p class="text-sm text-ink-muted">{% blocktranslate with name=source.name %}Vorlage „{{ name }}“. Die Kopie beginnt inaktiv.{% endblocktranslate %}</p>
     {% if form.non_field_errors %}
-    <div role="alert" class="rounded-md border border-danger p-3 text-sm text-danger">{{ form.non_field_errors }}</div>
+    <div role="alert" class="bg-red-50 border border-red-200 rounded-[10px] p-3 text-sm text-red-700">{{ form.non_field_errors }}</div>
     {% endif %}
     <div class="space-y-1">
         <label for="{{ form.name.id_for_label }}" class="text-sm font-semibold text-ink">{{ form.name.label }}</label>

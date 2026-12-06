@@ -62,7 +62,7 @@ Zusicherungen vergleichen EXAKT (``==``), nie per Teilstring (mutmut erzeugt
 Fixtures kommen aus ``src/tests/conftest.py``; ``event_qualified``/
 ``own_request`` sind eine eigene, modul-lokale Kopie (bewusst nicht aus
 ``test_deletion_request_withdraw.py`` importiert, um Pin-Dateien voneinander
-unabhaengig zu halten). ``_encryption_key`` liegt modulweit an (Lehre 112) — der
+unabhaengig zu halten). ``_encryption_key`` liegt modulweit an — der
 Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

@@ -1,13 +1,13 @@
 """Mutation regression tests for ``core.forms.tally`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``forms-2``
-(``Prüfrunde-0.99/reports/m-scratch/batch-forms-2.json``,
-Triage ``Prüfrunde-0.99/reports/m-scratch/pins-forms-2/triage-099-forms-2.json``). Die Batch hat 20
+(Mutations-Batch,
+Triage der Survivor). Die Batch hat 20
 Survivor-Mutanten in ``TallyDataForm`` (``__init__``, ``clean``); 9 davon werden hier mit
 zwei Tests gepinnt. 2 Mutanten sind ``equivalent`` (kein Leser des Attributs bzw. Djangos
 ``BaseForm._clean_form`` verwirft einen ``None``-Rückgabewert von ``clean()`` vollständig) und 9
 sind ``skip`` (reine Programmierfehler-Meldungstexte bzw. Groß-/Kleinschreibungs-Varianten von
-Hinweistexten) — siehe Triage-Begründungen, keine weitere Testdatei nötig.
+Hinweistexten) — laut Triage, keine weitere Testdatei nötig.
 
 Zwei Themen:
 

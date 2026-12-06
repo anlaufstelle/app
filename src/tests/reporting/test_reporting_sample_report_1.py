@@ -1336,7 +1336,7 @@ class TestVierTermIdentitaet:
 
 
 class TestGuardExportTexteSindZiffernfrei:
-    """Review-Review (Punkt 8, Prüfrunde-Polish), fortgeschrieben mit K6
+    """Review-Nachtrag, fortgeschrieben mit K6
     (Refs #1769): frueher musste ein Test sichern, dass Platzhalter- und
     degradierte Fassung derselben Meldung wortgleich sind — sonst verriete der
     Wortlaut, ob die Luecke > 0 ist. Seit der Block datenunabhaengig gebaut wird,

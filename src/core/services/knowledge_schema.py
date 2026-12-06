@@ -45,6 +45,14 @@ PROTECTED_FIELDS = {
 }
 
 
+def without_knowledge_core_templates(templates):
+    """Drop the core templates of article types; each facility provisions its own."""
+    return templates.exclude(
+        slug__in=FIELD_TYPES,
+        document_type_fields__document_type__entity_type=DocumentType.EntityType.KNOWLEDGE,
+    )
+
+
 def knowledge_category_label(key, label):
     """Localize seeded categories while retaining custom catalogue labels."""
     return gettext(label) if CATEGORIES.get(key) == label else label

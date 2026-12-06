@@ -1176,7 +1176,7 @@ class TestFieldBoardDragAndDrop:
     def test_group_reorder_persists(self, config_editor_page, base_url):
         """(a) Gruppen-Reihenfolge tauschen → nach Reload persistiert.
 
-        Refs #1855: Hier stand bis zur 0.94-Welle ein ``xfail`` — der Test
+        Refs #1855: Hier stand bis 0.94 ein ``xfail`` — der Test
         benutzte Playwrights synthetisches ``drag_to``, das bei SortableJS je
         Browser-Session gelegentlich gar kein ``onEnd`` mit Aenderung ausloest
         (alle drei Wiederholungen derselben Session waren dann betroffen).

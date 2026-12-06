@@ -39,9 +39,15 @@
             roll_keep_for 720h
         }
         format filter {
-            request>uri regexp "[?].*" "?redigiert"
-            request>headers>Referer regexp "[?].*" "?redigiert"
-            resp_headers>Location regexp "[?].*" "?redigiert"
+            request>uri regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            request>headers>Referer regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            request>headers>Hx-Current-Url regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            resp_headers>Location regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            resp_headers>Hx-Redirect regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            resp_headers>Content-Disposition regexp ";.*" "; filename=redigiert"
+            resp_headers>Hx-Trigger-After-Swap regexp "[^a-z, -].*" "redigiert"
+            request>headers>X-Health-Token regexp ".+" "redigiert"
+            request>headers>X-Csrftoken regexp ".+" "redigiert"
             wrap json
         }
     }
@@ -104,19 +110,42 @@ www.{$DOMAIN} {
             # (90 Tage) vor — mit vollstaendigen Client-IPs. Refs #1963.
             roll_keep_for 720h
         }
-        # Query-Redaktion (Refs #1963): request>uri trug den kompletten
-        # Query-String ins Log — Volltext-Suchbegriffe (q) und Objekt-IDs
-        # (client/case/event/user/assigned_to), also Klarnamen und
-        # Pseudonym-Referenzen ausserhalb von Audit- und Loeschlogik.
-        # Bewusst der ganze Query-Teil statt einer Denylist einzelner
-        # Parameter: die driftet mit jedem neuen Filter. Der Pfad bleibt
-        # stehen, damit 4xx/5xx weiter einer Route zuzuordnen sind.
-        # Referer (bei gleichem Origin schickt der Browser die volle URL)
-        # und Location (Redirects mit ?next=) tragen dieselbe Query erneut.
+        # Redaction (Refs #1963, #3232): request>uri carried the full query
+        # string into the log -- full-text search terms (q) and object IDs
+        # (client/case/event/user/assigned_to), i.e. names and pseudonym
+        # references outside audit and deletion logic. The whole query goes
+        # instead of a denylist of parameters, which would drift with every new
+        # filter. The same rule replaces the token segment of invitation,
+        # password reset and unlock links (/invite/<uid>/<token>/,
+        # /password-reset/<uid>/<token>/, /account/recovery/confirm/<token>/):
+        # these tokens stay valid for minutes up to days. Every other path stays,
+        # so 4xx/5xx remain attributable to a route.
+        # The same address travels again in Referer (the browser sends the full
+        # URL on the same origin), Hx-Current-Url (htmx sends the page address
+        # with every htmx request), Location and Hx-Redirect (redirect targets
+        # with ?next= or list filters). Content-Disposition names the original
+        # file name of an attachment, Hx-Trigger-After-Swap the pseudonym of a
+        # person created inline, X-Health-Token the detail token an external
+        # monitor sends to /health/ and X-Csrftoken the CSRF token of every
+        # writing htmx request; these are masked as well. Caddy masks Cookie,
+        # Set-Cookie, Authorization and Proxy-Authorization by itself, so they
+        # need no rule.
+        # Exactly ONE filter line per field: the filter encoder keeps one filter
+        # per field name, so any second line for the same field replaces the
+        # first. Header names in Go's canonical spelling (Hx-Current-Url, not
+        # HX-Current-URL), the key Caddy logs them under; any other spelling
+        # never matches. ${p} and ${q} are Go group references; a group must not
+        # carry the name of a Caddyfile shorthand such as path or query.
         format filter {
-            request>uri regexp "[?].*" "?redigiert"
-            request>headers>Referer regexp "[?].*" "?redigiert"
-            resp_headers>Location regexp "[?].*" "?redigiert"
+            request>uri regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            request>headers>Referer regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            request>headers>Hx-Current-Url regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            resp_headers>Location regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            resp_headers>Hx-Redirect regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" "${p}${q}redigiert"
+            resp_headers>Content-Disposition regexp ";.*" "; filename=redigiert"
+            resp_headers>Hx-Trigger-After-Swap regexp "[^a-z, -].*" "redigiert"
+            request>headers>X-Health-Token regexp ".+" "redigiert"
+            request>headers>X-Csrftoken regexp ".+" "redigiert"
             wrap json
         }
     }

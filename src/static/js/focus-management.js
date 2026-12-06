@@ -13,7 +13,7 @@
  * wie der globale Body-Listener in htmx-errors.js (Refs #1016, C2).
  *
  * Historie: entstanden als non-gated Fokus-Quick-Fix (Milestone release-0.22)
- * ohne systematisches WCAG-Audit. Die WCAG-2.1-AA-Welle #1059 hat die
+ * ohne systematisches WCAG-Audit. Die WCAG-2.1-AA-Umsetzung #1059 hat die
  * Zielwahl seither um Stufe 2 (erstes invalides Feld) ergaenzt.
  *
  * Zielwahl (drei Stufen, Refs #1059 — die im Ticket beschriebene

@@ -62,8 +62,8 @@ zusaetzlich im Set), die Wertevergleiche daneben toeten die
   ``order_by("sort_order", "pk")``-Streichen in einem Test.
 
   ``.select_related("case")`` an ``episodes``/``goals`` ist gegenueber
-  ``.select_related(None)`` NACHWEISLICH aequivalent (kein Pin, siehe Bericht
-  „skip"/„equivalent"-Abschnitt): weder ``_serialize_episode`` noch
+  ``.select_related(None)`` NACHWEISLICH aequivalent (kein Pin):
+  weder ``_serialize_episode`` noch
   ``_serialize_goal`` lesen das ``.case``-Relationsobjekt — beide greifen
   ausschliesslich auf die Skalarspalte ``case_id`` zu (kein Join-Zugriff,
   keine Nachlade-Query moeglich). Der JOIN auf ``case`` entsteht in JEDEM Fall
@@ -292,7 +292,7 @@ class TestSerializeClientFullShapeAndValues:
 # ============================================================================
 # _build_entities — Sortierung/Tiebreak/N+1 (mutmut_10/_11/_22/_23/_35/_36/
 # _51/_52/_74/_75/_76/_89/_91/_96/_97/_109/_110, 17 gepinnte Mutanten;
-# mutmut_53/_77 = select_related-Aequivalente, siehe Bericht)
+# mutmut_53/_77 = select_related-Aequivalente)
 # ============================================================================
 
 

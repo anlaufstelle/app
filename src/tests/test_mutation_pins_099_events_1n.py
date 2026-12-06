@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.idempotency`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-1n.json`` (Triage
-``triage-099-events-1n.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Getoetete Mutante (voller ``x...__mutmut_N``-Name, Modul
 ``core.services.events.idempotency``):
@@ -14,7 +14,7 @@ Getoetete Mutante (voller ``x...__mutmut_N``-Name, Modul
   benennt genau diesen Grund. Pin: exakte Assertion auf
   ``exc_info.value.args[0]``.
 
-``_encryption_key`` liegt modulweit an (Lehre 112, wie in den bestehenden
+``_encryption_key`` liegt modulweit an (wie in den bestehenden
 099-Pin-Dateien) — fuer diesen einen Pin wird der so gesetzte Schluessel im
 Testkoerper GEZIELT wieder geleert (``settings.ENCRYPTION_KEYS`` auf leer), damit ``_get_keys()``
 (``core/services/file_vault/encryption.py``) eine leere Liste liefert und der

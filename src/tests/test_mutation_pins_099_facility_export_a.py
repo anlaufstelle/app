@@ -34,7 +34,7 @@ vergleichen EXAKT (``==``), nie per Teilstring (mutmut erzeugt
 ``"XX<text>XX"``-Varianten, die ein Substring-Match uebersehen wuerde); Fixtures
 kommen aus ``src/tests/conftest.py`` bzw. sind echte Model-Objekte. Jeder Test
 nennt seine Mutanten in der Docstring samt dem Wert, der beim Mutanten
-abweicht. ``_encryption_key`` liegt modulweit an (Lehre 112) — der
+abweicht. ``_encryption_key`` liegt modulweit an — der
 Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

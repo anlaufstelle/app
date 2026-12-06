@@ -3,7 +3,7 @@
 Quelle: Originalmodul ``src/core/services/compliance/retention.py``, Mutanten-
 ruempfe aus dem Mutantenbaum ``mutants/src/core/services/compliance/retention.py``.
 Herkunft der Auswahl: die triagierte Survivor-Liste des Modul-Batches
-``retention`` (Survivor-Triage release-0.94 (Ledger des Meilensteins), 15 killbare
+``retention`` (Survivor-Triage release-0.94, 15 killbare
 Mutanten aus dem 0.92er Delta-Lauf). Zwei Bloecke:
 
 * :func:`~core.services.compliance.retention._retention_config_checks` — die

@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/import_engine.py``
 (Mutantenbaum ``mutants/src/core/services/import_engine.py``). Gepinnt wird
-das triagierte, killbare Set aus der Survivor-Triage release-0.94 (Ledger des Meilensteins)
+das triagierte, killbare Set aus der Survivor-Triage release-0.94
 (38 Mutanten). Schwerpunkte:
 
 * die **idempotente Dateiloeschung** (``missing_ok=True``) und der bis hierher

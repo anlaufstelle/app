@@ -159,7 +159,7 @@ def _client_history_is_incomplete(facility, client_id) -> bool:
 def _assert_not_merge_tombstone(client):
     """Weist eine Aufbewahrungssperre auf einen Merge-Tombstone ab (Refs #2144).
 
-    Review: Auf der bereits gesperrten Personenzeile wurde
+    Auf der bereits gesperrten Personenzeile wurde
     ``merged_into_id`` nie gelesen. Ein Hold auf die **Quelle** einer
     vollzogenen Zusammenfuehrung war damit still zulaessig — und deckte nichts:
     die Ereignisse der Quelle tragen seit dem Merge ``client_id`` des Ziels

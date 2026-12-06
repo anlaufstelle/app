@@ -105,7 +105,7 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
 
 ## Nachtrag 2026-12-02
 
-Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung zu v0.99.12](https://github.com/anlaufstelle/app/blob/main/docs/admin-guide.md) die einmalige Reparatur in einer isolierten Instanz mit kompatiblem Wartungsstand.
+Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung zu v0.99.11](https://github.com/anlaufstelle/app/blob/v0.99.11/docs/admin-guide.md) die einmalige Reparatur in einer isolierten Instanz mit kompatiblem Wartungsstand.
 
 ## References
 

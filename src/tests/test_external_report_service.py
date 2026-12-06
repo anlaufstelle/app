@@ -388,7 +388,7 @@ class TestKanonischeOrdnungUnterdrueckterZeilen:
 
 @pytest.mark.django_db
 class TestKanonischeOrdnungInDenWrappern:
-    """K5 wirkt an EINEM Eingriffspunkt und damit in allen drei Wrappern —
+    """K5 wirkt an EINEM Eingriffspunkt und damit in beiden Einstiegen —
     Templates, JSON und XML erben ihn ohne eigene Anpassung.
     """
 
@@ -1053,7 +1053,7 @@ class TestPersonenbasiertesZellkriterium:
 
 @pytest.mark.django_db
 class TestPersonenkriteriumInDenWrappern:
-    """K0-b wirkt in allen drei Wrappern — und Alt-Format ist fail-safe."""
+    """K0-b wirkt in beiden Einstiegen — und Alt-Format ist fail-safe."""
 
     def test_externer_bericht_unterdrueckt_zelle_einer_einzelnen_person(
         self, facility, doc_type_contact, doc_type_crisis, staff_user, report_period

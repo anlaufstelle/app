@@ -2,8 +2,8 @@
 
 Quelle: ``src/core/services/client/export.py`` (Auskunfts-Export nach DSGVO
 Art. 15/20). Modul-Batch ``export_2`` der Survivor-Triage; Vorgabe ist
-die Survivor-Triage release-0.94 (Ledger des Meilensteins) (60 Mutanten, Herkunft
-``Prüfrunde``/``Prüfrunde``, Mutantenbaum ``mutants/src/core/services/client/export.py``).
+die Survivor-Triage release-0.94 (60 Mutanten,
+Mutantenbaum ``mutants/src/core/services/client/export.py``).
 
 Der Batch faellt in vier Familien, die hier je Funktion gebuendelt gepinnt
 werden:

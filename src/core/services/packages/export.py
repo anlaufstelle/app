@@ -5,11 +5,13 @@ from __future__ import annotations
 import json
 import re
 import warnings
+from collections import Counter
 from collections.abc import Collection
 from typing import TYPE_CHECKING, Any
 
 import yaml
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from core.models import (
     DocumentType,
@@ -24,6 +26,7 @@ from core.packages.schema import PackageValidationError, parse_package
 from core.packages.yaml_io import safe_load_unique
 from core.services.config.block_order import iter_blocks_in_order
 from core.services.dashboard.quick_templates import filter_prefilled_data
+from core.services.knowledge_schema import without_knowledge_core_templates
 from core.services.system.health import app_versions
 
 if TYPE_CHECKING:
@@ -167,8 +170,29 @@ def _template_data(template: FieldTemplate) -> dict[str, Any]:
 
 def _clock_string(value: time, identifier: str) -> str:
     if value.second or value.microsecond:
-        raise PackageValidationError([(identifier, "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit.")])
+        raise PackageValidationError([(identifier, _("Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."))])
     return value.strftime("%H:%M")
+
+
+def _reject_duplicate_quick_templates(presets: Collection[QuickTemplate]) -> None:
+    """Name stored duplicates readably; the package identifies quick templates by type and name."""
+    counts = Counter((preset.document_type, preset.name) for preset in presets)
+    duplicates = [identity for identity, count in counts.items() if count > 1]
+    if duplicates:
+        raise PackageValidationError(
+            [
+                (
+                    "",
+                    _(
+                        "Die Schnellvorlage „%(name)s“ ist am Dokumentationstyp „%(type)s“ mehrfach vorhanden. "
+                        "Benennen Sie sie unter Verwaltung → Schnellvorlagen um, damit jeder Name je Typ nur "
+                        "einmal vorkommt."
+                    )
+                    % {"name": name, "type": kind.name},
+                )
+                for kind, name in duplicates
+            ]
+        )
 
 
 def export_package(
@@ -182,7 +206,7 @@ def export_package(
 ) -> dict[str, Any]:
     """Export complete or selected configuration without changing the facility."""
     kinds = DocumentType.objects.for_facility(facility).exclude(entity_type=DocumentType.EntityType.KNOWLEDGE)
-    templates = FieldTemplate.objects.for_facility(facility)
+    templates = without_knowledge_core_templates(FieldTemplate.objects.for_facility(facility))
     selected_templates = set(field_templates or ())
     partial = document_types is not None or field_templates is not None
     if partial:
@@ -201,11 +225,17 @@ def export_package(
         if missing_types or missing_templates:
             raise PackageValidationError(
                 [
-                    ("document_types", f"Dokumentationstyp {slug!r} ist für den Paketexport nicht verfügbar.")
+                    (
+                        "document_types",
+                        _("Dokumentationstyp %(slug)s ist für den Paketexport nicht verfügbar.") % {"slug": repr(slug)},
+                    )
                     for slug in missing_types
                 ]
                 + [
-                    ("field_templates", f"Feldvorlage {slug!r} ist für den Paketexport nicht verfügbar.")
+                    (
+                        "field_templates",
+                        _("Feldvorlage %(slug)s ist für den Paketexport nicht verfügbar.") % {"slug": repr(slug)},
+                    )
                     for slug in missing_templates
                 ]
             )
@@ -223,6 +253,7 @@ def export_package(
         if include_quick_templates
         else ()
     )
+    _reject_duplicate_quick_templates(presets)
     return {
         "schema_version": 2,
         "package": {
@@ -245,9 +276,12 @@ def export_package(
             {
                 **_values(preset),
                 "document_type": preset.document_type.slug,
-                "prefilled_data": filter_prefilled_data(preset.document_type, preset.prefilled_data)
-                if include_prefilled
-                else {},
+                # Without prefills the key is left out: an empty mapping would clear them on import.
+                **(
+                    {"prefilled_data": filter_prefilled_data(preset.document_type, preset.prefilled_data)}
+                    if include_prefilled
+                    else {}
+                ),
             }
             for preset in presets
         ],

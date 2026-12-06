@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.audit.chain`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``chain-a``
-(``Prüfrunde-0.99/reports/m-scratch/batch-chain-a.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-chain-a/triage-099-chain-a.json``).
+(Mutations-Batch, Triage
+der Survivor).
 65 Survivor-Mutanten aus vier Funktionen: ``_canonical_payload`` (25),
 ``_system_chain_latest_link_raw`` (19), ``verify_chain`` (13),
 ``_checkpoint_boundaries`` (8). Batch ``chain-b`` (``assign_chain_fields``,

@@ -34,19 +34,12 @@ from unfold.sites import UnfoldAdminSite
 
 from core.services.security import is_in_sudo
 from core.services.security.sudo_mode import sudo_url
-from core.utils.ratelimit import ratelimit
+from core.utils.ratelimit import login_username_key, ratelimit
 
-
-def _admin_login_username_key(group, request):
-    """Ratelimit-Key aus dem Username des Admin-Logins (Refs #2020).
-
-    Wortgleich zu ``core.views.auth._login_username_key`` (bewusst dupliziert
-    statt importiert: ``core.admin_site`` wird sehr frueh geladen und darf
-    nicht am View-Modul haengen). Lowercased + gestrippt, damit 'Alice',
-    ' alice ' und 'alice' nicht als drei unabhaengige Eimer zaehlen.
-    """
-    del group  # ungenutzt: der Eimer wird ueber den Usernamen gebildet
-    return (request.POST.get("username") or "").lower().strip()
+# Ratelimit key of the admin login (Refs #2020): the same function as the app
+# login (``core.views.auth._login_username_key``), taken from ``core.utils``
+# because this module loads early and must not depend on the view module.
+_admin_login_username_key = login_username_key
 
 
 class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):

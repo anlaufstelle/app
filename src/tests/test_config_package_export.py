@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 
 from core.models import AuditLog, QuickTemplate
-from core.packages.schema import parse_package
+from core.packages.schema import KEY_MISSING, parse_package
 from core.packages.yaml_io import safe_load_unique
 from core.services.packages.export import export_package, package_to_yaml
 
@@ -48,7 +48,8 @@ def test_export_download_pulls_type_fields_omits_prefills_and_audits_bytes(clien
     assert [entry.slug for entry in package.document_types] == [doc_type_contact.slug]
     assert package.document_types[0].is_active is False
     assert "dauer" in {entry.slug for entry in package.field_templates}
-    assert package.quick_templates[0].prefilled_data == {}
+    assert "prefilled_data" not in downloaded["quick_templates"][0]
+    assert package.quick_templates[0].prefilled_data is KEY_MISSING
     audit = AuditLog.objects.for_facility(facility).get(action=AuditLog.Action.CONFIG_EXPORT)
     assert audit.detail["sha256"] == hashlib.sha256(response.content).hexdigest()
 
@@ -70,3 +71,38 @@ def test_export_form_prefills_a_type_and_requires_an_explicit_selection(client, 
 def test_staff_cannot_download_package(client, staff_user):
     client.force_login(staff_user)
     assert client.post(reverse("core:config_package_export"), {"scope": "all"}).status_code == 403
+
+
+def test_existing_duplicate_quick_template_names_are_reported_readably(client, admin_user, doc_type_contact):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from django.utils.translation import override
+
+    facility = admin_user.facility
+    for active in (True, False):
+        QuickTemplate.objects.create(
+            facility=facility, document_type=doc_type_contact, name="Kurzkontakt", is_active=active
+        )
+    client.force_login(admin_user)
+    expected = (
+        f"Die Schnellvorlage „Kurzkontakt“ ist am Dokumentationstyp „{doc_type_contact.name}“ mehrfach vorhanden."
+    )
+
+    with override("de"):
+        export = client.post(reverse("core:config_package_export"), {"scope": "all", "include_quick_templates": "on"})
+        copy = client.post(
+            reverse("core:config_doctype_copy", args=[doc_type_contact.pk]),
+            {"name": "Kontakt neu", "include_fields": "on", "include_quick_templates": "on"},
+        )
+        url = reverse("core:config_package_import")
+        package = b"schema_version: 2\ndocument_types:\n  - slug: neuanlage\n    name: Neues Formular\n"
+        upload = client.post(url, {"action": "upload", "file": SimpleUploadedFile("config.yaml", package)})
+        preview = client.post(
+            url, {"action": "preview", "draft": upload.context["draft_token"], "scope": "all", "on_existing": "keep"}
+        )
+
+    for response in (export, copy, preview):
+        content = response.content.decode()
+        assert expected in content
+        assert "Verwaltung → Schnellvorlagen" in content
+        assert "quick_templates[" not in content
+    assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_EXPORT).exists()

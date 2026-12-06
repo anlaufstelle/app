@@ -139,6 +139,8 @@ fi
 
 > **Key ring (#2363):** The application obtains its keys exclusively from `ENCRYPTION_KEYS` (a comma-separated key ring; the first entry encrypts). A non-empty `ENCRYPTION_KEY` value prevents startup and produces a rename hint, including when `ENCRYPTION_KEYS` is set. Every non-empty ring entry is validated as a Fernet key when settings load in all profiles, including local loading from a key file; an invalid entry stops startup with its position and without its value. Duplicate valid entries produce a warning. Check the stack’s environment file and the process environment against this requirement. The reference and renaming instructions are in the [admin guide, "Switching from `ENCRYPTION_KEY` to `ENCRYPTION_KEYS`"](admin-guide.md#full-environment-variable-reference). For fresh installs and emergency restores the key is stored in `.env` as `ENCRYPTION_KEYS`.
 
+> **Own PostgreSQL installation (ICU):** Migration `0254_person_list_collation` creates an ICU collation for the person list order. If you run your own PostgreSQL installation instead of the shipped images, check before each deploy that it is built with ICU; the shipped images are. Without ICU, `migrate` stops at this migration with "ICU is not supported in this build", and the update cannot be completed. The web container does not check for pending migrations when it starts; that is why you check beforehand ([§ 3.6](#36-list-indexes-and-personal-views)).
+
 ### 1.2 Deploy Steps
 
 Refs #802 (C-34): Migrations run as a separate one-shot job **before** the rolling restart. The web entrypoint now only does `collectstatic` + `gunicorn` — no more migrations.
@@ -184,17 +186,26 @@ fi
 # 3. Run migrations as a one-shot job (an advisory lock holds back
 #    parallel jobs; web is stopped for a pending 0203).
 #    Then the initial statistics snapshot run until one succeeds (§ 3.2).
+#    If the job ends with an error (the WARN line of the snapshot run does not
+#    count), do not run steps 4 and 5: the new version would otherwise run
+#    against an incomplete schema. Proceed according to § 2 instead.
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
 # 4. Restart the stack (web + cron + caddy, DB stays up).
 #    The entrypoint now only runs collectstatic + gunicorn.
 docker compose "${compose_files[@]}" up -d web cron caddy
+
+# 5. Restart Caddy. The Caddyfile is mounted as a single file: after the
+#    checkout the running container still sees the old version, and up -d only
+#    recreates it when its service definition changes. Without this step a
+#    Caddyfile changed by the release does not take effect.
+docker compose "${compose_files[@]}" restart caddy
 ```
 
 **Background jobs and schema:** `cron` is a separate service with application code from the same image; `up -d web caddy` does not replace it, and it would keep running old code and old environment values against the new database. Therefore `cron` is stopped before the migration (step 1) and started again with the new image (step 4). Do not schedule the update into the windows of the night jobs (sidecar schedule: § 3.2; backup 02:00, retention 03:00 through session cleanup 05:00), because a job that is running when the service is stopped can be interrupted.
 
-**Expected downtime:** Normally about 3–5 seconds for the Gunicorn restart. With 0203 pending, the outage begins when the old workers stop and lasts through the entire backfill and index build until the new version starts. Migrations run beforehand in the one-shot job — the web container only comes up once the schema is ready. With several web replicas, none of them wait on the migrate lock anymore.
+**Expected downtime:** Normally about 3–5 seconds for the Gunicorn restart. With 0203 pending, the outage begins when the old workers stop and lasts through the entire backfill and index build until the new version starts. Migrations run beforehand in the one-shot job — the web container only comes up once the schema is ready. With several web replicas, none of them wait on the migrate lock anymore. Restarting Caddy in step 5 additionally interrupts availability for a few seconds.
 
 > **Ownership normalization (Refs #1085, #1026):** The one-shot job still runs `normalize_db_ownership` after `migrate`. The **DB owner is the admin role** itself; since `migrate` runs as that very role, `REASSIGN OWNED BY current_user TO db_owner` is a **no-op** (`current_user == db_owner`). The app runtime no longer gets its table rights via ownership, but via a DML grant (`ALTER DEFAULT PRIVILEGES … TO app` in the init script, § 9). The step remains as an idempotent safety net; a failure aborts the deploy fail-fast before new web replicas go live.
 
@@ -214,6 +225,10 @@ fi
 
 # Container status
 docker compose "${compose_files[@]}" ps
+
+# Caddy runs with the release's Caddyfile (no output = identical; otherwise
+# repeat § 1.2 step 5). Check that the log rules take effect: § 4.1.
+docker compose "${compose_files[@]}" exec -T caddy cat /etc/caddy/Caddyfile | cmp - Caddyfile
 
 # Start log of the web container (collectstatic, check --deploy, gunicorn). It holds
 # no migration output: the web entrypoint does not migrate (§ 1.2). The output of
@@ -294,6 +309,10 @@ fi
 # 2. Recreate web AND cron (both use the same image; maintenance picks up
 #    the same version on its next call)
 docker compose "${compose_files[@]}" up -d web cron
+
+# 2b. Restart Caddy so that the Caddyfile of the reset repository takes effect
+#     (single-file mount, § 1.2 step 5).
+docker compose "${compose_files[@]}" restart caddy
 
 # 3. Verify: same image ID for web and cron, health
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
@@ -398,9 +417,10 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
     compose_files=()
 fi
 
-# 1. Pause background jobs; db and web stay up for the restore and media
+# 1. Pause background jobs and start db; restore.sh stops web itself and
+#    handles the media in disposable maintenance containers
 docker compose "${compose_files[@]}" stop cron
-docker compose "${compose_files[@]}" up -d db web
+docker compose "${compose_files[@]}" up -d db
 
 # 2. Restore the backup — DB plus optional media.
 #    restore.sh fills a fresh recovery database, verifies it against the signed
@@ -810,7 +830,7 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   purge_orphan_field_data             # execute
 
 # Facility export (Refs #1060, M4 / GDPR Art. 20): a facility's complete domain
-# data as a versioned JSON (schema v1, reference
+# data as a versioned JSON (schema v2, reference
 # docs/facility-export-schema.md). MUST run with the admin DB role
 # (BYPASSRLS) — otherwise fail-loud instead of silently empty lists.
 #
@@ -895,9 +915,12 @@ with a compatible maintenance version.
 
 Use the `maintenance` service with the BYPASSRLS role from section 9.
 Create an `exports` directory on the host and mount it for the
-configuration export.
+configuration export. As with the facility export, the export runs as
+`appuser` (UID 1000); the directory must be owned by UID 1000, otherwise
+the run ends with "Permission denied".
 
 ```bash
+sudo install -d -m 0700 -o 1000 -g 1000 ./exports
 docker compose -f docker-compose.prod.yml run --rm \
   -v "$PWD/exports:/exports" maintenance \
   export_package --facility <uuid> --output /exports/configuration.yaml
@@ -906,17 +929,25 @@ docker compose -f docker-compose.prod.yml run --rm \
 Review changes with `load_package --dry-run` before importing. Use
 `--apply-retention` to apply the package's retention periods. Use the
 command line when a package contains more than 500 configuration
-objects or a protection change affects more than 1,000 records.
+objects or a protection change affects more than 1,000 records. For the
+import, mount the directory with the file read-only and run the command
+again without `--dry-run`.
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm \
+  -v "$PWD/exports:/exports:ro" maintenance \
+  load_package --file /exports/configuration.yaml --facility <uuid> --dry-run
+```
 
 ### 3.6 List indexes and personal views
 
 `rebuild_search_text` checks derived indexes for **people, cases and events**. The existing [Admin Guide maintenance procedure](admin-guide.md#protection-display-and-sensitivity-changes) describes `--dry-run` and `--facility <UUID>`. In production, use the `maintenance` service with RLS bypass; an empty run under the app role is not evidence. Supported write and configuration paths maintain the indexes. Removed, anonymized or deleted contents do not remain as search text. Rebuilding changes no business values, timestamps or history. The person and case GIN trigram indexes prepare access technically; they do not change the active query scope governed by ADR-043.
 
-Personal filters (`SavedListFilter`) store encrypted names and versioned definitions; personal columns (`PersonalListColumns`) store only source/field identifiers and order. Both belong to an account, facility and list kind, with facility scoping and RLS; account or facility deletion cascades to them. `reencrypt_fields` also rotates saved-filter names and definitions and reports a separate counter. Include them in the existing key and backup verification in § 9.5. Filter values, names and selected business cell values belong neither in access logs nor technical audit details; continue redacting query strings.
+Personal filters (`SavedListFilter`) store encrypted names and versioned definitions; personal columns (`PersonalListColumns`) store only source/field identifiers and order. Both belong to an account, facility and list kind, with facility scoping and RLS; account or facility deletion cascades to them. `reencrypt_fields` also rotates saved-filter names and definitions and reports a separate counter. Include them in the existing key and backup verification in § 9.5. Filter values, names and selected business cell values belong neither in access logs nor technical audit details; continue redacting query strings, link tokens and the other proxy-log fields from [§ 4.1](#41-log-access), with exactly one Caddy rule per field.
 
 After role or catalogue changes, an unexecutable saved definition is expected: first review its remaining visible conditions in **Manage**, then explicitly adjust it. Do not “repair” it by automatically dropping conditions or changing ownership. Columns display newly inaccessible items neutrally as **Unavailable**. Changes from another browser window produce version conflicts rather than silent overwrites.
 
-**Person list order (ICU collation).** The person list, person search and person selection sort pseudonyms with the custom collation `de_natural` (ICU locale `de-u-kn`: German dictionary order, numbers by their value). Migration `0254_person_list_collation` creates it in the normal migrate job, but only if it is missing. A restore with `pg_restore --clean --if-exists` into the existing database therefore also works with a backup from before this migration: the collation stays, and the next `migrate` takes it over. The collation belongs to the admin role as the database owner; the app role sorts with it but can neither change nor drop it. PostgreSQL must be built with ICU; the shipped images are. On your own database without ICU, `migrate` stops at this migration with “ICU is not supported in this build” before the application starts. After an image change with a new ICU version, PostgreSQL reports `collation "de_natural" has version mismatch`. Then run `ALTER COLLATION de_natural REFRESH VERSION;` with the admin role that also runs the migrations; no index uses the collation, so nothing needs rebuilding.
+**Person list order (ICU collation).** The person list, person search and person selection sort pseudonyms with the custom collation `de_natural` (ICU locale `de-u-kn`: German dictionary order, numbers by their value). Migration `0254_person_list_collation` creates it in the normal migrate job, but only if it is missing. A restore with `pg_restore --clean --if-exists` into the existing database therefore also works with a backup from before this migration: the collation stays, and the next `migrate` takes it over. The collation belongs to the admin role as the database owner; the app role sorts with it but can neither change nor drop it. PostgreSQL must be built with ICU; the shipped images are. On your own database without ICU, `migrate` stops at this migration with “ICU is not supported in this build”, and the update cannot be completed; the web container does not check for pending migrations when it starts. After an image change with a new ICU version, PostgreSQL reports `collation "de_natural" has version mismatch`. Then run `ALTER COLLATION de_natural REFRESH VERSION;` with the admin role that also runs the migrations; no index uses the collation, so nothing needs rebuilding.
 
 ## 4. Log Analysis
 
@@ -940,6 +971,16 @@ docker compose -f docker-compose.prod.yml logs --since="2026-03-30T08:00:00" web
 ```
 
 The delivered Compose files use the `json-file` driver with `max-size: "10m"` and `max-file: "5"` for every service, limiting each service's container log to approximately 50 MB. `docker compose logs` exposes only this current and rotated set; older container log lines are discarded. To use different limits, add a dedicated `logging` block for each affected service in `compose.override.yml`, then recreate that container with `docker compose … up -d`.
+
+**Checking the proxy log.** Caddy's access and error log are not in the container log but in the `caddy_logs` volume (`/var/log/caddy/access.log`, `/var/log/caddy/error.log`). What Caddy redacts there and where the rules are is described in the [admin guide](admin-guide.md#56-error-tracking--data-minimization) (paragraph “Proxy log”). After every change to the Caddy file, especially your own, restart Caddy ([§ 1.2](#12-deploy-steps) step 5), then request an address with a query and one with a link token and look at the last lines of the access log:
+
+```bash
+curl -s -o /dev/null "https://<DOMAIN>/login/?probe=1"
+curl -s -o /dev/null "https://<DOMAIN>/account/recovery/confirm/probe/"
+docker compose -f docker-compose.prod.yml exec caddy tail -n 5 /var/log/caddy/access.log | grep -o '"uri":"[^"]*"'
+```
+
+The expected output is `"uri":"/login/?redigiert"` and `"uri":"/account/recovery/confirm/redigiert/"`. If the first line shows `?probe=1`, the rules do not apply. If the second shows `probe`, Caddy is still running with a Caddyfile without the link-token rules, for example the previous version ([§ 1.2](#12-deploy-steps) step 5); the query probe alone cannot tell this apart, because older versions also redact the query. Both addresses answer without signing in; the status code (400 for the made-up token) does not matter for the probe.
 
 ### 4.2 JSON Logging Format
 
@@ -1093,11 +1134,12 @@ curl -v http://$DOMAIN 2>&1 | head -20
 #    - Let's Encrypt rate limit (max 5/week/domain):
 #      → wait 1 week or use the staging CA
 
-# 3. Reload the configuration. This only re-reads the Caddyfile; it neither renews
-#    nor requests a certificate. Certificates and the ACME account live in the
-#    volume caddy_data; Caddy requests and renews them itself.
-docker compose -f docker-compose.prod.yml exec caddy \
-  caddy reload --config /etc/caddy/Caddyfile
+# 3. Restart Caddy. This reads the current Caddyfile; a "caddy reload" inside
+#    the container would still see the old version after a git checkout or an
+#    editor that replaces the file (single-file mount). A restart does not
+#    request a valid certificate again either: certificates and the ACME
+#    account live in the volume caddy_data; Caddy requests and renews them itself.
+docker compose -f docker-compose.prod.yml restart caddy
 ```
 
 ### 5.4 Gunicorn Timeout
@@ -1233,7 +1275,7 @@ docker compose -f docker-compose.prod.yml exec -T web sh -c 'du -sh /media/media
 > **Monitoring is no substitute for a quota** (#2129). The disk check in `/health/` (`HEALTH_DISK_REQUIRED`) reports **that** the volume is filling up -- it does not prevent it and knows nothing about facilities. In multi-tenant operation that is not enough: a single facility can fill the shared `MEDIA_ROOT` with nothing but legitimate uploads, and the consequences (upload and backup failures) then hit everyone. Set a per-facility storage quota:
 >
 > - `FILE_VAULT_DEFAULT_FACILITY_QUOTA_MB` (ENV, default **2048**) -- backstop for every facility without its own quota; `0` disables it.
-> - `Settings.max_storage_mb` per facility (Administration → Settings, group "Files") -- the stricter of the two always applies.
+> - `Settings.max_storage_mb` per facility (Management → Settings, group "Files") -- the stricter of the two always applies.
 >
 > The **trash counts**: a removed attachment keeps its space until it is physically purged. Source files of open CSV imports also count during enforcement until the run is committed or aborted; the administration overview remains attachment-based. When a facility runs full, irreversible deletion of old attachments (lead/administration) is the fastest lever -- the administration overview reports the trash share separately. Details: [admin guide § 2.9 "Storage quotas"](admin-guide.md#storage-quotas).
 
@@ -1281,14 +1323,13 @@ docker compose -f docker-compose.prod.yml exec web \
 
 A test guard keeps both settings in sync with the static Caddy value (developer repo: `src/tests/test_architecture_guards_ops.py::TestCaddyUploadBodyLimit`) — it fails as soon as `FILE_VAULT_MAX_UPLOAD_BYTES`/`FILE_VAULT_MAX_UPLOAD_FILES` are changed without updating the Caddy cap to match.
 
-**IMPORTANT — maintainer handoff:** The Caddy value is statically stored in the Caddyfile and does **not** automatically follow when `FILE_VAULT_MAX_UPLOAD_BYTES` **or** `FILE_VAULT_MAX_UPLOAD_FILES` is overridden via env. When changing either of the two app limits (or for a deployment with multi-field file document types, see the residual risk above), update the value in the relevant Caddyfile manually and reload Caddy:
+**IMPORTANT — maintainer handoff:** The Caddy value is statically stored in the Caddyfile and does **not** automatically follow when `FILE_VAULT_MAX_UPLOAD_BYTES` **or** `FILE_VAULT_MAX_UPLOAD_FILES` is overridden via env. When changing either of the two app limits (or for a deployment with multi-field file document types, see the residual risk above), update the value in the relevant Caddyfile manually and restart Caddy (a `caddy reload` inside the container does not see a replaced file, because the Caddyfile is mounted as a single file):
 
 ```bash
-docker compose -f docker-compose.prod.yml exec caddy \
-  caddy reload --config /etc/caddy/Caddyfile
+docker compose -f docker-compose.prod.yml restart caddy
 ```
 
-**Rollout note:** This change itself also needs a Caddy reload after the deploy (command above, adjust the file path depending on the compose variant) — a plain web container restart does not load a new Caddyfile config.
+**Rollout note:** A release with a changed Caddy cap only takes effect after Caddy is restarted; in the update procedure that is [§ 1.2](#12-deploy-steps) step 5. A plain web container restart does not load a new Caddyfile.
 
 ### 5.7a Upload Temp Directory (Plaintext Staging Buffer, Refs #1661)
 
@@ -1339,7 +1380,7 @@ valid. The sender should be authorized for SPF, DKIM, and DMARC.
 development backend (console, file, in-memory, dummy). The production settings
 always use the SMTP backend, so startup requires an SMTP *backend*, not a
 reachable server. Without a reachable relay the application starts, but
-invitation and reset e-mails fail on sending: a warning in **Verwaltung → Zugänge**, `/health/` field `smtp` = `unreachable`, connection errors in the
+invitation and reset e-mails fail on sending: a warning in **Management → Access**, `/health/` field `smtp` = `unreachable`, connection errors in the
 web log; the emergency path is the initial password via the Django admin
 (below).
 
@@ -1370,7 +1411,7 @@ Additionally, `/health/` with an authenticated session or `X-Health-Token`
 `EMAIL_HOST`/`EMAIL_PORT`, not proof of authentication or delivery; the field
 stays invisible anonymously.
 
-Under **Administration > Access**, a backend error produces the literal German
+Under **Management > Access**, a backend error produces the literal German
 warning “Zugang wurde angelegt, die Einladung konnte aber nicht versendet
 werden” or “Einladung konnte nicht versendet werden”. The invitation can then
 be retried with **Resend invitation**. If no message arrives despite a success
@@ -1578,8 +1619,8 @@ fi
 # Activate (create the file flag in the persistent web volume)
 docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
 
-# Run the update (steps 0 to 4 of § 1.2): stop cron, pull images, migration
-# one-shot, recreate the stack. Without the one-shot the new code runs against
+# Run the update (steps 0 to 5 of § 1.2): stop cron, pull images, migration
+# one-shot, recreate the stack, restart Caddy. Without the one-shot the new code runs against
 # the old schema.
 docker compose "${compose_files[@]}" stop cron
 docker compose "${compose_files[@]}" pull web cron maintenance
@@ -1593,6 +1634,7 @@ fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 docker compose "${compose_files[@]}" up -d web cron caddy
+docker compose "${compose_files[@]}" restart caddy
 
 # Deactivate (remove the same file flag in the recreated web container)
 docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maintenance
@@ -1672,7 +1714,7 @@ Both formats are restored as the Postgres superuser (`postgres`, via local socke
 | `scripts/ops/backup.sh` (prod schema) in self-hoster deployments | plain SQL + gzip | AES-256-CBC **+ HMAC-SHA256** sidecars (Refs #1024) | database + media with sidecars, `*.manifest` with sidecar, mandatory timestamp-matched HWM | `psql` (`scripts/ops/restore.sh`) | ✓ `restore-drill.sh --prod --timestamp <timestamp>` (manifest/HMAC checks before decrypt); `backup.sh --verify` remains a lightweight alternative |
 
 
-Why no cross-restore: The `--dev` branch searches by glob for `dump-*.pgc.enc` and pipes into `pg_restore` — a plain-SQL backup (`*.sql.gz.enc`) is simply not found this way and is also not a valid `pg_restore` archive. The `--prod` branch searches for `anlaufstelle_*.sql.gz.enc`, checks the `.hmac` sidecar, and restores via `gunzip | psql` — a `dump-*.pgc.enc` carries no sidecar (`backup_verify_hmac` aborts) and is binary format. A run against the wrong format therefore fails. Anyone who doesn't want to run a full drill uses `scripts/ops/backup.sh --verify` for the prod path (set selection through the signed manifest, the same set binding the restore enforces, HMAC, probe restore of the dump into a temporary database, and an emptiness guard over four RLS tables: `core_client`, `core_event`, `core_workitem` and `core_auditlog` must not be empty in the restore when the live DB has rows). This is **not** a row comparison against the manifest or the live DB; the “Verification summary” output at the end states what was checked and what was not. Only the drill performs the exact comparison of the six manifest tables. The probe import uses `psql -v ON_ERROR_STOP=1 --single-transaction`: even a late SQL error ends verification with a nonzero exit code. Preparation, both guard queries, media verification and cleanup of the temporary verification database must also succeed before the final summary appears. If cleanup fails, the output names the remaining verification database. If the manifest is missing or the media archive belongs to a different set, the run exits non-zero.
+Why no cross-restore: The `--dev` branch searches by glob for `dump-*.pgc.enc` and pipes into `pg_restore` — a plain-SQL backup (`*.sql.gz.enc`) is simply not found this way and is also not a valid `pg_restore` archive. The `--prod` branch searches for `anlaufstelle_*.sql.gz.enc`, checks the `.hmac` sidecar, and restores via `gunzip | psql` — a `dump-*.pgc.enc` carries no sidecar (`backup_verify_hmac` aborts) and is binary format. A run against the wrong format therefore fails. Anyone who doesn't want to run a full drill uses `scripts/ops/backup.sh --verify` for the prod path (set selection through the signed manifest, the same set binding the restore enforces, HMAC, probe restore of the dump into a temporary database, and an emptiness guard over four RLS tables: `core_client`, `core_event`, `core_workitem` and `core_auditlog` must not be empty in the restore when the live DB has rows). This is **not** a row comparison against the manifest or the live DB; the “Verification summary” output at the end states what was checked and what was not. Among the verification tools, only the drill performs the exact comparison of the six manifest tables; `restore.sh` also compares the same six tables during a restore, before switching over. The probe import uses `psql -v ON_ERROR_STOP=1 --single-transaction`: even a late SQL error ends verification with a nonzero exit code. Preparation, both guard queries, media verification and cleanup of the temporary verification database must also succeed before the final summary appears. If cleanup fails, the output names the remaining verification database. If the manifest is missing or the media archive belongs to a different set, the run exits non-zero.
 
 **The manifest is mandatory:** Without the signed manifest there is no set binding
 (timestamp, dump/media hashes) and no row-count comparison; `restore.sh` then aborts
@@ -2053,7 +2095,7 @@ funding, public procurement, supplier audits) and lists all direct and
 transitive Python dependencies with versions, licenses, and CVE status at
 build time.
 
-**Durable release artifact (Refs #1895):** The CI artifact expires after 90 days; the proof of which components a release contains is meant to stay available permanently. The release build therefore additionally produces a **durable** SBOM `sbom-vX.Y.Z.json` (CycloneDX 1.6) from the lock files of the built tree — offline, without network access, and byte-identical on repetition. Scope: all Python distributions from `requirements.txt` (direct **and** transitive) plus all npm packages from `package-lock.json`. The four vendored frontend libs (htmx, Alpine CSP, Dexie, Chart.js) are listed in it as `required`, even though they are marked `dev` in the lockfile — they are shipped (`src/static/js/`) and run in users' browsers. Build/test tooling stays `optional`. SortableJS and axe-core have no lock entry; they enter the SBOM from the vendor inventory `scripts/vendor_js_inventory.json` (Refs #2621) with version, npm purl and shipped path. The version is checked against the banner of the file, the file against its SHA-256 from the inventory; the component carries this hash as `hashes`. SortableJS is listed as `required`, axe-core as `optional` (shipped, but only loaded by the test suite). If the inventory is unusable or a library from `scripts/sync_vendor_js.py` lacks its lock entry, generation aborts. When creating the GitHub release, the maintainer attaches the file as a **release asset** to the release page of [`anlaufstelle/app`](https://github.com/anlaufstelle/app/releases). Operators download it there; if the asset is missing on a release, the SBOM is available via the contact in [SECURITY.md](../../SECURITY.md).
+**Durable release artifact (Refs #1895):** The CI artifact expires after 90 days; the proof of which components a release contains is meant to stay available permanently. The release build therefore additionally produces a **durable** SBOM `sbom-vX.Y.Z.json` (CycloneDX 1.6) from the lock files of the built tree — offline, without network access, and byte-identical on repetition. Scope: all Python distributions from `requirements.txt` (direct **and** transitive) plus all npm packages from `package-lock.json`. The four vendored frontend libs (htmx, Alpine CSP, Dexie, Chart.js) and the colour library `@kurkle/color` bundled into Chart.js are listed in it as `required`, even though they are marked `dev` in the lockfile — they are shipped (`src/static/js/`, `@kurkle/color` as part of `chart.min.js`) and run in users' browsers. Build/test tooling stays `optional`. SortableJS and axe-core have no lock entry; they enter the SBOM from the vendor inventory `scripts/vendor_js_inventory.json` (Refs #2621) with version, npm purl and shipped path. The version is checked against the banner of the file, the file against its SHA-256 from the inventory; the component carries this hash as `hashes`. SortableJS is listed as `required`, axe-core as `optional` (shipped, but only loaded by the test suite). If the inventory is unusable or a library from `scripts/sync_vendor_js.py`, or a package listed there as bundled (`bundled`), lacks its lock entry, generation aborts. When creating the GitHub release, the maintainer attaches the file as a **release asset** to the release page of [`anlaufstelle/app`](https://github.com/anlaufstelle/app/releases). Operators download it there; if the asset is missing on a release, the SBOM is available via the contact in [SECURITY.md](../../SECURITY.md).
 
 ```bash
 # Download the release SBOM of the installed version
@@ -3150,7 +3192,7 @@ ORDER BY date_joined;
 
 ### 10.2 Resending the Setup Link
 
-Regular way: as `facility_admin`, open **Administration > Access**, select the
+Regular way: as `facility_admin`, open **Management > Access**, select the
 account, and under "Security actions" click **Resend invitation**. This path
 is limited to the manager's own facility, requires sudo
 re-authentication, and writes an attributed `USER_INVITE_SENT` audit entry. It is
@@ -3177,7 +3219,7 @@ beforehand and document the intervention separately.
 ### 10.3 Deleting Orphaned Accounts
 
 In regular operation, an orphaned account is deactivated under
-**Administration > Access**. A permanent deletion is not a normal CRUD step,
+**Management > Access**. A permanent deletion is not a normal CRUD step,
 because of possible references and audit attribution. Only after review and
 consultation with facility leadership does the technical special path remain:
 
@@ -3213,7 +3255,8 @@ sudo rm -f /etc/systemd/system/anlaufstelle-mv-refresh.timer /etc/systemd/system
 sudo systemctl daemon-reload
 ```
 
-For the Barbara installation use the prefix `anlaufstelle-barbara-mv-refresh` instead. The timer installers no longer create these units. Historical audit entries remain readable and are included in chain verification; the retired job has no card in compliance or health diagnostics.
+
+The timer installers no longer create these units. Historical audit entries remain readable and are included in chain verification; the retired job has no card in compliance or health diagnostics.
 
 Run the restore drill with `--dev` only after the first backup following the update, since older backups may still contain a materialized view refresh under forced RLS that causes the drill to fail.
 
@@ -3506,5 +3549,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-12-01 -->
-<!-- source-hash: db955fe0a8622155f29b9f3498ff4b25d4f95023 -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 3a2756d375456dcc8156dc30ac1689e5239bb9b2 -->

@@ -8,7 +8,7 @@ Quelle: Vollmutations-Lauf auf main@5216f473 (frischer Mutantenbaum), Batch
 ``_extension`` 4, ``_owner_reference`` 3, ``audit_attachment_upload`` 3,
 ``audit_attachment_quota_exceeded`` 6; ``quota.py`` ``storage_warning`` 3,
 ``_configured_limit_bytes`` 4). Batch ``file_vault-1`` (dieselbe Dateifamilie,
-andere Module) gehoert einem anderen Batch-Agenten und wird hier NICHT
+andere Module) gehoert einem anderen Batch und wird hier NICHT
 angefasst.
 
 Vier Mutationsachsen in diesem Batch:
@@ -36,9 +36,9 @@ Vier Mutationsachsen in diesem Batch:
   per ``monkeypatch.delattr(django_settings._wrapped, name, raising=False)``
   (Muster ``test_mutation_pins_099_breach_detection_a.py::_delete_setting``).
 
-Vier weitere Survivor sind ``equivalent`` (Diff + Begruendung in
-``triage-099-file_vault-2.json``, gegen die fertige Pin-Datei unter
-``MUTANT_UNDER_TEST`` nachgefahren, siehe ``Mutationstest-Auswertung``): zwei
+Vier weitere Survivor sind ``equivalent`` (Diff + Begruendung aus
+der Triage, gegen die fertige Pin-Datei unter
+``MUTANT_UNDER_TEST`` nachgefahren): zwei
 ``_extension``-``rsplit``-Varianten (Index ``[-1]`` liefert bei mindestens
 einem Punkt unabhaengig von ``maxsplit``/Index-Vorzeichen denselben Rest
 nach dem letzten Punkt) und ein Ersatzwert-Mutant derselben Funktion (der

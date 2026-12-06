@@ -9,7 +9,7 @@ Quelle: Vollmutations-Lauf auf main@ebb52409 (frischer Mutantenbaum), Batch
 ``x__trashed_client_ids_with_attachment`` 14). Batch ``delete_blockers-b``
 (``field_template_trashed_*_count``, ``_trashed_client_ids_with_slug``,
 ``_trashed_case_ids_with_*``, ``delete_field_template``, ``delete_field_group``)
-gehoert einem anderen Batch-Agenten und wird hier NICHT angefasst.
+gehoert einem anderen Batch und wird hier NICHT angefasst.
 
 Drei wiederkehrende Mutationsachsen in diesem Modul:
 
@@ -47,7 +47,7 @@ vergleichen EXAKT (``==``), nie per Teilstring (mutmut erzeugt
 ``"XX<text>XX"``-Varianten, die ein Substring-Match uebersehen wuerde);
 Fixtures kommen aus ``src/tests/conftest.py`` bzw. sind echte Model-Objekte.
 Jeder Test nennt seine Mutanten in der Docstring. ``_encryption_key`` liegt
-modulweit an (Lehre 112) — der Mutantenbaum hat keine ``.env`` und damit
+modulweit an — der Mutantenbaum hat keine ``.env`` und damit
 keinen ``ENCRYPTION_KEYS``.
 """
 

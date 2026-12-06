@@ -7,7 +7,7 @@
 // synchronisiert werden konnte.
 //
 // Diese Spec deckt die JS-Zustandsmaschine (Alpine-DOM/Template-Rendering ist
-// NICHT vitest-testbar, Lehre 119 — dafür der Browserlauf in
+// NICHT vitest-testbar — dafür der Browserlauf in
 // test_offline_revocation_pending_notice.py): das Ereignis selbst nennt aus
 // Datensparsamkeit keine Personen mehr (nur Zaehlwerte, siehe
 // offline-revocations.test.mjs) — die Ansicht prueft nach jedem Signal daher

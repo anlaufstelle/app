@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.reporting.external_report`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-a.json`` (Triage
-``reports/m-scratch/pins-external_report-a/triage-099-external_report-a.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Alle drei Funktionen bilden den **Empfaenger-Blick** der K-Anonymitaets-Guards
 (K1-Fixpunkt-Guard, K2-Machbarkeits-Audit, Refs #1770): sie bauen die
@@ -18,15 +18,15 @@ aber fachlich folgenloser Bezeichner (``_local_partition`` baut ihre
 Nichtleere des Ergebnisses, ``name``/``margin_key`` werden nirgends
 ausgewertet; trotzdem sind sie Teil des Rueckgabewerts einer Funktion mit
 Bestandsdirekttests und werden im Zweifel gepinnt statt als aequivalent
-gewertet, siehe Triage-Begruendung).
+gewertet).
 
-Empirisch verifiziert (nicht nur aus dem Diff geraten, Lehre 137): jede
+Empirisch verifiziert (nicht nur aus dem Diff geraten): jede
 Pin-Idee wurde gegen eine aus dem Mutantenbaum extrahierte Kopie der
-jeweiligen ``x__<funktion>__mutmut_<n>``-Funktion nachgerechnet (Scratch-Diff,
+jeweiligen ``x__<funktion>__mutmut_<n>``-Funktion nachgerechnet (Einmal-Skript,
 nicht Teil dieses Commits) und die Erwartungswerte von Hand gegen den
 Original-Quelltext nachvollzogen.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``. Alle drei getesteten
 Funktionen sind reine Python-Funktionen ohne DB-Zugriff — ``django_db`` ist
 hier ausschliesslich wegen der einheitlichen Fixture-Vorgabe fuer Pin-Dateien gesetzt, nicht weil ein Test ihn

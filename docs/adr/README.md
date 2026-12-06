@@ -53,7 +53,7 @@ Die Index-Titel entsprechen der Titelzeile der Datei ohne `ADR-NNN:`. Erläutern
 | [ADR-012](012-incremental-mypy.md) | Inkrementelles mypy mit Strict-Zone für Services | Accepted |
 | [ADR-013](013-dsgvo-art16-no-selfservice.md) | DSGVO Art. 16 ohne App-Self-Service | Accepted |
 | [ADR-014](014-encrypted-file-vault.md) | Encrypted File Vault | Accepted |
-| [ADR-015](015-mfa-totp.md) | MFA-Verfahren — TOTP + Hash-gespeicherte Backup-Codes | Accepted |
+| [ADR-015](015-mfa-totp.md) | MFA-Verfahren — TOTP + HMAC-gespeicherte Backup-Codes | Accepted |
 | [ADR-016](016-search-postgres-only.md) | Volltextsuche bleibt in PostgreSQL | Accepted |
 | [ADR-017](017-deployment-topology.md) | Deployment-Topologie — Plain Docker Compose primär, Multi-Stage als parallele Stacks | Accepted |
 | [ADR-018](018-rollenmodell-superadmin.md) | 5-Rollen-Modell mit Super-Admin | Accepted |

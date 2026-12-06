@@ -197,7 +197,7 @@ class CaseDeleteRequestView(StaffRequiredMixin, CasesRequiredMixin, View):
             messages.error(request, "; ".join(exc.messages))
             return redirect("core:case_list")
         if not created:
-            # Refs #2015 (Review): bestehender Antrag vom Service — dieselbe
+            # Refs #2015: bestehender Antrag vom Service — dieselbe
             # Antwort wie beim Erstfund oben, keine falsche Erfolgsmeldung.
             messages.info(
                 request,

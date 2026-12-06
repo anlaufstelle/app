@@ -1,11 +1,11 @@
 """Mutation regression tests for ``core.forms.rectification`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``forms-2``
-(``Prüfrunde-0.99/reports/m-scratch/batch-forms-2.json``,
-Triage ``Prüfrunde-0.99/reports/m-scratch/pins-forms-2/triage-099-forms-2.json``). Die Batch hat 23
+(Mutations-Batch,
+Triage der Survivor). Die Batch hat 23
 Survivor-Mutanten in ``RectificationRequestForm`` (``__init__``, ``clean``,
 ``_coerce_dynamic_value``); 22 davon werden hier mit fünf Tests gepinnt, ein Mutant
-(``self.user = None``) ist ``equivalent`` (kein Leser im Repo, siehe Triage-Begründung).
+(``self.user = None``) ist ``equivalent`` (kein Leser im Repo).
 
 Zwei Themen:
 

@@ -347,9 +347,14 @@ it("acknowledges language persistence only after the durable records agree", asy
     expect(sender.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "SHELL_LANGUAGE_STORED", language: "en", requestId: "current-request" });
 });
 
-// If every durable language change fails, consistent old records survive.
-// A restarted worker can use the old language until a fresh client message.
-it.fails("combined language storage failures cannot revive the old shell after restart", async () => {
+// Known limit (#2556): if every durable language change fails, consistent old
+// records survive, and a restarted worker serves the old language until a fresh
+// client message. A plain test pins this so any other failure turns it red.
+// Once the limit is fixed this test fails: assert `not.toContain("German shell")`
+// instead, note the lifted limit in a new `[Unreleased]` CHANGELOG entry (the
+// released [0.99.8] block stays as it is) and update the hand-check entry in
+// docs/dev/en/hand-checks.md.
+it("combined language storage failures revive the old shell after restart (known limit)", async () => {
     const { cache, caches, names } = preferenceCache(new Map([
         ["/offline/event-shell/?shell_language=de", new Response("German shell")],
         ["/offline/event-shell/?shell_language=en", new Response("English shell")],
@@ -367,5 +372,5 @@ it.fails("combined language storage failures cannot revive the old shell after r
     expect(await (await dispatchFetch(worker.handlers.fetch, navRequest(`${ORIGIN}/events/new/`))).text()).toBe("English shell");
     worker = workerContext(offlineFetch(), caches);
     const response = await dispatchFetch(worker.handlers.fetch, navRequest(`${ORIGIN}/events/new/`));
-    expect(await response.text()).not.toContain("German shell");
+    expect(await response.text()).toBe("German shell");
 });

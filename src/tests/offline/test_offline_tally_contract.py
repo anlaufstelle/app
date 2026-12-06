@@ -85,7 +85,7 @@ class TestTallyEncryptedQueueAndSchemaContract:
         assert "const FACILITY_BUNDLE_SCHEMA_VERSION = 2;" in store
         # Refs #1947: v39 — Markenfarben und 44-px-Tally-Ziele werden auch in
         # den precachten Offline-Shells erneuert.
-        # Refs #1828: v40 — Quick-Win-Welle erneuert die konsolidierten
+        # Refs #1828: v40 — Quick-Win-Paket erneuert die konsolidierten
         # Offline-JS-Assets im Precache.
         # Refs #1838: v41 — der offline-store-Verbund (4 Dateien) muss atomar
         # precached werden.
@@ -107,7 +107,7 @@ class TestTallyEncryptedQueueAndSchemaContract:
         # hebt drei Textknoepfe auf 44px Mindesthoehe an.
         # 2026-09-29, Refs #1904: v55 — a new generation drops every cached
         # response stored with the policy before base-uri/form-action.
-        assert 'const CACHE_NAME = "anlaufstelle-v85";' in sw
+        assert 'const CACHE_NAME = "anlaufstelle-v86";' in sw
         assert '"/static/js/offline-tally.js"' in sw
 
     def test_old_facility_bundles_remain_fail_closed(self):

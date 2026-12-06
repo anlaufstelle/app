@@ -36,11 +36,26 @@ from vendor_js_inventory import InventoryError, VendoredLibrary, drift_errors, l
 
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE_JSON = ROOT / "package.json"
+PACKAGE_LOCK = ROOT / "package-lock.json"
 VENDOR_DIR = ROOT / "src" / "static" / "js"
 LICENSE_DIR = VENDOR_DIR / "licenses"
 FONT_DIR = ROOT / "src" / "static" / "fonts"
 FONT_LICENSE = FONT_DIR / "LICENSE-DM-fonts.txt"
 THIRDPARTY = ROOT / "THIRDPARTY-LICENSES.md"
+
+
+@dataclass(frozen=True)
+class BundledLib:
+    """An npm package compiled into a vendored build, with its own license.
+
+    It is not pinned in ``package.json``; its version is the banner inside the
+    build (``version_pattern``, one capture group) and must equal the version
+    locked in ``package-lock.json``.
+    """
+
+    package: str
+    table_name: str
+    version_pattern: str
 
 
 @dataclass(frozen=True)
@@ -55,6 +70,7 @@ class VendorLib:
     vendored_filename: str
     version_patterns: tuple[str, ...]
     table_name: str = ""
+    bundled: tuple[BundledLib, ...] = ()
 
 
 # Die vier vendored Libs (Refs #1076). Die Patterns matchen den Versions-String,
@@ -90,6 +106,7 @@ VENDOR_LIBS: tuple[VendorLib, ...] = (
             r"chart\.js@(\d+\.\d+\.\d+)",
         ),
         table_name="Chart.js",
+        bundled=(BundledLib("@kurkle/color", "@kurkle/color", r"@kurkle/color v(\d+\.\d+\.\d+)"),),
     ),
 )
 
@@ -187,6 +204,40 @@ def _is_exact_version(spec: str) -> bool:
     return re.fullmatch(r"\d+\.\d+\.\d+", spec) is not None
 
 
+def check_bundled(lib: VendorLib, versions: dict[str, str]) -> list[str]:
+    """Banner version of every bundled package, checked against ``package-lock.json``.
+
+    Fills ``versions`` with the banner version so the inventory row is compared
+    with what actually ships.
+    """
+    if not lib.bundled:
+        return []
+    path = VENDOR_DIR / lib.vendored_filename
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    try:
+        packages = json.loads(PACKAGE_LOCK.read_text(encoding="utf-8")).get("packages") or {}
+    except (OSError, ValueError):
+        return [
+            f"package-lock.json missing or unreadable: bundled packages of {lib.vendored_filename} cannot be checked"
+        ]
+    errors: list[str] = []
+    for bundled in lib.bundled:
+        found = re.findall(bundled.version_pattern, text)
+        if not found:
+            errors.append(f"{bundled.package}: no version banner in {lib.vendored_filename}")
+            continue
+        if len(found) > 1:
+            errors.append(f"{bundled.package}: {len(found)} version banners in {lib.vendored_filename}, expected one")
+            continue
+        versions[bundled.table_name] = found[0]
+        locked = (packages.get(f"node_modules/{bundled.package}") or {}).get("version")
+        if locked != found[0]:
+            errors.append(
+                f"{bundled.package}: {lib.vendored_filename} bundles v{found[0]}, package-lock.json locks v{locked}"
+            )
+    return errors
+
+
 # Vendored builds outside package.json come from scripts/vendor_js_inventory.json, the
 # source the advisory gate and the release SBOM read as well (Refs #2622). An empty
 # license marker skips the header check.
@@ -230,6 +281,12 @@ TABLE_EXPECTED: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...]]] = {
         ("src/static/js/chart.min.js",),
         (JS_LICENSES + "LICENSE-chartjs.txt",),
     ),
+    "@kurkle/color": (
+        "MIT",
+        "https://github.com/kurkle/color",
+        ("src/static/js/chart.min.js",),
+        (JS_LICENSES + "LICENSE-kurkle-color.txt",),
+    ),
     "Dexie.js": (
         "Apache-2.0",
         "https://github.com/dexie/Dexie.js",
@@ -258,7 +315,7 @@ TABLE_EXPECTED: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...]]] = {
     "Heroicons": (
         "MIT",
         "https://github.com/tailwindlabs/heroicons",
-        ("src/static/icons/*.svg", "src/templates/auth/login.html"),
+        ("src/static/icons/*.svg", "src/templates/**/*.html"),
         ("src/static/icons/LICENSE-heroicons.txt",),
     ),
 }
@@ -272,6 +329,10 @@ LICENSE_TEXT_RULES: dict[str, tuple[tuple[str, ...], int]] = {
     ),
     "src/static/js/licenses/LICENSE-chartjs.txt": (
         ("Chart.js Contributors", "Permission is hereby granted", "THE SOFTWARE IS PROVIDED"),
+        800,
+    ),
+    "src/static/js/licenses/LICENSE-kurkle-color.txt": (
+        ("Jukka Kurkela", "Permission is hereby granted", "THE SOFTWARE IS PROVIDED"),
         800,
     ),
     "src/static/js/licenses/LICENSE-sortablejs.txt": (
@@ -314,6 +375,7 @@ LICENSE_TEXT_SHA256: dict[str, str] = {
     "src/static/js/licenses/LICENSE-htmx.txt": "d3d2456f76414f2456104660ebd65aff1c04cd7966b942bdabd63f3cdb316a38",
     "src/static/js/licenses/LICENSE-alpine.txt": "08b7502da6e7aa1d0bbdc97d220fbf669b9366c61bd0f072238283c89bc4773a",
     "src/static/js/licenses/LICENSE-chartjs.txt": "41a84aa2caba645f966a18d9c2056b73e6d3a81d80bc0046bc0011a2634d4cce",
+    JS_LICENSES + "LICENSE-kurkle-color.txt": "89ba0032731489153d552db918b727feb05128cf9eca20092875a9ad14147671",
     "src/static/js/licenses/LICENSE-sortablejs.txt": "199071e94a4d6ba6f634acd6020842efc55161b9fb639a432c50da687781219d",
     "src/static/js/licenses/LICENSE-dexie.txt": "cb5e8e7e5f4a3988e1063c142c60dc2df75605f4c46515e776e3aca6df976e14",
     "src/static/js/licenses/NOTICE-dexie.txt": "6176d2e8a3fd8a881828a1a27bbcc5a9e03a75f437ce3c4ddbedd94fdac475c1",
@@ -339,7 +401,12 @@ def parse_table(text: str) -> tuple[list[str], dict[str, list[str]]]:
 
 # The only prose a path or license-text cell may carry besides its backticked tokens
 # (and separators); anything else, such as links or suffixes, fails.
-ALLOWED_CELL_PROSE = ("(and the PNG renderings)", "license notice in the file header")
+ALLOWED_CELL_PROSE = (
+    "(and the PNG renderings)",
+    "inline SVG paths in",
+    "bundled in",
+    "license notice in the file header",
+)
 
 
 def _compare_tokens(name: str, label: str, expected: tuple[str, ...], cell: str) -> list[str]:
@@ -424,6 +491,8 @@ def check_licenses(pinned: dict[str, str]) -> list[str]:
     errors = _discover_shipped(unmanaged) + _check_license_texts() + drift_errors(ROOT, unmanaged)
 
     versions: dict[str, str] = {lib.table_name: pinned.get(lib.package, "") for lib in VENDOR_LIBS}
+    for lib in VENDOR_LIBS:
+        errors += check_bundled(lib, versions)
     for lib in unmanaged:
         name, fname, marker = lib.table_name, lib.path, lib.license_marker
         path = ROOT / fname

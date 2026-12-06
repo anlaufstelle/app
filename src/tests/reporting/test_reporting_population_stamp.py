@@ -247,6 +247,45 @@ class TestGrundgesamtheitImEchtenViewRender:
         # Das Backend deklariert die engere Menge — der Ausweis liest sie aus,
         # statt einen Text zu wiederholen.
         assert "Ereignisse mit Berichtszuordnung im Zeitraum" in ausweise[0], ausweise
+        # The single default table has no name of its own; its internal key is no caption.
+        assert ausweise[0].startswith("Grundgesamtheit:"), ausweise
+
+    @pytest.mark.parametrize(
+        ("slug", "captions"),
+        [
+            ("example", [""]),
+            (
+                "general-key-figures",
+                [
+                    "Gesamtkontakte",
+                    "Unterschiedliche Personen",
+                    "Kontakte nach Kontaktstufe",
+                    "Kontakte nach Dokumentationstyp",
+                    "Kontakte nach Altersgruppe",
+                ],
+            ),
+        ],
+    )
+    def test_pdf_names_tables_like_the_preview(self, monkeypatch, facility, slug, captions):
+        from django.utils import timezone
+
+        from core.reporting import pdf, registry
+        from core.reporting.export import export_dataset
+
+        captured = {}
+
+        def capture(template, context):
+            captured.update(context)
+            return "<html></html>"
+
+        monkeypatch.setattr(pdf, "render_to_string", capture)
+        today = timezone.localdate()
+
+        export_dataset(registry.get_backend(slug), facility, today, today, format="pdf")
+
+        assert [str(caption) for caption, _note in captured["table_population_notes"]] == captions
+        tables = {str(row[0]) for row in captured["rows"]} if slug == "general-key-figures" else set()
+        assert not tables & {"total_contacts", "unique_clients", "by_document_type", "by_age_cluster"}, tables
 
 
 @pytest.mark.django_db

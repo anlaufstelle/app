@@ -1,16 +1,16 @@
 """Mutation regression tests for ``core.services.system.offline``, ``core.services.system.export``,
 ``core.services.system.settings`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-3.json`` (70 Survivor-
-Mutanten; Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-system-3/
-triage-099-system-3.json``). 31 der 70 Mutanten sind Klasse ``test`` (hier
+Quelle: Mutations-Batch (70 Survivor-
+Mutanten; Triage
+der Survivor). 31 der 70 Mutanten sind Klasse ``test`` (hier
 gepinnt), 39 sind nachweislich ``equivalent`` (NICHT gepinnt, Begründung je
-Mutante in der Triage-JSON — SQL-Keyword-Case-Insensitivität,
+Mutante in der Triage — SQL-Keyword-Case-Insensitivität,
 ``select_related()``-Praefetch-Hints ohne Dateneffekt, ``None``-Defaults in
 bereits-falsy Bool-Kontexten und ein strukturell unerreichbarer
 ``source=``-Parameter in ``validate_audit_detail``).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

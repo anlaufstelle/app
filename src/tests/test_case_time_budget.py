@@ -438,6 +438,19 @@ class TestCaseFileRendersTheBudget:
         assert "überschritten" not in section
         assert "ohne Dauer" not in section
 
+    def test_absurd_stored_duration_counts_as_missing(
+        self, client, staff_user, facility, client_identified, doc_type_contact, time_budget_on
+    ):
+        """A huge stored value next to a decimal one must not break the case file."""
+        case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 1, [10**400, 1.5])
+        client.force_login(staff_user)
+
+        section = _budget_section(client.get(reverse("core:case_detail", args=[case.pk])))
+
+        assert "<dd>1,5 Min.</dd>" in section
+        assert "1 Kontakt ohne Dauer" in section
+        assert "Das Zeitbudget ist überschritten." in section
+
     def test_english_case_file(self, client, staff_user, facility, client_identified, doc_type_contact, time_budget_on):
         case = _budget_case_with_contacts(facility, client_identified, doc_type_contact, staff_user, 90, [30.5])
         staff_user.preferred_language = "en"
@@ -710,3 +723,30 @@ def test_facility_export_carries_the_budget(facility, case_open):
     entries = build_facility_export(facility, with_file_hashes=False)["entities"]["cases"]
 
     assert [entry["time_budget_minutes"] for entry in entries if entry["id"] == str(case_open.pk)] == [45]
+
+
+@pytest.mark.parametrize(
+    ("stored", "minutes"),
+    [
+        (2**53 - 1, 2**53 - 1),
+        (2**53, None),
+        (-(2**53), None),
+        (1e300, None),
+        ("1" + "0" * 400, None),
+        (45, 45),
+        (30.5, 30.5),
+    ],
+)
+def test_contact_duration_treats_values_beyond_the_limit_as_missing(stored, minutes):
+    from core.services.case.time_budget import contact_duration
+
+    assert contact_duration({"dauer": stored}, "dauer") == minutes
+
+
+def test_summary_of_a_huge_and_a_decimal_duration_does_not_overflow():
+    from core.services.case.time_budget import contact_duration, summarize_contact_time
+
+    durations = [(contact_duration({"dauer": 10**400}, "dauer"), False), (1.5, True)]
+    budget = summarize_contact_time(1, durations, has_duration_field=True)
+
+    assert (budget.used, budget.billable, budget.missing, budget.level) == (1.5, 1.5, 1, "over")

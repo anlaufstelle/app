@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.attachments.crud`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-neu-1.json`` (47 Survivor),
-Triage ``Prüfrunde-0.99/reports/m-scratch/pins-neu-1/triage-099-neu-1.json``.
+Quelle: Mutations-Batch (47 Survivor),
+Triage der Survivor.
 
 Module/Funktionen dieser Datei:
 
@@ -41,8 +41,8 @@ konkrete Modellfeld zurueck — bei ``Attachment`` ist das exakt ``id``, die
 PK (identisch mit ``"pk"``). Beide Fassungen waehlen also GENAU dieselbe
 Spalte; zusammen mit der allein auf ``is None`` geprueften Rueckgabe ist
 auch das ``equivalent`` (empirisch verifiziert: ein direkt dagegen
-geschriebener Pin blieb im Kill-Nachweis GRUEN unter der Mutante, siehe
-``Mutationstest-Auswertung`` — kein Pin in dieser Datei).
+geschriebener Pin blieb im Kill-Nachweis GRUEN unter der Mutante —
+kein Pin in dieser Datei).
 
 **Aequivalenz-Muster (``resend_invitation_for_any_user``, drei
 ``getattr(actor, <flag>, False)``-Defaults auf ``None`` statt ``False``):**
@@ -62,7 +62,7 @@ Kwarg erzeugt exakt denselben Wert wie das explizite ``True``.
 den GESAMTEN, per ``_()`` uebersetzbaren ``ValidationError``-Text des
 E-Mail-/``must_change_password``-Guards -- reiner i18n-UI-String, kein Pin
 in dieser Datei ruft diesen Zweig auf (am Ende gegen die fertige Pin-Datei
-unter ``MUTANT_UNDER_TEST`` verifiziert, ``Mutationstest-Auswertung``).
+unter ``MUTANT_UNDER_TEST`` verifiziert).
 
 ``_encryption_key`` is provided module-wide: ``mutants/`` has no ``.env``
 and therefore no ``ENCRYPTION_KEYS``.

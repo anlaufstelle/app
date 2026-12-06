@@ -90,13 +90,10 @@ class FacilityBaseline:
 
 
 def _catalog_objects(facility: Facility):
-    from core.services.knowledge_schema import FIELD_TYPES
+    from core.services.knowledge_schema import without_knowledge_core_templates
 
     document_types = DocumentType.objects.for_facility(facility).exclude(entity_type=DocumentType.EntityType.KNOWLEDGE)
-    field_templates = FieldTemplate.objects.for_facility(facility).exclude(
-        slug__in=FIELD_TYPES,
-        document_type_fields__document_type__entity_type=DocumentType.EntityType.KNOWLEDGE,
-    )
+    field_templates = without_knowledge_core_templates(FieldTemplate.objects.for_facility(facility))
     return document_types, field_templates
 
 
@@ -173,7 +170,9 @@ def ensure_quick_templates(facility: Facility, definitions: tuple[QuickTemplateD
                 facility=facility,
                 document_type=doc_type,
                 name=item.name,
-                prefilled_data=filter_prefilled_data(doc_type, dict(item.prefilled_data)),
+                prefilled_data=filter_prefilled_data(
+                    doc_type, dict(item.prefilled_data) if isinstance(item.prefilled_data, dict) else {}
+                ),
                 sort_order=item.sort_order if isinstance(item.sort_order, int) else len(created),
                 is_active=item.is_active is not False,
             )

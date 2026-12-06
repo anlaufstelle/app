@@ -53,6 +53,8 @@ class VendorSync:
     package: str
     dist_relpath: str  # relativ zu node_modules/<package>/
     vendored_filename: str  # Zieldatei unter src/static/js/
+    # npm packages compiled into this build; the SBOM lists them as shipped too.
+    bundled: tuple[str, ...] = ()
 
 
 # Reihenfolge entspricht der Tabelle im Modul-Docstring.
@@ -60,7 +62,7 @@ SYNC_MAP: tuple[VendorSync, ...] = (
     VendorSync("htmx.org", "dist/htmx.min.js", "htmx.min.js"),
     VendorSync("@alpinejs/csp", "dist/cdn.min.js", "alpine-csp.min.js"),
     VendorSync("dexie", "dist/dexie.min.js", "dexie.min.js"),
-    VendorSync("chart.js", "dist/chart.umd.js", "chart.min.js"),
+    VendorSync("chart.js", "dist/chart.umd.js", "chart.min.js", bundled=("@kurkle/color",)),
 )
 
 

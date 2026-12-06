@@ -45,7 +45,7 @@
 3. Submit klicken.
 
 **Erwartetes Ergebnis:**
-- HTTP 302 Redirect auf `/` (Zeitstrom).
+- HTTP 302 Redirect auf `/` (Startseite der Rolle).
 - AuditLog enthält Eintrag `action=login` mit `user=miriam`, befüllter `ip_address`, aktuellem `timestamp`, `facility` gesetzt.
 - Session-Cookie `sessionid` ist gesetzt mit `Secure`, `HttpOnly`, `SameSite=Lax`.
 - `request.session["mfa_verified"]` ist `False` gesetzt (siehe `CustomLoginView.form_valid`), MFA-Middleware leitet erst weiter, wenn Device existiert.
@@ -162,7 +162,7 @@
 
 **Vorbereitung:**
 - Cache leeren.
-- Username-Bucket-Key wird in `_login_username_key` lowercased + gestrippt — Variationen wie `Miriam` und ` miriam ` zählen auf denselben Bucket.
+- Username-Bucket-Key wird in `login_username_key` (`core/utils/ratelimit.py`) in dieser Reihenfolge gebildet: Leerraum abschneiden, bis zur Längengrenze von 150 Zeichen Unicode-NFKC-Normalisierung, dann Kleinschreibung — Variationen wie `Miriam`, ` miriam ` und die Vollbreiten-Schreibweise `ｍｉｒｉａｍ` zählen auf denselben Bucket; `_login_username_key` ist der Name der Login-View dafür.
 
 **Schritte:**
 1. Mit IP A: 5 fehlgeschlagene Logins für `miriam`.
@@ -173,7 +173,7 @@
 **Erwartetes Ergebnis:**
 - Bei Versuch 11 (egal welche IP): HTTP 429 — Username-Bucket voll, `block=True`.
 - Die Sperre gilt für `miriam` für 1 Stunde, andere Usernames sind nicht betroffen.
-- `Miriam`, ` miriam ` und `miriam` zählen alle in denselben Bucket (Lowercased+Strip in `_login_username_key`).
+- `Miriam`, ` miriam ` und `miriam` zählen alle in denselben Bucket (Strip, NFKC, Lowercase in `login_username_key`, aufgerufen über `_login_username_key`).
 
 **DSGVO/Security-Note:**
 - Decorator: `@method_decorator(ratelimit(key=_login_username_key, rate="10/h", method="POST", block=True))`.
@@ -229,7 +229,7 @@
 - Optional: facility.settings.session_timeout_minutes anders gesetzt → bestätigen, dass `CustomLoginView.form_valid` `request.session.set_expiry(timeout)` mit dem Facility-Wert aufruft.
 
 **Schritte:**
-1. 31 Min nichts klicken (Schnellvariante: 61 s). Den Tab dabei sichtbar im Vordergrund lassen, damit die Navigationszähler sich im Hintergrund aktualisieren (#2036).
+1. 31 Min nichts klicken (Schnellvariante: 61 s). Den Tab dabei sichtbar im Vordergrund lassen, damit die Navigationszähler sich im Hintergrund aktualisieren (#2036). Zusätzlich als zweiter Durchlauf: den Tab auf der Startseite `/start/` offen lassen (dort fragt die Hausverbots-Anzeige alle 12 s und bei Fensterfokus ab).
 2. Beliebige Seite z.B. `/clients/` aufrufen.
 
 **Erwartetes Ergebnis:**
@@ -238,12 +238,13 @@
 - Aktivität verlängert die Session: `SessionIdleRefreshMiddleware` (#1858) erneuert das Fenster bei authentifizierten Requests, gedrosselt auf einen Session-Write je 10 % der Laufzeit (Default: alle 3 Min). Wer aktiv arbeitet, bleibt beliebig lange eingeloggt; der Logout kommt erst nach 27–30 Min echter Inaktivität.
 - Gegenprobe: >30 Min aktiv weiterklicken (mind. alle paar Minuten ein Request) → KEIN Logout mitten in der Arbeit.
 - Der sichtbare Tab mit Navigationszählern verlängert die Sitzung nicht: Trotz der Zählerabrufe alle 30 s kommt der Logout nach Schritt 2 wie ohne offenen Tab. Nach dem Logout zeigen die Zähler keine Anmeldeseite und keine falschen Zahlen.
+- Auch die offene Startseite mit ihrer wiederkehrenden Hausverbots-Abfrage verlängert die Sitzung nicht: Der Logout kommt wie ohne offenen Tab, und der Tab wechselt dabei selbst zur Anmeldung.
 - Nach Re-Login wird `next` korrekt aufgelöst.
 
 **DSGVO/Security-Note:**
 - Setting `SESSION_COOKIE_AGE=1800` in `src/anlaufstelle/settings/base.py`.
 - `SESSION_SAVE_EVERY_REQUEST=False` reduziert DB-Write-Amplifikation (Refs #733); das Inaktivitäts-Fenster liefert NICHT dieses Flag, sondern allein die `SessionIdleRefreshMiddleware` (#1858).
-- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht, ebenso wenig der Live-Watcher des Zeitstroms und der Abruf der Navigationszähler (`/partials/navigation/badges/`).
+- Hintergrund-Sync zählt nicht als Aktivität: Offline-Replays (`X-Offline-Replay`) und die Sync-API (`/api/v1/offline/…`) erneuern das Fenster nicht, ebenso wenig der Live-Watcher des Zeitstroms (samt seiner Folgeabrufe `/partials/timeline/bans/` und `/handover/note/`), der Abruf der Navigationszähler (`/partials/navigation/badges/`) und die Hausverbots-Abfrage der Startseite (`GET /start/?partial=bans`).
 - Login speichert ggf. `session.set_expiry(facility.settings.session_timeout_minutes * 60)` (override).
 - Das Inaktivitäts-Fenster ist NICHT die einzige Grenze: darüber liegt das absolute Sitzungs-Maximum aus #1868 — eigener Case `ENT-AUTH-11`.
 
@@ -320,7 +321,7 @@
 - Rate-Limit `5/m IP POST` auf `/password-reset/` greift bei Spam (HTTP 429 ab dem 6. Versuch).
 
 **DSGVO/Security-Note:**
-- Klartext-E-Mails im append-only AuditLog widersprächen DSGVO-Datenminimierung (Refs #791) → HMAC-Hash via `hmac_hash_email` in `services/audit_hash.py`.
+- Klartext-E-Mails im append-only AuditLog widersprächen DSGVO-Datenminimierung (Refs #791) → HMAC-Hash via `hmac_hash_email` in `services/audit/hash.py`.
 - Gleiche E-Mail → gleicher Hash (Lookup für Forensik möglich), aber keine PII in 24-Monats-Retention.
 - Anti-Enumeration: identische Response-Page egal ob E-Mail bekannt oder nicht (Decorator `try/except`-geschützt).
 
@@ -337,7 +338,7 @@
 **Voraussetzung:** neuer User mit `must_change_password=True` — Konto **ohne** E-Mail-Adresse im Admin anlegen (die Neuanlage setzt das Flag und zeigt ein Klartext-Initialpasswort an) oder das Flag an einem bestehenden Konto von Hand setzen. **Nicht** über den Invite-Flow: Ein abgeschlossener Einladungs- oder Reset-Vorgang löscht das Flag seit #1969 mit, dieser Weg erzeugt die Voraussetzung also nicht mehr.
 
 **Vorbereitung:**
-- User `neue_fk` mit Initial-Pwd (12 Zeichen aus `generate_initial_password`) und `must_change_password=True` anlegen.
+- User `neue_fk` mit Initial-Pwd (12 Zeichen, vom Admin bei der Neuanlage ohne E-Mail-Adresse erzeugt und einmalig angezeigt) und `must_change_password=True` anlegen.
 - Privates Fenster.
 
 **Schritte:**
@@ -354,7 +355,7 @@
 
 **DSGVO/Security-Note:**
 - Mittelweg gegen frische Initial-Passwörter, die im Klartext (Onboarding-PDF, Admin-Mail) existieren — User muss sofort eigenes Pwd setzen.
-- Initial-Generator: `generate_initial_password(length=12)` aus `services/password.py` (12 Zeichen, ASCII letters+digits, BSI-konform).
+- Initial-Generator: `secrets.choice` über Buchstaben und Ziffern (`_INITIAL_PASSWORD_ALPHABET`, `_INITIAL_PASSWORD_LENGTH = 12` in `src/core/admin/users.py`; 12 Zeichen, ASCII letters+digits, BSI-konform).
 
 **Status:** ☐ Offen
 
@@ -1375,7 +1376,7 @@ Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → 
 - Stage-Badge „Identifiziert", Altersgruppe „18–26" sichtbar.
 
 **DSGVO/Security-Note:**
-- `AuditLog` Action `CLIENT_CREATE` wird geschrieben (siehe `services/clients.py::create_client`).
+- `AuditLog` Action `CLIENT_CREATE` wird geschrieben (siehe `services/client/main.py::create_client`).
 - Activity-Eintrag „Person … angelegt" erscheint im Aktivitäts-Feed.
 
 **Status:** ☐ Offen
@@ -1562,7 +1563,7 @@ Für #2792 schaltet die Anwendungsbetreuung **Aufgaben** unter **Verwaltung → 
 **Erwartetes Ergebnis:**
 - Erster Klick ohne Sudo → Redirect auf Sudo-Form.
 - Nach Re-Auth → Download startet, Filename-Pattern `datenauskunft_<YYYY-MM-DD>.json` ohne Pseudonym.
-- JSON enthält `client`, `events`, `cases`, `episodes`, `goals`, `attachments_meta` (siehe `services/client_export.py`).
+- JSON enthält `client`, `events`, `cases`, `episodes`, `outcome_goals`, `attachments` (Metadaten ohne Dateiinhalt; siehe `services/client/export.py`).
 - `AuditLog`-Eintrag `EXPORT` mit `detail.format=JSON`, `target_type=Client-JSON`.
 
 **DSGVO/Security-Note:**
@@ -1936,7 +1937,7 @@ Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuu
 **Erwartetes Ergebnis:**
 - Redirect zur Fall-Detail-Seite.
 - Episoden-Sektion zeigt neuen Eintrag mit Status „aktiv" (kein `ended_at`).
-- Implementation: Episode wird **nicht automatisch** beim Case-Anlegen erzeugt (siehe `services/cases.py::create_case` — kein Auto-Episode-Call). Manuell über Sub-Form anzulegen.
+- Implementation: Episode wird **nicht automatisch** beim Case-Anlegen erzeugt (siehe `services/case/cases.py::create_case` — kein Auto-Episode-Call). Manuell über Sub-Form anzulegen.
 
 **DSGVO/Security-Note:**
 - Keine zusätzliche PII; Episode erbt Facility-Scope vom Case (RLS via JOIN).
@@ -2380,7 +2381,7 @@ Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuu
 - Kein Code-Pfad zwingt zu seriellen Episoden — parallele Phasen sind fachlich erlaubt.
 
 **DSGVO/Security-Note:**
-- Wenn Episode-Anonymisierung greift (TC-ID ENT-CLIENT-10/12): `Episode.title="Episode (anonymisiert)"`, `description=""` (Bulk-Update via `services/clients.py::anonymize_client`).
+- Wenn Episode-Anonymisierung greift (TC-ID ENT-CLIENT-10/12): `Episode.title="Episode (anonymisiert)"`, `description=""` (Bulk-Update via `services/client/main.py::anonymize_client`).
 
 **Status:** ☐ Offen
 
@@ -2618,7 +2619,7 @@ Unter **Verwaltung → Einstellungen → Module** schaltet die Anwendungsbetreuu
 
 **Routen:** `/events/new/`, `/events/<uuid>/`, `/events/<uuid>/edit/`, `/events/<uuid>/delete/`, `/partials/events/fields/`  
 **Views:** `src/core/views/events.py` (`EventCreateView`, `EventDetailView`, `EventUpdateView`, `EventDeleteView`, `EventFieldsPartialView`)  
-**Services:** `src/core/services/events/crud.py` (`create_event`, `update_event`, `soft_delete_event`, `attach_files_to_new_event`), `src/core/services/compliance/sensitivity.py` (`user_can_see_event`, `get_visible_event_or_404`, `remove_restricted_fields`), `src/core/services/dashboard/quick_templates.py`  
+**Services:** `src/core/services/events/crud.py` (`create_event`, `update_event`, `soft_delete_event`, `finalize_staged_files`, `apply_attachment_changes`), `src/core/services/compliance/sensitivity.py` (`user_can_see_event`, `get_visible_event_or_404`), `src/core/services/dynamic_data.py` (`remove_restricted_fields`), `src/core/services/dashboard/quick_templates.py`  
 **E2E-Coverage:** `test_quick_capture.py`, `test_fieldtemplate_default_value.py`, `test_min_contact_stage_anonymous.py`  
 **Spezial-Setup:** Anonyme Events benötigen DocumentType ohne `min_contact_stage`. Sensitivity-Tests benötigen DocumentTypes der Stufen `normal` / `elevated` / `high`. Optimistic-Concurrency-Test braucht zwei parallele Browser-Tabs oder Inkognito-Fenster.
 
@@ -2922,7 +2923,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 **Erwartetes Ergebnis:**
 - Felder mit `field_template.sensitivity=high` werden NICHT gerendert (oder als „Eingeschränkt" maskiert).
 - Felder `normal` und `elevated` sichtbar.
-- Effektive Sensitivity = max(doc_type, field) → `effective_sensitivity` aus `services/sensitivity.py`.
+- Effektive Sensitivity = max(doc_type, field) → `effective_sensitivity` aus `services/compliance/sensitivity.py`.
 - Im Bearbeiten-Form: HIGH-Felder fehlen via `remove_restricted_fields`; beim Save bleiben die Original-Werte erhalten (Re-Insert aus `event.data_json`).
 
 **DSGVO/Security-Note:**
@@ -2971,7 +2972,7 @@ Als Anwendungsbetreuung unter `/config/field-templates/` eine Feldvorlage vom Ty
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
-| Events | assistenz, fachkraft | C/F/S | ✓ | `test_event_list.py::TestRoleColumns::test_assistant_gets_no_case_column_filter_or_elevated_contacts`, `test_event_list.py::TestMobileCards::test_cards_replace_the_table_on_a_narrow_viewport`, `test_event_list.py::TestWithoutJavaScript::test_form_submits_as_plain_get` |
+| Events | assistenz, fachkraft | C/F/S | ✓ | `test_event_list.py::TestRoleColumns::test_assistant_gets_no_case_column_filter_or_elevated_contacts`, `test_event_list.py::TestMobileCards::test_cards_fit_a_narrow_viewport`, `test_event_list.py::TestWithoutJavaScript::test_form_submits_as_plain_get` |
 
 **Voraussetzung:** Je ein Kontakt eines normalen und eines erhöht eingestuften Dokumentationstyps, ein Kontakt mit Fallzuordnung.
 
@@ -3821,7 +3822,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <summary><strong>🗑️ DEL — Lösch-Anträge / Vier-Augen (6 Cases)</strong></summary>
 
 **Routen:** `/deletion-requests/`, `/deletion-requests/<uuid>/review/`, `/deletion-requests/<uuid>/withdraw/`  
-**Views:** `src/core/views/event_deletion.py` (`DeletionRequestListView`, `DeletionRequestReviewView`), `src/core/views/client_deletion.py` (Verzweigung über `target_type`)  
+**Views:** `src/core/views/event_deletion.py` (`DeletionRequestListView`, `DeletionRequestReviewView` — Verzweigung über `target_type` der Anfrage), `src/core/views/client_deletion.py` (`ClientDeleteRequestView`)  
 **Services:** `src/core/services/events/deletion.py` (`create_or_get_event_deletion_request`, `approve_deletion`, `reject_deletion`), `src/core/services/client/main.py` (`approve_client_deletion`, `reject_client_deletion`), `src/core/services/events/crud.py` (`soft_delete_event`)  
 **E2E-Coverage:** `test_workitems_deletion.py`, `test_client_deletion_workflow.py`, `test_client_deletion_status.py`  
 **Spezial-Setup:** Vier-Augen-Test braucht 2 separate Sessions (Antragsteller + Reviewer). DeletionRequest existiert pro `target_type` (Event vs. Client).
@@ -3900,7 +3901,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
   - `dr.status=APPROVED`, `dr.reviewed_by=reviewer`, `dr.reviewed_at=now`.
 - Flash „Löschantrag wurde genehmigt."
 - Redirect → `/` (Event) bzw. `/deletion-requests/` (Client).
-- Bei `target_type=Client`: `approve_client_deletion` (eigener Service-Pfad in `services/clients.py`).
+- Bei `target_type=Client`: `approve_client_deletion` (eigener Service-Pfad in `services/client/main.py`).
 - Rate-Limit `RATELIMIT_MUTATION` auf POST.
 
 **DSGVO/Security-Note:**
@@ -4265,7 +4266,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>📰 ZS — Zeitstrom (5 Cases)</strong></summary>
 
-**Routen:** `/` (Home/Zeitstrom), `/partials/timeline/feed/` (HTMX-Partial)  
+**Routen:** `/timeline/` (Zeitstrom; `/` zeigt die Startseite der Rolle), `/partials/timeline/feed/` (HTMX-Partial)  
 **Views:** `src/core/views/zeitstrom.py`  
 **Services:** `src/core/services/events/feed.py`  
 **E2E-Coverage:** `test_zeitstrom_enrichment.py`, `test_zeitstrom_events.py`, `test_zeitstrom_filter_bug.py`
@@ -4284,7 +4285,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Mit `fachkraft` einloggen.
 
 **Schritte:**
-1. `/` aufrufen.
+1. `/timeline/` aufrufen.
 2. Feed durchscrollen.
 3. Auf Eintragsdetail klicken (z.B. Event).
 
@@ -4309,7 +4310,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ≥ 50 Aktivitäten
 
 **Vorbereitung:**
-- `/` geöffnet.
+- `/timeline/` geöffnet.
 
 **Schritte:**
 1. Bis zum Ende scrollen.
@@ -4370,7 +4371,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Vergleichbar dazu mit `leitung` einloggen, um Diff zu prüfen.
 
 **Schritte:**
-1. Mit `assistenz`: `/` aufrufen.
+1. Mit `assistenz`: `/timeline/` aufrufen.
 2. Feed durchsuchen — gibt es das sensitive Event?
 3. Mit `leitung`: identische Aktion.
 4. Direktaufruf der Event-UUID als `assistenz`.
@@ -4396,7 +4397,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-ZS-01
 
 **Vorbereitung:**
-- Tab A: `/` als `fachkraft`.
+- Tab A: `/timeline/` als `fachkraft`.
 - Tab B: Event-Create als `leitung`.
 
 **Schritte:**
@@ -4576,7 +4577,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>📊 STAT — Statistik (16 Cases)</strong></summary>
 
-**Routen:** `/statistics/`, `/statistics/chart-data/`, `/statistics/export/csv/`, `/statistics/export/pdf/`, `/statistics/export/sample-report-1/`, `/statistics/reports/panel/`, `/statistics/reports/export/`  
+**Routen:** `/statistics/`, `/statistics/chart-data/`, `/statistics/export/csv/`, `/statistics/reports/panel/`, `/statistics/reports/export/`  
 **Views:** `src/core/views/statistics.py`  
 **Services:** `src/core/services/dashboard/statistics.py`, `src/core/services/system/export.py`, `src/core/reporting/` (Registry + Backends)  
 **Management-Commands:** `create_statistics_snapshots`  
@@ -4673,7 +4674,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 ---
 
-### TC-ID: ENT-STAT-05 — PDF-Export `/statistics/export/pdf/`
+### TC-ID: ENT-STAT-05 — PDF-Export `/statistics/reports/export/?backend=…&format=pdf`
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -4682,22 +4683,22 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Voraussetzung:** ENT-STAT-01
 
 **Vorbereitung:**
-- `/statistics/` offen, Filter Q1/2026.
+- `/statistics/` offen, Reiter „Datensatz-Berichte“, Zeitraum Q1/2026.
 
 **Schritte:**
-1. „PDF-Export" klicken.
-2. Download abwarten.
-3. PDF in PDF-Viewer öffnen.
-4. Inhalte prüfen.
+1. Einen Bericht wählen (zum Beispiel „Beispiel: Ereignisse je Dokumentationstyp“).
+2. „PDF-Export" klicken.
+3. Download abwarten.
+4. PDF in PDF-Viewer öffnen.
+5. Inhalte prüfen.
 
 **Erwartetes Ergebnis:**
-- PDF mit Logo-Header, Facility-Name, Berichtszeitraum.
-- KPI-Tabelle + Charts (statisch eingebettet als PNG/Vector).
-- Footer mit Druckdatum + Aktor:in.
-- Maschinenlesbare Metadaten (Title, Author).
+- PDF mit Einrichtungsname, Berichtsname, Berichtszeitraum und Erstellungsdatum.
+- Hinweis auf die k-Anonymitäts-Schwelle, Grundgesamtheit je Tabelle und die Tabelle der veröffentlichten Spalten; unterdrückte Zellen stehen als „—“.
+- Dateiname `<backend>_<von>_<bis>.pdf`.
 
 **DSGVO/Security-Note:**
-- PDF-Metadaten enthalten keinen Klarnamen, nur Username/Rolle (z.B. „Erstellt durch leitung@facility-A").
+- Das PDF enthält weder Klarnamen einzelner Personen noch Angaben zur erzeugenden Person; der Export steht im Audit-Log (`EXPORT`).
 
 **Status:** ☐ Offen
 
@@ -5051,7 +5052,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Services:** `src/core/services/audit/helpers.py`, `src/core/services/audit/hash.py`  
 **Models:** `src/core/models/audit.py` (AuditLog, append-only, immutable)  
 **E2E-Coverage:** `test_audit.py`, `test_audit_detail.py`  
-**Spezial-Setup:** Append-Only-Probe via `python manage.py shell`. HMAC-Key aus Settings (`AUDIT_HMAC_KEY`).
+**Spezial-Setup:** Append-Only-Probe via `python manage.py shell`. HMAC-Key aus Settings (`AUDIT_HASH_KEY`, Umgebungsvariable `DJANGO_AUDIT_HASH_KEY`).
 
 ---
 
@@ -5154,13 +5155,13 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 |---------|-------|---------|--------|-----|
 | Audit | admin | C/F/S | ⚪ | `test_audit.py` |
 
-**Voraussetzung:** `AUDIT_HMAC_KEY` in Settings gesetzt.
+**Voraussetzung:** `AUDIT_HASH_KEY` in Settings gesetzt (Umgebungsvariable `DJANGO_AUDIT_HASH_KEY`).
 
 **Vorbereitung:**
 - Test-User mit bekannter Email vorhanden (z.B. `fachkraft@example.com`).
 
 **Schritte:**
-1. Pwd-Reset für `fachkraft@example.com` über `/accounts/password_reset/` auslösen.
+1. Pwd-Reset für `fachkraft@example.com` über `/password-reset/` auslösen.
 2. Als admin in `/audit/` den frischen LOGIN/PASSWORD_RESET-Eintrag öffnen.
 3. Detail-View des Eintrags inspizieren.
 4. Im `target`-Feld nach „fachkraft@example.com" suchen — darf NICHT vorhanden sein.
@@ -5175,7 +5176,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **DSGVO/Security-Note:**
 - **DSGVO Art. 32 (Pseudonymisierung):** Email als personenbezogenes Datum darf nicht in Audit-Log dauerhaft gespeichert werden.
 - HMAC + geheimer Key = pseudonyme Korrelation möglich (z.B. „alle Aktionen User X"), aber kein Klartext-Recovery aus Audit-Backup.
-- Bei `AUDIT_HMAC_KEY`-Rotation werden alte Korrelationen unbrauchbar (gewollt).
+- Bei `AUDIT_HASH_KEY`-Rotation werden alte Korrelationen unbrauchbar (gewollt).
 
 **Status:** ☐ Offen
 
@@ -5587,7 +5588,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Erwartetes Ergebnis:**
 - Der Login leitet den Schlüssel ab und lädt den personenlosen Offline-Katalog.
 - Nur ausdrücklich mitgenommene Personen werden als verschlüsselte Bundles lokal gespeichert; die API prüft Einrichtung, Sichtbarkeit und Widerruf.
-- Im Network-Tab gibt es keinen `/api/offline/bootstrap/`-Aufruf.
+- Im Network-Tab gibt es keinen Abruf, der die Personenliste liefert; unter `/api/v1/offline/` sind `bundle/facility/`, die Bundles der ausdrücklich mitgenommenen Personen sowie `revocations/` und `csrf/` erwartbar.
 
 **DSGVO/Security-Note:**
 - AES-GCM schützt die lokalen Daten; der nicht exportierbare Schlüssel wird in `anlaufstelle-crypto` persistiert (Details ENT-OFFL-03).
@@ -5774,7 +5775,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Schritte:**
 1. `/offline/conflicts/` aufrufen.
 2. Liste der Konflikte mit Spalten: Klient, Feld, lokaler Wert, Server-Wert, Zeitstempel beider Versionen.
-3. Pro Konflikt Buttons: „Lokal übernehmen", „Server übernehmen", „Manuell mergen".
+3. Pro Konflikt Buttons: „Meine Version behalten", „Server-Version übernehmen", „Manuell mergen".
 4. Filter nach Klient oder Feld.
 5. Counter im Header: „2 ungelöste Konflikte".
 
@@ -5784,7 +5785,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Badge mit Konflikt-Counter sichtbar (HTMX-Refresh).
 
 **DSGVO/Security-Note:**
-- Konflikt-Daten in Audit-Log (`SYNC_CONFLICT_DETECTED`).
+- Der Konfliktzustand liegt nur lokal (`localStatus: "conflict"` in IndexedDB); eine eigene Audit-Aktion für die Erkennung gibt es nicht.
 - Beide Versionen werden vorübergehend gespeichert bis Auflösung.
 
 **Status:** ☐ Offen
@@ -5805,14 +5806,14 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Schritte:**
 1. Auf einen Konflikt klicken → Detail-Ansicht.
 2. Nebeneinander beide Versionen (Diff-Style, rot/grün).
-3. „Server übernehmen" wählen → lokaler Wert verworfen, Server-Wert in IndexedDB übernommen.
+3. „Server-Version übernehmen" wählen → lokaler Wert verworfen, Server-Wert in IndexedDB übernommen.
 4. Konflikt aus Liste entfernt, Counter dekrementiert.
-5. Audit-Log-Eintrag `SYNC_CONFLICT_RESOLVED` mit Entscheidung (server-wins/local-wins/merge).
+5. Audit-Log: „Meine Version behalten“ und „Manuell mergen“ senden die Änderung an den Server; dort entsteht der übliche Eintrag der Änderung (`EVENT_UPDATE`). „Server-Version übernehmen“ verwirft nur die lokale Änderung, es entsteht kein Eintrag. Eine eigene Aktion für die Entscheidung gibt es nicht.
 6. Bei „Manuell mergen" → Editor mit beiden Werten, freier Text.
 
 **Erwartetes Ergebnis:**
 - Auflösung persistiert auf Server + lokal.
-- Audit-Log dokumentiert Entscheidung + User.
+- Bei „Meine Version behalten“ und „Manuell mergen“ steht die Änderung als `EVENT_UPDATE` mit Benutzer im Audit-Log; die Entscheidung selbst wird nicht protokolliert.
 - Keine doppelten Auflösungen möglich (Idempotenz).
 
 **DSGVO/Security-Note:**
@@ -5869,7 +5870,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - IndexedDB-Snapshot (Eintrag mit ciphertext kopieren).
 
 **Schritte:**
-1. Pwd-Wechsel via `/accounts/password_change/` durchführen.
+1. Pwd-Wechsel via `/password-change/` durchführen.
 2. Im Backend wird `User.offline_key_salt` geleert und gespeichert (`rotate_offline_salt` in `src/core/services/security/credentials.py`; Rollen-/Aktiv-Änderungen verwenden denselben Invalidierungspfad).
 3. Logout, dann erneuter Login mit neuem Pwd.
 4. Salt-Endpoint liefert neuen Salt → neuer abgeleiteter Key.
@@ -5944,7 +5945,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 7. **Online wieder (zurück im Büro):** DevTools-Network → wieder online.
 8. SW erkennt Network → triggert Sync der Pending-Writes.
 9. Pending-Marker verschwinden, Notiz + Status auf Server.
-10. Audit-Log: 2 Einträge (`NOTE_CREATED`, `EVENT_UPDATED`) mit Sync-Origin = `offline_sync`.
+10. Audit-Log: je ein Eintrag für die Notiz (`EVENT_CREATE`) und für die Statusänderung (`EVENT_UPDATE` bzw. `WORKITEM_UPDATE`, je nachdem, ob ein Ereignis oder eine Aufgabe geändert wurde).
 
 **Erwartetes Ergebnis:**
 - Vollständiger Streetwork-Zyklus funktioniert offline → online.
@@ -5954,7 +5955,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **DSGVO/Security-Note:**
 - **Streetwork-Realität:** Sozialarbeiter dokumentieren oft im Außendienst ohne Netz.
 - Pending-Writes sind verschlüsselt in IndexedDB (AES-GCM).
-- Audit-Log markiert Sync-Origin für forensische Nachvollziehbarkeit.
+- Der Replay läuft über dieselben Endpunkte wie die Online-Eingabe; die Audit-Einträge sind dieselben, einen eigenen Herkunftsvermerk für die Synchronisation gibt es nicht.
 
 **Status:** ☐ Offen
 
@@ -6545,7 +6546,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 |---------|-------|---------|--------|-----|
 | Accessibility | fachkraft | C/F | — | — |
 
-> **Erwartung korrigiert (B3):** Der ursprüngliche Fall verlangte eine Fokusfalle. Für den einzigen echten Dialog der Anwendung (`components/_inline_create_modal.html`, Inline-Personenanlage im Kontaktformular) ist das laut `docs/accessibility-audit.md` § 4 (A-03) bewusst **nicht** umgesetzt: Rolle und Beschriftung sind korrekt, ein Fokus-Einschluss ist ARIA-Praxisempfehlung statt Erfolgskriterium, und die sichtbare „Abbrechen"-Schaltfläche hält die Tastaturbedienung offen. Geprüft wird deshalb Rolle/Name plus die tatsächlich vorhandene Bedienbarkeit, nicht mehr eine Fokusfalle.
+> **Erwartung korrigiert (B3):** Der ursprüngliche Fall verlangte eine Fokusfalle. Für den einzigen echten Dialog der Anwendung (`core/clients/partials/_inline_create_modal.html`, Inline-Personenanlage im Kontaktformular) ist das laut `docs/accessibility-audit.md` § 4 (A-03) bewusst **nicht** umgesetzt: Rolle und Beschriftung sind korrekt, ein Fokus-Einschluss ist ARIA-Praxisempfehlung statt Erfolgskriterium, und die sichtbare „Abbrechen"-Schaltfläche hält die Tastaturbedienung offen. Geprüft wird deshalb Rolle/Name plus die tatsächlich vorhandene Bedienbarkeit, nicht mehr eine Fokusfalle.
 
 **Automatisiert durch:** `src/tests/test_event_inline_client_create.py::TestClientInlineCreateView::test_staff_gets_minimal_modal_form` (`role="dialog"` gesetzt, `aria-modal="true"` bewusst **nicht** gesetzt).
 
@@ -6615,7 +6616,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 |---------|-------|---------|--------|-----|
 | Accessibility | fachkraft | C | — | — |
 
-**Automatisiert durch:** `src/tests/e2e/test_accessibility.py` (axe-Regel `color-contrast` über alle 25 Seiten-Zustände, Bestandsschutz-Baseline), `src/tests/test_a11y_mechanical_templates.py::test_colored_action_buttons_use_conforming_backgrounds`, `::test_event_and_handover_low_opacity_text_is_removed`, `::test_handover_highlight_timestamp_uses_conforming_text_token`, `::test_shared_border_token_meets_the_calculated_contrast_target`, `src/tests/test_a11y_semantics.py::TestTimeFilterTabs::test_active_tab_time_span_switches_to_the_readable_colour`.
+**Automatisiert durch:** `src/tests/e2e/test_accessibility.py` (axe-Regel `color-contrast` über alle 25 Seiten-Zustände, Bestandsschutz-Baseline), `src/tests/test_a11y_mechanical_templates.py::test_colored_action_buttons_use_conforming_backgrounds`, `::test_event_and_handover_low_opacity_text_is_removed`, `::test_handover_highlight_timestamp_uses_conforming_text_token`, `::test_shared_border_token_meets_the_calculated_contrast_target`.
 
 **Schritte:**
 1. DevTools-Contrast-Checker auf Badges (Status, Priorität).
@@ -6679,7 +6680,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 |---------|-------|---------|--------|-----|
 | Accessibility | fachkraft | NVDA/VoiceOver | — | — |
 
-**Automatisiert durch:** keine — Ansagen sind nur mit echtem Screenreader beurteilbar; die zugrundeliegende Semantik wird von `src/tests/test_a11y_semantics.py` (u. a. `TestHistoryEntryDisclosure`, `TestOverflowMenuState`, `TestTimeFilterTabs`) und `src/tests/e2e/test_accessibility.py` (axe je Seiten-Zustand) belegt.
+**Automatisiert durch:** keine — Ansagen sind nur mit echtem Screenreader beurteilbar; die zugrundeliegende Semantik wird von `src/tests/test_a11y_semantics.py` (u. a. `TestHistoryEntryDisclosure`, `TestOverflowMenuState`) und `src/tests/e2e/test_accessibility.py` (axe je Seiten-Zustand) belegt.
 
 **Voraussetzung:** NVDA (Windows) oder VoiceOver (macOS/iOS) aktiv; Rolle Fachkraft angemeldet.
 
@@ -7624,7 +7625,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Routen:** `/clients/new/`, `/clients/<uuid>/edit/`, `/clients/<uuid>/` (Abschnitt „Zusatzfelder"), `/partials/clients/fields/`; `/cases/new/`, `/cases/<uuid>/edit/`, `/cases/<uuid>/`, `/partials/cases/fields/`; Konfiguration unter `/config/document-types/` (Typ mit `entity_type` Person/Fall anlegen)  
 **Views:** `src/core/views/clients.py` (`ClientCreateView`, `ClientUpdateView`, `ClientDetailView`, `ClientFieldsPartialView`); `src/core/views/cases.py` (`CaseCreateView`, `CaseUpdateView`, `CaseDetailView`, `CaseFieldsPartialView`)  
 **Forms:** `src/core/forms/dynamic.py` (`DynamicDataForm` — entity-neutrale Basis, `grouped_fields()`; das Flag `exclude_file_fields` ist mit M24 ersatzlos entfallen); `src/core/forms/clients.py` (`DynamicClientDataForm`, `ClientForm` mit hx-get-Typ-Select); `src/core/forms/cases.py` (Fall-Pendant)  
-**Services:** `src/core/services/dynamic_data.py` (`merge_dynamic_data` — E11-Typwechsel-Policy, `validate_data_json`, `remove_restricted_fields`, `decrypt_dynamic_text_data`); `src/core/services/client/main.py` (`_check_client_document_type`), `src/core/services/case/cases.py` (`_check_case_document_type`)  
+**Services:** `src/core/services/dynamic_data.py` (`merge_dynamic_data` — E11-Typwechsel-Policy, `validate_data_json`, `remove_restricted_fields`, `decrypt_dynamic_text_data`); `src/core/services/client/main.py` (`create_client`, `update_client`: Typ muss `entity_type=client` haben), `src/core/services/case/cases.py` (`create_case`, `update_case`: Typ muss `entity_type=case` haben)  
 **Models:** `Client.document_type`/`Client.data_json`, `Case.document_type`/`Case.data_json` (Migrationen `0118`/`0119`, `on_delete=PROTECT`); Verschlüsselung über `DynamicDataEncryptionMixin` (Cache an `document_type_id` gebunden)  
 **E2E-Coverage:** keine eigene E2E-Suite — Abdeckung über Unit-/View-Suiten `test_entity_dynamic_ui.py`, `test_client_dynamic_data.py`, `test_case_dynamic_data.py`, `test_forms_dynamic.py`, `test_client_export.py`  
 **Hintergrund:** [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md) (entity_type, E11-Typwechsel; der dort in §9 beschriebene mehrschichtige FILE-Ausschluss „E8" ist seit M24 abgelöst), [ADR-039](../adr/039-owner-generische-dateianhaenge.md) (Datei-Felder an allen drei Entitäten), [`docs/packages.md`](../packages.md)  
@@ -7658,7 +7659,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - Keine CSP-Violations/JS-Fehler in der Konsole.
 
 **DSGVO/Security-Note:**
-- Die Entitätsgrenze wird nicht nur im Dropdown, sondern zusätzlich im Service (`_check_client_document_type`) durchgesetzt — ein manipuliertes POST mit einem Ereignis-Typ wird abgewiesen.
+- Die Entitätsgrenze wird nicht nur im Dropdown, sondern zusätzlich im Service (`create_client`/`update_client`, Fehlermeldung „Der Dokumentationstyp ist nicht für Personen vorgesehen.“) durchgesetzt — ein manipuliertes POST mit einem Ereignis-Typ wird abgewiesen.
 
 **Status:** ☐ Offen
 

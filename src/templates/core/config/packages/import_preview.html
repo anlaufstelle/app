@@ -7,7 +7,7 @@
 <h1 class="mb-6 text-[22px] font-bold text-ink">{% trans "Importvorschau" %}</h1>
 {% subnav "verwaltung" %}
 <div class="card max-w-4xl space-y-3 p-5">
-    {% if preview_error %}<p class="break-words text-sm text-danger" role="alert">{{ preview_error }}</p>{% endif %}
+    {% if preview_error %}<p class="break-words text-sm text-red-600" role="alert">{{ preview_error }}</p>{% endif %}
     {% if copy_mode %}
     <ul class="list-disc space-y-1 pl-5 text-sm text-ink">
         <li>{% trans "Der Name einer kopierten Feldvorlage erscheint als Beschriftung im Formular." %}</li>

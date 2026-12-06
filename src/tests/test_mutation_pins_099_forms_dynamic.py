@@ -8,8 +8,8 @@ Modul: ``core.forms.dynamic`` (Familie ``forms``). Batch ``dynamic-a`` deckt
 ``build_dynamic_form_field``, ``DynamicDataForm.clean``,
 ``MultipleFileField.clean`` und ``_file_upload_errors``. Die vollständige
 Triage (Klasse ``test``/``skip``/``equivalent``/``bug`` je Mutante,
-Begründung, Prio) steht in
-``reports/m-scratch/pins-dynamic-a/triage-099-dynamic-a.json``; hier stehen
+Begründung, Prio) wird nicht
+wiederholt; hier stehen
 nur die als ``test`` klassifizierten Survivor mit Pin.
 
 ``_encryption_key`` applies module-wide: isolated mutation checkouts have

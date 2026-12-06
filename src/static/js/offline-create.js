@@ -339,6 +339,7 @@
             // geteilte Partial _offline_workitem_fields.html bindet an wiValues.*.
             wiValues: {},
             workitemDocumentType: "",
+            workitemTypeMissing: false,
             editFields: [],
             editValues: {},
             wiError: "",
@@ -423,15 +424,21 @@
             get showWorkitemDocumentType() {
                 return this.creating && this.workitemDocumentTypes.length > 0;
             },
+            // The missing type is reported in the form error line; the choice points to it.
+            get workitemTypeErrorId() {
+                return this.workitemTypeMissing ? "offline-workitem-create-error" : null;
+            },
             onWorkitemTypeChange() {
                 this.wiError = "";
+                this.workitemTypeMissing = false;
                 const selected = this.workitemDocumentTypes.find((type) => type.pk === this.workitemDocumentType);
                 const details = window.offlineFormFields.emptyDetails(selected);
                 this.editFields = details.fields;
                 this.editValues = details.values;
             },
             validateTaskDetails() {
-                if (this.showWorkitemDocumentType && !this.workitemDocumentType) {
+                this.workitemTypeMissing = this.showWorkitemDocumentType && !this.workitemDocumentType;
+                if (this.workitemTypeMissing) {
                     this.wiError = document.body.dataset.i18nSelectType;
                     this.$el.querySelector("[data-offline-workitem-document-type]")?.focus();
                     return false;
@@ -538,7 +545,9 @@
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
                 if (this.moduleDisabled || this.saving || (this.editing && !this.showForm)) return;
                 this.saving = true;
+                // The type choice points to the error line, so both are cleared together.
                 this.wiError = "";
+                this.workitemTypeMissing = false;
                 try {
                     if (!window.offlineEdit) {
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
@@ -586,6 +595,7 @@
                 this.saved = false;
                 this.wiValidationActive = false;
                 this.wiError = "";
+                this.workitemTypeMissing = false;
                 this.clientPk = "";
                 this.wiValues = window.offlineFormFields.emptyWorkItemValues();
                 this.workitemDocumentType = this.workitemDocumentTypes.length === 1 ? this.workitemDocumentTypes[0].pk : "";

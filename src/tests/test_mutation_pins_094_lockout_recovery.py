@@ -3,7 +3,7 @@
 Quelle: Originalmodul ``src/core/services/security/lockout_recovery.py``,
 Mutantenbaum ``mutants/src/core/services/security/lockout_recovery.py``.
 Herkunft der Auswahl: die Survivor-Triage des Nachlaufs zum Meilenstein
-release-0.94 (Ledger des Meilensteins) (13 Mutanten). Schwerpunkte:
+release-0.94 (13 Mutanten). Schwerpunkte:
 
 * die **Anker-Wahrheit** von :func:`~core.services.security.lockout_recovery._latest_failed_anchor`
   — juengster Eintrag nach ``timestamp`` (nicht nach der zufaelligen UUID-PK),

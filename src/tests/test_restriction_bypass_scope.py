@@ -23,7 +23,7 @@ import pytest
 #: ALLE Symbole, ueber die sich das Gate abschalten laesst. Die erste Fassung
 #: kannte nur den Kontextmanager — ein Modul konnte stattdessen die ContextVar
 #: direkt setzen (``_ACTIVE_WORKFLOW.set(...)``) und denselben globalen Bypass
-#: erreichen, ohne den Guard auszuloesen (Review). Erfasst werden
+#: erreichen, ohne den Guard auszuloesen. Erfasst werden
 #: deshalb der generische Kontext, seine benannten Fassungen und die Variable.
 BYPASS_SYMBOLS = (
     "_workflow_write",

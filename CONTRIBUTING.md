@@ -190,8 +190,8 @@ python src/manage.py seed --flush          # vorhandene Daten vorher löschen
 > `CommandError` ab — Demo-Logins und `--flush` sind dort untersagt; die
 > Ersteinrichtung läuft über `manage.py create_super_admin` (Refs #1040).
 
-**Dokumentationstypen kommen aus einem Paket:** Der Katalog (9 Dokumentationstypen,
-25 Feldvorlagen, Feldgruppen und Zuordnungen) steht deklarativ in
+**Dokumentationstypen kommen aus einem Paket:** Der Katalog (13 Dokumentationstypen,
+28 Feldvorlagen, Feldgruppen und Zuordnungen) steht deklarativ in
 [`src/core/packages/default.yaml`](src/core/packages/default.yaml) und wird vom Seed
 über den Paket-Loader (`core.packages`) eingespielt — derselbe Weg wie
 `manage.py load_package --file … --facility …`. Das Einspielen ist **idempotent**:
@@ -199,7 +199,7 @@ gefunden wird über den `slug` (nicht den Namen), Properties werden bei jedem La
 zurücksynchronisiert (früher `get_or_create` — Defaults griffen nur beim Anlegen),
 und ein zweiter Lauf meldet alles als `unverändert`.
 
-Der Standardkatalog bietet `Kontakt`, `Spritzentausch`, `Vermittlung` und `Notiz` mit `tally_enabled: true` in der Strichliste an. Beim Spritzentausch führt `+1` wegen der beiden Zahlen-Pflichtfelder zur kompakten Eingabe von Ausgabe und Rückgabe; beide Stückzahlen haben im Katalog `min_value: 0`, negative Werte werden in keinem Schreibpfad angenommen. Die übrigen drei Typen haben keine Pflichtwerte und werden direkt gezählt.
+Der Standardkatalog bietet `Kontakt`, `Spritzentausch` und `Vermittlung` mit `tally_enabled: true` in der Strichliste an. Beim Spritzentausch führt `+1` wegen der beiden Zahlen-Pflichtfelder zur kompakten Eingabe von Ausgabe und Rückgabe; beide Stückzahlen haben im Katalog `min_value: 0`, negative Werte werden in keinem Schreibpfad angenommen. Die übrigen zwei Typen haben keine Pflichtwerte und werden direkt gezählt.
 
 > **Katalog ändern:** Werte in `default.yaml` anpassen, nicht in `core/seed/doc_types.py`.
 > Bestehende `slug`-Werte sind **unveränderbar** (Migration 0117/#1710 + DB-Trigger) —
@@ -338,9 +338,9 @@ direkte Mutationsrunner-Aufrufe verwenden dieselbe Default-Kette.
 | `make lint`      | Code mit Ruff prüfen und Formatierung kontrollieren               |
 | `make typecheck` | mypy auf `core/services` (strikt) + Baseline-Check (Refs #741) |
 | `make test`      | Unit- und Integrationstests ausführen (ohne E2E)                  |
-| `make test-unit-slice INDEX=1` | Eine von drei nach gemessener Dateilaufzeit gewichteten Unit-Scheiben, mit zwei Workern und Coverage ohne Einzelschwelle; derselbe Schnitt wie in `test.yml`. Ergebnis: `.coverage.1` und `unit-durations-1.txt`. |
-| `make test-unit-combine TEST_RESULT=success` | Alle drei Dateien unter `unit-coverage/unit-coverage-N/.coverage.N` prüfen und zusammenführen; 96 % Coverage auf der Vereinigung erzwingen. `TEST_RESULT` muss den tatsächlichen Gesamtstatus der drei Läufe wiedergeben. |
-| `make test-unit-weights DURATIONS="unit-durations-1.txt unit-durations-2.txt unit-durations-3.txt"` | Gewichtsdatei `scripts/ci/test_weights.json` aus vollständigen `--durations=0 --durations-min=0`-Logs erneuern. `python scripts/ci/test_slices.py --summary` zeigt Dateien, Tests und Gewichtssummen. |
+| `make test-unit-slice INDEX=1` | Eine von fünf nach gemessener Dateilaufzeit gewichteten Unit-Scheiben, mit zwei Workern und Coverage ohne Einzelschwelle; derselbe Schnitt wie in `test.yml`. Ergebnis: `.coverage.1` und `unit-durations-1.txt`. |
+| `make test-unit-combine TEST_RESULT=success` | Alle fünf Dateien unter `unit-coverage/unit-coverage-N/.coverage.N` prüfen und zusammenführen; 96 % Coverage auf der Vereinigung erzwingen. `TEST_RESULT` muss den tatsächlichen Gesamtstatus der fünf Läufe wiedergeben. |
+| `make test-unit-weights DURATIONS="unit-durations-1.txt unit-durations-2.txt unit-durations-3.txt unit-durations-4.txt unit-durations-5.txt"` | Gewichtsdatei `scripts/ci/test_weights.json` aus vollständigen `--durations=0 --durations-min=0`-Logs erneuern. `python scripts/ci/test_slices.py --summary` zeigt Dateien, Tests und Gewichtssummen. |
 | `make test-js`   | Vitest-Suite (JS, `npm test`) deterministisch/non-watch ausführen — Teil von `make ci` (Refs #1932) |
 | `make test-e2e`  | End-to-End-Tests mit Playwright ausführen                         |
 | `make test-e2e-halves` | E2E in zwei seriellen Hälften (RAM-limitierte Hosts, Refs #1787); den Schnitt liefert `scripts/e2e_slice.py` — derselbe Schlüssel wie in der CI-Matrix (Refs #1976) |
@@ -656,13 +656,15 @@ Fünf Punkte, an denen erfahrungsgemäß etwas schiefgeht:
    stillschweigend.
 
 **Als Vorlage kopieren, nicht von Null anfangen.** Unter
-[`src/core/reporting/backends/`](src/core/reporting/backends/) liegen neun mitgelieferte
-Backends — alle sind **Beispiele**, keine verbindlichen Berichtsstandards, und jedes zeigt
-einen anderen Zuschnitt: `example` (Minimalfall), `sample-report-1` (Vollfall mit Snapshot),
+[`src/core/reporting/backends/`](src/core/reporting/backends/) liegen zwölf mitgelieferte
+Backends. Neun davon sind **Beispiele**, keine verbindlichen Berichtsstandards, und jedes
+zeigt einen anderen Zuschnitt: `example` (Minimalfall), `sample-report-1` (Vollfall mit Snapshot),
 `monthly-trend` (Zeitreihe), `client-metrics` (exakte Partition), `case-metrics` (unabhängige
 Skalare), `ban-overview` (hochsensibler Sonderfall), `needle-exchange-balance` (Summen über
 Feldwerte), `counseling-hours` (Kaskade Zeile → Gesamt), `service-distribution`
-(Mehrfachnennung). Such dir den Fall, der deinem am nächsten kommt, und kopiere **dieses**
+(Mehrfachnennung). Die übrigen drei sind produktive Auswertungen: `general-key-figures`
+(„Allgemeine Kennzahlen"), `quantity-sum` („Summe von Zahlenfeldern") und `contact-time`
+(„Zeitauswertung"). Such dir den Fall, der deinem am nächsten kommt, und kopiere **dieses**
 Modul.
 
 Sichtbarkeit prüfen:
@@ -868,7 +870,7 @@ Der Mutationslauf selbst ist kein Teil des PR-Prozesses (siehe nächster Abschni
 
 ### Mutation-Testing (mutmut)
 
-Mutation-Testing prüft, wie viele synthetische Code-Mutationen die Test-Suite tatsächlich erkennt. Konfiguration in `pyproject.toml` (`[tool.mutmut]`). Erwartete Laufzeit: 3–6 h auf `core.services` + `core.forms`. Daher nicht PR-Pflicht, sondern punktuell pro Wellen-Issue.
+Mutation-Testing prüft, wie viele synthetische Code-Mutationen die Test-Suite tatsächlich erkennt. Konfiguration in `pyproject.toml` (`[tool.mutmut]`). Die Laufzeit hängt vom Umfang ab und reicht bei einem Meilenstein-Delta von Stunden bis zu Tagen; die Prognose des Runners steht vor der ersten Einzelprüfung im Log. Daher nicht PR-Pflicht, sondern punktuell pro Ticket.
 
 ```bash
 make mutation           # mutmut run via scripts/dev/run_mutmut.py
@@ -879,8 +881,10 @@ make mutation-report    # Survivors-Liste, nicht-interaktiv
 `make mutation-skipped` sind Maintainer-/dev-only-Werkzeuge. Im öffentlichen
 Baum melden sie bei fehlenden gestrippten Skripten
 `not available in the public source tree (maintainer tool)`; das ist kein
-Mutationsnachweis. Es gibt kein verlässliches Resume: Ein Neustart von
-`mutmut run` beginnt eine neue Messung und verliert den Fortschritt.
+Mutationsnachweis. Ein Neustart von `make mutation` oder `mutmut run` beginnt eine neue Messung und
+verliert den Fortschritt. Einen unterbrochenen Delta-Lauf setzt
+`make mutation-delta BASE=<ref> RESUME=1` fort; der Runner verweigert das
+Fortsetzen, wenn sich Umfang oder Auswahl geändert haben.
 
 Für längere Runs auf einer Sandbox, die OOM-Killer / Idle-Killer mitbringt, gibt es `scripts/dev/run_mutmut_watchdog.sh` (dev-only):
 

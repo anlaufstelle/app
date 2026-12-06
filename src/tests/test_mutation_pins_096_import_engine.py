@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.import_engine``.
 
 Quelle: Survivor-Triage des Mutations-Deltas v0.96.0
-(``Prüfrunde-0.96/reports/pin-task-events-import.json``). Gepinnt wird der dritte
+(Pin-Liste des Laufs). Gepinnt wird der dritte
 und breiteste Erkennungsweg des Binaer-Guards aus
 #2128:
 :func:`~core.services.import_engine._binary_kind` erkennt Formate OHNE feste

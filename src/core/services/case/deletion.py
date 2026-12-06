@@ -226,7 +226,7 @@ def soft_delete_case(case, user):
 
     Der Aufrufer (View) entscheidet ueber :func:`case_requires_four_eyes`,
     welcher der beiden Wege gilt; **beide** Guards liegen zusaetzlich hier, weil
-    der Service die Single Source of Truth ist — das gilt seit dem Review
+    der Service die Single Source of Truth ist — das gilt inzwischen
     auch fuer den Art.-18-Sperrvermerk (Refs #2045), der zuvor nur ungesperrt in
     der View stand und damit weder den Direktaufruf noch das TOCTOU-Fenster
     abdeckte. Genau dieser Widerspruch zwischen SSoT-Zusage und tatsaechlicher

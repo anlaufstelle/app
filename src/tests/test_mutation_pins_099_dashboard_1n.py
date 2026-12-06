@@ -1,6 +1,6 @@
 """Mutation regression tests for ``core.services.dashboard.focus_box`` (Refs #2174, #2193).
 
-Quelle: ``reports/m-scratch/batch-dashboard-1n.json`` (ein Mutant:
+Quelle: Mutations-Batch (ein Mutant:
 ``x_build_focus_box__mutmut_10`` — das letzte Tupel-Element ``"-created_at"``
 fällt aus dem finalen ``.order_by("due_date_bucket", "due_date",
 "priority_order", "-created_at")`` heraus).
@@ -13,8 +13,8 @@ unter der Mutante NICHT deterministisch rot. Diese Datei ersetzt ihn NICHT
 (bestehende Pin-Dateien bleiben unangetastet), sondern ergänzt
 zwei unabhängige, tatsächlich deterministische Pins.
 
-**Warum der alte Pin flackert (empirisch verifiziert, Lehre 137, Scratch-
-Explorer nicht Teil dieses Commits):** ``EXPLAIN`` der Query ohne
+**Warum der alte Pin flackert (empirisch verifiziert, per
+Einmal-Skript, nicht Teil dieses Commits):** ``EXPLAIN`` der Query ohne
 ``-created_at`` zeigt, dass der Planer für die Filterung
 (``facility_id = … AND status IN (…)``) den zusammengesetzten Index
 ``workitem_facility_status_idx`` auf ``(facility, status, -created_at)``
@@ -51,7 +51,7 @@ zusätzlich unmittelbar am Aufruf: ein Spy auf
 übergebenen Argumente auf und prüft, dass ``"-created_at"`` darunter ist —
 unabhängig von jeder Planer-/Index-Entscheidung.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

@@ -186,7 +186,7 @@ python src/manage.py seed --flush          # flush existing data first
 > `CommandError` — demo logins and `--flush` are forbidden there; initial setup
 > runs via `manage.py create_super_admin` (Refs #1040).
 
-**Document types come from a package:** The catalogue (9 document types, 25 field
+**Document types come from a package:** The catalogue (13 document types, 28 field
 templates, field groups and assignments) lives declaratively in
 [`src/core/packages/default.yaml`](src/core/packages/default.yaml) and is applied by
 the seed through the package loader (`core.packages`) — the same path as
@@ -195,7 +195,7 @@ objects are looked up by `slug` (not by name), properties are re-synced on every
 run (previously `get_or_create` — defaults only took effect on creation), and a
 second run reports everything as unchanged.
 
-The standard catalogue offers `Contact`, `Needle Exchange`, `Referral`, and `Note` in the tally with `tally_enabled: true`. For Needle Exchange, `+1` opens the compact issued/returned-numbers form because both fields are required; both quantities use `min_value: 0` in the catalogue, so no write path accepts negative values. The other three types have no required values and are counted directly.
+The standard catalogue offers `Contact`, `Needle Exchange`, and `Referral` in the tally with `tally_enabled: true`. For Needle Exchange, `+1` opens the compact issued/returned-numbers form because both fields are required; both quantities use `min_value: 0` in the catalogue, so no write path accepts negative values. The other two types have no required values and are counted directly.
 
 > **Changing the catalogue:** edit the values in `default.yaml`, not in
 > `core/seed/doc_types.py`. Existing `slug` values are **immutable** (migration
@@ -334,9 +334,9 @@ cleanup; direct mutation-runner calls use the same fallback chain.
 | `make lint`      | Check code with Ruff and verify formatting                        |
 | `make typecheck` | mypy on `core/services` (strict) + baseline check (Refs #741) |
 | `make test`      | Run unit and integration tests (excluding E2E)                    |
-| `make test-unit-slice INDEX=1` | One of three unit slices weighted by measured file duration, with two workers and coverage without a per-slice threshold; the same split as `test.yml`. Produces `.coverage.1` and `unit-durations-1.txt`. |
-| `make test-unit-combine TEST_RESULT=success` | Validate and combine all three files under `unit-coverage/unit-coverage-N/.coverage.N`; enforce 96% coverage on the union. `TEST_RESULT` must reflect the actual aggregate status of the three runs. |
-| `make test-unit-weights DURATIONS="unit-durations-1.txt unit-durations-2.txt unit-durations-3.txt"` | Regenerate `scripts/ci/test_weights.json` from complete `--durations=0 --durations-min=0` logs. `python scripts/ci/test_slices.py --summary` shows files, tests and weight totals. |
+| `make test-unit-slice INDEX=1` | One of five unit slices weighted by measured file duration, with two workers and coverage without a per-slice threshold; the same split as `test.yml`. Produces `.coverage.1` and `unit-durations-1.txt`. |
+| `make test-unit-combine TEST_RESULT=success` | Validate and combine all five files under `unit-coverage/unit-coverage-N/.coverage.N`; enforce 96% coverage on the union. `TEST_RESULT` must reflect the actual aggregate status of the five runs. |
+| `make test-unit-weights DURATIONS="unit-durations-1.txt unit-durations-2.txt unit-durations-3.txt unit-durations-4.txt unit-durations-5.txt"` | Regenerate `scripts/ci/test_weights.json` from complete `--durations=0 --durations-min=0` logs. `python scripts/ci/test_slices.py --summary` shows files, tests and weight totals. |
 | `make test-js`   | Run the Vitest suite (JS, `npm test`) deterministically/non-watch — part of `make ci` (Refs #1932) |
 | `make test-e2e`  | Run end-to-end tests with Playwright                              |
 | `make test-e2e-halves` | E2E in two serial halves (RAM-limited hosts, Refs #1787); the split comes from `scripts/e2e_slice.py` — the same key the CI matrix uses (Refs #1976) |
@@ -650,11 +650,13 @@ Five points that experience shows tend to go wrong:
    bindings.
 
 **Copy a template, do not start from scratch.** [`src/core/reporting/backends/`](src/core/reporting/backends/)
-ships nine backends — all of them **examples**, not binding reporting standards, and each with
+ships twelve backends. Nine of them are **examples**, not binding reporting standards, and each with
 a different shape: `example` (minimal case), `sample-report-1` (full case with snapshot),
 `monthly-trend` (time series), `client-metrics` (exact partition), `case-metrics` (independent
 scalars), `ban-overview` (highly sensitive special case), `needle-exchange-balance` (sums over
 field values), `counseling-hours` (row → total cascade), `service-distribution` (multi-select).
+The other three are productive evaluations: `general-key-figures` ("General key figures"),
+`quantity-sum` ("Sum of numeric fields") and `contact-time` ("Contact time report").
 Find the case closest to yours and copy **that** module.
 
 Check visibility:
@@ -859,7 +861,7 @@ The mutation run itself is not part of the pull request process (see next sectio
 
 ### Mutation Testing (mutmut)
 
-Mutation testing checks how many synthetic code mutations the test suite actually detects. Configuration in `pyproject.toml` (`[tool.mutmut]`). Expected runtime: 3–6 h on `core.services` + `core.forms`. Therefore not a PR requirement, but done selectively per wave issue.
+Mutation testing checks how many synthetic code mutations the test suite actually detects. Configuration in `pyproject.toml` (`[tool.mutmut]`). The runtime depends on the scope and ranges from hours to days for a milestone delta; the runner's forecast appears in the log before the first individual check. Therefore not a PR requirement, but done selectively per issue.
 
 ```bash
 make mutation           # mutmut run via scripts/dev/run_mutmut.py
@@ -869,8 +871,9 @@ make mutation-report    # survivors list, non-interactive
 `make mutation`, `make mutation-report`, `make mutation-delta BASE=<ref>` and
 `make mutation-skipped` are maintainer/dev-only tools. In the public source tree
 they report `not available in the public source tree (maintainer tool)` when the
-stripped scripts are absent; that is not a mutation result. There is no reliable
-resume: restarting `mutmut run` starts a new measurement and loses progress.
+stripped scripts are absent; that is not a mutation result. Restarting `make mutation` or `mutmut run` starts a new measurement and loses
+progress. `make mutation-delta BASE=<ref> RESUME=1` resumes an interrupted delta
+run; the runner refuses to resume if the scope or the selection has changed.
 
 For longer runs on a sandbox with an OOM-killer or idle-killer, `scripts/dev/run_mutmut_watchdog.sh` (dev-only) is available:
 
@@ -1074,5 +1077,5 @@ src/
 
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-29 -->
-<!-- source-hash: 93cc4e1c92cb5dd51e26df8c0f5321ae1a080a00 -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 68049399e6a3942245aa87fc1c783fab0499de7a -->

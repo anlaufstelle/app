@@ -8,3 +8,4 @@ src/staticfiles/
 src/static/css/styles.css
 .env
 docs/
+src/media/

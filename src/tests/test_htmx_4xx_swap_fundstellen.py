@@ -4,7 +4,7 @@ Beim Fix der HTMX-Absage für Wirkungsziele/Meilensteine (409 + ``HX-Reswap:
 none``, ``htmx_absage`` in ``core/views/mixins.py``) fielen weitere
 Klartext-Antworten mit 4xx-Status auf, deren Swap-Verhalten seit der globalen
 4xx-Swap-Regel (Refs #2232, ``responseHandling`` in ``base.html``) nicht
-geprüft war. Recherche (Bericht ``u-bericht.md``, Abschnitt 2385) ergab: von
+geprüft war. Recherche ergab: von
 allen Fundstellen ersetzt der eingewechselte Klartext tatsächlich einen
 Arbeitsbereich bei
 

@@ -75,6 +75,18 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
 
         self.apply_tailwind_classes()
 
+    def clean_name(self):
+        name = self.cleaned_data["name"]
+        # Packages identify quick templates by type and name, so a duplicate blocks export and import.
+        duplicates = QuickTemplate.objects.for_facility(self.instance.facility_id).filter(
+            document_type=self.document_type, name=name
+        )
+        if duplicates.exclude(pk=self.instance.pk).exists():
+            raise ValidationError(
+                _("Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits.")
+            )
+        return name
+
     def clean(self):
         values = super().clean()
         if any(key.startswith(("value-", "core-")) and key not in self.fields for key in self.data):
@@ -87,7 +99,7 @@ class QuickTemplateForm(TailwindFormMixin, forms.ModelForm):
         for key, value in self.cleaned_data.items():
             if value in (None, "", []):
                 continue
-            prefix, _, field = key.partition("-")
+            prefix, _separator, field = key.partition("-")
             if prefix == "value":
                 dynamic[field] = _serialize_json_value(value)
             elif prefix == "core":

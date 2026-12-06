@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/security/mfa.py``
 (Mutantenbaum ``mutants/src/core/services/security/mfa.py``). Vorgabe ist die
-Survivor-Triage release-0.94 (Ledger des Meilensteins) (15 Mutanten, Herkunft
+Survivor-Triage release-0.94 (15 Mutanten, Herkunft
 durchgehend ``nachlauf``; vier davon waren zunaechst als aequivalent notiert
 und wurden in der Gegenpruefung widerlegt — sie sind hier mitgepinnt).
 

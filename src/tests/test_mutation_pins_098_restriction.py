@@ -1,10 +1,10 @@
 """Mutation regression tests for ``core.services.client.restriction`` (Refs #2193).
 
-Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
-(``triage-097-client.json``). Fünf der sechs Batch-Mutanten sind NEU
+Quelle: Mutations-Batch
+(Triage-Ergebnis). Fünf der sechs Batch-Mutanten sind NEU
 (``x__restricted_flag__mutmut_1`` ist bereits in
 ``test_mutation_pins_097_restriction.py::test_anzeige_praedikat_liest_ohne_zeilensperre``
-gepinnt — siehe Bericht, nicht hier erneut aufgenommen).
+gepinnt; nicht hier erneut aufgenommen).
 
 * **``restrict_processing``/``lift_processing_restriction`` schreiben nur die
   Sperrspalten** (``…_restrict_processing__mutmut_22``,

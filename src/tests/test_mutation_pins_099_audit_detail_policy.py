@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.audit.detail_policy`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``audit-2``
-(``Prüfrunde-0.99/reports/m-scratch/batch-audit-2.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-audit-2/triage-099-audit-2.json``).
+(Mutations-Batch, Triage
+der Survivor).
 
 Der Verstoss-Meldungstext von ``validate_audit_detail`` ist Teil des
 Datenminimierungs-Nachweises (Refs #1944): im Strict-Modus (Tests/CI,
@@ -21,7 +21,7 @@ anderen Abschnitt derselben zusammengesetzten f-String-Meldung (mutmut-Marker
 der vollstaendigen Meldung trifft daher jede von ihnen.
 
 ``x__strict__mutmut_4`` (``getattr(settings, "AUDIT_DETAIL_STRICT", None)``
-statt ``..., False)``) ist NICHT gepinnt — Begruendung in der Triage-JSON
+statt ``..., False)``) ist NICHT gepinnt — Begruendung in der Triage
 (Klasse ``equivalent``: ``bool(None) == bool(False)``, der Default wirkt sich
 nur aus, wenn das Settings-Attribut fehlt, und liefert in beiden Faellen
 ``False``).

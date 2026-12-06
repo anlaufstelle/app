@@ -535,7 +535,8 @@ class Runner:
 
     @staticmethod
     def build_public_snapshot(snapshot: Path, *, link_build_artifacts: bool = True, from_head: bool = False) -> int:
-        """Tracked files (as in the working tree) minus the release strip list: what a release would contain.
+        """Tracked files (as in the working tree) minus the release strip list, with pytest's testpaths
+        rewritten as the release build does: what a release would contain before the sanitizer.
 
         ``link_build_artifacts=False`` leaves out the links to the dev tree's ``node_modules`` and
         stylesheet, and ``from_head=True`` takes the files of the HEAD commit (``git archive``) instead of
@@ -578,6 +579,9 @@ class Runner:
             elif path.exists():
                 path.unlink()
                 stripped += 1
+        # The release build's step right after the strip list (build-release.sh, strip_dev_only).
+        if (snapshot / "pyproject.toml").is_file():
+            subprocess.run([sys.executable, str(SANITIZER), "--release-testpaths", str(snapshot)], check=True)
         # Build artefacts are ignored by git but needed by a few guards. No .env file is copied: the
         # values a run needs come from the environment at run time (see public_run_env).
         for relative in ("node_modules", "src/static/css/styles.css") if link_build_artifacts else ():

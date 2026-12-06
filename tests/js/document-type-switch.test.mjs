@@ -3,6 +3,11 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 let form, picker, fields, dialog, xhr;
 
+// The loading and error lines come from the real partial, so the test sees its live region.
+const statusPartial = readFileSync("src/templates/core/partials/_type_switch_status.html", "utf8")
+    .replace(/{% load i18n %}/, "")
+    .replace(/{% trans (["'])(.*?)\1 %}/g, "$2");
+
 const nextFields = (body) => `<div data-loaded-document-type="b">${body}</div>`;
 const field = (slug, control, label = slug) =>
     `<div data-field-slug="${slug}" data-field-label="${label}">${control}</div>`;
@@ -16,8 +21,7 @@ function mount(content, { submitted = false, formAttributes = "", loaded = "a", 
                 <option value="b">B</option>
             </select>
             <section id="dynamic-fields"><div data-loaded-document-type="${loaded}" ${submitted ? "data-submitted-values" : ""}>${content}</div></section>
-            <p hidden id="type-switch-loading" role="status" data-type-switch-loading></p>
-            <div hidden data-type-switch-error><button type="button" data-type-switch-retry>Retry</button></div>
+            ${statusPartial}
             ${buttons}
         </form>
         <dialog id="document-type-switch"><ul id="document-type-switch-fields"></ul></dialog>`;
@@ -195,6 +199,22 @@ it("locks the marked save button while the type fields load and frees it afterwa
     expect(save.disabled).toBe(false);
     expect(save.hasAttribute("aria-describedby")).toBe(false);
     expect(submitAllowed()).toBe(true);
+});
+
+it("announces the loading in a status region that exists before the request", () => {
+    mount(field("common", '<input name="common">'));
+    const loading = form.querySelector("[data-type-switch-loading]");
+    expect(loading.getAttribute("role")).toBe("status");
+    expect(loading.hidden).toBe(false);
+    expect(loading.textContent).toBe("");
+
+    start();
+    expect(loading.hidden).toBe(false);
+    expect(loading.textContent).toBe("Zusatzfelder werden geladen …");
+
+    receive(nextFields(field("common", '<input name="common">')));
+    expect(loading.hidden).toBe(false);
+    expect(loading.textContent).toBe("");
 });
 
 it("frees the save button after a failed load and keeps refusing the stale type", () => {

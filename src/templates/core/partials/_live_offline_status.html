@@ -1,5 +1,10 @@
 {% load i18n %}
-<p id="live-offline-create-status" role="status" class="text-sm text-ink-soft" data-live-offline-status hidden></p>
+<p id="live-offline-create-status" role="status" class="text-sm text-ink-soft" data-live-offline-status></p>
+{% if mode == "event" %}
+<a href="{% url 'core:event_create' %}" class="inline-flex min-h-[44px] items-center text-sm text-accent hover:underline" data-live-offline-again data-testid="live-offline-create-again" hidden>{% trans "Weitere Erfassung" %}</a>
+{% else %}
+<a href="{% url 'core:workitem_create' %}" class="inline-flex min-h-[44px] items-center text-sm text-accent hover:underline" data-live-offline-again data-testid="live-offline-create-again" hidden>{% trans "Weitere Aufgabe" %}</a>
+{% endif %}
 {% if mode == "event" %}
 <template data-live-offline-fold>
     <div>

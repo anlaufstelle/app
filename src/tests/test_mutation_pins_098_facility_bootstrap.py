@@ -2,8 +2,8 @@
 
 Refs #2193.
 
-Quelle: Batch ``export-settings`` der Survivor-Triage (``triage-096-merge-2-
-misc.json``). Gepinnt wird ein Mutant in ``ensure_quick_templates``: fehlt zu
+Quelle: Batch ``export-settings`` der Survivor-Triage.
+Gepinnt wird ein Mutant in ``ensure_quick_templates``: fehlt zu
 EINER deklarierten Schnellvorlage der Dokumentationstyp-Slug im Katalog der
 Einrichtung, bricht der Mutant (``continue`` -> ``break``) die gesamte
 Schleife ab statt nur diese eine Vorlage zu ueberspringen — alle
@@ -16,7 +16,7 @@ EINELEMENTIGEN Definitionsliste — bei nur einem Element sind ``continue`` und
 ``break`` identisch, der Mutant bleibt unentdeckt. Dieser Pin verwendet ZWEI
 Definitionen, den unbekannten Slug VORAN.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat keine
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat keine
 ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

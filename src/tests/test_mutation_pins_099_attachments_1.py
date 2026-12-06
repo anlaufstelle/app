@@ -2,14 +2,14 @@
 (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``attachments-1``
-(``Prüfrunde-0.99/reports/m-scratch/batch-attachments-1.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-attachments-1/triage-099-attachments-1.json``).
+(Mutations-Batch, Triage
+der Survivor).
 Der Batch hat 55 Survivor-Mutanten in der Datei-Loeschkette/Versionierung der
 Anhang-Domaene: ``crud.py`` (Staging, REMOVE/REPLACE/ADD, ersatzloses Loeschen
 einer Kette, Typwechsel-Verwurf) und ``context.py`` (read-only Anzeige-Kontexte,
 Vorversionen-Kette, Download-URL-Aufloesung). 42 sind Testluecken (``test``),
 13 sind ``equivalent`` (Begruendung jeweils im Test-Docstring bzw. in der
-Triage-Datei — kein Fix, kein Pin).
+Triage — kein Fix, kein Pin).
 
 Gruppierung der gepinnten Tests (Funktion -> Mutanten):
 

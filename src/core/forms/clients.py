@@ -172,7 +172,7 @@ class ClientForm(_FacilityScopedPseudonymMixin, TailwindFormMixin, forms.ModelFo
         # Sensitivitaeten, die die Rolle sehen darf. Ohne Facility bleibt die
         # Auswahl leer (fail-closed): ein ungescoptes Queryset waere ein
         # Cross-Tenant-Leck der Konfigurationsnamen.
-        # ACHTUNG (Refs #1056/M0-Lehre): ``Client.id`` ist ein ``UUIDField`` mit
+        # ACHTUNG (Refs #1056): ``Client.id`` ist ein ``UUIDField`` mit
         # ``default=uuid.uuid4`` — eine FRISCHE, ungespeicherte Instanz hat
         # bereits eine ``pk``. ``self.instance.pk`` allein unterscheidet Anlage
         # und Bearbeitung also NICHT; dafuer ist ``_state.adding`` zustaendig.

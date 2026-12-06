@@ -159,7 +159,7 @@ def test_event_during_unresolvable_token_path_carries_no_token(capturing_sentry)
 
 @pytest.mark.filterwarnings(SDK_PY314_DEPRECATION)
 def test_log_breadcrumb_extras_never_reach_the_envelope(capturing_sentry):
-    """Review 5 / Befund 13, am echten SDK gegengeprüft.
+    """Am echten SDK gegengeprüft.
 
     ``BreadcrumbHandler`` kippt jedes selbst gesetzte ``extra`` in
     ``breadcrumb.data``; ``logger``, ``level`` und ``category`` sind dabei

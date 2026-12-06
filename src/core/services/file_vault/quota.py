@@ -56,7 +56,7 @@ Die Durchsetzung haengt an zwei Stellen (Refs #2178):
 2. :func:`facility_storage_overrun` im Commit — unter der Sperre der
    Einrichtung und unmittelbar vor dem Insert. Diese Stufe **entscheidet**:
    ohne sie ueberziehen gleichzeitige Uploads das Kontingent gemeinsam um
-   ``Nebenlaeufigkeit x max_file_size_mb`` (dynamisch belegt, Review).
+   ``Nebenlaeufigkeit x max_file_size_mb`` (dynamisch belegt).
    Serialisiert wird nur der kurze DB-Teil — Scan und Verschluesselung laufen
    weiterhin ohne jede Sperre.
 

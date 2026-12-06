@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.crud``.
 
-Quelle: Füllauftrag #2193,
-Batch ``merge-crud`` (``triage-096-events-import.json``). Acht Mutanten in vier
+Quelle: Ticket #2193,
+Batch ``merge-crud``. Acht Mutanten in vier
 Funktionen, alle inhaltlich unveraendert gegenueber dem Batch-Text (die Zeilen
 62/209/340 stimmen exakt; ``soft_delete_event`` ist seit der 0.96-Triage um
 Refs-#2197-Haertung gewachsen — Zeile 500 ist inzwischen 547, der TEXT der

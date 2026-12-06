@@ -2,8 +2,8 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/client/merge.py``
 (Mutantenbaum ``mutants/src/core/services/client/merge.py``). Gepinnt wird
-der Modul-Batch ``merge_1`` aus der Survivor-Triage release-0.94 (Ledger des
-Meilensteins) (60 triagierte Mutanten; 59 davon werden hier gepinnt, ``x__adopt_missing_data__mutmut_72``
+der Modul-Batch ``merge_1`` aus der Survivor-Triage release-0.94
+(60 triagierte Mutanten; 59 davon werden hier gepinnt, ``x__adopt_missing_data__mutmut_72``
 ist als aequivalent dokumentiert und nicht gepinnt). Schwerpunkte:
 
 * die **Fehlertexte der Vorbedingungen** (``_validate_merge``) und des

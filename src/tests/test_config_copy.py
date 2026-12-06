@@ -196,3 +196,25 @@ def test_copy_form_rejects_conditions_without_fields(client, admin_user, source)
         "label": source.name,
     }
     assert not DocumentType.objects.for_facility(source.facility).filter(name="Neue Vorlage").exists()
+
+
+@pytest.mark.parametrize(
+    ("assigned", "expected"), [(1, "1 Feldzuordnung angelegt."), (2, "2 Feldzuordnungen angelegt.")]
+)
+def test_copy_message_counts_field_assignments_in_singular_and_plural(client, admin_user, assigned, expected):
+    from django.contrib.messages import get_messages
+    from django.utils.translation import override
+
+    facility = admin_user.facility
+    kind = DocumentType.objects.create(facility=facility, name="Zählprobe")
+    for index in range(assigned):
+        field = FieldTemplate.objects.create(facility=facility, name=f"Feld {index}", field_type="text")
+        DocumentTypeField.objects.create(document_type=kind, field_template=field, sort_order=index)
+    client.force_login(admin_user)
+
+    with override("de"):
+        response = client.post(
+            reverse("core:config_doctype_copy", args=[kind.pk]), {"name": "Zählprobe neu", "include_fields": "on"}
+        )
+    assert response.status_code == 302
+    assert [str(message) for message in get_messages(response.wsgi_request)] == [f"Inaktive Kopie mit {expected}"]

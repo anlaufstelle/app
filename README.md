@@ -74,9 +74,9 @@ Vorgesehen ist die Pseudonymisierung: Es gibt kein Pflichtfeld für Klarnamen, u
 
 ### 2. Dokumentation im Zeitstrom — wie Ihr Dienstbuch, nur digital
 
-Die Startseite zeigt, was zuletzt passiert ist — genau wie ein Blick in die Kladde bei Dienstbeginn. Jeder Kontakt, jede Beobachtung, jede Leistung wird als Eintrag im Zeitstrom festgehalten.
+Der Zeitstrom zeigt, was zuletzt passiert ist — genau wie ein Blick in die Kladde bei Dienstbeginn. Die Startseite führt die Rollen der Einrichtung zu ihren Aufgaben und von dort in den Zeitstrom. Jeder Kontakt, jede Beobachtung, jede Leistung wird als Eintrag im Zeitstrom festgehalten.
 
-Sie können Zeiträume passend zu Ihrem Betrieb definieren — z. B. „Nachtdienst 21:30–09:00" oder „Vormittag" — und Berichte und Statistiken exakt auf Ihren Arbeitsrhythmus zuschneiden.
+Sie können Zeiträume passend zu Ihrem Betrieb definieren — z. B. „Nachtdienst 21:30–09:00" oder „Vormittag" — und Zeitstrom, Übergabe und Strichliste exakt auf Ihren Arbeitsrhythmus zuschneiden.
 
 ### 3. Passend für Ihre Einrichtung — ohne Programmierung
 
@@ -217,7 +217,7 @@ Für Tailwind im Watch-Modus (`docker compose --profile tailwind up tailwind`), 
 
 | Komponente | Technologie |
 |---|---|
-| Backend | Django 6.1+, Python 3.14 |
+| Backend | Django 6.1+, Python 3.15 (Produktions-Image), 3.14 (Entwicklung und CI) |
 | Frontend | HTMX + Alpine.js + Tailwind CSS |
 | Datenbank | PostgreSQL 18 |
 | Verschlüsselung | AES-128 (Fernet/MultiFernet, Detail in ADR-006/014) |

@@ -123,7 +123,7 @@
 
         {% if not workitem %}
             {% include "core/partials/_type_switch_status.html" %}
-            {% include "core/partials/_live_offline_status.html" %}
+            {% include "core/partials/_live_offline_status.html" with mode="workitem" only %}
         {% endif %}
         <div class="flex flex-col sm:flex-row gap-2.5">
             <button type="submit" class="w-full sm:w-auto px-4 py-2 btn-primary" data-type-switch-save>

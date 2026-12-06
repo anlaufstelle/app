@@ -72,7 +72,7 @@ def _backend_export(facility, user, backend, date_from, date_to, fmt="csv"):
     """Ein Download aus der Backend-Pipeline (``DatasetExportView``).
 
     Traegt den Backend-Slug im ``detail`` — die View schreibt ihn seit jeher,
-    die Uebersicht wertete ihn bis zur finalen Korrekturen (Refs #1754) nicht aus
+    die Uebersicht wertete ihn bis zur Korrektur (Refs #1754) nicht aus
     und identifizierte alle neun Backends ueber ihr Ausgabeformat.
     """
     from core.services.dashboard.release_log import RELEASE_ARTIFACT_KEY
@@ -632,7 +632,7 @@ class TestExportUeberlebtDieAuditRetention:
         nach der normalen Frist aus dem Log.
 
         Das ist **kein** zusaetzlicher Datenverlust — es ist genau das
-        Verhalten, das vor dieser Welle galt. Ein Backfill waere der einzige
+        Verhalten, das vor dieser Aenderung galt. Ein Backfill waere der einzige
         Weg dagegen und ist ausgeschlossen: ``detail`` geht in den
         Ketten-Hash ein (``test_audit_chain.py::test_inplace_detail_mutation_breaks_chain``),
         eine nachtraegliche Markierung braeche also die Tamper-Evidenz.

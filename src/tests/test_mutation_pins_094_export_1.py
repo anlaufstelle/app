@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/client/export.py``
 (Mutantenbaum ``mutants/src/core/services/client/export.py``). Gepinnt wird der
-Modul-Batch ``export_1`` aus der Survivor-Triage release-0.94 (Ledger des Meilensteins)
+Modul-Batch ``export_1`` aus der Survivor-Triage release-0.94
 (60 triagierte, killbare Mutanten). Schwerpunkte:
 
 * die **Reihenfolge jeder Auskunfts-Kategorie** — sowohl das primaere

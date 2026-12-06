@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.deletion`` (Refs #2193).
 
-Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
-(``triage-097-sec.json``). Zwei Survivors, keine Überschneidung mit den in
+Quelle: Mutations-Batch
+(Triage-Ergebnis). Zwei Survivors, keine Überschneidung mit den in
 ``test_mutation_pins_097_events_deletion.py`` bereits gepinnten Mutanten (dort:
 Zieltreue der ``select_for_update``/``Event``-Lookups in ``approve_deletion``/
 ``reject_deletion`` — hier: das ``created``-Flag von

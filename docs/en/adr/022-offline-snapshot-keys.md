@@ -14,5 +14,5 @@ Seed and offline bootstrap use the same runtime constant in `core.demo`. Every a
 
 <!-- translation-source: docs/adr/022-offline-snapshot-keys.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-10-16 -->
-<!-- source-hash: 75427204e042d89dd989f437f37951cb3622a44f -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 72555855f2083d96fe4ee3fb57bf8e2fb19354b0 -->

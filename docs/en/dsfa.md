@@ -13,7 +13,7 @@ The German template lists **thirteen configurable retention periods** using the 
 | Item | Configuration | Current rule |
 |---|---|---|
 | 3 — Events with additional details | `retention_qualified_days` | From case closure; without a case, from the event date; in an open case, from the last professional case activity, falling back to case creation. A proposal and normally manual approval by two different eligible people with deletion confirmation permission precede deletion. |
-| 4 — Documentation-type maximum period | `DocumentType.retention_days` | An additional period from the event date can only shorten retention: whichever period expires first applies. A longer type period does not extend periods 1–3. |
+| 4 — Document-type maximum period | `DocumentType.retention_days` | An additional period from the event date can only shorten retention: whichever period expires first applies. A longer type period does not extend periods 1–3. |
 | 7 — Audit log | `auditlog_retention_months`; `auditlog_system_retention_months` | Entries without a facility follow the installation-wide period (0 disables deletion). Active legal holds protect audit targets with a facility. Security violations, system markers, evidence of released reporting periods and history-redaction evidence remain permanently. |
 | 8 — Earlier event-version contents | `eventhistory_detail_months` | Values are redacted; timestamp, actor and field names remain. The latest version of a live event keeps its values. Deleted events and events of anonymized people normally have all version values redacted by the next retention run regardless of this period. Holds and Art. 18 restrictions defer redaction. The run also skips events whose event or person row is locked by concurrent editing (`skip_locked`); a later run catches up once the protection or editing has ended. A value of 0 disables this period. |
 | 11 — Completed deletion, merge and contact-stage downgrade requests | `deletion_request_retention_days` | Hard deletion from completion; open requests remain. |
@@ -40,5 +40,5 @@ PostgreSQL row-level security protects facility-bound sessions against cross-fac
 
 <!-- translation-source: src/core/dsgvo_templates/dsfa.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-10-14 -->
-<!-- source-hash: d095a241a2f0adc3bfbeaba517edf3ca3d308538 -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 6c4364cb07c3d165c5ede31362517fd5ef9c182a -->

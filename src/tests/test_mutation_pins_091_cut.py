@@ -161,7 +161,7 @@ class TestPrimaryKeyAloneDoesNotCountAsEditing:
     ``Client.id`` ist ein ``UUIDField`` mit ``default=uuid.uuid4`` — eine
     frische, ungespeicherte Instanz traegt also bereits eine ``pk``. Genau
     deshalb steht in ``clean_pseudonym`` neben ``self.instance.pk`` das
-    ``not self.instance._state.adding`` (die M0-Lehre aus #1056, im Quelltext
+    ``not self.instance._state.adding`` (der Hinweis aus #1056, im Quelltext
     als ACHTUNG-Kommentar vermerkt).
 
     Zwei Mutanten ersetzen das ``and`` durch ein ``or`` und machen

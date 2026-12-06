@@ -91,14 +91,31 @@ ZEITSTROM_WATCH_FOLLOWUP_PATHS = frozenset(
         "/partials/timeline/tally-counts/",
         "/partials/timeline/kpi/",
         "/partials/timeline/focus-box/",
+        "/partials/timeline/bans/",
+        "/handover/note/",
     }
 )
+
+# The operational start page polls its ban list every 12 seconds and on window
+# focus (dashboard/partials/ban_watch.html). Only that HTMX GET is background
+# traffic; the page itself, the feed refresh after an own save and the
+# ban-details POST to the same address stay user activity.
+DASHBOARD_BAN_POLL_PATH = "/start/"
 
 
 def _is_zeitstrom_watch_background_request(request) -> bool:
     if request.path_info == ZEITSTROM_WATCH_PATH:
         return True
     return request.path_info in ZEITSTROM_WATCH_FOLLOWUP_PATHS and request.headers.get("X-Zeitstrom-Watch") == "1"
+
+
+def _is_dashboard_ban_poll(request) -> bool:
+    return (
+        request.method == "GET"
+        and request.path_info == DASHBOARD_BAN_POLL_PATH
+        and bool(request.headers.get("HX-Request"))
+        and request.GET.get("partial") == "bans"
+    )
 
 
 class SessionIdleRefreshMiddleware:
@@ -134,6 +151,8 @@ class SessionIdleRefreshMiddleware:
                 and not _is_zeitstrom_watch_background_request(request)
                 # Navigation badge refreshes run without user interaction (#2036).
                 and request.path_info != "/partials/navigation/badges/"
+                # So does the ban poll of the start page.
+                and not _is_dashboard_ban_poll(request)
             ):
                 self._renew_idle_window(request.session)
         return self.get_response(request)

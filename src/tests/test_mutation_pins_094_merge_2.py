@@ -3,7 +3,7 @@
 Quelle: Survivor-Triage des Moduls ``src/core/services/client/merge.py``
 (Mutantenbaum ``mutants/src/core/services/client/merge.py``). Gepinnt wird das
 triagierte, als killbar bestaetigte Set aus
-der Survivor-Triage release-0.94 (Ledger des Meilensteins) (37 Mutanten, Herkunft: Survivor-Liste
+der Survivor-Triage release-0.94 (37 Mutanten, Herkunft: Survivor-Liste
 zum Cut v0.91.0). Zwei Bloecke:
 
 * :func:`~core.services.client.merge._validate_merge` — der komplette

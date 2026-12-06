@@ -111,9 +111,12 @@
             assignableUsers: [],
             filters: filterState(),
             workitems: [],
+            announcement: "",
 
-            async load() {
-                this.loading = true;
+            async load(options) {
+                // A quiet reload keeps the list and its focused controls in place.
+                const quiet = options?.quiet === true;
+                if (!quiet) this.loading = true;
                 this.failed = false;
                 try {
                     await window.crypto_session?.awaitReady?.();
@@ -131,8 +134,11 @@
                     this.failed = true;
                     this.workitems = [];
                 } finally {
-                    this.loading = false;
+                    if (!quiet) this.loading = false;
                 }
+            },
+            refresh() {
+                return this.load({ quiet: true });
             },
 
             get noAccount() {
@@ -183,6 +189,31 @@
             get isEmpty() {
                 return this.ready && !this.groups.length;
             },
+            get resultMessage() {
+                const count = this.groups.reduce((sum, group) => sum + group.rows.length, 0);
+                const labels = this.$root.dataset;
+                if (count === 0) return labels.resultNoneLabel;
+                return count === 1 ? labels.resultOneLabel : labels.resultCountLabel?.replace("{count}", count);
+            },
+            async _announce(message) {
+                // Empty the region first, so an unchanged message is announced again.
+                this.announcement = "";
+                await this.$nextTick?.();
+                this.announcement = message || "";
+            },
+            _focusAfterStatusChange(root, pk, position) {
+                this.$nextTick?.(() => {
+                    const rows = [...root.querySelectorAll('[data-testid="offline-workitem-row"]')];
+                    const changed = rows.find(row => row.dataset.pk === pk);
+                    // The changed row keeps the focus; a row that left the filtered list hands it to its successor.
+                    const index = changed ? rows.indexOf(changed) : Math.min(Math.max(position, 0), rows.length);
+                    for (const candidate of [...rows.slice(index), ...rows.slice(0, index).reverse()]) {
+                        const target = candidate.querySelector("select, a[href]");
+                        if (target) return target.focus();
+                    }
+                    root.querySelector(".list-toolbar select")?.focus();
+                });
+            },
             filterChanged(event) {
                 this.filters[event.target.name] = event.target.value;
                 const params = new URLSearchParams(location.search);
@@ -191,6 +222,7 @@
                     else params.delete(key);
                 }
                 history.replaceState(history.state, "", "/workitems/?" + params);
+                void this._announce(this.resultMessage);
             },
 
             async changeStatus(event) {
@@ -206,12 +238,18 @@
                 const body = new URLSearchParams({ status, expected_updated_at: task.updated_at });
                 // The encrypted queue uses the person reference when revocation purges pending work.
                 if (task.clientPk) body.set("client", task.clientPk);
+                // The reload removes the operated control; $root resolves from it, so keep the root now.
+                const root = this.$root;
+                const position = [...(root.querySelectorAll?.('[data-testid="offline-workitem-row"]') || [])]
+                    .findIndex(row => row.dataset.pk === task.pk);
                 this.statusError = false;
                 this.savingStatus = true;
                 try {
                     await window.offlineQueue.enqueueRequest("/partials/workitems/" + task.pk + "/status/", "POST",
                         body.toString(), { "content-type": "application/x-www-form-urlencoded" });
-                    await this.load();
+                    await this.load({ quiet: true });
+                    void this._announce(root.dataset.statusSavedLabel);
+                    this._focusAfterStatusChange(root, task.pk, position);
                 } catch (_e) {
                     this.statusError = true;
                 } finally {

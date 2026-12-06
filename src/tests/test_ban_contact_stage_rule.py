@@ -60,6 +60,19 @@ class TestSchema:
 
         assert self._error_paths(raw) == ["document_types[0].min_contact_stage"]
 
+    def test_ban_without_stage_message_follows_the_interface_language(self):
+        from django.utils.translation import override
+
+        raw = _ban_package()
+        del raw["document_types"][0]["min_contact_stage"]
+        with override("de"), pytest.raises(PackageValidationError) as excinfo:
+            parse_package(raw)
+
+        assert dict(excinfo.value.errors)["document_types[0].min_contact_stage"] == (
+            "Ein Typ mit system_type 'ban' braucht eine min_contact_stage ('identified' oder 'qualified'): "
+            "Ein Hausverbot benennt immer eine Person."
+        )
+
     def test_ban_with_null_stage_is_rejected_at_the_stage_path(self):
         raw = _ban_package(min_contact_stage=None)
 

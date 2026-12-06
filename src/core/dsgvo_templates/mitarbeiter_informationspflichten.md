@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }}
 **Erstellt:** {{ date }}
-**Version:** 1.1 (Softwarestand v0.99.6, 2026-10-07)
+**Version:** 1.2 (Softwarestand v0.99.13, 2026-12-06)
 
 ---
 
@@ -26,7 +26,7 @@ sicheren, nachvollziehbaren Systemzugang erforderlich ist:
 - Einladungs- und Sicherheitsnachrichten versenden.
 
 Die Zeitauswertung dient der Planung und Auswertung von Fallarbeit.
-Sie fasst Kontaktzeiten je Kontaktart zusammen. Der Einsatz zur
+Sie fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen. Der Einsatz zur
 Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender bleibt
 ausgeschlossen.
 

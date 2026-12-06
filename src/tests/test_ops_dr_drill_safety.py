@@ -248,7 +248,7 @@ def test_changelog_has_one_fixed_bullet_per_ticket_position() -> None:
             "— Guard nur im Dev-Repo relevant"
         )
     # Der Guard darf nicht vom Release-Stand abhaengen: beim Cut wandern die
-    # Bullets aus ``[Unreleased]`` in den Versionsblock (Lehre 88). Die Aussage
+    # Bullets aus ``[Unreleased]`` in den Versionsblock. Die Aussage
     # "die Bullets stehen unter ### Fixed" bleibt erhalten: es wird ueber ALLE
     # Fixed-Abschnitte summiert, nicht ueber die ganze Datei.
     changelog = (REPO_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
@@ -270,3 +270,22 @@ def test_restore_reports_restored_backup_timestamp() -> None:
     restore = _script("restore.sh")
 
     assert "RESTORE-SATZ WIEDERHERGESTELLT: ${BACKUP_TIMESTAMP}" in restore
+
+
+def test_fresh_host_restore_does_not_require_backup_verify() -> None:
+    """On a fresh host ``backup.sh --verify`` fails at the live-database comparison.
+
+    The disaster-recovery guide must leave the content check to ``restore.sh``
+    instead of making ``backup.sh --verify`` a mandatory step before the restore.
+    """
+    guide = (REPO_ROOT / "docs" / "disaster-recovery.md").read_text(encoding="utf-8")
+    offsite = guide.split("## 5. Off-Site-Backup beschaffen", maxsplit=1)[1].split("\n## 6.", maxsplit=1)[0]
+    drill = guide.split("### 8.1 Drill-Protokoll", maxsplit=1)[1].split("\n## Siehe auch", maxsplit=1)[0]
+
+    for section in (offsite, drill):
+        sentences = " ".join(section.split()).split(". ")
+        for sentence in sentences:
+            if "backup.sh --verify" in sentence:
+                assert "Pflicht" not in sentence, sentence
+    assert "backup.sh --verify vor dem Restore-Lauf" not in drill
+    assert "Abgleich der sechs Manifesttabellen" in offsite

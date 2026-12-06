@@ -16,7 +16,7 @@ Erlaubt bleiben ENV-Variablen-NAMEN: ``os.environ.get("EMAIL_HOST", …)`` ist
 eine Zeichenkette, kein Setting. Verboten sind nur Zuweisungen AN ein
 veraltetes ``EMAIL_*``-Setting auf Modulebene.
 
-``architecture``-Marker: der Test liest Dateien ausserhalb ``src/`` (Lehre 93)
+``architecture``-Marker: der Test liest Dateien ausserhalb ``src/``
 und scannt den Quellbaum.
 """
 

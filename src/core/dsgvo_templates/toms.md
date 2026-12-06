@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }} — Dokumentationssystem „Anlaufstelle"
 **Erstellt:** {{ date }}
-**Version:** 1.3 (Softwarestand v0.99.6, 2026-10-07)
+**Version:** 1.4 (Softwarestand v0.99.13, 2026-12-06)
 
 ---
 
@@ -28,7 +28,7 @@
 **Authentifizierung:**
 - [x] Benutzername und Passwort erforderlich
 - [x] Passwort-Mindestlänge: 12 Zeichen
-- [x] Passwort-Komplexitätsanforderungen
+- [x] Passwortprüfung: Abgleich mit häufig verwendeten Passwörtern und mit Kontoangaben, keine rein numerischen Passwörter; bestimmte Zeichenklassen sind nicht vorgeschrieben
 - [x] Kontosperrung nach 10 Fehlversuchen innerhalb von 15 Minuten je Konto und Quell-IP; die Sperre endet, sobald weniger als 10 gezählte Fehlversuche in den letzten 15 Minuten liegen (ohne neue Fehlversuche spätestens 15 Minuten nach dem letzten). Zusätzlich Ratelimits der Anmeldung (5 Versuche/Minute je IP, 10/Stunde je Benutzername). Das Systemadministrationskonto ist von der Sperre ausgenommen; Ratelimits bleiben wirksam, zusätzlich gilt die unten beschriebene Auth-Alarmierung.
 - [x] Erzwungener Passwortwechsel bei Erstanmeldung
 - [x] Zwei-Faktor-Authentifizierung (TOTP, ergänzend Passkeys) per Rollen-Default für alle Rollen verpflichtend (Administration sofort, übrige Rollen nach 30 Tagen Übergangsfrist), zusätzlich pro Benutzer oder einrichtungsweit erzwingbar; zeitbasierte Einmalcodes (30 s) via Authenticator-App
@@ -40,7 +40,7 @@
 
 Bekannte, einrichtungslose `super_admin`-Konten erhalten ab zehn Fehlanmeldungen in 15 Minuten einen `SECURITY_VIOLATION`-Alarm mit `reason=super_admin_bruteforce`, sofort im Fehlanmeldepfad und als Heuristik im vollständigen `detect_breaches`-Lauf (planmäßig stündlich). Derselbe Alarm wird je Konto 24 Stunden dedupliziert. Es entsteht keine Kontosperre. Am normalen Login (`/login/`) erhalten weitere falsche Passwörter ab der Schwelle HTTP 429 mit einer progressiven Retry-Empfehlung von 1, 2, 4 und höchstens 8 Sekunden (`Retry-After`); der Server schläft nicht, und diese Empfehlung verhindert keinen Folgeversuch mit korrektem Passwort. Die bestehenden IP-/Benutzernamen-Ratelimits bleiben wirksam und können weiterhin auch korrekte Anmeldungen abweisen.
 
-Erfolgreiche TOTP- und Passkey-Verifikation erzeugt `MFA_VERIFIED` mit der festen Methode `totp` oder `passkey`; Fehlgeschlagene Faktorprüfungen behalten `MFA_FAILED` bzw. `WEBAUTHN_FAILED`. Der Backup-Code-Verbrauch behält genau seine bestehende `BACKUP_CODES_USED`-Zeile. Für angemeldete Konten erzeugt eine wegen ungültigem TOTP, unverifizierter Sitzung oder fehlendem TOTP-Gerät abgewiesene POST-Anfrage zum Erneuern der Backup-Codes `MFA_BACKUP_REGENERATE_DENIED` mit dem festen Grund `invalid_totp`, `unverified_session` oder `missing_totp`. Codes, TOTP-Secrets und Passkey-Assertions stehen nicht in diesen Audit-Details.
+Erfolgreiche TOTP- und Passkey-Verifikation erzeugt `MFA_VERIFIED` mit der festen Methode `totp` oder `passkey`; Fehlgeschlagene Faktorprüfungen behalten `MFA_FAILED` bzw. `WEBAUTHN_FAILED`. Der Backup-Code-Verbrauch behält genau seine bestehende `BACKUP_CODES_USED`-Zeile. Für angemeldete Konten erzeugt eine abgewiesene POST-Anfrage zum Erneuern der Backup-Codes `MFA_BACKUP_REGENERATE_DENIED` mit einem festen Grund: `unverified_session` (Sitzung nicht mit dem zweiten Faktor bestätigt), `missing_totp` (kein bestätigtes TOTP-Gerät), `missing_confirmation` (Erneuerung nicht bestätigt), `missing_notification_address` (keine gültige E-Mail-Adresse für die Benachrichtigung), `invalid_password` (Passwort ungültig), `invalid_factor` (Authenticator- oder Backup-Code fehlt oder ist ungültig), `invalid_recovery_proof` (Nachweis der Anmeldung mit dem letzten Backup-Code fehlt oder ist nicht mehr gültig) oder `account_changed` (Konto während der Erneuerung geändert). Codes, TOTP-Secrets und Passkey-Assertions stehen nicht in diesen Audit-Details.
 
 HTTP-429-Abweisungen schreiben `RATE_LIMITED` mit maskierter Pfadklasse und festem Grund (`request_rate` bzw. `super_admin_backoff`) sowie Nutzer und Einrichtung, soweit bereits bekannt. Unaufgelöste Pfade werden nur als `unresolved` erfasst; Body, Query und konkrete URL-Tokens bleiben aus den Details. Der Cache begrenzt die Spur auf eine Zeile je Pfadklasse und bekanntem Konto/Einrichtung in 60 Sekunden (anonym gemeinsam über alle Quell-IPs). Scheitert das Audit-Schreiben, bleibt die Antwort 429 und eine ebenso gedrosselte, inhaltsfreie Sicherheitszeile nennt Pfadklasse, Grund und bekannte Kennungen. Passkey-Fehler und abgewiesene Backup-Erneuerungen zählen zusätzlich als kritische Audit-Ereignisse; erfolgreiche Verifikation und gewöhnliche Drosselung lösen allein keine Compliance-Warnung aus.
 

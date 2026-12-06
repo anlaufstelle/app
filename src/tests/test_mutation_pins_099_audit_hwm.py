@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.audit.hwm`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``audit-2``
-(``Prüfrunde-0.99/reports/m-scratch/batch-audit-2.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-audit-2/triage-099-audit-2.json``).
+(Mutations-Batch, Triage
+der Survivor).
 
 Der externe High-Water-Mark (HWM, R16, Refs #1476/#1665) schuetzt die
 Audit-HMAC-Kette gegen Whole-Chain-TRUNCATE und Tail-Truncation — beides
@@ -22,7 +22,7 @@ Killt: ``x__chain_key__mutmut_1``/``__mutmut_2`` (Test 1) sowie
 ``x__sign__mutmut_4``/``__mutmut_5``/``__mutmut_7``/``__mutmut_8``/
 ``__mutmut_9``/``__mutmut_10``/``__mutmut_11`` (Test 2).
 
-NICHT gepinnt (Triage-JSON, Klasse ``equivalent``): ``x__sign__mutmut_13``
+NICHT gepinnt (Triage, Klasse ``equivalent``): ``x__sign__mutmut_13``
 (``encode("UTF-8")`` statt ``"utf-8"``) und ``x__sign__mutmut_21``
 (``digestmod="SHA256"`` statt ``"sha256"``) — Pythons Codec- bzw.
 Hash-Algorithmus-Namensauflösung ist gross-/kleinschreibungsunabhaengig

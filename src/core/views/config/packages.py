@@ -13,6 +13,7 @@ from django.utils.decorators import method_decorator
 from django.utils.http import content_disposition_header
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
@@ -126,9 +127,15 @@ class DocumentTypeCopyView(FacilityAdminRequiredMixin, RequireSudoModeMixin, Vie
             except (ValidationError, PackageLoadError, PackageValidationError) as exc:
                 form.add_error(None, exc if isinstance(exc, ValidationError) else str(exc))
             else:
+                count = copied.fields.count()
                 messages.success(
                     request,
-                    _("Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt.") % {"fields": copied.fields.count()},
+                    ngettext(
+                        "Inaktive Kopie mit %(fields)s Feldzuordnung angelegt.",
+                        "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt.",
+                        count,
+                    )
+                    % {"fields": count},
                 )
                 return redirect("core:config_doctype_detail", pk=copied.pk)
         return self._render(request, source, form)

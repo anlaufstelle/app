@@ -1,5 +1,6 @@
 """Rate limits with a verifiable runtime contract for registered views (Refs #2529)."""
 
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -8,6 +9,26 @@ from django_ratelimit.core import _split_rate
 from django_ratelimit.decorators import ratelimit as library_ratelimit
 
 RATE_LIMIT_WRAPPER_CODE = library_ratelimit()(lambda request: None).__code__
+
+# ``username`` length of Django's ``AbstractUser``; the login forms cap the field
+# to it. A constant because the admin site imports this module before the app
+# registry is ready.
+LOGIN_USERNAME_MAX_LENGTH = 150
+
+
+def login_username_key(group, request):
+    """Rate-limit key for the username of a login attempt (Refs #598, #2020).
+
+    Django's ``UsernameField`` strips the input and, up to the length cap,
+    applies NFKC before the account lookup, so full-width or mathematical
+    letters sign in as the plain name. The key takes the same steps and then
+    lowercases, so every spelling that reaches one account fills one bucket.
+    """
+    del group  # unused: the bucket is formed from the username
+    username = (request.POST.get("username") or "").strip()
+    if len(username) <= LOGIN_USERNAME_MAX_LENGTH:
+        username = unicodedata.normalize("NFKC", username)
+    return username.lower()
 
 
 @dataclass(frozen=True, slots=True)

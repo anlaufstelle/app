@@ -28,7 +28,7 @@ from collections.abc import Callable
 from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext as _
 
-from core.modules import facility_features
+from core.modules import MODULES, facility_features
 from core.reporting.base import EXCLUDED_KEY, DatasetBackend, feld_bindungen, typ_bindungen
 
 logger = logging.getLogger(__name__)
@@ -552,10 +552,16 @@ def describe_report_sources(facility, *, backends=None) -> list[dict]:
             slugs_by_binding[key] = field.leseschluessel(facility, binding).je_typ
         return slugs_by_binding[key]
 
+    features = facility_features(facility)
     reports = []
     for backend in get_backends() if backends is None else backends:
         available = backend_is_available(backend, facility)
         requirements = backend.counting_requirements(facility) if available else ()
+        # A switched-off module, not a missing binding, explains why such a report counts nothing.
+        required_module = getattr(backend, "required_module", "")
+        disabled_module = (
+            MODULES[required_module].label if required_module in MODULES and required_module not in features else None
+        )
         counted_types = []
         counted_template_ids = set()
         for source in types:
@@ -576,6 +582,7 @@ def describe_report_sources(facility, *, backends=None) -> list[dict]:
             {
                 "backend": backend,
                 "available": available,
+                "disabled_module": disabled_module,
                 "document_types": counted_types,
                 "field_templates": [template for template in templates if template.pk in counted_template_ids],
                 "type_keys": _declared_sources(

@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.reporting.external_report`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-external_report-b.json`` (Triage
-``reports/m-scratch/pins-external_report-b/triage-099-external_report-b.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Kernthema dieser Datei ist die K-Anonymitaets-Suppression externer Berichte
 (Refs #921/#1770): ein K2-Machbarkeits-Audit innerhalb jeder einzelnen
@@ -14,8 +14,8 @@ Snapshot-Schluessel — an all diesen Stellen ist die publizierte K-Anonymitaet
 unmittelbar betroffen.
 
 **Wichtige empirische Lehre beim Schreiben dieser Pins:** ``apply_residual_guard``
-laeuft nach JEDEM der drei Wrapper (``build_external_report``,
-``suppress_report_stats``, ``suppress_sample_report_1_stats``) unbedingt und
+laeuft nach JEDEM der beiden Einstiege (``build_external_report``,
+``suppress_sample_report_1_stats``, beide ueber ``_finalize_report``) unbedingt und
 kann ein deaktiviertes INNERES K2-Audit (``margin=None``) teilweise kompensieren,
 SOLANGE die betroffene Aufschluesselung nur eine einzelne primaer unterdrueckte
 Zeile neben sichtbaren Zeilen enthaelt — das aeussere K1-Modell ist fuer genau
@@ -27,7 +27,7 @@ schaerfere Schranke ``hi=threshold-1`` fuer primaer unterdrueckte Zeilen). Jedes
 Margin-Pin dieser Datei nutzt deshalb bewusst vier (bzw. drei bei
 ``by_contact_stage``, das strukturell nur drei feste Stufen kennt) gleichzeitig
 betroffene Zellen statt nur zwei — mit zwei Zeilen bliebe der Survivor unentdeckt
-(empirisch verifiziert, Lehre 137).
+(empirisch verifiziert).
 
 Ebenso empirisch verifiziert: ein reiner ``difflib``-Zeilenabgleich kann bei
 MEHREREN identischen Codezeilen im selben Funktionskoerper (z. B. zwei
@@ -38,7 +38,7 @@ Zeile fuer Zeile) verifiziert, bevor ein Pin geschrieben wurde — ``mutmut_66``
 in ``suppress_report_stats`` betrifft dadurch nachweislich die
 ``by_contact_stage``-Randsumme, nicht ``by_age_cluster``.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat keine
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat keine
 ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 
@@ -506,7 +506,7 @@ class TestSuppressStageDictContactStagePersonGatedZeroCellAtThreshold1:
     (``value < threshold`` -> enges Intervall ``[lo, threshold-1]`` vs. sonst
     unbeschraenktes ``[threshold, ∞)``).
 
-    NACHTRAG (Familienreview, Reviewer-Befund): killt
+    NACHTRAG (Nachpruefung): killt
     ``x__suppress_stage_dict__mutmut_7`` (``stage_dict[key] or 0`` ->
     ``or 1``) — urspruenglich als ``equivalent`` eingestuft, weil die
     Brute-Force-Pruefung nur bei Schwelle 5 lief, wo der Effekt nicht
@@ -545,7 +545,7 @@ class TestSuppressSmallAgeClusterPersonGatedZeroCellAtThreshold1:
     hier ueber die K3-A1-Restzeile (``with_no_person_row``), deren Wert bei
     W=0 ebenfalls eine echte Nullzelle ist.
 
-    NACHTRAG (eigener Nachzug im selben Durchgang wie der Reviewer-Befund,
+    NACHTRAG (eigener Nachzug im selben Durchgang wie die Nachpruefung,
     gleiche Ursache): killt ``x__suppress_small__mutmut_8``
     (``row.get(count_key) or 0`` -> ``or 1``) — ebenfalls urspruenglich als
     ``equivalent`` eingestuft (Brute-Force nur bei Schwelle 5). Bei Schwelle 1

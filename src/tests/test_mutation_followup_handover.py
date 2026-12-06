@@ -8,7 +8,7 @@ explizite Slice-Limits (``[:10]``) und Sortierreihenfolgen — also genau
 die Stellen, an denen Mutmut gerne ``<=`` ↔ ``<``, ``in`` ↔ ``not in``,
 ``-foo`` ↔ ``foo`` und Konstanten-Off-by-One mutiert.
 
-Refs #1388: zweite Welle — die verhaltensrelevanten Survivors aus
+Refs #1388: zweiter Schritt — die verhaltensrelevanten Survivors aus
 ``_collect_stats`` (Facility-/Zeitfenster-/Status-/system_type-Filter,
 Rueckgabe-Dict-Keys) und ``build_handover_summary`` (``is_deleted``-Filter,
 Facility-Argument, User-Argument fuer die Preview-Anreicherung). Bewusst

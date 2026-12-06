@@ -7,6 +7,14 @@ from core.reporting.data_source import LIVE, table_note
 from core.services.facility import resolve_facility_display_name
 
 
+def _cell(record: dict, key: str, table_labels: dict[str, str]):
+    """One PDF cell; the table column names its table like the preview, an empty cell stays empty."""
+    value = record.get(key)
+    if key == "table" and value is not None:
+        return table_labels.get(value, value)
+    return value
+
+
 def render_dataset_pdf(
     backend: DatasetBackend, facility, date_from, date_to, result: DatasetResult, generated_at
 ) -> bytes:
@@ -21,6 +29,8 @@ def render_dataset_pdf(
     from core.services.system.export import restricted_url_fetcher
 
     field_specs = result.field_specs
+    # Same table names as the preview; the single default table "records" has no name of its own.
+    table_labels = backend.get_table_labels()
     html = render_to_string(
         "core/export/dataset_pdf.html",
         {
@@ -31,10 +41,10 @@ def render_dataset_pdf(
             "generated_at": generated_at,
             "threshold": result.summary["k_anonymity_threshold"],
             "field_specs": field_specs,
-            "rows": [[record.get(spec.key) for spec in field_specs] for record in result.records],
+            "rows": [[_cell(record, spec.key, table_labels) for spec in field_specs] for record in result.records],
             "population_note": table_note(backend.population, LIVE),
             "table_population_notes": [
-                (table, table_note(population, LIVE))
+                ("" if table == "records" else table_labels.get(table, table), table_note(population, LIVE))
                 for table, population in backend.get_table_populations(result).items()
             ],
             "completeness_messages": [issue.message for issue in result.completeness],

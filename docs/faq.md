@@ -232,7 +232,7 @@ Die **Startseite** (`/`, ebenso unter `/start/` erreichbar) öffnet sich nach de
 
 Die **Übergabe** ist ein Dashboard für den Schichtwechsel — ersetzt das analoge A4-Übergabebuch.
 
-**Schichten** (pro Einrichtung im Django-Admin unter **Anlaufstelle Core → Zeitfilter**, durch die Anwendungsbetreuung mit bestätigtem Sudo-Modus):
+**Schichten** (pro Einrichtung unter **Verwaltung → Zeitfenster**, gepflegt von der Anwendungsbetreuung):
 
 | Schicht | Zeitraum | Besonderheit |
 |---------|----------|-------------|
@@ -334,7 +334,7 @@ Ja — es gibt einen sicheren **Offline-Modus** für Streetwork und mobile Eins�
 
 **Ablauf:**
 1. **Vor dem Verlassen des Büros:** Personen in den Offline-Cache laden (Schaltfläche in der Personen-Liste).
-2. **Unterwegs:** Ereignisse erfassen, Personendaten ansehen und bearbeiten — auch ohne Netz.
+2. **Unterwegs:** Kontakte erfassen und bearbeiten, Aufgaben erfassen und bearbeiten, mitgenommene Personen ansehen — auch ohne Netz.
 3. **Zurück im Büro:** Synchronisieren, damit lokale Änderungen in die Datenbank übernommen werden.
 
 **Sicherheit:** Alle Offline-Daten liegen **verschlüsselt im Browser** (IndexedDB). Der Schlüssel wird aus Ihrem Passwort abgeleitet und als nicht exportierbarer Schlüssel im Browser gespeichert. Innerhalb der Sitzungsdauer öffnet die App die Daten auch offline ohne erneute Anmeldung — wer in dieser Zeit Ihr entsperrtes Gerät benutzt, kann sie lesen. Datensatz-Kennungen und technische Zeitstempel, etwa der letzte Abgleich, liegen unverschlüsselt daneben.
@@ -365,7 +365,7 @@ Die Suche ist **tippfehler-tolerant** (Fuzzy Search): „Muller" findet auch „
 
 ### 12. Wie lege ich eine Schnell-Vorlage (Quick-Template) an?
 
-Schnell-Vorlagen beschleunigen das Erfassen wiederkehrender Dokumentationen. Aktuell werden sie **ausschließlich durch Admins im Django-Admin-Bereich** gepflegt (siehe [Admin-Guide § 2.8](admin-guide.md#28-schnell-vorlagen-quick-templates)).
+Schnell-Vorlagen beschleunigen das Erfassen wiederkehrender Dokumentationen. Die Anwendungsbetreuung pflegt sie unter **Verwaltung → Schnellvorlagen** für Kontakte, Personen, Fälle, Episoden, Aufgaben und Wissensartikel (siehe [Admin-Guide § 2.8](admin-guide.md#28-schnell-vorlagen-quick-templates)). Sie erscheinen oben im jeweiligen Anlageformular und lassen sich unter **Startseite anpassen** als Baustein einblenden (siehe [Handbuch § 3](user-guide.md#schnell-vorlagen-quick-templates)).
 
 **Wenn Sie ein Muster entdecken, das Sie immer wieder tippen** (z.B. „Kurzkontakt am Tresen ohne Anliegen"), sprechen Sie Ihre Administration an — sie kann dafür eine Vorlage hinterlegen, die Ihnen im Erfassungsformular als Ein-Klick-Option zur Verfügung steht.
 
@@ -513,9 +513,10 @@ Neben der Grundrolle gibt es situationsabhängige Berechtigungen:
 | **Personen-Datenexport** | JSON- und PDF-Auskunft (Art. 15/20 DSGVO); [Umfang: Admin-Handbuch § 7.6](admin-guide.md#umfang-der-auskunft-art-15) |
 | **Einstellungen** | Öffnen und Speichern der Einrichtungs-Einstellungen |
 | **Zugänge** | Anlegen, Bearbeiten, Setup-Link versenden, Sperre aufheben und zweiten Faktor zurücksetzen |
+| **Konfiguration** | Dokumentationstypen, Feldvorlagen, Feldgruppen, Feldzuordnungen und Feldbedingungen anlegen, ändern, umordnen oder entfernen; Konfigurationspaket importieren; CSV-Import übernehmen. Listen, Typdetails und die Importvorschau lassen sich ohne Abfrage öffnen |
 | **Eigene zweite Faktoren** | 2FA deaktivieren, Passkey löschen; TOTP-Einrichtung und Passkey-Registrierung, wenn bereits ein bestätigter Faktor besteht |
 | **Django-Admin** (`/admin-mgmt/`) | Zugang zu den Verwaltungsseiten |
-| **Systembereich** | Wartungsmodus, Konto-Sperre aufheben, Audit-Log exportieren |
+| **Systembereich** | Wartungsmodus, Konto-Sperre aufheben, Legal Hold aufheben, Audit-Log exportieren |
 
 Das **DSGVO-Dokumentationspaket** (Übersicht und Download öffentlicher Vorlagen) verlangt kein Sudo-Fenster. Auch normale Fallarbeit wie Kontakte anlegen, Aufgaben bearbeiten oder die Personen-Detailansicht öffnen verlangt keines. Rollen- und Datenzugriffsrechte gelten weiterhin; Sudo vergibt keine zusätzlichen Rechte.
 
@@ -720,7 +721,7 @@ Die Design-Entscheidung dahinter: [ADR-038 — Reporting-Backends als Plugin-Sys
 - [`src/core/reporting/backends/`](https://github.com/anlaufstelle/app/tree/main/src/core/reporting/backends) — mitgelieferte Beispiel-Backends
 - [`src/core/views/statistics.py`](https://github.com/anlaufstelle/app/blob/main/src/core/views/statistics.py) — Dashboard, Vorschau, Download-Routen
 
-> **Englisch:** User-Guide, Admin-Guide und die Plugin-Anleitung gibt es auch unter [`docs/en/`](en/) — diese FAQ nicht.
+> **Englisch:** User-Guide, Admin-Guide und die Plugin-Anleitung gibt es auch unter [`docs/en/`](en/). Eine englische Teilfassung dieser FAQ steht unter [`docs/en/faq.md`](en/faq.md); die übrigen Fragen gibt es nur auf Deutsch.
 
 ### 18b. Wie importiere ich Personen oder Ereignisse aus einer CSV-Datei?
 

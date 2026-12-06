@@ -254,7 +254,7 @@
 **DSGVO-Artikel-Zitat:** *Art. 17 — Recht auf Löschung („Recht auf Vergessenwerden").*
 
 **Code-Referenz:**
-- `src/core/views/clients.py` (`ClientDeleteRequestView`)
+- `src/core/views/client_deletion.py` (`ClientDeleteRequestView`)
 - `src/core/services/client/main.py` (create_or_get_client_deletion_request)
 - `src/core/views/event_deletion.py` (`DeletionRequestReviewView`)
 
@@ -288,7 +288,7 @@
 
 **Code-Referenz:**
 - `src/core/models/settings.py` (`client_trash_days = 30`)
-- `src/core/views/clients.py` (`ClientTrashView`, `ClientRestoreView`)
+- `src/core/views/client_deletion.py` (`ClientTrashView`, `ClientRestoreView`)
 
 **Voraussetzung:** AUD-DSGVO-Art17-01 (Person im Trash).
 
@@ -456,7 +456,7 @@
 
 **DSGVO-Artikel-Zitat:** *Art. 32 — Vertraulichkeit der Übertragung.*
 
-**Code-Referenz:** `deploy/Caddyfile`, Settings `SECURE_PROXY_SSL_HEADER`
+**Code-Referenz:** `Caddyfile` (Repo-Wurzel), Settings `SECURE_PROXY_SSL_HEADER`
 
 **Voraussetzung:** Prod-ähnliche Konfiguration mit Caddy als Reverse-Proxy.
 
@@ -685,7 +685,7 @@
 2. Login erfolgt.
 3. Logout, erneuter Login → denselben Backup-Code erneut versuchen.
 4. Erwartung: Fehler „Code bereits verwendet".
-5. AuditLog: `BACKUP_CODE_USED` für 1. Versuch, `BACKUP_CODE_REUSE_DENIED` für 2. Versuch (oder MFA_FAILED).
+5. AuditLog: `BACKUP_CODES_USED` für 1. Versuch, `MFA_FAILED` für 2. Versuch (eine eigene Aktion für die Wiederverwendung gibt es nicht).
 
 **Erwartetes Ergebnis:**
 - Backup-Codes sind One-Time-Use.
@@ -703,8 +703,8 @@
 **Schritte:**
 1. Aktiviertes MFA, Login mit korrektem Pwd.
 2. MFA-Verify: 5× falscher Code in Folge.
-3. Erwartung: MFA-Lockout (zusätzlich zu Login-Lockout).
-4. Audit: `MFA_FAILED` × 5, dann ggf. `MFA_LOCKED`.
+3. Erwartung: Die MFA-Prüfung wird gedrosselt (Ratelimit 5 Versuche je Minute und Konto, danach HTTP 429); die Kontosperre nach Fehlanmeldungen zählt `LOGIN_FAILED`-Einträge, nicht `MFA_FAILED`.
+4. Audit: `MFA_FAILED` × 5, danach `RATE_LIMITED` (eine eigene Sperr-Aktion gibt es nicht).
 
 **Erwartetes Ergebnis:**
 - MFA-Lockout schützt vor Brute-Force-Angriffen auf den 6-stelligen Code.
@@ -744,7 +744,7 @@
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
-| Security | facility_admin | C | — | `src/tests/test_audit_coverage.py::TestSettingsChangeAudit::test_compliance_fields_are_audited`, `src/tests/test_architecture.py::TestSettingsAuditCompletenessGuard` |
+| Security | facility_admin | C | — | `src/tests/test_audit_coverage.py::TestSettingsChangeAudit::test_compliance_fields_are_audited`, `src/tests/test_architecture_guards_audit.py::TestSettingsAuditCompletenessGuard` |
 
 **Code-Referenz:** [src/core/services/system/settings.py](https://github.com/anlaufstelle/app/blob/main/src/core/services/system/settings.py) (`_AUDIT_FIELDS`, `_AUDIT_EXEMPT`)
 
@@ -860,7 +860,7 @@ Stammdaten, Session/MFA, Retention-Basis, Retention-Workflow, K-Anonymisierung, 
 - User A wird sofort ausgeloggt und sieht den Login-Screen.
 - Existierende Session bleibt nicht „sticky" bis zum Cookie-Timeout.
 
-**Hinweis:** Django prüft `is_active` bei jedem Request über `AuthenticationMiddleware`+`SessionAuthenticationMiddleware`. Verifiziert die Standardverhalten unserer Custom-User.
+**Hinweis:** Django prüft `is_active` bei jedem Request über `AuthenticationMiddleware`: Der Standard-`ModelBackend` lädt das Konto bei jedem Request neu und lehnt inaktive Konten ab. Verifiziert die Standardverhalten unserer Custom-User.
 
 **Status:** ☐ Offen
 
@@ -876,7 +876,7 @@ Stammdaten, Session/MFA, Retention-Basis, Retention-Workflow, K-Anonymisierung, 
 
 **Schritte:**
 1. Als `assistenz` einloggen, eine Person/einen Fall mit `HIGH`-Sensitivity-Events anlegen oder laden.
-2. CSV-Export via `/clients/<uuid>/export.csv` oder Statistik-Export.
+2. Datenauskunft via `/clients/<uuid>/export/json/` oder `/clients/<uuid>/export/pdf/` oder Statistik-Export (`/statistics/export/csv/`).
 3. Datei prüfen: keine `HIGH`-Felder enthalten.
 4. Als `leitung` selber Export erneut → `HIGH`-Felder sichtbar.
 5. Stichprobe Audit-Export: `assistenz` darf System-Audit-Export gar nicht aufrufen.
@@ -1003,7 +1003,7 @@ Stammdaten, Session/MFA, Retention-Basis, Retention-Workflow, K-Anonymisierung, 
 |---------|-------|---------|--------|-----|
 | Security | unauthentifiziert | C | — | `src/tests/test_csp_report.py` |
 
-**Code-Referenz:** `core.views.csp_report` (oder Pendant), CSP-Setting `CONTENT_SECURITY_POLICY_REPORT_ONLY` in `anlaufstelle.settings.base`.
+**Code-Referenz:** `core.views.csp_report` (oder Pendant), CSP-Setting `CONTENT_SECURITY_POLICY` (Direktive `report-uri`) in `anlaufstelle.settings.base`.
 
 **Schritte:**
 1. Manuell oder per `curl` einen kleinen, validen CSP-Report posten (`Content-Type: application/csp-report`, kleiner JSON-Body).

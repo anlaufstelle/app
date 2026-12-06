@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.config.delete_blockers`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-delete_blockers-b.json``
-(Triage ``triage-099-delete_blockers-b.json``).
+Quelle: Mutations-Batch
+(Triage der Survivor).
 
 Konventionen wie in den uebrigen ``test_mutation_pins_099_*``-Dateien:
 Zusicherungen vergleichen EXAKT (``==``), nie per Teilstring (mutmut erzeugt
@@ -13,7 +13,7 @@ Muster ``test_mutation_pins_099_facility_export_a.py`` /
 Zeilenreihenfolge bei einem Sort-Order-Gleichstand — die haelt ohne
 entscheidendes ORDER-BY-Kriterium nicht zuverlaessig.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 
 Gepinnte Mutanten dieser Datei (Details je Test in dessen Docstring):

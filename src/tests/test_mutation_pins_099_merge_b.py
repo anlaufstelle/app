@@ -8,7 +8,7 @@ Quelle: Vollmutations-Lauf auf main@8357c69c (frischer Mutantenbaum), Batch
 21, ``reject_client_merge`` 16, ``merge_clients`` 10,
 ``create_or_get_client_merge_request`` 4, ``_execute_merge`` 3,
 ``_adopt_missing_data`` 2). Batch ``merge-a`` (``unmerge_client`` derselben
-Datei) gehoert einem anderen Batch-Agenten und wird hier NICHT angefasst.
+Datei) gehoert einem anderen Batch und wird hier NICHT angefasst.
 
 Vier wiederkehrende Mutationsachsen in diesem Batch:
 
@@ -56,8 +56,8 @@ Undo-Inventar), zaehlt aber nicht als Pin fuer ``_23``.
 Konventionen wie ``test_mutation_pins_099_deletion_a.py``/``_096_merge.py``:
 eine Testklasse je Familie, jeder Test nennt seine Mutanten in der Docstring
 samt der Abweichung, Zusicherungen vergleichen EXAKT (``==``/``is``), nie per
-Teilstring; ``pytest.mark.django_db`` modulweit + ``_encryption_key``-Fixture
-(Lehre 112); Fixtures aus ``src/tests/conftest.py`` bzw. lokale Helfer
+Teilstring; ``pytest.mark.django_db`` modulweit + ``_encryption_key``-Fixture;
+Fixtures aus ``src/tests/conftest.py`` bzw. lokale Helfer
 (keine Importe aus fremden Pin-Dateien).
 """
 
@@ -490,7 +490,7 @@ class TestExecuteMergeMovedEventInventory:
 
 class TestEquivalentMutantsDocumented:
     """Reine Dokumentationsklasse ohne Testcode — die Begruendungen stehen im
-    Modul-Docstring UND im Triage-Bericht; hier nur die Nachweisstellen fuer
+    Modul-Docstring UND in der Triage; hier nur die Nachweisstellen fuer
     einen schnellen Codepfad-Rueckgriff.
 
     * ``x__execute_merge__mutmut_23`` (``Event.objects.filter(client=source).

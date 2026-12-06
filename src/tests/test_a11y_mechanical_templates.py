@@ -10,6 +10,8 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
+from core.forms.widgets import INPUT_CSS as FIELD_CSS
+
 pytestmark = pytest.mark.architecture
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
@@ -400,3 +402,91 @@ def test_colored_action_buttons_use_conforming_backgrounds() -> None:
     assert "bg-orange-700 text-white hover:bg-orange-800" in maintenance
     assert "bg-amber-700 text-white" in withdrawal
     assert "hover:bg-amber-800" in withdrawal
+
+
+class _FormFieldParser(HTMLParser):
+    """Collect the class lists of text-like form fields in a template source.
+
+    Checkboxes and radio buttons keep their native appearance, which draws its
+    own frame and ignores ``border`` utilities; hidden fields are not rendered.
+    Neither needs a frame from the class list, so both are left out.
+    """
+
+    _UNFRAMED_TYPES = frozenset({"checkbox", "radio", "hidden"})
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fields: list[tuple[int, str, list[str]]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag not in {"input", "select", "textarea"}:
+            return
+        attributes = dict(attrs)
+        if tag == "input" and attributes.get("type") in self._UNFRAMED_TYPES:
+            return
+        self.fields.append((self.getpos()[0], tag, (attributes.get("class") or "").split()))
+
+
+def _form_fields(template: str) -> list[tuple[int, str, list[str]]]:
+    parser = _FormFieldParser()
+    parser.feed(_source(template))
+    return parser.fields
+
+
+@pytest.mark.parametrize(
+    "template",
+    [
+        "core/hubs/privacy_clients.html",
+        "core/hubs/privacy_client_detail.html",
+        "core/workitems/offline_workitem_list.html",
+    ],
+)
+def test_search_filter_and_status_fields_have_a_visible_frame(template: str) -> None:
+    """The preflight removes every border; a field needs width and colour of its frame (WCAG 1.4.11)."""
+    fields = _form_fields(template)
+    assert fields
+    unframed = [
+        f"{template}:{line} <{tag}>" for line, tag, classes in fields if not {"border", "border-subtle"} <= set(classes)
+    ]
+    assert not unframed, f"Form fields without a visible frame: {unframed}"
+
+
+OFFLINE_AND_OPTION_FIELD_TEMPLATES = (
+    "core/events/offline_create.html",
+    "core/events/partials/_offline_occurrence.html",
+    "core/clients/_offline_event_fields.html",
+    "core/clients/_offline_workitem_fields.html",
+    "core/clients/offline_detail.html",
+    "core/workitems/offline_create.html",
+    "core/config/field_templates/partials/option_row.html",
+)
+
+
+def test_form_fields_with_a_frame_colour_have_a_frame_width() -> None:
+    """``border-subtle`` only colours a frame; without ``border`` the preflight keeps its width at 0.
+
+    Runs over every template. No exception is needed: the only fields left out
+    are checkboxes, radio buttons and hidden fields (see ``_FormFieldParser``).
+    """
+    templates = sorted(path.relative_to(TEMPLATES).as_posix() for path in TEMPLATES.rglob("*.html"))
+    assert len(templates) > 100
+    unframed = [
+        f"{template}:{line} <{tag}>"
+        for template in templates
+        for line, tag, classes in _form_fields(template)
+        if "border-subtle" in classes and "border" not in classes
+    ]
+    assert not unframed, f"Form fields with a frame colour but no frame width: {unframed}"
+
+
+@pytest.mark.parametrize("template", OFFLINE_AND_OPTION_FIELD_TEMPLATES)
+def test_offline_and_option_fields_carry_the_online_field_classes(template: str) -> None:
+    """Offline and online forms show the same field: the classes of the server-rendered widgets."""
+    fields = _form_fields(template)
+    assert fields
+    unlike_online = [
+        f"{template}:{line} <{tag}>"
+        for line, tag, classes in fields
+        if "border-subtle" in classes and not set(FIELD_CSS.split()) <= set(classes)
+    ]
+    assert not unlike_online, f"Form fields that do not carry the online field classes: {unlike_online}"

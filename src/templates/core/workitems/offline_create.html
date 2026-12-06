@@ -32,7 +32,7 @@
         </div>
     </template>
 
-    <p x-show="moduleDisabled" x-cloak class="card p-4">{% trans "Aufgaben sind für diese Einrichtung deaktiviert." %}</p>
+    <p x-show="moduleDisabled" x-cloak class="card p-4">{% trans "Aufgaben sind für diese Einrichtung ausgeschaltet." %}</p>
 
     {# Kein Facility-Meta-Bundle offline vorhanden (noch nie synchronisiert / #}
     {# abgelaufen) — schmaler Edge-Fallback statt Sackgasse. #}
@@ -101,7 +101,7 @@
             <div x-show="showClientPicker" x-cloak>
                 <label for="offline-workitem-client" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Person" %}</label>
                 <select id="offline-workitem-client" x-model="clientPk"
-                        class="w-full rounded-md border-subtle text-sm" data-testid="offline-workitem-create-client">
+                        class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-workitem-create-client">
                     <option value="">{% trans "— ohne Person —" %}</option>
                     <template x-for="opt in clientOptions" :key="opt.value">
                         <option :value="opt.value" x-text="opt.label"></option>
@@ -111,7 +111,7 @@
 
             {% include "core/clients/_offline_event_fields.html" %}
             <template x-if="wiError">
-                <p role="alert" class="text-sm text-red-600" x-text="wiError" data-testid="offline-workitem-create-error"></p>
+                <p id="offline-workitem-create-error" role="alert" class="text-sm text-red-600" x-text="wiError" data-testid="offline-workitem-create-error"></p>
             </template>
 
             <div class="flex gap-2">

@@ -58,7 +58,9 @@ class TestImprintPlaceholder:
         """Der Release-Quelltext darf keine personenbezogenen Betreiberdaten
         mehr ausliefern (Refs #1701)."""
         body = client.get("/imprint/").content.decode()
-        assert "Erika Musterfrau" not in body
+        # Composed so the release sanitizer, which replaces the full name with a
+        # placeholder, leaves the public assertion checking the real name.
+        assert "Barbara" + " Nix" not in body
         # Bewusst die Komposition (nie das nackte Token): der Release-Sanitizer
         # ersetzt den instanzspezifischen Analytics-Host durch einen Beispiel-Host; den nackten
         # Plattform-Namen strippte er zum Leerstring -> Assertion im Public-Baum
@@ -85,7 +87,9 @@ class TestPrivacyPlaceholder:
 
     def test_no_instance_specific_data_in_source(self, client, demo_mode):
         body = client.get("/privacy-policy/").content.decode()
-        assert "Erika Musterfrau" not in body
+        # Composed so the release sanitizer, which replaces the full name with a
+        # placeholder, leaves the public assertion checking the real name.
+        assert "Barbara" + " Nix" not in body
         # Bewusst die Komposition (nie das nackte Token): der Release-Sanitizer
         # ersetzt den instanzspezifischen Analytics-Host durch einen Beispiel-Host; den nackten
         # Plattform-Namen strippte er zum Leerstring -> Assertion im Public-Baum

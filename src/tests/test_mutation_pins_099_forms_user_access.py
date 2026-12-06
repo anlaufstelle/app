@@ -10,8 +10,8 @@ Systemadministration erlangen.
 Triage-Ergebnis: 15 echte Testluecken (``test``, alle Prio 1 — die
 Guard-Bedingungen selbst sind laengst getestet, aber KEIN bestehender Test
 prueft den exakten Fehlertext oder die Erreichbarkeit ueber ``clean_role``
-direkt), 4 aequivalent, 8 skip (Hilfetext-Strings in ``__init__``, siehe
-Bericht Abschnitt 3).
+direkt), 4 aequivalent, 8 skip (Hilfetext-Strings in ``__init__``,
+ohne beobachtbare Wirkung).
 
 **SUPER_ADMIN-Waechter ist Defense-in-Depth, nicht ueber ``is_valid()``
 erreichbar:** ``role_field.choices`` schliesst ``SUPER_ADMIN`` in
@@ -72,7 +72,7 @@ gepinnt):
   "pk")`` und ``getattr(x, "pk", None)`` liefern fuer jede in diesem Formular
   jemals uebergebene ``actor``-Instanz dasselbe Ergebnis.
 
-``_encryption_key`` liegt modulweit an (Lehre 112).
+``_encryption_key`` liegt modulweit an.
 """
 
 from __future__ import annotations

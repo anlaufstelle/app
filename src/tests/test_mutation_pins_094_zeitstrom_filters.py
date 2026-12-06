@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/zeitstrom_filters.py``
 (Mutantenbaum ``mutants/src/core/services/zeitstrom_filters.py``). Vorgabe ist
-die Survivor-Triage release-0.94 (Ledger des Meilensteins) (27 triagierte
+die Survivor-Triage release-0.94 (27 triagierte
 Mutanten, Herkunft: Delta-Lauf 0.92). Schwerpunkte:
 
 * **Die explizite Schichtwahl der Uebergabe.** ``?view=uebergabe&time_filter=<uuid>``

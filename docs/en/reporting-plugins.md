@@ -3,9 +3,9 @@
 
 # Reporting Plugins (Report Backends)
 
-A **report backend** encapsulates the domain logic of one reporting standard — "contacts by category", "events per documentation type", a regional funding-body form — behind a fixed interface. The panel preview, the CSV/JSON/XML export and the snapshot storage talk to that interface only and know nothing about the individual report.
+A **report backend** encapsulates the domain logic of one reporting standard — "contacts by category", "events per document type", a regional funding-body form — behind a fixed interface. The panel preview, the CSV/JSON/XML/PDF export and the snapshot storage talk to that interface only and know nothing about the individual report.
 
-The practical consequence: **a new report is a single file.** A module under [`src/core/reporting/backends/`](../../src/core/reporting/backends/) containing a `DatasetBackend` subclass and the `@register_backend` decorator automatically appears as a card on the "Dataset reports" tab of the statistics page and in all three export formats. No migration, no URL pattern, no view, no entry in the authorization matrix.
+The practical consequence: **a new report is a single file.** A module under [`src/core/reporting/backends/`](../../src/core/reporting/backends/) containing a `DatasetBackend` subclass and the `@register_backend` decorator automatically appears as a card on the "Dataset reports" tab of the statistics page and in all four export formats. No migration, no URL pattern, no view, no entry in the authorization matrix.
 
 - **Why the system looks the way it does:** [ADR-038](../adr/038-reporting-plugin-backends.md).
 - **Why small cell counts are suppressed:** [ADR-023](../adr/023-k-anonymization-statistik.md) and #1278.
@@ -16,7 +16,7 @@ The practical consequence: **a new report is a single file.** A module under [`s
 
 ### Quantity sum report
 
-The **Sum of number fields** backend (`quantity-sum`) evaluates events by documentation type over the selected period. It binds only to the `quantity_units` report key ("Quantity") and reads number fields, producing one period total without monthly breakdowns or snapshots. The table shows **contributing events** (with a usable quantity) and **quantity in period** for each type; it publishes no separate event counts or bound-event subtotal. Missing, invalid, or unreadable values do not contribute; a completeness notice reports that such values or sums were excluded.
+The **Sum of number fields** backend (`quantity-sum`) evaluates events by document type over the selected period. It binds only to the `quantity_units` report key ("Quantity") and reads number fields, producing one period total without monthly breakdowns or snapshots. The table shows **contributing events** (with a usable quantity) and **quantity in period** for each type; it publishes no separate event counts or bound-event subtotal. Missing, invalid, or unreadable values do not contribute; a completeness notice reports that such values or sums were excluded.
 
 The population includes only event types with an active, bound number field; types without that field or with the type report key `excluded` remain outside the counts and the “Appears in” information. Excluded types do not make the report available and do not generate missing-field or duplicate-binding notices. Availability requires at least one active, non-excluded event type with a matching number field; historical events of a subsequently deactivated type are still included while its field remains active.
 
@@ -41,7 +41,7 @@ The k-anonymity threshold *k* applies to contributing event counts. A sum is sho
         ┌───────────────────────────────┼────────────────────────────────┐
         ▼                               ▼                                ▼
    reports panel                 export_dataset()            create_or_update_snapshot()
-   (HTMX preview)                (CSV · JSON · XML)          (monthly, per facility)
+   (HTMX preview)                (CSV · JSON · XML · PDF)    (monthly, per facility)
         │                               │                                │
         │ build_dataset()               │ build_dataset()                │ build_dataset()
         │ prepare_export()  ◄── k-anon ─┤ prepare_export()               │ (NO prepare_export)
@@ -54,7 +54,8 @@ The k-anonymity threshold *k* applies to contributing event counts. A sum is sho
 |---|---|
 | [`core/reporting/base.py`](../../src/core/reporting/base.py) | The contract: `DatasetBackend`, `DatasetResult`, `FieldSpec`, `CompletenessIssue`. Imports **nothing** from the app. |
 | [`core/reporting/registry.py`](../../src/core/reporting/registry.py) | Registry plus lazy auto-discovery: `register_backend`, `get_backends`, `get_backend`, `get_available_backends`. |
-| [`core/reporting/export.py`](../../src/core/reporting/export.py) | Format-independent export pipeline: `export_dataset`, `SUPPORTED_FORMATS`. |
+| [`core/reporting/export.py`](../../src/core/reporting/export.py) | Format-independent export pipeline: `export_dataset`, `render_dataset_export`, `SUPPORTED_FORMATS`. The default PDF layout lives in [`core/reporting/pdf.py`](../../src/core/reporting/pdf.py) (`render_dataset_pdf`). |
+| [`core/reporting/presentation.py`](../../src/core/reporting/presentation.py) | Column choice and presentation of the protected data: `apply_display` projects the records behind the suppression onto the columns the facility publishes; `report_bar_chart` prepares the bar chart. |
 | [`core/reporting/backends/`](../../src/core/reporting/backends/) | The backends themselves. Discovery target — modules placed here are loaded automatically. |
 | [`core/views/statistics.py`](../../src/core/views/statistics.py) | Generic endpoints: `DatasetReportPanelView` (preview), `DatasetExportView` (download). |
 | [`core/services/dashboard/snapshot.py`](../../src/core/services/dashboard/snapshot.py) | Writes `StatisticsSnapshot.backend_data` from every `snapshot_enabled` backend. |
@@ -71,14 +72,24 @@ class DatasetBackend(ABC):
     name: str = ""  # display name on the report card (gettext_lazy-capable)
     description: str = ""  # one sentence "what this report counts" (gettext_lazy-capable)
     snapshot_enabled: bool = False  # True → summary is stored in StatisticsSnapshot.backend_data
+    required_module: str = ""  # key of a module switch; empty = not tied to a module
+    population: str = ALL_EVENTS  # population of the records (code from core.reporting.data_source)
+    disclosure_dimensions: frozenset[str] = frozenset()  # counting dimensions shared with other reports
+    supports_column_settings: bool = True  # False → the facility cannot choose columns
+    fixed_columns: frozenset[str] = frozenset()  # columns that appear in every choice
+    value_columns: frozenset[str] = frozenset()  # columns that carry the report's figures
+    bar_chart_fields: tuple[str, str] | None = None  # (category column, figure column) for the bar chart
 
     def is_available(self, facility) -> bool: ...
     @abstractmethod
     def get_field_specs(self) -> list[FieldSpec]: ...
     @abstractmethod
     def build_dataset(self, facility, date_from, date_to) -> DatasetResult: ...
+    def build_format_dataset(self, facility, date_from, date_to, *, format: str) -> DatasetResult: ...
+    def summarize_events(self, events) -> dict: ...  # required as soon as snapshot_enabled = True
     def validate_completeness(self, facility, date_from, date_to) -> list[CompletenessIssue]: ...
     def prepare_export(self, facility, result: DatasetResult) -> DatasetResult: ...
+    def render_pdf(self, facility, result: DatasetResult, *, date_from, date_to, generated_at) -> bytes: ...
 ```
 
 | Element | Required | Meaning |
@@ -88,16 +99,26 @@ class DatasetBackend(ABC):
 | `snapshot_enabled` | no | Defaults to `False`. Set it to `True` only if `summary` is **purely aggregated** and `summarize_events` is implemented — see [§ 5](#5-snapshot-integration). |
 | `is_available(facility)` | no | Defaults to `True`. Hook for facility-dependent reports. `False` — like any other falsy return value, for instance the `None` of a nullable `BooleanField` — hides the backend from the report list **and** makes panel and export respond with HTTP 404. The list filter and the access guard check the same truthiness. |
 | `description` | no | One sentence "what this report counts", shown directly below the name on the card (Refs #1804). Declare it as `gettext_lazy`. Empty = the card omits the line — leaving only the name, which turns the choice back into guesswork. |
-| `get_field_specs()` | **yes** | Column definition of the tabular projection. The order is the column order in the CSV. |
+| `get_field_specs()` | **yes** | Column definition of the tabular projection. The order is the column order in the CSV, as long as the facility has not saved a column choice of its own. |
 | `build_dataset(facility, date_from, date_to)` | **yes** | Builds the dataset for the **inclusive** period `[date_from, date_to]`. The result is **raw** (unsuppressed). |
 | `validate_completeness(facility, date_from, date_to)` | no | Defaults to `[]`. Data-quality checks — see [§ 8](#8-completeness--what-the-report-does-not-show). |
 | `prepare_export(facility, result)` | **in practice yes** | The default returns the result unchanged, but that is no longer sufficient: transformation applied before export **and** before the panel display. Without a declared threshold (`summary["k_anonymity_threshold"]`), both the download **and** the panel fail closed (#2069) — see [§ 6](#6-k-anonymity--the-prepare_export-hook). |
+| `build_format_dataset(facility, date_from, date_to, *, format)` | no | Selects the raw source per format before `prepare_export` runs exactly once. The default calls `build_dataset` for every format; only `sample-report-1` reads hybrid via the monthly snapshots for `pdf` ([§ 5](#5-snapshot-integration)). |
+| `summarize_events(events)` | only with `snapshot_enabled` | The `summary` over an explicitly passed set of events, in the shape of `build_dataset(...).summary` — see [§ 5](#5-snapshot-integration). The base class raises `NotImplementedError`. |
+| `render_pdf(facility, result, *, date_from, date_to, generated_at)` | no | Returns the PDF bytes from the **already protected** dataset. The default renders the column projection as a table ([§ 7](#7-export-formats)); a custom layout overrides the method but neither rebuilds the dataset nor suppresses again. |
+| `required_module` | no | Empty by default. Key of a module switch (e.g. `clients`, `cases`, `time_budget`): if the module is switched off in the facility, the report counts as unavailable — it disappears from the report list, and panel and export respond with HTTP 404. This check runs before `is_available`. |
+| `population` | no | Defaults to `ALL_EVENTS`. Population of the `records`; a backend that counts more narrowly overrides it ([§ 7](#7-export-formats)). |
+| `disclosure_dimensions` | no | Empty by default. Counting dimensions the report shares with other reports (`event_counts`, `person_counts`, `case_counts`); the disclosure overview derives warnings from them ([§ 6](#6-k-anonymity--the-prepare_export-hook), section K4a). |
+| `supports_column_settings` | no | Defaults to `True`. `False` if the report has a layout of its own and the facility should not choose columns (as with `sample-report-1`). |
+| `fixed_columns` | no | Empty by default. Columns that appear in every choice and are not offered in the column choice (e.g. `table`). |
+| `value_columns` | **yes**, as long as `supports_column_settings` holds | The columns that carry the report's figures; the column choice keeps at least one of them selected. They must be selectable (not in `fixed_columns`) — `test_every_configurable_report_names_its_value_columns` fails a backend without this declaration. |
+| `bar_chart_fields` | no | Defaults to `None`. A pair `(category column, figure column)`; only for a report whose categories come in input order and whose figure is already protected. Without it there is no bar chart. |
 
 > **Backends are process-wide singletons — no instance state.**
 >
 > `@register_backend` creates exactly **one** instance per slug, and it lives as long as the process. All requests and **all facilities** share it. An intermediate result cached on `self` (a tempting optimisation, because panel and download build the same dataset) would still be there in the next request of a different facility — in a multi-tenant application that is a cross-facility data leak. Everything a call needs is passed in as an argument: `facility` and the period.
 
-`validate_completeness` deliberately receives **facility plus period rather than the finished `DatasetResult`**: the meaningful checks concern exactly what does *not* end up in the dataset (filtered-out documentation types, events without a person reference). A finished result can no longer see them. `build_dataset()` usually calls the method itself and embeds the outcome in `DatasetResult.completeness`.
+`validate_completeness` deliberately receives **facility plus period rather than the finished `DatasetResult`**: the meaningful checks concern exactly what does *not* end up in the dataset (filtered-out document types, events without a person reference). A finished result can no longer see them. `build_dataset()` usually calls the method itself and embeds the outcome in `DatasetResult.completeness`.
 
 ### 2.2 `DatasetResult`
 
@@ -108,6 +129,7 @@ class DatasetResult:
     records: list[dict]  # tabular projection; keys == FieldSpec.key
     summary: dict  # complete aggregate; snapshot payload
     completeness: list[CompletenessIssue]
+    field_specs: tuple[FieldSpec, ...] = ()  # set by apply_display; backends leave it empty
 ```
 
 **The `records`/`summary` contract is the core of the interface:**
@@ -117,7 +139,9 @@ class DatasetResult:
 
 `records` is a projection **out of** `summary`, not a replacement for it: `summary` may contain information that does not make a meaningful table row. Conversely, anything that exists only in `summary` never appears in the CSV.
 
-`mode` describes the character of the dataset and controls the panel preview: `"aggregate"` shows **all** records (there are few, condensed rows), `"rows"` shows the first 10 plus the total count.
+`mode` describes the character of the dataset and controls the panel preview: `"aggregate"` shows **all** records (there are few, condensed rows), `"rows"` shows the first 10 plus the total count — with a bar chart presentation `"rows"` shows all records too.
+
+A backend never fills `field_specs` itself: `apply_display` ([`presentation.py`](../../src/core/reporting/presentation.py)) sets it behind the suppression to the columns that are actually published (the facility's column choice, otherwise all). The panel and every renderer read the columns from it, not from `get_field_specs()`.
 
 The dataclass is `frozen`. Changes go through `dataclasses.replace(result, records=…, summary=…)`.
 
@@ -132,7 +156,7 @@ class FieldSpec:
 
 `key` is the dict key inside `records` **and** the XML element name of a field. Keys that are not valid XML element names are emitted by the XML renderer as `<entry key="…">` instead of as an element of their own — the format stays well-formed but becomes more awkward to consume. Stick to `^[a-z0-9_]+$` **and do not start with a digit**, then the case never arises: the renderer validates against `^[A-Za-z_][A-Za-z0-9_]*$` ([`export.py`](../../src/core/reporting/export.py)), so a key such as `2026_total` would fall back to `entry` despite being a valid slug.
 
-`label` is the CSV header cell, the table heading in the panel and the `label` inside `field_specs` of the JSON export. **Declare it as `gettext_lazy`** (#1744) — exactly like `name`. German plain text would sit in the middle of translated text in the English interface; both shipped backends have been converted accordingly. The renderers cast to `str` themselves (CSV via `_sanitize_csv_cell`, JSON explicitly at the payload boundary, XML via `_xml_safe`), so you never need to cast.
+`label` is the CSV header cell, the table heading in the panel and the `label` inside `field_specs` of the JSON export. **Declare it as `gettext_lazy`** (#1744) — exactly like `name`. German plain text would sit in the middle of translated text in the English interface; all shipped backends have been converted accordingly. The renderers cast to `str` themselves (CSV via `_sanitize_csv_cell`, JSON explicitly at the payload boundary, XML via `_xml_safe`), so you never need to cast.
 
 **Translatable strings in a backend — the three rules:**
 
@@ -185,11 +209,12 @@ class ExampleBackend(DatasetBackend):
     name = _("Beispiel: Ereignisse je Dokumentationstyp")
     description = _("Zählt die Ereignisse des Zeitraums je Dokumentationstyp.")
     snapshot_enabled = False
+    value_columns = frozenset({"count"})
 ```
 
 Put the file at `src/core/reporting/backends/<name>.py`. The decorator sets `slug`, validates its format and rejects duplicate slugs with `ImproperlyConfigured`.
 
-This is the **complete** import header of `example.py` — the excerpts in steps 3 and 4 assume it and do not repeat it.
+This is the import header of `example.py` without `ALL_EVENTS` and `build_definition_dataset`, which only the definition pilot needs (see [§ 6](#display-settings-and-definition-pilot)). The excerpts in steps 3 and 4 assume it and do not repeat it. `value_columns` names the figure columns ([§ 2.1](#21-datasetbackend)); `example.py` additionally sets `disclosure_dimensions` and `bar_chart_fields`.
 
 ### Step 2 — Declare the columns
 
@@ -206,7 +231,7 @@ The order is the column order in the CSV and in the panel. The labels are `gette
 
 ### Step 3 — Build the dataset
 
-Imports as in step 1 (`Event`, `Count`):
+Imports as in step 1 (`Event`, `Count`). As shipped, `example.py` calculates via a definition (`EXAMPLE_FROM_DEFINITION = True`, [§ 6](#display-settings-and-definition-pilot)); the code below is the branch that `EXAMPLE_FROM_DEFINITION = False` switches on, and the usual way for a backend of your own:
 
 ```python
 def build_dataset(self, facility, date_from, date_to) -> DatasetResult:
@@ -245,7 +270,7 @@ Three points that are easy to miss:
 - **`is_deleted=False`**, otherwise soft-deleted events are counted.
 - **Aggregate instead of iterating.** `.values(...).annotate(Count(...))` returns one row per group in **one** query; a Python loop over events becomes unusably slow for year-long periods.
 
-#### If your report maps documentation types onto categories
+#### If your report maps document types onto categories
 
 The binding is **declared, not hand-coded** (#1824): one `TypBindung` per report, from which resolution, SQL filter, availability and the key vocabulary are derived. The rule (#1849) is: **one key per level** -- `DocumentType.report_key` on the type, `FieldTemplate.report_key` on the field ([ADR-042](../adr/042-report-key-berichtszuordnung.md), German). There is no slug secondary key (#1741); `category` is not a key and does not exist.
 
@@ -287,7 +312,7 @@ What you get from it — and must **never** write next to it:
 |---|---|
 | `TYP_BINDUNG.resolve_key(report_key)` / `.resolve_key_row(row, prefix)` | the same match as `resolve()`, but as a **key** instead of a `ziel` — the basis of `describe_type_bindings()` in [`registry.py`](../../src/core/reporting/registry.py) and of the `inventory_report_bindings` command |
 | `FELD_BINDUNG.key_for_template(field_template)` | field template → field report key, the same role at the field level (`describe_field_bindings()`); reads the declaration's first stage |
-| `FELD_BINDUNG.leseschluessel(facility)` | the `data_json` **read path** per documentation type — binding goes through the key, reading through the slug of the template bound that way |
+| `FELD_BINDUNG.leseschluessel(facility)` | the `data_json` **read path** per document type — binding goes through the key, reading through the slug of the template bound that way |
 
 The `inventory_report_bindings` maintenance command uses the same information as “Appears in”: available reports remain listed for matching type keys, including deactivated or locally incomplete types whose events are included by the counting logic; independent groups require the respective group to be configured. The field template section places templates in `bound` when an available report reads their values through its actual read path, including incomplete or deactivated types; unassigned, inactive, or unread templates appear in `unbound`. The inventory describes mappings, not event counts or totals.
 
@@ -355,7 +380,7 @@ python src/manage.py shell -c "from core.reporting.registry import get_backends;
 
 ### Inventory: the bundled example backends
 
-Every module under [`src/core/reporting/backends/`](../../src/core/reporting/backends/) is a **template**, not a binding reporting standard. Each one has a different shape — when writing your own backend, first find the case closest to yours and copy **that** module. All seven from #1754 carry `snapshot_enabled = False` and tie their `is_available` to the seed/package configuration.
+Twelve backends are registered. Nine modules under [`src/core/reporting/backends/`](../../src/core/reporting/backends/) are **templates**, not binding reporting standards; the last three rows of the table (`general-key-figures`, `quantity-sum`, `contact-time`) are productive reports that also serve as patterns. Each one has a different shape — when writing your own backend, first find the case closest to yours and copy **that** module. All seven from #1754 carry `snapshot_enabled = False` and tie their `is_available` to the seed/package configuration.
 
 | Slug | Reference character |
 |---|---|
@@ -368,6 +393,9 @@ Every module under [`src/core/reporting/backends/`](../../src/core/reporting/bac
 | [`needle-exchange-balance`](../../src/core/reporting/backends/needle_exchange_balance.py) | **Field-value sums.** The first backend that reads `Event.data_json` instead of counting events. The base pattern for any analysis over field values (slug addressing, `safe_decrypt`, the sum rule). |
 | [`counseling-hours`](../../src/core/reporting/backends/counseling_hours.py) | **Row → total cascade.** Field-value sums with a breakdown: one row per category, made of an event count and a minute total. When a row falls, that cascades into the grand total. |
 | [`service-distribution`](../../src/core/reporting/backends/service_distribution.py) | **Multiple selection.** Two field groups side by side: a `select` (exact partition) and a `multi_select` (does **not** partition). The case where the margin-total question flips — see [§ 6](#6-k-anonymity--the-prepare_export-hook). |
+| [`general-key-figures`](../../src/core/reporting/backends/general_key_figures.py) | **Productive: General key figures.** Projects the already protected figures of the external report (`build_external_report`) live into a table: contacts and persons by contact stage, document type and age group. The population is stated per table in the `population` column (fixed columns `table` and `population`); without the `clients` module the tables “Unterschiedliche Personen” (distinct persons), “Kontakte nach Kontaktstufe” (contacts by contact stage) and “Kontakte nach Altersgruppe” (contacts by age group) are omitted; “Gesamtkontakte” (total contacts) and “Kontakte nach Dokumentationstyp” (contacts by document type) remain. |
+| [`quantity-sum`](../../src/core/reporting/backends/quantity_sum.py) | **Productive: Sum of numeric fields.** Field-value sums per document type over the report key `quantity_units`, without monthly snapshots. Contributing events and the sum go through the threshold (see the introduction of this document and [§ 6](#6-k-anonymity--the-prepare_export-hook), section "Sums over field values"). |
+| [`contact-time`](../../src/core/reporting/backends/contact_time.py) | **Productive: Time evaluation.** Documented minutes by contact type and by case link, two breakdowns over the same margin total with a shared residual guard. Requires the `time_budget` module (`required_module`) and binds to the duration field via the report key. |
 
 ---
 
@@ -395,7 +423,7 @@ The loop iterates over `get_backends()`, **not** over `get_available_backends(fa
 
 **Query cap.** Every backend call of the snapshot run happens under a transaction-local `statement_timeout` — see [§ 9](#9-boundaries).
 
-**Live read path vs. hybrid read path.** The panel preview and the generic export **always** call `build_dataset(facility, date_from, date_to)` — the live query against the events. The activity report **PDF**, by contrast, reads the same report as a hybrid via the monthly snapshots (`get_sample_report_1_statistics_hybrid`). Two artifacts of the same report over the same period can therefore differ systematically:
+**Live read path vs. hybrid read path.** The panel preview and the generic export read `build_dataset(facility, date_from, date_to)` by default — the live query against the events (`build_format_dataset` calls it for every format that does not choose otherwise). The activity report **PDF**, by contrast, reads the same report as a hybrid via the monthly snapshots: `SampleReport1Backend.build_format_dataset` supplies the dataset from `get_sample_report_1_statistics_hybrid` for `pdf`. Two artifacts of the same report over the same period can therefore differ systematically:
 
 - **`unique_clients` across several months.** The hybrid path does not sum the monthly values (#1770, K4b) — people are not additive, and an inflated sum would bypass the k check (3 people × 6 months ⇒ "18"). Instead it computes a dedicated **live DISTINCT count over the whole period** for that one term and declares its diverging source in a footnote. For periods already cleaned up by retention, it therefore comes out lower than the other, snapshot-fed figures in the same PDF — that is deliberate and made visible by the footnote.
 - **Periods beyond the retention deadlines.** Snapshots deliberately outlive event retention; the live query filters out soft-deleted events (`is_deleted=False`). For a period whose events have already been deleted, the PDF returns the snapshot figures whereas the panel and CSV/JSON/XML return (close to) zero, or suppression markers.
@@ -425,10 +453,10 @@ Unifying the paths later remains possible but is not planned; it would additiona
 
 | Path | `prepare_export`? | View |
 |---|---|---|
-| Download CSV / JSON / XML | **yes** — `export_dataset()` calls it before *every* renderer and then **enforces** the declared threshold | suppressed |
+| Download CSV / JSON / XML / PDF | **yes** — `export_dataset()` calls it before *every* renderer and then **enforces** the declared threshold | suppressed |
 | Reports panel (HTMX preview) | **yes** — the view calls `prepare_export(facility, build_dataset(...))` and **enforces** the threshold in the same way | suppressed (parity with the download) |
 | Snapshot | no — `build_dataset` directly | raw |
-| Activity report PDF | no — separate path, suppressed in its own right (#1278) | suppressed |
+| Activity report PDF | **yes** — the same download path as the other formats; `SampleReport1Backend.prepare_export` also suppresses the dataset read as a hybrid (#1278) | suppressed |
 
 The "View" column says nothing about the **source**: panel and download read live via `build_dataset`, the activity report PDF reads a hybrid of monthly snapshots. Suppression applies on every path, yet the underlying figures can still differ — see [§ 5](#5-snapshot-integration).
 
@@ -481,7 +509,7 @@ A `multi_select` field **does not partition** — one event can carry several op
 
 ### K4a — the guarantee holds per artefact, not across artefacts
 
-**Rule for new backends:** A dimension already published by another backend may be output only with the same suppression decision, including secondary suppression and whole-table removal. Reuse the shared function for that dimension; an independent threshold check is insufficient. Each registered backend declares its related counting dimensions through `disclosure_dimensions`; the disclosure overview derives relationships for identical and overlapping periods from these declarations. The event family comprises `general-key-figures`, `quantity-sum`, `example`, `sample-report-1`, `monthly-trend`, `counseling-hours`, `needle-exchange-balance`, `ban-overview` and `service-distribution`, including category refinements and subsets. `client-metrics` shares the person dimension with `general-key-figures`; `case-metrics` counts cases and is outside the event family. These warning relationships equate neither populations nor units. The quantity report respects type and activity-report category suppression together; numerical suppression has not been unified for the other relationships below.
+**Rule for new backends:** A dimension already published by another backend may be output only with the same suppression decision, including secondary suppression and whole-table removal. Reuse the shared function for that dimension; an independent threshold check is insufficient. Each registered backend declares its related counting dimensions through `disclosure_dimensions`; the disclosure overview derives relationships for identical and overlapping periods from these declarations. The event family comprises `general-key-figures`, `quantity-sum`, `contact-time`, `example`, `sample-report-1`, `monthly-trend`, `counseling-hours`, `needle-exchange-balance`, `ban-overview` and `service-distribution`, including category refinements and subsets. `client-metrics` shares the person dimension with `general-key-figures`; `case-metrics` counts cases and is outside the event family. These warning relationships equate neither populations nor units. The quantity report respects type and activity-report category suppression together; numerical suppression has not been unified for the other relationships below.
 
 Everything in this section reasons **within one report**. Two reports for the same facility and the same period can unlock each other without either of them breaking a rule:
 
@@ -513,17 +541,18 @@ The `example` definition pilot validates the population, grouping, count and col
 
 ## 7. Export Formats
 
-[`export_dataset(backend, facility, date_from, date_to, format="csv")`](../../src/core/reporting/export.py) is the only public entry point. It builds the dataset, calls `prepare_export` and hands off to exactly one renderer. An unknown format raises `ValueError`.
+[`export_dataset(backend, facility, date_from, date_to, format="csv")`](../../src/core/reporting/export.py) is the public entry point. It builds the dataset (`build_format_dataset`), calls `prepare_export`, enforces the declared threshold, projects the columns (`apply_display`) and hands off to exactly one renderer. The view calls the underlying `render_dataset_export`, which additionally returns the columns actually published for the audit entry. An unknown format raises `ValueError`.
 
-`SUPPORTED_FORMATS` (`frozenset({"csv", "json", "xml"})`) is the single source of truth for callers that want to check beforehand themselves — which is exactly what `DatasetExportView` does, instead of blindly catching the internal `ValueError` (an overly broad `except ValueError` would also mask renderer errors as HTTP 400).
+`SUPPORTED_FORMATS` (`frozenset({"csv", "json", "xml", "pdf"})`) is the single source of truth for callers that want to check beforehand themselves — which is exactly what `DatasetExportView` does, instead of blindly catching the internal `ValueError` (an overly broad `except ValueError` would also mask renderer errors as HTTP 400).
 
-All three formats go through `safe_download_response` (RFC 5987 file name, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`). The file name always follows `f"{backend.slug}_{date_from}_{date_to}.{format}"`.
+All four formats go through `safe_download_response` (RFC 5987 file name, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`). The file name always follows `f"{backend.slug}_{date_from}_{date_to}.{format}"`.
 
 | Format | Content type | Streaming | Contents |
 |---|---|---|---|
 | `csv` | `text/csv; charset=utf-8` | **yes** (generator) | metadata line, header from `FieldSpec.label`, then `records` |
 | `json` | `application/json` | no | complete payload including `summary` and `completeness` |
 | `xml` | `application/xml; charset=utf-8` | no | the same payload as an element tree |
+| `pdf` | `application/pdf` | no | column projection as a table (`render_pdf` of the backend) |
 
 ### CSV
 
@@ -539,6 +568,10 @@ Kontakte,42
 - **Every** cell, including metadata and header, passes through `_sanitize_csv_cell`, the existing formula-injection guard from `core.services.system.export` (OWASP CSV injection, #719). Deliberate reuse instead of a second implementation.
 - Completeness notices deliberately do **not** appear in the CSV: it stays machine-readable. Use JSON, XML or the panel if you need them.
 - Cells are read via `record.get(spec.key)` — a missing key is an empty cell, not an error.
+
+### PDF
+
+`DatasetBackend.render_pdf` receives the **already protected** dataset and returns `bytes`. The default (`render_dataset_pdf` in [`pdf.py`](../../src/core/reporting/pdf.py)) renders the same column projection as CSV and the panel as a single table, with population, source (live) and threshold; it never shows the raw `summary` or the `count` values of the completeness messages. A backend with a layout of its own overrides `render_pdf` (example: `sample-report-1`), calls neither `build_dataset` nor the suppression again, and returns `bytes` — otherwise the export fails with a `TypeError`, which the download turns into HTTP 502.
 
 ### JSON
 
@@ -589,9 +622,9 @@ Examples from the activity report:
 
 | `code` | `severity` | Reports |
 |---|---|---|
-| `unmapped_system_types` | `warning` | Events whose documentation type carries **no** report mapping at all (`report_key` empty/`NULL`). They are missing from the report entirely. The code name predates `report_key` and **stays** — it is a machine interface (JSON/XML, imported by `monthly-trend`); renaming it would break every consumer parsing on it. |
-| `unknown_report_keys` | `warning` | Events whose documentation type carries a `report_key` that **no** backend (any longer) knows — foreign package, removed backend, typo (#1849, decision E-H). |
-| `duplicate_field_binding` | `warning` | At least one documentation type carries **several** field templates with the same field report key. The backend then counts neither of them (fail-safe, decision E-J). |
+| `unmapped_system_types` | `warning` | Events whose document type carries **no** report mapping at all (`report_key` empty/`NULL`). They are missing from the report entirely. The code name predates `report_key` and **stays** — it is a machine interface (JSON/XML, imported by `monthly-trend`); renaming it would break every consumer parsing on it. |
+| `unknown_report_keys` | `warning` | Events whose document type carries a `report_key` that **no** backend (any longer) knows — foreign package, removed backend, typo (#1849, decision E-H). |
+| `duplicate_field_binding` | `warning` | At least one document type carries **several** field templates with the same field report key. The backend then counts neither of them (fail-safe, decision E-J). |
 | `events_without_client` | `info` | Events without a person reference — they count towards the categories but are missing from age groups and the number of persons. |
 
 **Severity semantics:** `warning` = data missing from the report (numbers are too low). `info` = data included but unevenly distributed (partial analyses differ). The panel renders `warning` as a yellow "Hinweis" badge and `info` in grey.
@@ -615,19 +648,19 @@ Examples from the activity report:
   |---|---|
   | Statistics overview (KPIs, charts) | loads unchanged; a backend whose `is_available` raises counts as **not available** and disappears from the card list (fail-closed) |
   | Report panel (tab **and** HTMX partial) | HTTP **200** with an error card instead of the preview — 200, because HTMX only swaps 2xx; a 5xx response would leave the old preview in place |
-  | Download CSV / JSON / XML | HTTP **502**, terse text, **no** `Content-Disposition`, not a single byte of the dataset — and **no** `EXPORT` audit entry: a failed export must not appear as a release in the append-only audit |
-  | Activity report PDF (`SampleReport1ExportView`) | HTTP **502** like the generic download — this path does not go through `export_dataset` but through the hybrid read path `generate_sample_report_1_pdf` → `get_sample_report_1_statistics_hybrid`, which calls `build_dataset` itself in the live fallback |
+  | Download CSV / JSON / XML / PDF | HTTP **502**, terse text, **no** `Content-Disposition`, not a single byte of the dataset — and **no** `EXPORT` audit entry: a failed export must not appear as a release in the append-only audit |
+  | Activity report PDF (`DatasetExportView`, `?backend=sample-report-1&format=pdf`) | HTTP **502** like every generic download — the same path via `render_dataset_export`; only the source differs: `SampleReport1Backend.build_format_dataset` reads hybrid via `get_sample_report_1_statistics_hybrid`, and the layout is produced by `render_pdf` → `render_sample_report_1_pdf` |
   | Snapshot run | backend skipped, marker in `backend_data["_errors"]`, the rest is stored (see [§ 5](#5-snapshot-integration)) |
 
   Every caught case is logged via `logger.exception` including the traceback and reaches error tracking (GlitchTip/Sentry) that way. The error card names the affected report but no exception details.
 
-  **For the export catch to actually take effect, everything backend-owned is evaluated eagerly.** The CSV renderer returns a generator whose body only runs while streaming — that is, after status 200 and `Content-Disposition` have been sent. An error there would produce a **truncated file** instead of a clear error (no k-anonymity leak: suppression has run by then, but a broken promise). Evaluated before the response is built are therefore: `get_field_specs()`, the `FieldSpec` values `label`/`key`, `backend.slug`/`backend.population` in the metadata line — and `DatasetResult.records`, which `export_dataset` resolves right behind the suppression bracket and checks against the mapping contract (`_materialize_records`). **The contract is: every record is a `Mapping`** — the renderers project via `record.get(key)`. A lazy iterable is not an error here: it is consumed in full (`list(...)`) and never streams through to the renderer; if it raises while being consumed, the download ends with 502 instead of half a file. Only a non-mapping is rejected, with a `TypeError` carrying slug, position and type — never the record contents. The declared type stays `records: list[dict]`, and that remains the expectation: an *infinite* iterable would hang at this point. Only the chunking of finished, repo-owned strings by the `csv.writer` stays lazy — that is the actual streaming benefit; `build_dataset` builds the records in full anyway.
+  **For the export catch to actually take effect, everything backend-owned is evaluated eagerly.** The CSV renderer returns a generator whose body only runs while streaming — that is, after status 200 and `Content-Disposition` have been sent. An error there would produce a **truncated file** instead of a clear error (no k-anonymity leak: suppression has run by then, but a broken promise). Evaluated before the response is built are therefore: `get_field_specs()`, the `FieldSpec` values `label`/`key`, `backend.slug`/`backend.population` in the metadata line — and `DatasetResult.records`, which `apply_display` ([`presentation.py`](../../src/core/reporting/presentation.py)) resolves right behind the suppression bracket: it runs through the records in full, projects each one onto the published columns and checks it against the mapping contract on the way. **The contract is: every record is a `Mapping`** — the renderers project via `record.get(key)`. A lazy iterable is not an error here: it is consumed in full and never streams through to the renderer; if it raises while being consumed, the download ends with 502 instead of half a file. Only a non-mapping is rejected, with a `TypeError` carrying slug, position and type — never the record contents. The declared type stays `records: list[dict]`, and that remains the expectation: an *infinite* iterable would hang at this point. Only the chunking of finished, repo-owned strings by the `csv.writer` stays lazy — that is the actual streaming benefit; `build_dataset` builds the records in full anyway.
 - **Query cap per backend call.** Panel, export and snapshot run wrap the backend call in `core.reporting.db_guard.reporting_statement_timeout` — a transaction-local `SET LOCAL statement_timeout` (`set_config(..., is_local=true)`, a no-op outside PostgreSQL). The value comes from the setting `REPORTING_BACKEND_STATEMENT_TIMEOUT_MS` (default `10000` ms, overridable via the env var of the same name, `0` disables it). Deliberately **transaction**-local and not session-wide: with `CONN_MAX_AGE > 0` Django hands connections on between requests, so a session-wide `SET` would stay on the reused connection. The cancelled statement reaches the callers as `django.db.utils.OperationalError` and is isolated like any other backend error — no special case. The cap bounds the runtime of **one statement**, not the total duration of a backend call made up of many small queries.
 - **JSON and XML are not streamed.** Aggregate payloads are small; a `rows` backend with mass data (tens of thousands of records) would build both renderers entirely in memory. That is the documented limit of the current pipeline — such a backend would need streaming renderers analogous to the CSV path, or it has to restrict its period.
 - **No external plugin packages.** Discovery scans `core/reporting/backends/` only; `entry_points` from third-party packages are not provided for. A foreign package with read access to social-services data is a trust decision of its own kind (signing, approval, sandboxing) — conceivable as a later extension, and then with a security concept of its own.
-- **No generic PDF pipeline.** The pipeline formats are CSV, JSON and XML; the activity report PDF remains a separate path of its own (its own view, the hybrid read path, its own suppression via `suppress_sample_report_1_stats`). It does share its **error isolation** with the generic download (#2070) — see the table above.
+- **The generic PDF is a simple table, not a form.** The pipeline knows CSV, JSON, XML and PDF; the default PDF export prints the column projection as a table. A layout of its own (like the activity report, with a hybrid read path and its own suppression via `suppress_sample_report_1_stats`) needs an override of `render_pdf` — and a facility cannot choose columns for it (`supports_column_settings = False`). It shares its **error isolation** with the other downloads (#2070) — see the table above.
 - **`core/reporting` lies outside the mypy strict zone and outside the mutmut paths.** The code is annotated strict-compatibly; adding it to those gates changes build configuration and is an open maintainer decision.
-- **`report_key` affects dataset reports only.** The statistics dashboard is not a `DatasetBackend`: key figures, trend charts and the distributions by documentation type and age group are built in [`core/services/dashboard/statistics.py`](../../src/core/services/dashboard/statistics.py). Its `get_statistics()` function uses `event_queryset_for_period()`, which restricts data only by facility, period, `is_deleted` and the optional UI `document_type` filter. For fully covered past calendar months -- and only when no `document_type` filter is set -- the overview reads the same aggregates from `StatisticsSnapshot.data` instead of calculating them live (`get_statistics_hybrid()`, and `get_statistics_trend()` for the chart API, both in [`core/services/dashboard/snapshot.py`](../../src/core/services/dashboard/snapshot.py); see [§ 5](#5-snapshot-integration)). **None of these paths reads `report_key`.** Within one snapshot row, the boundary runs exactly between `data`, which contains the key-independent dashboard aggregates, and `backend_data`, which contains the raw `summary` values of backends that bind through `report_key`. This is a decision, not an oversight: the overview is the population and the reports are projections of it. That is also why the dashboard names each table's population (`ALL_EVENTS` for documentation types, `EVENTS_WITH_PERSON` for age groups; K3-A3 from #1770). Adding a `report_key` filter to one of these paths would make the dashboard and dataset reports operate over different sets -- related to the divergence that the documentation-type filter from #1804 prevents within the dashboard aggregates.
+- **`report_key` affects dataset reports only.** The statistics dashboard is not a `DatasetBackend`: key figures, trend charts and the distributions by document type and age group are built in [`core/services/dashboard/statistics.py`](../../src/core/services/dashboard/statistics.py). Its `get_statistics()` function uses `event_queryset_for_period()`, which restricts data only by facility, period, `is_deleted` and the optional UI `document_type` filter. For fully covered past calendar months -- and only when no `document_type` filter is set -- the overview reads the same aggregates from `StatisticsSnapshot.data` instead of calculating them live (`get_statistics_hybrid()`, and `get_statistics_trend()` for the chart API, both in [`core/services/dashboard/snapshot.py`](../../src/core/services/dashboard/snapshot.py); see [§ 5](#5-snapshot-integration)). **None of these paths reads `report_key`.** Within one snapshot row, the boundary runs exactly between `data`, which contains the key-independent dashboard aggregates, and `backend_data`, which contains the raw `summary` values of backends that bind through `report_key`. This is a decision, not an oversight: the overview is the population and the reports are projections of it. That is also why the dashboard names each table's population (`ALL_EVENTS` for document types, `EVENTS_WITH_PERSON` for age groups; K3-A3 from #1770). Adding a `report_key` filter to one of these paths would make the dashboard and dataset reports operate over different sets -- related to the divergence that the document-type filter from #1804 prevents within the dashboard aggregates.
 - **The mapping is hard-coded.** The key → report row mapping (`CATEGORY_MAP`) lives in the backend module; there is **no** configuration field for it. Only **which key** a type or field carries is configurable (#1849) — not what a key maps to ([ADR-042](../adr/042-report-key-berichtszuordnung.md), German). That is a decision, not a transitional state ([ADR-038](../adr/038-reporting-plugin-backends.md), update of 2026-08-04): a config UI would make report figures movable by a click. Changing a mapping is therefore a code change with review — and `DocumentType.category` is not used for reporting and does not exist ([ADR-040](../adr/040-documenttype-category-entfernt.md), German).
 - **The `system_type` value list is frozen** (RFC #1748, decision of 2026-08-03) — and reduced to **two** values as of #1850: `ban` and `crisis`, the two that carry application behaviour (ban logic, crisis highlight, `ban-overview`). **No new values** — an additional report category is no reason to extend a core data-model enum; that is what `report_key` is for. A freeze guard pins the list (`src/tests/test_system_type.py`).
 
@@ -668,7 +701,7 @@ If you want the expected values to be independent of how many backends are reall
 | **Fail-closed:** a dataset without `summary["k_anonymity_threshold"]` raises `SuppressionContractError` in both export **and** panel | Enforced k-anonymity invariant (#2069) |
 | **Secondary suppression:** exactly one suppressed cell → a second one is dropped | A6.1 back-calculation |
 | **No internal flag in the export** (`suppressed`, `count`) | Confirms the projection onto `FieldSpec` keys |
-| `export_dataset` in all three formats: 200, content type, file name | Format dispatch |
+| `export_dataset` in all four formats: 200, content type, file name | Format dispatch |
 | CSV injection: a `=SUM(...)` cell is prefixed | Formula-injection guard |
 | XML well-formed (`ET.fromstring` on your own output) | Invalid element names surface |
 | Panel view: 200, backend name, preview rows; `?backend=nope` → 404 | Generic endpoints |
@@ -687,11 +720,11 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 - [ADR-034](../adr/034-config-ui-category-system-type.md) — `category` vs. `system_type`
 - [ADR-040](../adr/040-documenttype-category-entfernt.md) — `category` removed
 - [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md) — configuration packages, `DocumentType.slug`
-- [admin-guide.md § 2.5](admin-guide.md#25-configure-documentation-types) — the same assignment from the configuration UI perspective: report keys on documentation types and field templates, their states, one-time nature and repair path (add later yes, change no). Keep it in sync when changing the code rules.
+- [admin-guide.md § 2.5](admin-guide.md#25-configure-document-types) — the same assignment from the configuration UI perspective: report keys on document types and field templates, their states, one-time nature and repair path (add later yes, change no). Keep it in sync when changing the code rules.
 - [user-guide.md § 7](user-guide.md#7-statistics-and-export) — using the reports section from an end-user perspective
-- [packages.md](../packages.md) — configuration packages (source of the documentation types that reports evaluate)
+- [packages.md](../packages.md) — configuration packages (source of the document types that reports evaluate)
 
 <!-- translation-source: docs/reporting-plugins.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-30 -->
-<!-- source-hash: a4fdeb06f16c57c6ee9d307b2cc84a7f94d3493b -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 56484c62f904911d4310c3724f2da059791d00b6 -->

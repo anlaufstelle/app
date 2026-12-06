@@ -18,14 +18,14 @@ Die Entscheide stammen aus #2827. E-1 bis E-4, E-6 und E-7 sind bestätigt. E-5 
 | **E-1** | Anwendungsbetreuungen können Pakete in der Oberfläche exportieren und importieren. Der Import erfordert eine Vorschau und wird auditiert. `export_package` bietet den Export zusätzlich als Kommando an. |
 | **E-2** | v2 ergänzt den Paketkopf, `is_active`, `description`, `retention_days`, Schnellvorlagen und Zeitfenster. Eine Aufbewahrungsfrist wird nur ausdrücklich bestätigt übernommen. Einrichtungseinstellungen gehören nicht ins Paket. |
 | **E-3** | Ein Dokumentationstyp wird über den Paketpfad kopiert. Der Export liefert die Vorlage, der Umbenennen-Baustein vergibt Name und Slugs neu und schreibt Verweise im Paket um. Anschließend lädt derselbe Dienst das Paket. „Neu aus Kopie“ für eine Feldvorlage öffnet ein vorbelegtes Anlegeformular. |
-| **E-4** | Eigener Meilenstein 0.99.16 nach Zeitbudget 0.99.15 und vor BYOAI. Die vorgezogenen Meilensteine 0.99.12 und 0.99.13 müssen für den Start der Welle integriert sein. |
+| **E-4** | Eigener Meilenstein 0.99.16 nach Zeitbudget 0.99.15 und vor BYOAI. Die vorgezogenen Meilensteine 0.99.12 und 0.99.13 müssen für den Start dieses Meilensteins integriert sein. |
 | **E-5** | **Offen ist die endgültige Vorauswahl.** „Behalten“, „Als Kopie anlegen“ und „Angleichen“ werden angeboten. „Behalten“ ist vorläufig über eine austauschbare Konstante vorausgewählt. Die Entscheidung fällt anhand der Vorschau. |
 | **E-6** | Eine Kopie eines Dokumentationstyps entsteht inaktiv. Sie übernimmt Systemtyp, Berichtszuordnung, Strichliste und Aufbewahrungsfrist. Für die Fristübernahme gilt die ausdrückliche Bestätigung aus E-2. |
 | **E-7** | Aus dem Katalog lassen sich ganze Pakete oder einzelne Typen und Feldvorlagen übernehmen. Ein Import bietet vor dem Schreiben eine Sicherung und den Modus „Als Kopie anlegen“. Schnellvorlagen und Zeitfenster lassen sich in der Oberfläche pflegen. |
 
 ### Vorgeschlagene Setzungen
 
-Die Setzungen sind in #2827 als unbestätigt ausgewiesen.
+Die Vorschläge 1 bis 13 sind in #2827 als unbestätigt ausgewiesen.
 
 | Nr. | Vorschlag |
 | --- | --- |

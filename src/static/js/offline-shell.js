@@ -35,8 +35,10 @@
     }
 
     function exposeLink(link, show, url) {
-        link.hidden = !show;
-        if (show) link.setAttribute("href", url);
+        // An entry without an address stays hidden rather than linking to "undefined".
+        const visible = show && Boolean(url);
+        link.hidden = !visible;
+        if (visible) link.setAttribute("href", url);
         else link.removeAttribute("href");
     }
 

@@ -137,6 +137,8 @@ fi
 
 > **Schlüsselring (#2363):** Die Anwendung bezieht ihre Schlüssel ausschließlich aus `ENCRYPTION_KEYS` (komma-separierter Schlüsselring, der erste Eintrag verschlüsselt). Ein nicht leerer Wert für `ENCRYPTION_KEY` verhindert den Start und erzeugt einen Umbenennungshinweis, auch wenn `ENCRYPTION_KEYS` gesetzt ist. Jeder nicht leere Ring-Eintrag wird beim Laden der Settings in allen Profilen als Fernet-Schlüssel geprüft, auch beim lokalen Laden aus einer Schlüsseldatei; ein ungültiger Eintrag stoppt den Start mit Positionsangabe ohne Schlüsselwert. Doppelte gültige Einträge erzeugen eine Warnung. Prüfen Sie die Umgebungsdatei des Stacks und die Prozessumgebung auf diese Vorgabe. Die Referenz und die Anleitung zur Umbenennung stehen im [Admin-Guide, Abschnitt „Von `ENCRYPTION_KEY` auf `ENCRYPTION_KEYS` umstellen“](admin-guide.md#vollständige-umgebungsvariablen-referenz). Bei Neuinstallation und Notfall-Wiederherstellung steht der Schlüssel als `ENCRYPTION_KEYS` in der `.env`.
 
+> **Eigene PostgreSQL-Installation (ICU):** Die Migration `0254_person_list_collation` legt für die Sortierung der Personenliste eine ICU-Kollation an. Wer statt der ausgelieferten Images eine eigene PostgreSQL-Installation betreibt, prüft vor jedem Deploy, dass sie mit ICU gebaut ist; die ausgelieferten Images sind es. Ohne ICU bricht `migrate` an dieser Migration mit „ICU is not supported in this build“ ab, und das Update lässt sich nicht abschließen. Der Web-Container prüft beim Start nicht auf ausstehende Migrationen; deshalb vorher prüfen ([§ 3.6](#36-listenindizes-und-persönliche-ansichten)).
+
 ### 1.2 Deploy-Schritte
 
 Refs #802 (C-34): Migrationen laufen als separater One-Shot-Job **vor** dem Rolling-Restart. Der Web-Entrypoint macht nur noch `collectstatic` + `gunicorn` — keine Migrationen mehr.
@@ -182,17 +184,26 @@ fi
 # 3. Migrationen als One-Shot-Job ausführen (advisory lock hält
 #    parallele Jobs zurück, bei ausstehender 0203 ist web angehalten).
 #    Danach der Initiallauf der Statistik-Snapshots, bis einer gelingt (§ 3.2).
+#    Endet der Job mit einem Fehler (die WARN-Zeile des Snapshot-Laufs zählt
+#    nicht), die Schritte 4 und 5 nicht ausführen: Die neue Version liefe sonst
+#    gegen ein unvollständiges Schema. Stattdessen nach § 2 verfahren.
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
 # 4. Stack neu starten (web + cron + caddy, DB bleibt).
 #    Entrypoint laeuft jetzt nur noch collectstatic + gunicorn.
 docker compose "${compose_files[@]}" up -d web cron caddy
+
+# 5. Caddy neu starten. Die Caddyfile ist als Einzeldatei eingebunden: Nach dem
+#    Checkout sieht der laufende Container weiter die alte Fassung, und up -d
+#    erstellt ihn nur bei geänderter Dienstdefinition neu. Ohne diesen Schritt
+#    wirkt eine mit dem Release geänderte Caddyfile nicht.
+docker compose "${compose_files[@]}" restart caddy
 ```
 
 **Hintergrundjobs und Schema:** `cron` ist ein eigener Dienst mit Anwendungscode aus demselben Image; ein `up -d web caddy` ersetzt ihn nicht, und er liefe weiter mit altem Code und alten Umgebungswerten gegen die neue Datenbank. Deshalb wird `cron` vor der Migration angehalten (Schritt 1) und mit dem neuen Image wieder gestartet (Schritt 4). Das Update nicht in die Zeitfenster der Nachtjobs legen (Sidecar-Zeitplan: § 3.2; Backup 02:00, Retention 03:00 bis Session-Bereinigung 05:00), weil ein beim Anhalten laufender Job unterbrochen werden kann.
 
-**Erwartete Downtime:** Üblicherweise etwa 3–5 Sekunden für den Gunicorn-Neustart. Bei ausstehender 0203 dauert die Unterbrechung vom Stoppen der alten Worker bis zum Start der neuen Version und umfasst den gesamten Backfill und Indexaufbau. Migrationen laufen vorab im One-Shot-Job — der Web-Container faehrt erst hoch, wenn das Schema bereit ist. Bei mehreren Web-Replicas wartet keine mehr auf den Migrate-Lock.
+**Erwartete Downtime:** Üblicherweise etwa 3–5 Sekunden für den Gunicorn-Neustart. Bei ausstehender 0203 dauert die Unterbrechung vom Stoppen der alten Worker bis zum Start der neuen Version und umfasst den gesamten Backfill und Indexaufbau. Migrationen laufen vorab im One-Shot-Job — der Web-Container faehrt erst hoch, wenn das Schema bereit ist. Bei mehreren Web-Replicas wartet keine mehr auf den Migrate-Lock. Der Neustart von Caddy in Schritt 5 unterbricht die Erreichbarkeit zusätzlich für wenige Sekunden.
 
 > **Ownership-Normalisierung (Refs #1085, #1026):** Der One-Shot-Job fuehrt nach `migrate` weiterhin `normalize_db_ownership` aus. Der **DB-Owner ist die Admin-Rolle** selbst; da `migrate` als eben diese Rolle laeuft, ist `REASSIGN OWNED BY current_user TO db_owner` ein **No-op** (`current_user == db_owner`). Die App-Runtime bekommt ihre Tabellen-Rechte nicht mehr ueber Ownership, sondern per DML-Grant (`ALTER DEFAULT PRIVILEGES … TO app` im Init-Script, § 9). Der Schritt bleibt als idempotentes Sicherheitsnetz; ein Fehler bricht den Deploy fail-fast ab, bevor neue Web-Replicas live gehen.
 
@@ -212,6 +223,10 @@ fi
 
 # Container-Status
 docker compose "${compose_files[@]}" ps
+
+# Caddy läuft mit der Caddyfile des Release (keine Ausgabe = gleich; sonst
+# § 1.2 Schritt 5 nachholen). Wirkung der Protokoll-Regeln prüfen: § 4.1.
+docker compose "${compose_files[@]}" exec -T caddy cat /etc/caddy/Caddyfile | cmp - Caddyfile
 
 # Start-Log des Web-Containers (collectstatic, check --deploy, gunicorn). Hier steht
 # keine Migrationsausgabe: der Web-Entrypoint migriert nicht (§ 1.2). Die Ausgabe des
@@ -293,6 +308,10 @@ fi
 # 2. web UND cron neu erzeugen (beide nutzen dasselbe Image; maintenance
 #    zieht beim nächsten Aufruf automatisch dieselbe Version)
 docker compose "${compose_files[@]}" up -d web cron
+
+# 2b. Caddy neu starten, damit die Caddyfile des zurückgesetzten Repositorys
+#     wirkt (Einzeldatei-Einbindung, § 1.2 Schritt 5).
+docker compose "${compose_files[@]}" restart caddy
 
 # 3. Verifizieren: gleiche Image-ID für web und cron, Health
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
@@ -397,9 +416,10 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
     compose_files=()
 fi
 
-# 1. Hintergrundjobs anhalten; db und web bleiben fuer Restore und Medien noetig
+# 1. Hintergrundjobs anhalten und db starten; restore.sh stoppt web selbst und
+#    arbeitet die Medien in Einweg-maintenance-Containern ab
 docker compose "${compose_files[@]}" stop cron
-docker compose "${compose_files[@]}" up -d db web
+docker compose "${compose_files[@]}" up -d db
 
 # 2. Backup wiederherstellen — DB plus optional Medien.
 #    restore.sh fuellt eine frische Wiederherstellungs-Datenbank, verifiziert sie
@@ -820,7 +840,7 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   purge_orphan_field_data             # ausfuehren
 
 # Facility-Export (Refs #1060, M4 / DSGVO Art. 20): kompletter fachlicher
-# Datenbestand EINER Einrichtung als versioniertes JSON (Schema v1, Referenz
+# Datenbestand EINER Einrichtung als versioniertes JSON (Schema v2, Referenz
 # docs/facility-export-schema.md). MUSS mit der Admin-DB-Rolle laufen
 # (BYPASSRLS) — sonst fail-loud statt stillschweigend leerer Listen.
 #
@@ -905,9 +925,12 @@ einer isolierten Instanz mit passender Wartungsversion.
 
 Verwenden Sie den Dienst `maintenance` mit der BYPASSRLS-Rolle aus § 9.
 Legen Sie den Ausgabeordner `exports` auf dem Host an und hängen Sie ihn
-für den Konfigurationsexport ein.
+für den Konfigurationsexport ein. Der Export läuft wie beim Facility-Export
+als `appuser` (UID 1000); der Ordner muss UID 1000 gehören, sonst endet der
+Lauf mit „Permission denied“.
 
 ```bash
+sudo install -d -m 0700 -o 1000 -g 1000 ./exports
 docker compose -f docker-compose.prod.yml run --rm \
   -v "$PWD/exports:/exports" maintenance \
   export_package --facility <uuid> --output /exports/konfiguration.yaml
@@ -917,17 +940,25 @@ Prüfen Sie vor dem Import die Änderungen mit `load_package --dry-run`
 und setzen Sie `--apply-retention` nur für bewusst übernommene
 Aufbewahrungsfristen. Verwenden Sie die Kommandozeile, wenn ein Paket
 mehr als 500 Konfigurationsobjekte enthält oder eine Schutzänderung
-mehr als 1.000 Datensätze betrifft.
+mehr als 1.000 Datensätze betrifft. Für den Import hängen Sie den Ordner
+mit der Datei nur lesend ein und führen den Befehl danach ohne
+`--dry-run` aus.
+
+```bash
+docker compose -f docker-compose.prod.yml run --rm \
+  -v "$PWD/exports:/exports:ro" maintenance \
+  load_package --file /exports/konfiguration.yaml --facility <uuid> --dry-run
+```
 
 ### 3.6 Listenindizes und persönliche Ansichten
 
 `rebuild_search_text` prüft die abgeleiteten Indizes von **Personen, Fällen und Ereignissen**. Der bestehende [Wartungsablauf im Admin-Guide](admin-guide.md#schutzanzeige-und-stufenwechsel) beschreibt `--dry-run` und `--facility <UUID>`. Im Produktivstack über den `maintenance`-Service mit RLS-Bypass ausführen; ein leerer Lauf unter der App-Rolle ist kein Nachweis. Unterstützte Schreib- und Konfigurationspfade halten die Indizes aktuell. Entfernte, anonymisierte oder gelöschte Inhalte bleiben nicht als Suchtext zurück. Der Wiederaufbau verändert keine fachlichen Werte, Zeitstempel oder Historie. Die vorhandenen GIN-Trigramm-Indizes an Personen und Fällen bereiten den Zugriff technisch vor; sie ändern den aktiven Suchraum aus ADR-043 nicht.
 
-Persönliche Filter (`SavedListFilter`) speichern Namen und versionierte Definitionen verschlüsselt; persönliche Spalten (`PersonalListColumns`) speichern ausschließlich Quellen-/Feldkennungen und Reihenfolge. Beide sind an Konto, Einrichtung und Listenart gebunden, mit Facility-Scoping und RLS; Konto- oder Einrichtungslöschung entfernt sie mit. `reencrypt_fields` rotiert auch Namen und Definitionen der gespeicherten Filter und meldet dafür einen eigenen Zähler. Sie gehören daher zur bestehenden Schlüssel- und Backup-Prüfung in § 9.5. Filterwerte, Namen und ausgewählte fachliche Zellwerte gehören weder in Zugriffslogs noch in technische Audit-Details; Query-Strings weiterhin redigieren.
+Persönliche Filter (`SavedListFilter`) speichern Namen und versionierte Definitionen verschlüsselt; persönliche Spalten (`PersonalListColumns`) speichern ausschließlich Quellen-/Feldkennungen und Reihenfolge. Beide sind an Konto, Einrichtung und Listenart gebunden, mit Facility-Scoping und RLS; Konto- oder Einrichtungslöschung entfernt sie mit. `reencrypt_fields` rotiert auch Namen und Definitionen der gespeicherten Filter und meldet dafür einen eigenen Zähler. Sie gehören daher zur bestehenden Schlüssel- und Backup-Prüfung in § 9.5. Filterwerte, Namen und ausgewählte fachliche Zellwerte gehören weder in Zugriffslogs noch in technische Audit-Details; Query-Strings, Link-Token und die übrigen Felder aus [§ 4.1](#41-log-zugriff) im Proxy-Protokoll weiterhin redigieren, je Feld mit genau einer Caddy-Regel.
 
 Nach einer Rollen-/Katalogänderung ist eine nicht mehr ausführbare gespeicherte Definition erwartetes Verhalten: erst in **Verwalten** die weiterhin sichtbaren Bedingungen prüfen und ausdrücklich anpassen. Nicht durch automatisches Entfernen von Bedingungen oder Ändern der Eigentümerschaft „reparieren“. Spalten zeigen nicht mehr zugängliche Angaben neutral als **Nicht verfügbar**. Änderungen aus einem anderen Browserfenster werden über Versionskonflikte sichtbar, nicht still überschrieben.
 
-**Sortierung der Personenliste (ICU-Kollation).** Personenliste, Personensuche und Personenauswahl sortieren Pseudonyme nach der eigenen Kollation `de_natural` (ICU-Locale `de-u-kn`: deutsche Wörterbuchfolge, Zahlen nach ihrem Wert). Die Migration `0254_person_list_collation` legt sie beim normalen Migrationsjob an, aber nur, wenn sie noch fehlt. Ein Restore mit `pg_restore --clean --if-exists` in die bestehende Datenbank läuft deshalb auch mit einer Sicherung von vor dieser Migration: Die Kollation bleibt liegen, und das nächste `migrate` übernimmt sie. Die Kollation gehört der Admin-Rolle als Eigentümerin der Datenbank; die App-Rolle sortiert damit, kann sie aber weder ändern noch löschen. Dafür muss PostgreSQL mit ICU gebaut sein; die ausgelieferten Images sind es. Auf einer eigenen Datenbank ohne ICU bricht `migrate` an dieser Migration mit „ICU is not supported in this build“ ab, bevor die Anwendung startet. Nach einem Image-Wechsel mit neuer ICU-Version meldet PostgreSQL `collation "de_natural" has version mismatch`. Dann mit der Admin-Rolle, mit der auch die Migrationen laufen, `ALTER COLLATION de_natural REFRESH VERSION;` ausführen; die Kollation hängt an keinem Index, ein Neuaufbau ist nicht nötig.
+**Sortierung der Personenliste (ICU-Kollation).** Personenliste, Personensuche und Personenauswahl sortieren Pseudonyme nach der eigenen Kollation `de_natural` (ICU-Locale `de-u-kn`: deutsche Wörterbuchfolge, Zahlen nach ihrem Wert). Die Migration `0254_person_list_collation` legt sie beim normalen Migrationsjob an, aber nur, wenn sie noch fehlt. Ein Restore mit `pg_restore --clean --if-exists` in die bestehende Datenbank läuft deshalb auch mit einer Sicherung von vor dieser Migration: Die Kollation bleibt liegen, und das nächste `migrate` übernimmt sie. Die Kollation gehört der Admin-Rolle als Eigentümerin der Datenbank; die App-Rolle sortiert damit, kann sie aber weder ändern noch löschen. Dafür muss PostgreSQL mit ICU gebaut sein; die ausgelieferten Images sind es. Auf einer eigenen Datenbank ohne ICU bricht `migrate` an dieser Migration mit „ICU is not supported in this build“ ab, und das Update lässt sich nicht abschließen; der Web-Container prüft beim Start nicht auf ausstehende Migrationen. Nach einem Image-Wechsel mit neuer ICU-Version meldet PostgreSQL `collation "de_natural" has version mismatch`. Dann mit der Admin-Rolle, mit der auch die Migrationen laufen, `ALTER COLLATION de_natural REFRESH VERSION;` ausführen; die Kollation hängt an keinem Index, ein Neuaufbau ist nicht nötig.
 
 ## 4. Log-Analyse
 
@@ -951,6 +982,16 @@ docker compose -f docker-compose.prod.yml logs --since="2026-03-30T08:00:00" web
 ```
 
 Die mitgelieferten Compose-Dateien verwenden für jeden Dienst den Treiber `json-file` mit `max-size: "10m"` und `max-file: "5"`; damit belegt das Container-Log je Dienst höchstens ungefähr 50 MB. `docker compose logs` zeigt nur diesen aktuellen und rotierten Bestand, ältere Container-Logzeilen werden verworfen. Abweichende Grenzen lassen sich in `compose.override.yml` je Dienst mit einem eigenen `logging`-Block setzen; anschließend muss der betroffene Container mit `docker compose … up -d` neu angelegt werden.
+
+**Proxy-Protokoll prüfen.** Das Zugriffs- und Fehlerprotokoll von Caddy liegt nicht im Container-Log, sondern im Volume `caddy_logs` (`/var/log/caddy/access.log`, `/var/log/caddy/error.log`). Was Caddy dort redigiert und wo die Regeln stehen, beschreibt das [Admin-Handbuch](admin-guide.md#56-error-tracking--datenminimierung) (Absatz „Proxy-Protokoll“). Nach jeder Änderung an der Caddy-Datei, besonders an einer eigenen, Caddy neu starten ([§ 1.2](#12-deploy-schritte) Schritt 5), dann eine Adresse mit Query und eine mit Link-Token aufrufen und die letzten Zeilen des Zugriffsprotokolls ansehen:
+
+```bash
+curl -s -o /dev/null "https://<DOMAIN>/login/?probe=1"
+curl -s -o /dev/null "https://<DOMAIN>/account/recovery/confirm/probe/"
+docker compose -f docker-compose.prod.yml exec caddy tail -n 5 /var/log/caddy/access.log | grep -o '"uri":"[^"]*"'
+```
+
+Erwartet sind `"uri":"/login/?redigiert"` und `"uri":"/account/recovery/confirm/redigiert/"`. Steht in der ersten Zeile `?probe=1`, greifen die Regeln nicht. Steht in der zweiten `probe`, läuft Caddy noch mit einer Caddyfile ohne die Regeln für Link-Token, etwa der vorigen Fassung ([§ 1.2](#12-deploy-schritte) Schritt 5); die Query-Probe allein unterscheidet das nicht, weil auch ältere Fassungen die Query schwärzen. Beide Adressen antworten ohne Anmeldung; der Statuscode (beim erfundenen Token 400) ist für die Probe unerheblich.
 
 ### 4.2 JSON-Logging-Format
 
@@ -1104,11 +1145,12 @@ curl -v http://$DOMAIN 2>&1 | head -20
 #    - Let's Encrypt Rate Limit (max 5/Woche/Domain):
 #      → 1 Woche warten oder Staging-CA nutzen
 
-# 3. Konfiguration neu laden. Das liest nur das Caddyfile neu ein; ein Zertifikat
-#    erneuert oder beantragt dieser Befehl nicht. Zertifikate und ACME-Konto
-#    liegen im Volume caddy_data; Caddy beantragt und erneuert sie selbst.
-docker compose -f docker-compose.prod.yml exec caddy \
-  caddy reload --config /etc/caddy/Caddyfile
+# 3. Caddy neu starten. Das liest die aktuelle Caddyfile ein; ein "caddy reload"
+#    im Container sähe nach einem git checkout oder einem Editor, der die Datei
+#    ersetzt, noch die alte Fassung (Einzeldatei-Einbindung). Ein gültiges
+#    Zertifikat beantragt auch der Neustart nicht neu: Zertifikate und
+#    ACME-Konto liegen im Volume caddy_data; Caddy beantragt und erneuert sie selbst.
+docker compose -f docker-compose.prod.yml restart caddy
 ```
 
 ### 5.4 Gunicorn-Timeout
@@ -1292,14 +1334,13 @@ docker compose -f docker-compose.prod.yml exec web \
 
 Ein Test-Guard haelt beide Settings synchron zum statischen Caddy-Wert (Entwickler-Repo: `src/tests/test_architecture_guards_ops.py::TestCaddyUploadBodyLimit`) — schlaegt fehl, sobald `FILE_VAULT_MAX_UPLOAD_BYTES`/`FILE_VAULT_MAX_UPLOAD_FILES` geaendert werden, ohne den Caddy-Cap nachzuziehen.
 
-**WICHTIG — Maintainer-Handoff:** Der Caddy-Wert ist statisch im Caddyfile hinterlegt und folgt **nicht** automatisch, wenn `FILE_VAULT_MAX_UPLOAD_BYTES` **oder** `FILE_VAULT_MAX_UPLOAD_FILES` per Env ueberschrieben wird. Bei Aenderung eines der beiden App-Limits (oder bei einem Deployment mit mehrfeldigen Datei-Dokumentationstypen, s. Restrisiko oben) den Wert im jeweiligen Caddyfile manuell nachziehen und Caddy neu laden:
+**WICHTIG — Maintainer-Handoff:** Der Caddy-Wert ist statisch im Caddyfile hinterlegt und folgt **nicht** automatisch, wenn `FILE_VAULT_MAX_UPLOAD_BYTES` **oder** `FILE_VAULT_MAX_UPLOAD_FILES` per Env ueberschrieben wird. Bei Aenderung eines der beiden App-Limits (oder bei einem Deployment mit mehrfeldigen Datei-Dokumentationstypen, s. Restrisiko oben) den Wert im jeweiligen Caddyfile manuell nachziehen und Caddy neu starten (ein `caddy reload` im Container sieht eine ersetzte Datei nicht, weil die Caddyfile als Einzeldatei eingebunden ist):
 
 ```bash
-docker compose -f docker-compose.prod.yml exec caddy \
-  caddy reload --config /etc/caddy/Caddyfile
+docker compose -f docker-compose.prod.yml restart caddy
 ```
 
-**Rollout-Hinweis:** Diese Aenderung selbst braucht nach dem Deploy ebenfalls einen Caddy-Reload (obiger Befehl, Dateipfad je nach Compose-Variante anpassen) — ein reiner Web-Container-Neustart laedt keine neue Caddyfile-Config.
+**Rollout-Hinweis:** Ein Release mit geaendertem Caddy-Cap wirkt erst nach dem Neustart von Caddy; im Update-Ablauf ist das [§ 1.2](#12-deploy-schritte) Schritt 5. Ein reiner Web-Container-Neustart laedt keine neue Caddyfile.
 
 ### 5.7a Upload-Temp-Verzeichnis (Klartext-Zwischenpuffer, Refs #1661)
 
@@ -1594,8 +1635,8 @@ fi
 # Aktivieren (File-Flag im persistenten Web-Volume anlegen)
 docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
 
-# Update ausfuehren (Schritte 0 bis 4 aus § 1.2): cron anhalten, Images ziehen,
-# Migrations-One-Shot, Stack neu erzeugen. Ohne den One-Shot laeuft der neue Code
+# Update ausfuehren (Schritte 0 bis 5 aus § 1.2): cron anhalten, Images ziehen,
+# Migrations-One-Shot, Stack neu erzeugen, Caddy neu starten. Ohne den One-Shot laeuft der neue Code
 # gegen das alte Schema.
 docker compose "${compose_files[@]}" stop cron
 docker compose "${compose_files[@]}" pull web cron maintenance
@@ -1609,6 +1650,7 @@ fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 docker compose "${compose_files[@]}" up -d web cron caddy
+docker compose "${compose_files[@]}" restart caddy
 
 # Deaktivieren (dieselbe File-Flag im neu angelegten Web-Container entfernen)
 docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maintenance
@@ -1689,7 +1731,7 @@ Beide Formate spielen als Postgres-Superuser (`postgres`, via Local-Socket-Trust
 | `scripts/ops/backup.sh` (Prod-Schema) | plain SQL + gzip | AES-256-CBC **+ HMAC-SHA256**-Sidecars (Refs #1024) | DB + Medien samt Sidecars, `*.manifest` samt Sidecar, verpflichtender zeitgleicher HWM | `psql` (`scripts/ops/restore.sh`) | ✓ `restore-drill.sh --prod --timestamp <Zeitstempel>` (Manifest-/HMAC-Check vor Decrypt); `backup.sh --verify` bleibt leichtgewichtige Alternative |
 
 
-Warum kein Cross-Restore: Der `--dev`-Zweig sucht per Glob `dump-*.pgc.enc` und pipet in `pg_restore` — ein plain-SQL-Backup (`*.sql.gz.enc`) wird so gar nicht gefunden und ist auch kein gueltiges `pg_restore`-Archiv. Der `--prod`-Zweig sucht `anlaufstelle_*.sql.gz.enc`, prueft den `.hmac`-Sidecar und spielt via `gunzip | psql` ein — ein `dump-*.pgc.enc` traegt keinen Sidecar (`backup_verify_hmac` bricht ab) und ist Binaerformat. Ein Lauf gegen das jeweils fremde Format schlaegt also fehl. Wer keinen vollen Drill fahren will, nutzt fuer den Prod-Pfad `scripts/ops/backup.sh --verify` (Satzauswahl ueber das signierte Manifest, Satzbindung wie beim Restore, HMAC, Probe-Restore des Dumps in eine temporaere Datenbank und ein Leer-Guard ueber vier RLS-Tabellen: `core_client`, `core_event`, `core_workitem` und `core_auditlog` duerfen im Restore nicht leer sein, wenn die Live-DB Zeilen hat). Das ist **kein** Zeilenabgleich gegen Manifest oder Live-DB; die Ausgabe „Verification summary“ nennt am Ende, was geprueft wurde und was nicht. Den exakten Abgleich der sechs Manifesttabellen liefert nur der Drill. Der Probeimport nutzt `psql -v ON_ERROR_STOP=1 --single-transaction`: auch ein später SQL-Fehler beendet die Prüfung mit Exit ungleich 0. Vorbereitung, beide Guard-Abfragen, Medienprüfung und Cleanup der temporären Verify-Datenbank müssen ebenfalls gelingen; erst danach erscheint die Abschlusszusammenfassung. Bei fehlgeschlagenem Cleanup nennt die Ausgabe die verbleibende Verify-Datenbank. Fehlt das Manifest oder gehoert das Medienarchiv zu einem anderen Satz, endet der Lauf mit Exit != 0.
+Warum kein Cross-Restore: Der `--dev`-Zweig sucht per Glob `dump-*.pgc.enc` und pipet in `pg_restore` — ein plain-SQL-Backup (`*.sql.gz.enc`) wird so gar nicht gefunden und ist auch kein gueltiges `pg_restore`-Archiv. Der `--prod`-Zweig sucht `anlaufstelle_*.sql.gz.enc`, prueft den `.hmac`-Sidecar und spielt via `gunzip | psql` ein — ein `dump-*.pgc.enc` traegt keinen Sidecar (`backup_verify_hmac` bricht ab) und ist Binaerformat. Ein Lauf gegen das jeweils fremde Format schlaegt also fehl. Wer keinen vollen Drill fahren will, nutzt fuer den Prod-Pfad `scripts/ops/backup.sh --verify` (Satzauswahl ueber das signierte Manifest, Satzbindung wie beim Restore, HMAC, Probe-Restore des Dumps in eine temporaere Datenbank und ein Leer-Guard ueber vier RLS-Tabellen: `core_client`, `core_event`, `core_workitem` und `core_auditlog` duerfen im Restore nicht leer sein, wenn die Live-DB Zeilen hat). Das ist **kein** Zeilenabgleich gegen Manifest oder Live-DB; die Ausgabe „Verification summary“ nennt am Ende, was geprueft wurde und was nicht. Den exakten Abgleich der sechs Manifesttabellen liefert unter den Prüfwerkzeugen nur der Drill; `restore.sh` gleicht dieselben sechs Tabellen beim Restore vor der Umschaltung ebenfalls ab. Der Probeimport nutzt `psql -v ON_ERROR_STOP=1 --single-transaction`: auch ein später SQL-Fehler beendet die Prüfung mit Exit ungleich 0. Vorbereitung, beide Guard-Abfragen, Medienprüfung und Cleanup der temporären Verify-Datenbank müssen ebenfalls gelingen; erst danach erscheint die Abschlusszusammenfassung. Bei fehlgeschlagenem Cleanup nennt die Ausgabe die verbleibende Verify-Datenbank. Fehlt das Manifest oder gehoert das Medienarchiv zu einem anderen Satz, endet der Lauf mit Exit != 0.
 
 **Manifest ist Pflicht:** Ohne das signierte Manifest gibt es keine Satzbindung
 (Zeitstempel, Dump-/Medien-Hashes) und keinen Zeilenzahl-Abgleich; `restore.sh`
@@ -2075,7 +2117,7 @@ Förderung, öffentliche Beschaffung, Lieferanten-Audits) und listet alle direkt
 transitiven Python-Dependencies mit Versionen, Lizenzen und CVE-Status zum
 Build-Zeitpunkt.
 
-**Dauerhaftes Release-Artefakt (Refs #1895):** Das CI-Artefakt verfaellt nach 90 Tagen; der Nachweis, welche Komponenten ein Release enthaelt, soll aber dauerhaft moeglich bleiben. Der Release-Build erzeugt deshalb zusaetzlich eine **dauerhafte** SBOM `sbom-vX.Y.Z.json` (CycloneDX 1.6) aus den Lock-Files des gebauten Trees — offline, ohne Netzabruf und byte-identisch bei Wiederholung. Umfang: alle Python-Distributionen aus `requirements.txt` (direkt **und** transitiv) plus alle npm-Pakete aus `package-lock.json`. Die vier vendorten Frontend-Libs (htmx, Alpine-CSP, Dexie, Chart.js) sind darin als `required` gefuehrt, obwohl sie im Lockfile als `dev` stehen — sie werden ausgeliefert (`src/static/js/`) und laufen im Browser der Nutzerinnen. Build-/Testwerkzeuge bleiben `optional`. SortableJS und axe-core haben keinen Lockeintrag; sie kommen aus dem Vendor-Inventar `scripts/vendor_js_inventory.json` (Refs #2621) mit Version, npm-PURL und ausgeliefertem Pfad in die SBOM. Die Version wird dabei gegen den Banner der Datei geprüft, die Datei gegen ihren SHA-256 aus dem Inventar; die Komponente trägt diesen Hash als `hashes`. SortableJS steht als `required`, axe-core als `optional` (ausgeliefert, aber nur von der Testsuite geladen). Ist das Inventar unbrauchbar oder fehlt einer Bibliothek aus `scripts/sync_vendor_js.py` der Lockeintrag, bricht die Erzeugung ab. Der Maintainer haengt die Datei beim Anlegen des GitHub-Release als **Release-Asset** an die Release-Page von [`anlaufstelle/app`](https://github.com/anlaufstelle/app/releases). Betreiber laden sie dort herunter; fehlt das Asset an einem Release, ist die SBOM ueber den Kontakt in [SECURITY.md](../SECURITY.md) erhaeltlich.
+**Dauerhaftes Release-Artefakt (Refs #1895):** Das CI-Artefakt verfaellt nach 90 Tagen; der Nachweis, welche Komponenten ein Release enthaelt, soll aber dauerhaft moeglich bleiben. Der Release-Build erzeugt deshalb zusaetzlich eine **dauerhafte** SBOM `sbom-vX.Y.Z.json` (CycloneDX 1.6) aus den Lock-Files des gebauten Trees — offline, ohne Netzabruf und byte-identisch bei Wiederholung. Umfang: alle Python-Distributionen aus `requirements.txt` (direkt **und** transitiv) plus alle npm-Pakete aus `package-lock.json`. Die vier vendorten Frontend-Libs (htmx, Alpine-CSP, Dexie, Chart.js) und die in Chart.js gebuendelte Farbbibliothek `@kurkle/color` sind darin als `required` gefuehrt, obwohl sie im Lockfile als `dev` stehen — sie werden ausgeliefert (`src/static/js/`, `@kurkle/color` als Teil von `chart.min.js`) und laufen im Browser der Nutzerinnen. Build-/Testwerkzeuge bleiben `optional`. SortableJS und axe-core haben keinen Lockeintrag; sie kommen aus dem Vendor-Inventar `scripts/vendor_js_inventory.json` (Refs #2621) mit Version, npm-PURL und ausgeliefertem Pfad in die SBOM. Die Version wird dabei gegen den Banner der Datei geprüft, die Datei gegen ihren SHA-256 aus dem Inventar; die Komponente trägt diesen Hash als `hashes`. SortableJS steht als `required`, axe-core als `optional` (ausgeliefert, aber nur von der Testsuite geladen). Ist das Inventar unbrauchbar oder fehlt einer Bibliothek aus `scripts/sync_vendor_js.py` oder einem dort als gebuendelt gefuehrten Paket (`bundled`) der Lockeintrag, bricht die Erzeugung ab. Der Maintainer haengt die Datei beim Anlegen des GitHub-Release als **Release-Asset** an die Release-Page von [`anlaufstelle/app`](https://github.com/anlaufstelle/app/releases). Betreiber laden sie dort herunter; fehlt das Asset an einem Release, ist die SBOM ueber den Kontakt in [SECURITY.md](../SECURITY.md) erhaeltlich.
 
 ```bash
 # Release-SBOM der installierten Version herunterladen
@@ -3248,7 +3290,8 @@ sudo rm -f /etc/systemd/system/anlaufstelle-mv-refresh.timer /etc/systemd/system
 sudo systemctl daemon-reload
 ```
 
-Für die Barbara-Installation stattdessen den Präfix `anlaufstelle-barbara-mv-refresh` verwenden. Die Timer-Installer legen diese Units nicht mehr an. Historische Audit-Einträge bleiben lesbar und werden bei der Kettenprüfung berücksichtigt; der entfallene Job hat keine Karte mehr in Compliance und Health-Diagnostik.
+
+Die Timer-Installer legen diese Units nicht mehr an. Historische Audit-Einträge bleiben lesbar und werden bei der Kettenprüfung berücksichtigt; der entfallene Job hat keine Karte mehr in Compliance und Health-Diagnostik.
 
 Den Restore-Drill mit `--dev` erst nach dem ersten Backup nach dem Update ausführen, da ältere Backups noch einen Materialized-View-Refresh unter erzwungener RLS enthalten können, der den Drill fehlschlagen lässt.
 

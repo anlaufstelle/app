@@ -1486,33 +1486,279 @@ class TestCaddyUploadBodyLimit:
 _QUERY_SONDEN = (
     "/clients/?q=Suchbegriff&client=PSEUDOID&next=/cases/",
     "/statistics/?date_from=2026-01-01&assigned_to=PSEUDOID",
+    # HX-Current-URL and Referer carry the full page address.
+    "https://example.org/clients/?q=Suchbegriff&client=PSEUDOID",
+    # HX-Redirect to the login or sudo page keeps the page with its query in next.
+    "/login/?next=/clients/%3Fq%3DSuchbegriff%26client%3DPSEUDOID",
 )
 _QUERY_VERBOTEN = ("Suchbegriff", "PSEUDOID", "q=", "client=", "assigned_to=", "next=", "date_from=")
-# Die drei Felder, die dieselbe Adresse jeweils erneut transportieren.
-_REDIGIERTE_FELDER = ("request>uri", "request>headers>Referer", "resp_headers>Location")
+# Felder, die eine Adresse transportieren: Anfrage, Referer, Redirect-Ziel,
+# htmx' Seitenadresse jeder htmx-Anfrage und htmx' Redirect-Ziel (Refs #3232).
+# Header stehen unter Gos kanonischem Schluessel im Protokoll.
+_REDIGIERTE_FELDER = (
+    "request>uri",
+    "request>headers>Referer",
+    "request>headers>Hx-Current-Url",
+    "resp_headers>Location",
+    "resp_headers>Hx-Redirect",
+)
+# Headers that carry no address but personal data or a secret (Refs #3232),
+# probed with what really arrives: Content-Disposition names the original
+# file name of an attachment, HX-Trigger-After-Swap carries the pseudonym of
+# a person created inline, X-Health-Token is the detail token an external
+# monitor sends to /health/ (admin guide, monitoring integration) and
+# X-Csrftoken the CSRF token of every writing htmx request. Caddy masks
+# Cookie, Set-Cookie, Authorization and Proxy-Authorization by itself.
+_MASKED_HEADER_PROBES = {
+    "resp_headers>Content-Disposition": (
+        ('inline; filename="Befund Maria M.pdf"', "inline; filename=redigiert"),
+        ("attachment; filename*=utf-8''Befund%20Maria%20M.pdf", "attachment; filename=redigiert"),
+        ("attachment", "attachment"),
+    ),
+    "resp_headers>Hx-Trigger-After-Swap": (
+        ('{"client-inline-created": {"id": "0b1e7c1e", "pseudonym": "Maria M."}}', "redigiert"),
+        # Event names defined in code stay readable.
+        ("zeitstrom-changed", "zeitstrom-changed"),
+        ("refresh-preview, refresh-conditions", "refresh-preview, refresh-conditions"),
+    ),
+    "request>headers>X-Health-Token": (("Zq3-health-detail-token_0123456789abcdef", "redigiert"),),
+    "request>headers>X-Csrftoken": (("Xk3cSrFtOkEn0123456789abcdefGHIJKLmnopqrstUVWXYZ0123456789abcdef", "redigiert"),),
+}
+
+
+def _go_canonical_header(name: str) -> str:
+    """Go's ``http.CanonicalHeaderKey``; Caddy logs every header under it.
+
+    A filter for ``request>headers>HX-Current-URL`` never matches, because the
+    logged key is ``Hx-Current-Url`` -- the value stays in clear text.
+    """
+    return "-".join(part[:1].upper() + part[1:].lower() for part in name.split("-"))
+
+
+# Links whose path carries a credential (Refs #3232): invitation (days),
+# password reset (hours) and unlock link (minutes). The token segment must
+# go, the route must stay readable. Referer carries the full URL.
+_TOKEN_PATH_PROBES = (
+    ("/invite/MTIz/c4x-0123456789abcdef0123456789abcdef/", "/invite/MTIz/redigiert/"),
+    ("/password-reset/MTIz/c4x-0123456789abcdef0123456789abcdef/", "/password-reset/MTIz/redigiert/"),
+    (
+        "/account/recovery/confirm/12:0b1e7c1e-1111-2222-3333-444455556666:1abcde:SiGnAtUrE/",
+        "/account/recovery/confirm/redigiert/",
+    ),
+    ("/account/recovery/confirm/12%3A0b1e7c1e%3A1abcde%3ASiGnAtUrE/", "/account/recovery/confirm/redigiert/"),
+    ("/invite/MTIz/c4x-0123456789abcdef/?next=/cases/", "/invite/MTIz/redigiert/?redigiert"),
+    (
+        "https://example.org/account/recovery/confirm/12:0b1e7c1e:1abcde:SiGnAtUrE/",
+        "https://example.org/account/recovery/confirm/redigiert/",
+    ),
+)
+# Routes without a token keep their path untouched.
+_PLAIN_PATH_PROBES = (
+    "/clients/42/documents/",
+    "/password-reset/",
+    "/password-reset/done/",
+    "/password-reset/complete/",
+    "/account/recovery/",
+    "/account/recovery/sent/",
+    "/administration/access/5/invite/",
+)
+# Constructs that Go's RE2 rejects or that Python's ``re`` reads differently.
+_NON_RE2_SYNTAX = re.compile(r"\(\?<?[=!]|\\[1-9]|[*+?}]\+")
 
 
 def _redaktionsregel(code: str, feld: str, quelle: str) -> tuple[str, str]:
     """(Muster, Ersatz) der ``regexp``-Filterregel fuer ``feld`` im Log-Block."""
-    treffer = re.search(rf'{re.escape(feld)}\s+regexp\s+"([^"]*)"\s+"([^"]*)"', code)
-    assert treffer is not None, (
+    # Caddy's filter encoder keeps one filter per field name, whatever its kind:
+    # a later 'regexp', 'query', 'hash', 'delete' ... line for the same field
+    # silently replaces the earlier one (Refs #3232). Every filter line counts.
+    zeilen = re.findall(rf"(?m)^[ \t]*{re.escape(feld)}[ \t]+\S.*$", code)
+    assert len(zeilen) <= 1, (
+        f"{quelle}: {len(zeilen)} filter lines for '{feld}' in one log block. "
+        "Caddy keeps only the last one per field; query and token redaction "
+        "must share a single rule (Refs #3232)."
+    )
+    treffer = zeilen and re.fullmatch(
+        rf'[ \t]*{re.escape(feld)}[ \t]+regexp[ \t]+"([^"]*)"[ \t]+"([^"]*)"[ \t]*', zeilen[0]
+    )
+    assert treffer, (
         f"{quelle}: kein 'regexp'-Log-Filter fuer '{feld}' — der Query-String "
-        "landet sonst ungefiltert im Protokoll (Refs #1963)."
+        "landet sonst ungefiltert im Protokoll (Refs #1963). The only filter line "
+        f"for the field must be the regexp rule, found {zeilen!r} (Refs #3232)."
     )
     return treffer.group(1), treffer.group(2)
 
 
+def _python_replacement(go_replacement: str, quelle: str) -> str:
+    """Translate Caddy's replacement (Go ``Regexp.Expand``) to Python ``re.sub``.
+
+    Only ``${name}`` behaves the same in both once translated to ``\\g<name>``;
+    an unmatched group expands to an empty string in both. ``$1``, ``$name``,
+    ``$$`` and backslashes would differ, so the rule must not use them.
+    """
+    python = re.sub(r"\$\{(\w+)\}", r"\\g<\1>", go_replacement)
+    assert "$" not in python and "\\" not in go_replacement, (
+        f"{quelle}: replacement {go_replacement!r} uses syntax that Go and Python "
+        "expand differently; use ${name} references only (Refs #3232)."
+    )
+    return python
+
+
+def _apply_rule(code: str, feld: str, quelle: str, value: str) -> str:
+    """Redact ``value`` with the single rule for ``feld`` as Caddy would."""
+    muster, ersatz = _redaktionsregel(code, feld, quelle)
+    assert not _NON_RE2_SYNTAX.search(muster), (
+        f"{quelle}: pattern {muster!r} uses lookaround, backreferences or possessive "
+        "quantifiers, which Go's RE2 rejects (Refs #3232)."
+    )
+    return re.sub(muster, _python_replacement(ersatz, quelle), value)
+
+
 def _pruefe_redaktion(code: str, quelle: str) -> None:
-    """Jede der drei Regeln gegen alle Sonden fahren — nichts darf uebrig bleiben."""
+    """Jede Regel gegen alle Sonden fahren — nichts darf uebrig bleiben."""
+    for header in re.findall(r"(?m)^[ \t]*(?:request>headers|resp_headers)>([^\s>]+)[ \t]", code):
+        assert header == _go_canonical_header(header), (
+            f"{quelle}: header filter '{header}' never matches; Caddy logs the header "
+            f"under the canonical key '{_go_canonical_header(header)}' (Refs #3232)."
+        )
+    for feld, sonden in _MASKED_HEADER_PROBES.items():
+        for sonde, erwartet in sonden:
+            redigiert = _apply_rule(code, feld, quelle, sonde)
+            assert redigiert == erwartet, (
+                f"{quelle}: the rule for '{feld}' leaves personal data in the log "
+                f"({sonde!r} -> {redigiert!r}, expected {erwartet!r}) — Refs #3232."
+            )
     for feld in _REDIGIERTE_FELDER:
-        muster, ersatz = _redaktionsregel(code, feld, quelle)
         for sonde in _QUERY_SONDEN:
-            redigiert = re.sub(muster, ersatz, sonde)
+            redigiert = _apply_rule(code, feld, quelle, sonde)
             for verboten in _QUERY_VERBOTEN:
                 assert verboten not in redigiert, (
                     f"{quelle}: die Redaktionsregel fuer '{feld}' laesst '{verboten}' "
                     f"stehen ({sonde!r} -> {redigiert!r}) — Refs #1963."
                 )
+        for sonde, erwartet in _TOKEN_PATH_PROBES:
+            redigiert = _apply_rule(code, feld, quelle, sonde)
+            assert redigiert == erwartet, (
+                f"{quelle}: the rule for '{feld}' leaves the link token in the log "
+                f"({sonde!r} -> {redigiert!r}, expected {erwartet!r}) — Refs #3232."
+            )
+        for pfad in _PLAIN_PATH_PROBES:
+            assert _apply_rule(code, feld, quelle, pfad) == pfad, (
+                f"{quelle}: the rule for '{feld}' alters the token-free path {pfad!r} — "
+                "4xx/5xx must stay attributable to a route (Refs #1963)."
+            )
+
+
+def _log_blocks(code: str) -> list[tuple[str, str]]:
+    """(name, body) of every ``log`` block; the site log has no name."""
+    blocks = []
+    for start in re.finditer(r"(?m)^\s*log(?:\s+([A-Za-z_][\w-]*))?\s*\{", code):
+        depth = 0
+        for pos in range(start.end() - 1, len(code)):
+            if code[pos] == "{":
+                depth += 1
+            elif code[pos] == "}":
+                depth -= 1
+                if depth == 0:
+                    blocks.append((start.group(1) or "", code[start.end() : pos]))
+                    break
+        else:
+            raise AssertionError(f"log block at offset {start.start()} is not closed")
+    return blocks
+
+
+class TestCaddyRedactionGuardFailsClosed:
+    """The guard itself (Refs #3232): it once read only the first rule of a
+    file, so a second, overriding rule for the same field went unnoticed."""
+
+    _QUERY_ONLY = '{field} regexp "[?].*" "?redigiert"'
+    _COMBINED = (
+        '{field} regexp "(?P<p>/(?:invite|password-reset)/[^/?]+/|/account/recovery/confirm/)[^/?]+|(?P<q>[?]).*" '
+        '"${{p}}${{q}}redigiert"'
+    )
+
+    _MASKED_RULES = (
+        'resp_headers>Content-Disposition regexp ";.*" "; filename=redigiert"',
+        'resp_headers>Hx-Trigger-After-Swap regexp "[^a-z, -].*" "redigiert"',
+        'request>headers>X-Health-Token regexp ".+" "redigiert"',
+        'request>headers>X-Csrftoken regexp ".+" "redigiert"',
+    )
+
+    def _block(self, *rules: str) -> str:
+        lines = [rule.format(field=field) for field in _REDIGIERTE_FELDER for rule in rules]
+        return "\n".join([*lines, *self._MASKED_RULES])
+
+    @pytest.mark.parametrize(
+        ("name", "canonical"),
+        [
+            ("HX-Current-URL", "Hx-Current-Url"),
+            ("referer", "Referer"),
+            ("content-disposition", "Content-Disposition"),
+            ("HX-Trigger-After-Swap", "Hx-Trigger-After-Swap"),
+            ("X-CSRFToken", "X-Csrftoken"),
+        ],
+    )
+    def test_go_canonical_header_key(self, name: str, canonical: str) -> None:
+        assert _go_canonical_header(name) == canonical
+
+    @pytest.mark.parametrize(
+        ("canonical", "browser"), [("Hx-Current-Url", "HX-Current-URL"), ("X-Csrftoken", "X-CSRFToken")]
+    )
+    def test_header_rule_in_browser_spelling_is_rejected(self, canonical: str, browser: str) -> None:
+        block = self._block(self._COMBINED).replace(f"request>headers>{canonical} ", f"request>headers>{browser} ")
+        with pytest.raises(AssertionError, match=f"canonical key '{canonical}'"):
+            _pruefe_redaktion(block, "probe")
+
+    @pytest.mark.parametrize("field", sorted(_MASKED_HEADER_PROBES))
+    def test_masked_header_without_its_rule_is_rejected(self, field: str) -> None:
+        block = "\n".join(line for line in self._block(self._COMBINED).splitlines() if not line.startswith(field))
+        with pytest.raises(AssertionError, match=f"kein 'regexp'-Log-Filter fuer '{re.escape(field)}'"):
+            _pruefe_redaktion(block, "probe")
+
+    def test_masked_header_rule_must_hide_the_data(self) -> None:
+        block = self._block(self._COMBINED).replace('";.*" "; filename=redigiert"', '"[?].*" "?redigiert"')
+        with pytest.raises(AssertionError, match="personal data"):
+            _pruefe_redaktion(block, "probe")
+
+    def test_combined_rule_passes(self) -> None:
+        _pruefe_redaktion(self._block(self._COMBINED), "probe")
+
+    def test_query_only_rule_leaves_tokens(self) -> None:
+        with pytest.raises(AssertionError, match="link token"):
+            _pruefe_redaktion(self._block(self._QUERY_ONLY), "probe")
+
+    def test_second_rule_for_the_same_field_is_rejected(self) -> None:
+        with pytest.raises(AssertionError, match="2 filter lines"):
+            _pruefe_redaktion(self._block(self._COMBINED, self._QUERY_ONLY), "probe")
+
+    @pytest.mark.parametrize(
+        "override",
+        ["request>uri query {\n    replace q REDACTED\n}", "request>uri hash", "request>uri delete"],
+        ids=["query", "hash", "delete"],
+    )
+    def test_a_later_filter_of_another_kind_is_rejected(self, override: str) -> None:
+        # Caddy keeps the last filter per field whatever its kind, so a later
+        # 'query' or 'hash' line silently replaces the regexp rule.
+        with pytest.raises(AssertionError, match="2 filter lines"):
+            _pruefe_redaktion(self._block(self._COMBINED) + "\n" + override, "probe")
+
+    def test_the_single_filter_line_must_be_the_regexp_rule(self) -> None:
+        block = self._block(self._COMBINED).replace(self._COMBINED.format(field="request>uri"), "request>uri hash")
+        with pytest.raises(AssertionError, match="regexp"):
+            _pruefe_redaktion(block, "probe")
+
+    @pytest.mark.parametrize("replacement", ["$1redigiert", "$p$qredigiert", "\\1redigiert"])
+    def test_replacement_syntax_outside_the_common_subset_is_rejected(self, replacement: str) -> None:
+        with pytest.raises(AssertionError, match="expand differently"):
+            _python_replacement(replacement, "probe")
+
+    def test_lookaround_is_rejected(self) -> None:
+        block = 'request>uri regexp "(?<=/confirm/)[^/?]+" "redigiert"'
+        with pytest.raises(AssertionError, match="RE2"):
+            _apply_rule(block, "request>uri", "probe", "/x/")
+
+    def test_log_blocks_are_split_by_name(self) -> None:
+        code = "log errors {\n output file /a {\n }\n}\nsite {\n log {\n  format filter {\n  }\n }\n}\n"
+        assert [name for name, _ in _log_blocks(code)] == ["errors", ""]
 
 
 class TestCaddyAccessLogQueryRedaction:
@@ -1568,19 +1814,27 @@ class TestCaddyAccessLogQueryRedaction:
             f"{path}: der Filter-Encoder muss weiterhin JSON ausgeben ('wrap json', Refs #1963)."
         )
 
+    @classmethod
+    def _site_logs(cls, path: Path) -> list[str]:
+        # Each log block is checked on its own: the error logger of the global
+        # options sits in the same file and must not stand in for the site log.
+        bodies = [body for name, body in _log_blocks(cls._code(path)) if not name]
+        assert bodies, f"{path}: no site 'log {{ ... }}' block (Refs #1963)."
+        return bodies
+
     @pytest.mark.parametrize("path", _CADDYFILES, ids=str)
     def test_query_bearing_fields_are_redacted(self, path: Path) -> None:
-        _pruefe_redaktion(self._code(path), str(path))
+        for body in self._site_logs(path):
+            _pruefe_redaktion(body, str(path))
 
     @pytest.mark.parametrize("path", _CADDYFILES, ids=str)
     def test_path_without_query_survives_untouched(self, path: Path) -> None:
         # Der Pfad ist die Debugging-Information, die erhalten bleiben soll —
         # eine zu gierige Regel wuerde 4xx/5xx unzuordenbar machen.
-        code = self._code(path)
-        muster, ersatz = _redaktionsregel(code, "request>uri", str(path))
-        assert re.sub(muster, ersatz, "/clients/42/documents/") == "/clients/42/documents/", (
-            f"{path}: die Redaktionsregel darf den Pfad nicht antasten (Refs #1963)."
-        )
+        for body in self._site_logs(path):
+            assert _apply_rule(body, "request>uri", str(path), "/clients/42/documents/") == "/clients/42/documents/", (
+                f"{path}: die Redaktionsregel darf den Pfad nicht antasten (Refs #1963)."
+            )
 
     @pytest.mark.parametrize("path", _CADDYFILES, ids=str)
     def test_retention_is_pinned_everywhere(self, path: Path) -> None:
@@ -1695,8 +1949,10 @@ class TestCaddyErrorLogRedaction:
     def test_error_log_keeps_the_path_readable(self, path: Path) -> None:
         # Ohne Pfad ist ein 502 keiner Route mehr zuzuordnen — die Redaktion
         # darf nur den Query-Teil treffen.
-        muster, ersatz = _redaktionsregel(self._fehler_block(path), "request>uri", f"{path} (Fehler-Logger)")
-        assert re.sub(muster, ersatz, "/clients/42/documents/") == "/clients/42/documents/", (
+        redigiert = _apply_rule(
+            self._fehler_block(path), "request>uri", f"{path} (Fehler-Logger)", "/clients/42/documents/"
+        )
+        assert redigiert == "/clients/42/documents/", (
             f"{path}: die Redaktionsregel des Fehler-Logs darf den Pfad nicht antasten (Refs #1963)."
         )
 

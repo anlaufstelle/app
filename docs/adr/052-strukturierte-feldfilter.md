@@ -50,3 +50,7 @@ Feldfilter bleiben JSONB-Abfragen; eine denormalisierte Wertetabelle wird nicht 
 - [ADR-043: Suchraum der Volltextsuche](043-suchraum-volltextsuche.md)
 - [Handbuch: Kontakte-Liste](../user-guide.md#kontakte-liste), [Personen](../user-guide.md#personen-suchen), [Fallliste](../user-guide.md#fallliste) und [persönliche Listenansichten](../user-guide.md#2b-persönliche-listenansichten)
 - [Threat-Model](../threat-model.md)
+
+## Nachtrag 2026-12-06: Suche über Personen- und Fallangaben ist entschieden (#2865)
+
+Der Context sagt, die Entscheidung über Suchprotokollierung in #2865 bleibe offen und eine erweiterte Personen-/Fallsuche werde hier nicht als umgesetzt erklärt. Das ist überholt. Am 03.12.2026 hat der Maintainer Variante A entschieden ([ADR-043, Nachtrag 2026-12-03](043-suchraum-volltextsuche.md)). Personenliste, globale Personensuche und Fallliste finden Personen und Fälle seitdem auch über ihre Angaben in `Client.search_text` und `Case.search_text`; die Trefferzeile zeigt nur „Treffer in den Angaben“. Der Suchraum umfasst damit nicht mehr nur Ereignis-Feldwerte und Personen-Pseudonyme. Ein Feldtreffer erzeugt wie die übrige Volltextsuche keinen Audit-Eintrag. Die strukturierten Feldfilter dieser ADR behalten ihre eigenen Audit-Regeln.

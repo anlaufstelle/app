@@ -528,6 +528,21 @@ def _visible(count: str | int | None) -> str | None:
     return None if count in (None, "", "—") else str(count)
 
 
+def _card_table_keys(*, squeezed: bool = False) -> dict[str, str]:
+    """Map the visible table names of preview and PDF back to the stable table keys.
+
+    The names come from the backend, as in the product code. ``squeezed`` drops
+    spaces like the PDF cells below. Two tables with one visible name could not
+    be told apart, so that fails here instead of mixing up their rows.
+    """
+    from core.reporting.registry import get_backend
+
+    labels = {key: str(label) for key, label in get_backend(_CARD).get_table_labels().items()}
+    keys = {(label.replace(" ", "") if squeezed else label): key for key, label in labels.items()}
+    assert len(keys) == len(labels), f"tables share a visible name: {labels}"
+    return keys
+
+
 def _card_rows(surface: str, text: str) -> list[tuple[str, str, str | None]]:
     """Table rows of the rendered card as ``(table, label, count)``.
 
@@ -545,20 +560,20 @@ def _card_rows(surface: str, text: str) -> list[tuple[str, str, str | None]]:
             for r in root.findall("./records/record")
         ]
     if surface == "preview":
-        from core.reporting.registry import get_backend
-
         # The preview names tables by their labels; map them back to the stable keys.
-        table_keys = {str(label): key for key, label in get_backend(_CARD).get_table_labels().items()}
+        table_keys = _card_table_keys()
         parser = _PreviewRows()
         parser.feed(text)
         rows = [(table_keys.get(row[0], row[0]), *row[1:]) for row in parser.rows if len(row) == 4]
         return [(row[0], row[1], _visible(row[2])) for row in rows if row[0] in _CARD_TABLES]
-    # pdf: one ``cell | cell | ...`` line per table row; wrapped cells carry stray spaces
+    # pdf: one ``cell | cell | ...`` line per table row; wrapped cells carry stray spaces.
+    # The table column carries the same names as the preview.
+    table_keys = _card_table_keys(squeezed=True)
     rows = []
     for line in text.split("\n"):
         cells = [cell.replace(" ", "") for cell in line.split(" | ")]
-        if len(cells) == 4 and cells[0] in _CARD_TABLES:
-            rows.append((cells[0], cells[1], _visible(cells[2])))
+        if len(cells) == 4 and table_keys.get(cells[0]) in _CARD_TABLES:
+            rows.append((table_keys[cells[0]], cells[1], _visible(cells[2])))
     return rows
 
 

@@ -49,9 +49,13 @@ class PackageExportForm(PackageSelectionForm):
                 name = _("%(type)s mit %(fields)s") % {"type": name, "fields": ", ".join(fields)}
             choices.append((kind.slug, name))
         cast("forms.MultipleChoiceField", self.fields["document_types"]).choices = choices
+        from core.services.knowledge_schema import without_knowledge_core_templates
+
         cast("forms.MultipleChoiceField", self.fields["field_templates"]).choices = [
             (field.slug, _entry_name(field))
-            for field in FieldTemplate.objects.for_facility(facility).order_by("name", "slug")
+            for field in without_knowledge_core_templates(FieldTemplate.objects.for_facility(facility)).order_by(
+                "name", "slug"
+            )
         ]
 
 

@@ -26,7 +26,8 @@ from core.services.security import RevocationReason, invite_token_generator, is_
 from core.services.security.origin import external_link_context
 from core.services.security.session_rotation import rotate_session_after_privilege_gain
 from core.signals.audit import get_client_ip
-from core.utils.ratelimit import ratelimit
+from core.utils.formatting import same_email_address
+from core.utils.ratelimit import login_username_key, ratelimit
 from core.views.mixins import anonymous_session_required
 from core.views.utils import is_get_navigable, safe_redirect_path
 
@@ -62,10 +63,10 @@ def resolve_post_login_url(request, redirect_to: str | None) -> str:
     return reverse("core:home")
 
 
-def _login_username_key(group, request):
-    """Ratelimit-Key aus Username: lowercased + gestrippt, damit 'Alice',
-    ' alice ' und 'alice' nicht als drei unabhängige Buckets zählen."""
-    return (request.POST.get("username") or "").lower().strip()
+# Normalized like the login form, so 'Alice', ' alice ' and a full-width
+# spelling of 'alice' fill one bucket (shared with the admin login and the
+# backup-code unlock).
+_login_username_key = login_username_key
 
 
 @method_decorator(ratelimit(key="ip", rate="5/m", method=UNSAFE, block=True), name="dispatch")
@@ -278,7 +279,13 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
         try:
             # A shared address names no account: picking one would attribute
             # the request to an arbitrary, possibly foreign account.
-            matches = list(User.objects.filter(email__iexact=email, is_active=True).order_by("pk")[:2])
+            # Same match rule as Django's reset mail: a look-alike address that
+            # only collides under the database's UPPER() names no account.
+            matches = [
+                account
+                for account in User.objects.filter(email__iexact=email, is_active=True).order_by("pk")
+                if same_email_address(email, account.email)
+            ]
             matched_user = matches[0] if len(matches) == 1 else None
             if matched_user is not None:
                 facility = getattr(matched_user, "facility", None)

@@ -11,7 +11,7 @@ Row Level Security ([ADR-005](005-facility-scoping-and-rls.md)) traegt nur, sola
 
 Drei realweltliche Stolperfallen bedrohen genau diese Voraussetzung:
 
-1. **Default-`postgres`-Image** (Verhalten in 16 wie 18 identisch, Refs #1039) legt den per `POSTGRES_USER` definierten Login automatisch als **Superuser** an. Wer das `.env`-Muster „App-User = POSTGRES_USER" naiv uebernimmt, faehrt RLS-frei in Produktion — ohne Warnung. Das ist ein Risiko beim Selbst-Hosting.
+1. **Default-`postgres`-Image** (Verhalten in 16 wie 18 identisch, Refs #1039) legt den per `POSTGRES_USER` definierten Login automatisch als **Superuser** an. Wer das `.env`-Muster „App-User = POSTGRES_USER" naiv uebernimmt, faehrt RLS-frei in Produktion — ohne Warnung. Der Sicherheitsbefund in #902 dokumentiert das als reales Selbst-Hosting-Risiko.
 2. **Migrationen, Restore und einige Retention-Schritte** brauchen Rechte, die ein NOSUPERUSER/NOBYPASSRLS-User nicht hat (`CREATE EXTENSION`, `ALTER TABLE … ENABLE ROW LEVEL SECURITY`, facility-uebergreifendes Pruning). Wenn die App-Rolle dafuer aufgemacht wird, faellt RLS auch im Normalbetrieb.
 3. **Erstinstallation** muss die App-Rollen ueberhaupt erst anlegen koennen — irgendeine Bootstrap-Identitaet mit Superuser-Rechten ist unvermeidbar.
 
@@ -46,7 +46,7 @@ Konkrete Folge-Festlegungen:
 
 ## Alternatives considered
 
-- **Single-Role mit `BYPASSRLS` fuer die App.** Verworfen: hebt das gesamte RLS-Gate auf. Das war der Ist-Zustand des Default-Images und genau dieses Risiko.
+- **Single-Role mit `BYPASSRLS` fuer die App.** Verworfen: hebt das gesamte RLS-Gate auf. Das war der Ist-Zustand des Default-Images und exakt das Risiko, das der Sicherheitsbefund in #902 sichtbar gemacht hat.
 - **Single-Role ohne Bypass + Migrationen ueber App-Rolle.** Verworfen: braucht entweder DDL-Rechte auf der App-Rolle (= effektiv Superuser-naehe) oder eine Sondermechanik, die RLS pro Migration temporaer abschaltet. Beide Varianten sind fragiler als zwei getrennte Rollen.
 - **Dynamischer Rollenwechsel per `SET ROLE` pro Request.** Verworfen: braucht eine Connection-Pool-Schicht ueber Django hinaus, plus zusaetzliche Audit-Komplexitaet. Liefert keinen Vorteil gegenueber „App-Rolle ohne Bypass" als Default — und ADR-018 nutzt fuer `super_admin` ohnehin Session-Variablen + OR-Branch statt Rollenwechsel.
 - **`SET ROLE app_user` im Migrate-Job** (statt der Ownership-Normalisierung oben), damit Objekte direkt app-owned entstehen. Verworfen (Refs #1085): BYPASSRLS haengt an `current_user` — nach `SET ROLE` auf die NOBYPASSRLS-App-Rolle greifen die RLS-Policies wieder, sodass RunPython-Datenmigrationen auf facility-gescopte Tabellen (ohne gesetztes `app.current_facility_id`) still **null Zeilen** treffen. Empirisch auf `postgres:18` bestaetigt. Stattdessen bleibt der Migrate-Job auf der BYPASSRLS-Admin-Rolle und normalisiert die Ownership *nach* dem Migrate.

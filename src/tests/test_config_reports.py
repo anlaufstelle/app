@@ -91,6 +91,38 @@ def test_report_page_explains_missing_bindings_and_displays_new_ones(client, adm
     assert reverse("core:config_fieldtemplate_update", args=[duration.pk]).encode() in response.content
 
 
+def test_report_behind_a_switched_off_module_names_the_module_instead_of_missing_bindings(
+    client, admin_user, facility, settings_obj
+):
+    make_source(facility)
+    client.force_login(admin_user)
+    detail_url = reverse("core:config_report_detail", args=["contact-time"])
+    unavailable = "Der Bericht ist für diese Einrichtung derzeit nicht verfügbar"
+    module_off = "Das Modul „Zeitbudget“ ist ausgeschaltet."
+
+    page = client.get(detail_url).content.decode()
+    assert "0 Bindungen" not in page
+    assert module_off in page and unavailable in page
+    board = client.get(reverse("core:config_report_list")).content.decode()
+    card = board[board.index('data-testid="config-report-contact-time"') :]
+    card = card[: card.index("</li>")]
+    assert "0 Bindungen" not in card
+    assert module_off in card
+    language = admin_user.preferred_language
+    admin_user.preferred_language = "en"
+    admin_user.save(update_fields=["preferred_language"])
+    english = client.get(detail_url, HTTP_ACCEPT_LANGUAGE="en").content.decode()
+    assert "The Time budget module is disabled." in english
+    admin_user.preferred_language = language
+    admin_user.save(update_fields=["preferred_language"])
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    page = client.get(detail_url).content.decode()
+    assert "0 Bindungen" not in page
+    assert module_off not in page and unavailable not in page
+
+
 def test_nonbinding_report_has_a_population_and_no_zero_warning(client, admin_user):
     client.force_login(admin_user)
     response = client.get(reverse("core:config_report_detail", args=["example"]))

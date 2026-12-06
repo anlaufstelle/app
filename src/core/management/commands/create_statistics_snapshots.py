@@ -65,6 +65,13 @@ class Command(BaseCommand):
                     return
                 self.stdout.write("Initial run: no successful installation run yet, creating snapshots.")
                 self._snapshot(options)
+                # A skipped facility ends the run without an error but also without a marker;
+                # the migrate job only warns on a non-zero exit.
+                if not has_successful_snapshot_run():
+                    raise CommandError(
+                        "Initial run incomplete: no success marker (see skipped or failed facilities above). "
+                        "The next migrate job repeats the run."
+                    )
             finally:
                 cursor.execute("SELECT pg_advisory_unlock(%s, %s)", INITIAL_RUN_LOCK)
 

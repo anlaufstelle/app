@@ -17,7 +17,7 @@ Konstrukte einschleppt.
 ``pytest.mark.architecture``: reiner Source-Scan ohne Datenbank, und der Test
 liest Dateien ausserhalb von ``src/`` (``THIRDPARTY-LICENSES.md`` im
 Repo-Wurzelverzeichnis) — im Mutmut-Lauf gibt es nur den ``mutants/``-Baum,
-der Marker deselektiert ihn dort (Prüfrunde-Lehre 29).
+der Marker deselektiert ihn dort.
 """
 
 from __future__ import annotations

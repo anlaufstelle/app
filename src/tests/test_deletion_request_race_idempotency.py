@@ -237,7 +237,7 @@ class TestUnrelatedIntegrityErrorStillSurfaces:
 
 @pytest.mark.django_db(transaction=True)
 class TestTrulyConcurrentClientDeletionRequest:
-    """Refs #2015 (Review): ZWEI wirklich parallele Requests, echte
+    """Refs #2015: ZWEI wirklich parallele Requests, echte
     DB-Constraint, kein injizierter Fehler.
 
     Die konstruierten Tests oben beweisen das Catch-/Reload-Verhalten, aber

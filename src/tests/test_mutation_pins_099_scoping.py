@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.scoping`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-scoping-1.json`` (Triage
-``reports/m-scratch/pins-scoping-1/triage-099-scoping-1.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 Alle 19 Survivors sitzen in den beiden ``ValueError``-Zweigen des Helfers
 (Event-Ablehnung, fehlendes ``request.current_facility``) und veraendern
@@ -38,7 +38,7 @@ Textvergleich (``str(excinfo.value) ==``) schliessen die Luecke:
   Prio 1 — der sichtbare Datenraum wird in keinem Fall erweitert, der
   Lookup schlaegt so oder so fehl, nur mit einer anderen Exception-Klasse.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

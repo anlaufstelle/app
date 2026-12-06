@@ -163,13 +163,13 @@ do_not_mutate = [
 # honoriert den CST-basierten Pragma-Pfad nur für Trailing-Comments an
 # SimpleStatementLines und Block-Headern — NICHT für Kommentare an
 # Argument-Zeilen INNERHALB mehrzeiliger Aufrufe (``ComplianceCheck(label=...,
-# # pragma: no mutate)``). Genau dort platziert die compliance-UI-String-
-# Pragmas; nach dem mutmut-3.5→3.6-Bump wurden sie still ignoriert (~400-500
+# # pragma: no mutate)``). Genau dort stehen die Pragmas der compliance-UI-
+# Strings; nach dem mutmut-3.5→3.6-Bump wurden sie still ignoriert (~400-500
 # UI-String-Mutanten tauchten wieder als Survivor auf und drückten den Score).
 # ``do_not_mutate_patterns`` greift zeilenbasiert per Regex (mutmut/mutation/
 # file_mutation.py, ``_ignored_pattern_lines``) und ist vom CST-Pfad unabhängig:
 # jede Zeile mit dem Pragma-Kommentar wird von der Mutation ausgenommen — das
-# stellt das frühere Verhalten wieder her, ohne die 144 Pragma-Kommentare
+# stellt die fruehere Ausnahme wieder her, ohne die 144 Pragma-Kommentare
 # anzufassen.
 do_not_mutate_patterns = ["# pragma: no mutate"]
 # Test-Verzeichnis: als iterable behandelt — String führt zur selben Zeichen-

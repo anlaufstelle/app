@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.compliance.breach_detection`` (Refs #2174).
 
 69 Survivors aus dem Voll-Mutationslauf auf ``d4eec1f8`` (Liste:
-``reports/m-scratch/batch-breach_detection-a.json``), betroffene Funktionen
+Mutations-Batch), betroffene Funktionen
 ``_post_webhook``, ``_detect_facility_action_burst``,
 ``_detect_user_action_burst``, ``run_system_detections``,
 ``detect_anonymous_login_bursts``, ``detect_mass_export``. Die reichhaltige
@@ -38,8 +38,8 @@ unabhaengig davon beobachtbar: wird der operatorseitig gesetzte Wert per
 falschen — Inline-Default zurueck. Beide Techniken zusammen pinnen ALLE
 ``_get_threshold``-Survivors dieses Batches als Klasse ``test``.
 
-Weitere empirisch verifizierte Aequivalenzen (Python-Shell-Nachweis im
-Bericht ``reports/m-pins-breach_detection-a-report.md``) — diese ruhen auf
+Weitere empirisch verifizierte Aequivalenzen (Python-Shell-Nachweis)
+— diese ruhen auf
 dokumentierten, deterministischen Sprach-/Bibliotheks-/SQL-Standard-Regeln,
 NICHT auf beobachtetem, ungarantiertem Planer-/Ausfuehrungsverhalten:
 ``str.encode("UTF-8")`` == ``str.encode("utf-8")`` (Codec-Namen sind
@@ -91,7 +91,7 @@ und dem Repo-Praezedenzfall ``test_mutation_pins_094_credentials.py`` auf
 Klasse ``test`` (Prio 3) korrigiert und ueber ``_delete_setting()`` gepinnt
 (siehe die ``*Default``-Testklassen unten).
 
-**Nachtrag (Familienreview, Teil 3):** ``x_run_system_detections__mutmut_15``
+**Nachtrag (Nachpruefung, Teil 3):** ``x_run_system_detections__mutmut_15``
 (``set_config('app.is_super_admin', 'true', true)`` ->
 ``SET_CONFIG('APP.IS_SUPER_ADMIN', 'TRUE', TRUE)``) galt als Teil der
 „SQL-/GUC-Case-Insensitivitaet"-Gruppe aequivalent — das war zu pauschal:

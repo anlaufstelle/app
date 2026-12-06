@@ -9,11 +9,13 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.test import override_settings
 from django.urls import reverse
+from django.utils import translation
 
 from core.forms import CaseForm, ClientForm, EpisodeForm
 from core.forms.facility_settings import FacilitySettingsForm
 from core.forms.workitems import WorkItemForm
 from core.models import AuditLog, DocumentType, DocumentTypeField, Settings
+from core.modules import MODULES
 from core.services.system import update_settings
 from core.services.system.settings import get_default_document_type
 
@@ -299,7 +301,50 @@ class TestFacilitySettingsView:
         assert "Dateien</legend>" in group
         for name in ("allowed_file_types", "max_file_size_mb", "max_storage_mb"):
             assert f'name="{name}"' in group
-        assert "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien." in group
+        assert "Diese Einstellungen gelten bei eingeschaltetem Modul „Dateien“." in group
+
+    @pytest.mark.parametrize(
+        ("language", "children"),
+        [
+            (
+                "de",
+                {
+                    "feature_cases": "„Personen“",
+                    "feature_episodes": "„Fälle“",
+                    "feature_goals": "„Fälle“",
+                    "feature_time_budget": "„Fälle“",
+                },
+            ),
+            (
+                "en",
+                {
+                    "feature_cases": "People",
+                    "feature_episodes": "Cases",
+                    "feature_goals": "Cases",
+                    "feature_time_budget": "Cases",
+                },
+            ),
+        ],
+    )
+    def test_submodule_switch_names_the_module_it_needs(self, client, admin_user, settings_obj, language, children):
+        """A submodule switch is disabled while its parent is off; its description says why (WCAG 1.3.1, 3.3.2)."""
+        admin_user.preferred_language = language
+        admin_user.save(update_fields=["preferred_language"])
+        client.force_login(admin_user)
+
+        content = client.get(reverse("core:facility_settings"), headers={"accept-language": language}).content.decode()
+
+        parser = _DescribedSwitches()
+        parser.feed(content)
+        for name, parent in children.items():
+            description = " ".join(parser.texts.get(target, "") for target in parser.described_by[name])
+            assert parent in description, f"{name}: {description!r}"
+        # A top-level module keeps its plain description.
+        with translation.override(language):
+            for key in ("clients", "workitems"):
+                module = MODULES[key]
+                described = " ".join(parser.texts.get(t, "") for t in parser.described_by[module.field])
+                assert described == str(module.help_text)
 
     @pytest.mark.parametrize("user_fixture", ["lead_user", "staff_user", "assistant_user", "super_admin_user"])
     def test_non_admin_roles_are_forbidden(self, client, request, settings_obj, user_fixture):
@@ -494,6 +539,33 @@ class TestFacilitySettingsView:
         content = client.get(reverse("core:verwaltung_uebersicht")).content.decode()
 
         assert content.count(f'href="{reverse("core:facility_settings")}"') >= 2
+
+
+class _DescribedSwitches(HTMLParser):
+    """Map each module switch to the ids that describe it and collect the text of every element by id."""
+
+    def __init__(self):
+        super().__init__()
+        self.described_by: dict[str, list[str]] = {}
+        self.texts: dict[str, str] = {}
+        self._open: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        attr = dict(attrs)
+        name = attr.get("name") or ""
+        if tag == "input" and name.startswith("feature_"):
+            self.described_by[name] = (attr.get("aria-describedby") or "").split()
+        if attr.get("id") and tag == "p":
+            self._open.append(attr["id"])
+            self.texts[attr["id"]] = ""
+
+    def handle_endtag(self, tag):
+        if tag == "p" and self._open:
+            self._open.pop()
+
+    def handle_data(self, data):
+        for element_id in self._open:
+            self.texts[element_id] += data
 
 
 class _SubmittedForm(HTMLParser):

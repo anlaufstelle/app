@@ -160,7 +160,7 @@ ls -1 "$RESTORE_SET_DIR" | wc -l   # erwartet: 7
 ls -1 "$RESTORE_SET_DIR"
 ```
 
-Weicht die Zahl ab, fehlt mindestens eine Datei oder der Übertrag ist unvollständig — vor dem Restore-Lauf ergänzen, nicht überspielen: Ohne Manifest bricht `restore.sh` ab. Zusätzlich `backup.sh --verify` gegen genau diesen Zeitstempel als Pflichtschritt **vor** dem eigentlichen Restore fahren — die leichtere Prüfung aus der Tabelle oben (Satzauswahl über das signierte Manifest, Probe-Restore, Live-DB-Vergleich) deckt Inhaltsfehler ab, die eine reine Dateizählung nicht findet.
+Weicht die Zahl ab, fehlt mindestens eine Datei oder der Übertrag ist unvollständig — vor dem Restore-Lauf ergänzen, nicht überspielen: Ohne Manifest bricht `restore.sh` ab. Auf einem fabrikfrischen Host ist `backup.sh --verify` nicht anwendbar: Es vergleicht mit der Live-Datenbank und wählt immer den jüngsten Satz unter `BACKUP_HOST_DIR` aus der `.env`. Die Inhaltsprüfung übernimmt `restore.sh` selbst vor jeder Umschaltung: Manifest, HMAC von DB, Medien und Manifest, Satzbindung, Import in eine eigene Wiederherstellungs-Datenbank und Abgleich der sechs Manifesttabellen. Auf einem Bestandshost mit befüllter Live-Datenbank bleibt `backup.sh --verify` die leichte Vorab-Prüfung des jüngsten lokalen Satzes.
 
 **Immer den vollständigen Sieben-Dateien-Satz holen.** Ohne einen benötigten Sidecar verweigern Restore bzw. Drill die Prüfung. Das signierte Manifest ist Pflicht: Ohne Manifest bricht `restore.sh` vor jeder Änderung ab („the mandatory manifest of the backup set is missing“), und es gibt keine Option, diese Prüfung zu umgehen. `backup.sh --verify` und `restore-drill.sh --prod` verlangen das Manifest ebenso und brechen ohne Manifest ab: `backup.sh --verify` mit `FEHLER: Kein signiertes Backup-Manifest in … gefunden.`, `restore-drill.sh --prod` in Schritt 0 mit `Zeilenzahl-Manifest fehlt`. Fehlt es im Off-Site-Bestand, den vollständigen Satz eines anderen Zeitstempels wählen.
 
@@ -659,15 +659,16 @@ Testdatenbank benutzt.
    festhalten; Dateinamensgleichheit ersetzt weder Schreibruhe noch den späteren
    Inhaltsabgleich. Zählprobe wie in [§5](#5-off-site-backup-beschaffen)
    beschrieben ausführen (`ls -1 "$RESTORE_SET_DIR" | wc -l` erwartet `7`) und
-   `backup.sh --verify` gegen `$RESTORE_TIMESTAMP` als Pflichtschritt vor dem
-   Restore-Lauf im Protokoll vermerken.
+   im Protokoll vermerken. Die Inhaltsprüfung des Satzes übernimmt `restore.sh`
+   in Schritt 4 vor der Umschaltung.
 4. [§6 Schritt 4](#schritt-4--db-backup-entschlüsseln--wiederherstellen)
    fortsetzen: Ziel-DB frisch und leer anlegen, Pfade abgleichen und Datenbank
    und Medien über `restore.sh` aus dem gerade befüllten Verzeichnis
-   wiederherstellen. Die dortige `&&`-Kette startet `web` vor dem Medien-Restore
-   als Transportziel; `cron` bleibt gestoppt.
+   wiederherstellen. Die dortige `&&`-Kette stoppt `web` und `cron`;
+   Medienprüfung und -aktivierung laufen in Einweg-`maintenance`-Containern.
 
-   `web` wartet über `depends_on` auf einen gesunden `clamav`. Der Scanner hängt
+   Beim späteren Start des Stacks (§6 Schritt 5) wartet `web` über
+   `depends_on` auf einen gesunden `clamav`. Der Scanner hängt
    im Prod-Stack zusätzlich am Netz `clamav-egress` und hält seine Signaturen im
    Volume `clamav-db`; `freshclam` aktualisiert sie ohne weiteres Zutun. Auf
    einem frischen Host lädt der erste Start die komplette Signaturdatenbank
@@ -831,7 +832,7 @@ Medien + Medien-HMAC vorhanden: JA / NEIN
 Manifest + Manifest-HMAC vorhanden: JA / NEIN
 Audit-HWM vorhanden: JA / NEIN
 Sieben-Dateien-Satz vollständig (Zählprobe `ls -1 | wc -l` = 7): JA / NEIN
-backup.sh --verify vor dem Restore-Lauf: OK / FAIL
+Satzprüfung von restore.sh (Manifest, HMAC, Sechs-Tabellen-Abgleich) vor der Umschaltung: OK / FAIL
 Off-Site-Rückholung auf drittem Rechner ohne Prod-Host: OK / FAIL
 Ankerpfad am Quellhost (eigener Wert oder Compose-Default):
 Ankerpfad in rekonstruierter Umgebung (eigener Wert oder Compose-Default):

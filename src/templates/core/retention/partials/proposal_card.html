@@ -77,13 +77,13 @@
             <div class="mb-2">
                 <label for="hold-reason-{{ proposal.pk }}" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Begründung" %} *</label>
                 <textarea id="hold-reason-{{ proposal.pk }}" name="reason" rows="2" required
-                          class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-1 focus:ring-accent"
+                          class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink focus:border-accent focus:ring-1 focus:ring-accent"
                           placeholder="{% trans 'Grund für den Hold...' %}"></textarea>
             </div>
             <div class="mb-3">
                 <label for="hold-expires-{{ proposal.pk }}" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Ablaufdatum" %} ({% trans "optional" %})</label>
                 <input id="hold-expires-{{ proposal.pk }}" type="date" {% app_date_attrs "date" %} name="expires_at"
-                       class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-1 focus:ring-accent">
+                       class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink focus:border-accent focus:ring-1 focus:ring-accent">
             </div>
             <div class="flex items-center gap-2">
                 <button type="submit"

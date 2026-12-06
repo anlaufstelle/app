@@ -3,7 +3,7 @@
 Quelle: ``src/core/services/security/credentials.py`` (Funktionen
 :func:`revoke_credentials`, :func:`_write_audit`, :func:`flush_user_sessions`);
 Mutantenbaum ``mutants/src/core/services/security/credentials.py``. Herkunft
-der Triage: die Survivor-Triage release-0.94 (Ledger des Meilensteins) (20 Survivors aus dem
+der Triage: die Survivor-Triage release-0.94 (20 Survivors aus dem
 0.93-Delta, adversarial gegengeprueft — die als „nur Kosmetik" abgetanen
 Log-Text-Mutanten wurden in der Verify-Runde widerlegt und sind hier gepinnt).
 

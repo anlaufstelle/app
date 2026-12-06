@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.audit.chain`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``chain-b``
-(``Prüfrunde-0.99/reports/m-scratch/batch-chain-b.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-chain-b/triage-099-chain-b.json``).
+(Mutations-Batch, Triage
+der Survivor).
 
 Das Modul ``core.services.audit.chain`` ist auf zwei Vollmutations-Batches
 verteilt: ``chain-a`` (``_canonical_payload``, ``_system_chain_latest_link_raw``,
@@ -44,7 +44,7 @@ Killt (Test je Zeile):
 - ``test_advisory_lock_id_verwendet_facility_spezifischen_namen``:
   ``x_advisory_lock_id__mutmut_11``.
 
-NICHT gepinnt (Triage-JSON, Klasse ``equivalent``): ``x_assign_chain_fields__mutmut_9``,
+NICHT gepinnt (Triage, Klasse ``equivalent``): ``x_assign_chain_fields__mutmut_9``,
 ``x_advisory_lock_id__mutmut_9`` (beide: ``SELECT`` -> ``select`` im SQL-Text)
 und ``x_compute_entry_hash__mutmut_8`` (``encode("utf-8")`` -> ``encode("UTF-8")``)
 — PostgreSQL-Schluesselwoerter sind gross-/kleinschreibungsunabhaengig und
@@ -240,8 +240,8 @@ def test_latest_link_order_by_hat_id_tiebreak(monkeypatch, facility):
     """Killt ``x__latest_link__mutmut_13``: ``.order_by("-timestamp", "-id")``
     -> ``.order_by("-timestamp", )`` — der pk-Tiebreak fehlt. Per Spy auf die
     tatsaechlichen ``order_by``-Argumente deterministisch gepinnt statt ueber
-    physische Zeilenreihenfolge bei einem Zeitstempel-Gleichstand (Standard-
-    block-Lehre zu Sortier-/pk-Tiebreak-Mutanten: ohne den ``-id``-Tiebreak
+    physische Zeilenreihenfolge bei einem Zeitstempel-Gleichstand (Regel
+    zu Sortier-/pk-Tiebreak-Mutanten: ohne den ``-id``-Tiebreak
     waere die 'juengste' Zeile bei zwei Zeilen mit identischem Zeitstempel
     nicht mehr deterministisch — ``assign_chain_fields`` koennte den falschen
     ``prev_hash`` uebernehmen)."""

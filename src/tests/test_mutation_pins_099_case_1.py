@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.case.cases`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``case-1``
-(``Prüfrunde-0.99/reports/m-scratch/batch-case-1.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-case-1/triage-099-case-1.json``). Die Batch hat 23
+(Mutations-Batch, Triage
+der Survivor). Die Batch hat 23
 Survivor-Mutanten in ``create_case`` (12) und ``assign_event_to_case`` (11) — alle bis auf
 einen sind Meldungs-Verlust-/Text-Varianten (Klasse ``test``, Prio 3) an sechs
 ``raise``-Stellen (``ValidationError``/``ValueError``): je EIN Pin pro Stelle mit exakter
@@ -50,7 +50,7 @@ class TestCreateCaseMessages:
     def test_client_falsche_facility_meldet_exakten_text(self, facility, staff_user, other_facility):
         """Pins ``x_create_case__mutmut_11`` (XX-Marker-Variante von "Person gehört
         nicht zur Einrichtung." — die None-/``_(None)``-Varianten an derselben Stelle
-        waren vor dieser Welle bereits gepinnt, nur der reine Text-Marker überlebte)."""
+        waren zuvor bereits gepinnt, nur der reine Text-Marker überlebte)."""
         foreign_client = Client.objects.create(
             facility=other_facility,
             contact_stage=Client.ContactStage.IDENTIFIED,

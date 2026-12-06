@@ -1,4 +1,5 @@
 import hashlib
+import html
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -68,6 +69,37 @@ def test_preview_is_required_and_backup_checksum_matches_download(admin_user, cl
     assert imports.count() == 1
     assert imports.get().detail["backup_sha256"] == hashlib.sha256(backup.content).hexdigest()
     assert imports.get().detail["sha256"] == hashlib.sha256(_PACKAGE).hexdigest()
+
+
+def test_backup_download_writes_one_config_export_per_download(admin_user, client):
+    DocumentType.objects.create(facility=admin_user.facility, slug="bestand", name="Bestand")
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    preview = _preview(client, url, _upload(client, url))
+    exports = AuditLog.objects.filter(action=AuditLog.Action.CONFIG_EXPORT)
+    assert not exports.exists()
+
+    draft = preview.context["draft_token"]
+    backup = client.post(url, {"action": "backup", "draft": draft})
+    assert backup.status_code == 200
+    entry = exports.get()
+    assert entry.facility_id == admin_user.facility_id
+    assert entry.user_id == admin_user.pk
+    assert entry.detail["sha256"] == hashlib.sha256(backup.content).hexdigest()
+    assert entry.detail["counts"]["objects"] > 0
+
+    client.post(url, {"action": "backup", "draft": draft})
+    client.post(url, {"action": "cancel", "draft": draft})
+    assert exports.count() == 2
+    assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_IMPORT).exists()
+
+
+def test_preview_without_backup_download_writes_no_config_export(admin_user, client):
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    preview = _preview(client, url, _upload(client, url))
+    client.post(url, {"action": "cancel", "draft": preview.context["draft_token"]})
+    assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_EXPORT).exists()
 
 
 def test_changed_configuration_replaces_preview_without_applying(admin_user, client):
@@ -308,3 +340,121 @@ def test_unexpected_error_on_confirm_keeps_the_rejection_and_answers_with_the_pa
     entry = AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT)
     assert entry.detail["operation"] == "rejected"
     assert any(record.exc_info for record in caplog.records)
+
+
+def test_update_without_prefilled_values_keeps_existing_quick_template_values(admin_user, client, doc_type_contact):
+    from core.models import QuickTemplate
+    from core.services.packages.export import export_package, package_to_yaml
+
+    facility = admin_user.facility
+    preset = QuickTemplate.objects.create(
+        facility=facility, document_type=doc_type_contact, name="Kurzkontakt", prefilled_data={"dauer": 15}
+    )
+    package = export_package(facility)
+    package["quick_templates"][0]["prefilled_data"] = {"dauer": 30}
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    upload = _upload(client, url, package_to_yaml(package).encode("utf-8"))
+    preview = _preview(client, url, upload, mode="update", include_quick_templates="on")
+    assert preview.context["can_confirm"]
+    result = client.post(url, {"action": "confirm", "draft": preview.context["draft_token"]})
+    assert result.status_code == 200
+    preset.refresh_from_db()
+    assert preset.prefilled_data == {"dauer": 15}
+
+
+_ENGLISH = {
+    "Erwartet wird ein Zeitstempel im Format ISO 8601.": "Expected an ISO 8601 timestamp.",
+    "Doppelter Slug %(slug)s.": "Duplicate slug %(slug)s.",
+    "Paket-YAML muss als UTF-8 kodiert sein.": "The package YAML must be UTF-8 encoded.",
+    "Doppelter Schlüssel %(key)s in Zeile %(line)s, Spalte %(column)s.": (
+        "Duplicate key %(key)s in line %(line)s, column %(column)s."
+    ),
+}
+
+
+class _CatalogWithExtraEntries:
+    """English translation that also knows the given entries, without touching the shipped catalog."""
+
+    def __init__(self, translation, entries):
+        self._translation = translation
+        self._entries = entries
+
+    def gettext(self, message):
+        return self._entries.get(message) or self._translation.gettext(message)
+
+    def __getattr__(self, name):
+        return getattr(self._translation, name)
+
+
+@pytest.mark.parametrize(
+    ("source", "expected", "german"),
+    [
+        (
+            b"schema_version: 2\npackage:\n  exported_at: gestern\n",
+            "package.exported_at: Expected an ISO 8601 timestamp.",
+            "Zeitstempel",
+        ),
+        (
+            b"schema_version: 2\ndocument_types:\n  - {slug: a, name: A}\n  - {slug: a, name: B}\n",
+            "document_types[1].slug: Duplicate slug 'a'.",
+            "Doppelter Slug",
+        ),
+        (b"\xff", "The package YAML must be UTF-8 encoded.", "UTF-8 kodiert"),
+        (b"schema_version: 2\nschema_version: 2\n", "Duplicate key 'schema_version' in line 2, column 1.", "Zeile"),
+    ],
+    ids=["schema", "schema-placeholder", "encoding", "yaml-placeholder"],
+)
+def test_upload_errors_follow_the_interface_language(admin_user, client, monkeypatch, source, expected, german):
+    from django.utils.translation import trans_real
+
+    english = _CatalogWithExtraEntries(trans_real.translation("en"), _ENGLISH)
+    monkeypatch.setitem(trans_real._translations, "en", english)
+    admin_user.preferred_language = "en"
+    admin_user.save(update_fields=["preferred_language"])
+    client.force_login(admin_user)
+    response = _upload(client, reverse("core:config_package_import"), source)
+    content = html.unescape(response.content.decode())
+    assert expected in content
+    assert german not in content
+
+
+def test_knowledge_core_template_in_package_is_named_and_can_be_left_out(admin_user, client):
+    from core.services.knowledge_schema import KNOWLEDGE_CATEGORY, ensure_knowledge_schema
+
+    ensure_knowledge_schema(admin_user.facility)
+    package = (
+        "schema_version: 2\n"
+        "field_templates:\n"
+        f"  - {{slug: {KNOWLEDGE_CATEGORY}, name: Kategorie A, field_type: select}}\n"
+        "  - {slug: thema, name: Thema, field_type: text}\n"
+        "document_types:\n"
+        "  - {slug: neuanlage, name: Neues Formular, field_refs: [{template_slug: thema}]}\n"
+    ).encode()
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+
+    rejected = _preview(client, url, _upload(client, url, package))
+    assert not rejected.context["can_confirm"]
+    assert rejected.context["report"].errors == [
+        (
+            KNOWLEDGE_CATEGORY,
+            "Diese Kennung ist den Kernfeldern der Wissensdatenbank vorbehalten. "
+            "Die Wissensdatenbank ist nicht Teil eines Konfigurationspakets. "
+            "Entfernen Sie diese Feldvorlage aus der Paketdatei oder wählen Sie sie beim Import ab.",
+        )
+    ]
+
+    upload = _upload(client, url, package)
+    selected = client.post(
+        url,
+        {
+            "action": "preview",
+            "draft": upload.context["draft_token"],
+            "scope": "selected",
+            "document_types": ["neuanlage"],
+            "on_existing": "keep",
+        },
+    )
+    assert selected.context["can_confirm"]
+    assert selected.context["report"].document_types.created == ["neuanlage"]

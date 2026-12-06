@@ -285,13 +285,19 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
             if budget_level in {"near", "over"}:
                 rows = qs.filter(pk__in=[pk for pk, budget in budgets.items() if budget.level == budget_level])
             if budget_order:
+                # Sort the keys only; the page loads its own cases below. ``sorted`` is
+                # stable, so ties keep the list order.
                 direction = 1 if budget_order == "asc" else -1
                 rows = sorted(
-                    rows,
-                    key=lambda case: direction * budgets[case.pk].utilization if case.pk in budgets else float("inf"),
+                    rows.values_list("pk", flat=True),
+                    key=lambda pk: direction * budgets[pk].utilization if pk in budgets else float("inf"),
                 )
         cases = self.paginate(rows, request)
         if show_budgets:
+            if budget_order:
+                # A case deleted or no longer listed since the keys were sorted is left out.
+                page_cases = qs.in_bulk(cases.object_list)
+                cases.object_list = [page_cases[pk] for pk in cases.object_list if pk in page_cases]
             if budgets is None:
                 budgets = case_time_budgets(
                     facility.pk,

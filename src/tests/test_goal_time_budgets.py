@@ -199,3 +199,87 @@ def test_goal_section_shows_budgets_in_hours_and_minutes(client, case_open, staf
     assert "<dd>-30 Min.</dd>" in milestone_block
     assert "110 Min." not in html and "95 Min." not in html
     assert "· 1 Std. 15 Min." in re.sub(r"\s+", " ", html)
+
+
+def _post_budget_at_all_goal_levels(client, case_open, goal, milestone, budget):
+    from core.services.case.goals import milestone_form_state_token
+
+    htmx = {"HTTP_HX_REQUEST": "true"}
+    return [
+        client.post(
+            reverse("core:goal_create", kwargs={"case_pk": case_open.pk}), {"title": "Neues Ziel", **budget}, **htmx
+        ),
+        client.post(
+            reverse("core:goal_update", kwargs={"case_pk": case_open.pk, "pk": goal.pk}),
+            {"title": goal.title, **budget},
+            **htmx,
+        ),
+        client.post(
+            reverse("core:milestone_create", kwargs={"case_pk": case_open.pk, "goal_pk": goal.pk}),
+            {"title": "Neuer Meilenstein", **budget},
+            **htmx,
+        ),
+        client.post(
+            reverse("core:milestone_update", kwargs={"case_pk": case_open.pk, "pk": milestone.pk}),
+            {"title": milestone.title, "expected_form_state": milestone_form_state_token(milestone), **budget},
+            **htmx,
+        ),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("hours", "minutes", "message"),
+    [
+        ("10001", "", "Das Zeitbudget darf höchstens 10.000 Stunden betragen."),
+        ("10000", "1", "Das Zeitbudget darf höchstens 10.000 Stunden betragen."),
+        ("0", "0", "Das Zeitbudget muss mindestens eine Minute betragen."),
+    ],
+)
+def test_goal_and_milestone_budgets_keep_the_limits_of_the_case_budget(
+    client, case_open, staff_user, settings_obj, hours, minutes, message
+):
+    from core.models import Milestone, OutcomeGoal
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    goal = create_goal(case_open, staff_user, "Beratung", time_budget_minutes=60)
+    milestone = create_milestone(goal, staff_user, "Erstgespräch", time_budget_minutes=30)
+    client.force_login(staff_user)
+
+    responses = _post_budget_at_all_goal_levels(
+        client, case_open, goal, milestone, {"time_budget_hours": hours, "time_budget_remainder": minutes}
+    )
+
+    assert [(response.status_code, response.content.decode()) for response in responses] == [(409, message)] * 4
+    assert list(OutcomeGoal.objects.filter(case=case_open).values_list("time_budget_minutes", flat=True)) == [60]
+    assert list(Milestone.objects.filter(goal__case=case_open).values_list("time_budget_minutes", flat=True)) == [30]
+
+
+def test_goal_and_milestone_accept_the_maximum_and_empty_fields_remove_the_budget(
+    client, case_open, staff_user, settings_obj
+):
+    from core.models import Milestone, OutcomeGoal
+
+    settings_obj.feature_time_budget = True
+    settings_obj.save(update_fields=["feature_time_budget"])
+    goal = create_goal(case_open, staff_user, "Beratung", time_budget_minutes=60)
+    milestone = create_milestone(goal, staff_user, "Erstgespräch", time_budget_minutes=30)
+    client.force_login(staff_user)
+
+    maximum = {"time_budget_hours": "10000", "time_budget_remainder": "0"}
+    responses = _post_budget_at_all_goal_levels(client, case_open, goal, milestone, maximum)
+
+    assert [response.status_code for response in responses] == [200] * 4
+    assert set(OutcomeGoal.objects.filter(case=case_open).values_list("time_budget_minutes", flat=True)) == {600_000}
+    assert set(Milestone.objects.filter(goal__case=case_open).values_list("time_budget_minutes", flat=True)) == {
+        600_000
+    }
+
+    milestone.refresh_from_db()
+    empty = {"time_budget_hours": "", "time_budget_remainder": ""}
+    responses = _post_budget_at_all_goal_levels(client, case_open, goal, milestone, empty)[1::2]
+
+    assert [response.status_code for response in responses] == [200] * 2
+    goal.refresh_from_db()
+    milestone.refresh_from_db()
+    assert (goal.time_budget_minutes, milestone.time_budget_minutes) == (None, None)

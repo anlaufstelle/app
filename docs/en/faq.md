@@ -26,7 +26,7 @@ Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the requir
 
 ### Where is the list, and what can it not do?
 
-Select **Events** in the work area of the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, documentation type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
+Select **Events** in the work area of the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, document type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
 
 Search covers only **pseudonym and event search text**, from two characters onwards. Encrypted or effectively elevated/high field values, case titles and file contents are excluded. Person and case filters use selection fields without autocomplete or search suggestions. Expand rows to see permitted field values; the **ID** above the row opens the detail page. Search, **Today | Week | Month | Period** and **Filters** share one row; changes apply immediately, or through **Filter** without JavaScript. Chips remove individual filters, and **Entry channel** separates tallies from other contacts. The result count and day headings show full filtered totals, even across page boundaries. The list offers no export or bulk actions. List and filter requests create no audit entry. Filters stay in the address across pagination and Back/Forward. See the [Contacts list user guide](user-guide.md#contacts-list) and its [permissions table](user-guide.md#who-can-do-what).
 
@@ -46,7 +46,7 @@ Without a case the period starts at the event date; in an open case at last
 substantive activity (fallback creation); in a closed case at closure. A document
 type maximum period shortens only: the earliest deadline wins. Holds and Art. 18
 protect retention deletion, person anonymization and history redaction. Lead and
-facility admin create/lift holds directly in person, case and event records;
+application support create/lift holds directly in person, case and event records;
 system administration can lift them in the system list.
 
 Without events, the `retention_identified_days` inactivity period applies only to pseudonym-only people without open cases. The anchor is the latest person change (`updated_at`), substantive case activity (`last_activity_at`), task change or attachment change on the person or case (creation, replacement or removal). People with additional details without events are excluded from automatic anonymization; the proposal path currently supports only events, and automatic retention enforcement for these people is missing. Pseudonym-only people without events but with an open case are excluded from the inactivity path. The facility regularly reviews people with additional details without events and submits a deletion request where necessary; it records the review interval in the deletion concept. See [`anonymization.py`](../../src/core/retention/anonymization.py).
@@ -77,7 +77,7 @@ The [User Guide § 7](https://github.com/anlaufstelle/app/blob/main/docs/en/user
 | Section | Contents |
 |---|---|
 | [The three tabs at a glance](https://github.com/anlaufstelle/app/blob/main/docs/en/user-guide.md#the-three-tabs-at-a-glance) | Tasks, shared period and reasons for differing figures |
-| Statistics dashboard | Period selection, year navigation, charts and documentation type filter |
+| Statistics dashboard | Period selection, year navigation, charts and document type filter |
 | Event list / PDF export | Personal event CSV in the Overview; report PDFs in Dataset reports |
 | Example activity report | Fixed-layout example, explicitly not a binding official report |
 | Dataset reports (CSV / JSON / XML / PDF) | Select card, preview, download; completeness notes and k-anonymity |
@@ -96,7 +96,7 @@ The three tabs serve different tasks:
 - **Dataset reports:** specialist evaluations with preview and CSV/JSON/XML/PDF, including **General key figures** and **Sum of number fields**. Small counts are suppressed and person pseudonyms are absent; this alone does not guarantee anonymity.
 - **Releases:** marked file releases with reporting periods and warnings about distinct, overlapping periods of the same report. Previews and sharing outside the application are absent.
 
-Switching tabs keeps the period. Releases lists releases regardless of it; the documentation type filter affects only the Overview and its event list.
+Switching tabs keeps the period. Releases lists releases regardless of it; the document type filter affects only the Overview and its event list.
 
 Report administration offers settings for report cards, columns and permitted display formats. The example chart marks suppressed values as gaps. [Configure facility reports](admin-guide.md#configure-facility-reports).
 
@@ -108,5 +108,5 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-30 -->
-<!-- source-hash: 488d30286e514951986d7fddfb98b8a250b6b4b4 -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 068c24a62d6a8aefeb18c87234adc6d6aa4aecdc -->

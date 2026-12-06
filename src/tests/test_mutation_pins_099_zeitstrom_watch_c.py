@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.zeitstrom_watch`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-zeitstrom_watch-c.json``
-(Triage ``triage-099-zeitstrom_watch-c.json``). Deckt zwei Funktionen ab:
+Quelle: Mutations-Batch
+(Triage der Survivor). Deckt zwei Funktionen ab:
 ``_feed_projection`` (die Zusammenstellung des Zeitstrom-Feeds aus
 Ereignissen/Aktivitaeten/Aufgaben/Hausverboten je Zeitfenster und Typ-Filter)
 und ``_visible_field_configs`` (die je Anfrage EINE gebuendelte Metadaten-
@@ -76,10 +76,10 @@ dort wiederum aus ``test_mutation_pins_098_client_export.py`` uebernommen).
   nicht.
 
 Alle 14 Urteile sind unten je durch einen tatsaechlichen Testlauf UNTER der
-jeweiligen Mutante bestaetigt (Bericht Abschnitt 3, ``Mutationstest-Auswertung``:
+jeweiligen Mutante bestaetigt (Ergebnis:
 ``GRUEN-BESTAETIGT-AEQUIVALENT``) statt nur behauptet.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

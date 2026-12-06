@@ -43,7 +43,8 @@
     function update() {
         const busy = request !== null || pending !== null;
         const reason = request !== null ? loading : null;
-        loading.hidden = request === null;
+        // The status region stays in the tree; setting its text announces the loading.
+        loading.textContent = request === null ? "" : loading.dataset.loadingText || "";
         fields.setAttribute("aria-busy", String(request !== null));
         // An article without a loaded type cannot be saved; the hint says so while none is chosen.
         // After a failed load the buttons are free again like the others: the submit guard below

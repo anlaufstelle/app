@@ -4,7 +4,7 @@ Refs #2174,
 #2193.
 
 Quelle: atomarer Vollmutations-Messlauf (Batch ``workitems-a``), Funktion
-``build_inbox_sections`` — der groesste Einzel-Batch der Welle (121
+``build_inbox_sections`` — der groesste Einzel-Batch des Laufs (121
 Survivoren). Die Funktion baut Querysets, Sektionen und Filterkontext der
 WorkItem-Inbox; sie gibt selbst KEIN HTML aus, jede Abweichung ist an der
 Reihenfolge der zurueckgegebenen Listen, an einzelnen Dict-Werten oder an

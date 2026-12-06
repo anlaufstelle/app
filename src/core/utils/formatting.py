@@ -2,8 +2,21 @@
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import date
 from typing import Any
+
+
+def same_email_address(entered: str, stored: str) -> bool:
+    """Compare an entered with a stored e-mail address like Django's password reset.
+
+    The account lookup (``email__iexact``) compares with ``UPPER()``, whose
+    Unicode mapping depends on the database locale and may fold look-alike
+    characters such as the dotless i onto ASCII. NFKC plus ``casefold`` follows
+    Unicode TR 36 like ``PasswordResetForm`` (CVE-2019-19844), so a look-alike
+    address matches no foreign account.
+    """
+    return unicodedata.normalize("NFKC", entered).casefold() == unicodedata.normalize("NFKC", stored).casefold()
 
 
 def isoformat_or_none(value: Any) -> str | None:

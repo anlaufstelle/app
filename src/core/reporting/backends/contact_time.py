@@ -9,10 +9,13 @@ are published only as a whole and only while the totals they add up to are
 published themselves.
 
 A goal counts as achieved when it was achieved by the last day of the period
-(``achieved_at <= date_to``), so a later click cannot shift contacts of a past
-period between two requests. A category is a bucket of people (K0-b): each row
+(``achieved_at <= date_to``), so a later achievement cannot shift contacts of a
+past period between two requests. Undoing the mark clears the date and moves the
+goal's contacts to the open goals in every period, past ones included; marking it
+again sets today's date. A category is a bucket of people (K0-b): each row
 carries its distinct persons, contacts without a person counting as one each,
-and falls below the threshold on either count. The subtotal columns of both
+and falls below the threshold on either count. Its minutes also need k persons
+among the contacts with a duration. The subtotal columns of both
 breakdowns fall when one of their intersections has fewer than k contacts or
 k persons.
 """
@@ -306,13 +309,24 @@ class ContactTimeBackend(DatasetBackend):
         )
 
 
+def _people_count(groups) -> int:
+    """Distinct persons of disjoint contact groups; a contact without a person stays one person."""
+    groups = list(groups)
+    return len(set().union(*(group.clients for group in groups))) + sum(group.anonymous for group in groups)
+
+
 def _guard_minutes(link: dict, threshold: int) -> dict:
-    """Row rule of the first breakdown, plus the person count that gates the row (K0-b)."""
+    """Row rule of the first breakdown, plus the person counts that gate the row and its minutes (K0-b)."""
     parts = link.pop("contributors_by_part")
     people = link.pop("people_by_part")
     link[PERSONS_KEY] = len(link.pop("people"))
     contributors = sum(parts.values())
-    if contributors < threshold or 0 < link["events"] - contributors < threshold:
+    if (
+        contributors < threshold
+        or 0 < link["events"] - contributors < threshold
+        # The row's persons include contacts without a duration; its minutes may still be one person's time.
+        or _people_count(people.values()) < threshold
+    ):
         link["minutes"] = link["billable_minutes"] = None
     elif _small_part(parts, people, threshold):
         link["billable_minutes"] = None

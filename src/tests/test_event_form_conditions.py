@@ -14,7 +14,7 @@ Deckt die neue ``DynamicEventDataForm``-Logik ab:
   Update-Views aus den Original-``data_json``-Markern befüllen.
 * Decimal-vs-float-Gleichheit (Django-Number-Felder) explizit.
 
-``conftest.py`` bleibt unangetastet (Parallel-Agent P6); Bedingungen werden hier
+``conftest.py`` bleibt unangetastet; Bedingungen werden hier
 lokal über Helfer gebaut (Basis: die Bestands-Fixtures ``facility`` /
 ``doc_type_contact`` mit ``dauer``/number + ``notiz``/textarea).
 """

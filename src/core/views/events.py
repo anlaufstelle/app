@@ -1559,8 +1559,8 @@ class EventDeleteView(StaffRequiredMixin, View):
             # bringen; der partielle Unique-Index macht den Verlierer sicher.
             # Ohne dieses Netz endete er im 500 statt in derselben Meldung, die
             # der Idempotenz-Treffer ausgibt.
-            # ``created`` wird hier bewusst NICHT ausgewertet (Refs #2015,
-            # Review): Anders als bei Person, Fall und Zusammenfuehrung hat
+            # ``created`` wird hier bewusst NICHT ausgewertet (Refs #2015):
+            # Anders als bei Person, Fall und Zusammenfuehrung hat
             # dieser Pfad keine getrennte „laeuft bereits"-Meldung — er gibt
             # beim Erstfund dieselbe Zeile aus wie beim Anlegen. Erstantrag,
             # Idempotenz-Treffer und Renn-Verlierer sind damit schon per

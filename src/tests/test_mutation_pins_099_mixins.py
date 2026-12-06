@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.forms.mixins`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
-``triage-099-forms-3.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 * **``xǁPinnedClientMixinǁapply_client_pin__mutmut_13``**: die
   Pin-Manipulations-Meldung („Die Personenzuordnung kann nach dem Anlegen
@@ -13,7 +13,7 @@ Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
   Meldung EXAKT, ueber ``CaseForm`` als Traeger des gemeinsamen
   ``PinnedClientMixin``.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

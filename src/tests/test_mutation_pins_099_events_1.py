@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.events.history_diff`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-1.json`` (Triage
-``triage-099-events-1.json``). Alle 63 Survivor-Mutanten dieses Batches
+Quelle: Mutations-Batch (Triage
+der Survivor). Alle 63 Survivor-Mutanten dieses Batches
 sitzen im selben Modul: die Diff-/Maskierungs-Logik fuer
 ``EventHistory``-Eintraege (Vorrang-Regel #1961: restricted > Datei-Marker >
 berechtigt ? Klartext : encrypted > Roh-/Formatierungswert).
@@ -15,7 +15,7 @@ keine DB-Objekte ausser einem echten Rollen-User fuer die
 Sichtbarkeitspruefung. Das haelt die Suite schnell und die Assertions exakt
 auf die mutierte Zeile fokussiert.
 
-``_encryption_key`` liegt modulweit an (Lehre 112), auch wenn nicht jeder
+``_encryption_key`` liegt modulweit an, auch wenn nicht jeder
 Test hier tatsaechlich verschluesselt.
 """
 
@@ -412,7 +412,7 @@ def test_diff_update_redacted_unredacted_side_keeps_its_full_masking(staff_user,
 
 # ---------------------------------------------------------------------------
 # _diff_update — 9 Mutanten, davon 3 gepinnt (7, 8, 49) und 6 equivalent
-# (54, 59, 72, 76, 84, 88 — siehe Bericht)
+# (54, 59, 72, 76, 84, 88)
 # ---------------------------------------------------------------------------
 
 

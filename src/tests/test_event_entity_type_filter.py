@@ -37,7 +37,7 @@ def doc_type_client(facility):
 
 @pytest.mark.django_db
 class TestEventMetaFormEntityTypeFilter:
-    """Brief-Punkt 1: ``EventMetaForm.document_type``-Queryset."""
+    """Punkt 1: ``EventMetaForm.document_type``-Queryset."""
 
     def test_client_type_excluded_from_queryset(self, facility, doc_type_client, doc_type_contact):
         form = EventMetaForm(facility=facility)
@@ -48,7 +48,7 @@ class TestEventMetaFormEntityTypeFilter:
 
 @pytest.mark.django_db
 class TestZeitstromDropdownEntityTypeFilter:
-    """Brief-Punkt 3: Zeitstrom-Filter-Dropdown."""
+    """Punkt 3: Zeitstrom-Filter-Dropdown."""
 
     def test_client_type_excluded(self, client, staff_user, doc_type_client, doc_type_contact):
         client.force_login(staff_user)
@@ -61,7 +61,7 @@ class TestZeitstromDropdownEntityTypeFilter:
 
 @pytest.mark.django_db
 class TestStatisticsDropdownEntityTypeFilter:
-    """Brief-Punkt 4: Statistik-Filter-Dropdown."""
+    """Punkt 4: Statistik-Filter-Dropdown."""
 
     def test_client_type_excluded(self, client, lead_user, doc_type_client, doc_type_contact):
         client.force_login(lead_user)
@@ -74,7 +74,7 @@ class TestStatisticsDropdownEntityTypeFilter:
 
 @pytest.mark.django_db
 class TestAttachmentsDropdownFileFieldFilter:
-    """Brief-Punkt 5 (Attachments-Filter-Dropdown), E21-REVIDIERT.
+    """Punkt 5 (Attachments-Filter-Dropdown), E21-REVIDIERT.
 
     **Anforderungsaenderung M24/AP4 (Refs #1738, ADR-039):** P2 hatte hier
     ``entity_type=event`` gepinnt, ausdruecklich begruendet mit „Attachments
@@ -126,7 +126,7 @@ class TestAttachmentsDropdownFileFieldFilter:
 
 @pytest.mark.django_db
 class TestEventFieldsPartialEntityTypeFilter:
-    """Brief-Punkt 2 (EventFieldsPartialView): client-Typ ⇒ 404."""
+    """Punkt 2 (EventFieldsPartialView): client-Typ ⇒ 404."""
 
     def test_client_type_404(self, client, staff_user, doc_type_client):
         client.force_login(staff_user)
@@ -139,7 +139,7 @@ class TestEventFieldsPartialEntityTypeFilter:
 
 @pytest.mark.django_db
 class TestEventCreatePostReRenderEntityTypeFilter:
-    """Brief-Punkt 2 (#774-Guard): client-Typ im invalid-meta-Re-Render-Pfad
+    """Punkt 2 (#774-Guard): client-Typ im invalid-meta-Re-Render-Pfad
     darf weder Feldlabels leaken noch ein Event anlegen.
 
     Muster identisch zu
@@ -179,7 +179,7 @@ class TestEventCreatePostReRenderEntityTypeFilter:
 
 @pytest.mark.django_db
 class TestResolveDefaultDocumentTypeEntityTypeFilter:
-    """Brief-Punkt 6: ``resolve_default_document_type`` ignoriert einen client-Default."""
+    """Punkt 6: ``resolve_default_document_type`` ignoriert einen client-Default."""
 
     def test_client_default_ignored(self, facility, doc_type_client):
         Settings.objects.create(facility=facility, default_document_type=doc_type_client)
@@ -220,7 +220,7 @@ class TestTallyDocumentTypesEntityTypeFilter:
     """``services.events.tally.build_tally_summary`` — Strichlisten-Panel auf der Zeitstrom-Seite.
 
     Nicht im Brief namentlich genannt. Die Funktion baut das Dropdown/Panel
-    der "+1"-Strichliste (direkt neben dem in Brief-Punkt 3 gefixten
+    der "+1"-Strichliste (direkt neben dem in Punkt 3 gefixten
     Zeitstrom-Filter-Dropdown, selbe View) und wird von ``create_event()``
     fuer Events verwendet — faellt unter "GESAMTER Event-Pfad".
     """

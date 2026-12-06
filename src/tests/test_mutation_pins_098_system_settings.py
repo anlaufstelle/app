@@ -2,8 +2,8 @@
 
 Refs #2193.
 
-Quelle: Batch ``export-settings`` der Survivor-Triage (``triage-096-audit-
-settings-forms.json``). Gepinnt werden drei Mutanten-Familien der
+Quelle: Batch ``export-settings`` der Survivor-Triage.
+Gepinnt werden drei Mutanten-Familien der
 SETTINGS_CHANGE-Audit-Zeile:
 
 * **``_jsonable``**: dreht ``value is None`` in ``value is not None`` um. Fuer
@@ -27,7 +27,7 @@ expliziten ``default`` — ein weggelassenes Argument landet als ``""``
 
 Konventionen wie ``test_mutation_pins_096_settings.py``: Zusicherungen
 vergleichen EXAKT (``==``/``is``); Fixtures kommen aus
-``src/tests/conftest.py``. ``_encryption_key`` liegt modulweit an (Lehre 112):
+``src/tests/conftest.py``. ``_encryption_key`` liegt modulweit an:
 der Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

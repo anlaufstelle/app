@@ -48,5 +48,5 @@
 <ul class="space-y-1 text-sm text-ink">{% for path, message in report.warnings %}<li class="break-words">{{ path }} · {{ message }}</li>{% endfor %}</ul>
 {% endif %}
 {% if report.errors %}
-<ul role="alert" class="space-y-1 text-sm text-danger">{% for path, message in report.errors %}<li class="break-words">{{ path }} · {{ message }}</li>{% endfor %}</ul>
+<ul role="alert" class="space-y-1 text-sm text-red-600">{% for path, message in report.errors %}<li class="break-words">{{ path }} · {{ message }}</li>{% endfor %}</ul>
 {% endif %}

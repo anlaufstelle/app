@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.import_engine``.
 
-Quelle: Füllauftrag #2193,
-Batch ``merge-crud`` (``triage-096-events-import.json``). Gepinnt wird der
+Quelle: Ticket #2193,
+Batch ``merge-crud``. Gepinnt wird der
 zweite Erkennungsweg (RIFF-Container) von
 :func:`~core.services.import_engine._binary_kind`
 (#2128):

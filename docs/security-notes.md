@@ -4,7 +4,7 @@ Dokumentiert bewusste Security-Entscheidungen, die beim Audit der Tiefenanalyse 
 
 ---
 
-## `core_user` bleibt RLS-frei (Entscheidung)
+## `core_user` bleibt RLS-frei
 
 **Status:** Design-Entscheidung, kein Fix notwendig.
 
@@ -33,7 +33,7 @@ Der Retro-Audit #600 hat die Liste der RLS-geschützten Tabellen vollständig du
 
 ---
 
-## `SESSION_COOKIE_SAMESITE = "Lax"` bleibt (Entscheidung)
+## `SESSION_COOKIE_SAMESITE = "Lax"` bleibt
 
 **Status:** Design-Entscheidung mit Rationale.
 
@@ -613,7 +613,7 @@ Alle Workflows unter `.github/workflows/` haben einen expliziten `permissions:`-
 | [`test-smoke.yml`](../.github/workflows/test-smoke.yml) | Top-Level | `contents: read` |
 | [`test.yml`](../.github/workflows/test.yml) | Top-Level | `contents: read` |
 
-`issues: write` in `perf-nightly` ist nötig, weil [`peter-evans/create-issue-from-file`](https://github.com/peter-evans/create-issue-from-file) bei einer Budget-Regression automatisch ein Issue anlegt. `id-token: write` in `release.yml` braucht der Schritt „Sign the pushed image (cosign keyless)“ des Jobs `build-and-push`: Cosign holt sich darüber ein OIDC-Token für die schlüssellose Signatur des Image-Digests. Der Job `dry-run` startet nur von Hand, bricht im ersten Schritt ab, wenn das Repository nicht privat ist oder nicht `anlaufstelle/stage` heißt (als Schritt, damit ein Fehlstart sichtbar rot endet), und braucht `packages: write` nur, weil der Scan das Image per Digest aus der Registry liest; er setzt keine Registry-Tags. Die als dev-only markierten Workflows entfernt der Release-Build aus dem öffentlichen Baum.
+`issues: write` in `perf-nightly` ist nötig, weil der Workflow bei einer Budget-Regression per `gh issue comment` das offene Issue kommentiert oder per `gh issue create` ein neues anlegt. `id-token: write` in `release.yml` braucht der Schritt „Sign the pushed image (cosign keyless)“ des Jobs `build-and-push`: Cosign holt sich darüber ein OIDC-Token für die schlüssellose Signatur des Image-Digests. Der Job `dry-run` startet nur von Hand, bricht im ersten Schritt ab, wenn das Repository nicht privat ist oder nicht `anlaufstelle/stage` heißt (als Schritt, damit ein Fehlstart sichtbar rot endet), und braucht `packages: write` nur, weil der Scan das Image per Digest aus der Registry liest; er setzt keine Registry-Tags. Die als dev-only markierten Workflows entfernt der Release-Build aus dem öffentlichen Baum.
 
 ### Umgesetzt: SHA-Pinning aller Actions
 
@@ -921,7 +921,8 @@ aber die Annahme, auf der der Guard aus K1/K2 rechnet. Beide Maßnahmen gemeinsa
 *Status (a): **mitigiert***
 (#1768). `_drop_person_derived_breakdowns`
 in [`external_report.py`](../src/core/reporting/external_report.py) ist ein einzelner,
-benannter Guard mit **einer** Bedingung (`unique_clients < k`), den alle drei Wrapper aufrufen; er
+benannter Guard mit **einer** Bedingung (`unique_clients < k`), den beide Einstiege
+(`build_external_report`, `suppress_sample_report_1_stats`) über `_finalize_report` aufrufen; er
 entfernt dann `by_age_cluster` **und** `by_contact_stage` vollständig aus dem Artefakt — Key weg, nicht
 nur Werte auf `None`. Eine bloß genullte Alterszeile wäre selbst noch die Aussage „in dieser
 Altersgruppe gibt es mindestens ein Ereignis". Ereignisabgeleitete Aggregate (`total_contacts`/`total`,
@@ -989,8 +990,8 @@ in derselben Umsetzungswelle wie K1/K2):
    bestehenden Randsummen-Regel R14 (`total < k` ⇒ Randsumme selbst unterdrücken) und zur
    Sekundär-Suppression A6.1. Ohne die publizierte Randsumme ist die Partition nicht mehr
    auflösbar. Umgesetzt als `drop_person_margin_on_person_suppression` in
-   [`external_report.py`](../src/core/reporting/external_report.py), aufgerufen von allen
-   Wrappern; test-gepinnt in
+   [`external_report.py`](../src/core/reporting/external_report.py), aufgerufen von beiden
+   Einstiegen über `_finalize_report`; test-gepinnt in
    `test_external_report_service.py::TestPersonenkriteriumInDenWrappern::test_externer_bericht_unterdrueckt_zelle_einer_einzelnen_person`.
    Die Regel ist bewusst **schärfer** als der Fixpunkt-Guard: dessen Kriterium ist der exakte Pin,
    während hier schon die *Einengung* auf ein k-schmales Intervall genügt — in der Konstruktion oben
@@ -1823,8 +1824,9 @@ endet (der Lauf ist idempotent).
 ### Beobachtung
 
 Der Login trägt zwei Rate-Limits ([`auth.py`](../src/core/views/auth.py), Refs #598):
-ein IP-Limit (`5/m`, Schlüssel `ip`) und ein Username-Limit (`10/h`, Schlüssel = normalisierter
-`POST['username']`). Das Username-Limit bucketet auf den eingegebenen Namen — **nicht** auf die
+ein IP-Limit (`5/m`, Schlüssel `ip`) und ein Username-Limit (`10/h`, Schlüssel = `POST['username']`,
+normalisiert wie das Anmeldeformular: Leerraum am Rand entfernt, bis zur Längengrenze von 150 Zeichen
+NFKC, danach Kleinschreibung). Das Username-Limit bucketet auf den eingegebenen Namen — **nicht** auf die
 Herkunft. Wer einen (in einer Einrichtung semi-öffentlichen) Username kennt, kann mit 10
 Login-POSTs/h den `10/h`-Eimer dieses Namens füllen; der/die Betroffene erhält dann bis zu einer
 Stunde lang `429`, unabhängig von korrekten Credentials (Angriffsbild: **gezielter Victim-Lockout**).
@@ -1901,7 +1903,10 @@ sich aber **zeitlich**: `LockoutRecoveryRequestView.form_valid`
 eigene Recovery-Token-Mail via `send_mail(...)` synchron im Anfragepfad (teilen sich mehrere aktive Konten
 die Adresse, geht je gesperrtem Konto ein Link heraus, ist keines gesperrt, je Konto einer); die
 `RateLimitedPasswordResetView` ([`auth.py`](../src/core/views/auth.py)) versendet den
-Password-Reset-Link über Djangos `PasswordResetForm.save()` ebenfalls synchron. Über den echten
+Password-Reset-Link über Djangos `PasswordResetForm.save()` ebenfalls synchron. Die Lockout-Recovery
+schickt die Mail an die beim Konto gespeicherte Adresse, nicht an die eingegebene Schreibweise; ein
+aktives Konto gilt nur als Treffer, wenn Eingabe und gespeicherte Adresse nach NFKC und
+Unicode-Casefolding gleich sind, wie bei Djangos Passwort-Reset. Über den echten
 SMTP-Transport ist der Unterschied zwischen Treffer (Tokenbau + Template-Render + SMTP-Versand, bei der
 Lockout-Recovery zusätzlich der Audit-Write) und Nicht-Treffer (im Wesentlichen ein Lookup) messbar — ein
 **Account-Existenz-Orakel über das Antwort-Timing**.
@@ -2136,6 +2141,8 @@ Zwei Sicherheitsflächen kommen dazu:
 
 Ebenfalls ausgenommen sind der Live-Watcher des Zeitstroms mit seinen markierten Folgeabrufen (#1916) und der Abruf der Navigationszähler (`/partials/navigation/badges/`, #2036). Jeder sichtbare Tab ruft die Zähler alle 30 Sekunden und bei Rückkehr in den Tab ab; ohne die Ausnahme hielte ein offener, unbenutzter Tab die Sitzung bis zum absoluten Maximum offen. Die Ausnahme gilt auch bei Betrieb unter einem Unterpfad, weil die Middleware den Pfad ohne Präfix vergleicht. Das absolute Sitzungs-Maximum (#1868, nächster Abschnitt) wird vor der Ausnahme geprüft und beendet die Sitzung auch während des Zählerabrufs. Nach der Abmeldung oder bei fehlender Berechtigung beendet der Browser den Abruf; die Antwort enthält nur Anzahlen und wird nicht gecacht.
 
+Aus demselben Grund ausgenommen ist die Hausverbots-Abfrage der Startseite (#3232): Die Startseite fragt alle 12 Sekunden und bei Rückkehr ins Fenster `GET /start/?partial=bans` per HTMX ab. Ausgenommen ist nur genau dieser Abruf (GET mit `HX-Request` und `partial=bans`); der Seitenaufruf, die Aktualisierung nach eigenem Speichern und das Auf- und Zuklappen der Hausverbots-Details (POST an dieselbe Adresse) zählen weiter als Aktivität. Zu den markierten Folgeabrufen des Live-Watchers gehören auch das Hausverbots-Banner (`/partials/timeline/bans/`) und die Schichtnotiz der Übergabe (`/handover/note/`); sie laufen, wenn jemand anderes dort etwas ändert, und sind nur mit `X-Zeitstrom-Watch: 1` ausgenommen. Nach Ablauf der Sitzung antwortet der Server auf die Hausverbots-Abfrage mit `HX-Redirect`, und der Tab wechselt zur Anmeldung.
+
 **Bewusst eingegangene Restrisiken:**
 
 - **Pre-MFA-Sessions** (Passwort passiert, `mfa_verified=False`) werden mitverlängert — ein Gate auf das Flag ist nicht möglich, weil es für Nutzer ohne MFA-Gerät dauerhaft `False` bleibt. Delta gering (Passwort-Besitzer könnten sich jederzeit neu anmelden).
@@ -2356,7 +2363,7 @@ Das ist dieselbe Grenze wie bei jedem anderen Widerrufspfad — die Zustellung s
 **Der Befund.** Ohne Wurzel-Guard wäre der Zustand für jede **andere** Rolle ein Minenfeld: `FacilityScopeMiddleware` setzt `request.current_facility = None`; liefe der Request danach weiter, zerfiele die Anwendung in zwei Fehlerklassen:
 
 - `get_scoped_object()` wirft ohne Facility-Kontext **mit Absicht** `ValueError` — der Lookup wäre sonst ein Cross-Facility-IDOR ([`scoping.py`](../src/core/services/scoping.py)). **66 Aufrufstellen in 17 View-Modulen**, jede davon ein HTTP 500.
-- Rund ein Dutzend Service-Funktionen dereferenzieren `facility.settings` bzw. `facility.pk` ungeprüft — diese Klasse ist die gefährlichere, weil sie **ohne pk in der URL** erreichbar ist: `/` (Zeitstrom), `/administration/`, `/retention/`, `/events/new/`.
+- Rund ein Dutzend Service-Funktionen dereferenzieren `facility.settings` bzw. `facility.pk` ungeprüft — diese Klasse ist die gefährlichere, weil sie **ohne pk in der URL** erreichbar ist: `/` (Startseite der Rolle), `/timeline/` (Zeitstrom), `/administration/`, `/retention/`, `/events/new/`.
 
 Weil `LOGIN_REDIRECT_URL = "/"` ist, sah so ein Konto den Serverfehler **direkt nach dem Login**, ohne je eine bedienbare Seite gesehen zu haben. Die Messung über die AuthZ-Tabelle: **71 der 257 Methodenzeilen** antworteten mit 5xx.
 

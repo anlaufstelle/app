@@ -1,9 +1,9 @@
 """Mutation regression tests for ``core.services.system`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-1n.json``. Die vier
+Quelle: Mutations-Batch. Die vier
 Mutanten dieser Batch-Datei waren in den Batches ``system-3``, ``system-2``
 bzw. ``facility_export-d`` als ``equivalent``/``skip`` eingestuft; die
-Familienreview hat das widerlegt und bindend vorgegeben: alle vier sind
+Nachpruefung hat das widerlegt und bindend vorgegeben: alle vier sind
 ``test``, Prio 3.
 
 * **``core.services.system.export.x__build_event_row__mutmut_49``**
@@ -30,7 +30,7 @@ Familienreview hat das widerlegt und bindend vorgegeben: alle vier sind
   keinen Platzhalter fuer das Argument) — das Original liefert dagegen sauber
   den vollstaendigen Diagnosetext.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

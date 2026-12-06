@@ -142,10 +142,11 @@ def test_export_specific_document_type_downloads_its_field_templates(base_url, a
         page.get_by_role("button", name="YAML herunterladen").click()
     download = result.value
     assert download.suggested_filename.endswith(".yaml")
-    package = parse_package(safe_load_unique(download.path().read_bytes()))
+    raw = safe_load_unique(download.path().read_bytes())
+    package = parse_package(raw)
     assert [entry.slug for entry in package.document_types] == ["kontakt"]
     assert "dauer" in {entry.slug for entry in package.field_templates}
-    assert all(not template.prefilled_data for template in package.quick_templates)
+    assert all("prefilled_data" not in template for template in raw.get("quick_templates", []))
 
 
 def test_copy_doctype_keeps_source_and_opens_new_field_board(config_editor_page, base_url, e2e_env):

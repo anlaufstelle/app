@@ -8,7 +8,7 @@ in one of three separate test files. These 70 surviving mutations span
 ``can_read_notes`` (3), ``get_note`` (3), ``build_handover_note_context`` (3),
 ``_active_time_filters`` (2), and ``editable_until`` (2).
 
-Triage-Ergebnis (Details siehe ``reports/m-pins-handover_note-b-report.md``):
+Triage-Ergebnis:
 alle 70 Mutanten sind entweder ``test`` (62, hier gepinnt) oder ``equivalent``
 (8, s. je Testklasse) — kein ``bug``, kein ``skip``, nichts offen. Nachbesserung
 (Zweitgutachter): ``x_get_note__mutmut_{4,5}`` waren zunaechst als

@@ -5,7 +5,7 @@ Quelle: ``src/core/services/dashboard/search.py``; Mutantenbaum
 ``mutation-delta``-Lauf des 0.92-Checkpoints (Feld ``herkunft: "092"``), aus
 dem der Meilenstein release-0.94 die noch offenen, als killbar bestaetigten
 Eintraege des Modul-Batches ``search`` uebernommen hat — Vorgabe ist die
-Survivor-Triage release-0.94 (Ledger des Meilensteins) (9 Mutanten). Vier Bloecke:
+Survivor-Triage release-0.94 (9 Mutanten). Vier Bloecke:
 
 * :func:`~core.services.dashboard.search.event_search_queryset` — die beiden
   ``select_related``-Argumente. Sie aendern die Ergebnismenge nicht, nur die

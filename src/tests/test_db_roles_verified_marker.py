@@ -233,7 +233,7 @@ class TestMarkerNeverBreaksTheGate:
 
 @pytest.mark.django_db
 class TestMarkerUnderRlsRole:
-    """The marker is a write into ``core_auditlog`` without a signed-in session (Lehre 250)."""
+    """The marker is a write into ``core_auditlog`` without a signed-in session."""
 
     def test_app_role_without_bypass_writes_no_marker(self, monkeypatch, settings, rls_test_role, capsys):  # noqa: F811
         _configure(monkeypatch, settings, _HEALTHY)

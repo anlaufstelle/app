@@ -2,7 +2,7 @@
 
 This excerpt covers the standard types in the [German package reference](../packages.md).
 
-The five YAML packages (`default`, `beratungsstelle`, `awareness`, `frauenhaus`, `jugendarbeit`) provide respectively 13, 12, 11, 12 and 12 documentation types, including one each for person, case, episode and task. The shipped packages use schema v2. The [facility export](facility-export-schema.md) has its own schema.
+The five YAML packages (`default`, `beratungsstelle`, `awareness`, `frauenhaus`, `jugendarbeit`) provide respectively 13, 12, 11, 12 and 12 document types, including one each for person, case, episode and task. The shipped packages use schema v2. The [facility export](facility-export-schema.md) has its own schema.
 
 The optional `icon` and `color` values are metadata for packages and exports. They currently have no visible effect in the app.
 
@@ -46,14 +46,17 @@ Package YAML uses UTF-8 and supports up to 512 KiB, 20 levels and
 Prefilled values must round-trip through JSON. A package header may include
 `name`, `description`, `origin`, `app_version` and `exported_at`.
 
-Facility administrators can transfer configuration in **Administration →
+Application support can transfer configuration in **Management →
 Configuration packages**. The preview shows changes and offers a backup.
 Choose **Keep**, **Update** or **Import as copy** for existing objects.
 Confirm retention changes separately. A backup imported with **Update**
-restores previous values for existing objects. The facility export has
+restores previous values for existing objects. It does not undo a system type that
+the import set on an existing type (the backup import stops with a conflict) or a report key set
+by the import, restores retention periods only with their checkbox, and
+cannot remove new choice options that are in use by now. The facility export has
 its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: 80d81de32fb020b7c847a49c6d7bb95c32d2154d -->
-<!-- translation-date: 2026-12-05 -->
+<!-- source-hash: 67f2bee6e5b3e2211b4570f22620087ba4cb7616 -->
+<!-- translation-date: 2026-12-06 -->

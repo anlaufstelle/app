@@ -29,9 +29,7 @@ class TestBundleEnvelope:
 
     def test_schema_version_constant_is_set(self, facility, client_identified, staff_user):
         bundle = build_client_offline_bundle(staff_user, facility, client_identified)
-        # Refs #1529/#1499: Schema-Bump 1->2 (Purge der Alt-v1-Bundles).
-        # Mutation BUNDLE_SCHEMA_VERSION 2->x oder Verschmelzung mit anderem Key.
-        assert bundle["schema_version"] == BUNDLE_SCHEMA_VERSION == 3
+        assert bundle["schema_version"] == BUNDLE_SCHEMA_VERSION == 4
 
     def test_ttl_is_48_hours_in_seconds(self, facility, client_identified, staff_user):
         bundle = build_client_offline_bundle(staff_user, facility, client_identified)

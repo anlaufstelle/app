@@ -1,20 +1,20 @@
-"""Last-Test-Profile fuer Anlaufstelle (Refs #825 / C-58).
+"""Load-test profiles for Anlaufstelle (Refs #825 / C-58).
 
-Benutzung lokal:
+Local use:
 
     .venv/bin/pip install locust
     .venv/bin/python src/manage.py seed --scale large
     .venv/bin/python src/manage.py runserver 0.0.0.0:8000
     .venv/bin/locust -f locustfile.py --host=http://localhost:8000
 
-In der Web-UI (http://localhost:8089) Anzahl Users + Spawn-Rate setzen
-und das Szenario starten. Im Nightly-Lauf wird Locust headless mit
-``--users``, ``--spawn-rate``, ``--run-time`` und ``--csv``-Output
-aufgerufen — siehe ``.github/workflows/perf-nightly.yml``.
+Set the number of users and the spawn rate in the web UI
+(http://localhost:8089) and start the scenario.
 
-Performance-Budgets (95-Perzentil) sind in
-:file:`docs/performance-budgets.md` dokumentiert; der Nightly-Workflow
-parst die Locust-CSV und scheitert bei Overrun.
+Performance budgets (95th percentile) are documented in
+:file:`docs/performance-budgets.md`. Its section "Lokale Prüfung" describes
+the comparable measurement (Gunicorn, isolated database, headless run with
+``--csv``) and the comparison with ``docs/performance-budgets.json``.
+No workflow enforces the budgets automatically.
 """
 
 from __future__ import annotations
@@ -285,6 +285,6 @@ class HeavyExportUser(AuthenticatedUser):
 
 
 def _read_budgets(path: str = "docs/performance-budgets.json") -> dict[str, float]:
-    """Helper fuer Nightly-CI — liest die Budgets aus der JSON-Tabelle."""
+    """Read the budgets from the JSON table for comparing a local run."""
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)

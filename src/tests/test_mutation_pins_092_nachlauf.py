@@ -3,7 +3,7 @@
 Der Nachlauf-``mutation-delta`` zum 0.92-Checkpoint deckte drei weitere
 Prio-1-Testluecken-Module ab, die der Checkpoint-Pin
 (``test_mutation_pins_092_checkpoint.py``) noch offen liess. Diese Datei
-buendelt die drei zugehoerigen Staging-Pin-Dateien der Nachlauf-Triage zu
+buendelt die drei zugehoerigen Pin-Dateien der Nachlauf-Triage zu
 EINER Datei — 29 Tests gegen 30 bestaetigte Survivor-Mutanten in drei
 Modulen (Refs #2080, #2107, #2108, #2109, #2110, #2111):
 
@@ -74,7 +74,7 @@ pytestmark = pytest.mark.django_db
 
 # ── core.services.client.main ───────────────────────────────────────────────
 #
-# Pin-Tests der Prio-1-Survivor aus ``core.services.client.main`` (Prüfrunde-Nachlauf).
+# Pin-Tests der Prio-1-Survivor aus ``core.services.client.main`` (Nachlauf).
 #
 # Quelle: ``src/core/services/client/main.py`` (Modul
 # ``core.services.client.main``), Mutantenbaum

@@ -92,14 +92,11 @@ class TestBuildClientOfflineBundleService:
         serialized = next(e for e in bundle["events"] if e["pk"] == str(event.pk))
         assert serialized["created_at"] == event.created_at.isoformat()
 
-    def test_bundle_schema_version_is_3(self, facility, client_identified, staff_user):
-        """Refs #1529, #1499: Schema-Bump 1->2 zwingt den JS-Lesepfad, alte
-        v1-Bundles zu purgen (``_isSchemaMismatch`` in offline-db.js — seit
-        dem Verbund-Split #1838 liegt der Lesepfad dort, nicht mehr in
-        offline-store.js)."""
-        assert BUNDLE_SCHEMA_VERSION == 3
+    def test_bundle_schema_version_is_4(self, facility, client_identified, staff_user):
+        """Older person bundles may contain case information beyond the assistant's role."""
+        assert BUNDLE_SCHEMA_VERSION == 4
         bundle = build_client_offline_bundle(staff_user, facility, client_identified)
-        assert bundle["schema_version"] == 3
+        assert bundle["schema_version"] == 4
 
     def test_bundle_client_last_contact_is_max_event(self, facility, client_identified, doc_type_contact, staff_user):
         """``last_contact`` = juengstes ``occurred_at`` als ISO-String."""
@@ -296,17 +293,13 @@ class TestBuildClientOfflineBundleService:
         bundle = build_client_offline_bundle(staff_user, facility, client_identified)
         assert bundle["client"]["data_fields"].get("client-notes", "") == "interne notiz"
 
-    def test_assistant_case_bundle_excludes_closed_and_blanks_open_description(
-        self, facility, client_identified, assistant_user, staff_user
-    ):
-        """Refs #1355: Online sieht eine Assistenz Cases nur ueber den
-        Client-Detail (nur ``status=OPEN``, nie ``description`` —
-        ``clients.py``/``detail.html``); ``CaseListView``/``CaseDetailView``
-        (mit description) sind STAFF_PLUS (``cases.py:70``). Das Offline-
-        Bundle darf laut ADR-022 nie mehr zeigen als online: der CLOSED-Case
-        muss fehlen, der OPEN-Case darf keine description tragen (leerer
-        String, nicht fehlender Key — Schema-Stabilitaet)."""
-        open_case = Case.objects.create(
+    def test_assistant_case_bundle_has_no_cases(self, facility, client_identified, assistant_user, staff_user):
+        """Online an assistant sees no case at all: case list and case detail
+        are staff-plus, and the person record shows cases only to staff and
+        above (Refs #1735). The offline bundle never shows more than online
+        (ADR-022), so neither the closed nor the open case reaches the device,
+        not even its title or case lead."""
+        Case.objects.create(
             facility=facility,
             client=client_identified,
             title="Offener Fall",
@@ -314,7 +307,7 @@ class TestBuildClientOfflineBundleService:
             status=Case.Status.OPEN,
             created_by=staff_user,
         )
-        closed_case = Case.objects.create(
+        Case.objects.create(
             facility=facility,
             client=client_identified,
             title="Geschlossener Fall",
@@ -325,12 +318,59 @@ class TestBuildClientOfflineBundleService:
         )
 
         bundle = build_client_offline_bundle(assistant_user, facility, client_identified)
-        pks = {c["pk"] for c in bundle["cases"]}
-        assert str(open_case.pk) in pks
-        assert str(closed_case.pk) not in pks
-        serialized_open = next(c for c in bundle["cases"] if c["pk"] == str(open_case.pk))
-        assert serialized_open["data_fields"].get("standard-description", "") == ""
-        assert "description" not in serialized_open
+        assert bundle["cases"] == []
+        assert bundle["client"]["can_view_cases"] is False
+
+    def test_assistant_bundle_events_carry_no_case_reference(
+        self, facility, client_identified, doc_type_contact, assistant_user, staff_user, case_open, episode
+    ):
+        """Online the event detail and the event list show the case only to
+        staff and above; episodes are phases of a case. The assistant's
+        bundle keeps the event but drops both references."""
+        event = make_event(
+            facility=facility,
+            client=client_identified,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            data_json={},
+            created_by=staff_user,
+            case=case_open,
+            episode=episode,
+        )
+
+        bundle = build_client_offline_bundle(assistant_user, facility, client_identified)
+
+        serialized = next(item for item in bundle["events"] if item["pk"] == str(event.pk))
+        assert (serialized["case_pk"], serialized["episode_pk"]) == (None, None)
+
+    def test_staff_bundle_keeps_cases_and_case_references(
+        self, facility, client_identified, doc_type_contact, staff_user, case_open, case_closed, episode
+    ):
+        """Counter-check: staff see cases with title and case lead online, so
+        the bundle stays complete for them, including the event references."""
+        Case.objects.filter(pk=case_open.pk).update(lead_user=staff_user)
+        event = make_event(
+            facility=facility,
+            client=client_identified,
+            document_type=doc_type_contact,
+            occurred_at=timezone.now(),
+            data_json={},
+            created_by=staff_user,
+            case=case_open,
+            episode=episode,
+        )
+
+        bundle = build_client_offline_bundle(staff_user, facility, client_identified)
+
+        cases = {item["pk"]: item for item in bundle["cases"]}
+        assert set(cases) == {str(case_open.pk), str(case_closed.pk)}
+        assert (cases[str(case_open.pk)]["title"], cases[str(case_open.pk)]["lead_user_display"]) == (
+            "Offener Fall",
+            staff_user.username,
+        )
+        assert bundle["client"]["can_view_cases"] is True
+        serialized = next(item for item in bundle["events"] if item["pk"] == str(event.pk))
+        assert (serialized["case_pk"], serialized["episode_pk"]) == (str(case_open.pk), str(episode.pk))
 
     def test_staff_case_bundle_includes_closed_with_description(self, facility, client_identified, staff_user):
         """Gegenprobe: Staff+ sieht online via CaseListView/CaseDetailView

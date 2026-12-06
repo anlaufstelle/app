@@ -5,9 +5,9 @@ the same ``visible_to(user)`` and ``user_can_see_field`` gates that the online
 views apply, so an offline cache can never leak data the user would not see
 online. Field-level sensitivity is respected by dropping restricted keys from
 the ``data_fields`` dict before the payload leaves the server. Cases are
-gated the same way (Refs #1355): non-staff only receive ``status=OPEN``
-cases without dynamic field values, mirroring what ``CaseListView``/
-``CaseDetailView`` and the client-detail case list already restrict online.
+gated the same way (Refs #1355, #1735): non-staff receive no cases and no case
+reference on events, because online the case list, the case detail, the
+person record and the event views show cases to staff and above only.
 
 The bundle is intentionally small — metadata + visible field values — so that
 the Dexie-encrypted payload in the browser stays below a few hundred kB per
@@ -24,7 +24,6 @@ from django.http import Http404
 from django.utils import timezone
 
 from core import nav
-from core.models import Case as CaseModel
 from core.models import Client, DocumentType, Event, FieldTemplate, LegalHold, SavedListFilter, User, WorkItem
 from core.modules import facility_features, module_enabled
 from core.packages.catalog import translate_standard_field_label
@@ -48,8 +47,8 @@ BUNDLE_TTL_SECONDS = 48 * 3600
 # Schema version embedded in the bundle. Increment whenever the bundle layout
 # changes in a non-backwards-compatible way so the client can purge stale
 # caches after an app upgrade. Keep this in sync with offline-db.js.
-# Version 3 replaces fixed person/case text with role-filtered dynamic fields.
-BUNDLE_SCHEMA_VERSION = 3
+# Version 4 invalidates older bundles that included case details for assistants.
+BUNDLE_SCHEMA_VERSION = 4
 
 # Refs #1518 (#1499): eigene Schema-Version fuer das personenlose Facility-Meta-
 # Bundle. Bewusst UNABHAENGIG von ``BUNDLE_SCHEMA_VERSION`` — Klient- und
@@ -218,6 +217,9 @@ def _hidden_read_slugs(user, owner) -> list[str]:
 def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any]:
     if features is None:
         features = facility_features(event.facility)
+    # Online only staff and above see an event's case (event detail and event
+    # list); an episode is a phase of a case and follows the same rule.
+    can_view_case_links = getattr(user, "is_staff_or_above", False)
     can_view_goals = getattr(user, "is_staff_or_above", False) and "goals" in features
     return {
         "pk": str(event.pk),
@@ -236,8 +238,10 @@ def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any
         "created_by_display": (
             event.created_by.get_full_name() or event.created_by.username if event.created_by else ""
         ),
-        "case_pk": str(event.case_id) if event.case_id and "cases" in features else None,
-        "episode_pk": str(event.episode_id) if event.episode_id and "episodes" in features else None,
+        "case_pk": str(event.case_id) if event.case_id and can_view_case_links and "cases" in features else None,
+        "episode_pk": (
+            str(event.episode_id) if event.episode_id and can_view_case_links and "episodes" in features else None
+        ),
         "goal_pk": str(event.goal_id) if event.goal_id and can_view_goals else None,
         "milestone_pk": str(event.milestone_id) if event.milestone_id and can_view_goals else None,
         "is_anonymous": event.is_anonymous,
@@ -400,11 +404,10 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
 
     doc_types = _bundle_document_types(user, facility, events)
 
-    # Notes are a HIGH-sensitivity free-text field, and full case detail
-    # (any status, description) is STAFF_PLUS-only online too
-    # (CaseListView/CaseDetailView, cases.py:70) — one flag gates both so the
-    # offline bundle can never show more than the user would see online
-    # (ADR-022, Refs #1355).
+    # Notes are a HIGH-sensitivity free-text field, and cases are
+    # STAFF_PLUS-only online too (case list and detail, the person record's
+    # case section, Refs #1735) — one flag gates both so the offline bundle can
+    # never show more than the user would see online (ADR-022, Refs #1355).
     is_staff_or_above = user.is_staff_or_above if hasattr(user, "is_staff_or_above") else False
 
     # Lokaler Import: ``core.services.case`` zieht ueber den Loesch-Service
@@ -429,10 +432,8 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         .order_by("-created_at")
     )
     features = facility_features(facility)
-    if "cases" not in features:
+    if "cases" not in features or not is_staff_or_above:
         cases = cases.none()
-    elif not is_staff_or_above:
-        cases = cases.filter(status=CaseModel.Status.OPEN)
     workitems = (
         workitems_for_read(facility)
         .filter(client=client)

@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.user_access`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``user_access-1``
-(``Prüfrunde-0.99/reports/m-scratch/batch-user_access-1.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-user_access-1/triage-099-user_access-1.json``).
+(Mutations-Batch, Triage
+der Survivor).
 65 Survivor-Mutanten in sieben Funktionen: ``_assert_actor`` (11),
 ``_locked_user_ids`` (12), ``list_user_access`` (4), ``_deliver_invitation``
 (10), ``create_invited_user`` (9), ``update_user_access`` (8),
@@ -11,8 +11,8 @@ Quelle: Vollmutation #2174, Batch ``user_access-1``
 **Reine Meldungstext-Mutationen** (``PermissionDenied``/``ValidationError``-
 Argumente: Groß-/Kleinschreibung, ``XX…XX``-Marker, ganze Meldung durch
 ``None`` ersetzt) sind ``skip`` — kein Aufrufer vergleicht diesen Text, er
-fließt nirgends in Hash/Validator/Vergleich/E-Mail-Inhalt ein (siehe Bericht
-für die vollständige Liste).
+fließt nirgends in Hash/Validator/Vergleich/E-Mail-Inhalt ein (hier nicht
+vollständig aufgelistet).
 
 **Durch #2223 überholt:** ``_deliver_invitation`` protokollierte im
 Mutantenbaum (Stand 25685845) noch mit ``logger.exception(<Text>, extra=…)``;
@@ -338,7 +338,7 @@ class TestDeliverInvitationMeldetVersandfehlerAlsFehlschlag:
     #2223 unveraendert bei ``return False``; nur die Protokoll-
     Zeile davor wurde durch den fail-closed-Umbau ersetzt (neun weitere
     Survivor-Mutanten dieser Funktion mutieren ausschließlich diese inzwischen
-    andere Zeile und sind ``skip``, siehe Bericht)."""
+    andere Zeile und sind ``skip``)."""
 
     def test_email_delivery_failure_is_reported_as_not_sent(self, facility, staff_user, admin_user):
         """Tötet ``mutmut_12`` (``return True`` statt ``return False`` bei
@@ -354,7 +354,7 @@ class TestDeliverInvitationMeldetVersandfehlerAlsFehlschlag:
 
 class TestCreateInvitedUserValidierungsfehlerBleibenValidationError:
     """``xǁcreate_invited_userǁ__mutmut_12`` — anders als reine
-    Meldungstext-Mutationen (``skip``, siehe Bericht) aendert diese Mutante
+    Meldungstext-Mutationen (``skip``) aendert diese Mutante
     die geworfene EXCEPTION-KLASSE."""
 
     def test_missing_email_raises_validation_error_not_attribute_error(self, facility, admin_user):

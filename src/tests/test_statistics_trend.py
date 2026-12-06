@@ -232,6 +232,26 @@ class TestChartDataView:
         assert resp.status_code == 200
         assert len(data["labels"]) == 3
 
+    @pytest.mark.parametrize(
+        ("language", "months"),
+        [
+            ("de", ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"]),
+            ("en", ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]),
+        ],
+    )
+    def test_month_labels_follow_the_interface_language(self, client, admin_user, language, months):
+        admin_user.preferred_language = language
+        admin_user.save(update_fields=["preferred_language"])
+        client.force_login(admin_user)
+
+        resp = client.get(
+            reverse("core:statistics_chart_data"),
+            {"period": "custom", "date_from": "2025-01-01", "date_to": "2025-12-31"},
+            HTTP_ACCEPT_LANGUAGE=language,
+        )
+
+        assert resp.json()["labels"] == [f"{month} 2025" for month in months]
+
     def test_aggregates_tables_across_trend_segments(self, client, admin_user):
         """Doktyp- und Alterszeilen werden ueber alle Trendsegmente verdichtet."""
         segments = [

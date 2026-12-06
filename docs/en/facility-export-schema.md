@@ -16,13 +16,13 @@ python manage.py export_facility --facility <uuid-or-name> --output <path> [--in
 
 `schema_version` is an integer incremented for **every incompatible change**: removal or renaming of a field, changed meaning or a moved structure. Additive fields do not increment the version; consumers must ignore unknown keys. The field list below is the reference, updated together with the corresponding issue.
 
-Person notes and case, episode and task descriptions are stored exclusively in typed `data_json` with `document_type_id`; `clients[].notes` and separate `description` keys for cases, episodes and tasks are not schema fields. See the [operator actions in the changelog](../../CHANGELOG.md#unreleased) for standard types and backups.
+Person notes and case, episode and task descriptions are stored exclusively in typed `data_json` with `document_type_id`; `clients[].notes` and separate `description` keys for cases, episodes and tasks are not schema fields. See the [operator actions in the changelog for 0.99.9](../../CHANGELOG.md#0999---2026-11-01) for standard types and backups.
 
 ## Principles
 
 - **Plaintext is intentional** in the Article 20 export: encrypted `data_json` values and attachment filenames are decrypted. Handle the file like a database backup. Unreadable individual values use the `safe_decrypt` placeholder; missing encryption keys abort the export.
 - **The person determines the trash boundary:** people with `is_deleted=True` and all their child records (cases, events, episodes, goals, work items and attachments) are excluded. Events also follow their own soft deletion and retention filters.
-- **Cases form a second trash boundary** (#1818, [ADR-044](../adr/044-fall-loeschpfad.md)): deleted cases, their episodes, goals and milestones are excluded. Their events remain because they belong to the person; `case_id` and `episode_id` are `null` when those targets are absent.
+- **Cases form a second trash boundary** (#1818, [ADR-044](../adr/044-fall-loeschpfad.md)): deleted cases, their episodes, goals and milestones are excluded. Their events remain because they belong to the person; `case_id`, `episode_id`, `goal_id` and `milestone_id` are `null` when those targets are absent.
 - **Anonymized people remain included and marked:** both k-anonymized (`k_anonymized=true`) and Article 17 anonymized people (`is_anonymized=true`, derived from `is_active=false`) are exported along with their redacted records. Excluding them would create dangling references.
 - **References:** foreign keys are UUID strings named `<name>_id`. Person, case and episode references resolve within the export, or are `null` where the underlying foreign key is nullable.
 - **Configuration remains unfiltered:** `is_active` on document types and field templates is exported as metadata rather than used as an export filter.
@@ -41,10 +41,11 @@ configuration:
                      fields[]: {id, field_template_id, field_group_id, sort_order}}
   field_templates[]: {id, name, slug, field_type, min_value, max_value, is_required, is_encrypted,
                      sensitivity, options_json, default_value,
-                     report_key, help_text, is_active, show_as_badge,
-                     stopwatch_enabled}
+                     report_key, help_text, is_active, show_in_read_views, show_as_badge,
+                     is_searchable, is_filterable, stopwatch_enabled}
   field_groups[]:    {id, document_type_id, name, slug, sort_order, is_collapsible, start_collapsed}
   field_conditions[]:{id, target_field_id, depends_on_field_id, operator, value, group_index}
+  report_display_settings[]: {report_slug, is_visible, sort_order, columns[]: {key, shown}, presentation}
 entities:
   clients[]:   {id, pseudonym, contact_stage, age_cluster, document_type_id,
                 data_json, is_active, k_anonymized, is_anonymized, created_at,
@@ -66,7 +67,7 @@ attachments[] (embedded under client/event/case):
 
 ### Report settings
 
-Report configuration adds `configuration.report_display_settings` with `report_slug`, `is_visible`, `sort_order`, `columns`, and `presentation`. `columns` is a list of `{key, shown}` entries for every offered column in the saved order; `shown` says whether the column is displayed. An empty list uses the default columns. Columns a report gains later are missing from the list and are appended when displayed. `presentation` stores `table` or `bar` for the preview.
+`configuration.report_display_settings` contains `report_slug`, `is_visible`, `sort_order`, `columns`, and `presentation` for each report. `columns` is a list of `{key, shown}` entries for every offered column in the saved order; `shown` says whether the column is displayed. An empty list uses the default columns. Columns a report gains later are missing from the list and are appended when displayed. `presentation` stores `table` or `bar` for the preview.
 
 ## Attachments
 
@@ -80,5 +81,5 @@ User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID str
 
 <!-- translation-source: docs/facility-export-schema.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: a1ab18256e43c080f559351de4221585e975225d -->
-<!-- translation-date: 2026-11-30 -->
+<!-- source-hash: 334abe54d9fcf203a3ad9b9c035ce57d5a320715 -->
+<!-- translation-date: 2026-12-06 -->

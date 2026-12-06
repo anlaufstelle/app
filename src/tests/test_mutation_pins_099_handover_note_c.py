@@ -21,8 +21,8 @@ Mutanten des ``c``-Batches:
 * ``HandoverNoteConflictError.__init__`` (mutmut_1) — die uebergebene
   Fehlermeldung wird beim ``super().__init__`` durch ``None`` ersetzt.
 
-``x__range_label_from__mutmut_2`` (reines Anzeige-Literal, s.
-``reports/m-pins-handover_note-c-report.md``) ist ``skip`` und bleibt ohne
+``x__range_label_from__mutmut_2`` (reines Anzeige-Literal)
+ist ``skip`` und bleibt ohne
 Pin.
 """
 

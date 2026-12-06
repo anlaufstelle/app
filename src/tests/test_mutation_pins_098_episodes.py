@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.case.episodes`` (Refs #2193).
 
-Quelle: ``Prüfrunde-0.98/reports/c-scratch/batch-case-client.json``
-(``triage-097-case-rest.json``). Drei Survivors, keine Überschneidung mit den
+Quelle: Mutations-Batch
+(Triage-Ergebnis). Drei Survivors, keine Überschneidung mit den
 in ``test_mutation_pins_097_case_rest.py`` bereits gepinnten Mutanten (dort:
 Zeilensperre der Personenzeile beim Anlegen — hier: Default-Parameterwerte
 und die Weitergabe des Startdatums).

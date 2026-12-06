@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.client.main`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``main-a``
-(``Prüfrunde-0.99/reports/m-scratch/batch-main-a.json``,
-Triage ``Prüfrunde-0.99/reports/m-scratch/pins-main-a/triage-099-main-a.json``). Die
+(Mutations-Batch,
+Triage der Survivor). Die
 Batch hat 60 Survivor-Mutanten in genau diesen drei Funktionen — dem DSGVO-
 Loeschpfad (Vier-Augen-Genehmigung) und der Aggregat-Anonymisierung einer
 Person. 59 sind Testlücken (``test``), EINE (``x_anonymize_client__mutmut_29``)
@@ -541,8 +541,8 @@ class TestAnonymizeClientAttachmentDeletion:
     ``event_ids`` (``Event.objects.filter(pk__in=event_ids)``) und ruft
     ``delete_attachments_for(event)`` je Ereignis auf, niemals mit ``client``.
     Kein Aufrufer kann den Unterschied zwischen dem echten Client-Objekt und
-    ``None`` an dieser Stelle beobachten. Kein Pin (siehe Triage,
-    ``pins-main-a/triage-099-main-a.json``)."""
+    ``None`` an dieser Stelle beobachten. Kein Pin (laut Triage
+    der Survivor)."""
 
 
 # ---------------------------------------------------------------------------

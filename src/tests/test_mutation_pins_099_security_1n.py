@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.security.locking.check_version_conflict`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``security-1n``
-(``Prüfrunde-0.99/reports/m-scratch/batch-security-1n.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-security-1n/triage-099-security-1n.json``).
+(Mutations-Batch, Triage
+der Survivor).
 7 Survivor-Mutanten in ``core.services.security.locking.check_version_conflict``
 (``_27``/``_32``/``_39``/``_43``/``_44``/``_50``/``_55``) — allesamt
 Meldungs-Verlust (``ValidationError(<Text>)`` -> ``ValidationError(None)``
@@ -12,7 +12,7 @@ der Funktion (``missing_token``, ``invalid_token`` und ``version_conflict``).
 Der urspruengliche Batch ``security-1`` hatte alle 19 Meldungs-Varianten
 dieser Funktion faelschlich als ``skip`` eingestuft, mit der Begruendung,
 Aufrufer prueften ausschliesslich ``exc_info.value.code`` und die
-Meldungs-Zeichenkette habe keinen weiteren Leser. Die Familienreview hat
+Meldungs-Zeichenkette habe keinen weiteren Leser. Die Nachpruefung hat
 das widerlegt: ``src/core/views/_dynamic_errors.py:55`` liest
 ``error.messages`` und gibt sie in ``src/core/views/clients.py:805`` an die
 Oberflaeche aus — ein Meldungs-Verlust ist dort direkt beobachtbar. Alle 7
@@ -25,7 +25,7 @@ Direktaufrufe mit nicht-leerem ``expected_updated_at`` brauchen deshalb
 ``src/tests/test_optimistic_locking.py``, dessen bestehende Tests nur den
 ``code`` pruefen, nie den Wortlaut).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

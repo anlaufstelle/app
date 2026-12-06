@@ -1,9 +1,9 @@
 """Mutation regression tests for ``core.services.events.crud`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-events-3.json`` (Triage
-``triage-099-events-3.json``). Von den 40 Survivor-Mutanten dieses Batches
+Quelle: Mutations-Batch (Triage
+der Survivor). Von den 40 Survivor-Mutanten dieses Batches
 sind 25 Klasse ``test`` (dieser Datei gepinnt) und 15 nachweislich
-``equivalent`` (NICHT gepinnt, Begründung siehe Triage-JSON):
+``equivalent`` (NICHT gepinnt, Begründung laut Triage):
 
 * ``xǁcreate_eventǁmutmut_76/88/95/96`` und ``xǁupdate_eventǁmutmut_28/29/30``
   (Mutationen an der ``search_text=compute_event_search_text(...)``-Zeile):
@@ -35,10 +35,10 @@ Mehrere Survivor-Mutanten sind reine XX-Marker-/Gross-Klein-Varianten
 derselben Meldung (kein Meldungsverlust). Sie wären nach der
 Meldungs-Klassifikationsregel eigentlich ``skip`` — die hier ohnehin
 nötigen Prio-1/2/3-Verhaltens-Pins mit exakter Text-Assertion töten sie
-aber MIT, darum stehen sie in der Triage-JSON als Klasse ``test`` mit
+aber MIT, darum stehen sie in der Triage als Klasse ``test`` mit
 Verweis auf den jeweiligen Testnamen.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

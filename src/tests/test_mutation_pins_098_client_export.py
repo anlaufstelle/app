@@ -2,8 +2,8 @@
 
 Refs #2193.
 
-Quelle: Batch ``export-settings`` der Survivor-Triage (``triage-096-merge-2-
-misc.json``). Gepinnt werden zwei Sortier-Mutanten der Art.-15/20-Auskunft —
+Quelle: Batch ``export-settings`` der Survivor-Triage.
+Gepinnt werden zwei Sortier-Mutanten der Art.-15/20-Auskunft —
 beide ohne Datenschutz-Bezug (der Inhalt bleibt vollstaendig, nur die
 Lesbarkeit/Determinismus der Reihenfolge leidet):
 
@@ -27,7 +27,7 @@ Survivor-Triage in 0.96 nicht mehr haelt und den Mutanten dort nicht mehr
 toetet. Diese Datei prueft stattdessen direkt und plan-unabhaengig, dass
 ``"pk"`` das letzte Kriterium der ``order_by``-Kette ist.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat keine
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat keine
 ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

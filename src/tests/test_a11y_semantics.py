@@ -1,6 +1,6 @@
-"""Gerenderte ARIA-Semantik der WCAG-2.1-AA-Welle (Refs #1059, #1989).
+"""Gerenderte ARIA-Semantik der WCAG-2.1-AA-Umsetzung (Refs #1059, #1989).
 
-Die Befunde dieser Welle sind Zustands- und Rollenangaben, die es im
+Die Befunde dieser Umsetzung sind Zustands- und Rollenangaben, die es im
 gerenderten HTML entweder gibt oder nicht: ``aria-expanded`` an den
 Disclosure-Triggern, ``aria-controls`` auf ein Panel, das es wirklich gibt,
 ``aria-pressed`` an den Zeitfilter-Knoepfen (kein Tab-Pattern) und am

@@ -106,7 +106,7 @@ class TestSerializeEvent:
         kommen dazu, damit die Art.-15-Auskunft bei Ereignissen im Papierkorb
         denselben Löschzeitpunkt und -auslöser ausweist wie bei Fällen und
         Personen. Der Test heißt weiter ``…_all_ten_keys``, weil sein
-        Bezeichner in Pin-Protokollen früherer Wellen steht; gepinnt ist
+        Bezeichner in früheren Pin-Protokollen steht; gepinnt ist
         ``BASE_KEYS``. Zeitbudgets ergänzen Ziel, Meilenstein und Abrechenbarkeit (Refs #2799).
 
         Der Pin bleibt exakt (``==``, nicht ``<=``): fällt ein Key weg, bricht

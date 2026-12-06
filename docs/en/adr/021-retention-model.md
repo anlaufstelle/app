@@ -29,7 +29,7 @@ The original qualified approval decision is enforced again by the regular run
 (#2524). The description
 from 2026-10-06 is superseded:
 
-- Lead and facility admin create and lift holds in person, case and event
+- Lead and application support create and lift holds in person, case and event
   records, with an audit trail. System administration can lift holds in the
   system list. Holds and Art. 18 protect retention deletion, person
   anonymization and history redaction. A unilateral downgrade with existing
@@ -52,7 +52,7 @@ from 2026-10-06 is superseded:
 
 ## Addendum 2026-12-02
 
-For backups predating #2177, the [archived v0.99.12 guide](https://github.com/anlaufstelle/app/blob/main/docs/en/admin-guide.md) records the one-off repair in an isolated instance with a compatible maintenance version.
+For backups predating #2177, the [archived v0.99.11 guide](https://github.com/anlaufstelle/app/blob/v0.99.11/docs/en/admin-guide.md) records the one-off repair in an isolated instance with a compatible maintenance version.
 
 ## Evidence
 
@@ -63,5 +63,5 @@ For backups predating #2177, the [archived v0.99.12 guide](https://github.com/an
 
 <!-- translation-source: docs/adr/021-retention-modell.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-12-04 -->
-<!-- source-hash: 0455529289f1d67db0b264fb61e1fa5858f3f32b -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 422addf00dcd5f39c3a3bbeec95e7548a6e088a6 -->

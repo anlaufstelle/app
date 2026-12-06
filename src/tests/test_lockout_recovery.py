@@ -57,6 +57,30 @@ class ExplodingEmailBackend(BaseEmailBackend):
 EXPLODING_MAILERS = {"default": {"BACKEND": "tests.test_lockout_recovery.ExplodingEmailBackend"}}
 
 
+LOOKALIKE_ADDRESS = "jane@carıtas.de"  # dotless i: UPPER() may fold it onto "I"
+
+
+class AccountLookupStub:
+    """Stands in for ``User`` in a view module during one request.
+
+    ``objects.filter(email__iexact=...).order_by(...)`` returns ``accounts``,
+    as a database would whose ``UPPER()`` maps the dotless i to ``I``. Whether
+    the test database does that depends on its locale, so the test must not.
+    """
+
+    def __init__(self, accounts):
+        self.objects = self
+        self.accounts = list(accounts)
+        self.lookups = []
+
+    def filter(self, **lookup):
+        self.lookups.append(lookup)
+        return self
+
+    def order_by(self, *fields):
+        return list(self.accounts)
+
+
 def _lock_account(user, count: int = 10):
     """Hilfsfunktion: legt LOCKOUT_THRESHOLD LOGIN_FAILED-Eintraege an."""
     for _ in range(count):
@@ -149,6 +173,50 @@ class TestRecoveryTokenFlow:
         message = mail.outbox[0]
         assert "lockedout@example.org" in message.to
         assert "/account/recovery/confirm/" in message.body
+
+    def test_mail_goes_to_the_stored_address_not_the_input(self, client, staff_user):
+        """The lookup ignores case; the mail goes to the address stored on the
+        account, never to the spelling somebody typed."""
+        staff_user.email = "jane@example.org"
+        staff_user.save(update_fields=["email"])
+        _lock_account(staff_user)
+
+        response = client.post(reverse("core:lockout_recovery_request"), {"email": "JANE@EXAMPLE.ORG"})
+
+        assert response.status_code == 302
+        assert [message.to for message in mail.outbox] == [["jane@example.org"]]
+
+    def test_lookalike_address_gets_no_mail_and_no_audit_row(self, client, staff_user, monkeypatch):
+        """Like Django's password reset, a match needs NFKC + casefold equality:
+        an address that only collides under ``UPPER()`` reveals nothing."""
+        staff_user.email = "jane@caritas.de"
+        staff_user.save(update_fields=["email"])
+        _lock_account(staff_user)
+        lookup = AccountLookupStub([staff_user])
+        monkeypatch.setattr("core.views.lockout_recovery.User", lookup)
+
+        response = client.post(reverse("core:lockout_recovery_request"), {"email": LOOKALIKE_ADDRESS})
+
+        assert lookup.lookups == [{"email__iexact": LOOKALIKE_ADDRESS, "is_active": True}]
+        assert response.status_code == 302
+        assert response.url.endswith("/account/recovery/sent/")
+        assert mail.outbox == []
+        assert not AuditLog.objects.filter(user=staff_user, action=AuditLog.Action.PASSWORD_RESET_REQUESTED).exists()
+
+    @pytest.mark.parametrize(
+        ("entered", "stored", "same"),
+        [
+            ("JANE@caritas.de", "jane@caritas.de", True),
+            ("jane@ｃaritas.de", "jane@caritas.de", True),  # full-width c
+            ("Straße@example.org", "strasse@example.org", True),  # casefold of sharp s
+            (LOOKALIKE_ADDRESS, "jane@caritas.de", False),
+            ("jane@caritas.de", "jana@caritas.de", False),
+        ],
+    )
+    def test_address_comparison_follows_unicode_casefolding(self, entered, stored, same):
+        from core.utils.formatting import same_email_address
+
+        assert same_email_address(entered, stored) is same
 
     def test_backend_error_is_caught_and_logged_without_leaking_the_flow(self, client, staff_user, caplog, settings):
         """Refs #1662: ``fail_silently=False`` ist mit Django 6.1 entfallen. Der

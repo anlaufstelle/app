@@ -1,10 +1,10 @@
 """Mutation regression tests for ``core.services.client.restriction`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``client-2``
-(``Prüfrunde-0.99/reports/m-scratch/batch-client-2.json``,
-Triage ``Prüfrunde-0.99/reports/m-scratch/pins-client-2/triage-099-client-2.json``). Die
+(Mutations-Batch,
+Triage der Survivor). Die
 Batch hat 70 Survivor-Mutanten ueber vier Module; 53 sind Testlücken (``test``), 17 sind
-``equivalent`` (Begründung je Mutante in der Triage-JSON; keine ``skip``-Mutanten — jede
+``equivalent`` (Begründung je Mutante in der Triage; keine ``skip``-Mutanten — jede
 Wortlaut-/Case-Variante wird von einem der Exakt-Wortlaut-Pins unten mitgetötet). Die 53
 ``test``-Mutanten sind hier mit 17 toetenden Tests gepinnt; zwei weitere Tests dienen
 AUSSCHLIESSLICH als empirischer Aequivalenz-Nachweis (bleiben unter den betroffenen

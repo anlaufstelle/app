@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 16:27+0100\n"
+"POT-Creation-Date: 2026-12-06 04:06+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -177,7 +177,7 @@ msgstr ""
 msgid ""
 "Ein Dokumentationstyp mit diesem Namen existiert in dieser Einrichtung "
 "bereits."
-msgstr "A documentation type with this name already exists in this facility."
+msgstr "A document type with this name already exists in this facility."
 
 #: src/core/forms/config.py:475 src/core/forms/config.py:614
 #: src/core/services/config.py:275 src/core/services/config.py:633
@@ -389,11 +389,11 @@ msgstr "Character encoding"
 
 #: src/core/forms/import_data.py:92 src/core/models/import_job.py:160
 msgid "Für den Ereignis-Import ist ein Dokumentationstyp erforderlich."
-msgstr "A documentation type is required for event imports."
+msgstr "A document type is required for event imports."
 
 #: src/core/forms/import_data.py:94 src/core/models/import_job.py:166
 msgid "Der Dokumentationstyp passt nicht zum gewählten Zieltyp."
-msgstr "The documentation type does not match the selected target type."
+msgstr "The document type does not match the selected target type."
 
 #: src/core/forms/mixins.py:125
 msgid "Die Personenzuordnung kann nach dem Anlegen nicht geändert werden."
@@ -1913,7 +1913,7 @@ msgstr "Import runs"
 
 #: src/core/models/import_job.py:164
 msgid "Der Dokumentationstyp gehört zu einer anderen Einrichtung."
-msgstr "The documentation type belongs to a different facility."
+msgstr "The document type belongs to a different facility."
 
 #: src/core/models/mixins.py:66
 msgid "Slug ist nicht gültig (nur a-z, 0-9, Bindestriche)."
@@ -1998,12 +1998,12 @@ msgstr "Achieved on"
 
 #: src/core/models/outcome.py:28
 msgid "Wirkungsziel"
-msgstr "Impact goal"
+msgstr "Outcome goal"
 
 #: src/core/models/outcome.py:29
 #: src/templates/core/cases/partials/goals_section.html:4
 msgid "Wirkungsziele"
-msgstr "Impact goals"
+msgstr "Outcome goals"
 
 #: src/core/models/outcome.py:42
 msgid "Abgeschlossen"
@@ -3902,7 +3902,7 @@ msgid ""
 "Für diesen Dokumentationstyp muss eine Person ausgewählt werden, da eine "
 "Mindest-Kontaktstufe vorausgesetzt wird."
 msgstr ""
-"A person must be selected for this documentation type because a minimum "
+"A person must be selected for this document type because a minimum "
 "contact stage is required."
 
 #: src/core/services/events/crud.py:145
@@ -6146,11 +6146,11 @@ msgstr "New Milestone"
 
 #: src/templates/core/cases/partials/goals_section.html:149
 msgid "Noch keine Wirkungsziele vorhanden."
-msgstr "No impact goals yet."
+msgstr "No outcome goals yet."
 
 #: src/templates/core/cases/partials/goals_section.html:160
 msgid "Neues Wirkungsziel"
-msgstr "New Impact Goal"
+msgstr "New Outcome Goal"
 
 #: src/templates/core/cases/partials/goals_section.html:163
 msgid "Hinzufügen"
@@ -7109,8 +7109,8 @@ msgid ""
 "Benutzerverwaltung vergeben."
 msgstr ""
 "No possible approver: apart from the requesting person, nobody holds the "
-"'deletion confirmation' right. The facility administration can grant it in "
-"user management."
+"'deletion confirmation' right. Application support can grant it in user "
+"management."
 
 #: src/templates/core/deletion_requests/list.html:44
 #: src/templates/core/rectification/list.html:36
@@ -7303,7 +7303,7 @@ msgid ""
 "Für diesen Dokumentationstyp sind nur Personen ab der Kontaktstufe „%%"
 "(stage)s\" auswählbar."
 msgstr ""
-"For this documentation type, only people at contact stage \"%%(stage)s\" or "
+"For this document type, only people at contact stage \"%%(stage)s\" or "
 "above can be selected."
 
 # Translators: Runtime lookup uses a single percent; Django's template
@@ -7311,7 +7311,7 @@ msgstr ""
 #: src/core/views/events.py
 #, python-format
 msgid "Für diesen Dokumentationstyp sind nur Personen ab der Kontaktstufe „%(stage)s\" auswählbar."
-msgstr "For this documentation type, only people at contact stage \"%(stage)s\" or above can be selected."
+msgstr "For this document type, only people at contact stage \"%(stage)s\" or above can be selected."
 
 #: src/templates/core/events/create.html:47
 msgid "Schnell-Vorlagen"
@@ -7339,7 +7339,7 @@ msgid ""
 "Die Personenauswahl wurde zurückgesetzt: dieser Dokumentationstyp verlangt "
 "eine höhere Kontaktstufe."
 msgstr ""
-"The selected person was cleared: this documentation type requires a higher "
+"The selected person was cleared: this document type requires a higher "
 "contact stage."
 
 #: src/templates/core/events/create.html:220
@@ -7621,7 +7621,7 @@ msgstr "No episodes available."
 
 #: src/templates/core/export/client_data_pdf.html:207
 msgid "6. Wirkungsziele und Meilensteine"
-msgstr "6. Impact Goals and Milestones"
+msgstr "6. Outcome Goals and Milestones"
 
 #: src/templates/core/export/client_data_pdf.html:213
 msgid "Ziel"
@@ -7629,7 +7629,7 @@ msgstr "Goal"
 
 #: src/templates/core/export/client_data_pdf.html:236
 msgid "Keine Wirkungsziele vorhanden."
-msgstr "No impact goals available."
+msgstr "No outcome goals available."
 
 #: src/templates/core/export/client_data_pdf.html:239
 msgid "7. Kontakte"
@@ -7864,7 +7864,7 @@ msgstr "Contacts by Document Type"
 #: src/templates/core/export/report_pdf.html:93
 #: src/templates/core/statistics/external_report.html:148
 msgid "Angaben nach Dokumentationstyp unterdrückt (k-Anonymität)."
-msgstr "Documentation type figures suppressed (k-anonymity)."
+msgstr "Document type figures suppressed (k-anonymity)."
 
 #: src/templates/core/export/report_pdf.html:95
 #: src/templates/core/export/report_pdf.html:121
@@ -9910,19 +9910,19 @@ msgstr "The minimum value must not be greater than the maximum value."
 
 #: src/core/services/events/tally.py:51
 msgid "Der Dokumentationstyp ist deaktiviert."
-msgstr "This documentation type is disabled."
+msgstr "This document type is disabled."
 
 #: src/core/services/events/tally.py:53
 msgid "Die Strichliste unterstützt nur Dokumentationstypen für Ereignisse."
-msgstr "The tally supports only documentation types for events."
+msgstr "The tally supports only document types for events."
 
 #: src/core/services/events/tally.py:55
 msgid "Der Dokumentationstyp erfordert eine zugeordnete Person."
-msgstr "This documentation type requires an assigned person."
+msgstr "This document type requires an assigned person."
 
 #: src/core/services/events/tally.py:56
 msgid "Der Dokumentationstyp ist für diese Rolle nicht sichtbar."
-msgstr "This documentation type is not visible to this role."
+msgstr "This document type is not visible to this role."
 
 #: src/core/services/events/tally.py:58
 msgid "Ein bedingtes Pflichtfeld kann im kompakten Strichlisten-Formular nicht sicher abgebildet werden."
@@ -10174,7 +10174,7 @@ msgstr[1] "Of these, %(t)d cases are in the trash."
 
 #: src/core/views/case_deletion.py:109
 msgid "Fall in den Papierkorb verschoben. Die Anwendungsbetreuung kann ihn dort wiederherstellen; nach Ablauf der Papierkorb-Frist wird er automatisch anonymisiert."
-msgstr "Case moved to the trash. The application administration can restore it there; once the trash retention period expires it is anonymized automatically."
+msgstr "Case moved to the trash. Application support can restore it there; once the trash retention period expires it is anonymized automatically."
 
 #: src/core/views/case_deletion.py:124
 msgid "Für diesen Fall läuft bereits ein Löschantrag — er wartet auf Bestätigung. Es wurde kein neuer Antrag angelegt, die eingegebene Begründung wurde nicht übernommen."
@@ -10204,7 +10204,7 @@ msgstr "While the request is pending, the case remains fully usable. Once the tr
 
 #: src/templates/core/cases/delete_request_confirm.html:24
 msgid "Der Fall wandert sofort in den Papierkorb. Die Anwendungsbetreuung kann ihn dort wiederherstellen; nach Ablauf der Papierkorb-Frist wird er automatisch anonymisiert. Episoden, Wirkungsziele und Dateianhänge gehen mit, zugeordnete Kontakte bleiben in der Personenakte und verlieren erst bei der Anonymisierung ihre Fallzuordnung."
-msgstr "The case moves to the trash immediately. The application administration can restore it there; once the trash retention period expires it is anonymized automatically. Episodes, outcome goals and file attachments go with it; assigned contacts stay in the person's file and only lose their case assignment upon anonymization."
+msgstr "The case moves to the trash immediately. Application support can restore it there; once the trash retention period expires it is anonymized automatically. Episodes, outcome goals and file attachments go with it; assigned contacts stay in the person's file and only lose their case assignment upon anonymization."
 
 #: src/templates/core/cases/delete_request_confirm.html:65
 #, python-format
@@ -10732,7 +10732,7 @@ msgid "Allgemein und Komfort"
 msgstr "General and convenience"
 
 msgid "Anwendungsbetreuung: Einstellungen, Formulare, Felder, Datenübernahme und Zugänge."
-msgstr "Application administration: Settings, forms, fields, data import and access."
+msgstr "Application support: Settings, forms, fields, data import and access."
 
 msgid "Datenschutz und Fristen"
 msgstr "Data protection and retention periods"
@@ -11353,7 +11353,7 @@ msgid "Er ist ausschließlich für die Systemadministration bestimmt."
 msgstr "It is intended exclusively for system administration."
 
 msgid "Filter grenzen Zeitraum, Dokumentationstyp und Darstellungsform ein."
-msgstr "Filters narrow the period, documentation type, and display format."
+msgstr "Filters narrow the period, document type, and display format."
 
 msgid "Filter helfen, Dateien nach ihrem fachlichen Bezug zu finden."
 msgstr "Filters help find files by their professional context."
@@ -11365,7 +11365,7 @@ msgid "Für diese Rolle sind keine weiteren Hilfebereiche verfügbar."
 msgstr "No additional help areas are available for this role."
 
 msgid "Hier werden Zugänge, Einstellungen, Dokumentationstypen und Feldvorlagen gepflegt."
-msgstr "Access, settings, documentation types, and field templates are managed here."
+msgstr "Access, settings, document types, and field templates are managed here."
 
 msgid "Hilfe"
 msgstr "Help"
@@ -11452,7 +11452,7 @@ msgid "Nächster Tag"
 msgstr "Next day"
 
 msgid "Nach Dokumentationstyp filtern"
-msgstr "Filter by documentation type"
+msgstr "Filter by document type"
 
 msgid "Keine Person gefunden."
 msgstr "No person found."
@@ -11722,7 +11722,7 @@ msgid "Übergabenotizen"
 msgstr "Handover notes"
 
 msgid "Übergabenotizen sind Fachkräften, Leitung und Anwendungsbetreuung vorbehalten."
-msgstr "Handover notes are restricted to staff, leads and application administrators."
+msgstr "Handover notes are restricted to staff, leads and application support."
 
 msgid "Abgelehnte Felder:"
 msgstr "Rejected fields:"
@@ -11900,7 +11900,7 @@ msgstr "— Not specified —"
 
 #: src/core/forms/config.py:530
 msgid "— Vom Dokumentationstyp erben —"
-msgstr "— Inherit from documentation type —"
+msgstr "— Inherit from document type —"
 
 #: src/core/forms/config.py:702 src/core/forms/config.py:779
 #: src/core/forms/config.py:785 src/core/forms/events.py:68
@@ -12185,7 +12185,7 @@ msgstr "Field conditions (conditional visibility)"
 
 #: src/core/views/help.py:162
 msgid "Feldbedingungen steuern, wann ein Feld im Formular sichtbar ist. Das Zielfeld erscheint nur, wenn ein anderes Feld desselben Dokumentationstyps, das Quellfeld, die Bedingung erfüllt."
-msgstr "Field conditions control when a field is visible in the form. The target field only appears if another field of the same documentation type, the source field, meets the condition."
+msgstr "Field conditions control when a field is visible in the form. The target field only appears if another field of the same document type, the source field, meets the condition."
 
 #: src/core/views/help.py:167
 msgid "Beispiel: Das Feld „Notiz zur Weitervermittlung“ soll nur erscheinen, wenn im Feld „Weitervermittlung“ der Wert „Ja“ ausgewählt wurde."
@@ -12217,7 +12217,7 @@ msgstr "Required field: a hidden required field does not have to be filled in. A
 
 #: src/core/views/help.py:195
 msgid "Ausprobieren: Öffnen Sie nach dem Speichern der Bedingung das Erfassungsformular dieses Dokumentationstyps und ändern Sie den Wert im Quellfeld — das Zielfeld muss erscheinen und wieder verschwinden."
-msgstr "Try it out: after saving the condition, open the entry form of this documentation type and change the value in the source field — the target field must appear and disappear again."
+msgstr "Try it out: after saving the condition, open the entry form of this document type and change the value in the source field — the target field must appear and disappear again."
 
 #: src/templates/components/_field_deep_help.html:16
 #, python-format
@@ -12335,7 +12335,7 @@ msgstr "Every facility has at least two active approvers for deletion requests."
 
 #: src/core/services/compliance/deletion_approvers.py:65
 msgid "Verwaltung → Zugänge öffnen und mindestens zwei aktiven Konten das Recht „Löschbestätigung“ geben."
-msgstr "Open Administration → Access and give the “Deletion confirmation” right to at least two active accounts."
+msgstr "Open Management → Access and give the “Deletion confirmation” right to at least two active accounts."
 
 #: src/core/services/dashboard/external_report.py:252
 msgid "Die k-Anonymitäts-Schwelle liegt unter 3. Gruppen ab zwei Datensätzen werden veröffentlicht; Personen in kleinen Gruppen können in den Zahlen wiedererkennbar sein. Empfohlen ist k = 5."
@@ -12381,7 +12381,7 @@ msgstr "For single-select and multi-select fields, this field contains the selec
 
 #: src/templates/core/knowledge/_editor.html:22
 msgid "Veröffentlichte Artikel sind für Mitarbeitende dieser Einrichtung sichtbar, deren Rolle die Sensibilitätsstufe des Dokumentationstyps umfasst."
-msgstr "Published articles are visible to staff of this facility whose role covers the sensitivity level of the documentation type."
+msgstr "Published articles are visible to staff of this facility whose role covers the sensitivity level of the document type."
 
 #: src/core/forms/legal_holds.py:13
 msgid "Bitte keine Klarnamen oder besonders schützenswerten Angaben eintragen."
@@ -14286,7 +14286,7 @@ msgstr "HTTP error"
 #: src/templates/core/events/create.html:48
 #, python-format
 msgid "Die Vorlage „%(name)s“ wurde nicht angewendet: Der Dokumentationstyp „%(type)s“ setzt mindestens die Kontaktstufe „%(stage)s“ voraus, die ausgewählte Person hat diese Stufe nicht. Person und Fall bleiben erhalten."
-msgstr "The template \"%(name)s\" was not applied: the documentation type \"%(type)s\" requires at least contact stage \"%(stage)s\", which the selected person does not have. Person and case are kept."
+msgstr "The template \"%(name)s\" was not applied: the document type \"%(type)s\" requires at least contact stage \"%(stage)s\", which the selected person does not have. Person and case are kept."
 
 #: src/templates/core/events/create.html:20
 msgid "Ein Entwurf für eine andere Person wurde behalten. Öffnen Sie das Formular für diese Person, um ihn wiederherzustellen. Dieses Formular überschreibt den Entwurf nicht."
@@ -14365,7 +14365,7 @@ msgstr "If explicitly enabled (off by default), deletion proposals are approved 
 #: src/core/services/compliance/vvt.py:73
 #, python-brace-format
 msgid "Konfigurierbare Ereignisfristen, ergänzt durch die Höchstfrist (verkürzt nur) am Dokumentationstyp. Anonym: {anonymous_days} Tage ab Ereignisdatum; Nur Pseudonym: {identified_days} Tage ab Ereignisdatum; Mit Zusatzangaben: {qualified_days} Tage ab Fallabschluss, ohne Fall ab Ereignisdatum, im offenen Fall ab letzter fachlicher Fallaktivität (Fallback Anlage). Der Standardlauf legt für Mit Zusatzangaben Vorschläge an. Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene aktive Personen der eigenen Einrichtung, jeweils mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“. Die erste Freigabe lässt den Vorschlag ausstehend (PENDING, „1 von 2 Freigaben“); erst die zweite andere Person gibt ihn endgültig frei (APPROVED). Mit nur einem berechtigten Konto bleibt es bei „1 von 2“; die erste Freigabe allein erlaubt keine Löschung. Zurückstellen, Legal Hold (auch aus der Personen-, Fall- oder Ereignisakte) und Ablehnung verwerfen die erste Freigabe mit Audit; bei einem erneuten manuellen Freigabeweg sind wieder zwei Freigaben nötig. Die Einrichtung benennt mindestens zwei berechtigte Konten. Die Compliance-Karte „Genehmiger für den Aufbewahrungslauf“ prüft Rolle und Anzahl (0 = kritisch, 1 = Warnung, mindestens 2 = ok). Die Karte „Genehmiger für Löschanträge“ zählt weiterhin aktive Löschantragsberechtigte unabhängig von ihrer Rolle. Ausnahme: Die Einrichtung kann die Auto-Freigabe nach mehrfacher Zurückstellung ausdrücklich einschalten (Opt-in, standardmäßig aus); nach der konfigurierten maximalen Zahl von Zurückstellungen und Ablauf der Wiedervorlage genehmigt der Lauf ohne zweite Person. Es zählen nur Zurückstellungen durch Personen mit dem Recht „Löschbestätigung“, wenn kein Aufschub desselben Vorschlags mehr läuft. Die Schwelle beträgt mindestens 1. Zurückstellen bleibt für Leitung und Anwendungsbetreuung auch ohne dieses Recht möglich. Hold und Art. 18 schützen auch diesen Weg. Zurückstellen schützt bis zum Datum; Ablehnen bis zu einer neuen Vorlage frühestens nach der konfigurierten Wiedervorlagefrist (Vorgabe 365 Tage). Personen werden anonymisiert, sobald alle Ereignisse gelöscht sind; ohne Ereignis nur für „Nur Pseudonym“ ohne offene Fälle nach {identified_days} Tagen ab dem jüngsten Zeitpunkt aus Personenänderung, fachlicher Fallaktivität, Aufgabenänderung und Anhangsänderung an Person oder Fall (Anlage, Ersetzung oder Entfernung). Personen „Mit Zusatzangaben“ ohne Ereignis sind von der automatischen Anonymisierung ausgenommen; der Vorschlagsweg unterstützt bisher nur Ereignisse, eine automatische Fristvollstreckung für diese Personen fehlt. Hold und Art. 18 stellen zurück."
-msgstr "Configurable event periods, supplemented by the maximum period (shortens only) on the documentation type. Anonymous: {anonymous_days} days from the event date; pseudonym only: {identified_days} days from the event date; additional details: {qualified_days} days from case closure, without a case from the event date, in an open case from the last substantive case activity (fallback creation). The regular run creates proposals for additional details. The run creates the proposal. Manual approval requires two different active people in the same facility, each with the Manager or Application support role and the deletion confirmation permission. The first approval keeps the proposal pending (PENDING, “1 of 2 releases”); only a second, different person approves it finally (APPROVED). With only one eligible account it stays at “1 of 2”; the first approval alone never permits deletion. Deferral, a legal hold (including one set from the person, case or event record) and rejection discard the first approval with an audit entry; a renewed manual approval again requires two approvals. The facility must designate at least two eligible accounts. The “Approvers for the retention run” compliance card checks role and number (0 = critical, 1 = warning, at least 2 = ok). The “Deletion request approvers” card still counts active deletion-request approvers regardless of role. Exception: the facility can explicitly enable auto-approval after repeated deferrals (opt-in, off by default); after the configured maximum number of deferrals and once the retry interval has elapsed, the run approves without a second person. Only deferrals by people with deletion confirmation permission count, and only if no deferral of the same proposal is still running. The threshold is at least 1. Managers and Application support may still defer without this permission. Holds and Art. 18 protect this path as well. Deferral protects until its date; rejection until a new proposal no earlier than the configured retry interval (default 365 days). People are anonymized once all events are deleted; without events, only pseudonym-only people without open cases after {identified_days} days from the latest person change, substantive case activity, task change or attachment change on the person or case (creation, replacement or removal). People with additional details without events are excluded from automatic anonymization; the proposal path currently supports only events, and automatic retention enforcement for these people is missing. Holds and Art. 18 defer processing."
+msgstr "Configurable event periods, supplemented by the maximum period (shortens only) on the document type. Anonymous: {anonymous_days} days from the event date; pseudonym only: {identified_days} days from the event date; additional details: {qualified_days} days from case closure, without a case from the event date, in an open case from the last substantive case activity (fallback creation). The regular run creates proposals for additional details. The run creates the proposal. Manual approval requires two different active people in the same facility, each with the Manager or Application support role and the deletion confirmation permission. The first approval keeps the proposal pending (PENDING, “1 of 2 releases”); only a second, different person approves it finally (APPROVED). With only one eligible account it stays at “1 of 2”; the first approval alone never permits deletion. Deferral, a legal hold (including one set from the person, case or event record) and rejection discard the first approval with an audit entry; a renewed manual approval again requires two approvals. The facility must designate at least two eligible accounts. The “Approvers for the retention run” compliance card checks role and number (0 = critical, 1 = warning, at least 2 = ok). The “Deletion request approvers” card still counts active deletion-request approvers regardless of role. Exception: the facility can explicitly enable auto-approval after repeated deferrals (opt-in, off by default); after the configured maximum number of deferrals and once the retry interval has elapsed, the run approves without a second person. Only deferrals by people with deletion confirmation permission count, and only if no deferral of the same proposal is still running. The threshold is at least 1. Managers and Application support may still defer without this permission. Holds and Art. 18 protect this path as well. Deferral protects until its date; rejection until a new proposal no earlier than the configured retry interval (default 365 days). People are anonymized once all events are deleted; without events, only pseudonym-only people without open cases after {identified_days} days from the latest person change, substantive case activity, task change or attachment change on the person or case (creation, replacement or removal). People with additional details without events are excluded from automatic anonymization; the proposal path currently supports only events, and automatic retention enforcement for these people is missing. Holds and Art. 18 defer processing."
 
 #: src/templates/base.html:217
 msgid "Offline-Schlüssel wird vorbereitet. Bitte kurz warten."
@@ -14653,17 +14653,9 @@ msgstr "Guidance for manual editing"
 msgid "Kontakterfassung öffnen: Inhalt bei Bedarf in einem verschlüsselten Ereignisfeld neu erfassen."
 msgstr "Open contact entry: if necessary, re-enter the content in an encrypted event field."
 
-#: src/templates/core/free_text_review/partials/target.html:24
-msgid "Sensitivity prüfen: Bei Bedarf die zuständige Anwendungsbetreuung um eine höhere Schutzstufe bitten."
-msgstr "Check sensitivity: if necessary, ask the responsible application administrator for a higher protection level."
-
 #: src/templates/core/free_text_review/partials/target.html:25
 msgid "Text neutralisieren: Den Ursprungstext bei Bedarf über die reguläre Bearbeitung ändern."
 msgstr "Neutralise text: if necessary, change the original text through regular editing."
-
-#: src/templates/core/free_text_review/partials/target.html:27
-msgid "Diese Hinweise kopieren oder entschlüsseln nichts und ändern weder Text noch Schutzstufe. Nur die Prüfmarkierung wird hier gespeichert oder zurückgenommen. Der Review ist nur online verfügbar."
-msgstr "This guidance does not copy or decrypt anything and changes neither the text nor its protection level. Only the review marker is saved or withdrawn here. The review is only available online."
 
 #: src/templates/core/free_text_review/target.html:3
 #: src/templates/core/free_text_review/target.html:6
@@ -14974,7 +14966,7 @@ msgid ""
 "Dieser Dokumentationstyp hat bereits Ereignisse ohne Person und kann deshalb "
 "kein Hausverbot werden."
 msgstr ""
-"This documentation type already has events without a person and therefore "
+"This document type already has events without a person and therefore "
 "cannot become a ban."
 
 #: src/core/forms/list_bulk.py:11
@@ -15424,7 +15416,7 @@ msgstr "Add columns"
 
 #: src/templates/core/list_columns/edit.html:36
 msgid "Feldname oder Dokumentationstyp suchen"
-msgstr "Search by field name or documentation type"
+msgstr "Search by field name or document type"
 
 #: src/templates/core/saved_filters/page.html:13
 msgid "Laden"
@@ -15844,7 +15836,7 @@ msgid "Diese Ansicht muss angepasst werden."
 msgstr "This view needs updating."
 
 msgid "Dokumentationstyp ausschließen"
-msgstr "Exclude documentation type"
+msgstr "Exclude document type"
 
 msgid "Erfassendes Konto ausschließen"
 msgstr "Exclude creator"
@@ -15923,10 +15915,6 @@ msgstr "With a matching contact"
 
 msgid "Ohne sichtbaren passenden Kontakt"
 msgstr "Without a visible matching contact"
-
-#: src/core/views/help.py:62
-msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "\"Events\" is directly below \"Timeline\" in the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
 
 msgid "Knopf ‚Verlassen‘ anzeigen"
 msgstr "Show the ‘Leave’ button"
@@ -16678,7 +16666,7 @@ msgstr "Saving removes settings that do not apply to the selected field type."
 
 #: src/templates/core/config/field_templates/form.html:90
 msgid "Beim Speichern wird der Schutz für die zugeordneten Dokumentationstypen aktualisiert."
-msgstr "Saving updates protection for the assigned documentation types."
+msgstr "Saving updates protection for the assigned document types."
 
 #: src/templates/core/config/field_templates/form.html:17
 msgid "Dateien werden immer verschlüsselt."
@@ -16750,7 +16738,7 @@ msgstr "Full-text search excludes encrypted values."
 
 #: src/templates/core/config/field_templates/form.html:21
 msgid "Wirkt nur bei Dokumentationstypen mit Sensibilität Normal."
-msgstr "Applies to documentation types with Normal sensitivity."
+msgstr "Applies to document types with Normal sensitivity."
 
 #: src/core/services/config/conditions.py:36
 msgid "Das Quellfeld wurde geändert. Wählen Sie die Bedingung erneut."
@@ -16949,7 +16937,7 @@ msgstr "The article is no longer available."
 
 #: src/templates/core/knowledge/delete_confirm.html:23
 msgid "Der Artikel verschwindet aus der Wissensbasis. Die Anwendungsbetreuung kann ihn aus dem Papierkorb wiederherstellen."
-msgstr "The article will disappear from the knowledge base. Facility administrators can restore it from the trash."
+msgstr "The article will disappear from the knowledge base. Application support can restore it from the trash."
 
 #: src/templates/core/knowledge/delete_confirm.html:19
 msgid "Der Artikel, sein Entwurf und alle veröffentlichten Versionen werden unwiderruflich gelöscht."
@@ -17152,10 +17140,10 @@ msgid "Neue Legal Holds für diesen Zieltyp sind deaktiviert."
 msgstr "New legal holds are disabled for this record type."
 
 msgid "Nur die Anwendungsbetreuung kann Artikel sichern."
-msgstr "Only facility administrators can place a hold on an article."
+msgstr "Only application support can place a hold on an article."
 
 msgid "Nur die Anwendungsbetreuung kann den Artikel-Hold aufheben."
-msgstr "Only administrators can lift an article hold."
+msgstr "Only application support can lift an article hold."
 
 msgid "Prüfen Sie den Sicherungsgrund und offene Datenschutzanträge. Der Artikel wird archiviert."
 msgstr "Review the reason for the hold and any open privacy requests. The article will be archived."
@@ -17305,7 +17293,7 @@ msgstr "Defines which roles may see the content. Encryption is set per field tem
 
 #: src/templates/core/config/document_types/form.html:62
 msgid "Normal sehen alle Rollen einschließlich Assistenz, Erhöht Fachkraft, Leitung und Anwendungsbetreuung, Hoch nur Leitung und Anwendungsbetreuung. Zusätzlich hat jede Feldvorlage eine eigene Stufe; für ein einzelnes Feld gilt die höhere der beiden Stufen. Diese Stufe steuert nur die Sichtbarkeit: Ob ein Feld verschlüsselt gespeichert wird, legt die Feldvorlage fest (Option „Verschlüsselt“; bei Stufe „Hoch“ an der Feldvorlage ist sie Pflicht). Bei Wissensartikeln bleiben Titel, Kategorie und Inhalt durchsuchbar für die berechtigten Rollen."
-msgstr "Normal is visible to all roles including assistants, Elevated to staff, leads and application administrators, and High to leads and application administrators. The higher sensitivity of the type and the individual field governs visibility. The field template controls encryption. High field sensitivity requires encryption. Authorized roles can search knowledge article titles, categories and content."
+msgstr "Normal is visible to all roles including assistants, Elevated to staff, leads and application support, and High to leads and application support. The higher sensitivity of the type and the individual field governs visibility. The field template controls encryption. High field sensitivity requires encryption. Authorized roles can search knowledge article titles, categories and content."
 
 #: src/templates/core/config/document_types/form.html:66
 msgid "Steuert besondere App-Funktionen wie Hausverbot oder Krisen-Hervorhebung. Nach dem Anlegen nicht mehr änderbar."
@@ -17442,10 +17430,6 @@ msgstr "Retention holds (legal holds)"
 #: src/templates/core/export/client_data_pdf.html:579
 msgid "Keine Aufbewahrungssperren vorhanden."
 msgstr "No retention holds."
-
-#: src/templates/core/search/partials/results.html:65
-msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
-msgstr "Search checks pseudonyms and unencrypted event fields enabled for search at the Normal protection level. It only shows results your role can open."
 
 #: src/templates/core/statistics/partials/report_panel.html:76
 #, python-format
@@ -17741,7 +17725,7 @@ msgstr "Show preview"
 
 #: src/templates/core/config/document_types/partials/role_preview.html:5
 msgid "Dieser Dokumentationstyp ist für die gewählte Rolle nicht verfügbar."
-msgstr "This documentation type is unavailable for the selected role."
+msgstr "This document type is unavailable for the selected role."
 
 #: src/templates/core/config/document_types/partials/role_preview.html:10
 msgid "Für die gewählte Rolle sind keine Felder sichtbar."
@@ -17916,14 +17900,8 @@ msgstr "Change status"
 msgid "Datei (Modul ausgeschaltet)"
 msgstr "File (module disabled)"
 
-msgid "Das Dateimodul ist ausgeschaltet."
-msgstr "The Files module is disabled."
-
 msgid "Dateien hochladen, anzeigen und herunterladen."
 msgstr "Upload, view and download files."
-
-msgid "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
-msgstr "These settings apply when the Files module is enabled."
 
 msgid "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
 msgstr "Show and edit tasks and reminders."
@@ -17933,9 +17911,6 @@ msgstr "Crises and bans"
 
 msgid "1 Person"
 msgstr "1 person"
-
-msgid "Aufgaben sind für diese Einrichtung deaktiviert."
-msgstr "Tasks are disabled for this facility."
 
 msgid "Bei Verbindung zum Server verfügbar."
 msgstr "Available when connected to the server."
@@ -17988,7 +17963,7 @@ msgid "Wirkungsziele und Meilensteine in Fallakten bearbeiten."
 msgstr "Edit outcome goals and milestones in case records."
 
 msgid "Das zugehörige Modul ist ausgeschaltet. Dieser Dokumentationstyp bleibt gespeichert."
-msgstr "The corresponding module is disabled. This documentation type is still saved."
+msgstr "The corresponding module is disabled. This document type is still saved."
 
 msgid "Episoden gliedern die Fallarbeit in Phasen."
 msgstr "Episodes divide casework into stages."
@@ -18069,9 +18044,6 @@ msgstr "Document types with a minimum contact stage: {}. <a href='{}'>Edit docum
 msgid "Einschränkung der Verarbeitung (Art. 18)"
 msgstr "Restriction of processing (Art. 18)"
 
-msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
-msgstr "The search covered eligible, unencrypted event fields with the Normal protection level."
-
 msgid "Löschung beantragen (Art. 17)"
 msgstr "Request erasure (Art. 17)"
 
@@ -18144,7 +18116,7 @@ msgstr "Could not load the additional fields."
 
 #: src/templates/core/knowledge/_article_editor.html
 msgid "Dokumentationstyp wechseln?"
-msgstr "Change the documentation type?"
+msgstr "Change the document type?"
 
 #, python-format
 msgid "Ein Eintrag behält seinen gespeicherten Feldwert."
@@ -18207,10 +18179,10 @@ msgid "An"
 msgstr "On"
 
 msgid "Der Dokumentationstyp wurde inzwischen geändert. Prüfen Sie den aktuellen Stand."
-msgstr "The documentation type has changed. Review the current template."
+msgstr "The document type has changed. Review the current template."
 
 msgid "Dokumentationstyp wechseln"
-msgstr "Change documentation type"
+msgstr "Change document type"
 
 msgid "Speichern Sie offene Änderungen vor dem Typwechsel."
 msgstr "Save any open edits before changing the type."
@@ -18220,7 +18192,7 @@ msgstr "Review prefilled values"
 
 #: src/core/models/settings.py:123
 msgid "Standard-Dokumentationstyp für Wissensartikel"
-msgstr "Default documentation type for knowledge articles"
+msgstr "Default document type for knowledge articles"
 
 #: src/templates/core/handover/partials/_note.html
 msgid "Zurück zur Übergabe"
@@ -18321,7 +18293,7 @@ msgstr "Draws from"
 
 #: src/core/views/help.py
 msgid "Unter „Berichte“ sieht die Anwendungsbetreuung, welche Typen und Felder einen Bericht speisen. Hier lassen sich Berichtskarten ausblenden und sortieren sowie Spalten und erlaubte Darstellungen wählen."
-msgstr "Under “Reports”, facility administrators can see which types and fields feed each report. They can hide and reorder report cards and choose columns and allowed display formats."
+msgstr "Under “Reports”, application support can see which types and fields feed each report. They can hide and reorder report cards and choose columns and allowed display formats."
 
 msgid "Wählen Sie mindestens eine Berichtsspalte aus."
 msgstr "Select at least one report column."
@@ -18526,12 +18498,6 @@ msgstr "Exceeded"
 
 msgid "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
 msgstr "With Time budget enabled, the case list shows planned, recorded and remaining time and the budget status."
-
-msgid "Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."
-msgstr "Contacts can be linked to an episode, an outcome goal or a milestone."
-
-msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart zusammen."
-msgstr "When time budget is enabled, the contact time report supports case work and summarizes recorded time by contact type."
 
 msgid "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
 msgstr "With time budget enabled: contact duration, case budget, goal assignment and billable status"
@@ -18743,10 +18709,6 @@ msgstr "Changes to shared templates affect both types. Copies retain their repor
 msgid "In die Kopie übernehmen"
 msgstr "Include in the copy"
 
-#, python-format
-msgid "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
-msgstr "Created an inactive copy with %(fields)s field assignments."
-
 msgid "Kopie anlegen"
 msgstr "Create copy"
 
@@ -18769,18 +18731,6 @@ msgstr "Importing a changed package again creates additional copies."
 #: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Encryption cannot be turned off for this field template."
-
-#: src/templates/core/search/partials/results.html:23
-msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“."
-msgstr "Search checks pseudonyms and unencrypted person fields enabled for search at the Normal protection level."
-
-#: src/templates/core/search/partials/_empty.html:36
-msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder der Schutzstufe „Normal“."
-msgstr "The search checked pseudonyms and unencrypted person and event fields enabled for search at the Normal protection level."
-
-#: src/templates/core/search/partials/results.html:95
-msgid "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen."
-msgstr "If you can open the case list, you can search unencrypted fields enabled for search at the Normal protection level there."
 
 #: src/core/services/entity_list_filters.py:103
 msgid "Pseudonym oder Angaben suchen..."
@@ -18815,16 +18765,376 @@ msgid "Ohne Fall"
 msgstr "Without a case"
 
 msgid "Mit Fall, ohne Wirkungsziel"
-msgstr "With a case, without an impact goal"
+msgstr "With a case, without an outcome goal"
 
 msgid "An offenem Wirkungsziel"
-msgstr "At an open impact goal"
+msgstr "At an open outcome goal"
 
 msgid "An erreichtem Wirkungsziel"
-msgstr "At an achieved impact goal"
+msgstr "At an achieved outcome goal"
 
 msgid "Angaben nach Fallbezug unterdrückt (k-Anonymität)."
 msgstr "Figures by case link suppressed (k-anonymity)."
 
 msgid "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
 msgstr "The import failed. Nothing was changed."
+
+#: src/core/forms/facility_settings.py:130
+#, python-format
+msgid "Nur verfügbar, wenn das Modul „%(parent)s“ eingeschaltet ist."
+msgstr "Only available when the %(parent)s module is enabled."
+
+#: src/core/forms/quick_templates.py:86
+msgid "Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits."
+msgstr "A quick template with this name already exists for this document type."
+
+#: src/core/modules.py:20
+msgid "Das Modul „Dateien“ ist ausgeschaltet."
+msgstr "The Files module is disabled."
+
+#: src/core/packages/loader.py:486
+msgid "Diese Kennung ist den Kernfeldern der Wissensdatenbank vorbehalten. Die Wissensdatenbank ist nicht Teil eines Konfigurationspakets. Entfernen Sie diese Feldvorlage aus der Paketdatei oder wählen Sie sie beim Import ab."
+msgstr "This identifier is reserved for the core fields of the knowledge base. The knowledge base is not part of a configuration package. Remove this field template from the package file or deselect it during import."
+
+#: src/core/packages/schema.py:426
+msgid "Dieser Schlüssel ist erst ab schema_version: 2 zulässig."
+msgstr "This key is only allowed from schema_version: 2."
+
+#: src/core/packages/schema.py:428
+msgid "Unbekannter Schlüssel."
+msgstr "Unknown key."
+
+#: src/core/packages/schema.py:430
+msgid "Pflichtangabe fehlt."
+msgstr "Required value is missing."
+
+#: src/core/packages/schema.py:439
+msgid "Erwartet wird ein Mapping."
+msgstr "Expected a mapping."
+
+#: src/core/packages/schema.py:447
+msgid "Erwartet wird eine Liste."
+msgstr "Expected a list."
+
+#: src/core/packages/schema.py:457
+msgid "Erwartet wird eine Zeichenkette."
+msgstr "Expected a string."
+
+#: src/core/packages/schema.py:489
+msgid "Erwartet wird eine nicht-leere Zeichenkette."
+msgstr "Expected a non-empty string."
+
+#: src/core/packages/schema.py:499
+msgid "Erwartet wird ein Wahrheitswert (true/false)."
+msgstr "Expected a boolean (true/false)."
+
+#: src/core/packages/schema.py:512
+msgid "Erwartet wird eine ganze Zahl."
+msgstr "Expected an integer."
+
+#: src/core/packages/schema.py:515 src/core/packages/schema.py:548
+#, python-format
+msgid "Wert muss >= %(minimum)s sein."
+msgstr "Value must be >= %(minimum)s."
+
+#: src/core/packages/schema.py:545
+msgid "Erwartet wird eine ganze Zahl oder null."
+msgstr "Expected an integer or null."
+
+#: src/core/packages/schema.py:561
+#, python-format
+msgid "Unzulässiger Wert — erlaubt: %(allowed)s."
+msgstr "Invalid value. Allowed: %(allowed)s."
+
+#: src/core/packages/schema.py:576 src/core/packages/schema.py:663
+#: src/core/packages/schema.py:671
+#, python-format
+msgid "Unzulässiger Wert — erlaubt: null, %(allowed)s."
+msgstr "Invalid value. Allowed: null, %(allowed)s."
+
+#: src/core/packages/schema.py:619
+msgid "Ungültiger Schlüssel — erlaubt sind a-z, 0-9 und Unterstriche (oder null)."
+msgstr "Invalid key. Allowed are a-z, 0-9 and underscores (or null)."
+
+#: src/core/packages/schema.py:688 src/core/packages/schema.py:698
+msgid "Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche."
+msgstr "Invalid slug. Allowed are a-z, 0-9 and hyphens."
+
+#: src/core/packages/schema.py:746
+#, python-format
+msgid "Doppelter Options-Slug %(slug)s."
+msgstr "Duplicate option slug %(slug)s."
+
+#: src/core/packages/schema.py:755
+msgid "Optionen sind nur für die Feldtypen 'select' und 'multi_select' zulässig."
+msgstr "Options are only allowed for the field types 'select' and 'multi_select'."
+
+#: src/core/packages/schema.py:783
+#, python-format
+msgid "Reservierter Slug %(slug)s — er kollidiert mit einem festen Formularfeld."
+msgstr "Reserved slug %(slug)s: it collides with a fixed form field."
+
+#: src/core/packages/schema.py:815
+msgid "Wert darf nicht größer als max_value sein."
+msgstr "Value must not be greater than max_value."
+
+#: src/core/packages/schema.py:816
+msgid "Wert darf nicht kleiner als min_value sein."
+msgstr "Value must not be less than min_value."
+
+#: src/core/packages/schema.py:823
+msgid "Felder mit Sensibilität 'high' müssen verschlüsselt sein."
+msgstr "Fields with sensitivity 'high' must be encrypted."
+
+#: src/core/packages/schema.py:833
+msgid "Felder vom Typ 'file' sind immer verschlüsselt — 'false' ist unzulässig."
+msgstr "Fields of type 'file' are always encrypted; 'false' is not allowed."
+
+#: src/core/packages/schema.py:907
+msgid "Ziel- und Quellfeld müssen unterschiedlich sein."
+msgstr "Target and source field must differ."
+
+#: src/core/packages/schema.py:946
+msgid "Nur Dokumentationstypen für Ereignisse sind abrechenbar."
+msgstr "Only document types for events can be billable."
+
+#: src/core/packages/schema.py:961
+msgid "Ein Systemtyp ist nur für Dokumentationstypen mit entity_type 'event' zulässig."
+msgstr "A system type is only allowed for document types with entity_type 'event'."
+
+#: src/core/packages/schema.py:980
+msgid "Ein Typ mit system_type 'ban' braucht eine min_contact_stage ('identified' oder 'qualified'): Ein Hausverbot benennt immer eine Person."
+msgstr "A type with system_type 'ban' needs a min_contact_stage ('identified' or 'qualified'): a facility ban always names a person."
+
+#: src/core/packages/schema.py:1065
+#, python-format
+msgid "Blockposition %(position)s ist bereits belegt (durch %(occupant)s) — jede Position der globalen Block-Sequenz muss eindeutig sein."
+msgstr "Block position %(position)s is already taken (by %(occupant)s). Each position in the global block sequence must be unique."
+
+#: src/core/packages/schema.py:1077
+#, python-format
+msgid "Gruppe %(slug)s"
+msgstr "group %(slug)s"
+
+#: src/core/packages/schema.py:1086
+#, python-format
+msgid "freies Feld %(slug)s"
+msgstr "ungrouped field %(slug)s"
+
+#: src/core/packages/schema.py:1101
+#, python-format
+msgid "Innen-Position %(position)s ist in der Gruppe %(group)s bereits belegt (durch Feld %(occupant)s) — die Positionen innerhalb einer Gruppe müssen eindeutig sein."
+msgstr "Position %(position)s in group %(group)s is already taken (by field %(occupant)s). Positions within a group must be unique."
+
+#: src/core/packages/schema.py:1127
+#, python-format
+msgid "Doppelter Gruppen-Slug %(slug)s."
+msgstr "Duplicate group slug %(slug)s."
+
+#: src/core/packages/schema.py:1153
+#, python-format
+msgid "Feldvorlage %(slug)s ist mehrfach zugeordnet."
+msgstr "Field template %(slug)s is assigned more than once."
+
+#: src/core/packages/schema.py:1201 src/core/packages/schema.py:1224
+#, python-format
+msgid "Doppelter Slug %(slug)s."
+msgstr "Duplicate slug %(slug)s."
+
+#: src/core/packages/schema.py:1207 src/core/packages/schema.py:1228
+#, python-format
+msgid "Doppelter Name %(name)s."
+msgstr "Duplicate name %(name)s."
+
+#: src/core/packages/schema.py:1247
+#, python-format
+msgid "Unbekannte Feldvorlage %(slug)s — sie muss unter 'field_templates' deklariert sein."
+msgstr "Unknown field template %(slug)s: it must be declared under 'field_templates'."
+
+#: src/core/packages/schema.py:1261
+#, python-format
+msgid "Unbekannte Feldgruppe %(slug)s — sie muss unter 'groups' dieses Typs deklariert sein."
+msgstr "Unknown field group %(slug)s: it must be declared under 'groups' of this type."
+
+#: src/core/packages/schema.py:1272
+#, python-format
+msgid "Feld %(slug)s ist diesem Dokumentationstyp nicht zugeordnet (siehe 'field_refs')."
+msgstr "Field %(slug)s is not assigned to this document type (see 'field_refs')."
+
+#: src/core/packages/schema.py:1293
+#, python-format
+msgid "Erlaubt sind höchstens %(limit)s Zeichen."
+msgstr "At most %(limit)s characters are allowed."
+
+#: src/core/packages/schema.py:1299
+msgid "Erwartet wird ein Zeitstempel im Format ISO 8601."
+msgstr "Expected a timestamp in ISO 8601 format."
+
+#: src/core/packages/schema.py:1309
+msgid "Erwartet wird eine Uhrzeit im Format \"HH:MM\" in Anführungszeichen."
+msgstr "Expected a time in the format \"HH:MM\" in quotation marks."
+
+#: src/core/packages/schema.py:1328
+#, python-format
+msgid "Doppelte Zeitfenster-Bezeichnung %(label)s."
+msgstr "Duplicate time window label %(label)s."
+
+#: src/core/packages/schema.py:1370
+msgid "Vorbelegungen müssen aus gültigen JSON-Werten bestehen."
+msgstr "Prefilled values must be valid JSON values."
+
+#: src/core/packages/schema.py:1374
+msgid "Der Typ muss im selben Paket deklariert sein."
+msgstr "The type must be declared in the same package."
+
+#: src/core/packages/schema.py:1381
+msgid "Dieses Feld gehört nicht zu den Feldzuordnungen des Typs."
+msgstr "This field is not one of the type's field assignments."
+
+#: src/core/packages/schema.py:1389
+#, python-format
+msgid "Doppelte Schnellvorlage %(type)s/%(name)s."
+msgstr "Duplicate quick template %(type)s/%(name)s."
+
+#: src/core/packages/schema.py:1409
+msgid "Erwartet wird ein Mapping auf oberster Ebene."
+msgstr "Expected a mapping at the top level."
+
+#: src/core/packages/schema.py:1416
+#, python-format
+msgid "Nicht unterstützte Schemaversion %(version)s. Erwartet: 1 oder 2."
+msgstr "Unsupported schema version %(version)s. Expected: 1 or 2."
+
+#: src/core/packages/yaml_io.py:49
+msgid "YAML-Aliase werden in Paketen nicht unterstützt."
+msgstr "YAML aliases are not supported in packages."
+
+#: src/core/packages/yaml_io.py:51
+#, python-format
+msgid "YAML-Alias in Zeile %(line)s, Spalte %(column)s."
+msgstr "YAML alias in line %(line)s, column %(column)s."
+
+#: src/core/packages/yaml_io.py:56
+#, python-format
+msgid "Das Paket überschreitet die maximale YAML-Tiefe von %(limit)s."
+msgstr "The package exceeds the maximum YAML depth of %(limit)s."
+
+#: src/core/packages/yaml_io.py:60
+#, python-format
+msgid "Das Paket überschreitet die Grenze von %(limit)s YAML-Knoten."
+msgstr "The package exceeds the limit of %(limit)s YAML nodes."
+
+#: src/core/packages/yaml_io.py:83
+#, python-format
+msgid "Ungültiger YAML-Wert in Zeile %(line)s, Spalte %(column)s."
+msgstr "Invalid YAML value in line %(line)s, column %(column)s."
+
+#: src/core/packages/yaml_io.py:98
+#, python-format
+msgid "Ungültiger Schlüssel in Zeile %(line)s, Spalte %(column)s."
+msgstr "Invalid key in line %(line)s, column %(column)s."
+
+#: src/core/packages/yaml_io.py:103
+#, python-format
+msgid "Doppelter Schlüssel %(key)s in Zeile %(line)s, Spalte %(column)s."
+msgstr "Duplicate key %(key)s in line %(line)s, column %(column)s."
+
+#: src/core/packages/yaml_io.py:122
+msgid "Paket-YAML darf höchstens 512 KiB groß sein."
+msgstr "The package YAML may be at most 512 KiB."
+
+#: src/core/packages/yaml_io.py:125
+msgid "Paket-YAML muss als UTF-8 kodiert sein."
+msgstr "The package YAML must be UTF-8 encoded."
+
+#: src/core/services/compliance/vvt.py:148
+msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
+msgstr "When time budget is enabled, the contact time report supports case work and summarizes recorded time by contact type and case link."
+
+#: src/core/services/packages/export.py:173
+msgid "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."
+msgstr "The package format supports times to the minute only."
+
+#: src/core/services/packages/export.py:187
+#, python-format
+msgid "Die Schnellvorlage „%(name)s“ ist am Dokumentationstyp „%(type)s“ mehrfach vorhanden. Benennen Sie sie unter Verwaltung → Schnellvorlagen um, damit jeder Name je Typ nur einmal vorkommt."
+msgstr "The quick template “%(name)s” exists more than once on the document type “%(type)s”. Rename it under Management → Quick templates so that each name occurs only once per type."
+
+#: src/core/services/packages/export.py:230
+#, python-format
+msgid "Dokumentationstyp %(slug)s ist für den Paketexport nicht verfügbar."
+msgstr "Document type %(slug)s is not available for the package export."
+
+#: src/core/services/packages/export.py:237
+#, python-format
+msgid "Feldvorlage %(slug)s ist für den Paketexport nicht verfügbar."
+msgstr "Field template %(slug)s is not available for the package export."
+
+#: src/core/views/config/packages.py:134
+#, python-format
+msgid "Inaktive Kopie mit %(fields)s Feldzuordnung angelegt."
+msgid_plural "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
+msgstr[0] "Created an inactive copy with %(fields)s field assignment."
+msgstr[1] "Created an inactive copy with %(fields)s field assignments."
+
+#: src/core/views/help.py:74
+msgid "„Ereignisse“ steht im Arbeitsbereich der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+msgstr "\"Events\" is in the work area of the sidebar, or \"More → Events\" on mobile. The contact figure in the key figures row carries over day, document type and shift and opens the list without tally entries."
+
+#: src/core/views/help.py:410
+msgid "Kontakte lassen sich einer Episode zuordnen."
+msgstr "Contacts can be linked to an episode."
+
+#: src/core/views/help.py:415
+msgid "Kontakte lassen sich einem Wirkungsziel oder Meilenstein zuordnen."
+msgstr "Contacts can be linked to an outcome goal or a milestone."
+
+#: src/templates/core/search/partials/_empty.html:36
+msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder mit Sensibilität Normal."
+msgstr "The search checked pseudonyms and unencrypted person and event fields enabled for search with Normal sensitivity."
+
+#: src/templates/core/search/partials/_empty.html:36
+msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal."
+msgstr "The search covered eligible, unencrypted event fields with Normal sensitivity."
+
+#: src/templates/core/search/partials/results.html:23
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben mit Sensibilität Normal."
+msgstr "Search checks pseudonyms and unencrypted person fields enabled for search with Normal sensitivity."
+
+#: src/templates/core/search/partials/results.html:65
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
+msgstr "Search checks pseudonyms and unencrypted event fields enabled for search with Normal sensitivity. It only shows results your role can open."
+
+#: src/templates/core/search/partials/results.html:95
+msgid "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben mit Sensibilität Normal suchen."
+msgstr "If you can open the case list, you can search unencrypted fields enabled for search with Normal sensitivity there."
+
+#: src/templates/core/settings/form.html:42
+msgid "Diese Einstellungen gelten bei eingeschaltetem Modul „Dateien“."
+msgstr "These settings apply when the Files module is enabled."
+
+#: src/templates/core/workitems/offline_create.html:35
+#: src/templates/core/workitems/offline_workitem_list.html:84
+msgid "Aufgaben sind für diese Einrichtung ausgeschaltet."
+msgstr "Tasks are disabled for this facility."
+
+#: src/templates/core/workitems/offline_workitem_list.html:22
+msgid "Keine Aufgabe gefunden."
+msgstr "No tasks found."
+
+#: src/templates/core/workitems/offline_workitem_list.html:23
+msgid "1 Aufgabe gefunden."
+msgstr "1 task found."
+
+#: src/templates/core/workitems/offline_workitem_list.html:24
+#, python-brace-format
+msgid "{count} Aufgaben gefunden."
+msgstr "{count} tasks found."
+
+#: src/templates/core/free_text_review/partials/target.html:24
+msgid "Sensibilität prüfen: Bei Bedarf die zuständige Anwendungsbetreuung um eine höhere Einstufung bitten."
+msgstr "Check sensitivity: if necessary, ask the responsible application support to raise the sensitivity."
+
+#: src/templates/core/free_text_review/partials/target.html:27
+msgid "Diese Hinweise kopieren oder entschlüsseln nichts und ändern weder Text noch Sensibilität. Nur die Prüfmarkierung wird hier gespeichert oder zurückgenommen. Der Review ist nur online verfügbar."
+msgstr "This guidance does not copy or decrypt anything and changes neither the text nor its sensitivity. Only the review marker is saved or withdrawn here. The review is only available online."

@@ -120,7 +120,11 @@ def test_offline_schema_and_role_filtered_text(text_record, facility, client_ide
     entity, record, field = text_record
     for user in (staff_user, assistant_user):
         data = build_client_offline_bundle(user, facility, client_identified)
-        assert data["schema_version"] == 3
+        assert data["schema_version"] == 4
+        if entity == "case" and user == assistant_user:
+            # Assistants see no case online, so the bundle carries none.
+            assert data["cases"] == []
+            continue
         entry = data["client"] if entity == "client" else data["cases"][0]
         assert ("notes" if entity == "client" else "description") not in entry
         assert entry["data_fields"] == ({field.slug: "Exported confidential text"} if user == staff_user else {})
@@ -136,8 +140,10 @@ def test_offline_normal_fields_follow_entity_access(text_record, facility, clien
     field.sensitivity = "normal"
     field.save(update_fields=["sensitivity"])
     bundle = build_client_offline_bundle(assistant_user, facility, client_identified)
-    entry = bundle["client"] if entity == "client" else bundle["cases"][0]
-    assert entry["data_fields"] == ({field.slug: "Exported confidential text"} if entity == "client" else {})
+    if entity == "client":
+        assert bundle["client"]["data_fields"] == {field.slug: "Exported confidential text"}
+    else:
+        assert bundle["cases"] == []
 
 
 def test_offline_person_standard_label_uses_translation(facility, client_identified, staff_user, monkeypatch):

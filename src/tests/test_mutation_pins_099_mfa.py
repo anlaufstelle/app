@@ -22,7 +22,7 @@ Text-Literal die Variante ``"XX<text>XX"``, die ein ``in``-Vergleich
 übersieht). Jeder Test nennt in der Docstring die Mutanten
 (``x__mfa_checks__mutmut_<n>``), die er tötet.
 
-Nicht gepinnt (äquivalent, siehe Bericht ``m-pins-compliance-4-report.md``):
+Nicht gepinnt (äquivalent):
 ``x__mfa_checks__mutmut_35`` (``Count("id")`` -> ``Count(None)`` im
 ``.values("user_id").annotate(n=Count(...))``-Zwischenschritt; das
 anschließende ``.count()`` zählt für eine ``values()+annotate()``-Query

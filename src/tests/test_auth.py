@@ -492,8 +492,9 @@ class TestRateLimiting:
         assert response.status_code == 429
 
     def test_rate_limit_per_username_is_case_insensitive(self, client, staff_user):
-        """Die Lambda normalisiert Username (lowercase + strip) — sonst wäre
-        ``Alice`` vs. ``alice`` ein trivialer Bypass."""
+        """The key normalizes the username like the login form (strip, NFKC)
+        and lowercases it; otherwise ``Alice`` vs. ``alice`` would be a
+        trivial bypass."""
         for i in range(10):
             response = client.post(
                 "/login/",
@@ -508,6 +509,118 @@ class TestRateLimiting:
             REMOTE_ADDR="10.66.66.250",
         )
         assert response.status_code == 429
+
+    def test_rate_limit_per_username_merges_unicode_spellings(self, client, staff_user):
+        """The login form applies NFKC to the username, so full-width or
+        mathematical letters reach the same account. Each such spelling must
+        count against that account's bucket; otherwise every spelling buys a
+        fresh quota and the per-name limit stops distributed guessing no more."""
+        spellings = unicode_spellings_of(staff_user.username, 10)
+
+        for i, spelling in enumerate(spellings):
+            response = client.post(
+                "/login/",
+                {"username": spelling, "password": "wrong"},
+                REMOTE_ADDR=f"10.55.55.{i + 1}",
+            )
+            assert response.status_code == 200, f"attempt {i + 1} ({spelling!r}) was limited too early"
+
+        response = client.post(
+            "/login/",
+            {"username": staff_user.username, "password": "wrong"},
+            REMOTE_ADDR="10.55.55.250",
+        )
+        assert response.status_code == 429
+
+    def test_rate_limit_per_username_keeps_other_names_apart(self, client, staff_user, lead_user):
+        for i in range(10):
+            client.post(
+                "/login/",
+                {"username": staff_user.username, "password": "wrong"},
+                REMOTE_ADDR=f"10.44.44.{i + 1}",
+            )
+
+        response = client.post(
+            "/login/",
+            {"username": lead_user.username, "password": "wrong"},
+            REMOTE_ADDR="10.44.44.250",
+        )
+        assert response.status_code == 200
+
+    def test_unicode_spelling_signs_in_as_the_plain_name(self, client, staff_user):
+        """Why the key needs NFKC: a full-width spelling is a valid login."""
+        response = client.post(
+            "/login/",
+            {"username": unicode_spellings_of(staff_user.username, 1)[0], "password": "testpass123"},
+            REMOTE_ADDR="10.33.33.1",
+        )
+
+        assert response.status_code == 302
+        assert client.session["_auth_user_id"] == str(staff_user.pk)
+
+
+def unicode_spellings_of(name, count):
+    """Distinct spellings of an ASCII lowercase ``name`` that NFKC maps back to it."""
+    import unicodedata
+
+    alphabets = (0xFF41, 0x1D41A, 0x1D44E, 0x1D482)  # full-width, math bold, italic, bold italic
+    spellings = []
+    for start in alphabets:
+        for index, char in enumerate(name):
+            if char == "h" and start == 0x1D44E:
+                continue  # the italic alphabet has no small h at this code point
+            spellings.append(name[:index] + chr(start + ord(char) - ord("a")) + name[index + 1 :])
+            if len(spellings) == count:
+                assert all(unicodedata.normalize("NFKC", item) == name for item in spellings)
+                return spellings
+    raise AssertionError(f"not enough spellings for {name!r}")
+
+
+class TestLoginUsernameKey:
+    """The username bucket follows the login form's own normalization."""
+
+    @staticmethod
+    def _key(raw):
+        from django.test import RequestFactory
+
+        from core.utils.ratelimit import login_username_key
+
+        return login_username_key(None, RequestFactory().post("/login/", {"username": raw}))
+
+    @pytest.mark.parametrize(
+        "raw",
+        [
+            "ａlice",  # full-width a
+            "\U0001d41alice",  # mathematical bold a
+            "ａｌｉｃｅ",
+            "ALICE",
+            "AlＩce",  # full-width capital I
+            "  alice\t",
+            "　alice",  # ideographic space
+        ],
+    )
+    def test_spellings_of_one_name_share_one_key(self, raw):
+        assert self._key(raw) == self._key("alice") == "alice"
+
+    def test_composed_and_decomposed_forms_share_one_key(self):
+        assert self._key("José") == self._key("josé")
+
+    @pytest.mark.parametrize(
+        "raw",
+        ["ａlice", "\U0001d41alice", " ALICE ", "José", "ﬀ", "x" * 151 + "ａ", "", "  "],
+    )
+    def test_key_matches_the_form_normalization(self, raw):
+        """Parity with ``UsernameField`` at the model's length cap."""
+        from django.contrib.auth.forms import UsernameField
+
+        from core.utils.ratelimit import LOGIN_USERNAME_MAX_LENGTH
+
+        assert User._meta.get_field("username").max_length == LOGIN_USERNAME_MAX_LENGTH
+        normalized = UsernameField(max_length=LOGIN_USERNAME_MAX_LENGTH).to_python(raw)
+        assert self._key(raw) == normalized.lower()
+
+    def test_different_names_keep_different_keys(self):
+        assert self._key("alice") != self._key("alicia")
 
 
 # --- B.8: Account-Lockout (Refs #612) ---
@@ -770,6 +883,36 @@ class TestPasswordResetAuditHash:
         assert entry.target_type == ""
         assert entry.target_id == ""
         assert entry.detail.get("email_hash") == hmac_hash_email("shared@example.org")
+
+    def test_address_in_other_case_still_names_the_account(self, client, staff_user):
+        staff_user.email = "miriam@example.org"
+        staff_user.save(update_fields=["email"])
+
+        client.post("/password-reset/", {"email": "Miriam@Example.ORG"}, REMOTE_ADDR="10.55.55.13")
+
+        entry = AuditLog.objects.filter(action=AuditLog.Action.PASSWORD_RESET_REQUESTED).latest("timestamp")
+        assert entry.user == staff_user
+
+    def test_lookalike_address_names_no_account(self, client, staff_user, monkeypatch):
+        """Django sends no reset mail for an address that only collides under
+        ``UPPER()``; the audit row must not name that account either."""
+        from django.core import mail
+
+        from tests.test_lockout_recovery import LOOKALIKE_ADDRESS, AccountLookupStub
+
+        staff_user.email = "jane@caritas.de"
+        staff_user.save(update_fields=["email"])
+        lookup = AccountLookupStub([staff_user])
+        monkeypatch.setattr("core.views.auth.User", lookup)
+
+        response = client.post("/password-reset/", {"email": LOOKALIKE_ADDRESS}, REMOTE_ADDR="10.55.55.14")
+
+        assert lookup.lookups == [{"email__iexact": LOOKALIKE_ADDRESS, "is_active": True}]
+        assert response.status_code == 302
+        assert mail.outbox == []
+        entry = AuditLog.objects.filter(action=AuditLog.Action.PASSWORD_RESET_REQUESTED).latest("timestamp")
+        assert entry.user is None
+        assert (entry.target_type, entry.target_id) == ("", "")
 
     def test_hash_is_stable_across_case_and_whitespace(self):
         from core.services.audit import hmac_hash_email

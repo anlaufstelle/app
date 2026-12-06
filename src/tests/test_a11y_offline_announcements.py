@@ -55,3 +55,22 @@ def test_layouts_share_one_always_present_translated_announcer(client, admin_use
         regions.append(tostring(region, encoding="unicode").strip())
     assert regions[0] == regions[1]
     assert attributes[0] == attributes[1]
+
+
+@pytest.mark.parametrize(
+    ("template", "context"),
+    [
+        ("core/partials/_live_offline_status.html", {"mode": "event"}),
+        ("core/partials/_live_offline_status.html", {"mode": "workitem"}),
+        ("core/partials/_type_switch_status.html", {}),
+    ],
+)
+def test_form_status_regions_are_present_before_their_first_message(template, context):
+    """A live region that appears together with its text is often not announced; it must exist while empty."""
+    with override("de"):
+        source = f"<div>{render_to_string(template, context)}</div>"
+    regions = [node for node in TreeParser(source).root.iter() if node.get("role") == "status"]
+    assert regions
+    for region in regions:
+        assert not {"x-show", "x-cloak", "hidden"} & region.attrib.keys(), tostring(region, encoding="unicode")
+        assert not "".join(region.itertext()).strip(), "The region carries its message before it is announced."

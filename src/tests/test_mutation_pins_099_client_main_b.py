@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.client.main`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``main-b``
-(``Prüfrunde-0.99/reports/m-scratch/batch-main-b.json``,
-Triage ``Prüfrunde-0.99/reports/m-scratch/pins-main-b/triage-099-main-b.json``). Die Batch hat 55
+(Mutations-Batch,
+Triage der Survivor). Die Batch hat 55
 Survivor-Mutanten; 50 sind Testlücken (``test``) und 5 ``equivalent``. Keine ``bug``-Urteile.
 
 * **Meldungs-VERLUST/-varianten an der Service-API (37 Mutanten, neun Guard-Stellen, neun
@@ -54,8 +54,8 @@ Survivor-Mutanten; 50 sind Testlücken (``test``) und 5 ``equivalent``. Keine ``
 * **``only()`` ohne ``"pk"`` (ein Mutant, equivalent).**
   ``x__generalize_event_timestamps__mutmut_4`` entfernt ``"pk"`` aus
   ``.only("pk", "occurred_at")`` — Django lädt die Primary-Key-Spalte bei ``only()`` IMMER
-  zusätzlich, unabhängig von der übergebenen Feldliste (empirisch verifiziert, siehe
-  ``reports/m-scratch/pins-main-b/only_pk_check.py``: ``str(Event.objects.only("occurred_at").query)``
+  zusätzlich, unabhängig von der übergebenen Feldliste (empirisch verifiziert:
+  ``str(Event.objects.only("occurred_at").query)``
   enthält weiterhin ``"core_event"."id"``).
 
 * **``continue`` vs. ``break`` an einem unerreichbaren Zweig (ein Mutant, equivalent).**

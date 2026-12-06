@@ -1,8 +1,8 @@
 # Reporting-Plugins (Berichts-Backends)
 
-Ein **Berichts-Backend** kapselt die Fachlogik eines Berichtsstandards — „Kontakte nach Kategorie", „Ereignisse je Dokumentationstyp", ein regionales Kostenträger-Formular — hinter einer festen Schnittstelle. Panel-Vorschau, CSV-/JSON-/XML-Export und die Snapshot-Speicherung sprechen ausschließlich diese Schnittstelle an und wissen nichts über den einzelnen Bericht.
+Ein **Berichts-Backend** kapselt die Fachlogik eines Berichtsstandards — „Kontakte nach Kategorie", „Ereignisse je Dokumentationstyp", ein regionales Kostenträger-Formular — hinter einer festen Schnittstelle. Panel-Vorschau, CSV-/JSON-/XML-/PDF-Export und die Snapshot-Speicherung sprechen ausschließlich diese Schnittstelle an und wissen nichts über den einzelnen Bericht.
 
-Praktische Folge: **ein neuer Bericht ist eine Datei.** Ein Modul unter [`src/core/reporting/backends/`](../src/core/reporting/backends/) mit einer `DatasetBackend`-Unterklasse und dem `@register_backend`-Decorator erscheint automatisch als Karte auf dem Reiter „Datensatz-Berichte“ der Statistik-Seite und in allen drei Exportformaten. Keine Migration, kein URL-Pattern, kein View, kein Eintrag in der AuthZ-Matrix.
+Praktische Folge: **ein neuer Bericht ist eine Datei.** Ein Modul unter [`src/core/reporting/backends/`](../src/core/reporting/backends/) mit einer `DatasetBackend`-Unterklasse und dem `@register_backend`-Decorator erscheint automatisch als Karte auf dem Reiter „Datensatz-Berichte“ der Statistik-Seite und in allen vier Exportformaten. Keine Migration, kein URL-Pattern, kein View, kein Eintrag in der AuthZ-Matrix.
 
 - **Warum das System so aussieht, wie es aussieht:** [ADR-038](adr/038-reporting-plugin-backends.md).
 - **Warum Kleinstfallzahlen unterdrückt werden:** [ADR-023](adr/023-k-anonymization-statistik.md) und #1278.
@@ -37,7 +37,7 @@ Die K-Anonymitäts-Schwelle *k* gilt für Beitragszahlen. Eine Summe wird nur zu
         ┌───────────────────────────────┼────────────────────────────────┐
         ▼                               ▼                                ▼
   Berichts-Panel                 export_dataset()            create_or_update_snapshot()
-  (HTMX-Vorschau)                (CSV · JSON · XML)          (Monats-Snapshot je Facility)
+  (HTMX-Vorschau)                (CSV · JSON · XML · PDF)    (Monats-Snapshot je Facility)
         │                               │                                │
         │ build_dataset()               │ build_dataset()                │ build_dataset()
         │ prepare_export()  ◄── K-Anon ─┤ prepare_export()               │ (KEIN prepare_export)
@@ -50,7 +50,8 @@ Die K-Anonymitäts-Schwelle *k* gilt für Beitragszahlen. Eine Summe wird nur zu
 |---|---|
 | [`core/reporting/base.py`](../src/core/reporting/base.py) | Der Vertrag: `DatasetBackend`, `DatasetResult`, `FieldSpec`, `CompletenessIssue`. Importiert **nichts** aus der App. |
 | [`core/reporting/registry.py`](../src/core/reporting/registry.py) | Registry + Lazy-Auto-Discovery: `register_backend`, `get_backends`, `get_backend`, `get_available_backends`. |
-| [`core/reporting/export.py`](../src/core/reporting/export.py) | Formatunabhängige Export-Pipeline: `export_dataset`, `SUPPORTED_FORMATS`. |
+| [`core/reporting/export.py`](../src/core/reporting/export.py) | Formatunabhängige Export-Pipeline: `export_dataset`, `render_dataset_export`, `SUPPORTED_FORMATS`. Das Standard-PDF-Layout liegt in [`core/reporting/pdf.py`](../src/core/reporting/pdf.py) (`render_dataset_pdf`). |
+| [`core/reporting/presentation.py`](../src/core/reporting/presentation.py) | Spaltenauswahl und Darstellung der geschützten Daten: `apply_display` projiziert die Records hinter der Unterdrückung auf die Spalten, die die Einrichtung veröffentlicht; `report_bar_chart` bereitet das Balkendiagramm auf. |
 | [`core/reporting/backends/`](../src/core/reporting/backends/) | Die Backends selbst. Discovery-Ziel — hier abgelegte Module werden automatisch geladen. |
 | [`core/views/statistics.py`](../src/core/views/statistics.py) | Generische Endpunkte: `DatasetReportPanelView` (Vorschau), `DatasetExportView` (Download). |
 | [`core/services/dashboard/snapshot.py`](../src/core/services/dashboard/snapshot.py) | Schreibt `StatisticsSnapshot.backend_data` aus allen `snapshot_enabled`-Backends. |
@@ -67,14 +68,24 @@ class DatasetBackend(ABC):
     name: str = ""  # Anzeigename auf der Berichtskarte (gettext_lazy-fähig)
     description: str = ""  # ein Satz „was dieser Bericht zählt“ (gettext_lazy-fähig)
     snapshot_enabled: bool = False  # True → summary landet in StatisticsSnapshot.backend_data
+    required_module: str = ""  # Schlüssel eines Modulschalters; leer = an kein Modul gebunden
+    population: str = ALL_EVENTS  # Grundgesamtheit der Records (Code aus core.reporting.data_source)
+    disclosure_dimensions: frozenset[str] = frozenset()  # mit anderen Berichten geteilte Zähldimensionen
+    supports_column_settings: bool = True  # False → keine Spaltenauswahl für die Einrichtung
+    fixed_columns: frozenset[str] = frozenset()  # Spalten, die in jeder Auswahl erscheinen
+    value_columns: frozenset[str] = frozenset()  # Spalten, die die Zahlen des Berichts tragen
+    bar_chart_fields: tuple[str, str] | None = None  # (Kategorie-Spalte, Zahlen-Spalte) fürs Balkendiagramm
 
     def is_available(self, facility) -> bool: ...
     @abstractmethod
     def get_field_specs(self) -> list[FieldSpec]: ...
     @abstractmethod
     def build_dataset(self, facility, date_from, date_to) -> DatasetResult: ...
+    def build_format_dataset(self, facility, date_from, date_to, *, format: str) -> DatasetResult: ...
+    def summarize_events(self, events) -> dict: ...  # Pflicht, sobald snapshot_enabled = True
     def validate_completeness(self, facility, date_from, date_to) -> list[CompletenessIssue]: ...
     def prepare_export(self, facility, result: DatasetResult) -> DatasetResult: ...
+    def render_pdf(self, facility, result: DatasetResult, *, date_from, date_to, generated_at) -> bytes: ...
 ```
 
 | Element | Pflicht | Bedeutung |
@@ -84,10 +95,20 @@ class DatasetBackend(ABC):
 | `snapshot_enabled` | nein | Default `False`. `True` nur bei **aggregatreinem** `summary` und mit implementiertem `summarize_events` — siehe [§ 5](#5-snapshot-integration). |
 | `is_available(facility)` | nein | Default `True`. Hook für einrichtungsabhängige Berichte. `False` — wie jeder andere falsy Rückgabewert, etwa das `None` eines nullable `BooleanField` — blendet das Backend aus der Berichtsliste aus **und** lässt Panel/Export mit HTTP 404 antworten. Listen-Filter und Zugriffs-Guard prüfen dieselbe Truthiness. |
 | `description` | nein | Ein Satz „was dieser Bericht zählt“, direkt unter dem Namen auf der Karte (Refs #1804). Als `gettext_lazy` deklarieren. Leer = die Karte lässt die Zeile weg — dann bleibt nur der Name, und die Auswahl wird wieder zum Ratespiel. |
-| `get_field_specs()` | **ja** | Spaltendefinition der tabellarischen Projektion. Reihenfolge = Spaltenreihenfolge im CSV. |
+| `get_field_specs()` | **ja** | Spaltendefinition der tabellarischen Projektion. Reihenfolge = Spaltenreihenfolge im CSV, solange die Einrichtung keine eigene Spaltenauswahl gespeichert hat. |
 | `build_dataset(facility, date_from, date_to)` | **ja** | Baut den Datensatz für den **inklusiven** Zeitraum `[date_from, date_to]`. Ergebnis ist **roh** (unsuppressiert). |
 | `validate_completeness(facility, date_from, date_to)` | nein | Default `[]`. Datenqualitäts-Checks — siehe [§ 8](#8-completeness--was-der-bericht-nicht-zeigt). |
 | `prepare_export(facility, result)` | **faktisch ja** | Der Default ist die Identität, reicht aber nicht mehr aus: Transformation vor Export **und** Panel-Anzeige. Ohne ausgewiesene Schwelle (`summary["k_anonymity_threshold"]`) scheitern Download **und** Panel fail-closed (#2069) — siehe [§ 6](#6-k-anonymität--der-prepare_export-hook). |
+| `build_format_dataset(facility, date_from, date_to, *, format)` | nein | Wählt die Rohquelle je Format, bevor `prepare_export` genau einmal läuft. Der Default ruft für jedes Format `build_dataset`; nur `sample-report-1` liest für `pdf` hybrid über die Monats-Snapshots ([§ 5](#5-snapshot-integration)). |
+| `summarize_events(events)` | nur bei `snapshot_enabled` | Das `summary` über eine explizit übergebene Ereignismenge, in der Form von `build_dataset(...).summary` — siehe [§ 5](#5-snapshot-integration). Die Basisklasse wirft `NotImplementedError`. |
+| `render_pdf(facility, result, *, date_from, date_to, generated_at)` | nein | Liefert die PDF-Bytes aus dem **bereits geschützten** Datensatz. Der Default rendert die Spaltenprojektion als Tabelle ([§ 7](#7-export-formate)); ein eigenes Layout überschreibt die Methode, baut den Datensatz aber nicht neu und unterdrückt nicht noch einmal. |
+| `required_module` | nein | Default leer. Schlüssel eines Modulschalters (z. B. `clients`, `cases`, `time_budget`): Ist das Modul in der Einrichtung ausgeschaltet, gilt der Bericht als nicht verfügbar — er verschwindet aus der Berichtsliste, Panel und Export antworten mit HTTP 404. Die Prüfung läuft vor `is_available`. |
+| `population` | nein | Default `ALL_EVENTS`. Grundgesamtheit der `records`; ein Backend, das enger zählt, überschreibt sie ([§ 7](#7-export-formate)). |
+| `disclosure_dimensions` | nein | Default leer. Zähldimensionen, die der Bericht mit anderen Berichten teilt (`event_counts`, `person_counts`, `case_counts`); die Herausgabe-Übersicht leitet daraus Warnungen ab ([§ 6](#6-k-anonymität--der-prepare_export-hook), Abschnitt K4a). |
+| `supports_column_settings` | nein | Default `True`. `False`, wenn der Bericht ein eigenes Layout hat und die Einrichtung keine Spalten wählen soll (so bei `sample-report-1`). |
+| `fixed_columns` | nein | Default leer. Spalten, die in jeder Auswahl erscheinen und in der Spaltenauswahl nicht angeboten werden (z. B. `table`). |
+| `value_columns` | **ja**, solange `supports_column_settings` gilt | Die Spalten, die die Zahlen des Berichts tragen; die Spaltenauswahl lässt mindestens eine davon gewählt. Sie müssen auswählbar sein (nicht in `fixed_columns`) — `test_every_configurable_report_names_its_value_columns` lässt ein Backend ohne diese Angabe durchfallen. |
+| `bar_chart_fields` | nein | Default `None`. Paar `(Kategorie-Spalte, Zahlen-Spalte)`; nur für einen Bericht, dessen Kategorien in Eingabereihenfolge vorliegen und dessen Zahl schon geschützt ist. Ohne Angabe gibt es kein Balkendiagramm. |
 
 > **Backends sind prozessweite Singletons — kein Instanz-Zustand.**
 >
@@ -104,6 +125,7 @@ class DatasetResult:
     records: list[dict]  # tabellarische Projektion; Keys == FieldSpec.key
     summary: dict  # vollständiges Aggregat; Snapshot-Payload
     completeness: list[CompletenessIssue]
+    field_specs: tuple[FieldSpec, ...] = ()  # setzt apply_display; Backends lassen es leer
 ```
 
 **Der `records`/`summary`-Contract ist der Kern des Vertrags:**
@@ -113,7 +135,9 @@ class DatasetResult:
 
 `records` ist eine Projektion **aus** `summary`, kein Ersatz dafür: `summary` darf Informationen enthalten, die keine sinnvolle Tabellenzeile ergeben. Umgekehrt gilt: Was nur in `summary` steht, erscheint nie im CSV.
 
-`mode` beschreibt den Charakter des Datensatzes und steuert die Panel-Vorschau: `"aggregate"` zeigt **alle** Records (es sind wenige, verdichtete Zeilen), `"rows"` zeigt die ersten 10 plus die Gesamtzahl.
+`mode` beschreibt den Charakter des Datensatzes und steuert die Panel-Vorschau: `"aggregate"` zeigt **alle** Records (es sind wenige, verdichtete Zeilen), `"rows"` zeigt die ersten 10 plus die Gesamtzahl — bei Balkendiagramm-Darstellung zeigt auch `"rows"` alle Records.
+
+`field_specs` füllt das Backend nie selbst: `apply_display` ([`presentation.py`](../src/core/reporting/presentation.py)) setzt es hinter der Unterdrückung auf die Spalten, die tatsächlich veröffentlicht werden (Spaltenauswahl der Einrichtung, sonst alle). Panel und alle Renderer lesen die Spalten daraus, nicht aus `get_field_specs()`.
 
 Das Dataclass ist `frozen`. Änderungen laufen über `dataclasses.replace(result, records=…, summary=…)`.
 
@@ -128,7 +152,7 @@ class FieldSpec:
 
 `key` ist der Dict-Schlüssel in `records` **und** der XML-Elementname eines Feldes. Schlüssel, die kein gültiger XML-Elementname sind, werden vom XML-Renderer als `<entry key="…">` ausgegeben statt als eigenes Element — das Format bleibt wohlgeformt, wird aber unhandlicher. Halte dich an `^[a-z0-9_]+$` **und beginne nicht mit einer Ziffer**, dann tritt der Fall nicht ein: Der Renderer prüft gegen `^[A-Za-z_][A-Za-z0-9_]*$` ([`export.py`](../src/core/reporting/export.py)), ein Schlüssel wie `2026_total` fiele also trotz gültigem Slug-Format in den `entry`-Fallback.
 
-`label` ist die CSV-Kopfzeile, die Tabellenüberschrift im Panel und das `label` in `field_specs` des JSON-Exports. **Deklariere es als `gettext_lazy`** (#1744) — genau wie `name`. Deutscher Klartext stünde in der englischen Oberfläche mitten in übersetztem Text; beide ausgelieferten Backends sind entsprechend umgestellt. Die Renderer casten selbst nach `str` (CSV über `_sanitize_csv_cell`, JSON explizit an der Payload-Grenze, XML über `_xml_safe`), du musst also nirgends selbst casten.
+`label` ist die CSV-Kopfzeile, die Tabellenüberschrift im Panel und das `label` in `field_specs` des JSON-Exports. **Deklariere es als `gettext_lazy`** (#1744) — genau wie `name`. Deutscher Klartext stünde in der englischen Oberfläche mitten in übersetztem Text; alle ausgelieferten Backends sind entsprechend umgestellt. Die Renderer casten selbst nach `str` (CSV über `_sanitize_csv_cell`, JSON explizit an der Payload-Grenze, XML über `_xml_safe`), du musst also nirgends selbst casten.
 
 **Übersetzbare Strings im Backend — die drei Regeln:**
 
@@ -181,11 +205,12 @@ class ExampleBackend(DatasetBackend):
     name = _("Beispiel: Ereignisse je Dokumentationstyp")
     description = _("Zählt die Ereignisse des Zeitraums je Dokumentationstyp.")
     snapshot_enabled = False
+    value_columns = frozenset({"count"})
 ```
 
 Datei nach `src/core/reporting/backends/<name>.py`. Der Decorator setzt `slug`, prüft das Format und weist doppelte Slugs mit `ImproperlyConfigured` ab.
 
-Das ist der **vollständige** Import-Kopf von `example.py` — die Auszüge in Schritt 3 und 4 setzen ihn voraus und wiederholen ihn nicht.
+Das ist der Import-Kopf von `example.py` ohne `ALL_EVENTS` und `build_definition_dataset`; die braucht nur der Definitionsprobelauf (siehe [§ 6](#darstellung-und-definitionsprobelauf)). Die Auszüge in Schritt 3 und 4 setzen ihn voraus und wiederholen ihn nicht. `value_columns` nennt die Zahlenspalten ([§ 2.1](#21-datasetbackend)); `example.py` setzt zusätzlich `disclosure_dimensions` und `bar_chart_fields`.
 
 ### Schritt 2 — Spalten deklarieren
 
@@ -202,7 +227,7 @@ Die Reihenfolge ist die Spaltenreihenfolge im CSV und im Panel. Die Labels sind 
 
 ### Schritt 3 — Datensatz bauen
 
-Imports wie in Schritt 1 (`Event`, `Count`):
+Imports wie in Schritt 1 (`Event`, `Count`). `example.py` rechnet ausgeliefert über eine Definition (`EXAMPLE_FROM_DEFINITION = True`, [§ 6](#darstellung-und-definitionsprobelauf)); der folgende Code ist der Zweig, den `EXAMPLE_FROM_DEFINITION = False` einschaltet, und der übliche Weg für ein eigenes Backend:
 
 ```python
 def build_dataset(self, facility, date_from, date_to) -> DatasetResult:
@@ -353,7 +378,7 @@ python src/manage.py shell -c "from core.reporting.registry import get_backends;
 
 ### Bestand: die mitgelieferten Beispiel-Backends
 
-Alle Module unter [`src/core/reporting/backends/`](../src/core/reporting/backends/) sind **Vorlagen**, keine verbindlichen Berichtsstandards. Jedes hat einen anderen Zuschnitt — wer ein eigenes Backend schreibt, sucht sich zuerst den Fall, der dem eigenen am nächsten kommt, und kopiert **dieses** Modul. Alle sieben aus #1754 tragen `snapshot_enabled = False` und binden ihre `is_available` an die Seed-/Paket-Konfiguration.
+Registriert sind zwölf Backends. Neun Module unter [`src/core/reporting/backends/`](../src/core/reporting/backends/) sind **Vorlagen**, keine verbindlichen Berichtsstandards; die drei letzten Zeilen der Tabelle (`general-key-figures`, `quantity-sum`, `contact-time`) sind produktive Berichte, die zugleich als Muster dienen. Jedes hat einen anderen Zuschnitt — wer ein eigenes Backend schreibt, sucht sich zuerst den Fall, der dem eigenen am nächsten kommt, und kopiert **dieses** Modul. Alle sieben aus #1754 tragen `snapshot_enabled = False` und binden ihre `is_available` an die Seed-/Paket-Konfiguration.
 
 | Slug | Referenz-Charakter |
 |---|---|
@@ -366,6 +391,9 @@ Alle Module unter [`src/core/reporting/backends/`](../src/core/reporting/backend
 | [`needle-exchange-balance`](../src/core/reporting/backends/needle_exchange_balance.py) | **Feldwert-Summen.** Das erste Backend, das `Event.data_json` liest statt Ereignisse zu zählen. Grundmuster für jede Auswertung über Feldwerten (Slug-Adressierung, `safe_decrypt`, Summen-Regel). |
 | [`counseling-hours`](../src/core/reporting/backends/counseling_hours.py) | **Kaskade Zeile → Gesamt.** Feldwert-Summen mit Aufschlüsselung: je Kategorie eine Zeile aus Ereigniszahl und Minutensumme. Fällt eine Zeile, kaskadiert das in die Gesamtsumme. |
 | [`service-distribution`](../src/core/reporting/backends/service_distribution.py) | **Mehrfachnennung.** Zwei Feldgruppen nebeneinander: ein `select` (exakte Partition) und ein `multi_select` (partitioniert **nicht**). Der Fall, an dem die Randsummen-Frage kippt — siehe [§ 6](#6-k-anonymität--der-prepare_export-hook). |
+| [`general-key-figures`](../src/core/reporting/backends/general_key_figures.py) | **Produktiv: Allgemeine Kennzahlen.** Projiziert die bereits geschützten Zahlen des Externen Berichts (`build_external_report`) live in eine Tabelle: Kontakte und Personen nach Kontaktstufe, Dokumentationstyp und Altersgruppe. Die Grundgesamtheit steht je Tabelle in der Spalte `population` (feste Spalten `table` und `population`); ohne das Modul `clients` entfallen die Tabellen „Unterschiedliche Personen“, „Kontakte nach Kontaktstufe“ und „Kontakte nach Altersgruppe“; „Gesamtkontakte“ und „Kontakte nach Dokumentationstyp“ bleiben. |
+| [`quantity-sum`](../src/core/reporting/backends/quantity_sum.py) | **Produktiv: Summe von Zahlenfeldern.** Feldwert-Summen je Dokumentationstyp über den Berichtsschlüssel `quantity_units`, ohne Monats-Snapshots. Beitragende Ereignisse und Summe laufen durch die Schwelle (siehe die Einleitung dieses Dokuments und [§ 6](#6-k-anonymität--der-prepare_export-hook), Abschnitt „Summen über Feldwerte“). |
+| [`contact-time`](../src/core/reporting/backends/contact_time.py) | **Produktiv: Zeitauswertung.** Dokumentierte Minuten nach Kontaktart und nach Fallbezug, zwei Aufschlüsselungen über dieselbe Randsumme mit gemeinsamem Residual-Guard. Setzt das Modul `time_budget` voraus (`required_module`) und bindet an das Dauerfeld über den Berichtsschlüssel. |
 
 ---
 
@@ -393,7 +421,7 @@ Die Schleife läuft über `get_backends()`, **nicht** über `get_available_backe
 
 **Query-Deckel.** Jeder Backend-Aufruf des Snapshot-Laufs läuft unter einem transaktionslokalen `statement_timeout` — siehe [§ 9](#9-grenzen).
 
-**Live-Lesepfad vs. hybrider Lesepfad.** Panel-Vorschau und generischer Export rufen **immer** `build_dataset(facility, date_from, date_to)` — also die Live-Abfrage gegen die Ereignisse. Das Sachbericht-**PDF** liest denselben Bericht dagegen hybrid über die Monats-Snapshots (`get_sample_report_1_statistics_hybrid`). Zwei Artefakte desselben Berichts über denselben Zeitraum können deshalb systematisch abweichen:
+**Live-Lesepfad vs. hybrider Lesepfad.** Panel-Vorschau und generischer Export lesen standardmäßig `build_dataset(facility, date_from, date_to)` — also die Live-Abfrage gegen die Ereignisse (`build_format_dataset` ruft sie für jedes Format, das es nicht anders festlegt). Das Sachbericht-**PDF** liest denselben Bericht dagegen hybrid über die Monats-Snapshots: `SampleReport1Backend.build_format_dataset` liefert für `pdf` den Datensatz aus `get_sample_report_1_statistics_hybrid`. Zwei Artefakte desselben Berichts über denselben Zeitraum können deshalb systematisch abweichen:
 
 - **`unique_clients` über mehrere Monate.** Der hybride Pfad summiert die Monatswerte **nicht** (#1770, K4b) — Personen sind nicht additiv, und eine aufgeblähte Summe liefe an der k-Prüfung vorbei (3 Personen × 6 Monate ⇒ „18"). Stattdessen berechnet er für diesen einen Term einen eigenen **Live-DISTINCT über den Gesamtzeitraum** und weist dessen abweichende Quelle als Fußnote aus. Für retention-bereinigte ältere Zeiträume fällt er damit niedriger aus als die übrigen, snapshot-gespeisten Zahlen desselben PDF — das ist bewusst so und durch die Fußnote kenntlich.
 - **Zeiträume jenseits der Aufbewahrungsfristen.** Snapshots überdauern die Event-Retention bewusst; die Live-Abfrage filtert soft-gelöschte Ereignisse (`is_deleted=False`) heraus. Für einen Zeitraum, dessen Ereignisse bereits gelöscht sind, liefert das PDF die Snapshot-Zahlen, Panel und CSV/JSON/XML dagegen (nahe) null bzw. Unterdrückungs-Marker.
@@ -423,10 +451,10 @@ Eine spätere Vereinheitlichung bleibt möglich, ist aber nicht geplant; sie br�
 
 | Pfad | `prepare_export`? | Sicht |
 |---|---|---|
-| Download CSV / JSON / XML | **ja** — `export_dataset()` ruft ihn vor *jedem* Renderer und **erzwingt** danach die ausgewiesene Schwelle | suppressiert |
+| Download CSV / JSON / XML / PDF | **ja** — `export_dataset()` ruft ihn vor *jedem* Renderer und **erzwingt** danach die ausgewiesene Schwelle | suppressiert |
 | Berichts-Panel (HTMX-Vorschau) | **ja** — die View ruft `prepare_export(facility, build_dataset(...))` und **erzwingt** die Schwelle genauso | suppressiert (Parität zum Download) |
 | Snapshot | nein — `build_dataset` direkt | roh |
-| Sachbericht-PDF | nein — eigener Pfad, suppressiert selbst (#1278) | suppressiert |
+| Sachbericht-PDF | **ja** — derselbe Download-Pfad wie die anderen Formate; `SampleReport1Backend.prepare_export` unterdrückt auch den hybrid gelesenen Datensatz (#1278) | suppressiert |
 
 Die Spalte „Sicht" sagt nichts über die **Quelle**: Panel und Download lesen live über `build_dataset`, das Sachbericht-PDF hybrid über Monats-Snapshots. Die Suppression greift auf allen Pfaden, die Zahlenbasis kann trotzdem abweichen — siehe [§ 5](#5-snapshot-integration).
 
@@ -479,7 +507,7 @@ Ein `multi_select`-Feld **partitioniert nicht** — ein Ereignis kann mehrere Op
 
 ### K4a — die Zusicherung gilt je Artefakt, nicht über Artefakte hinweg
 
-**Regel für neue Backends:** Eine bereits von einem anderen Backend veröffentlichte Dimension darf nur mit derselben Unterdrückungsentscheidung ausgegeben werden, einschließlich sekundärer Unterdrückung und vollständiger Tabellenunterdrückung. Dafür ist die gemeinsame Funktion der Dimension zu verwenden; eine unabhängige Schwellenprüfung genügt nicht. Jedes registrierte Backend deklariert seine verwandten Zähldimensionen über `disclosure_dimensions`; die Herausgabe-Übersicht leitet daraus Beziehungen für identische und überlappende Zeiträume ab. Die Ereignisfamilie umfasst `general-key-figures`, `quantity-sum`, `example`, `sample-report-1`, `monthly-trend`, `counseling-hours`, `needle-exchange-balance`, `ban-overview` und `service-distribution`, einschließlich Kategorie-Verfeinerungen und Teilpopulationen. `client-metrics` teilt die Personendimension mit `general-key-figures`; `case-metrics` zählt Fälle und gehört nicht zur Ereignisfamilie. Diese Warnungsbeziehungen setzen weder Grundgesamtheiten noch Einheiten gleich. Der Summenbericht berücksichtigt die Typ- und Sachberichtskategorie-Unterdrückung gemeinsam; für die weiteren unten beschriebenen Beziehungen wurde die numerische Unterdrückung nicht vereinheitlicht.
+**Regel für neue Backends:** Eine bereits von einem anderen Backend veröffentlichte Dimension darf nur mit derselben Unterdrückungsentscheidung ausgegeben werden, einschließlich sekundärer Unterdrückung und vollständiger Tabellenunterdrückung. Dafür ist die gemeinsame Funktion der Dimension zu verwenden; eine unabhängige Schwellenprüfung genügt nicht. Jedes registrierte Backend deklariert seine verwandten Zähldimensionen über `disclosure_dimensions`; die Herausgabe-Übersicht leitet daraus Beziehungen für identische und überlappende Zeiträume ab. Die Ereignisfamilie umfasst `general-key-figures`, `quantity-sum`, `contact-time`, `example`, `sample-report-1`, `monthly-trend`, `counseling-hours`, `needle-exchange-balance`, `ban-overview` und `service-distribution`, einschließlich Kategorie-Verfeinerungen und Teilpopulationen. `client-metrics` teilt die Personendimension mit `general-key-figures`; `case-metrics` zählt Fälle und gehört nicht zur Ereignisfamilie. Diese Warnungsbeziehungen setzen weder Grundgesamtheiten noch Einheiten gleich. Der Summenbericht berücksichtigt die Typ- und Sachberichtskategorie-Unterdrückung gemeinsam; für die weiteren unten beschriebenen Beziehungen wurde die numerische Unterdrückung nicht vereinheitlicht.
 
 Alles in diesem Abschnitt rechnet **innerhalb eines Berichts**. Zwei Berichte derselben Einrichtung und desselben Zeitraums können sich gegenseitig aufschließen, ohne dass in einem von beiden eine Regel verletzt wäre:
 
@@ -511,17 +539,18 @@ Der Definitionsprobelauf `example` validiert Grundgesamtheit, Gruppierung, Anzah
 
 ## 7. Export-Formate
 
-[`export_dataset(backend, facility, date_from, date_to, format="csv")`](../src/core/reporting/export.py) ist der einzige öffentliche Einstiegspunkt. Er baut den Datensatz, ruft `prepare_export` und übergibt an genau einen Renderer. Ein unbekanntes Format wirft `ValueError`.
+[`export_dataset(backend, facility, date_from, date_to, format="csv")`](../src/core/reporting/export.py) ist der öffentliche Einstiegspunkt. Er baut den Datensatz (`build_format_dataset`), ruft `prepare_export`, erzwingt die ausgewiesene Schwelle, projiziert die Spalten (`apply_display`) und übergibt an genau einen Renderer. Die View ruft die darunterliegende `render_dataset_export`, die zusätzlich die tatsächlich veröffentlichten Spalten für den Audit-Eintrag liefert. Ein unbekanntes Format wirft `ValueError`.
 
-`SUPPORTED_FORMATS` (`frozenset({"csv", "json", "xml"})`) ist die Single Source of Truth für Aufrufer, die vorab selbst prüfen wollen — genau das tut `DatasetExportView`, statt den internen `ValueError` blind abzufangen (ein zu breiter `except ValueError` würde auch Renderer-Fehler als HTTP 400 maskieren).
+`SUPPORTED_FORMATS` (`frozenset({"csv", "json", "xml", "pdf"})`) ist die Single Source of Truth für Aufrufer, die vorab selbst prüfen wollen — genau das tut `DatasetExportView`, statt den internen `ValueError` blind abzufangen (ein zu breiter `except ValueError` würde auch Renderer-Fehler als HTTP 400 maskieren).
 
-Alle drei Formate laufen über `safe_download_response` (RFC-5987-Dateiname, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`). Der Dateiname folgt immer `f"{backend.slug}_{date_from}_{date_to}.{format}"`.
+Alle vier Formate laufen über `safe_download_response` (RFC-5987-Dateiname, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`). Der Dateiname folgt immer `f"{backend.slug}_{date_from}_{date_to}.{format}"`.
 
 | Format | Content-Type | Streaming | Inhalt |
 |---|---|---|---|
 | `csv` | `text/csv; charset=utf-8` | **ja** (Generator) | Metadatenzeile, Header aus `FieldSpec.label`, dann `records` |
 | `json` | `application/json` | nein | vollständiger Payload inkl. `summary` und `completeness` |
 | `xml` | `application/xml; charset=utf-8` | nein | derselbe Payload als Elementbaum |
+| `pdf` | `application/pdf` | nein | Spaltenprojektion als Tabelle (`render_pdf` des Backends) |
 
 ### CSV
 
@@ -537,6 +566,10 @@ Kontakte,42
 - **Jede** Zelle, auch Metadaten und Header, läuft durch `_sanitize_csv_cell` — den bestehenden Formula-Injection-Schutz aus `core.services.system.export` (OWASP CSV-Injection, #719). Bewusste Wiederverwendung statt Zweitimplementierung.
 - Completeness-Meldungen erscheinen **nicht** im CSV: Es bleibt maschinenlesbar. Wer sie braucht, nimmt JSON, XML oder das Panel.
 - Zellen werden über `record.get(spec.key)` gezogen — ein fehlender Schlüssel ist eine leere Zelle, kein Fehler.
+
+### PDF
+
+`DatasetBackend.render_pdf` bekommt den **bereits geschützten** Datensatz und liefert `bytes`. Der Default (`render_dataset_pdf` in [`pdf.py`](../src/core/reporting/pdf.py)) rendert dieselbe Spaltenprojektion wie CSV und Panel als eine Tabelle, mit Grundgesamtheit, Quelle (live) und Schwelle; er zeigt nie das rohe `summary` und keine `count`-Werte der Vollständigkeits-Meldungen. Ein Backend mit eigenem Layout überschreibt `render_pdf` (Beispiel: `sample-report-1`), ruft weder `build_dataset` noch die Unterdrückung erneut auf und gibt `bytes` zurück — sonst scheitert der Export mit `TypeError`, im Download also mit HTTP 502.
 
 ### JSON
 
@@ -613,17 +646,17 @@ Beispiele aus dem Sachbericht:
   |---|---|
   | Statistik-Übersicht (KPI, Diagramme) | lädt unverändert; ein Backend, dessen `is_available` wirft, gilt als **nicht verfügbar** und verschwindet aus der Kartenliste (fail-closed) |
   | Berichts-Panel (Reiter **und** HTMX-Partial) | HTTP **200** mit Fehlerkarte statt Vorschau — 200, weil HTMX nur 2xx einswappt; eine 5xx-Antwort ließe die alte Vorschau stehen |
-  | Download CSV / JSON / XML | HTTP **502**, knapper Text, **kein** `Content-Disposition`, kein Byte des Datensatzes — und **kein** `EXPORT`-Audit-Eintrag: ein gescheiterter Export darf im append-only Audit nicht als Herausgabe stehen |
-  | Sachbericht-PDF (`SampleReport1ExportView`) | HTTP **502** wie der generische Download — dieser Pfad geht nicht über `export_dataset`, sondern über den hybriden Lesepfad `generate_sample_report_1_pdf` → `get_sample_report_1_statistics_hybrid`, der im Live-Fallback `build_dataset` selbst ruft |
+  | Download CSV / JSON / XML / PDF | HTTP **502**, knapper Text, **kein** `Content-Disposition`, kein Byte des Datensatzes — und **kein** `EXPORT`-Audit-Eintrag: ein gescheiterter Export darf im append-only Audit nicht als Herausgabe stehen |
+  | Sachbericht-PDF (`DatasetExportView`, `?backend=sample-report-1&format=pdf`) | HTTP **502** wie jeder generische Download — derselbe Pfad über `render_dataset_export`; nur die Quelle ist eine andere: `SampleReport1Backend.build_format_dataset` liest hybrid über `get_sample_report_1_statistics_hybrid`, das Layout erzeugt `render_pdf` → `render_sample_report_1_pdf` |
   | Snapshot-Lauf | Backend übersprungen, Marker in `backend_data["_errors"]`, Rest gespeichert (siehe [§ 5](#5-snapshot-integration)) |
 
   Jeder Fangfall wird mit `logger.exception` samt Traceback protokolliert und erreicht darüber das Fehler-Tracking (GlitchTip/Sentry). Die Fehlerkarte nennt den betroffenen Bericht, aber keine Exception-Details.
 
-  **Damit der Export-Fang wirklich greift, wird alles Backend-Eigene eager ausgewertet.** Der CSV-Renderer gibt einen Generator zurück; dessen Körper läuft erst beim Streamen — also nachdem Status 200 und `Content-Disposition` gesendet sind. Ein Fehler dort ergäbe eine **abgeschnittene Datei** statt eines klaren Fehlers (kein k-Anon-Leck: die Suppression ist zu dem Zeitpunkt gelaufen, aber ein Bruch der Zusage). Vor dem Response-Bau liegen deshalb: `get_field_specs()`, die `FieldSpec`-Werte `label`/`key`, `backend.slug`/`backend.population` in der Metadatenzeile — und `DatasetResult.records`, die `export_dataset` direkt hinter der Suppressions-Klammer auflöst und gegen den Mapping-Vertrag prüft (`_materialize_records`). **Der Vertrag lautet: jeder Record ist ein `Mapping`** — die Renderer projizieren über `record.get(key)`. Ein lazy Iterable ist dabei kein Fehler: es wird hier vollständig konsumiert (`list(...)`) und streamt nicht bis zum Renderer durch; wirft es beim Konsum, endet der Download mit 502 statt mit einer halben Datei. Abgewiesen wird nur ein Nicht-Mapping, mit `TypeError` samt Slug, Position und Typ — nie mit dem Record-Inhalt. Deklariert bleibt `records: list[dict]`, und das bleibt auch die Erwartung: ein *unendliches* Iterable hinge an dieser Stelle. Lazy bleibt nur das Chunking fertiger, repo-eigener Strings durch den `csv.writer` — das ist der eigentliche Streaming-Gewinn; `build_dataset` baut die Records ohnehin vollständig.
+  **Damit der Export-Fang wirklich greift, wird alles Backend-Eigene eager ausgewertet.** Der CSV-Renderer gibt einen Generator zurück; dessen Körper läuft erst beim Streamen — also nachdem Status 200 und `Content-Disposition` gesendet sind. Ein Fehler dort ergäbe eine **abgeschnittene Datei** statt eines klaren Fehlers (kein k-Anon-Leck: die Suppression ist zu dem Zeitpunkt gelaufen, aber ein Bruch der Zusage). Vor dem Response-Bau liegen deshalb: `get_field_specs()`, die `FieldSpec`-Werte `label`/`key`, `backend.slug`/`backend.population` in der Metadatenzeile — und `DatasetResult.records`, die `apply_display` ([`presentation.py`](../src/core/reporting/presentation.py)) direkt hinter der Suppressions-Klammer auflöst: Es durchläuft die Records vollständig, projiziert jeden auf die veröffentlichten Spalten und prüft ihn dabei gegen den Mapping-Vertrag. **Der Vertrag lautet: jeder Record ist ein `Mapping`** — die Renderer projizieren über `record.get(key)`. Ein lazy Iterable ist dabei kein Fehler: es wird hier vollständig konsumiert und streamt nicht bis zum Renderer durch; wirft es beim Konsum, endet der Download mit 502 statt mit einer halben Datei. Abgewiesen wird nur ein Nicht-Mapping, mit `TypeError` samt Slug, Position und Typ — nie mit dem Record-Inhalt. Deklariert bleibt `records: list[dict]`, und das bleibt auch die Erwartung: ein *unendliches* Iterable hinge an dieser Stelle. Lazy bleibt nur das Chunking fertiger, repo-eigener Strings durch den `csv.writer` — das ist der eigentliche Streaming-Gewinn; `build_dataset` baut die Records ohnehin vollständig.
 - **Query-Deckel je Backend-Aufruf.** Panel, Export und Snapshot-Lauf umschließen den Backend-Aufruf mit `core.reporting.db_guard.reporting_statement_timeout` — einem transaktionslokalen `SET LOCAL statement_timeout` (`set_config(..., is_local=true)`, no-op außerhalb PostgreSQL). Der Wert steht im Setting `REPORTING_BACKEND_STATEMENT_TIMEOUT_MS` (Default `10000` ms, per gleichnamiger Env-Var überschreibbar, `0` schaltet ab). Bewusst **transaktions**lokal und nicht session-weit: bei `CONN_MAX_AGE > 0` reicht Django Verbindungen zwischen Requests weiter, ein session-weiter `SET` bliebe auf der wiederverwendeten Verbindung stehen. Der abgebrochene Lauf erreicht die Aufrufer als `django.db.utils.OperationalError` und wird wie jeder andere Backend-Fehler isoliert — kein Sonderfall. Der Deckel begrenzt die Laufzeit **einer Anweisung**, nicht die Gesamtdauer eines Backend-Aufrufs mit vielen kleinen Queries.
 - **JSON und XML werden nicht gestreamt.** Aggregat-Payloads sind klein; ein `rows`-Backend mit Massendaten (zehntausende Records) würde beide Renderer vollständig im Speicher aufbauen. Das ist die dokumentierte Grenze der aktuellen Pipeline — ein solches Backend bräuchte Streaming-Renderer analog dem CSV-Pfad, oder es beschränkt seinen Zeitraum.
 - **Keine externen Plugin-Pakete.** Discovery scannt ausschließlich `core/reporting/backends/`; `entry_points` von Drittpaketen sind nicht vorgesehen. Ein fremdes Paket mit Lesezugriff auf Sozialdaten wäre eine Vertrauensentscheidung eigener Güte (Signatur, Freigabe, Sandbox) — als spätere Erweiterung denkbar, dann mit eigenem Sicherheitskonzept.
-- **Keine generische PDF-Pipeline.** Die Formate der Pipeline sind CSV, JSON und XML; der Sachbericht-PDF bleibt ein eigener, separater Pfad (eigene View, hybrider Lesepfad, eigene Suppression über `suppress_sample_report_1_stats`). Seine **Fehlerisolation** teilt er mit dem generischen Download (#2070) — siehe die Tabelle weiter oben.
+- **Das generische PDF ist eine einfache Tabelle, kein Formular.** Die Pipeline kennt CSV, JSON, XML und PDF; der Standard-PDF-Export gibt die Spaltenprojektion als Tabelle aus. Ein eigenes Layout (wie beim Sachbericht mit hybridem Lesepfad und eigener Suppression über `suppress_sample_report_1_stats`) braucht eine Überschreibung von `render_pdf` — und eine Einrichtung kann dafür keine Spalten wählen (`supports_column_settings = False`). Die **Fehlerisolation** teilt es mit den übrigen Downloads (#2070) — siehe die Tabelle weiter oben.
 - **`core/reporting` liegt außerhalb der mypy-strict-Zone und der mutmut-Pfade.** Der Code ist strict-kompatibel annotiert; die Aufnahme in die Gates ändert Build-Konfiguration und ist ein offener Maintainer-Entscheid.
 - **`report_key` wirkt nur auf Datensatz-Berichte.** Das Statistik-Dashboard ist kein `DatasetBackend`: Kennzahlen, Trend-Diagramme und die Verteilungen nach Dokumentationstyp/Altersgruppe entstehen in [`core/services/dashboard/statistics.py`](../src/core/services/dashboard/statistics.py) — `get_statistics()` baut sie über `event_queryset_for_period()`, das ausschließlich nach Einrichtung, Zeitraum, `is_deleted` und optional dem UI-Filter `document_type` einschränkt. Für vollständig abgedeckte, vergangene Kalendermonate — und nur ohne gesetzten `document_type`-Filter — liest die Übersicht dieselben Aggregate statt live aus `StatisticsSnapshot.data` (`get_statistics_hybrid()`, für die Chart-API `get_statistics_trend()`, beide in [`core/services/dashboard/snapshot.py`](../src/core/services/dashboard/snapshot.py); siehe [§ 5](#5-snapshot-integration)). **Keiner dieser Pfade liest `report_key`.** In einer Snapshot-Zeile verläuft die Grenze exakt dazwischen: `data` trägt die schlüsselfreien Dashboard-Aggregate, `backend_data` die rohen `summary`s der Backends, die über `report_key` binden. Das ist ein Entscheid, kein Versehen — die Übersicht ist die Grundgesamtheit, die Berichte sind die Projektion darauf; deshalb benennt das Dashboard seine Grundgesamtheit je Tabelle selbst (`ALL_EVENTS` für die Dokumentationstypen, `EVENTS_WITH_PERSON` für die Altersgruppen, K3-A3 aus #1770). Wer in einem dieser Pfade einen `report_key`-Filter ergänzt, lässt Dashboard und Datensatz-Berichte über verschiedene Mengen laufen — verwandt mit der Divergenz, die der Dokumentationstyp-Filter aus #1804 innerhalb der Dashboard-Aggregate vermeidet.
 - **Das Mapping ist hart kodiert.** Die Zuordnung Schlüssel → Berichtszeile (`CATEGORY_MAP`) steht im Backend-Modul; es gibt **kein** Konfigurationsfeld dafür. Konfigurierbar ist (#1849) nur, **welchen Schlüssel** ein Typ oder Feld trägt — nicht, worauf ein Schlüssel abbildet ([ADR-042](adr/042-report-key-berichtszuordnung.md)). Das ist ein Entscheid, kein Übergangszustand ([ADR-038](adr/038-reporting-plugin-backends.md), Update 2026-08-04): eine Config-UI machte Berichtszahlen per Klick verschiebbar. Eine Mapping-Änderung ist damit ein Code-Change mit Review — und `DocumentType.category` wurde fürs Reporting nie verwendet und existiert nicht ([ADR-040](adr/040-documenttype-category-entfernt.md)).
@@ -666,7 +699,7 @@ Wer die Erwartungswerte unabhängig von der Menge real registrierter Backends ha
 | **Fail-closed:** ein Datensatz ohne `summary["k_anonymity_threshold"]` löst in Export **und** Panel `SuppressionContractError` aus | Erzwungene K-Anon-Invariante (#2069) |
 | **Sekundär-Suppression:** genau eine unterdrückte Zelle → zweite fällt | A6.1-Rückrechnung |
 | **Kein internes Flag im Export** (`suppressed`, `count`) | Projektion auf `FieldSpec`-Keys greift |
-| `export_dataset` in allen drei Formaten: 200, Content-Type, Dateiname | Format-Dispatch |
+| `export_dataset` in allen vier Formaten: 200, Content-Type, Dateiname | Format-Dispatch |
 | CSV-Injection: `=SUM(...)`-Zelle wird präfixiert | Formula-Injection-Schutz |
 | XML wohlgeformt (`ET.fromstring` auf eigenem Output) | Ungültige Elementnamen fallen auf |
 | Panel-View: 200, Backend-Name, Vorschauzeilen; `?backend=nope` → 404 | Generische Endpunkte |

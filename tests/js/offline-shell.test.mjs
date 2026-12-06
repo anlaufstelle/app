@@ -1,11 +1,64 @@
+import { readFileSync } from "node:fs";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+// The navigation links of the offline shell come from this partial. The test
+// renders its real source, so a branch that drops an attribute shows up here.
+const linkPartial = readFileSync("src/templates/partials/_nav_link_href.html", "utf8");
+
+function renderLinkAttributes(item) {
+    const tokens = linkPartial.trim().split(/({%.*?%}|{{.*?}})/).filter(Boolean);
+    const truth = (condition) => condition.split(" or ").some(part => {
+        const match = part.trim().match(/^item\.key (==|!=) '([^']*)'$/);
+        if (!match) throw new Error(`Unsupported condition in the navigation partial: ${part}`);
+        return (item.key === match[2]) === (match[1] === "==");
+    });
+    // Each frame tracks whether the current branch renders and whether an
+    // earlier branch of the same if-block already matched.
+    const frames = [];
+    const rendering = () => frames.every(frame => frame.active);
+    let output = "";
+    for (const token of tokens) {
+        const tag = token.match(/^{%\s*(\w+)\s*(.*?)\s*%}$/);
+        const variable = token.match(/^{{\s*item\.(\w+)\s*}}$/);
+        if (tag) {
+            const [, name, rest] = tag;
+            if (name === "load") continue;
+            if (name === "if") {
+                const active = truth(rest);
+                frames.push({ active, matched: active });
+            } else if (name === "elif" || name === "else") {
+                const frame = frames.at(-1);
+                frame.active = !frame.matched && (name === "else" || truth(rest));
+                frame.matched ||= frame.active;
+            } else if (name === "endif") {
+                frames.pop();
+            } else if (name === "trans") {
+                if (rendering()) output += rest.replace(/^'(.*)'$/, "$1");
+            } else {
+                throw new Error(`Unsupported tag in the navigation partial: ${token}`);
+            }
+        } else if (variable) {
+            if (rendering()) output += item[variable[1]];
+        } else if (token.includes("{")) {
+            throw new Error(`Unsupported template syntax in the navigation partial: ${token}`);
+        } else if (rendering()) {
+            output += token;
+        }
+    }
+    return output;
+}
+
+const navItems = [
+    { key: "zeitstrom", href: "/timeline/", label: "Timeline" },
+    { key: "clients", href: "/clients/", label: "People" },
+    { key: "workitems", href: "/workitems/", label: "Tasks" },
+    { key: "cases", href: "/cases/", label: "Cases" },
+    { key: "statistics", href: "/statistics/", label: "Statistics" },
+];
 
 const markup = `
     <nav data-testid="offline-nav-desktop">
-        <a data-offline-nav-key="zeitstrom" data-offline-nav-url="/timeline/" href="/timeline/">Timeline</a>
-        <a data-offline-nav-key="clients" data-offline-nav-url="/clients/">People</a>
-        <a data-offline-nav-key="workitems" data-offline-nav-url="/workitems/" hidden>Tasks</a>
-        <a data-offline-nav-key="cases" data-offline-nav-url="/cases/" hidden>Cases</a>
+        ${navItems.map(item => `<a ${renderLinkAttributes(item)}>${item.label}</a>`).join("\n        ")}
     </nav>
     <div data-offline-create-wrapper hidden>
         <a data-offline-primary-create="event" data-offline-create-url="/events/new/" hidden>Contact</a>
@@ -40,6 +93,29 @@ describe("the shared offline frame", () => {
         expect(selector("nav-key", "cases").hasAttribute("href")).toBe(false);
         expect(selector("nav-key", "workitems").hidden).toBe(true);
         expect(selector("primary-create", "workitem").hidden).toBe(true);
+    });
+
+    it("links every server destination the snapshot lists to its own address", async () => {
+        window.offlineStore = { getOfflineFacility: async () => ({
+            navigation: { links: ["clients", "cases", "statistics"] },
+        }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(selector("nav-key", "cases").hidden).toBe(false));
+        expect(selector("nav-key", "cases").getAttribute("href")).toBe("/cases/");
+        expect(selector("nav-key", "statistics").getAttribute("href")).toBe("/statistics/");
+        expect(document.querySelector('[href="undefined"]')).toBeNull();
+    });
+
+    it("keeps an entry without an address hidden even when the snapshot lists it", async () => {
+        document.querySelector("nav").insertAdjacentHTML(
+            "beforeend", '<a data-offline-nav-key="knowledge" hidden>Knowledge</a>');
+        window.offlineStore = { getOfflineFacility: async () => ({
+            navigation: { links: ["clients", "cases", "knowledge"] },
+        }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(selector("nav-key", "cases").hidden).toBe(false));
+        expect(selector("nav-key", "knowledge").hidden).toBe(true);
+        expect(selector("nav-key", "knowledge").hasAttribute("href")).toBe(false);
     });
 
     it.each(["/timeline/", "/timeline/?date=2026-11-29", "/"])("marks the Zeitstrom entry active at %s", async (path) => {

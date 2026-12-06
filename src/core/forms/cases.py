@@ -37,6 +37,15 @@ def time_budget_from_parts(hours, minutes):
     return (hours or 0) * 60 + (minutes or 0)
 
 
+def time_budget_limit_error(budget):
+    """The range shared by case, goal and milestone budgets; ``None`` (no budget) is always valid."""
+    if budget == 0:
+        return _("Das Zeitbudget muss mindestens eine Minute betragen.")
+    if budget is not None and budget > MAX_TIME_BUDGET_MINUTES:
+        return _("Das Zeitbudget darf höchstens 10.000 Stunden betragen.")
+    return None
+
+
 class TimeBudgetForm(TailwindFormMixin, forms.Form):
     time_budget_hours = forms.IntegerField(label=_("Stunden"), min_value=0, required=False)
     time_budget_remainder = forms.IntegerField(label=_("Minuten"), min_value=0, max_value=59, required=False)
@@ -45,6 +54,14 @@ class TimeBudgetForm(TailwindFormMixin, forms.Form):
         super().__init__(*args, auto_id=False, **kwargs)
         if minutes is not None:
             self.initial.update(zip(TIME_BUDGET_PARTS, divmod(minutes, 60), strict=True))
+
+    def clean(self):
+        data = super().clean() or self.cleaned_data
+        if not any(key in self.errors for key in TIME_BUDGET_PARTS):
+            error = time_budget_limit_error(time_budget_from_parts(*(data.get(key) for key in TIME_BUDGET_PARTS)))
+            if error is not None:
+                self.add_error("time_budget_hours", error)
+        return data
 
     def budget_minutes(self):
         return time_budget_from_parts(*(self.cleaned_data.get(field) for field in TIME_BUDGET_PARTS))
@@ -133,7 +150,7 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         # ``entity_type=case`` und nur Sensitivitaeten, die die Rolle sehen darf.
         # Ohne Facility bleibt die Auswahl leer (fail-closed): ein ungescoptes
         # Queryset waere ein Cross-Tenant-Leck der Konfigurationsnamen.
-        # ACHTUNG (Refs #1056/M0-Lehre, P7-Entscheid E-13): ``Case.id`` ist ein
+        # ACHTUNG (Refs #1056): ``Case.id`` ist ein
         # ``UUIDField`` mit ``default=uuid.uuid4`` — eine FRISCHE, ungespeicherte
         # Instanz hat bereits eine ``pk``. ``self.instance.pk`` allein
         # unterscheidet Anlage und Bearbeitung also NICHT; dafuer ist
@@ -175,10 +192,9 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         keys = TIME_BUDGET_PARTS
         if any(self.add_prefix(key) in self.data for key in keys) and not any(key in self.errors for key in keys):
             budget = time_budget_from_parts(hours, minutes)
-            if budget == 0:
-                self.add_error("time_budget_hours", _("Das Zeitbudget muss mindestens eine Minute betragen."))
-            elif budget is not None and budget > MAX_TIME_BUDGET_MINUTES:
-                self.add_error("time_budget_hours", _("Das Zeitbudget darf höchstens 10.000 Stunden betragen."))
+            error = time_budget_limit_error(budget)
+            if error is not None:
+                self.add_error("time_budget_hours", error)
             else:
                 try:
                     data["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(

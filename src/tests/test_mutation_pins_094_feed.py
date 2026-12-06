@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/events/feed.py``
 (Mutantenbaum ``mutants/src/core/services/events/feed.py``). Vorgabe ist
-die Survivor-Triage release-0.94 (Ledger des Meilensteins) (44 triagierte Mutanten);
+die Survivor-Triage release-0.94 (44 triagierte Mutanten);
 gepinnt sind davon 41, drei sind unten begruendet ausgenommen.
 Schwerpunkte:
 

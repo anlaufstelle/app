@@ -1,6 +1,6 @@
 """Mutation regression tests (Refs #2174, #2193).
 
-Quelle: ``reports/m-scratch/batch-merge-a.json`` (67 ``survived``-Mutanten,
+Quelle: Mutations-Batch (67 ``survived``-Mutanten,
 ausschliesslich in :func:`core.services.client.merge.unmerge_client`).
 
 **Meldungs-Verlust-Gruppen (bindend Klasse ``test``, Prio 3, exakte

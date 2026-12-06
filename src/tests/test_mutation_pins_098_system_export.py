@@ -2,8 +2,8 @@
 
 Refs #2193.
 
-Quelle: Batch ``export-settings`` der Survivor-Triage (``triage-096-export-
-dashboard.json``). Gepinnt werden fuenf Mutanten-Familien, alle ohne Sicherheits-
+Quelle: Batch ``export-settings`` der Survivor-Triage.
+Gepinnt werden fuenf Mutanten-Familien, alle ohne Sicherheits-
 /Scoping-Bezug (reines Feldmapping bzw. Datei-/PDF-Inhalt):
 
 * **Statische Spaltenkoepfe** (``_build_header``): 16 Gross-/Kleinschreibungs-
@@ -30,7 +30,7 @@ vergleichen EXAKT (``==``/``is``), nie per Teilstring, wo mutmut
 ``translation.override("de")`` festgenagelt; Fixtures kommen aus
 ``src/tests/conftest.py``. Jeder Test nennt in der Docstring die
 Mutante(n) samt der abweichenden Semantik. ``_encryption_key`` liegt
-modulweit an (Lehre 112): der Mutantenbaum hat keine ``.env`` und damit
+modulweit an: der Mutantenbaum hat keine ``.env`` und damit
 keinen ``ENCRYPTION_KEYS``.
 
 **Why the PDF context tests monkeypatch ``render_to_string`` instead of

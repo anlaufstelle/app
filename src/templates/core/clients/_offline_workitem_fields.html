@@ -4,7 +4,7 @@
 {# WorkItem-Model-Choices verifiziert; assigned_to dynamisch aus assignableUsers. #}
 <div>
     <label for="{{ id_prefix }}-item-type" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Typ" %}</label>
-    <select id="{{ id_prefix }}-item-type" x-model="wiValues.item_type" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-item_type">
+    <select id="{{ id_prefix }}-item-type" x-model="wiValues.item_type" class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-item_type">
         <option value="task">{% trans "Aufgabe" %}</option>
         <option value="hint">{% trans "Hinweis" %}</option>
     </select>
@@ -12,15 +12,16 @@
 <div>
     <label for="{{ id_prefix }}-title" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Titel" %} *</label>
     <input id="{{ id_prefix }}-title" type="text" x-model="wiValues.title" required
-           class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-title"
+           class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-title"
            data-wi-field="title" data-wi-error-id="wi-error-{{ id_prefix }}-title" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-title" role="alert" hidden class="text-sm text-red-600"></p>
 </div>
 {% if allow_type %}
 <div x-show="showWorkitemDocumentType" x-cloak>
     <label for="{{ id_prefix }}-document-type" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %} *</label>
-    <select id="{{ id_prefix }}-document-type" x-model="workitemDocumentType" @change="onWorkitemTypeChange"
-            class="w-full rounded-md border-subtle text-sm" data-offline-workitem-document-type>
+    <select id="{{ id_prefix }}-document-type" x-model="workitemDocumentType" @change="onWorkitemTypeChange" required
+            :aria-invalid="workitemTypeMissing" :aria-describedby="workitemTypeErrorId"
+            class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-offline-workitem-document-type>
         <option value="">{% trans "– bitte wählen –" %}</option>
         <template x-for="type in workitemDocumentTypes" :key="type.pk">
             <option :value="type.pk" x-text="type.name"></option>
@@ -30,7 +31,7 @@
 {% endif %}
 <div>
     <label for="{{ id_prefix }}-priority" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Priorität" %}</label>
-    <select id="{{ id_prefix }}-priority" x-model="wiValues.priority" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-priority">
+    <select id="{{ id_prefix }}-priority" x-model="wiValues.priority" class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-priority">
         <option value="normal">{% trans "Normal" %}</option>
         <option value="important">{% trans "Wichtig" %}</option>
         <option value="urgent">{% trans "Dringend" %}</option>
@@ -40,20 +41,20 @@
 <div>
     <label for="{{ id_prefix }}-due-date" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zu erledigen bis" %}</label>
     <input id="{{ id_prefix }}-due-date" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.due_date" :min="wiDueMin" :max="wiDateMax"
-           class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-due_date"
+           class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-due_date"
            data-wi-field="due_date" data-wi-error-id="wi-error-{{ id_prefix }}-due-date" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-due-date" role="alert" hidden class="text-sm text-red-600"></p>
 </div>
 <div>
     <label for="{{ id_prefix }}-remind-at" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Wiedervorlage am" %}</label>
     <input id="{{ id_prefix }}-remind-at" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.remind_at" :min="wiRemindMin" :max="wiDateMax"
-           class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-remind_at"
+           class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-remind_at"
            data-wi-field="remind_at" data-wi-error-id="wi-error-{{ id_prefix }}-remind-at" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-remind-at" role="alert" hidden class="text-sm text-red-600"></p>
 </div>
 <div>
     <label for="{{ id_prefix }}-recurrence" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Wiederholung" %}</label>
-    <select id="{{ id_prefix }}-recurrence" x-model="wiValues.recurrence" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-recurrence">
+    <select id="{{ id_prefix }}-recurrence" x-model="wiValues.recurrence" class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-recurrence">
         <option value="none">{% trans "Keine" %}</option>
         <option value="weekly">{% trans "Wöchentlich" %}</option>
         <option value="monthly">{% trans "Monatlich" %}</option>
@@ -63,7 +64,7 @@
 </div>
 <div>
     <label for="{{ id_prefix }}-assigned-to" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zugewiesen an" %}</label>
-    <select id="{{ id_prefix }}-assigned-to" x-model="wiValues.assigned_to" class="w-full rounded-md border-subtle text-sm" data-testid="offline-wi-input-assigned_to">
+    <select id="{{ id_prefix }}-assigned-to" x-model="wiValues.assigned_to" class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-assigned_to">
         <option value="">{% trans "– niemand –" %}</option>
         <template x-for="u in assignableUsers" :key="u.pk">
             <option :value="u.pk" x-text="u.name"></option>

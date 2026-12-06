@@ -46,7 +46,7 @@ Semantik-Entscheide (verbindlich, E13–E15):
   löschte; ein explizites ``null`` löscht unverändert in beiden Fassungen).
   ``default.yaml`` selbst zeigt den Praxis-Impact — ``dauer``/``ausgabe``/
   ``rueckgabe`` führen mindestens eine der beiden Grenzen nicht mit
-  (Kompatibilitätsentscheid, Task M1-B2/#1934, Review).
+  (Kompatibilitätsentscheid, Task M1-B2/#1934).
 * **``default_value``** follows the same tri-state (a semantic change without
   a ``schema_version`` bump, equally one-sided in the protective direction):
   key missing => a default maintained in the configuration UI stays untouched,
@@ -74,6 +74,7 @@ bestätigte Importe mit Prüfsummen und Zählern. Das Kommando
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -92,7 +93,7 @@ from core.models.time_filter import TimeFilter
 from core.packages.schema import KEY_MISSING, ConditionDef, DocumentTypeDef, FieldTemplateDef, GroupDef, Package
 from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 from core.services.config import conflicting_report_key_field
-from core.services.dashboard.quick_templates import filter_prefilled_data
+from core.services.dashboard.quick_templates import CORE_VALUES_KEY, filter_prefilled_data
 
 if TYPE_CHECKING:
     # Refs #1058 (Review-Haertung, mypy-Schaerfe): nur fuer Typannotationen —
@@ -342,18 +343,29 @@ def _apply_comfort_object(
     *,
     keep: bool,
     create_defaults: dict[str, Any] | None = None,
+    adjust_desired: Callable[[Any, dict[str, Any]], dict[str, Any]] | None = None,
 ) -> None:
     candidates = list(model._default_manager.filter(**lookup).order_by("pk")[:2])
     if len(candidates) > 1:
         report.errors.append((identifier, str(_("Die Zuordnung im Bestand ist mehrdeutig."))))
         return
     existing = candidates[0] if candidates else None
+    if adjust_desired is not None and existing is not None:
+        desired = adjust_desired(existing, desired)
     if keep and existing is not None:
         _report_kept(section, identifier, _field_changes(existing, desired))
     else:
         if create_defaults and existing is None:
             desired = {**desired, **create_defaults}
         _upsert(model, lookup, desired, section, report, identifier, existing=existing)
+
+
+def _with_stored_form_values(existing: QuickTemplate, desired: dict[str, Any]) -> dict[str, Any]:
+    # The package format has no slot for the fixed form values, so it never clears them.
+    stored = existing.prefilled_data.get(CORE_VALUES_KEY) if isinstance(existing.prefilled_data, dict) else None
+    if stored is None or "prefilled_data" not in desired:
+        return desired
+    return {**desired, "prefilled_data": {**desired["prefilled_data"], CORE_VALUES_KEY: stored}}
 
 
 def _apply_time_filters(facility: Facility, package: Package, report: PackageReport, *, keep: bool) -> None:
@@ -395,13 +407,16 @@ def _apply_quick_templates(
         if document_type is None:
             report.errors.append((identifier, str(_("Der Dokumentationstyp konnte nicht angewendet werden."))))
             continue
-        prefilled = filter_prefilled_data(document_type, definition.prefilled_data, inactive_slugs=inactive_slugs)
-        for slug, value in definition.prefilled_data.items():
-            if slug not in prefilled or prefilled[slug] != value:
-                report.warnings.append(
-                    (f"{identifier}.{slug}", str(_("Die Vorbelegung wurde ganz oder teilweise verworfen.")))
-                )
-        desired: dict[str, Any] = {"prefilled_data": prefilled}
+        desired: dict[str, Any] = {}
+        # A package without the key keeps the stored prefills (``KEY_MISSING``).
+        if isinstance(definition.prefilled_data, dict):
+            prefilled = filter_prefilled_data(document_type, definition.prefilled_data, inactive_slugs=inactive_slugs)
+            for slug, value in definition.prefilled_data.items():
+                if slug not in prefilled or prefilled[slug] != value:
+                    report.warnings.append(
+                        (f"{identifier}.{slug}", str(_("Die Vorbelegung wurde ganz oder teilweise verworfen.")))
+                    )
+            desired["prefilled_data"] = prefilled
         if definition.is_active is not KEY_MISSING:
             desired["is_active"] = definition.is_active
         if definition.sort_order is not KEY_MISSING:
@@ -415,6 +430,7 @@ def _apply_quick_templates(
             identifier,
             keep=keep,
             create_defaults={"created_by": created_by},
+            adjust_desired=_with_stored_form_values,
         )
 
 
@@ -461,6 +477,21 @@ def _apply_field_templates(
         lookup = {"facility": facility, "slug": template_def.slug}
         existing = FieldTemplate.objects.filter(**lookup).first()
 
+        if _is_knowledge_core_template(template_def.slug, existing):
+            report.errors.append(
+                (
+                    identifier,
+                    str(
+                        _(
+                            "Diese Kennung ist den Kernfeldern der Wissensdatenbank vorbehalten. "
+                            "Die Wissensdatenbank ist nicht Teil eines Konfigurationspakets. "
+                            "Entfernen Sie diese Feldvorlage aus der Paketdatei oder wählen Sie sie beim Import ab."
+                        )
+                    ),
+                )
+            )
+            continue
+
         if keep and existing is not None:
             _report_kept(report.field_templates, identifier, _field_changes(existing, desired))
             templates[identifier] = existing
@@ -500,6 +531,19 @@ def _apply_field_templates(
         if template is not None:
             templates[template_def.slug] = template
     return templates
+
+
+def _is_knowledge_core_template(slug: str, existing: FieldTemplate | None) -> bool:
+    # A new loose template with a core slug blocks the first article type of the facility, and a
+    # package must not rewrite the core templates of article types; loose existing ones stay loadable.
+    from core.services.knowledge_schema import FIELD_TYPES
+
+    if slug not in FIELD_TYPES:
+        return False
+    return (
+        existing is None
+        or existing.document_type_fields.filter(document_type__entity_type=DocumentType.EntityType.KNOWLEDGE).exists()
+    )
 
 
 def _apply_document_type(

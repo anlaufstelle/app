@@ -3,7 +3,7 @@
 **Verantwortlicher:** {{ facility_name }}
 **Datenschutzbeauftragte/r:** [Name und Kontakt eintragen]
 **Erstellt:** {{ date }}
-**Version:** 1.2 (Softwarestand v0.99.6, 2026-10-07)
+**Version:** 1.3 (Softwarestand v0.99.13, 2026-12-06)
 
 ---
 
@@ -133,7 +133,7 @@ Bestreitet eine betroffene Person die Richtigkeit ihrer Daten (Art. 18 Abs. 1 li
 ### 3.4 Löschfristen
 - Aufbewahrung: {{ auditlog_retention_months }} Monate rollierend, danach automatische Löschung (`0` schaltet die Löschung **ab**)
 - Ebenfalls dauerhaft: der Nachweis je Charge der Historien-Redaktion (er belegt, dass die Unveränderlichkeit für bestimmte Zeilen legitim geöffnet wurde, und enthält Anzahl, Fristgrenze und Chargengrenzen — keine Inhalte)
-- Dauerhaft ausgenommen (wie in der DSFA § 2.3, Frist 7): protokollierte Sicherheitsverstöße, System-Marker des Aufbewahrungslaufs und der Nachweis herausgegebener Berichtszeiträume. Letzterer enthält Zeitraum, Format und die auslösende Person; Empfänger und Zweck sind ungeprüfter Freitext (organisatorische Vorgabe: Organisation statt Ansprechperson eintragen)
+- Dauerhaft ausgenommen (wie in der DSFA § 2.3, Frist 7): protokollierte Sicherheitsverstöße, System-Marker des Aufbewahrungslaufs und der Nachweis herausgegebener Berichtszeiträume. Letzterer enthält Zeitraum, Format und die auslösende Person; Empfänger und Zweck sind Freitextfelder mit höchstens 200 Zeichen je Wert; die Anwendung verwirft E-Mail- und Telefonmuster sowie wahrscheinliche Personennamen durch eine heuristische Prüfung (organisatorische Vorgabe: Organisation statt Ansprechperson eintragen)
 - Einträge ohne Einrichtung: {{ auditlog_system_retention_months }} Monate installationsweit (0 = aus); dieselben dauerhaften Ausnahmen gelten
 - Aufbewahrungssperren (Legal Hold) schützen Audit-Zeilen mit Einrichtung zu gesperrten Personen, Fällen und Ereignissen
 

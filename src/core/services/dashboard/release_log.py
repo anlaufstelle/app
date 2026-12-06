@@ -50,7 +50,7 @@ RELEASE_ARTIFACT_KEY = "artifact_released"
 EXTERNAL_REPORT_TARGET = "ExternalReport"
 
 # Alt-Zeilen der externen **Ansicht**, die den Freigabe-Marker noch tragen
-# (Refs #1772). Bis zu dieser Welle galt ``?format=json`` als Herausgabe: das
+# (Refs #1772). Bis zu dieser Aenderung galt ``?format=json`` als Herausgabe: das
 # Format liefert zwar Maschinen-Text, aber es ist dieselbe Bildschirmseite —
 # ohne Empfänger-/Zweckfelder, ohne Download-Geste, bei jedem Aufruf neu
 # auditiert. Die Klassifikation ist damit dieselbe wie bei der HTML-Ansicht.

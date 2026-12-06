@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.config.block_order`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-block_order-a.json``
-(Triage ``pins-block_order-a/triage-099-block_order-a.json``). Das Modul ist
+Quelle: Mutations-Batch
+(Triage der Survivor). Das Modul ist
 auf zwei Batches a/b verteilt (andere Funktionen, unabhaengig bearbeitet) — diese Datei
 deckt AUSSCHLIESSLICH die Batch-``block_order-a``-Funktionen ab (``pin_suffix``
 ``a``): ``_move_field_into_group`` (17 Survivors), ``block_ordered_dtf_queryset``
@@ -54,7 +54,7 @@ dem gültigen Scope — Verhaltens-Pin über den tatsächlichen DB-Endzustand,
 kein Text-/Implementierungs-Spy).
 
 **Äquivalenz-Urteile (15 Mutanten, mit Begründung, kein Pin — Volltext je
-Mutant in der Triage-JSON):**
+Mutant in der Triage):**
 
 * ``x__move_field_to_top_level__mutmut_45`` (``dtf.field_group_id = None``
   wird zu ``= ""``): ``ForeignKey.get_db_prep_save`` (Django,
@@ -100,10 +100,10 @@ Mutant in der Triage-JSON):**
   bleibt bei vollem Gleichstand erhalten, unabhängig vom konkreten Wert.
 
 Alle Äquivalenz-Urteile sind zusätzlich per Kill-Lauf UNTER der jeweiligen
-Mutante mit der FERTIGEN Pin-Datei bestätigt (Bericht Abschnitt 3,
-``Mutationstest-Auswertung``: ``GRUEN-BESTAETIGT-AEQUIVALENT`` statt nur behauptet).
+Mutante mit der FERTIGEN Pin-Datei bestätigt (Ergebnis
+``GRUEN-BESTAETIGT-AEQUIVALENT`` statt nur behauptet).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

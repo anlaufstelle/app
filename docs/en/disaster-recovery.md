@@ -35,5 +35,5 @@ If anchor installation or media activation fails after the database switch, the 
 
 <!-- translation-source: docs/disaster-recovery.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-22 -->
-<!-- source-hash: 9b8b3d2ab92584a54869c548a1a23ed0204f031b -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: c03a7962d36072a6e254654fd1e9fd314242b8dd -->

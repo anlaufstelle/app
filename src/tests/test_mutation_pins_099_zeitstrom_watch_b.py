@@ -55,7 +55,7 @@ Konventionen wie ``test_mutation_pins_099_zeitstrom_watch_a.py``:
 Zusicherungen vergleichen EXAKT (``==``/``is``), nie per Teilstring (mutmut
 erzeugt ``"XX<text>XX"``-Varianten, die ein Substring-Match übersehen
 würde). Fixtures kommen aus ``src/tests/conftest.py``. ``_encryption_key``
-liegt modulweit an (Lehre 112) — der Mutantenbaum hat keine ``.env`` und
+liegt modulweit an — der Mutantenbaum hat keine ``.env`` und
 damit keinen ``ENCRYPTION_KEYS``.
 """
 

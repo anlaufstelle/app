@@ -66,7 +66,9 @@ license identifier, upstream URL, and exactly the expected vendored path and
 license text cells (extra text, links, suffixes or additional paths fail),
 that every license text file and the axe-core header comment match their
 SHA-256 (taken from the verified upstream text, so a removed clause or a
-placeholder fails), and that no unregistered file ships anywhere below `src/static/js/vendor/`, `src/static/fonts/` or
+placeholder fails), that a library bundled into a vendored build carries the
+version of its banner in that build, which must equal the version in
+`package-lock.json`, and that no unregistered file ships anywhere below `src/static/js/vendor/`, `src/static/fonts/` or
 `src/static/icons/`. Font files are pinned by SHA-256, so a replaced font forces
 a review of its version and license row.
 
@@ -75,21 +77,27 @@ a review of its version and license row.
 | htmx | 2.0.11 | 0BSD | <https://github.com/bigskysoftware/htmx> | `src/static/js/htmx.min.js` | `src/static/js/licenses/LICENSE-htmx.txt` |
 | Alpine.js CSP | 3.17.5 | MIT | <https://github.com/alpinejs/alpine> | `src/static/js/alpine-csp.min.js` | `src/static/js/licenses/LICENSE-alpine.txt` |
 | Chart.js | 4.6.2 | MIT | <https://github.com/chartjs/Chart.js> | `src/static/js/chart.min.js` | `src/static/js/licenses/LICENSE-chartjs.txt` |
+| @kurkle/color | 0.6.6 | MIT | <https://github.com/kurkle/color> | bundled in `src/static/js/chart.min.js` | `src/static/js/licenses/LICENSE-kurkle-color.txt` |
 | Dexie.js | 4.4.7 | Apache-2.0 | <https://github.com/dexie/Dexie.js> | `src/static/js/dexie.min.js` | `src/static/js/licenses/LICENSE-dexie.txt`, `src/static/js/licenses/NOTICE-dexie.txt` |
 | SortableJS | 1.15.7 | MIT | <https://github.com/SortableJS/Sortable> | `src/static/js/vendor/sortable.min.js` | `src/static/js/licenses/LICENSE-sortablejs.txt` |
 | axe-core | 4.13.0 | MPL-2.0 | <https://github.com/dequelabs/axe-core> | `src/static/js/vendor/axe.min.js` | license notice in the file header |
 | DM Sans | 4.004 | SIL OFL 1.1 | <https://github.com/googlefonts/dm-fonts> | `src/static/fonts/dmsans-*.woff2` | `src/static/fonts/LICENSE-DM-fonts.txt` |
 | DM Mono | 1.000 | SIL OFL 1.1 | <https://github.com/googlefonts/dm-mono> | `src/static/fonts/dmmono-*.woff2` | `src/static/fonts/LICENSE-DM-fonts.txt` |
-| Heroicons | 2.0.18 | MIT | <https://github.com/tailwindlabs/heroicons> | `src/static/icons/*.svg` (and the PNG renderings), `src/templates/auth/login.html` | `src/static/icons/LICENSE-heroicons.txt` |
+| Heroicons | 2.0.18 | MIT | <https://github.com/tailwindlabs/heroicons> | `src/static/icons/*.svg` (and the PNG renderings), inline SVG paths in `src/templates/**/*.html` | `src/static/icons/LICENSE-heroicons.txt` |
 
 The Dexie `NOTICE` file is shipped unchanged next to the Apache-2.0 text. The
+Chart.js build bundles the color library `@kurkle/color`; its license text is
+copied unchanged from the installed package of the locked version. The
 axe-core build carries its MPL-2.0 notice in its header. The Alpine.js and
 SortableJS license texts are copied unchanged from the upstream repositories at
 the vendored tags (source URL in the first line of each file). The Heroicons
 "home" path in the SVG icons is an adapted derivation of
 `optimized/24/outline/home.svg` at tag v2.0.18: the upstream path's last
 segment (`M8.25 21h8.25`) is left out. The license text is the unchanged one
-of that tag.
+of that tag. The templates under `src/templates/` embed outline icons from
+Heroicons 2.0.18 and from the earlier 1.x outline set as inline SVG paths, some
+with adapted stroke widths. Both releases carry the same MIT license text and
+copyright notice (Refactoring UI Inc.).
 
 ## Disallowed Categories
 

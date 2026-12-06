@@ -2,8 +2,8 @@
 
 Quelle: ``src/core/services/deletion.py`` (gemeinsame Helfer des
 Vier-Augen-Loeschworkflows, Refs #1053/#1736). Vorgabe ist die
-Survivor-Triage release-0.94 (Ledger des Meilensteins) (4 Mutanten,
-Herkunft ``Prüfrunde``; Mutantenbaum ``mutants/src/core/services/deletion.py``).
+Survivor-Triage release-0.94 (4 Mutanten,
+Mutantenbaum ``mutants/src/core/services/deletion.py``).
 
 Beide gepinnten Funktionen tragen eine Zusicherung, die bisher NUR auf der
 Werteebene geprueft war — und genau daneben liegen die Ueberlebenden:

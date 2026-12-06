@@ -146,7 +146,7 @@ PROCESSING_ACTIVITIES = [
         + " "
         + _(
             "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst "
-            "Kontaktzeiten nach Kontaktart zusammen."
+            "Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
         ),
         "legal_basis": _(
             "DSGVO Art. 6 Abs. 1 lit. e; Art. 9 Abs. 2 lit. b/h für "

@@ -279,7 +279,11 @@ Zeitfenster werden je Einrichtung über `label` zugeordnet. `start_time` und
 bezeichnet ein Zeitfenster über Mitternacht.
 
 Schnellvorlagen werden je Einrichtung über `document_type` (Typ-Slug) und
-`name` zugeordnet. Der Typ muss im Paket stehen. `prefilled_data` verweist
+`name` zugeordnet; ein Name kommt je Typ nur einmal vor. Bestehen in der
+Einrichtung schon gleichnamige Schnellvorlagen an einem Typ, brechen Export,
+Typkopie und Importvorschau mit einer Meldung ab, die Name und Typ nennt und
+auf **Verwaltung → Schnellvorlagen** zum Umbenennen verweist. Der Typ muss im
+Paket stehen. `prefilled_data` verweist
 auf dessen `field_refs`. Der Lader prüft die Vorbelegung gegen die tatsächlich
 vorhandene Konfiguration und meldet jedes ganz oder teilweise verworfene Feld.
 Für das folgende Beispiel setzen Sie oben `schema_version: 2` und hängen
@@ -294,6 +298,15 @@ quick_templates:
 
 Beide Listen können `is_active` und `sort_order` mitführen. Bei fehlendem
 Schlüssel gilt der bisherige Wert oder bei einer Neuanlage der Modell-Default.
+Für `prefilled_data` gilt dasselbe: Fehlt der Schlüssel, bleibt die
+Vorbelegung einer vorhandenen Schnellvorlage beim Angleichen unverändert, und
+eine neue Schnellvorlage startet ohne Vorbelegung. `prefilled_data: {}` leert
+beim Angleichen die frei belegten Felder. Mit **Behalten** und **Als Kopie
+importieren** bleiben vorhandene Schnellvorlagen ohnehin unverändert. Feste
+Formularangaben wie Titel oder Priorität führt das Paket nicht; beim
+Angleichen bleiben sie im Bestand erhalten. Ein Export ohne **Vorbelegte
+Werte mitnehmen** lässt den Schlüssel weg; beim Import wirkt das abgewählte
+Häkchen ebenso.
 Doppelte Kennungen im Paket oder eine mehrdeutige Zuordnung im Bestand führen
 zum Abbruch des ganzen Laufs. Die Vorschau zeigt Unterschiede für beide
 Objektarten. Der Modus `keep` bewahrt vorhandene Einträge.
@@ -395,7 +408,7 @@ Schema-Fehler (vor dem Laden) tragen stattdessen den **Pfad in der YAML**, z. B.
 
 ```
 docker compose -f docker-compose.prod.yml run --rm maintenance \
-  load_package (--file <pfad/zur/paket.yaml> | --package <name> | --default) --facility <uuid> [--dry-run]
+  load_package (--file <pfad/zur/paket.yaml> | --package <name> | --default) --facility <uuid> [--apply-retention] [--dry-run]
 ```
 
 | Argument | Pflicht | Bedeutung |
@@ -404,6 +417,7 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
 | `--package` | ja¹ | Mitgeliefertes Paket aus dem Katalog nach technischem Namen |
 | `--default` | ja¹ | Statt `--file`: der mitgelieferte Standardkatalog (`core/packages/default.yaml`) |
 | `--facility` | ja | UUID der Ziel-Einrichtung (`Facility.id`) |
+| `--apply-retention` | nein | Übernimmt `retention_days` aus dem Paket; ohne die Option meldet der Bericht abweichende Fristen als zurückgehalten |
 | `--dry-run` | nein | Simuliert den Lauf und rollt am Ende zurück — **identischer Code-Pfad**, der Report zeigt exakt, was ein Echtlauf getan hätte |
 
 ¹ Genau eines von `--file` / `--package` / `--default`. Mehrere Quellen zusammen oder gar keine brechen mit einer Meldung ab. `--default` ist ein weiterhin unterstützter Alias für `--package default`.
@@ -428,7 +442,7 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   load_package --package awareness --facility <uuid> --dry-run
 ```
 
-> ⚠️ **Rollen-Voraussetzung.** Der Loader schreibt in fünf Tabellen mit Row-Level-Security (`core_documenttype`, `core_fieldtemplate`, `core_documenttypefield`, `core_fieldgroup`, `core_fieldcondition`). Die Laufzeit-Rolle des `web`-Containers ist `NOBYPASSRLS` und hat außerhalb eines Requests keinen Einrichtungs-Kontext — deshalb sieht `web` die Admin-Zugangsdaten gar nicht. Der opt-in Service `maintenance` laedt sie und verbindet als BYPASSRLS-Rolle; der Command prüft das vorab und bricht mit einer klaren Meldung ab. Hintergrund: [Ops-Runbook § 9.5](ops-runbook.md), [ADR-033](adr/033-runtime-owner-role-separation.md). Bei einer lokalen Entwicklungs-Datenbank, deren Rolle ohnehin Superuser ist, ist der Maintenance-Pfad überflüssig.
+> ⚠️ **Rollen-Voraussetzung.** Der Loader schreibt in sieben Tabellen mit Row-Level-Security (`core_documenttype`, `core_fieldtemplate`, `core_documenttypefield`, `core_fieldgroup`, `core_fieldcondition`, `core_timefilter`, `core_quicktemplate`). Die Laufzeit-Rolle des `web`-Containers ist `NOBYPASSRLS` und hat außerhalb eines Requests keinen Einrichtungs-Kontext — deshalb sieht `web` die Admin-Zugangsdaten gar nicht. Der opt-in Service `maintenance` laedt sie und verbindet als BYPASSRLS-Rolle; der Command prüft das vorab und bricht mit einer klaren Meldung ab. Hintergrund: [Ops-Runbook § 9.5](ops-runbook.md), [ADR-033](adr/033-runtime-owner-role-separation.md). Bei einer lokalen Entwicklungs-Datenbank, deren Rolle ohnehin Superuser ist, ist der Maintenance-Pfad überflüssig.
 
 **Audit (#2835):** Der Command wendet das Paket über denselben Dienst an wie die Importseite unter **Verwaltung → Konfigurationspakete** und schreibt je echtem Lauf genau einen Audit-Eintrag `CONFIG_IMPORT` mit der SHA-256 der gelesenen Datei (bei `--package`/`--default` der mitgelieferten YAML samt Paketname), Zählern je Objektart, `on_existing: update` und `apply_retention`. Ein abgewiesener oder mit einem unerwarteten Fehler abgebrochener Lauf steht nach dem Rollback als `operation: rejected` im Protokoll, `--dry-run` schreibt keinen Eintrag. Ein Abbruch mit Strg-C rollt alles zurück und hinterlässt ebenfalls keinen Eintrag. Abbrüche vor dem Dienst (Paketquelle, YAML- oder Schemafehler, fremde Katalog-Slugs, fehlende Bypass-Rolle, unbekannte Einrichtung) schreiben keinen Eintrag: Sie lesen keine Konfiguration und ändern nichts. Weil keine Person handelt, trägt der Eintrag keinen Benutzer, dafür `command: load_package`. Die Grenzen der Oberfläche (500 Objekte, 1.000 neu zu prüfende Datensätze, Request-Zeitlimit) gelten für den Wartungslauf nicht.
 
@@ -474,7 +488,15 @@ python src/manage.py export_package --facility <uuid-oder-name> --output konfigu
 Der Export umfasst die importierbaren Konfigurationsobjekte im Schema v2.
 Er enthält keine Fall- oder Personendaten. Mit `--document-type <slug>` oder
 `--field-template <slug>` wählen Sie einzelne Einträge aus. Ein Typ zieht
-seine Feldvorlagen mit. Schnellvorlagen werden mit ihren zulässigen
+seine Feldvorlagen mit. Die Wissensdatenbank ist nicht Teil des Pakets:
+Artikeltypen und ihre Kernfeldvorlagen (`artikel-titel`,
+`artikel-kategorie`, `artikel-inhalt`) fehlen im Export und in der Auswahl.
+Ein Import legt keine Feldvorlage mit einer dieser Kennungen neu an und
+ändert die Kernfeldvorlagen der Artikeltypen einer Einrichtung nicht; ein
+Paket, das das versucht, wird in jedem Modus mit einer Meldung abgewiesen.
+Entfernen Sie die Feldvorlage dann aus der Paketdatei oder wählen Sie sie
+beim Import ab. Eine lose Feldvorlage mit einer dieser Kennungen, die keinem
+Artikeltyp zugeordnet ist, reist wie jede andere Vorlage mit. Schnellvorlagen werden mit ihren zulässigen
 Vorbelegungen exportiert. Bei doppelten Sortierpositionen nummeriert der
 Export die betroffenen Blöcke in ihrer sichtbaren Reihenfolge neu und meldet
 das. Die Datenbank bleibt dabei unverändert. Das Kommando benötigt dieselbe
@@ -499,8 +521,14 @@ Vorschau zeigt andernfalls die zurückgehaltenen Fristen. Bei mehr als
 einer Schutzänderung zu prüfen sind, verwenden Sie `load_package`.
 Laden Sie in der Vorschau die Sicherung des bisherigen Stands herunter.
 Die Sicherung stellt per **Angleichen** Werte vorher vorhandener Objekte
-wieder her. Neu hinzugekommene Objekte bleiben erhalten. Im Audit stehen
-Prüfsummen und Zähler.
+wieder her. Neu hinzugekommene Objekte bleiben erhalten.
+Grenzen: Einen beim Import an einem vorhandenen Typ gesetzten Systemtyp
+nimmt die Sicherung nicht zurück; das Einspielen der Sicherung bricht dann mit einem Konflikt ab.
+Ein beim Import gesetzter Berichtsschlüssel an Typ oder Feldvorlage
+bleibt stehen. Aufbewahrungsfristen stellt die Sicherung nur mit
+gesetztem Häkchen wieder her. Neue Auswahloptionen, die inzwischen
+verwendet werden, lassen sich nicht entfernen; auch dann bricht das
+Einspielen ab. Im Audit stehen Prüfsummen und Zähler.
 
 Der [Einrichtungsexport](facility-export-schema.md) archiviert
 Einrichtungsdaten und nutzt ein eigenes Format. Konfigurationspakete

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-03 16:27+0100\n"
+"POT-Creation-Date: 2026-12-06 03:51+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -14736,17 +14736,9 @@ msgstr "Hinweise für die manuelle Bearbeitung"
 msgid "Kontakterfassung öffnen: Inhalt bei Bedarf in einem verschlüsselten Ereignisfeld neu erfassen."
 msgstr "Kontakterfassung öffnen: Inhalt bei Bedarf in einem verschlüsselten Ereignisfeld neu erfassen."
 
-#: src/templates/core/free_text_review/partials/target.html:24
-msgid "Sensitivity prüfen: Bei Bedarf die zuständige Anwendungsbetreuung um eine höhere Schutzstufe bitten."
-msgstr "Sensitivity prüfen: Bei Bedarf die zuständige Anwendungsbetreuung um eine höhere Schutzstufe bitten."
-
 #: src/templates/core/free_text_review/partials/target.html:25
 msgid "Text neutralisieren: Den Ursprungstext bei Bedarf über die reguläre Bearbeitung ändern."
 msgstr "Text neutralisieren: Den Ursprungstext bei Bedarf über die reguläre Bearbeitung ändern."
-
-#: src/templates/core/free_text_review/partials/target.html:27
-msgid "Diese Hinweise kopieren oder entschlüsseln nichts und ändern weder Text noch Schutzstufe. Nur die Prüfmarkierung wird hier gespeichert oder zurückgenommen. Der Review ist nur online verfügbar."
-msgstr "Diese Hinweise kopieren oder entschlüsseln nichts und ändern weder Text noch Schutzstufe. Nur die Prüfmarkierung wird hier gespeichert oder zurückgenommen. Der Review ist nur online verfügbar."
 
 #: src/templates/core/free_text_review/target.html:3
 #: src/templates/core/free_text_review/target.html:6
@@ -16006,10 +15998,6 @@ msgstr "Mit passendem Kontakt"
 
 msgid "Ohne sichtbaren passenden Kontakt"
 msgstr "Ohne sichtbaren passenden Kontakt"
-
-#: src/core/views/help.py:62
-msgid "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
-msgstr "„Ereignisse“ steht direkt unter „Zeitstrom“ in der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
 
 msgid "Knopf ‚Verlassen‘ anzeigen"
 msgstr "Knopf ‚Verlassen‘ anzeigen"
@@ -17526,10 +17514,6 @@ msgstr "Aufbewahrungssperren (Legal Holds)"
 msgid "Keine Aufbewahrungssperren vorhanden."
 msgstr "Keine Aufbewahrungssperren vorhanden."
 
-#: src/templates/core/search/partials/results.html:65
-msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
-msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
-
 #: src/templates/core/statistics/partials/report_panel.html:76
 #, python-format
 msgid "Aggregate mit weniger als %(threshold)s Datensätzen werden unterdrückt (k-Anonymität). Bei Gruppen mit Personenbezug gilt die Mindestzahl auch für verschiedene Personen."
@@ -18008,14 +17992,8 @@ msgstr "Status ändern"
 msgid "Datei (Modul ausgeschaltet)"
 msgstr "Datei (Modul ausgeschaltet)"
 
-msgid "Das Dateimodul ist ausgeschaltet."
-msgstr "Das Dateimodul ist ausgeschaltet."
-
 msgid "Dateien hochladen, anzeigen und herunterladen."
 msgstr "Dateien hochladen, anzeigen und herunterladen."
-
-msgid "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
-msgstr "Diese Einstellungen gelten bei eingeschaltetem Modul Dateien."
 
 msgid "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
 msgstr "Aufgaben und Wiedervorlagen anzeigen und bearbeiten."
@@ -18025,9 +18003,6 @@ msgstr "Krisen und Hausverbote"
 
 msgid "1 Person"
 msgstr "1 Person"
-
-msgid "Aufgaben sind für diese Einrichtung deaktiviert."
-msgstr "Aufgaben sind für diese Einrichtung deaktiviert."
 
 msgid "Bei Verbindung zum Server verfügbar."
 msgstr "Bei Verbindung zum Server verfügbar."
@@ -18160,9 +18135,6 @@ msgstr "Dokumentationstypen mit Mindest-Kontaktstufe: {}. <a href='{}'>Dokumenta
 
 msgid "Einschränkung der Verarbeitung (Art. 18)"
 msgstr "Einschränkung der Verarbeitung (Art. 18)"
-
-msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
-msgstr "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“."
 
 msgid "Löschung beantragen (Art. 17)"
 msgstr "Löschung beantragen (Art. 17)"
@@ -18619,12 +18591,6 @@ msgstr "Überschritten"
 msgid "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
 msgstr "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
 
-msgid "Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."
-msgstr "Kontakte lassen sich einer Episode, einem Wirkungsziel oder einem Meilenstein zuordnen."
-
-msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart zusammen."
-msgstr "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart zusammen."
-
 msgid "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
 msgstr "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
 
@@ -18835,10 +18801,6 @@ msgstr "Geteilte Vorlagen wirken bei Änderungen auf beide Typen. Kopien behalte
 msgid "In die Kopie übernehmen"
 msgstr "In die Kopie übernehmen"
 
-#, python-format
-msgid "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
-msgstr "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
-
 msgid "Kopie anlegen"
 msgstr "Kopie anlegen"
 
@@ -18861,18 +18823,6 @@ msgstr "Wenn Sie ein abweichendes Paket erneut importieren, entstehen weitere Ko
 #: src/core/models/field_template.py:14
 msgid "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
 msgstr "Die Verschlüsselung dieser Feldvorlage kann nicht abgeschaltet werden."
-
-#: src/templates/core/search/partials/results.html:23
-msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“."
-msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“."
-
-#: src/templates/core/search/partials/_empty.html:36
-msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder der Schutzstufe „Normal“."
-msgstr "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder der Schutzstufe „Normal“."
-
-#: src/templates/core/search/partials/results.html:95
-msgid "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen."
-msgstr "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“ suchen."
 
 #: src/core/services/entity_list_filters.py:103
 msgid "Pseudonym oder Angaben suchen..."
@@ -18920,3 +18870,363 @@ msgstr "Angaben nach Fallbezug unterdrückt (k-Anonymität)."
 
 msgid "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
 msgstr "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
+
+#: src/core/forms/facility_settings.py:130
+#, python-format
+msgid "Nur verfügbar, wenn das Modul „%(parent)s“ eingeschaltet ist."
+msgstr "Nur verfügbar, wenn das Modul „%(parent)s“ eingeschaltet ist."
+
+#: src/core/forms/quick_templates.py:86
+msgid "Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits."
+msgstr "Eine Schnellvorlage mit diesem Namen existiert für diesen Dokumentationstyp bereits."
+
+#: src/core/modules.py:20
+msgid "Das Modul „Dateien“ ist ausgeschaltet."
+msgstr "Das Modul „Dateien“ ist ausgeschaltet."
+
+#: src/core/packages/loader.py:486
+msgid "Diese Kennung ist den Kernfeldern der Wissensdatenbank vorbehalten. Die Wissensdatenbank ist nicht Teil eines Konfigurationspakets. Entfernen Sie diese Feldvorlage aus der Paketdatei oder wählen Sie sie beim Import ab."
+msgstr "Diese Kennung ist den Kernfeldern der Wissensdatenbank vorbehalten. Die Wissensdatenbank ist nicht Teil eines Konfigurationspakets. Entfernen Sie diese Feldvorlage aus der Paketdatei oder wählen Sie sie beim Import ab."
+
+#: src/core/packages/schema.py:426
+msgid "Dieser Schlüssel ist erst ab schema_version: 2 zulässig."
+msgstr "Dieser Schlüssel ist erst ab schema_version: 2 zulässig."
+
+#: src/core/packages/schema.py:428
+msgid "Unbekannter Schlüssel."
+msgstr "Unbekannter Schlüssel."
+
+#: src/core/packages/schema.py:430
+msgid "Pflichtangabe fehlt."
+msgstr "Pflichtangabe fehlt."
+
+#: src/core/packages/schema.py:439
+msgid "Erwartet wird ein Mapping."
+msgstr "Erwartet wird ein Mapping."
+
+#: src/core/packages/schema.py:447
+msgid "Erwartet wird eine Liste."
+msgstr "Erwartet wird eine Liste."
+
+#: src/core/packages/schema.py:457
+msgid "Erwartet wird eine Zeichenkette."
+msgstr "Erwartet wird eine Zeichenkette."
+
+#: src/core/packages/schema.py:489
+msgid "Erwartet wird eine nicht-leere Zeichenkette."
+msgstr "Erwartet wird eine nicht-leere Zeichenkette."
+
+#: src/core/packages/schema.py:499
+msgid "Erwartet wird ein Wahrheitswert (true/false)."
+msgstr "Erwartet wird ein Wahrheitswert (true/false)."
+
+#: src/core/packages/schema.py:512
+msgid "Erwartet wird eine ganze Zahl."
+msgstr "Erwartet wird eine ganze Zahl."
+
+#: src/core/packages/schema.py:515 src/core/packages/schema.py:548
+#, python-format
+msgid "Wert muss >= %(minimum)s sein."
+msgstr "Wert muss >= %(minimum)s sein."
+
+#: src/core/packages/schema.py:545
+msgid "Erwartet wird eine ganze Zahl oder null."
+msgstr "Erwartet wird eine ganze Zahl oder null."
+
+#: src/core/packages/schema.py:561
+#, python-format
+msgid "Unzulässiger Wert — erlaubt: %(allowed)s."
+msgstr "Unzulässiger Wert — erlaubt: %(allowed)s."
+
+#: src/core/packages/schema.py:576 src/core/packages/schema.py:663
+#: src/core/packages/schema.py:671
+#, python-format
+msgid "Unzulässiger Wert — erlaubt: null, %(allowed)s."
+msgstr "Unzulässiger Wert — erlaubt: null, %(allowed)s."
+
+#: src/core/packages/schema.py:619
+msgid "Ungültiger Schlüssel — erlaubt sind a-z, 0-9 und Unterstriche (oder null)."
+msgstr "Ungültiger Schlüssel — erlaubt sind a-z, 0-9 und Unterstriche (oder null)."
+
+#: src/core/packages/schema.py:688 src/core/packages/schema.py:698
+msgid "Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche."
+msgstr "Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche."
+
+#: src/core/packages/schema.py:746
+#, python-format
+msgid "Doppelter Options-Slug %(slug)s."
+msgstr "Doppelter Options-Slug %(slug)s."
+
+#: src/core/packages/schema.py:755
+msgid "Optionen sind nur für die Feldtypen 'select' und 'multi_select' zulässig."
+msgstr "Optionen sind nur für die Feldtypen 'select' und 'multi_select' zulässig."
+
+#: src/core/packages/schema.py:783
+#, python-format
+msgid "Reservierter Slug %(slug)s — er kollidiert mit einem festen Formularfeld."
+msgstr "Reservierter Slug %(slug)s — er kollidiert mit einem festen Formularfeld."
+
+#: src/core/packages/schema.py:815
+msgid "Wert darf nicht größer als max_value sein."
+msgstr "Wert darf nicht größer als max_value sein."
+
+#: src/core/packages/schema.py:816
+msgid "Wert darf nicht kleiner als min_value sein."
+msgstr "Wert darf nicht kleiner als min_value sein."
+
+#: src/core/packages/schema.py:823
+msgid "Felder mit Sensibilität 'high' müssen verschlüsselt sein."
+msgstr "Felder mit Sensibilität 'high' müssen verschlüsselt sein."
+
+#: src/core/packages/schema.py:833
+msgid "Felder vom Typ 'file' sind immer verschlüsselt — 'false' ist unzulässig."
+msgstr "Felder vom Typ 'file' sind immer verschlüsselt — 'false' ist unzulässig."
+
+#: src/core/packages/schema.py:907
+msgid "Ziel- und Quellfeld müssen unterschiedlich sein."
+msgstr "Ziel- und Quellfeld müssen unterschiedlich sein."
+
+#: src/core/packages/schema.py:946
+msgid "Nur Dokumentationstypen für Ereignisse sind abrechenbar."
+msgstr "Nur Dokumentationstypen für Ereignisse sind abrechenbar."
+
+#: src/core/packages/schema.py:961
+msgid "Ein Systemtyp ist nur für Dokumentationstypen mit entity_type 'event' zulässig."
+msgstr "Ein Systemtyp ist nur für Dokumentationstypen mit entity_type 'event' zulässig."
+
+#: src/core/packages/schema.py:980
+msgid "Ein Typ mit system_type 'ban' braucht eine min_contact_stage ('identified' oder 'qualified'): Ein Hausverbot benennt immer eine Person."
+msgstr "Ein Typ mit system_type 'ban' braucht eine min_contact_stage ('identified' oder 'qualified'): Ein Hausverbot benennt immer eine Person."
+
+#: src/core/packages/schema.py:1065
+#, python-format
+msgid "Blockposition %(position)s ist bereits belegt (durch %(occupant)s) — jede Position der globalen Block-Sequenz muss eindeutig sein."
+msgstr "Blockposition %(position)s ist bereits belegt (durch %(occupant)s) — jede Position der globalen Block-Sequenz muss eindeutig sein."
+
+#: src/core/packages/schema.py:1077
+#, python-format
+msgid "Gruppe %(slug)s"
+msgstr "Gruppe %(slug)s"
+
+#: src/core/packages/schema.py:1086
+#, python-format
+msgid "freies Feld %(slug)s"
+msgstr "freies Feld %(slug)s"
+
+#: src/core/packages/schema.py:1101
+#, python-format
+msgid "Innen-Position %(position)s ist in der Gruppe %(group)s bereits belegt (durch Feld %(occupant)s) — die Positionen innerhalb einer Gruppe müssen eindeutig sein."
+msgstr "Innen-Position %(position)s ist in der Gruppe %(group)s bereits belegt (durch Feld %(occupant)s) — die Positionen innerhalb einer Gruppe müssen eindeutig sein."
+
+#: src/core/packages/schema.py:1127
+#, python-format
+msgid "Doppelter Gruppen-Slug %(slug)s."
+msgstr "Doppelter Gruppen-Slug %(slug)s."
+
+#: src/core/packages/schema.py:1153
+#, python-format
+msgid "Feldvorlage %(slug)s ist mehrfach zugeordnet."
+msgstr "Feldvorlage %(slug)s ist mehrfach zugeordnet."
+
+#: src/core/packages/schema.py:1201 src/core/packages/schema.py:1224
+#, python-format
+msgid "Doppelter Slug %(slug)s."
+msgstr "Doppelter Slug %(slug)s."
+
+#: src/core/packages/schema.py:1207 src/core/packages/schema.py:1228
+#, python-format
+msgid "Doppelter Name %(name)s."
+msgstr "Doppelter Name %(name)s."
+
+#: src/core/packages/schema.py:1247
+#, python-format
+msgid "Unbekannte Feldvorlage %(slug)s — sie muss unter 'field_templates' deklariert sein."
+msgstr "Unbekannte Feldvorlage %(slug)s — sie muss unter 'field_templates' deklariert sein."
+
+#: src/core/packages/schema.py:1261
+#, python-format
+msgid "Unbekannte Feldgruppe %(slug)s — sie muss unter 'groups' dieses Typs deklariert sein."
+msgstr "Unbekannte Feldgruppe %(slug)s — sie muss unter 'groups' dieses Typs deklariert sein."
+
+#: src/core/packages/schema.py:1272
+#, python-format
+msgid "Feld %(slug)s ist diesem Dokumentationstyp nicht zugeordnet (siehe 'field_refs')."
+msgstr "Feld %(slug)s ist diesem Dokumentationstyp nicht zugeordnet (siehe 'field_refs')."
+
+#: src/core/packages/schema.py:1293
+#, python-format
+msgid "Erlaubt sind höchstens %(limit)s Zeichen."
+msgstr "Erlaubt sind höchstens %(limit)s Zeichen."
+
+#: src/core/packages/schema.py:1299
+msgid "Erwartet wird ein Zeitstempel im Format ISO 8601."
+msgstr "Erwartet wird ein Zeitstempel im Format ISO 8601."
+
+#: src/core/packages/schema.py:1309
+msgid "Erwartet wird eine Uhrzeit im Format \"HH:MM\" in Anführungszeichen."
+msgstr "Erwartet wird eine Uhrzeit im Format \"HH:MM\" in Anführungszeichen."
+
+#: src/core/packages/schema.py:1328
+#, python-format
+msgid "Doppelte Zeitfenster-Bezeichnung %(label)s."
+msgstr "Doppelte Zeitfenster-Bezeichnung %(label)s."
+
+#: src/core/packages/schema.py:1370
+msgid "Vorbelegungen müssen aus gültigen JSON-Werten bestehen."
+msgstr "Vorbelegungen müssen aus gültigen JSON-Werten bestehen."
+
+#: src/core/packages/schema.py:1374
+msgid "Der Typ muss im selben Paket deklariert sein."
+msgstr "Der Typ muss im selben Paket deklariert sein."
+
+#: src/core/packages/schema.py:1381
+msgid "Dieses Feld gehört nicht zu den Feldzuordnungen des Typs."
+msgstr "Dieses Feld gehört nicht zu den Feldzuordnungen des Typs."
+
+#: src/core/packages/schema.py:1389
+#, python-format
+msgid "Doppelte Schnellvorlage %(type)s/%(name)s."
+msgstr "Doppelte Schnellvorlage %(type)s/%(name)s."
+
+#: src/core/packages/schema.py:1409
+msgid "Erwartet wird ein Mapping auf oberster Ebene."
+msgstr "Erwartet wird ein Mapping auf oberster Ebene."
+
+#: src/core/packages/schema.py:1416
+#, python-format
+msgid "Nicht unterstützte Schemaversion %(version)s. Erwartet: 1 oder 2."
+msgstr "Nicht unterstützte Schemaversion %(version)s. Erwartet: 1 oder 2."
+
+#: src/core/packages/yaml_io.py:49
+msgid "YAML-Aliase werden in Paketen nicht unterstützt."
+msgstr "YAML-Aliase werden in Paketen nicht unterstützt."
+
+#: src/core/packages/yaml_io.py:51
+#, python-format
+msgid "YAML-Alias in Zeile %(line)s, Spalte %(column)s."
+msgstr "YAML-Alias in Zeile %(line)s, Spalte %(column)s."
+
+#: src/core/packages/yaml_io.py:56
+#, python-format
+msgid "Das Paket überschreitet die maximale YAML-Tiefe von %(limit)s."
+msgstr "Das Paket überschreitet die maximale YAML-Tiefe von %(limit)s."
+
+#: src/core/packages/yaml_io.py:60
+#, python-format
+msgid "Das Paket überschreitet die Grenze von %(limit)s YAML-Knoten."
+msgstr "Das Paket überschreitet die Grenze von %(limit)s YAML-Knoten."
+
+#: src/core/packages/yaml_io.py:83
+#, python-format
+msgid "Ungültiger YAML-Wert in Zeile %(line)s, Spalte %(column)s."
+msgstr "Ungültiger YAML-Wert in Zeile %(line)s, Spalte %(column)s."
+
+#: src/core/packages/yaml_io.py:98
+#, python-format
+msgid "Ungültiger Schlüssel in Zeile %(line)s, Spalte %(column)s."
+msgstr "Ungültiger Schlüssel in Zeile %(line)s, Spalte %(column)s."
+
+#: src/core/packages/yaml_io.py:103
+#, python-format
+msgid "Doppelter Schlüssel %(key)s in Zeile %(line)s, Spalte %(column)s."
+msgstr "Doppelter Schlüssel %(key)s in Zeile %(line)s, Spalte %(column)s."
+
+#: src/core/packages/yaml_io.py:122
+msgid "Paket-YAML darf höchstens 512 KiB groß sein."
+msgstr "Paket-YAML darf höchstens 512 KiB groß sein."
+
+#: src/core/packages/yaml_io.py:125
+msgid "Paket-YAML muss als UTF-8 kodiert sein."
+msgstr "Paket-YAML muss als UTF-8 kodiert sein."
+
+#: src/core/services/compliance/vvt.py:148
+msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
+msgstr "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
+
+#: src/core/services/packages/export.py:173
+msgid "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."
+msgstr "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."
+
+#: src/core/services/packages/export.py:187
+#, python-format
+msgid "Die Schnellvorlage „%(name)s“ ist am Dokumentationstyp „%(type)s“ mehrfach vorhanden. Benennen Sie sie unter Verwaltung → Schnellvorlagen um, damit jeder Name je Typ nur einmal vorkommt."
+msgstr "Die Schnellvorlage „%(name)s“ ist am Dokumentationstyp „%(type)s“ mehrfach vorhanden. Benennen Sie sie unter Verwaltung → Schnellvorlagen um, damit jeder Name je Typ nur einmal vorkommt."
+
+#: src/core/services/packages/export.py:230
+#, python-format
+msgid "Dokumentationstyp %(slug)s ist für den Paketexport nicht verfügbar."
+msgstr "Dokumentationstyp %(slug)s ist für den Paketexport nicht verfügbar."
+
+#: src/core/services/packages/export.py:237
+#, python-format
+msgid "Feldvorlage %(slug)s ist für den Paketexport nicht verfügbar."
+msgstr "Feldvorlage %(slug)s ist für den Paketexport nicht verfügbar."
+
+#: src/core/views/config/packages.py:134
+#, python-format
+msgid "Inaktive Kopie mit %(fields)s Feldzuordnung angelegt."
+msgid_plural "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
+msgstr[0] "Inaktive Kopie mit %(fields)s Feldzuordnung angelegt."
+msgstr[1] "Inaktive Kopie mit %(fields)s Feldzuordnungen angelegt."
+
+#: src/core/views/help.py:74
+msgid "„Ereignisse“ steht im Arbeitsbereich der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+msgstr "„Ereignisse“ steht im Arbeitsbereich der Seitenleiste, mobil unter „Mehr → Ereignisse“. Die Kontaktzahl in der Kennzahlenzeile übernimmt Tag, Dokumentationstyp und Schicht und öffnet die Liste ohne Strichlisten-Einträge."
+
+#: src/core/views/help.py:410
+msgid "Kontakte lassen sich einer Episode zuordnen."
+msgstr "Kontakte lassen sich einer Episode zuordnen."
+
+#: src/core/views/help.py:415
+msgid "Kontakte lassen sich einem Wirkungsziel oder Meilenstein zuordnen."
+msgstr "Kontakte lassen sich einem Wirkungsziel oder Meilenstein zuordnen."
+
+#: src/templates/core/search/partials/_empty.html:36
+msgid "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder mit Sensibilität Normal."
+msgstr "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder mit Sensibilität Normal."
+
+#: src/templates/core/search/partials/_empty.html:36
+msgid "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal."
+msgstr "Geprüft wurden freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal."
+
+#: src/templates/core/search/partials/results.html:23
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben mit Sensibilität Normal."
+msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben mit Sensibilität Normal."
+
+#: src/templates/core/search/partials/results.html:65
+msgid "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
+msgstr "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal. Sie zeigt nur Treffer, die deine Rolle öffnen darf."
+
+#: src/templates/core/search/partials/results.html:95
+msgid "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben mit Sensibilität Normal suchen."
+msgstr "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben mit Sensibilität Normal suchen."
+
+#: src/templates/core/settings/form.html:42
+msgid "Diese Einstellungen gelten bei eingeschaltetem Modul „Dateien“."
+msgstr "Diese Einstellungen gelten bei eingeschaltetem Modul „Dateien“."
+
+#: src/templates/core/workitems/offline_create.html:35
+#: src/templates/core/workitems/offline_workitem_list.html:84
+msgid "Aufgaben sind für diese Einrichtung ausgeschaltet."
+msgstr "Aufgaben sind für diese Einrichtung ausgeschaltet."
+
+#: src/templates/core/workitems/offline_workitem_list.html:22
+msgid "Keine Aufgabe gefunden."
+msgstr "Keine Aufgabe gefunden."
+
+#: src/templates/core/workitems/offline_workitem_list.html:23
+msgid "1 Aufgabe gefunden."
+msgstr "1 Aufgabe gefunden."
+
+#: src/templates/core/workitems/offline_workitem_list.html:24
+#, python-brace-format
+msgid "{count} Aufgaben gefunden."
+msgstr "{count} Aufgaben gefunden."
+
+#: src/templates/core/free_text_review/partials/target.html:24
+msgid "Sensibilität prüfen: Bei Bedarf die zuständige Anwendungsbetreuung um eine höhere Einstufung bitten."
+msgstr "Sensibilität prüfen: Bei Bedarf die zuständige Anwendungsbetreuung um eine höhere Einstufung bitten."
+
+#: src/templates/core/free_text_review/partials/target.html:27
+msgid "Diese Hinweise kopieren oder entschlüsseln nichts und ändern weder Text noch Sensibilität. Nur die Prüfmarkierung wird hier gespeichert oder zurückgenommen. Der Review ist nur online verfügbar."
+msgstr "Diese Hinweise kopieren oder entschlüsseln nichts und ändern weder Text noch Sensibilität. Nur die Prüfmarkierung wird hier gespeichert oder zurückgenommen. Der Review ist nur online verfügbar."

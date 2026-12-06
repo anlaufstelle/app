@@ -173,6 +173,25 @@ def widget_catalogue(user):
     }
 
 
+def _role_widget_keys(user):
+    """Every widget the role may hold, whether or not its module is switched on."""
+    return {
+        *ROLE_DEFAULTS[user.role],
+        *OPTIONAL_WIDGETS.get(user.role, ()),
+        *(key for key, (entity_type, *_rest) in QUICK_TEMPLATE_WIDGETS.items() if can_use_templates(user, entity_type)),
+    }
+
+
+def _keep_hidden_widgets(stored, widgets, allowed):
+    """Put widgets the editor could not show back at their stored position."""
+    hidden_widget_keys = WIDGET_MODULES.keys() | QUICK_TEMPLATE_WIDGETS.keys()
+    kept = list(widgets)
+    for index, key in enumerate(stored):
+        if isinstance(key, str) and key in hidden_widget_keys and key not in allowed and key not in kept:
+            kept.insert(index, key)
+    return kept
+
+
 def _has_facility_scope(user, facility):
     return facility is not None and user.facility_id == facility.pk
 
@@ -204,10 +223,13 @@ def dashboard_layout_state(user, facility):
         else ROLE_DEFAULTS[user.role]
     )
     visible = tuple(dict.fromkeys(key for key in source if isinstance(key, str) and key in allowed))
-    if not visible and source:
+    role_keys = _role_widget_keys(user)
+    if not visible and any(not isinstance(key, str) or key not in role_keys for key in source):
         # A selection saved under another role may keep no widget of the
-        # current one; the role default applies instead of an empty page. A
-        # deliberately empty selection stays empty.
+        # current one; the role default applies instead of an empty page. Any
+        # widget foreign to this role marks such a selection. A deliberately
+        # empty selection stays empty, even if it still holds hidden widgets of
+        # this role's switched-off modules.
         visible = tuple(key for key in ROLE_DEFAULTS[user.role] if key in allowed)
     return visible, _revision(user, facility, preference)
 
@@ -238,23 +260,15 @@ def save_dashboard_layout(user, facility, widgets, *, revision, reset=False):
                 if current is not None:
                     current.delete()
             elif current is None:
+                # The first save starts from the role default, so its hidden widgets keep their place too.
                 preferences.create(
                     owner=user,
                     facility=None if user.is_super_admin else facility,
-                    widgets=widgets,
+                    widgets=_keep_hidden_widgets(ROLE_DEFAULTS[user.role], widgets, allowed),
                 )
             else:
                 stored = current.widgets if isinstance(current.widgets, list) else []
-                hidden_widget_keys = WIDGET_MODULES.keys() | QUICK_TEMPLATE_WIDGETS.keys()
-                current.widgets = list(widgets)
-                for index, key in enumerate(stored):
-                    if (
-                        isinstance(key, str)
-                        and key in hidden_widget_keys
-                        and key not in allowed
-                        and key not in current.widgets
-                    ):
-                        current.widgets.insert(index, key)
+                current.widgets = _keep_hidden_widgets(stored, widgets, allowed)
                 current.revision += 1
                 current.save(update_fields=["widgets", "revision"])
     except IntegrityError as exc:

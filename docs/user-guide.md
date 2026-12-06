@@ -665,7 +665,7 @@ Jede Person hat eine **Kontaktstufe**:
 
 ### Personen suchen
 
-Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym oder freigegebenen, unverschlüsselten Angaben der Schutzstufe „Normal“ zu finden. Auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Treffer stehen in derselben alphabetischen Reihenfolge nach deutschen Regeln wie die Personenliste. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
+Nutzen Sie die Suche in der Kopfzeile, um Personen nach Pseudonym oder freigegebenen, unverschlüsselten Angaben mit Sensibilität Normal zu finden. Auf der **Personenliste** (`/clients/`) filtert sie die Liste direkt während der Eingabe. Die Treffer stehen in derselben alphabetischen Reihenfolge nach deutschen Regeln wie die Personenliste. Die Leiste über der Liste bietet zusätzlich **Kontaktstufe**, **Altersgruppe** und das **Filter-Panel**: Wählen Sie den Personentyp und seine zulässigen Feldbedingungen. Bei nur einem angebotenen Personentyp entfällt die Typauswahl. Es gelten die Regeln der [Ereignisliste](#ereignisliste); Personen ohne passenden Typ erfüllen auch **Nein** und **Nicht ausgefüllt** nicht. Die Erklärung der Kontaktstufen steht als Zeile unter der Tabelle.
 
 Im Block **Kontakt-Eintrag** können Sie einen Typ, Feldbedingungen und einen Zeitraum kombinieren. Der Zeitraum funktioniert auch ohne Typ. **Ohne sichtbaren passenden Kontakt** zeigt Personen, bei denen kein direkt zugeordneter, für Ihre Rolle sichtbarer Kontakt alle Bedingungen erfüllt. Personen ohne einen sichtbaren Kontakt erscheinen ebenfalls.
 
@@ -833,7 +833,7 @@ Sobald Sie eine solche Aufgabe auf Status **„Erledigt"** setzen, wird automati
 
 ## 6. Suche
 
-Die **Suche** findet Personen nach Pseudonym oder Angaben und Ereignisse nach Personen-Pseudonym oder Inhaltsfeldern. Durchsucht werden freigegebene, unverschlüsselte Angaben der Schutzstufe „Normal“. Reine Feldtreffer bei Personen zeigt die Suche mit „Treffer in den Angaben“. In der Fallliste gilt dieselbe Regel für Titel und Fallangaben. Personentreffer stehen in Schnellsuche, Suchseite und Zusammenführen-Suche alphabetisch nach deutschen Regeln wie in der Personenliste. Die Suche ist auf zwei Wegen erreichbar:
+Die **Suche** findet Personen nach Pseudonym oder Angaben und Ereignisse nach Personen-Pseudonym oder Inhaltsfeldern. Durchsucht werden freigegebene, unverschlüsselte Angaben mit Sensibilität Normal. Reine Feldtreffer bei Personen zeigt die Suche mit „Treffer in den Angaben“. In der Fallliste gilt dieselbe Regel für Titel und Fallangaben. Personentreffer stehen in Schnellsuche, Suchseite und Zusammenführen-Suche alphabetisch nach deutschen Regeln wie in der Personenliste. Die Suche ist auf zwei Wegen erreichbar:
 
 ### Globale Suche (Schnellsuche)
 
@@ -989,8 +989,13 @@ verborgen. Eine zweite Aufschlüsselung „Zeit nach Fallbezug“ zeigt
 dieselben Kontakte ohne Fall, mit Fall ohne Wirkungsziel, an offenen und
 an erreichten Wirkungszielen. Ein Ziel zählt als erreicht, wenn es
 spätestens am letzten Tag des Zeitraums als erreicht markiert wurde.
+Maßgeblich ist der aktuelle Stand: Wird die Markierung zurückgenommen,
+zählt das Ziel in keinem Zeitraum mehr als erreicht; ein erneutes Markieren
+setzt das heutige Datum.
 Eine Zeile erscheint erst ab k verschiedenen Personen; Kontakte ohne
-Person zählen dabei einzeln.
+Person zählen dabei einzeln. Die Minuten dieser zweiten Aufschlüsselung
+erscheinen nur, wenn die Kontakte mit Dauer jeder Zeile von mindestens k
+Personen stammen.
 Die Spalte „Aufschlüsselung“ trennt beide Tabellen in Vorschau, CSV und
 PDF. Sie erscheint nur, solange die erste Tabelle ihre Gesamtzahl der
 Ereignisse zeigt; sonst nennt ein Hinweis die Unterdrückung. Ihre Minuten
@@ -1114,7 +1119,7 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 - **Später deaktivierte Personen.** Wird eine mitgenommene Person später deaktiviert oder anonymisiert, entfernt die App sie bei der nächsten Prüfung mit Netz vom Gerät, auch mit ihren noch nicht übertragenen Änderungen; ohne Netz verschwindet sie spätestens nach 48 Stunden, wenn die mitgenommenen Daten ablaufen.
 - **Aufgaben offline filtern und bearbeiten:** Die Aufgabenliste gruppiert lokal verfügbare Aufgaben nach **Offen**, **In Bearbeitung** und **Erledigt**. Sie können nach Typ, Priorität, Zuweisung, Fälligkeit und Status filtern. Öffnen Sie eine Aufgabe über ihren Titel, um sie mit der nötigen Bearbeitungsberechtigung zu ändern. Das gilt auch für Aufgaben ohne Personenzuordnung. **Aufgaben** führt zur gefilterten Liste zurück. Berechtigte können den Status direkt in der Liste ändern. Hat jemand dieselbe Aufgabe inzwischen online geändert, erscheint die lokale Änderung unter **Nicht übertragene Änderungen** zur Prüfung.
 - Sie können **neue Ereignisse erfassen** (über **„Kontakt dokumentieren"**) und **bestehende bearbeiten**; die Einträge werden verschlüsselt lokal gespeichert (AES-GCM-256; der Schlüssel wird aus Ihrem Passwort abgeleitet) und bei Verbindung automatisch gesendet. **Datei-Anhänge** können offline nicht erfasst werden — reichen Sie sie nach, sobald Sie online sind.
-- **Erfassung überall offline:** Sie müssen dafür **kein Dossier mehr geöffnet** haben. Tippen Sie offline im **„+"-Menü** auf **„Kontakt dokumentieren"** bzw. **„Aufgabe erstellen"** (oder öffnen Sie die Formulare `/events/new/` / `/workitems/new/` direkt) — es öffnet sich **an der gewohnten Adresse** eine echte Erfassungsmaske: Dokumentationstyp wählen, optional eine „offline mitgenommene" Person zuordnen, speichern. Der Eintrag wird verschlüsselt lokal abgelegt und beim nächsten Netzkontakt automatisch gesendet. Ist ein online geöffnetes Kontakt- oder Aufgabenformular beim Speichern ohne Verbindung, speichert es den Eintrag ebenso lokal; die Statuszeile meldet dann „Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert.“
+- **Erfassung überall offline:** Sie müssen dafür **kein Dossier mehr geöffnet** haben. Tippen Sie offline im **„+"-Menü** auf **„Kontakt dokumentieren"** bzw. **„Aufgabe erstellen"** (oder öffnen Sie die Formulare `/events/new/` / `/workitems/new/` direkt) — es öffnet sich **an der gewohnten Adresse** eine echte Erfassungsmaske: Dokumentationstyp wählen, optional eine „offline mitgenommene" Person zuordnen, speichern. Der Eintrag wird verschlüsselt lokal abgelegt und beim nächsten Netzkontakt automatisch gesendet. Ist ein online geöffnetes Kontakt- oder Aufgabenformular beim Speichern ohne Verbindung, speichert es den Eintrag ebenso lokal; die Statuszeile meldet dann „Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert.“ Danach ist das Formular abgeschlossen: Felder und Speichern-Schaltflächen sind gesperrt, und über **„Weitere Erfassung"** bzw. **„Weitere Aufgabe"** öffnen Sie ein leeres Formular.
 - **Kontakte ohne Personenbezug** (anonyme Kontakte) und **Aufgaben ohne Person** (Standalone) lassen sich damit jetzt **auch offline neu beginnen** — wählen Sie im Personen-Auswahlfeld **„— ohne Person —"**. Erfordert der gewählte Dokumentationstyp eine Kontaktstufe, ist „ohne Person" deaktiviert; ordnen Sie dann eine mitgenommene Person zu (der Server prüft die Kontaktstufe beim Synchronisieren erneut).
 - **Aufgaben werden vor dem lokalen Speichern geprüft:** Der Titel darf nach Entfernen äußerer Leerzeichen nicht leer sein und höchstens 200 Zeichen enthalten. Die Wiedervorlage darf nicht nach der Fälligkeit liegen. Feldfehler lassen die Eingaben im Formular; korrigieren Sie sie vor dem Speichern. Lokal gespeicherte Aufgaben warten weiterhin auf die Synchronisation und die Prüfung durch den Server.
 - **Aufgaben-Erfassung ist Fachkräften vorbehalten.** Öffnen Sie als Assistenz offline die Aufgaben-Maske, sehen Sie statt der Felder einen Hinweis — so entsteht kein Eintrag, der beim Senden ohnehin abgelehnt würde.
@@ -1359,10 +1364,12 @@ Eine **Episode** ist eine abgrenzbare Phase innerhalb eines Falls. Wenn z. B. ei
 
 **Episode bearbeiten:** Klicken Sie bei der Episode auf **Bearbeiten**, um Titel, typgebundene Zusatzfelder, Beginn oder Ende anzupassen.
 
-Öffnen Sie im Fall den Kontakt und wählen Sie **Episode zuordnen**. Die
-Fallakte schlägt eine Episode zum Kontaktdatum vor. Sie können eine
-andere Episode desselben Falls wählen oder die Zuordnung lösen. Bei
-aktivem Zeitbudget zeigt die Episode die Minuten der zugeordneten
+Wählen Sie im Bereich **Episoden** der Fallakte unter **Kontakt
+auswählen** einen Kontakt des Falls und klicken Sie auf **Episode
+auswählen**. Die Fallakte schlägt eine Episode zum Kontaktdatum vor. Sie
+können eine andere Episode desselben Falls wählen. **Kontakt zuordnen**
+speichert die Zuordnung, **Von der Episode lösen** hebt sie wieder auf.
+Bei aktivem Zeitbudget zeigt die Episode die Minuten der zugeordneten
 Kontakte.
 
 **Episode abschließen:** Klicken Sie auf **Abschließen**. Das Enddatum wird automatisch auf das heutige Datum gesetzt. Liegt der Beginn in der Zukunft, wird der Abschluss mit einer Meldung abgewiesen; bearbeiten Sie die Episode, um den Beginn zu korrigieren oder ein passendes Ende einzutragen.
@@ -1399,7 +1406,7 @@ Wählen Sie bei einem Wirkungsziel einen Kontakt aus dem Fall und bei Bedarf ein
 2. Klicken Sie auf **+**.
 3. Der Meilenstein erscheint als Checklisten-Eintrag.
 
-**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Ziel und Meilenstein zeigen Soll, Ist und Rest wie die Fallakte in Stunden und Minuten. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis.
+**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Ziel und Meilenstein zeigen Soll, Ist und Rest wie die Fallakte in Stunden und Minuten. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis. Für das Budget gelten dieselben Grenzen wie beim Fall: mindestens eine Minute und höchstens 10.000 Stunden.
 
 **Meilenstein abhaken:** Klicken Sie auf den Kreis neben dem Meilenstein. Abgehakte Meilensteine werden durchgestrichen dargestellt. Erneutes Klicken hebt die Markierung wieder auf.
 
@@ -1469,4 +1476,4 @@ Als Modell steht nur **Ereignis-Freitexte** zur Verfügung. Filtern Sie bei Beda
 
 Die früheren festen Personen-Notizen und Fall-, Episoden- und Aufgabenbeschreibungen sind keine Review-Ziele mehr. Die dynamischen Standardfelder dieser Träger sind in der mitgelieferten Konfiguration verschlüsselt und nicht Teil der Liste; auch unverschlüsselt konfigurierte dynamische Felder dieser Träger werden hier nicht geprüft. Titel und Pseudonyme bleiben Klartext-Navigationsanker außerhalb der Prüfliste.
 
-Telefon-, E-Mail-, Datums- und Adressmuster werden ausschließlich lokal auf dem Server heuristisch erkannt. Die Hinweise können falsch sein und sensible Angaben übersehen; sie sind keine DSGVO-Garantie. Der erste Vorschlag öffnet nur die Kontakterfassung ohne Vorbefüllung. Verwenden Sie bei einer eigenen Neuerfassung ein tatsächlich verschlüsseltes Feld. Die weiteren Hinweise empfehlen, die Schutzstufe organisatorisch zu prüfen oder den Ursprungstext manuell zu neutralisieren. Keiner der Hinweise kopiert, entschlüsselt oder verändert Inhalte oder Schutzstufen automatisch. Der Review ist nur online verfügbar.
+Telefon-, E-Mail-, Datums- und Adressmuster werden ausschließlich lokal auf dem Server heuristisch erkannt. Die Hinweise können falsch sein und sensible Angaben übersehen; sie sind keine DSGVO-Garantie. Der erste Vorschlag öffnet nur die Kontakterfassung ohne Vorbefüllung. Verwenden Sie bei einer eigenen Neuerfassung ein tatsächlich verschlüsseltes Feld. Die weiteren Hinweise empfehlen, die Sensibilität organisatorisch zu prüfen oder den Ursprungstext manuell zu neutralisieren. Keiner der Hinweise kopiert, entschlüsselt oder verändert Inhalte oder Sensibilität automatisch. Der Review ist nur online verfügbar.

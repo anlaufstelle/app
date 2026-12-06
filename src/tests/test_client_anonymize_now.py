@@ -453,7 +453,7 @@ class TestAnonymizeClientNowUnterDerAppRolle:
 
 @pytest.mark.django_db
 class TestAnonymisiertIstTerminal:
-    """Refs #2085 (Review, MEDIUM 2): „Eine Wiederherstellung ist
+    """Refs #2085: „Eine Wiederherstellung ist
     danach nicht mehr möglich" muss auch stimmen.
 
     Der Bestätigungsdialog sagt es zu, `restore_client` prüfte aber nur

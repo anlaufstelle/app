@@ -152,7 +152,7 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
     serialisiert den zweiten Klick; danach filtert sein Re-Filter die bereits
     umgestellten Konten korrekt heraus.
 
-    Review — **Ordnung nach dem tatsaechlichen
+    **Ordnung nach dem tatsaechlichen
     Advisory-Lock-Key**: Jeder Audit-Insert nimmt in
     ``services/audit/chain.py`` einen **transaktionsweiten** Advisory-Lock PRO
     FACILITY (``pg_advisory_xact_lock``), der bis zum Commit gehalten wird —
@@ -570,7 +570,7 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         ``select_for_update`` auf der Zielzeile ab: Passwortwechsel und
         Audit-Zeile committen gemeinsam oder gar nicht.
 
-        Review, Deadlock-Betrachtung: Dieser Pfad ist vom
+        Deadlock-Betrachtung: Dieser Pfad ist vom
         Cross-Facility-Deadlock der Bulk-Aktionen **nicht** betroffen. Er
         behandelt genau EIN Zielkonto, schreibt also genau EINE Audit-Zeile und
         nimmt damit genau EINEN Facility-Advisory-Lock

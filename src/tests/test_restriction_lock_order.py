@@ -1,4 +1,4 @@
-"""Kanonische Sperr-Reihenfolge Client → WorkItem (Review).
+"""Kanonische Sperr-Reihenfolge Client → WorkItem.
 
 Das Art.-18-Gate nimmt in Schreibpfaden eine Sperre auf die `Client`-Zeile.
 Eine fruehere Annahme behauptete, die Reihenfolge sei „Client zuerst, überall
@@ -11,11 +11,11 @@ entstand ein realer Deadlock-Zyklus:
 
 Diese Tests pinnen die jetzt festgelegte Reihenfolge **am ausgeführten SQL**,
 nicht an einer Zusage im Kommentar — dieselbe Disziplin wie bei der
-advisory-lock-Ordnung aus Lehre 3 der 0.88-Reihe. Ein Pfad, der die Reihenfolge
+advisory-lock-Ordnung. Ein Pfad, der die Reihenfolge
 wieder umdreht, wird rot.
 
 Ergänzend ein Query-Count-Pin für den heißesten Pfad: das Gate kostet
-zusätzliche Abfragen, und der Review hat zu Recht bemängelt, dass der
+zusätzliche Abfragen, und die Prüfung hat zu Recht bemängelt, dass der
 Bericht diese Kosten unterschätzte, ohne sie zu messen.
 """
 
@@ -122,7 +122,7 @@ class TestCanonicalLockOrder:
         assert _lock_sequence(captured).count("core_client") == 1
 
     def test_assigning_a_client_locks_client_before_workitem(self, facility, client_identified, staff_user):
-        """``None -> Person`` (Review 2).
+        """``None -> Person``.
 
         Die erste Fassung sperrte hier erst das WorkItem und danach den NEUEN
         Client — genau die Umkehrung, die dieser Umbau schliessen sollte.
@@ -171,7 +171,7 @@ class TestCanonicalLockOrder:
     def test_merge_request_locks_both_clients_in_one_ordered_statement(self, facility, staff_user):
         """Der Merge-ANTRAG sperrte Quelle und Ziel einzeln in semantischer
         Reihenfolge — zwei invertierte Antraege konnten Client<->Client
-        deadlocken (Review 2)."""
+        deadlocken."""
         from core.services.client import create_or_get_client_merge_request
 
         source = Client.objects.create(facility=facility, pseudonym="Antrag-Quelle", created_by=staff_user)
@@ -226,7 +226,7 @@ class TestGateQueryCost:
         workitem = create_workitem(facility, staff_user, client=client_identified, title="Aufgabe")
         with CaptureQueriesContext(connection) as captured:
             update_workitem(workitem, staff_user, title="Umbenannt")
-        # EXAKTER Pin (Review 2), nicht nur eine Obergrenze: eine Schranke
+        # EXAKTER Pin, nicht nur eine Obergrenze: eine Schranke
         # hätte eine zurückkehrende Redundanz erst gemeldet, wenn sie das
         # Budget sprengt. Ändert sich die Zahl, ist das eine bewusste
         # Entscheidung — nach oben wie nach unten.
@@ -323,7 +323,7 @@ class TestBulkRevalidation:
     Zwischen dem ungesperrten Vorab-Lesen und dem Erhalt der WorkItem-Sperre
     kann eine Zuordnung wechseln — die Sperre kann Wartezeit bedeuten. Eine
     Aufgabe, die danach auf eine Person zeigt, die NICHT in der gesperrten und
-    gegateten Menge liegt, ist ungeprüft und wird übersprungen (Review 2).
+    gegateten Menge liegt, ist ungeprüft und wird übersprungen.
     """
 
     def test_reassigned_workitem_is_skipped(self, facility, client_identified, staff_user, monkeypatch):
@@ -372,7 +372,7 @@ class TestBulkRevalidation:
 
 @pytest.mark.django_db(transaction=True)
 class TestAutocommitEntryPoints:
-    """Direktaufrufe OHNE äußere Transaktion (Review).
+    """Direktaufrufe OHNE äußere Transaktion.
 
     ``django_db(transaction=False)`` — der Default — wickelt jeden Test in eine
     Transaktion. Ein Test, der dort „läuft ohne äußere Transaktion" behauptet,

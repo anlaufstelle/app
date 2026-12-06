@@ -24,8 +24,8 @@ Alle 65 Mutanten dieser Batch sind mechanische Dict-Key-Umbenennungen
 durch ``None`` an ``_isoformat(...)``/``_uuid_str(...)``/``str(...)``-Aufrufen
 — keine Verzweigungslogik, kein Kontrollfluss. Die vollständige Triage
 (Klasse ``test``/``skip``/``equivalent``/``bug`` je Mutante, Begründung,
-Prio) steht in
-``reports/m-scratch/pins-facility_export-c/triage-099-facility_export-c.json``.
+Prio) wird hier nicht
+wiederholt.
 
 Jeder Pin ruft den privaten Serialisierer DIREKT mit einer Modellinstanz auf,
 deren Felder bewusst NICHT auf den Modell-Defaults stehenbleiben (insbesondere

@@ -1460,3 +1460,30 @@ class TestPrivacyOverview:
             row = next(line for line in path.read_text(encoding="utf-8").splitlines() if "`ShiftHandoverNote`" in line)
             assert stale not in row, path
             assert "`author`" in row and "`updated_by`" in row, path
+
+
+# ---------------------------------------------------------------------------
+# Contact time report: every notice names both breakdowns
+# ---------------------------------------------------------------------------
+
+_TIME_REPORT_BREAKDOWNS = "nach Kontaktart und Fallbezug"
+
+
+def test_premise_time_report_has_both_breakdowns():
+    from core.reporting.backends import contact_time
+
+    assert [str(contact_time._BY_TYPE), str(contact_time._BY_CASE_LINK)] == [
+        "Zeit nach Kontaktart",
+        "Zeit nach Fallbezug",
+    ]
+
+
+def test_vvt_view_names_both_time_report_breakdowns():
+    purpose = _flat(str(next(a for a in PROCESSING_ACTIVITIES if a["id"] == "falldaten")["purpose"]))
+    assert _TIME_REPORT_BREAKDOWNS in purpose
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("slug", ["processing-records", "employee-information-obligations"])
+def test_templates_name_both_time_report_breakdowns(facility, slug):
+    assert _TIME_REPORT_BREAKDOWNS in _flat(render_document(slug, facility)[0])

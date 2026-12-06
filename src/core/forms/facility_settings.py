@@ -125,6 +125,12 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
             field = self.fields[module.field]
             field.label = str(module.label)
             field.help_text = str(module.help_text)
+            if module.parent:
+                # The switch is disabled while its parent module is off; the description names the reason.
+                requirement = _("Nur verfügbar, wenn das Modul „%(parent)s“ eingeschaltet ist.") % {
+                    "parent": MODULES[module.parent].label
+                }
+                field.help_text = f"{field.help_text} {requirement}"
             field.widget.attrs["data-module-parents"] = " ".join(
                 MODULES[parent].field for parent in module_ancestors(key)
             )

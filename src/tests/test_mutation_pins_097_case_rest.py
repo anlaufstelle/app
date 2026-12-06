@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.case.cases`` (Refs #2149).
 
 Quelle: Survivor-Triage des atomaren Mutations-Messlaufs
-(``Prüfrunde-0.97/reports/triage-097-case-rest.json``, Batch ``case-rest``).
+(Triage-Ergebnis, Batch ``case-rest``).
 Gepinnt werden 74 bestaetigte Testluecken aus ``core.services.case.cases``,
 ``core.services.case.episodes`` und ``core.services.case.goals`` in fuenf
 Familien:
@@ -13,7 +13,7 @@ Familien:
   gruen), nur das ``FOR UPDATE`` faellt weg. Genau darin liegt aber der
   Unterschied zwischen „war beim Pruefen nicht eingeschraenkt" und „kann bis
   zum Commit nicht eingeschraenkt werden" (Docstring
-  ``assert_processing_allowed``, Review/B-9). Beobachtbar nur am
+  ``assert_processing_allowed``). Beobachtbar nur am
   ausgefuehrten SQL.
 * **Der geprueften Person das Argument nehmen** — ``assert_processing_allowed(
   <client>, lock=True)`` -> ``(None, lock=True)`` an vier Call-Sites.

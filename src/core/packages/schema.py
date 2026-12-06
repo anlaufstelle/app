@@ -59,6 +59,7 @@ from datetime import datetime, time
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.utils.translation import gettext as _
 
 from core.constants import CONTACT_STAGE_CHOICES
 from core.models.document_type import DocumentType
@@ -194,7 +195,7 @@ class PackageValidationError(Exception):
 
     def __init__(self, errors: list[tuple[str, str]]) -> None:
         self.errors: list[tuple[str, str]] = list(errors)
-        super().__init__("\n".join(f"{path}: {message}" for path, message in self.errors))
+        super().__init__("\n".join(f"{path}: {message}" if path else message for path, message in self.errors))
 
 
 # ---------------------------------------------------------------------------
@@ -381,7 +382,7 @@ class TimeFilterDef:
 class QuickTemplateDef:
     document_type: str
     name: str
-    prefilled_data: dict[str, Any]
+    prefilled_data: dict[str, Any] | _KeyMissing
     is_active: bool | _KeyMissing = KEY_MISSING
     sort_order: int | _KeyMissing = KEY_MISSING
 
@@ -422,11 +423,11 @@ def _check_keys(
     for key in data:
         if key in added_in_v2:
             if version == 1:
-                errors.append((_join(path, key), "Dieser Schlüssel ist erst ab schema_version: 2 zulässig."))
+                errors.append((_join(path, key), _("Dieser Schlüssel ist erst ab schema_version: 2 zulässig.")))
         elif key not in allowed:
-            errors.append((_join(path, str(key)), "Unbekannter Schlüssel."))
+            errors.append((_join(path, str(key)), _("Unbekannter Schlüssel.")))
     for key in sorted(required - set(data)):
-        errors.append((_join(path, key), "Pflichtangabe fehlt."))
+        errors.append((_join(path, key), _("Pflichtangabe fehlt.")))
 
 
 def _join(path: str, key: str) -> str:
@@ -435,7 +436,7 @@ def _join(path: str, key: str) -> str:
 
 def _mapping(value: Any, path: str, errors: Errors) -> dict[str, Any] | None:
     if not isinstance(value, dict):
-        errors.append((path, "Erwartet wird ein Mapping."))
+        errors.append((path, _("Erwartet wird ein Mapping.")))
         return None
     return value
 
@@ -443,7 +444,7 @@ def _mapping(value: Any, path: str, errors: Errors) -> dict[str, Any] | None:
 def _sequence(value: Any, path: str, errors: Errors) -> list[Any] | None:
     # ``str`` ist zwar iterierbar, aber hier nie gemeint.
     if not isinstance(value, list):
-        errors.append((path, "Erwartet wird eine Liste."))
+        errors.append((path, _("Erwartet wird eine Liste.")))
         return None
     return value
 
@@ -453,7 +454,7 @@ def _str_value(data: dict[str, Any], key: str, path: str, errors: Errors, *, def
         return default
     value = data[key]
     if not isinstance(value, str):
-        errors.append((_join(path, key), "Erwartet wird eine Zeichenkette."))
+        errors.append((_join(path, key), _("Erwartet wird eine Zeichenkette.")))
         return default
     return value
 
@@ -485,7 +486,7 @@ def _required_name(data: dict[str, Any], key: str, path: str, errors: Errors) ->
         return ""
     value = data[key]
     if not isinstance(value, str) or not value.strip():
-        errors.append((_join(path, key), "Erwartet wird eine nicht-leere Zeichenkette."))
+        errors.append((_join(path, key), _("Erwartet wird eine nicht-leere Zeichenkette.")))
         return ""
     return value
 
@@ -495,7 +496,7 @@ def _bool_value(data: dict[str, Any], key: str, path: str, errors: Errors, *, de
         return default
     value = data[key]
     if not isinstance(value, bool):
-        errors.append((_join(path, key), "Erwartet wird ein Wahrheitswert (true/false)."))
+        errors.append((_join(path, key), _("Erwartet wird ein Wahrheitswert (true/false).")))
         return default
     return value
 
@@ -508,10 +509,10 @@ def _int_value(
     value = data[key]
     # ``bool`` ist in Python ein ``int`` — hier nie gemeint.
     if isinstance(value, bool) or not isinstance(value, int):
-        errors.append((_join(path, key), "Erwartet wird eine ganze Zahl."))
+        errors.append((_join(path, key), _("Erwartet wird eine ganze Zahl.")))
         return default
     if minimum is not None and value < minimum:
-        errors.append((_join(path, key), f"Wert muss >= {minimum} sein."))
+        errors.append((_join(path, key), _("Wert muss >= %(minimum)s sein.") % {"minimum": minimum}))
         return default
     return value
 
@@ -541,10 +542,10 @@ def _tri_state_int_value(
     if value is None:
         return None
     if isinstance(value, bool) or not isinstance(value, int):
-        errors.append((_join(path, key), "Erwartet wird eine ganze Zahl oder null."))
+        errors.append((_join(path, key), _("Erwartet wird eine ganze Zahl oder null.")))
         return KEY_MISSING
     if minimum is not None and value < minimum:
-        errors.append((_join(path, key), f"Wert muss >= {minimum} sein."))
+        errors.append((_join(path, key), _("Wert muss >= %(minimum)s sein.") % {"minimum": minimum}))
         return KEY_MISSING
     return value
 
@@ -556,7 +557,9 @@ def _enum_value(
         return default
     value = data[key]
     if not isinstance(value, str) or value not in allowed:
-        errors.append((_join(path, key), f"Unzulässiger Wert — erlaubt: {_allowed(allowed)}."))
+        errors.append(
+            (_join(path, key), _("Unzulässiger Wert — erlaubt: %(allowed)s.") % {"allowed": _allowed(allowed)})
+        )
         return default
     return value
 
@@ -569,7 +572,9 @@ def _optional_enum_value(
     if value is None:
         return None
     if not isinstance(value, str) or value not in allowed:
-        errors.append((_join(path, key), f"Unzulässiger Wert — erlaubt: null, {_allowed(allowed)}."))
+        errors.append(
+            (_join(path, key), _("Unzulässiger Wert — erlaubt: null, %(allowed)s.") % {"allowed": _allowed(allowed)})
+        )
         return None
     return value
 
@@ -611,7 +616,7 @@ def _tolerant_key_value(
         errors.append(
             (
                 _join(path, key),
-                "Ungültiger Schlüssel — erlaubt sind a-z, 0-9 und Unterstriche (oder null).",
+                _("Ungültiger Schlüssel — erlaubt sind a-z, 0-9 und Unterstriche (oder null)."),
             )
         )
         return None, ()
@@ -652,10 +657,20 @@ def _optional_system_type_value(
         # Schluesselraum, den es fuer das eingefrorene Enum nicht gibt — fuer
         # Paketautoren zaehlt die Werteliste (z. B. beim Tippfehler
         # ``needle-exchange`` fuer einen entfallenen Altwert).
-        errors[vorher:] = [(_join(path, key), f"Unzulässiger Wert — erlaubt: null, {_allowed(_SYSTEM_TYPES)}.")]
+        errors[vorher:] = [
+            (
+                _join(path, key),
+                _("Unzulässiger Wert — erlaubt: null, %(allowed)s.") % {"allowed": _allowed(_SYSTEM_TYPES)},
+            )
+        ]
         return None, ()
     if wert is not None and wert not in _SYSTEM_TYPES:
-        errors.append((_join(path, key), f"Unzulässiger Wert — erlaubt: null, {_allowed(_SYSTEM_TYPES)}."))
+        errors.append(
+            (
+                _join(path, key),
+                _("Unzulässiger Wert — erlaubt: null, %(allowed)s.") % {"allowed": _allowed(_SYSTEM_TYPES)},
+            )
+        )
         return None, ()
     return wert, tuple(alt for alt, _neu in paare)
 
@@ -670,7 +685,7 @@ def _slug_value(data: dict[str, Any], key: str, path: str, errors: Errors) -> st
         return None
     value = data[key]
     if not isinstance(value, str) or not _SLUG_RE.fullmatch(value):
-        errors.append((_join(path, key), "Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche."))
+        errors.append((_join(path, key), _("Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche.")))
         return None
     return value
 
@@ -680,7 +695,7 @@ def _optional_slug_value(data: dict[str, Any], key: str, path: str, errors: Erro
     if value is None:
         return None
     if not isinstance(value, str) or not _SLUG_RE.fullmatch(value):
-        errors.append((_join(path, key), "Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche."))
+        errors.append((_join(path, key), _("Ungültiger Slug — erlaubt sind a-z, 0-9 und Bindestriche.")))
         return None
     return value
 
@@ -727,7 +742,9 @@ def _parse_option_list(data: dict[str, Any], path: str, errors: Errors, field_ty
         if option is None:
             continue
         if option["slug"] in seen:
-            errors.append((_join(option_path, "slug"), f"Doppelter Options-Slug {option['slug']!r}."))
+            errors.append(
+                (_join(option_path, "slug"), _("Doppelter Options-Slug %(slug)s.") % {"slug": repr(option["slug"])})
+            )
             continue
         seen.add(option["slug"])
         options.append(option)
@@ -735,7 +752,7 @@ def _parse_option_list(data: dict[str, Any], path: str, errors: Errors, field_ty
         errors.append(
             (
                 _join(path, "options"),
-                "Optionen sind nur für die Feldtypen 'select' und 'multi_select' zulässig.",
+                _("Optionen sind nur für die Feldtypen 'select' und 'multi_select' zulässig."),
             )
         )
     return tuple(options)
@@ -761,7 +778,10 @@ def _parse_field_template(raw: Any, path: str, errors: Errors, *, version: int) 
     # ``_RESERVED_SLUGS`` wie Form und Modell).
     if slug is not None and slug in _RESERVED_SLUGS:
         errors.append(
-            (_join(path, "slug"), f"Reservierter Slug {slug!r} — er kollidiert mit einem festen Formularfeld.")
+            (
+                _join(path, "slug"),
+                _("Reservierter Slug %(slug)s — er kollidiert mit einem festen Formularfeld.") % {"slug": repr(slug)},
+            )
         )
     name = _required_name(data, "name", path, errors)
     field_type = _enum_value(data, "field_type", path, errors, _FIELD_TYPES, default=FieldTemplate.FieldType.TEXT.value)
@@ -788,19 +808,19 @@ def _parse_field_template(raw: Any, path: str, errors: Errors, *, version: int) 
     # heranzuziehen — beide Nicht-Zahl-Zustaende bedeuten "keine Grenze".
     if field_type != FieldTemplate.FieldType.NUMBER.value:
         if isinstance(min_value, int):
-            errors.append((_join(path, "min_value"), "Minimal- und Maximalwert sind nur für Zahlenfelder zulässig."))
+            errors.append((_join(path, "min_value"), _("Minimal- und Maximalwert sind nur für Zahlenfelder zulässig.")))
         if isinstance(max_value, int):
-            errors.append((_join(path, "max_value"), "Minimal- und Maximalwert sind nur für Zahlenfelder zulässig."))
+            errors.append((_join(path, "max_value"), _("Minimal- und Maximalwert sind nur für Zahlenfelder zulässig.")))
     elif isinstance(min_value, int) and isinstance(max_value, int) and min_value > max_value:
-        errors.append((_join(path, "min_value"), "Wert darf nicht größer als max_value sein."))
-        errors.append((_join(path, "max_value"), "Wert darf nicht kleiner als min_value sein."))
+        errors.append((_join(path, "min_value"), _("Wert darf nicht größer als max_value sein.")))
+        errors.append((_join(path, "max_value"), _("Wert darf nicht kleiner als min_value sein.")))
 
     # Spiegelt ``FieldTemplate._validate_high_sensitivity_requires_encryption``
     # früh: HIGH-Felder ohne Verschlüsselung würden beim Laden ohnehin am
     # Modell-``clean()`` scheitern — als Schema-Fehler ist die Meldung
     # pfadgenau statt als Sammelfehler des Loaders.
     if sensitivity == DocumentType.Sensitivity.HIGH.value and not is_encrypted:
-        errors.append((_join(path, "is_encrypted"), "Felder mit Sensibilität 'high' müssen verschlüsselt sein."))
+        errors.append((_join(path, "is_encrypted"), _("Felder mit Sensibilität 'high' müssen verschlüsselt sein.")))
 
     # (a) Haertung Refs #1058: FILE-Felder sind immer verschluesselt
     # (``FieldTemplate.save()`` erzwingt das). Ein FEHLENDER Key wird vom
@@ -810,7 +830,7 @@ def _parse_field_template(raw: Any, path: str, errors: Errors, *, version: int) 
     # als Immutable-Konflikt gegen die eigene erste Anwendung.
     if field_type == FieldTemplate.FieldType.FILE.value and data.get("is_encrypted") is False:
         errors.append(
-            (_join(path, "is_encrypted"), "Felder vom Typ 'file' sind immer verschlüsselt — 'false' ist unzulässig.")
+            (_join(path, "is_encrypted"), _("Felder vom Typ 'file' sind immer verschlüsselt — 'false' ist unzulässig."))
         )
 
     if slug is None:
@@ -884,7 +904,7 @@ def _parse_condition(raw: Any, path: str, errors: Errors) -> ConditionDef | None
     if target is None or depends_on is None:
         return None
     if target == depends_on:
-        errors.append((_join(path, "depends_on"), "Ziel- und Quellfeld müssen unterschiedlich sein."))
+        errors.append((_join(path, "depends_on"), _("Ziel- und Quellfeld müssen unterschiedlich sein.")))
         return None
     return ConditionDef(
         target=target,
@@ -923,7 +943,7 @@ def _parse_document_type(raw: Any, path: str, errors: Errors, *, version: int) -
     tally_enabled = _bool_value(data, "tally_enabled", path, errors) if "tally_enabled" in data else None
     default_billable = _bool_value(data, "default_billable", path, errors) if "default_billable" in data else None
     if default_billable and entity_type != DocumentType.EntityType.EVENT.value:
-        errors.append((_join(path, "default_billable"), "Nur Dokumentationstypen für Ereignisse sind abrechenbar."))
+        errors.append((_join(path, "default_billable"), _("Nur Dokumentationstypen für Ereignisse sind abrechenbar.")))
     min_contact_stage = _optional_enum_value(data, "min_contact_stage", path, errors, _CONTACT_STAGES)
     report_key, normalized_report_keys = _optional_report_key_value(data, "report_key", path, errors)
     icon = _key_missing_str_value(data, "icon", path, errors)
@@ -938,7 +958,7 @@ def _parse_document_type(raw: Any, path: str, errors: Errors, *, version: int) -
         errors.append(
             (
                 _join(path, "system_type"),
-                "Ein Systemtyp ist nur für Dokumentationstypen mit entity_type 'event' zulässig.",
+                _("Ein Systemtyp ist nur für Dokumentationstypen mit entity_type 'event' zulässig."),
             )
         )
 
@@ -956,8 +976,10 @@ def _parse_document_type(raw: Any, path: str, errors: Errors, *, version: int) -
         errors.append(
             (
                 stage_path,
-                "A type with system_type 'ban' needs a min_contact_stage ('identified' or 'qualified'): "
-                "a ban always names a person.",
+                _(
+                    "Ein Typ mit system_type 'ban' braucht eine min_contact_stage ('identified' oder 'qualified'): "
+                    "Ein Hausverbot benennt immer eine Person."
+                ),
             )
         )
 
@@ -1039,10 +1061,10 @@ def _check_block_positions(
     ref_raw_index = _raw_index_by_key(data.get("field_refs"), "template_slug")
 
     def _duplicate_block_message(position: int, occupant: str) -> str:
-        return (
-            f"Blockposition {position} ist bereits belegt (durch {occupant}) — jede Position der "
-            f"globalen Block-Sequenz muss eindeutig sein."
-        )
+        return _(
+            "Blockposition %(position)s ist bereits belegt (durch %(occupant)s) — jede Position der "
+            "globalen Block-Sequenz muss eindeutig sein."
+        ) % {"position": position, "occupant": occupant}
 
     # Globale Block-Sequenz: Gruppen zuerst, dann freie Felder.
     global_positions: dict[int, str] = {}
@@ -1052,7 +1074,7 @@ def _check_block_positions(
             gpath = f"{path}.groups[{group_raw_index.get(group.slug, 0)}].sort_order"
             errors.append((gpath, _duplicate_block_message(group.sort_order, occupant)))
         else:
-            global_positions[group.sort_order] = f"Gruppe {group.slug!r}"
+            global_positions[group.sort_order] = _("Gruppe %(slug)s") % {"slug": repr(group.slug)}
     for ref in field_refs:
         if ref.group_slug is not None:
             continue
@@ -1061,7 +1083,7 @@ def _check_block_positions(
         if occupant is not None:
             errors.append((rpath, _duplicate_block_message(ref.sort_order, occupant)))
         else:
-            global_positions[ref.sort_order] = f"freies Feld {ref.template_slug!r}"
+            global_positions[ref.sort_order] = _("freies Feld %(slug)s") % {"slug": repr(ref.template_slug)}
 
     # Innen-Positionen je Gruppe (Dual-Semantik): eindeutig innerhalb der Gruppe.
     inner_positions: dict[str, dict[int, str]] = {}
@@ -1075,8 +1097,11 @@ def _check_block_positions(
             errors.append(
                 (
                     rpath,
-                    f"Innen-Position {ref.sort_order} ist in der Gruppe {ref.group_slug!r} bereits belegt "
-                    f"(durch Feld {occupant!r}) — die Positionen innerhalb einer Gruppe müssen eindeutig sein.",
+                    _(
+                        "Innen-Position %(position)s ist in der Gruppe %(group)s bereits belegt "
+                        "(durch Feld %(occupant)s) — die Positionen innerhalb einer Gruppe müssen eindeutig sein."
+                    )
+                    % {"position": ref.sort_order, "group": repr(ref.group_slug), "occupant": repr(occupant)},
                 )
             )
         else:
@@ -1098,7 +1123,9 @@ def _parse_group_list(data: dict[str, Any], path: str, errors: Errors) -> tuple[
         if group is None:
             continue
         if group.slug in seen:
-            errors.append((_join(group_path, "slug"), f"Doppelter Gruppen-Slug {group.slug!r}."))
+            errors.append(
+                (_join(group_path, "slug"), _("Doppelter Gruppen-Slug %(slug)s.") % {"slug": repr(group.slug)})
+            )
             continue
         seen.add(group.slug)
         groups.append(group)
@@ -1121,7 +1148,10 @@ def _parse_field_ref_list(data: dict[str, Any], path: str, errors: Errors) -> tu
             continue
         if ref.template_slug in seen:
             errors.append(
-                (_join(ref_path, "template_slug"), f"Feldvorlage {ref.template_slug!r} ist mehrfach zugeordnet.")
+                (
+                    _join(ref_path, "template_slug"),
+                    _("Feldvorlage %(slug)s ist mehrfach zugeordnet.") % {"slug": repr(ref.template_slug)},
+                )
             )
             continue
         seen.add(ref.template_slug)
@@ -1167,11 +1197,15 @@ def _cross_check(
         if template is None:
             continue
         if template.slug in types_by_slug:
-            errors.append((f"field_templates[{index}].slug", f"Doppelter Slug {template.slug!r}."))
+            errors.append(
+                (f"field_templates[{index}].slug", _("Doppelter Slug %(slug)s.") % {"slug": repr(template.slug)})
+            )
             continue
         types_by_slug[template.slug] = template
         if template.name in names_by_template:
-            errors.append((f"field_templates[{index}].name", f"Doppelter Name {template.name!r}."))
+            errors.append(
+                (f"field_templates[{index}].name", _("Doppelter Name %(name)s.") % {"name": repr(template.name)})
+            )
         else:
             names_by_template.add(template.name)
 
@@ -1187,11 +1221,11 @@ def _cross_check(
             continue
         path = f"document_types[{index}]"
         if doc_type.slug in seen_doc_types:
-            errors.append((f"{path}.slug", f"Doppelter Slug {doc_type.slug!r}."))
+            errors.append((f"{path}.slug", _("Doppelter Slug %(slug)s.") % {"slug": repr(doc_type.slug)}))
             continue
         seen_doc_types.add(doc_type.slug)
         if doc_type.name in seen_names:
-            errors.append((f"{path}.name", f"Doppelter Name {doc_type.name!r}."))
+            errors.append((f"{path}.name", _("Doppelter Name %(name)s.") % {"name": repr(doc_type.name)}))
         else:
             seen_names.add(doc_type.name)
         _cross_check_document_type(doc_type, path, types_by_slug, errors)
@@ -1210,7 +1244,8 @@ def _cross_check_document_type(
             errors.append(
                 (
                     f"{ref_path}.template_slug",
-                    f"Unbekannte Feldvorlage {ref.template_slug!r} — sie muss unter 'field_templates' deklariert sein.",
+                    _("Unbekannte Feldvorlage %(slug)s — sie muss unter 'field_templates' deklariert sein.")
+                    % {"slug": repr(ref.template_slug)},
                 )
             )
             continue
@@ -1223,7 +1258,8 @@ def _cross_check_document_type(
             errors.append(
                 (
                     f"{ref_path}.group_slug",
-                    f"Unbekannte Feldgruppe {ref.group_slug!r} — sie muss unter 'groups' dieses Typs deklariert sein.",
+                    _("Unbekannte Feldgruppe %(slug)s — sie muss unter 'groups' dieses Typs deklariert sein.")
+                    % {"slug": repr(ref.group_slug)},
                 )
             )
     for index, condition in enumerate(doc_type.conditions or ()):
@@ -1233,7 +1269,8 @@ def _cross_check_document_type(
                 errors.append(
                     (
                         f"{condition_path}.{key}",
-                        f"Feld {slug!r} ist diesem Dokumentationstyp nicht zugeordnet (siehe 'field_refs').",
+                        _("Feld %(slug)s ist diesem Dokumentationstyp nicht zugeordnet (siehe 'field_refs').")
+                        % {"slug": repr(slug)},
                     )
                 )
 
@@ -1253,13 +1290,13 @@ def _parse_package_header(raw: Any, errors: Errors) -> PackageHeader | None:
         value = _str_value(data, key, "package", errors)
         limit = 2000 if key == "description" else 200
         if len(value) > limit:
-            errors.append((f"package.{key}", f"Erlaubt sind höchstens {limit} Zeichen."))
+            errors.append((f"package.{key}", _("Erlaubt sind höchstens %(limit)s Zeichen.") % {"limit": limit}))
         fields[key] = value
     if fields.get("exported_at"):
         try:
             datetime.fromisoformat(fields["exported_at"])
         except ValueError:
-            errors.append(("package.exported_at", "Erwartet wird ein Zeitstempel im Format ISO 8601."))
+            errors.append(("package.exported_at", _("Erwartet wird ein Zeitstempel im Format ISO 8601.")))
     return PackageHeader(**fields)
 
 
@@ -1269,7 +1306,7 @@ def _clock_time(data: dict[str, Any], key: str, path: str, errors: Errors) -> ti
     value = data[key]
     if isinstance(value, str) and re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
         return time.fromisoformat(value)
-    errors.append((_join(path, key), 'Erwartet wird eine Uhrzeit im Format "HH:MM" in Anführungszeichen.'))
+    errors.append((_join(path, key), _('Erwartet wird eine Uhrzeit im Format "HH:MM" in Anführungszeichen.')))
     return None
 
 
@@ -1288,7 +1325,7 @@ def _parse_time_filters(raw: Any, errors: Errors) -> tuple[TimeFilterDef, ...]:
         active = _bool_value(data, "is_active", path, errors) if "is_active" in data else KEY_MISSING
         order = _key_missing_int_value(data, "sort_order", path, errors)
         if label in seen:
-            errors.append((f"{path}.label", f"Doppelte Zeitfenster-Bezeichnung {label!r}."))
+            errors.append((f"{path}.label", _("Doppelte Zeitfenster-Bezeichnung %(label)s.") % {"label": repr(label)}))
         if label and start is not None and end is not None:
             definitions.append(TimeFilterDef(label, start, end, active, order))
         if label:
@@ -1330,23 +1367,32 @@ def _parse_quick_templates(
         except (TypeError, ValueError, RecursionError):
             json_compatible = False
         if not json_compatible:
-            errors.append((f"{path}.prefilled_data", "Vorbelegungen müssen aus gültigen JSON-Werten bestehen."))
+            errors.append((f"{path}.prefilled_data", _("Vorbelegungen müssen aus gültigen JSON-Werten bestehen.")))
         if document_type is None or not name:
             continue
         if document_type not in allowed_fields:
-            errors.append((f"{path}.document_type", "Der Typ muss im selben Paket deklariert sein."))
+            errors.append((f"{path}.document_type", _("Der Typ muss im selben Paket deklariert sein.")))
         else:
             for slug in values:
                 if slug not in allowed_fields[document_type]:
                     errors.append(
-                        (f"{path}.prefilled_data.{slug}", "Dieses Feld gehört nicht zu den Feldzuordnungen des Typs.")
+                        (
+                            f"{path}.prefilled_data.{slug}",
+                            _("Dieses Feld gehört nicht zu den Feldzuordnungen des Typs."),
+                        )
                     )
         identity = (document_type, name)
         if identity in seen:
-            errors.append((f"{path}.name", f"Doppelte Schnellvorlage {document_type}/{name}."))
+            errors.append(
+                (
+                    f"{path}.name",
+                    _("Doppelte Schnellvorlage %(type)s/%(name)s.") % {"type": document_type, "name": name},
+                )
+            )
             continue
         seen.add(identity)
-        definitions.append(QuickTemplateDef(document_type, name, dict(values), active, order))
+        prefilled = dict(values) if "prefilled_data" in data else KEY_MISSING
+        definitions.append(QuickTemplateDef(document_type, name, prefilled, active, order))
     return tuple(definitions)
 
 
@@ -1360,11 +1406,16 @@ def parse_package(raw: dict[str, Any]) -> Package:
     """
     errors: Errors = []
     if not isinstance(raw, dict):
-        raise PackageValidationError([("<root>", "Erwartet wird ein Mapping auf oberster Ebene.")])
+        raise PackageValidationError([("<root>", _("Erwartet wird ein Mapping auf oberster Ebene."))])
 
     version = raw.get("schema_version", SCHEMA_VERSION)
     if not isinstance(version, int) or isinstance(version, bool) or version not in {1, 2}:
-        errors.append(("schema_version", f"Nicht unterstützte Schemaversion {version!r}. Erwartet: 1 oder 2."))
+        errors.append(
+            (
+                "schema_version",
+                _("Nicht unterstützte Schemaversion %(version)s. Erwartet: 1 oder 2.") % {"version": repr(version)},
+            )
+        )
         version = SCHEMA_VERSION
     _check_keys(
         raw, "", _PACKAGE_KEYS, frozenset({"schema_version"}), errors, added_in_v2=_PACKAGE_V2_KEYS, version=version

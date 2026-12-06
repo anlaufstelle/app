@@ -109,3 +109,83 @@ def test_keep_and_dry_run_report_without_overwriting_comfort_objects(facility):
     kept = load_package(facility, parse_package(raw), on_existing="keep")
     assert kept.quick_templates.changes["beratung/Erstkontakt"]["prefilled_data"] == ({"dauer": 20}, {"dauer": 40})
     assert QuickTemplate.objects.for_facility(facility).get().prefilled_data == {"dauer": 20}
+
+
+def _without_prefilled_key(raw):
+    raw["quick_templates"][0].pop("prefilled_data")
+    raw["quick_templates"].append({"document_type": "beratung", "name": "Neu ohne Werte"})
+    return raw
+
+
+def test_quick_template_without_prefilled_key_parses_as_key_missing():
+    package = parse_package(_without_prefilled_key(_package()))
+    assert [definition.prefilled_data for definition in package.quick_templates] == [KEY_MISSING, KEY_MISSING]
+    assert parse_package(_package()).quick_templates[0].prefilled_data == {"dauer": 20, "notiz": "Muster"}
+
+
+@pytest.mark.django_db
+def test_update_without_prefilled_key_keeps_stored_values_and_creates_empty(facility):
+    load_package(facility, parse_package(_package()))
+    existing = QuickTemplate.objects.for_facility(facility).get(name="Erstkontakt")
+    assert existing.prefilled_data == {"dauer": 20}
+
+    report = load_package(facility, parse_package(_without_prefilled_key(_package())), on_existing="update")
+    assert report.quick_templates.unchanged == ["beratung/Erstkontakt"]
+    assert report.quick_templates.created == ["beratung/Neu ohne Werte"]
+    existing.refresh_from_db()
+    assert existing.prefilled_data == {"dauer": 20}
+    assert QuickTemplate.objects.for_facility(facility).get(name="Neu ohne Werte").prefilled_data == {}
+
+    raw = _package()
+    raw["quick_templates"][0]["prefilled_data"] = {}
+    report = load_package(facility, parse_package(raw), on_existing="update")
+    assert report.quick_templates.updated == ["beratung/Erstkontakt"]
+    existing.refresh_from_db()
+    assert existing.prefilled_data == {}
+
+
+@pytest.mark.django_db
+def test_update_keeps_fixed_form_prefills_the_package_cannot_carry(facility):
+    from core.models import DocumentType, DocumentTypeField, FieldTemplate
+    from core.packages.yaml_io import safe_load_unique
+    from core.services.packages.export import export_package, package_to_yaml
+
+    kind = DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
+    duration = FieldTemplate.objects.create(facility=facility, slug="dauer", name="Dauer", field_type="number")
+    DocumentTypeField.objects.create(document_type=kind, field_template=duration)
+    fixed = {"title": "Rückruf vereinbaren", "priority": "important"}
+    preset = QuickTemplate.objects.create(
+        facility=facility, document_type=kind, name="Rückruf", prefilled_data={"__form__": fixed, "dauer": 5}
+    )
+
+    exported = parse_package(safe_load_unique(package_to_yaml(export_package(facility))))
+    report = load_package(facility, exported, on_existing="update")
+    assert report.quick_templates.unchanged == ["rueckruf/Rückruf"]
+    preset.refresh_from_db()
+    assert preset.prefilled_data == {"__form__": fixed, "dauer": 5}
+
+    cleared = safe_load_unique(package_to_yaml(export_package(facility)))
+    cleared["quick_templates"][0]["prefilled_data"] = {}
+    load_package(facility, parse_package(cleared), on_existing="update")
+    preset.refresh_from_db()
+    assert preset.prefilled_data == {"__form__": fixed}
+
+
+@pytest.mark.django_db
+def test_export_without_prefills_omits_the_key_and_keeps_values_when_applied_back(facility):
+    from core.models import DocumentType, DocumentTypeField, FieldTemplate
+    from core.packages.yaml_io import safe_load_unique
+    from core.services.packages.export import export_package, package_to_yaml
+
+    kind = DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
+    duration = FieldTemplate.objects.create(facility=facility, slug="dauer", name="Dauer", field_type="number")
+    DocumentTypeField.objects.create(document_type=kind, field_template=duration)
+    stored = {"__form__": {"title": "Rückruf vereinbaren"}, "dauer": 5}
+    preset = QuickTemplate.objects.create(facility=facility, document_type=kind, name="Rückruf", prefilled_data=stored)
+
+    raw = safe_load_unique(package_to_yaml(export_package(facility, include_prefilled=False)))
+    assert "prefilled_data" not in raw["quick_templates"][0]
+    report = load_package(facility, parse_package(raw), on_existing="update")
+    assert report.quick_templates.unchanged == ["rueckruf/Rückruf"]
+    preset.refresh_from_db()
+    assert preset.prefilled_data == stored

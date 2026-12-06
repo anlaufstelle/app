@@ -9,7 +9,7 @@
 <form method="get" role="search" class="card p-4 mb-4">
     <label for="privacy-client-search" class="block text-sm font-semibold mb-2">{% trans "Pseudonym" %}</label>
     <div class="flex flex-wrap items-center gap-2">
-        <input class="input min-h-[44px]" id="privacy-client-search" type="search" name="q"
+        <input class="min-h-[44px] bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" id="privacy-client-search" type="search" name="q"
                value="{{ q }}" minlength="2" maxlength="200" required>
         <button type="submit" class="btn-primary min-h-[44px] px-4">{% trans "Suchen" %}</button>
     </div>

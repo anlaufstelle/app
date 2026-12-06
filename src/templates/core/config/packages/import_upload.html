@@ -9,12 +9,12 @@
 <form method="post" enctype="multipart/form-data" class="card max-w-xl space-y-4 p-5">
     {% csrf_token %}
     <input type="hidden" name="action" value="upload">
-    {% if form.non_field_errors %}<div role="alert" class="text-sm text-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% if form.non_field_errors %}<div role="alert" class="text-sm text-red-600">{{ form.non_field_errors }}</div>{% endif %}
     <div>
         <label for="{{ form.file.id_for_label }}" class="block text-sm font-semibold text-ink">{{ form.file.label }}</label>
         <p class="mb-2 text-sm text-ink-muted">{% trans "YAML-Datei in UTF-8 mit höchstens 512 KiB." %}</p>
         {{ form.file }}
-        {% if form.file.errors %}<div role="alert" class="text-sm text-danger">{{ form.file.errors }}</div>{% endif %}
+        {% if form.file.errors %}<div role="alert" class="text-sm text-red-600">{{ form.file.errors }}</div>{% endif %}
     </div>
     <button type="submit" class="btn-primary min-h-11 px-4 py-2">{% trans "Paket prüfen" %}</button>
 </form>

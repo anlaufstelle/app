@@ -1,16 +1,16 @@
 """Mutation regression tests for ``core.services.file_vault.storage``, ``core.services.file_vault.cleanup``,
 ``core.services.file_vault.rotation`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-file_vault-1.json`` (Triage
-``triage-099-file_vault-1.json``). 68 Survivor, davon 57 als ``test``
+Quelle: Mutations-Batch (Triage
+der Survivor). 68 Survivor, davon 57 als ``test``
 klassifiziert und hier gepinnt (24 Pin-Tests, mehrere Mutanten je Pin;
-11 ``equivalent`` sind in der Triage-Datei begruendet, kein Pin; 0 ``skip`` —
+11 ``equivalent`` sind per Triage begruendet, kein Pin; 0 ``skip`` —
 nach der Zweitreview-Nacharbeit gilt fuer Logging-Mutanten: Meldungs-/
 Argument-/Textverlust ist ``test`` (exakte ``caplog``-Assertion auf
 ``record.getMessage()``), nur reine XX-Marker-/Gross-Klein-Varianten waeren
 ``skip`` gewesen — hier toetet der Exakt-Vergleich sie ohnehin mit).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

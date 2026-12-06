@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/client/main.py``
 (Mutantenbaum ``mutants/src/core/services/client/main.py``). Vorgabe ist die
-Survivor-Triage release-0.94 (Ledger des Meilensteins) (60 Eintraege, davon
+Survivor-Triage release-0.94 (60 Eintraege, davon
 43 verschiedene Mutanten — die Liste fuehrt die Ergebnisse des Cut-v0.91.0-Laufs
 und des Nachlaufs nebeneinander, 17 Mutanten stehen doppelt drin).
 

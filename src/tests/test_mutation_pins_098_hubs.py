@@ -2,7 +2,7 @@
 
 Refs #2193.
 
-Quelle: Batch ``hubs-dashboard`` der Survivor-Triage (``triage-096-hubs.json``).
+Quelle: Batch ``hubs-dashboard`` der Survivor-Triage.
 Gepinnt werden vier Mutanten-Familien der Statuslisten-Kennzahlen aus
 ``datenschutz_overview``/``verwaltung_metrics`` (Konzept #1801 §4.2), die der
 Bestand (``test_hub_services.py``) nicht abdeckt:
@@ -30,7 +30,7 @@ Objekt selbst eindeutiger zu zeigen als ueber die Kachel.
 
 Konventionen wie ``test_hub_services.py``/``test_mutation_pins_096_hubs.py``:
 echte Model-Objekte statt Fakes, exakte Vergleiche, Fixtures aus
-``src/tests/conftest.py``. ``_encryption_key`` liegt modulweit an (Lehre 112):
+``src/tests/conftest.py``. ``_encryption_key`` liegt modulweit an:
 der Mutantenbaum hat keine ``.env``. Sprachkontext explizit per
 ``translation.override("de")`` bei woertlichen Textvergleichen — die
 UI-Strings existieren auch als EN-Katalogeintrag (``src/locale/en/...``), ein

@@ -43,9 +43,9 @@ The full domain concept ([fachkonzept-anlaufstelle.md](../fachkonzept-anlaufstel
 Anlaufstelle includes German-language data protection templates in [`src/core/dsgvo_templates/`](../../src/core/dsgvo_templates/). These implement requirements specific to **German law** (DSGVO + BDSG + SGB X). They are **not** generic GDPR templates. For GDPR compliance in other EU jurisdictions, consult your local Data Protection Authority (DPA). The templates live in the app package so the Docker image ships them (#784).
 
 Templates included:
-- **AV-Vertrag** — Data Processing Agreement (Art. 28 DSGVO)
-- **TOMs** — Technical and Organizational Measures (Art. 32 DSGVO)
-- **DSFA** — Data Protection Impact Assessment (Art. 35 DSGVO)
+- **AV-Vertrag** — Data Processing Agreement (Art. 28 DSGVO); [English excerpt](av-vertrag.md)
+- **TOMs** — Technical and Organizational Measures (Art. 32 DSGVO); [English excerpt](toms.md)
+- **DSFA** — Data Protection Impact Assessment (Art. 35 DSGVO); [English excerpt](dsfa.md)
 - **Informationspflichten** — Data subject information (Arts. 13–14 DSGVO)
 - **Löschkonzept** — Retention and deletion concept for active data and backups
 - **Mitarbeiter-Informationspflichten** — Employee information (Arts. 13–14 DSGVO and § 26 BDSG)
@@ -57,17 +57,17 @@ Templates included:
 |----------|-------------|
 | [architecture.md](../architecture.md) | Architecture overview as a signpost: layers (views → services → models), security architecture in brief, no-code configuration core, offline PWA, test landscape — with pointers into the in-depth documents (Refs #1062) |
 | [Standard fields](package-standard-fields.md) / (DE: [full package reference](../packages.md)) | Configuration packages (YAML, schemas v1 and v2), loader semantics, `manage.py load_package` and maintenance rules (Refs #1058, [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md)) |
-| [packages-beratungsstelle.md](../packages-beratungsstelle.md) | “Beratungsstelle” package: eight documentation types, sensitivity matrix, reports, and operator recommendations (Refs #2145) |
-| [packages-awareness.md](../packages-awareness.md) | “Awareness” package: seven documentation types, sensitivity matrix, reports, and operator recommendations (Refs #2137) |
-| [Shelter standard fields](shelter-standard-fields.md) / (DE: [full package reference](../packages-frauenhaus.md)) | “Frauenhaus” package: eight documentation types, effective sensitivity matrix, reports, and recommendations for 24/7 operation (Refs #2138) |
-| [packages-jugendarbeit.md](../packages-jugendarbeit.md) | “Jugendarbeit” package: eight documentation types, sensitivity matrix, reports, and operator recommendations (Refs #2139) |
+| [packages-beratungsstelle.md](../packages-beratungsstelle.md) | “Beratungsstelle” package: eight document types, sensitivity matrix, reports, and operator recommendations (Refs #2145) |
+| [packages-awareness.md](../packages-awareness.md) | “Awareness” package: seven document types, sensitivity matrix, reports, and operator recommendations (Refs #2137) |
+| [Shelter standard fields](shelter-standard-fields.md) / (DE: [full package reference](../packages-frauenhaus.md)) | “Frauenhaus” package: eight document types, effective sensitivity matrix, reports, and recommendations for 24/7 operation (Refs #2138) |
+| [packages-jugendarbeit.md](../packages-jugendarbeit.md) | “Jugendarbeit” package: eight document types, sensitivity matrix, reports, and operator recommendations (Refs #2139) |
 | [facility-export-schema.md](facility-export-schema.md) | Full facility export (JSON, schema v2): field list, versioning rule, trash/anonymization boundaries, attachment hashes, `manage.py export_facility` (Refs #1060) |
 | [monitoring-guide.md](../monitoring-guide.md) | `/health/` endpoint: fields, HTTP status codes, liveness vs. detail, hooking up uptime/monitoring tools (Refs #1071) |
-| (DE: [disaster-recovery.md](../disaster-recovery.md)) | Total-loss recovery: obtaining an off-site backup, key escrow, restore on a fresh host, RTO/RPO (Refs #1071) |
-| [faq.md](../faq.md) ([English offline excerpt](faq.md)) | Authoritative source for frequently asked questions about operations, troubleshooting, and organizational workflows |
+| [disaster-recovery.md](../disaster-recovery.md) ([English excerpt](disaster-recovery.md)) | Total-loss recovery: obtaining an off-site backup, key escrow, restore on a fresh host, RTO/RPO (Refs #1071) |
+| [faq.md](../faq.md) ([English excerpt](faq.md), [two-factor recovery excerpt](faq-mfa-recovery.md)) | Authoritative source for frequently asked questions about operations, troubleshooting, and organizational workflows |
 | [accessibility-audit.md](accessibility-audit.md) | Partial English contrast addendum; the [German audit](../accessibility-audit.md) contains the historical findings and screen-reader test protocol |
-| (DE: [security-notes.md](../security-notes.md)) | Deliberate security design decisions (2FA, Fernet, RLS, audit, lockout) |
-| (DE: [threat-model.md](../threat-model.md)) | Security model, attack surface, known open gaps |
+| [security-notes.md](../security-notes.md) ([English excerpt](security-notes.md)) | Deliberate security design decisions (2FA, Fernet, RLS, audit, lockout) |
+| [threat-model.md](../threat-model.md) ([English excerpt](threat-model.md)) | Security model, attack surface, known open gaps |
 | `audit-inventar.md` (dev-only) | Index of audit classification codes (FND-\*, S-\*, phases, sprints) |
 | `dev-deployment.md` (dev-only) | Dev/test environment deployment |
 | `release-checklist.md` (dev-only) | Release process, sanitize steps, hard-exclusion list |
@@ -82,5 +82,5 @@ Templates included:
 
 <!-- translation-source: docs/README.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- source-hash: fffbbac9f692c6434c917495c7d591396b76cd59 -->
-<!-- translation-date: 2026-10-26 -->
+<!-- source-hash: d6b1dde6f26be73427a2de2da2295e82aba63de3 -->
+<!-- translation-date: 2026-12-06 -->

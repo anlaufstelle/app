@@ -36,9 +36,9 @@ Kategorie-Reihenfolge bzw. die Sortierung. Die WARNING-Zweig-Felder
 konkrete Altersangabe und die freshclam-Handlungsempfehlung — fachliches
 Verhalten, kein reiner Zierrat.
 
-Nicht gepinnt: keine (alle 37 Survivors sind Klasse ``test``, siehe
-Triage-Datei ``reports/m-scratch/pins-compliance-2/
-triage-099-compliance-2.json``).
+Nicht gepinnt: keine (alle 37 Survivors sind Klasse ``test``, laut
+Triage der Survivor-Auswertung
+des Compliance-Batches).
 """
 
 from __future__ import annotations

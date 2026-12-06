@@ -10,7 +10,7 @@ Quelle: Vollmutations-Lauf auf main@8ff3cfa9 (frischer Mutantenbaum), Batch
 ``_validate_webhook_url`` 4, ``detect_failed_login_burst`` 4,
 ``_already_reported`` 1, ``_already_reported_system`` 1,
 ``record_system_finding`` 1). Batch ``breach_detection-a`` (dieselbe Datei,
-andere Funktionen) gehoert einem anderen Batch-Agenten und wird hier NICHT
+andere Funktionen) gehoert einem anderen Batch und wird hier NICHT
 angefasst.
 
 Drei wiederkehrende Mutationsachsen in diesem Batch:

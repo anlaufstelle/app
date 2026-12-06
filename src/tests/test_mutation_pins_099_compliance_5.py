@@ -34,7 +34,7 @@ korrekte Liste/Anzahl ist fachlich relevant für den Betreiber (welche/wie
 viele Migrationen fehlen). ``_version_checks`` ist eine reine Info-Karte
 ohne CRITICAL-Zweig — Prio 3.
 
-Nicht gepinnt (äquivalent, siehe Triage-Datei):
+Nicht gepinnt (äquivalent):
 
 * ``x__pseudonym_hash__mutmut_6`` (``.encode("utf-8")`` ->
   ``.encode("UTF-8")``) — Python-Codec-Namen sind case-insensitiv;

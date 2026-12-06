@@ -1,9 +1,9 @@
 """Mutation regression tests for ``core.services.dynamic_data`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-dynamic_data-b.json``
-(Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-dynamic_data-b/triage-099-dynamic_data-b.json``).
-Elf Survivor über sechs Funktionen — Batch ``dynamic_data-a`` (paralleler
-Pin-Agent, eigene Datei) deckt den Rest des Moduls ab, keine Überschneidung:
+Quelle: Mutations-Batch
+(Triage der Survivor).
+Elf Survivor über sechs Funktionen — Batch ``dynamic_data-a`` (andere Funktionen,
+eigene Datei) deckt den Rest des Moduls ab, keine Überschneidung:
 
 * :func:`build_orphan_fields_display` — ``is_encrypted``/``ft``-Weitergabe an
   ``_display_entry`` beim Aufloesen eines Waisen-Slugs (``_mutmut_26``/``_27``/``_46``).

@@ -13,7 +13,7 @@ restlichen Funktionen desselben Moduls: ``case_requires_four_eyes``,
 ``redact_case_content``, ``redact_case_goals``, ``_redact_case_activities``,
 ``_redact_case_deletion_request``, ``_detach_events``, ``anonymize_case``,
 ``_lock_case_chain``, ``anonymize_case_now``) gehoert einem anderen
-Batch-Agenten und wird hier NICHT angefasst.
+Batch und wird hier NICHT angefasst.
 
 Vier wiederkehrende Mutationsachsen in diesem Batch:
 

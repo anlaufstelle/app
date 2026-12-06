@@ -27,7 +27,7 @@ _CONFTEST = Path(__file__).parent / "e2e" / "conftest.py"
 def e2e_conftest(monkeypatch):
     """Laedt ``src/tests/e2e/conftest.py`` isoliert per importlib (wie in
     ``test_e2e_storage_state_ttl.py``): ``sys.modules``-Eintrag VOR
-    ``exec_module`` (Lehre 62), eigener Modulname, damit dieser Guard nicht
+    ``exec_module``, eigener Modulname, damit dieser Guard nicht
     mit der TTL-Suite oder pytests eigenem Conftest-Import kollidiert.
     """
     spec = importlib.util.spec_from_file_location("_e2e_harness_storage_state_conftest_under_test", _CONFTEST)

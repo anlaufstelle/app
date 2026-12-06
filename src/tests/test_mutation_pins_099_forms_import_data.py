@@ -11,8 +11,8 @@ sich genommen reine Fehlermeldungs-Textmutationen (vgl.
 ``docs/testing/mutation-survivors-baseline.md`` Zeile 969) — sie sterben
 aber als Nebeneffekt derselben Pins, weil die beiden ``clean()``-Pins
 ``form.errors["document_type"]`` per EXAKTER Listengleichheit statt nur auf
-Feldnamen pruefen (empirisch gegen den Mutantenbaum verifiziert, siehe
-Bericht Abschnitt 3 fuer die Einzelnachweise ``_15``/``_21``/``_22``/``_23``/
+Feldnamen pruefen (empirisch gegen den Mutantenbaum verifiziert, einzeln
+fuer ``_15``/``_21``/``_22``/``_23``/
 ``_29``/``_35``/``_36``/``_37``).
 
 **__init__ (Facility-Scope des ``document_type``-Dropdowns):**
@@ -76,7 +76,7 @@ werden (``ValueError: '...' is not a valid field``). Drei Pins:
   empirisch verifiziert; die exakte Text-Assertion erzwingt genau diesen
   ``str()``-Aufruf ueber ``form.errors["document_type"]``).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env``/``ENCRYPTION_KEYS``, ohne die Fixture waeren die Pins dort aus
 dem falschen Grund rot.
 """

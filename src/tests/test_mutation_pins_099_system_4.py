@@ -1,11 +1,11 @@
 """Mutation regression tests for ``core.services.system.offline_revocation``,
 ``core.services.system.ban_revision`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-system-4.json`` (11 Survivor-
+Quelle: Mutations-Batch (11 Survivor-
 Mutanten über die Offline-Widerrufsliste und die Hausverbots-Revision;
-Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-system-4/triage-099-system-4.json``).
+Triage der Survivor).
 9 der 11 Mutanten sind Klasse ``test`` (hier gepinnt), 2 sind nachweislich
-``equivalent`` (NICHT gepinnt, Begründung siehe Triage-JSON).
+``equivalent`` (NICHT gepinnt, Begründung laut Triage).
 
 * **``x_list_offline_client_revocations__mutmut_22/_26/_29/_30/_31``**: das
   ``%s``-Argument der Obergrenzen-Meldung (``facility.pk`` -> ``None``) bzw.
@@ -23,7 +23,7 @@ Triage: ``Prüfrunde-0.99/reports/m-scratch/pins-system-4/triage-099-system-4.js
   ``BAN_REVISION_STRATA``) bzw. ``1`` (falsches, für Rang-0-Rollen
   unsichtbares Stratum).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

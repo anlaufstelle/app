@@ -4,13 +4,13 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import BooleanField, CharField, DateField, DecimalField, Exists, Func, JSONField, Q, Value
-from django.db.models.fields.json import KeyTextTransform, KeyTransform
 from django.db.models.lookups import Exact
 from django.utils.translation import gettext as _
 
 from core.models import DocumentTypeField, FieldTemplate
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user, field_is_filterable
 from core.services.config.block_order import block_ordered_dtf_queryset
+from core.services.json_keys import ObjectKey, ObjectKeyText
 from core.services.system.field_types import get_spec
 
 
@@ -98,8 +98,8 @@ class _TypedFieldValue(Func):
     def __init__(self, slug, kind, source="data_json"):
         self.kind = kind
         super().__init__(
-            KeyTransform(slug, source),
-            KeyTextTransform(slug, source),
+            ObjectKey(slug, source),
+            ObjectKeyText(slug, source),
             output_field=DecimalField() if kind == "number" else DateField(),
         )
 
@@ -116,7 +116,7 @@ class _TypedFieldValue(Func):
 
 
 def _json_equals(slug, value):
-    return Q(Exact(KeyTransform(slug, "data_json"), Value(value, output_field=JSONField())))
+    return Q(Exact(ObjectKey(slug, "data_json"), Value(value, output_field=JSONField())))
 
 
 def _empty_value(slug):
@@ -124,7 +124,7 @@ def _empty_value(slug):
 
 
 def _option_value(slug, *, multiple):
-    source = KeyTransform(slug, "data_json")
+    source = ObjectKey(slug, "data_json")
     json_type = Func(source, function="jsonb_typeof", output_field=CharField())
     typed = Q(Exact(json_type, Value("array" if multiple else "string")))
     if multiple:
@@ -197,9 +197,7 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
                     selected = Q(data_json__contains={field.slug: stored})
                     selected &= Q(
                         Exact(
-                            Func(
-                                KeyTransform(field.slug, "data_json"), function="jsonb_typeof", output_field=CharField()
-                            ),
+                            Func(ObjectKey(field.slug, "data_json"), function="jsonb_typeof", output_field=CharField()),
                             Value("array" if kind == "multi_select" else "string"),
                         )
                     )

@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.forms.cases`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
-``triage-099-forms-3.json``). Vier Tests toeten elf Survivor-Mutanten:
+Quelle: Mutations-Batch (Triage
+der Survivor). Vier Tests toeten elf Survivor-Mutanten:
 
 * **``xǁCaseFormǁ__init____mutmut_32``/``_34``/``_35``/``_36``**: das
   ``empty_label`` des ``document_type``-Auswahlfelds wird ``None`` bzw. mit
@@ -32,7 +32,7 @@ Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
   ``resolve_client`` (bei einer wohlgeformten, aber nicht existierenden
   Client-UUID) bekommt einen XX-Marker.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

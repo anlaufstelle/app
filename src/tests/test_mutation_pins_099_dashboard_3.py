@@ -1,14 +1,14 @@
 """Mutation regression tests for ``core.services.dashboard`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``dashboard-3``
-(``Prüfrunde-0.99/reports/m-scratch/batch-dashboard-3.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-dashboard-3/triage-099-dashboard-3.json``).
+(Mutations-Batch, Triage
+der Survivor).
 Der Batch hat 70 Survivor-Mutanten ueber fuenf Module: ``release_log.py``
 (Freigabe-Uebersicht/K4a, 32), ``quick_templates.py`` (Event-Schnellvorlagen,
 17), ``disclosure.py`` (k-Anonymitaets-Rueckrechnung, 11), ``main.py``
 (Rollen-Arbeitszentralen, 8) und ``snapshot.py`` (2). 56 sind Testluecken
 (``test``), 14 sind ``equivalent`` (Begruendung jeweils im Test-Docstring
-bzw. in der Triage-Datei — kein Fix, kein Pin).
+bzw. in der Triage — kein Fix, kein Pin).
 
 Gruppierung der gepinnten Tests (Funktion -> Mutanten):
 

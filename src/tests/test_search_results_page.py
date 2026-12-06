@@ -244,7 +244,7 @@ class TestThresholdAndEmptyStates:
         assert "Keine Ergebnisse" in content
         assert (
             "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder "
-            "der Schutzstufe „Normal“." in content
+            "mit Sensibilität Normal." in content
         )
 
     def test_zero_hits_offers_a_way_out(self, client, staff_user):
@@ -457,9 +457,9 @@ class TestEnglishRenderingLock:
         ("Bitte mindestens 2 Zeichen eingeben.", "Please enter at least 2 characters."),
         (
             "Geprüft wurden Pseudonyme und freigegebene, unverschlüsselte Personen- und Ereignisfelder "
-            "der Schutzstufe „Normal“.",
+            "mit Sensibilität Normal.",
             "The search checked pseudonyms and unencrypted person and event fields enabled for search "
-            "at the Normal protection level.",
+            "with Normal sensitivity.",
         ),
         ("Neue Personen legt eine Fachkraft an.", "New people are created by a staff member."),
         ("In der Personenliste weitersuchen", "Keep searching in the people list"),
@@ -467,20 +467,20 @@ class TestEnglishRenderingLock:
         ("Nur Personen", "People only"),
         ("Nur Ereignisse", "Events only"),
         (
-            "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben der Schutzstufe „Normal“.",
-            "Search checks pseudonyms and unencrypted person fields enabled for search at the Normal protection level.",
+            "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Personenangaben mit Sensibilität Normal.",
+            "Search checks pseudonyms and unencrypted person fields enabled for search with Normal sensitivity.",
         ),
         ("Treffer in den Angaben", "Match in field values"),
         (
             "Mit Zugriff auf die Fallliste kannst du dort auch freigegebene, unverschlüsselte Angaben "
-            "der Schutzstufe „Normal“ suchen.",
+            "mit Sensibilität Normal suchen.",
             "If you can open the case list, you can search unencrypted fields enabled for search "
-            "at the Normal protection level there.",
+            "with Normal sensitivity there.",
         ),
         (
-            "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder der Schutzstufe „Normal“. "
+            "Die Suche prüft Pseudonyme und freigegebene, unverschlüsselte Ereignisfelder mit Sensibilität Normal. "
             "Sie zeigt nur Treffer, die deine Rolle öffnen darf.",
-            "Search checks pseudonyms and unencrypted event fields enabled for search at the Normal protection level. "
+            "Search checks pseudonyms and unencrypted event fields enabled for search with Normal sensitivity. "
             "It only shows results your role can open.",
         ),
         ("Alle %(count)s Personen anzeigen", "Show all %(count)s people"),

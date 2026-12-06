@@ -4,7 +4,7 @@ import weasyprint
 from django.db.models import Prefetch, Q
 from django.template.loader import render_to_string
 from django.utils import timezone
-from django.utils.translation import gettext_noop
+from django.utils.translation import gettext, gettext_noop
 
 from core.models import (
     Activity,
@@ -25,6 +25,7 @@ from core.models import (
 )
 from core.models import Case as CaseModel
 from core.models.attachment import owner_field_name
+from core.models.event import BILLABLE_HISTORY_KEY
 from core.services.client.targets import (
     client_activity_targets_q,
     client_and_case_targets_q,
@@ -562,6 +563,9 @@ def _serialize_history_payload(payload, field_metadata):
         return []
 
     def label(slug):
+        # The billable flag is stored next to the field values but has no field template.
+        if slug == BILLABLE_HISTORY_KEY:
+            return gettext("Abrechenbar")
         return (field_metadata or {}).get(slug, {}).get("name") or slug
 
     if payload.get("_redacted"):

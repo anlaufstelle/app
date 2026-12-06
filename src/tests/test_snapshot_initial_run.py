@@ -124,10 +124,15 @@ class TestInitialRun:
         assert has_successful_snapshot_run()
 
     def test_a_skipped_facility_is_no_success(self, facility):
-        """Without a settings row the run is partial (#2583) and stays pending for the next call."""
-        _initial()
+        """Without a settings row the run is partial (#2583) and stays pending for the next call.
+
+        The command fails, so the migrate job prints its warning instead of passing silently.
+        """
+        with pytest.raises(CommandError, match="Initial run incomplete"):
+            _initial()
 
         assert not has_successful_snapshot_run()
+        assert _held_initial_locks() == 0
 
     def test_runs_under_its_own_advisory_lock(self, facility, settings_obj):
         with patch(SNAPSHOT, return_value=None), CaptureQueriesContext(connection) as queries:

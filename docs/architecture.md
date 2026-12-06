@@ -15,7 +15,7 @@ aus dem Code abgeleitet; im Zweifel gilt der Code (siehe
 
 ## 1. Der Stack in einem Absatz
 
-Django 6.1 auf Python 3.14, PostgreSQL 18 als einzige Datenbank ([ADR-004](adr/004-postgresql-only.md)),
+Django 6.1 auf Python 3.15 im Produktions-Image (Entwicklung und CI: 3.14), PostgreSQL 18 als einzige Datenbank ([ADR-004](adr/004-postgresql-only.md)),
 Frontend server-gerendert mit HTMX + Alpine.js + Tailwind statt SPA
 ([ADR-003](adr/003-htmx-alpine-tailwind.md)). Kein Task-Queue-Broker: PDFs entstehen synchron
 im Request ([ADR-010](adr/010-sync-pdf-generation.md)), Hintergrundarbeit läuft als
@@ -198,7 +198,7 @@ src/
     models/              ein Model je Datei; FacilityScopedManager, Slug-Immutabilität
     views/               nur CBVs; views/config/ (Formular-Konfiguration), views/system/ (/system/)
     services/            Business-Logik: audit/, compliance/, config/, events/, file_vault/,
-                         security/, system/, dynamic_data.py, retention.py …
+                         packages/, security/, system/, dynamic_data.py …
     retention/           Retention-Strategien, Vorschläge, Legal Holds, Redaktion und Audit-Pruning
     forms/               ModelForms inkl. der dynamischen Feld-Formulare
     middleware/          Facility-Scope/RLS, MFA, Sitzungsfristen, Wartungsmodus

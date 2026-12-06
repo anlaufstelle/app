@@ -129,7 +129,7 @@ Bestands-Guards dort nur als ``[k, ∞)`` kennt.
 
 **Was das praktisch begrenzt** — und warum es kein offener Befund ist: beide
 Seiten treffen ihre Suppressionsentscheidung ueber **dieselben** Personenzahlen,
-**dieselbe** Schwelle und seit der finalen Korrekturen (Refs #1754) auch **dieselben
+**dieselbe** Schwelle und seit der Korrektur (Refs #1754) auch **dieselben
 drei Regeln**: Zell-Suppression, Personen-Randsummen-Doktrin und K0-Fail-safe
 (alle drei oben, alle drei aus dem zentralen Modul). Eine Gruppe mit weniger als
 *k* Personen faellt hier wie dort; ist die Gesamtpersonenmenge kleiner als *k*,
@@ -137,7 +137,7 @@ faellt hier wie dort die ganze Tabelle. Publiziert wird also nur, was auch der
 Bestand publizieren duerfte; die Verschaerfung liegt in der **Genauigkeit** der
 uebrigen Zellen, nicht darin, dass eine Kleinstfallzahl sichtbar wuerde.
 
-(Vor der finalen Korrekturen stimmte dieser Satz **nicht**: der K0-Fail-safe fehlte
+(Vor der Korrektur stimmte dieser Satz **nicht**: der K0-Fail-safe fehlte
 hier, und eine Tabelle mit genullten Zeilen neben ``aktive_personen = null``
 publizierte die Altersverteilung einer Personenmenge, die der Bestand in
 derselben Lage komplett zurueckhaelt.)

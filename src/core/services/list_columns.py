@@ -6,7 +6,6 @@ from urllib.parse import urlencode
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
-from django.db.models.fields.json import KeyTransform
 from django.db.models.functions import JSONObject
 from django.http import Http404
 from django.urls import reverse
@@ -24,6 +23,7 @@ from core.services.compliance import user_can_see_document_type, user_can_see_fi
 from core.services.dynamic_data import _display_entry
 from core.services.events.feed import events_for_feed_read, last_contact_time
 from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
+from core.services.json_keys import ObjectKey
 
 LIST_ROUTES = {
     "clients": "client_list",
@@ -489,7 +489,7 @@ def _load_source(facility, user, entity, ids, columns):
         if entity != "knowledge":
             queryset = queryset.defer("data_json")
         fields = {
-            column["field"].slug: KeyTransform(column["field"].slug, "data_json")
+            column["field"].slug: ObjectKey(column["field"].slug, "data_json")
             for column in columns
             if column["kind"] == "field"
         }

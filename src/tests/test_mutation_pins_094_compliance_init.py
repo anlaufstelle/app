@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/compliance/__init__.py``
 (Mutantenbaum ``mutants/src/core/services/compliance/__init__.py``). Gepinnt wird
-das triagierte Set aus der Survivor-Triage release-0.94 (Ledger des Meilensteins)
+das triagierte Set aus der Survivor-Triage release-0.94
 (17 Mutanten, Herkunft 092). Alle 17 sitzen in der EINEN defensiven Klammer
 :func:`core.services.compliance._run_helpers` — dem Stueck Code, das den
 Kernvertrag "ein Single-Failure kippt das Compliance-Dashboard nicht" traegt.

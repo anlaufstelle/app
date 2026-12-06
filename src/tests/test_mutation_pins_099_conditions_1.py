@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.conditions`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-conditions-1.json`` (15
-Survivor-Mutanten, Triage ``Prüfrunde-0.99/reports/m-scratch/pins-conditions-1/
-triage-099-conditions-1.json``). Ein Modul: ``core.services.conditions``
+Quelle: Mutations-Batch (15
+Survivor-Mutanten, Triage
+der Survivor). Ein Modul: ``core.services.conditions``
 (der DB-freie Bedingungs-Evaluator + der modell-abhaengige E12-Payload-
 Builder ``build_conditions_payload``, M1, Refs #1057).
 
@@ -40,7 +40,7 @@ Builder ``build_conditions_payload``, M1, Refs #1057).
 
 Alle fuenf Urteile sind zusaetzlich empirisch abgesichert (Diff-Skripte
 gegen den extrahierten Original-/Mutanten-Code, ``find_cycle`` zusaetzlich
-per Fuzz-Test ueber 2000 Zufallsgraphen) — Details in der Triage-Begruendung.
+per Fuzz-Test ueber 2000 Zufallsgraphen).
 
 **Verbleibende zehn Survivors (Klasse ``test``):**
 
@@ -82,7 +82,7 @@ per Fuzz-Test ueber 2000 Zufallsgraphen) — Details in der Triage-Begruendung.
   angefragten (laut Docstring der bereits durch ``remove_restricted_fields``
   bereinigte, zulaessige Feldsatz — Datenschutz-/Berechtigungsrelevanz).
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

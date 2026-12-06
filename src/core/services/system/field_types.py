@@ -191,6 +191,10 @@ def _validate_number(raw: str, context: dict) -> None:  # noqa: ARG001
     validate_number_value(value, context.get("min_value"), context.get("max_value"), error_key="default_value")
 
 
+# Largest integer a float holds exactly: sums and ratios of stored numbers stay finite floats.
+NUMBER_VALUE_LIMIT = 2**53 - 1
+
+
 def validate_number_value(
     value: int | float,
     min_value: int | None,
@@ -204,6 +208,8 @@ def validate_number_value(
     service-seitigen ``data_json``-Schreibpfad. Formulare setzen dieselben
     Grenzen zusätzlich als HTML-Eingabehilfe.
     """
+    minimum = -NUMBER_VALUE_LIMIT if min_value is None else max(min_value, -NUMBER_VALUE_LIMIT)
+    maximum = NUMBER_VALUE_LIMIT if max_value is None else min(max_value, NUMBER_VALUE_LIMIT)
     message: str | _StrPromise | None = None
     if (
         isinstance(value, bool)
@@ -211,10 +217,10 @@ def validate_number_value(
         or (isinstance(value, float) and not math.isfinite(value))
     ):
         message = _("Wert muss eine ganze Zahl sein.")
-    elif min_value is not None and value < min_value:
-        message = _("Wert muss mindestens %(minimum)d sein.") % {"minimum": min_value}
-    elif max_value is not None and value > max_value:
-        message = _("Wert darf höchstens %(maximum)d sein.") % {"maximum": max_value}
+    elif value < minimum:
+        message = _("Wert muss mindestens %(minimum)d sein.") % {"minimum": minimum}
+    elif value > maximum:
+        message = _("Wert darf höchstens %(maximum)d sein.") % {"maximum": maximum}
     if message is not None:
         if error_key is not None:
             raise ValidationError({error_key: message})

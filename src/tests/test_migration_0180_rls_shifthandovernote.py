@@ -16,7 +16,7 @@ Two intentional safeguards (Refs #2042, finding E-10):
   Docstring das, der Code migrierte aber nur auf das fest kodierte ``0180``.
   Solange 0180 das Blatt ist, ist beides dasselbe — bei der naechsten
   Migration waere es das nicht mehr, und ein abgebrochener Test liesse das
-  Schema auf einem Zwischenstand liegen (Lehre 83).
+  Schema auf einem Zwischenstand liegen.
 """
 
 import pytest
@@ -44,7 +44,7 @@ def _rls_state():
 
 
 def _leaf_nodes():
-    """Die aktuellen Blattknoten des Migrationsgraphen (Lehre 83)."""
+    """Die aktuellen Blattknoten des Migrationsgraphen."""
     return MigrationExecutor(connection).loader.graph.leaf_nodes()
 
 

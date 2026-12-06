@@ -59,7 +59,7 @@ sind jeweils ein Teil inaktiv oder abgelaufen.
 Mit den normalen Entwicklungsvariablen für Datenbank und Verschlüsselung:
 
 ```bash
-POSTGRES_DB=field_filter_perf flock -n /tmp/anlaufstelle-ci.lock \
+POSTGRES_DB=field_filter_perf flock -n "${CI_LOCK:-${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/anlaufstelle-ci.lock}" \
   python scripts/benchmark_field_filters.py > /tmp/field-filter-benchmark.json
 ```
 

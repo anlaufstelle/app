@@ -5,7 +5,7 @@ Refs #2193.
 
 Batch ``case-1n`` sammelt zwei Survivor-Mutanten, die in den Batches
 ``deletion-b`` bzw. ``handover_note-c`` zunaechst als Fehlertext-/
-Anzeige-Varianten eingestuft waren und deren Urteil die Familienreview
+Anzeige-Varianten eingestuft waren und deren Urteil die Nachpruefung
 widerlegt hat:
 
 * ``core.services.case.deletion.x__move_case_to_trash__mutmut_1`` —
@@ -17,7 +17,7 @@ widerlegt hat:
   Rueckgabewert des Ganztags-Zweigs (gerendert als ``NoteBlock.range_label``
   im Uebergabekopf) ist ein funktionaler String, kein Logging-Text.
 
-``pytestmark`` bindet ``_encryption_key`` modulweit (Lehre 112): der
+``pytestmark`` bindet ``_encryption_key`` modulweit: der
 Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

@@ -200,3 +200,98 @@ def test_all_model_fields_have_an_export_representation_or_an_exclusion():
         concrete = {field.name for field in model._meta.concrete_fields}
         covered = set(exported) | exported_as_references_or_formatted.get(model, set()) | excluded[model]
         assert concrete == covered, f"{model.__name__}: {sorted(concrete ^ covered)}"
+
+
+def test_export_omits_knowledge_core_templates_so_target_can_add_article_types(facility, doc_type_contact):
+    from core.services.knowledge_schema import FIELD_TYPES, ensure_knowledge_schema, knowledge_types
+    from core.services.packages.export import export_package, package_to_yaml
+
+    ensure_knowledge_schema(facility)
+    exported = safe_load_unique(package_to_yaml(export_package(facility)))
+    assert not FIELD_TYPES.keys() & {template["slug"] for template in exported["field_templates"]}
+
+    other = Facility.objects.create(organization=facility.organization, name="Ziel")
+    load_package(other, parse_package(exported), on_existing="update")
+    article_type = ensure_knowledge_schema(other)
+    assert knowledge_types(other).get() == article_type
+    assert set(article_type.fields.values_list("field_template__slug", flat=True)) == set(FIELD_TYPES)
+
+
+def test_export_form_does_not_offer_knowledge_core_templates(facility, doc_type_contact):
+    from core.forms.packages import PackageExportForm
+    from core.services.knowledge_schema import FIELD_TYPES, ensure_knowledge_schema
+
+    ensure_knowledge_schema(facility)
+    offered = {slug for slug, _label in PackageExportForm(facility=facility).fields["field_templates"].choices}
+    assert offered
+    assert not offered & FIELD_TYPES.keys()
+
+
+def test_loader_rejects_new_template_with_knowledge_core_slug(facility):
+    from core.packages.loader import PackageLoadError
+    from core.services.knowledge_schema import KNOWLEDGE_TITLE
+
+    package = parse_package(
+        {
+            "schema_version": 2,
+            "field_templates": [
+                {"slug": KNOWLEDGE_TITLE, "name": "Artikeltitel", "field_type": "text"},
+                {"slug": "thema", "name": "Thema", "field_type": "text"},
+            ],
+        }
+    )
+    with pytest.raises(PackageLoadError) as error:
+        load_package(facility, package)
+    assert [identifier for identifier, _message in error.value.report.errors] == [KNOWLEDGE_TITLE]
+    assert not facility.field_templates.exists()
+
+
+@pytest.mark.parametrize("mode", ["update", "keep"])
+def test_loader_rejects_package_changes_to_existing_knowledge_core_templates(facility, mode):
+    from core.models import FieldTemplate
+    from core.packages.loader import PackageLoadError
+    from core.services.knowledge_schema import KNOWLEDGE_CATEGORY, ensure_knowledge_schema
+
+    ensure_knowledge_schema(facility)
+    category = FieldTemplate.objects.for_facility(facility).get(slug=KNOWLEDGE_CATEGORY)
+    before = (category.name, category.help_text, category.options_json)
+    options = [{**option, "is_active": option.get("is_active", True)} for option in category.options_json]
+    package = parse_package(
+        {
+            "schema_version": 2,
+            "field_templates": [
+                {
+                    "slug": KNOWLEDGE_CATEGORY,
+                    "name": "Kategorie A",
+                    "field_type": "select",
+                    "help_text": "Aus einer anderen Einrichtung",
+                    "options": [*options, {"slug": "zusatz", "label": "Zusatz"}],
+                    # Protected core values stay as they are, so only the name, help and options differ.
+                    **{
+                        key: getattr(category, key)
+                        for key in ("is_required", "is_searchable", "is_filterable", "show_in_read_views")
+                    },
+                }
+            ],
+        }
+    )
+    with pytest.raises(PackageLoadError) as error:
+        load_package(facility, package, on_existing=mode)
+    assert [identifier for identifier, _message in error.value.report.errors] == [KNOWLEDGE_CATEGORY]
+    category.refresh_from_db()
+    assert (category.name, category.help_text, category.options_json) == before
+
+
+def test_loose_template_with_knowledge_core_slug_still_round_trips(facility, doc_type_contact):
+    from core.models import DocumentTypeField, FieldTemplate
+    from core.services.knowledge_schema import KNOWLEDGE_TITLE
+    from core.services.packages.export import export_package, package_to_yaml
+
+    loose = FieldTemplate.objects.create(facility=facility, slug=KNOWLEDGE_TITLE, name="Titel", field_type="text")
+    DocumentTypeField.objects.create(document_type=doc_type_contact, field_template=loose, sort_order=5)
+    exported = safe_load_unique(package_to_yaml(export_package(facility)))
+    assert KNOWLEDGE_TITLE in {template["slug"] for template in exported["field_templates"]}
+
+    report = load_package(facility, parse_package(exported), on_existing="update")
+    assert not report.errors
+    assert KNOWLEDGE_TITLE in report.field_templates.unchanged

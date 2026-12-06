@@ -1,6 +1,6 @@
 """E2E: Offline-Personenliste an /clients/ — In-Place-Shell, Suche/Filter, Dossier.
 
-Refs #1536 (#1499). Deckt die neue Kern-Journey der Welle ab:
+Refs #1536 (#1499). Deckt die neue Kern-Journey ab:
 offline rendert der Service Worker die kanonische Personenliste ``/clients/``
 IN-PLACE aus der precachten, pk-losen Shell (OfflineClientListShellView) — kein
 Bounce mehr auf die ``/offline/``-Home. ``offline-client-list.js`` liest die

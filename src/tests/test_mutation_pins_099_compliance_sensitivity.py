@@ -146,7 +146,7 @@ class TestChainVersionCountsDefaultRemoved:
     """Private Hilfsfunktion der Versionsketten-Zählung — über die
     öffentliche API immer mit explizitem ``removed=`` aufgerufen, aber der
     Default selbst muss bei künftiger Wiederverwendung stimmen (Prio 3:
-    aktuell unerreichbar, siehe Triage-Begründung)."""
+    aktuell unerreichbar)."""
 
     def test_chain_version_counts_ohne_removed_zaehlt_aktive_versionen(self, facility, staff_user, sample_event):
         """Pin: ``x__chain_version_counts__mutmut_1`` (Default
@@ -214,7 +214,7 @@ class TestVisibleAttachmentsSelectRelatedVollstaendig:
         Zusatzquery auslösen. (``mutmut_24``/``_27``/``_29`` — die bare
         ``"event"``/``"client"``/``"case"``-Einträge — sind äquivalent, weil
         die jeweils verbleibenden Nested-Pfade denselben Join erzwingen;
-        siehe Triage-Datei.)
+        laut Triage.)
         """
         from core.services.compliance.sensitivity import visible_attachments_for_user
 

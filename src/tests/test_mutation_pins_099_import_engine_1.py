@@ -19,8 +19,8 @@ Vier Achsen dieses Batches:
 * **Kontingent-Zaehler** (``_pending_import_upload_bytes``): Schleifen-
   Kontrollfluss (``continue``/``break``) und Akkumulation ueber einer nach
   ``ImportJob.Meta.ordering = ["-created_at"]`` LEGAL geordneten Query —
-  keine beobachtete, sondern eine vom Modell erzwungene Reihenfolge (Standard-
-  block 9(3)). Ein Unterzaehlen hebelt das Speicherkontingent aus (#2129/N-5,
+  keine beobachtete, sondern eine vom Modell erzwungene Reihenfolge.
+  Ein Unterzaehlen hebelt das Speicherkontingent aus (#2129/N-5,
   Mehr-Mandanten-Fairness) — Prio 1.
 * **Binaererkennung** (``_binary_kind``): Grenzwert der RIFF-Laengenpruefung
   und der ``errors=``-Parameter des Subtyp-Decodes sind Teil der

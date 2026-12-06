@@ -15,12 +15,12 @@ Zusicherungen vergleichen EXAKT, nie per Teilstring; ``pytest.mark.django_db``
 ueberall (reine ORM-Schreibwege); keine gefakten Fixtures — jeder Test legt
 echte Model-Zeilen an; keine Imports aus ``test_rls_functional``.
 
-Nicht gepinnt (siehe Bericht/Triage-JSON fuer Details):
+Nicht gepinnt:
 
 * ``x__move_case_to_trash__mutmut_1``..``_5`` — reine Fehlertext-Varianten des
   Doppel-Loesch-Guards (``skip``, kein Fluss in Hash/Audit-Detail).
 * ``x__lock_case_chain__mutmut_25`` — ``equivalent`` (facility_id-Filter der
-  dritten Sperr-Query ist redundant, siehe Triage-Begruendung).
+  dritten Sperr-Query ist redundant).
 * ``x_redact_case_goals__mutmut_6`` — ``equivalent`` (``values_list(flat=True)``
   faellt bei ``OutcomeGoal`` auf das erste concrete field ``id`` == ``pk``
   zurueck, empirisch per ``.query``-Vergleich verifiziert).

@@ -110,21 +110,21 @@ class TestTemplateCurrentState:
     """Refs #2075: Altvorlagen bilden Softwarestand und TOM-Ist-Stand ab."""
 
     @pytest.mark.parametrize(
-        ("slug", "version"),
+        ("slug", "stamp"),
         [
-            ("dpa", "1.2"),
-            ("dpia", "1.5"),
-            ("information-obligations", "1.2"),
-            ("deletion-concept", "1.1"),
-            ("employee-information-obligations", "1.1"),
-            ("toms", "1.3"),
-            ("processing-records", "1.2"),
+            ("dpa", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
+            ("dpia", "1.6 (Softwarestand v0.99.13, 2026-12-06)"),
+            ("information-obligations", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
+            ("deletion-concept", "1.2 (Softwarestand v0.99.13, 2026-12-06)"),
+            ("employee-information-obligations", "1.2 (Softwarestand v0.99.13, 2026-12-06)"),
+            ("toms", "1.4 (Softwarestand v0.99.13, 2026-12-06)"),
+            ("processing-records", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
         ],
     )
-    def test_stale_template_stamps_are_current(self, facility, slug, version):
+    def test_stale_template_stamps_are_current(self, facility, slug, stamp):
         content, _ = render_document(slug, facility)
 
-        assert f"**Version:** {version} (Softwarestand v0.99.6, 2026-10-07)" in content
+        assert f"**Version:** {stamp}" in content
 
     def test_toms_describe_current_security_controls_and_limits(self, facility):
         content, _ = render_document("toms", facility)
@@ -343,14 +343,15 @@ class TestVerarbeitungsverzeichnisAuditLogFrist:
         for term in ("Sicherheitsverstöße", "Berichtszeiträume"):
             assert term in vvt, f"VVT does not name the exception: {term}"
             assert term in dsfa
-        assert "ungeprüfter Freitext" in vvt
+        assert "ungeprüfter Freitext" not in vvt
         for claim in (
             "höchstens 200 Zeichen",
             "E-Mail- und Telefonmuster",
             "wahrscheinliche Personennamen",
-            "organisatorisch zu prüfen",
         ):
+            assert claim in vvt, f"VVT does not describe the release metadata check: {claim}"
             assert claim in dsfa
+        assert "organisatorisch zu prüfen" in dsfa
 
     def test_beide_dokumente_nennen_dieselbe_frist(self, facility):
         """Der eigentliche Befund: ein ZIP, zwei Aussagen."""

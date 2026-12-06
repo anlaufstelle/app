@@ -3,7 +3,7 @@
 Quelle: ``src/core/services/dashboard/snapshot.py``; Mutantenbaum
 ``mutants/src/core/services/dashboard/snapshot.py``
 (Ruempfe ``x_<fn>__mutmut_orig`` vs. ``x_<fn>__mutmut_N``). Herkunft der
-Triage: die Survivor-Triage release-0.94 (Ledger des Meilensteins) — 27 triagierte, killbare
+Triage: die Survivor-Triage release-0.94 — 27 triagierte, killbare
 Testluecken aus dem 0.92er Survivor-Bestand, davon der groesste Teil
 adversarial gegengeprueft (``refutiert: true``, d. h. der urspruengliche
 Aequivalenz-/Kosmetik-Verdacht wurde widerlegt).

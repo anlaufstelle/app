@@ -25,7 +25,7 @@ einem Lauf (mehrere Mutanten je Test, wie vorgesehen).
 
 Produktions-Konsumenten von ``ComplianceCheck.key``/``.category`` bei
 **genau** dieser Funktion (Begruendung der Prio-1-Einstufung einzelner
-Mutanten, s. Bericht ``m-pins-backup-b-report.md`` Abschnitt 1):
+Mutanten):
 
 - ``core.services.compliance.__init__.operations_job_checks`` hebt NUR
   ``check.key == "backup_age" and check.status == UNKNOWN`` auf WARNING an
@@ -43,8 +43,8 @@ Mutanten, s. Bericht ``m-pins-backup-b-report.md`` Abschnitt 1):
   Backup-Check beim akuten Datenverlustrisiko ans Ende unter eine leere
   Ueberschrift.
 
-Nicht gepinnt: keine (alle 29 Survivors sind Klasse ``test``, siehe
-Triage-Datei ``reports/m-scratch/pins-backup-b/triage-099-backup-b.json``).
+Nicht gepinnt: keine (alle 29 Survivors sind Klasse ``test``, laut
+Triage der Survivor).
 """
 
 from __future__ import annotations

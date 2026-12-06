@@ -16,13 +16,13 @@ python manage.py export_facility --facility <uuid-oder-name> --output <pfad> [--
 
 `schema_version` ist eine ganze Zahl und wird bei **jeder rückwärts-inkompatiblen** Änderung erhöht (Feld entfernt/umbenannt, Bedeutung geändert, Struktur verschoben). Rein **additive** Felder erhöhen die Version nicht — Konsumenten müssen unbekannte Schlüssel ignorieren. Die jeweils gültige Feldliste dieses Dokuments ist die Referenz; Änderungen laufen über ein Issue + Aktualisierung hier.
 
-Personen-Notizen sowie Fall-, Episoden- und Aufgabenbeschreibungen stehen ausschließlich im typgebundenen `data_json` mit `document_type_id`; `clients[].notes` und die separaten `description`-Schlüssel von Fällen, Episoden und Aufgaben gehören nicht zum Schema. Betreiberhinweise zu Standardtypen und Sicherungen stehen im [Changelog](../CHANGELOG.md#unreleased).
+Personen-Notizen sowie Fall-, Episoden- und Aufgabenbeschreibungen stehen ausschließlich im typgebundenen `data_json` mit `document_type_id`; `clients[].notes` und die separaten `description`-Schlüssel von Fällen, Episoden und Aufgaben gehören nicht zum Schema. Betreiberhinweise zu Standardtypen und Sicherungen stehen im [Changelog zu 0.99.9](../CHANGELOG.md#0999---2026-11-01).
 
 ## Grundsätze
 
 - **Entschlüsselter Klartext ist gewollt** (Art.-20-Pfad): feldverschlüsselte Werte (`data_json`, Freitexte, Anhang-Dateinamen) erscheinen entschlüsselt. Die Datei ist wie ein DB-Backup zu behandeln. Nicht entschlüsselbare Einzelwerte erscheinen als Platzhaltertext (`safe_decrypt`-Konvention); eine fehlende Schlüsselkonfiguration bricht den Export ab.
 - **Papierkorb-Grenze verläuft über die Person:** Personen mit `is_deleted=True` fehlen samt **allen** Kind-Daten (Fälle, Ereignisse, Episoden, Ziele, Arbeitsaufträge, Anhänge). Events tragen zusätzlich einen eigenen Löschpfad (`soft_delete_event`, Retention-Purge) und werden auch darüber gefiltert.
-- **Zweite Papierkorb-Grenze: der Fall** (Refs #1818, [ADR-044](adr/044-fall-loeschpfad.md)): ein Fall mit `is_deleted=True` fehlt samt seinen **Episoden und Wirkungszielen** (inkl. Meilensteinen). Seine **Ereignisse bleiben** — sie hängen an der Person, nicht am Fall (ADR-044 § 5) —, tragen aber `case_id: null` und `episode_id: null`, weil beide Ziele im Export fehlen; ein Verweis darauf wäre ein Dangling-FK.
+- **Zweite Papierkorb-Grenze: der Fall** (Refs #1818, [ADR-044](adr/044-fall-loeschpfad.md)): ein Fall mit `is_deleted=True` fehlt samt seinen **Episoden und Wirkungszielen** (inkl. Meilensteinen). Seine **Ereignisse bleiben** — sie hängen an der Person, nicht am Fall (ADR-044 § 5) —, tragen aber `case_id`, `episode_id`, `goal_id` und `milestone_id` als `null`, weil diese Ziele im Export fehlen; ein Verweis darauf wäre ein Dangling-FK.
 - **Anonymisierte Personen bleiben drin:** k-anonymisierte (`k_anonymized=true`) und Art.-17-anonymisierte Personen (`is_anonymized=true`, abgeleitet aus `is_active=false`) werden **eingeschlossen und markiert** — ihre (bereits redigierten) Fälle/Ereignisse ebenfalls. Ausschluss ergäbe Dangling-FKs ohne Datenschutz-Gewinn.
 - **Referenzielle Integrität:** alle FK-Referenzen sind UUID-Strings (`<name>_id`); jede `client_id`/`case_id`/`episode_id` ist innerhalb der Datei auflösbar (bzw. `null` bei den nullable FKs `event.client_id`, `event.case_id`, `event.episode_id`, `work_item.client_id`).
 - **Konfiguration unfiltriert:** `document_types`/`field_templates` sind nicht soft-löschbar; `is_active` ist dort ein UI-Schalter und wird als Information exportiert, nicht als Filter verwendet.
@@ -41,10 +41,11 @@ configuration:
                      fields[]: {id, field_template_id, field_group_id, sort_order}}
   field_templates[]: {id, name, slug, field_type, min_value, max_value, is_required, is_encrypted,
                      sensitivity, options_json, default_value,
-                     report_key, help_text, is_active, show_as_badge,
-                     stopwatch_enabled}
+                     report_key, help_text, is_active, show_in_read_views, show_as_badge,
+                     is_searchable, is_filterable, stopwatch_enabled}
   field_groups[]:    {id, document_type_id, name, slug, sort_order, is_collapsible, start_collapsed}
   field_conditions[]:{id, target_field_id, depends_on_field_id, operator, value, group_index}
+  report_display_settings[]: {report_slug, is_visible, sort_order, columns[]: {key, shown}, presentation}
 entities:
   clients[]:   {id, pseudonym, contact_stage, age_cluster, document_type_id,
                 data_json, is_active, k_anonymized, is_anonymized, created_at,
@@ -66,7 +67,7 @@ attachments[] (eingebettet unter client/event/case):
 
 ### Berichtseinstellungen
 
-Die Berichtskonfiguration ergänzt `configuration.report_display_settings` um `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` ist eine Liste aus Einträgen `{key, shown}` für jede angebotene Spalte in der gespeicherten Reihenfolge; `shown` sagt, ob die Spalte gezeigt wird. Eine leere Liste verwendet die Standardspalten. Spalten, die ein Bericht später erhält, fehlen in der Liste und werden beim Anzeigen angehängt. `presentation` speichert `table` oder `bar` für die Vorschau.
+`configuration.report_display_settings` enthält je Bericht `report_slug`, `is_visible`, `sort_order`, `columns` und `presentation`. `columns` ist eine Liste aus Einträgen `{key, shown}` für jede angebotene Spalte in der gespeicherten Reihenfolge; `shown` sagt, ob die Spalte gezeigt wird. Eine leere Liste verwendet die Standardspalten. Spalten, die ein Bericht später erhält, fehlen in der Liste und werden beim Anzeigen angehängt. `presentation` speichert `table` oder `bar` für die Vorschau.
 
 ## Anhänge
 

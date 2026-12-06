@@ -1125,7 +1125,7 @@ class TestStandaloneDocumentGuard:
     def _analyze(cls, source: str) -> "_StandaloneDocument":
         """Zerlegt eine Template-Quelle mit **Djangos eigenem Lexer**.
 
-        Refs #2102 (Review, Befund I-1): Vorher hat dieser Guard
+        Refs #2102: Vorher hat dieser Guard
         Includes per Regex gesucht und Kommentare selbst weggeschnitten. Beides
         wich von Djangos Grammatik ab und war damit in beide Richtungen falsch:
 
@@ -1316,7 +1316,7 @@ class TestStandaloneDocumentGuard:
         assert document.matches(self._HARDCODED_LANG), 'Das echte lang="de" steht ausserhalb der Kommentare.'
 
     def test_scanner_rejects_unclosed_pseudo_include_tags(self, tmp_path):
-        """Refs #2102 (Review I-1a): ``{% include "…"`` **ohne** ``%}`` ist
+        """Refs #2102: ``{% include "…"`` **ohne** ``%}`` ist
         fuer Django blosser Text — und darf hier nicht als Einbindung zaehlen.
 
         Die abgeloeste Regex endete direkt hinter dem Pfad-Anfuehrungszeichen
@@ -1338,7 +1338,7 @@ class TestStandaloneDocumentGuard:
         assert not document.includes_template(self._FOOTER_INCLUDE), "Der Pfad muss als eigenes Argument stehen."
 
     def test_scanner_rejects_includes_inside_named_comment_blocks(self, tmp_path):
-        """Refs #2102 (Review I-1b): ``{% comment "notiz" %}`` ist ein
+        """Refs #2102: ``{% comment "notiz" %}`` ist ein
         gueltiger **benannter** Kommentarblock — Django gibt nichts davon aus.
 
         Die abgeloeste Regex kannte nur die namenlose Form und liess Includes
@@ -1362,7 +1362,7 @@ class TestStandaloneDocumentGuard:
         assert not document.matches(self._HARDCODED_LANG), "Auch das lang im Kommentarblock wird nicht ausgeliefert."
 
     def test_scanner_rejects_includes_inside_verbatim_blocks(self, tmp_path):
-        """Refs #2102 (Review I-1c): in ``{% verbatim %}`` ist ein Include
+        """Refs #2102: in ``{% verbatim %}`` ist ein Include
         blosser Text, den Django woertlich ausgibt — keine Einbindung.
 
         Die abgeloeste Kommentar-Heuristik lag hier doppelt daneben: sie haette
@@ -1418,7 +1418,7 @@ class TestStandaloneDocumentGuard:
         assert document.include_params(self._FOOTER_INCLUDE) == [("with", "footer_authenticated=True")]
 
     def test_scanner_counts_includes_inside_html_comments(self, tmp_path):
-        """Refs #2102 (Review I-1d): ein ``{% include %}`` in einem
+        """Refs #2102: ein ``{% include %}`` in einem
         **HTML**-Kommentar zaehlt sehr wohl.
 
         Django kennt ``<!-- -->`` nicht; es rendert das Include und der Browser
@@ -1646,3 +1646,153 @@ class TestContextHelpLabelGuard:
             encoding="utf-8",
         )
         assert list(self._context_help_includes(root=tmp_path)) == []
+
+
+class TestNoUndefinedUtilityClassesGuard:
+    """Templates and scripts must not use class names the build does not know.
+
+    ``input``, ``text-danger`` and ``border-danger`` look like utilities but
+    exist neither in Tailwind nor in the theme (``tailwind.config.js``,
+    ``src/static/css/input.css``). An element carrying them falls back to the
+    preflight: a field without a frame, an error message in body text colour.
+    Fields take ``INPUT_CSS`` (``core/forms/widgets.py``), errors the red
+    utilities (``text-red-600``, ``bg-red-50 border border-red-200``).
+    """
+
+    _UNDEFINED = frozenset({"input", "text-danger", "border-danger"})
+    _TEMPLATE_TAG = re.compile(r"{%.*?%}|{{.*?}}|{#.*?#}", re.DOTALL)
+    # A real ``class``, ``:class`` or ``x-bind:class`` attribute, not ``data-class``.
+    _CLASS_ATTRIBUTE = re.compile(
+        r"""(?<![\w:.-])(?P<bound>:|x-bind:)?class\s*=\s*(?P<quote>["'])(?P<value>.*?)(?P=quote)""", re.DOTALL
+    )
+    # Every argument of a classList call, and the value assigned as the class.
+    _JS_CLASS_USE = re.compile(
+        r"""\.classList\.(?:add|remove|toggle|replace|contains)\((?P<value>[^)]*)\)"""
+        r"""|(?:\.className\s*\+?=|\.setAttribute\(\s*["']class["']\s*,)\s*(?P<assigned>(?P<q>["'`])[^"'`]*(?P=q))"""
+    )
+    # Widget attributes such as ``attrs={"class": "..."}``; Tailwind scans src/core/**/*.py too.
+    _PY_CLASS_USE = re.compile(r"""["']class["']\s*:\s*(?P<value>(?P<q>["'])[^"']*(?P=q))""")
+    _STRING_LITERAL = re.compile(r"""'([^']*)'|"([^"]*)"|`([^`]*)`""")
+    _OBJECT_KEY = re.compile(r"[{,]\s*([\w-]+)\s*:")
+    _DANGER_TOKEN = re.compile(r"(?<![\w-])(?:text|border)-danger(?![\w-])")
+
+    @classmethod
+    def _literal_tokens(cls, expression: str) -> list[str]:
+        return [
+            token for match in cls._STRING_LITERAL.finditer(expression) for token in "".join(match.groups("")).split()
+        ]
+
+    @classmethod
+    def _tokens(cls, path: Path, source: str):
+        """Yield ``(offset, token)`` for every class name the file sets."""
+        for match in cls._CLASS_ATTRIBUTE.finditer(source):
+            value = match.group("value")
+            if match.group("bound"):
+                # Alpine binds an expression: class names are its string literals and object keys.
+                tokens = cls._literal_tokens(value) + cls._OBJECT_KEY.findall(value)
+            else:
+                tokens = cls._TEMPLATE_TAG.sub(" ", value).split()
+            yield from ((match.start(), token) for token in tokens)
+        if path.suffix == ".js":
+            for match in cls._JS_CLASS_USE.finditer(source):
+                expression = match.group("value") or match.group("assigned")
+                yield from ((match.start(), token) for token in cls._literal_tokens(expression))
+        if path.suffix == ".py":
+            for match in cls._PY_CLASS_USE.finditer(source):
+                yield from ((match.start(), token) for token in cls._literal_tokens(match.group("value")))
+
+    @classmethod
+    def _violations(cls, path: Path, source: str) -> list[str]:
+        found = []
+        for offset, token in cls._tokens(path, source):
+            if token in cls._UNDEFINED:
+                line = source[:offset].count("\n") + 1
+                entry = f"{path}:{line} {token}"
+                if entry not in found:
+                    found.append(entry)
+        for match in cls._DANGER_TOKEN.finditer(source):
+            line = source[: match.start()].count("\n") + 1
+            entry = f"{path}:{line} {match.group(0)}"
+            if entry not in found:
+                found.append(entry)
+        return found
+
+    @staticmethod
+    def _sources():
+        yield from sorted(Path("src/templates").rglob("*.html"))
+        yield from sorted(path for path in Path("src/static/js").rglob("*.js") if not path.name.endswith(".min.js"))
+        yield from sorted(Path("src/core").rglob("*.py"))
+
+    def test_no_undefined_utility_classes(self):
+        violations = [entry for path in self._sources() for entry in self._violations(path, path.read_text())]
+        assert not violations, (
+            "These class names are not defined anywhere, so the element renders "
+            "without its intended frame or colour. Use INPUT_CSS for fields and "
+            "the red utilities for errors.\n" + "\n".join(violations)
+        )
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            '<input class="input min-h-[44px]">',
+            '<p class="text-sm text-danger">',
+            "<div class='rounded-md border border-danger p-3'>",
+        ],
+    )
+    def test_scanner_reports_template_usage(self, source):
+        assert self._violations(Path("probe.html"), source)
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            """<input :class="{ 'input': invalid }">""",
+            '<input :class="{ input: invalid }">',
+            """<input x-bind:class="'input min-h-11'">""",
+            """<input :class="invalid ? 'border-red-200' : 'input'">""",
+            '<input class="{% if wide %}input{% endif %} min-h-11">',
+        ],
+    )
+    def test_scanner_reports_bound_and_conditional_classes(self, source):
+        assert self._violations(Path("probe.html"), source)
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            'node.classList.add("input");',
+            'node.classList.add("block", "input");',
+            "node.classList.replace('min-h-11', 'input');",
+            'node.setAttribute("class", "block input");',
+            "node.className += ' input';",
+            'node.innerHTML = `<input class="input">`;',
+        ],
+    )
+    def test_scanner_reports_script_usage(self, source):
+        assert self._violations(Path("probe.js"), source)
+
+    def test_scanner_reports_python_widget_attributes(self):
+        assert self._violations(Path("probe.py"), 'widget = forms.TextInput(attrs={"class": "input w-full"})')
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            '<input class="input-hint min-h-[44px]" type="search">',
+            '<label class="sr-only">input</label>',
+            '<div x-data="dangerZone" class="text-red-600">',
+            '<div data-class="input">',
+            '<input :class="{ \'input-hint\': hint }" @input="update">',
+        ],
+    )
+    def test_scanner_ignores_other_names(self, source):
+        assert self._violations(Path("probe.html"), source) == []
+
+    @pytest.mark.parametrize(
+        "source",
+        [
+            'node.addEventListener("input", update);',
+            'root.querySelectorAll("input").forEach(field => field.classList.add("block"));',
+            'node.classList.toggle("hidden", input.value === "");',
+            'node.setAttribute("type", "input");',
+        ],
+    )
+    def test_scanner_ignores_script_names(self, source):
+        assert self._violations(Path("probe.js"), source) == []

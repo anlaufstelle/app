@@ -68,6 +68,27 @@ class TestAdminLoginRateLimit:
 
         assert response.status_code == 429
 
+    def test_username_bucket_merges_unicode_spellings(self, client, admin_user):
+        """The admin form inherits Django's NFKC username field, so full-width
+        or mathematical spellings reach the same account and share its bucket."""
+        from tests.test_auth import unicode_spellings_of
+
+        for i, spelling in enumerate(unicode_spellings_of(admin_user.username, 10)):
+            response = client.post(
+                ADMIN_LOGIN_URL,
+                {"username": spelling, "password": "falsch"},
+                REMOTE_ADDR=f"10.76.0.{i + 1}",
+            )
+            assert response.status_code == 200, f"attempt {i + 1} ({spelling!r}) was limited too early"
+
+        response = client.post(
+            ADMIN_LOGIN_URL,
+            {"username": admin_user.username, "password": "falsch"},
+            REMOTE_ADDR="10.76.0.99",
+        )
+
+        assert response.status_code == 429
+
     def test_get_is_not_rate_limited(self, client):
         """Die Login-SEITE bleibt erreichbar — das Limit gilt nur dem POST."""
         for _ in range(8):

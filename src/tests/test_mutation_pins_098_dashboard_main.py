@@ -2,8 +2,8 @@
 
 Refs #2193.
 
-Quelle: Batch ``hubs-dashboard`` der Survivor-Triage (``triage-096-export-
-dashboard.json``). Gepinnt werden fuenf Mutanten-Familien der vier
+Quelle: Batch ``hubs-dashboard`` der Survivor-Triage.
+Gepinnt werden fuenf Mutanten-Familien der vier
 rollenspezifischen ``..._dashboard_context``-Funktionen, die der Bestand
 (``test_dashboard_services.py``) nicht abdeckt:
 
@@ -30,7 +30,7 @@ rollenspezifischen ``..._dashboard_context``-Funktionen, die der Bestand
 Konventionen wie ``test_dashboard_services.py``/
 ``test_mutation_pins_096_dashboard.py``: echte Model-Objekte, exakte
 Vergleiche, Fixtures aus ``src/tests/conftest.py``. ``_encryption_key`` liegt
-modulweit an (Lehre 112): der Mutantenbaum hat keine ``.env``.
+modulweit an: der Mutantenbaum hat keine ``.env``.
 
 Hinweis: ``x_facility_admin_dashboard_context__mutmut_6`` (``is_active=True``
 entfaellt aus dem User-Filter der Nutzer-Query) ist BEREITS getoetet — der

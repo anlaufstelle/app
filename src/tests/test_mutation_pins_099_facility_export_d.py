@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.system.facility_export`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-facility_export-d.json``
-(Triage ``triage-099-facility_export-d.json``). Deckt sechs Funktionen des
+Quelle: Mutations-Batch
+(Triage der Survivor). Deckt sechs Funktionen des
 Facility-Exports (DSGVO Art. 20) ab: ``_build_configuration`` (Sortierung der
 Konfigurationslisten), ``_serialize_event`` (Export-Schema einer Ereigniszeile
 inkl. ``document_type_id``), ``_attachment_sha256`` (nur Logging-Mutanten,
@@ -34,7 +34,7 @@ Postgres-Planner-Wahl den Unterschied im Ergebnis nicht zuverlaessig zeigt.
 Der Nachweis ist damit plan-unabhaengig statt auf eine bestimmte
 Zeilenreihenfolge angewiesen.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

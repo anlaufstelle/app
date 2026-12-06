@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.services.config.mutations`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-config-1.json`` (50 Survivor-
-Mutanten, Triage ``Prüfrunde-0.99/reports/m-scratch/pins-config-1/triage-099-config-1.json``).
+Quelle: Mutations-Batch (50 Survivor-
+Mutanten, Triage der Survivor).
 Zwei Module: ``core.services.config.mutations`` (41 Survivors — die Save-/
 Zuordnungs-Services von ``DocumentType``/``FieldTemplate``/``FieldGroup``/
 ``DocumentTypeField``) und ``core.services.config.conditions`` (9 Survivors —

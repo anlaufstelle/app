@@ -2,8 +2,8 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/client/main.py``
 (Modul-Batch ``main_2``, Mutantenbaum ``mutants/src/core/services/client/main.py``).
-Gepinnt wird die Vorgabe aus der Survivor-Triage release-0.94 (Ledger des
-Meilensteins) (20 Mutanten, Herkunft „nachlauf"). Schwerpunkte:
+Gepinnt wird die Vorgabe aus der Survivor-Triage release-0.94
+(20 Mutanten, Herkunft „nachlauf"). Schwerpunkte:
 
 * die **Zieltyp-Klammern** der vier Massen-Redaktionen des Merge-Tombstones
   (``Activity``/``DeletionRequest``/``LegalHold``/``RetentionProposal``) und

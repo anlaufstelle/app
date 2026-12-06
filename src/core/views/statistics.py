@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import date
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
@@ -10,6 +11,7 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.views import View
 
@@ -188,8 +190,9 @@ def build_report_panel_context(facility, backend, period_state) -> dict:
         # Backends — ihre Grundgesamtheit gehoert dazu. ``backend.population``
         # ist der vom Backend deklarierte Code (Default: alle Ereignisse).
         "population_note": table_note(backend.population, LIVE),
+        # The single default table "records" has no name of its own.
         "table_population_notes": [
-            (table_labels.get(table, table), table_note(population, LIVE))
+            ("" if table == "records" else table_labels.get(table, table), table_note(population, LIVE))
             for table, population in backend.get_table_populations(result).items()
         ],
         # K4a (Refs #1770): KEIN ``release_query``. Empfaenger/Zweck zur
@@ -419,23 +422,6 @@ class StatisticsView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
         return self.render_htmx_or_full(context)
 
 
-GERMAN_MONTHS = [
-    "",
-    "Jan",
-    "Feb",
-    "Mär",
-    "Apr",
-    "Mai",
-    "Jun",
-    "Jul",
-    "Aug",
-    "Sep",
-    "Okt",
-    "Nov",
-    "Dez",
-]
-
-
 class ChartDataView(LeadOrAdminRequiredMixin, View):
     """JSON API endpoint returning chart-ready statistics data."""
 
@@ -472,7 +458,7 @@ class ChartDataView(LeadOrAdminRequiredMixin, View):
 
         for seg in segments:
             year, month = seg["label"].split("-")
-            labels.append(f"{GERMAN_MONTHS[int(month)]} {year}")
+            labels.append(date_format(date(int(year), int(month), 1), "M Y"))
             totals.append(seg["total_contacts"])
             stage = seg.get("by_contact_stage", {})
             anonym.append(stage.get("anonym", 0))

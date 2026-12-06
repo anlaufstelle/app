@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.forms.config`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``config-a``
-(``Prüfrunde-0.99/reports/m-scratch/batch-config-a.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-config-a/triage-099-config-a.json``). Die Batch hat 60
+(Mutations-Batch, Triage
+der Survivor). Die Batch hat 60
 Survivor-Mutanten in ``DocumentTypeForm.__init__`` (32) und
 ``FieldTemplateForm.clean_options_json`` (28). Von den beiden Modulfunktionen sind zwei weitere
 Batches (``config-b``, ``config-c``) mit ANDEREN Funktionen desselben Moduls unterwegs — diese
@@ -14,7 +14,7 @@ Zwei Themen:
   Hinweistext an ein Formularfeld (Konkatenation, wenn das Feld schon einen Modell-Hilfetext
   traegt, sonst direkte Zuweisung). 22 der 32 Survivors sind reine mutmut-Textvarianten
   (``"XX…XX"``-Markierung bzw. Gross-/Kleinschreibung desselben Wortlauts) — kosmetisch, hier
-  NICHT gepinnt (siehe Triage-Begruendung). Acht Survivors aendern den Hilfetext INHALTLICH:
+  NICHT gepinnt. Acht Survivors aendern den Hilfetext INHALTLICH:
   ``None`` statt Text (``_43``, ``_66``, ``_85``), eine auf ``None`` gesetzte Zwischenvariable
   ``entity_hint`` (``_75``) oder ein gebrochener ``system_type``-Ausschluss aus der
   ``EVENT_ONLY_FIELDS``-Schleife (``_80``/``_81``/``_82``: Vergleich invertiert bzw. verfaelscht;

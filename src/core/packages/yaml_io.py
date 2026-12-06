@@ -6,6 +6,7 @@ from collections.abc import Hashable
 from typing import Any, cast
 
 import yaml
+from django.utils.translation import gettext as _
 
 MAX_PACKAGE_BYTES = 512 * 1024
 MAX_PACKAGE_DEPTH = 20
@@ -45,12 +46,19 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
         if isinstance(event, yaml.AliasEvent):
             mark = event.start_mark
             if mark is None:
-                raise AliasNotAllowedError("YAML-Aliase werden in Paketen nicht unterstützt.")
-            raise AliasNotAllowedError(f"YAML-Alias in Zeile {mark.line + 1}, Spalte {mark.column + 1}.")
+                raise AliasNotAllowedError(_("YAML-Aliase werden in Paketen nicht unterstützt."))
+            raise AliasNotAllowedError(
+                _("YAML-Alias in Zeile %(line)s, Spalte %(column)s.")
+                % {"line": mark.line + 1, "column": mark.column + 1}
+            )
         if self._depth >= MAX_PACKAGE_DEPTH:
-            raise PackageYamlLimitError(f"Das Paket überschreitet die maximale YAML-Tiefe von {MAX_PACKAGE_DEPTH}.")
+            raise PackageYamlLimitError(
+                _("Das Paket überschreitet die maximale YAML-Tiefe von %(limit)s.") % {"limit": MAX_PACKAGE_DEPTH}
+            )
         if self._nodes >= MAX_PACKAGE_NODES:
-            raise PackageYamlLimitError(f"Das Paket überschreitet die Grenze von {MAX_PACKAGE_NODES} YAML-Knoten.")
+            raise PackageYamlLimitError(
+                _("Das Paket überschreitet die Grenze von %(limit)s YAML-Knoten.") % {"limit": MAX_PACKAGE_NODES}
+            )
         self._nodes += 1
         self._depth += 1
         try:
@@ -71,7 +79,10 @@ class _UniqueKeySafeLoader(yaml.SafeLoader):
             if not isinstance(node, yaml.ScalarNode):
                 raise
             mark = node.start_mark
-            raise yaml.YAMLError(f"Ungültiger YAML-Wert in Zeile {mark.line + 1}, Spalte {mark.column + 1}.") from exc
+            raise yaml.YAMLError(
+                _("Ungültiger YAML-Wert in Zeile %(line)s, Spalte %(column)s.")
+                % {"line": mark.line + 1, "column": mark.column + 1}
+            ) from exc
 
 
 def _construct_mapping(loader: _UniqueKeySafeLoader, node: yaml.MappingNode, deep: bool = False) -> dict[str, Any]:
@@ -83,9 +94,15 @@ def _construct_mapping(loader: _UniqueKeySafeLoader, node: yaml.MappingNode, dee
         key = loader.construct_object(key_node, deep=deep)
         mark = key_node.start_mark
         if not isinstance(key, Hashable):
-            raise yaml.YAMLError(f"Ungültiger Schlüssel in Zeile {mark.line + 1}, Spalte {mark.column + 1}.")
+            raise yaml.YAMLError(
+                _("Ungültiger Schlüssel in Zeile %(line)s, Spalte %(column)s.")
+                % {"line": mark.line + 1, "column": mark.column + 1}
+            )
         if key in seen:
-            raise DuplicateKeyError(f"Doppelter Schlüssel {key!r} in Zeile {mark.line + 1}, Spalte {mark.column + 1}.")
+            raise DuplicateKeyError(
+                _("Doppelter Schlüssel %(key)s in Zeile %(line)s, Spalte %(column)s.")
+                % {"key": repr(key), "line": mark.line + 1, "column": mark.column + 1}
+            )
         seen.add(key)
     # Paket-Keys sind ausnahmslos Skalare (Strings, s. Docstring) — der
     # Stub von ``construct_mapping`` liefert das generischere
@@ -102,8 +119,8 @@ def safe_load_unique(source: bytes | str) -> Any:
         if len(source) > MAX_PACKAGE_BYTES or (
             isinstance(source, str) and len(source.encode("utf-8")) > MAX_PACKAGE_BYTES
         ):
-            raise PackageYamlLimitError("Paket-YAML darf höchstens 512 KiB groß sein.")
+            raise PackageYamlLimitError(_("Paket-YAML darf höchstens 512 KiB groß sein."))
         text = source.decode("utf-8") if isinstance(source, bytes) else source
     except UnicodeError as exc:
-        raise PackageYamlEncodingError("Paket-YAML muss als UTF-8 kodiert sein.") from exc
+        raise PackageYamlEncodingError(_("Paket-YAML muss als UTF-8 kodiert sein.")) from exc
     return yaml.load(text, Loader=_UniqueKeySafeLoader)  # noqa: S506 — SafeLoader-Subklasse, keine python/object-Tags

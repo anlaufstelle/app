@@ -2,7 +2,7 @@
 
 Quelle: Survivor-Triage des Moduls ``src/core/services/import_engine.py``
 (Mutantenbaum ``mutants/src/core/services/import_engine.py``). Gepinnt wird
-das bestaetigte Prio-1-Set aus ``Prüfrunde-0.93/reports/pin-import_engine.json``
+das bestaetigte Prio-1-Set der Pin-Liste
 (22 Mutanten). Schwerpunkte:
 
 * die beiden harten Obergrenzen (``MAX_BYTES``/``MAX_ROWS``) — jeweils die

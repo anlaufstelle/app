@@ -1,8 +1,8 @@
 """Mutation regression tests for ``core.services.security.mfa`` (Refs #2174, #2193).
 
 Quelle: Vollmutation #2174, Batch ``security-2``
-(``Prüfrunde-0.99/reports/m-scratch/batch-security-2.json``, Triage
-``Prüfrunde-0.99/reports/m-scratch/pins-security-2/triage-099-security-2.json``).
+(Mutations-Batch, Triage
+der Survivor).
 13 Survivor-Mutanten in drei Modulen: ``core.services.security.mfa``
 (``_hash_code`` 1, ``_get_or_create_device`` 2, ``verify_backup_code`` 2),
 ``core.services.security.totp`` (``encrypt_totp_key`` 2, ``decrypt_totp_key``
@@ -10,8 +10,8 @@ Quelle: Vollmutation #2174, Batch ``security-2``
 ``flush_user_sessions`` 2).
 
 **Nicht gepinnt (``equivalent``, 12 Mutanten — jeweils Diff-Beleg UND
-Nachweis ohne beobachtbaren Unterschied, siehe Bericht
-``m-pins-security-2-report.md`` fuer die vollstaendige Liste):**
+Nachweis ohne beobachtbaren Unterschied; die Liste
+folgt):**
 
 * Fuenf Codec-Namens-Case-Varianten (``"utf-8"``/``"ascii"`` -> ``"UTF-8"``/
   ``"ASCII"``) in ``_hash_code``, ``encrypt_totp_key`` (2x) und

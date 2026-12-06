@@ -154,6 +154,11 @@ if [[ "$1" == inspect && "$2" == anlaufstelle-web-1 && "$*" == *".Config.Env"* ]
   exit 0
 fi
 
+if [[ "$1" == inspect && "$2" == anlaufstelle-caddy-1 && "$*" == *"{{.State.Status}}"* ]]; then
+  printf 'running\n'
+  exit 0
+fi
+
 if [[ "$1" == compose && "$*" == *" up "* ]]; then
   printf '%s\n' "${SOURCE_CODE_VERSION-}" > "$DEPLOY_TEST_STATE/up-source-code-version"
 fi

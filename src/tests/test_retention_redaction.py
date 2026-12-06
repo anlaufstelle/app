@@ -369,7 +369,7 @@ class TestRetentionSaveHistoryAtomic:
 
 @pytest.mark.django_db
 class TestRetentionSoftDeleteHoldRace:
-    """Refs #2107 (Review): Der Batch-Schreibloop muss den Legal Hold
+    """Refs #2107: Der Batch-Schreibloop muss den Legal Hold
     UNTER der Zeilensperre erneut lesen.
 
     Die sechs Sammelstellen lesen ``held_ids``/``held_client_ids`` genau einmal

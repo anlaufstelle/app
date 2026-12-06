@@ -139,11 +139,11 @@ class TestEnglishRenderingLock:
         ("Keine Person mit diesem Pseudonym gefunden.", "No person found with this pseudonym."),
         (
             'Für diesen Dokumentationstyp sind nur Personen ab der Kontaktstufe „%(stage)s" auswählbar.',
-            'For this documentation type, only people at contact stage "%(stage)s" or above can be selected.',
+            'For this document type, only people at contact stage "%(stage)s" or above can be selected.',
         ),
         (
             "Die Personenauswahl wurde zurückgesetzt: dieser Dokumentationstyp verlangt eine höhere Kontaktstufe.",
-            "The selected person was cleared: this documentation type requires a higher contact stage.",
+            "The selected person was cleared: this document type requires a higher contact stage.",
         ),
     ]
 

@@ -147,3 +147,10 @@ All registered admin models audit system-administrator output paths; read-audit 
 Bei einer echten Bereinigung liest `prune_auditlog` die vorhandenen Einrichtungs-Einstellungen unter Zeilensperre neu, bevor es Personen und weitere Ziele sperrt: Schutz-Gate → Settings → Ziele → Audit-Kette; die so gelesene Frist bestimmt die Löschentscheidung und bleibt bis zum Commit stabil, während `dry_run` ohne diese Sperren auskommt (#2716).
 
 Ab Löschbeginn hält `ALTER TABLE … DISABLE TRIGGER` in `bypass_replication_triggers` bei aktivem Append-Only-Trigger (Normalbetrieb; ist er bereits deaktiviert, entfällt das `ALTER TABLE` und damit diese Sperre) eine Tabellensperre (`SHARE ROW EXCLUSIVE`) bis zum Commit, die jedes nebenläufige `INSERT` blockiert und damit auch nach der abschließenden Kandidatenprüfung (`qs.exists()`) bis zum Commit keine weitere Zeile hineinlässt.
+
+
+## Nachtrag 2026-12-06: Gründe abgewiesener Backup-Code-Erneuerungen (#2908)
+
+Der Nachtrag vom 2026-10-09 nennt für `MFA_BACKUP_REGENERATE_DENIED` die Gründe `invalid_totp`, `unverified_session` und `missing_totp`. Seit die Erneuerung Passwort und Bestätigung verlangt und auch einen unbenutzten Backup-Code als Faktor annimmt (#2908), schreibt `MFARegenerateBackupCodesView` in [`views/mfa.py`](../../src/core/views/mfa.py) den Grund `invalid_totp` nicht mehr. Die festen Gründe sind jetzt `unverified_session`, `missing_totp`, `missing_confirmation`, `missing_notification_address`, `invalid_password`, `invalid_factor`, `invalid_recovery_proof` und `account_changed`. Codes, TOTP-Secrets und Passkey-Assertions stehen weiterhin nicht in den Audit-Details.
+
+**English summary.** Since backup code renewal requires the password and a confirmation and also accepts an unused backup code as the factor (#2908), `MFA_BACKUP_REGENERATE_DENIED` no longer records `invalid_totp`. The fixed reasons are `unverified_session`, `missing_totp`, `missing_confirmation`, `missing_notification_address`, `invalid_password`, `invalid_factor`, `invalid_recovery_proof` and `account_changed`.

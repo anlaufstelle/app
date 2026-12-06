@@ -38,6 +38,7 @@ from core.services.security import unlock as unlock_user
 from core.services.security.lockout_recovery import consume_recovery_token
 from core.services.security.origin import build_external_url
 from core.signals.audit import _set_session_vars, get_client_ip
+from core.utils.formatting import same_email_address
 from core.utils.ratelimit import ratelimit
 from core.views.auth import _login_username_key
 from core.views.mixins import anonymous_session_required
@@ -66,7 +67,11 @@ def _recovery_recipients(email: str) -> list[User]:
     one that needs it. When none of them is locked, every account keeps its
     link as before, so the confirmation text stays true.
     """
-    accounts = list(User.objects.filter(email__iexact=email, is_active=True).order_by("pk"))
+    accounts = [
+        account
+        for account in User.objects.filter(email__iexact=email, is_active=True).order_by("pk")
+        if same_email_address(email, account.email)
+    ]
     locked = [account for account in accounts if _is_locked_in_own_context(account)]
     return locked or accounts
 
@@ -95,11 +100,11 @@ class LockoutRecoveryRequestView(FormView):
     def form_valid(self, form):
         email = form.cleaned_data["email"]
         for user in _recovery_recipients(email):
-            self._send_recovery_mail(user, email)
+            self._send_recovery_mail(user)
         # Anti-Enumeration: gleiche Response, egal ob die E-Mail existiert.
         return super().form_valid(form)
 
-    def _send_recovery_mail(self, user, email: str) -> None:
+    def _send_recovery_mail(self, user) -> None:
         # The token anchors on the latest failed login of this account.
         _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
         token = build_recovery_token(user)
@@ -114,11 +119,13 @@ class LockoutRecoveryRequestView(FormView):
         )
         subject = str(_("Konto entsperren — Anlaufstelle"))
         try:
+            # The stored address, never the entered spelling: the link and the
+            # account's name go only to the mailbox the account belongs to.
             send_mail(
                 subject,
                 body,
                 settings.DEFAULT_FROM_EMAIL,
-                [email],
+                [user.email],
             )
         except Exception:
             logger.exception("Sending the recovery mail failed")

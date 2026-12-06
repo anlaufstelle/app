@@ -79,7 +79,8 @@ class Command(BaseCommand):
     help = (
         "Spielt ein Konfigurationspaket (YAML, Schema v1 oder v2) idempotent in eine "
         "Einrichtung ein. Legt Feldvorlagen, Dokumentationstypen, Feldgruppen, "
-        "Feldzuordnungen und Bedingungen an bzw. aktualisiert sie."
+        "Feldzuordnungen, Bedingungen, Zeitfenster und Schnellvorlagen an bzw. "
+        "aktualisiert sie."
     )
 
     def add_arguments(self, parser: CommandParser) -> None:

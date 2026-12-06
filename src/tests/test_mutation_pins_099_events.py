@@ -1,7 +1,7 @@
 """Mutation regression tests for ``core.forms.events`` (Refs #2174, #2193).
 
-Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
-``triage-099-forms-3.json``).
+Quelle: Mutations-Batch (Triage
+der Survivor).
 
 * **``xǁEventMetaFormǁclean__mutmut_39``**: die Rueckfrage-Meldung am Feld
   ``occurred_at_fold`` (Rueckfalltag mit doppelter Stunde) bekommt einen
@@ -13,7 +13,7 @@ Quelle: ``Prüfrunde-0.99/reports/m-scratch/batch-forms-3.json`` (Triage
   (``"XX" + Text + "XX"``) als Teilstring erhalten, darum ueberlebt der
   Mutant dort. Dieser Test vergleicht die Meldung EXAKT.
 
-``_encryption_key`` liegt modulweit an (Lehre 112): der Mutantenbaum hat
+``_encryption_key`` liegt modulweit an: der Mutantenbaum hat
 keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

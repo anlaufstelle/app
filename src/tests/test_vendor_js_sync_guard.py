@@ -59,6 +59,7 @@ def _mirror_repo(dest: Path, *, mutate: dict[str, str] | None = None) -> Path:
 
     files = [
         "package.json",
+        "package-lock.json",
         "scripts/verify_vendor_js_sync.py",
         "scripts/minify_offline_js.py",
         "scripts/vendor_js_inventory.py",

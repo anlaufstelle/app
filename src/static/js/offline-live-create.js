@@ -3,11 +3,11 @@
 
     const states = new WeakMap();
 
+    // The region stays in the tree while empty; only its text changes, so each message is announced.
     function notify(form, message) {
         const status = form.querySelector("[data-live-offline-status]");
         if (!status) return;
         status.textContent = message || "";
-        status.hidden = !message;
     }
 
     function feedback(field, status) {
@@ -20,7 +20,7 @@
                 field.removeAttribute("aria-invalid");
                 if (description) field.setAttribute("aria-describedby", description);
                 else field.removeAttribute("aria-describedby");
-                status.hidden = true;
+                status.textContent = "";
             }, {once: true});
         }
         field.focus();
@@ -28,7 +28,9 @@
 
     function eventTimeIsValid(form, data) {
         const time = data.get("occurred_at");
-        const status = window.offlineFormFields.wallClockStatus(time, window.offlineFormFields.appTimeZone(form));
+        // UTC has no clock changes; without the app zone the device zone is the closer guess.
+        const timeZone = window.offlineFormFields.appTimeZone(form, null) || undefined;
+        const status = window.offlineFormFields.wallClockStatus(time, timeZone);
         const notice = form.querySelector("[data-live-offline-status]");
         if (status === "nonexistent") {
             notify(form, form.dataset.localTimeMissing);
@@ -52,6 +54,29 @@
         }
         if (status !== "ambiguous") data.delete("occurred_at_fold");
         return true;
+    }
+
+    // Like the offline-opened form: once stored locally, the entry is done. A
+    // further submit would store or post a second entry, so only a fresh form
+    // remains. The fields leave the tab order and editing, so no correction
+    // can look saved; every further attempt lands on the way to a fresh form.
+    // Runs again on each attempt: type switches and person changes free the
+    // buttons.
+    function showSaved(form) {
+        for (const button of form.querySelectorAll('button[type="submit"], input[type="submit"], button:not([type])')) {
+            button.disabled = true;
+        }
+        const status = form.querySelector("[data-live-offline-status]");
+        const again = form.querySelector("[data-live-offline-again]");
+        for (const part of form.children) {
+            if (part === status || part === again || part.contains(status) || part.contains(again)) continue;
+            part.setAttribute("inert", "");
+            part.classList.add("opacity-60");
+        }
+        if (!again) return;
+        again.hidden = false;
+        if (status?.id) again.setAttribute("aria-describedby", status.id);
+        again.focus();
     }
 
     function takeFormData(data) {
@@ -90,6 +115,7 @@
             state.pk = record?.pk;
             state.saved = fingerprint;
             notify(form, form.dataset.localSaved);
+            showSaved(form);
             if (navigator.onLine) window.syncOrchestrator?.requestSync?.("form-capture");
             if (isEvent && saveAndContinue) {
                 const next = new URL(form.action || location.href, location.origin);
@@ -118,14 +144,15 @@
         const form = event.target;
         if (event.defaultPrevented || !form.matches?.("form[data-live-offline-create]")) return;
         const state = states.get(form) || {saving: false, saved: ""};
-        if (navigator.onLine !== false && !state.saved) return;
-        const data = new FormData(form);
-        const fingerprint = JSON.stringify([...data].filter(([, value]) => typeof value === "string"));
-        if (state.saving || (state.saved && state.saved === fingerprint)) {
+        if (navigator.onLine !== false && !state.saved && !state.saving) return;
+        if (state.saving || state.saved) {
             event.preventDefault();
-            if (state.saved === fingerprint && navigator.onLine) window.syncOrchestrator?.requestSync?.("form-capture");
+            if (state.saved) showSaved(form);
+            if (state.saved && navigator.onLine) window.syncOrchestrator?.requestSync?.("form-capture");
             return;
         }
+        const data = new FormData(form);
+        const fingerprint = JSON.stringify([...data].filter(([, value]) => typeof value === "string"));
         if (navigator.onLine !== false) return;
 
         event.preventDefault();

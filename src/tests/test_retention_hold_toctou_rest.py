@@ -21,7 +21,7 @@ Eigene Datei, weil die Renn-Nachweise ``django_db(transaction=True)`` brauchen
 (echte Nebenlaeufigkeit auf zwei Verbindungen) und die uebrigen Retention-Tests
 im schnellen Transaktions-Rollback laufen.
 
-Die Renn-Guards sind **beobachtend** gebaut (Prüfrunde-Lehre 36): zwei Faeden,
+Die Renn-Guards sind **beobachtend** gebaut: zwei Faeden,
 endliche Wartezeit, Auswertung NACH dem Rennen — kein ``assert`` innerhalb des
 gesperrten Fensters.
 """
@@ -442,7 +442,7 @@ class TestCaseHoldAnchorRace:
                     a_haelt_die_sperre.set()
                     assert b_ist_gestartet.wait(timeout=_JOIN_TIMEOUT), "Faden B ist nie gestartet"
                     time.sleep(_BLOCKED_GRACE_SECONDS)
-                    # Nur BEOBACHTEN, nicht behaupten (Lehre 36): die Auswertung
+                    # Nur BEOBACHTEN, nicht behaupten: die Auswertung
                     # liegt nach dem Rennen.
                     beobachtung["hold_im_fenster_fertig"] = b_ist_fertig.is_set()
             except Exception as exc:  # noqa: BLE001
@@ -553,8 +553,8 @@ class TestCaseAnonymizeNowHoldRace:
                 with transaction.atomic():
                     Client.objects.filter(pk=person.pk).select_for_update().only("pk").first()
                     a_haelt_die_sperre.set()
-                    # NUR notieren, auch die Harness-Vorbedingung (Lehre 36
-                    # woertlich): kein ``assert`` im gesperrten Fenster.
+                    # NUR notieren, auch die Harness-Vorbedingung
+                    # (ausnahmslos): kein ``assert`` im gesperrten Fenster.
                     beobachtung["b_ist_gestartet"] = b_ist_gestartet.wait(timeout=_JOIN_TIMEOUT)
                     time.sleep(_BLOCKED_GRACE_SECONDS)
                     beobachtung["tilgung_im_fenster_fertig"] = b_ist_fertig.is_set()
@@ -780,7 +780,7 @@ class TestActivityHoldAnchorRace:
 
     Der Aktivitaeten-Sweep loeschte per Bulk-``DELETE``; es gab also weder ein
     Sperrobjekt noch einen Re-Check. Beobachtet wird, ob die Hold-Anlage im
-    gesperrten Fenster fertig wird — ohne Behauptung im Fenster (Lehre 36).
+    gesperrten Fenster fertig wird — ohne Behauptung im Fenster.
     """
 
     @pytest.fixture
@@ -809,8 +809,8 @@ class TestActivityHoldAnchorRace:
                     Client.objects.filter(pk=person.pk).select_for_update().only("pk").first()
                     Activity.objects.filter(pk=aktivitaet.pk).select_for_update().only("pk").first()
                     a_haelt_die_sperre.set()
-                    # NUR notieren, auch die Harness-Vorbedingung (Lehre 36
-                    # woertlich): kein ``assert`` im gesperrten Fenster.
+                    # NUR notieren, auch die Harness-Vorbedingung
+                    # (ausnahmslos): kein ``assert`` im gesperrten Fenster.
                     beobachtung["b_ist_gestartet"] = b_ist_gestartet.wait(timeout=_JOIN_TIMEOUT)
                     time.sleep(_BLOCKED_GRACE_SECONDS)
                     beobachtung["hold_im_fenster_fertig"] = b_ist_fertig.is_set()
@@ -1265,7 +1265,7 @@ class TestAttachmentPurgeUndDirekterEreignisHold:
     weder ``core_client`` noch ``core_case``. Inzwischen verankert JEDE
     Hold-Anlage an der Personenzeile (Refs #2144, #2123).
 
-    Kein ``assert`` im gesperrten Fenster (Lehre 36, woertlich): auch die
+    Kein ``assert`` im gesperrten Fenster (ausnahmslos): auch die
     Harness-Vorbedingung „Faden B ist gestartet" wird nur notiert und erst nach
     ``join()`` behauptet.
     """

@@ -2,7 +2,7 @@
 
 Quelle: ``src/core/services/file_vault/rotation.py`` (Business-Logik des
 ``reencrypt_fields``-Command). Vorgabe ist die Prio-2-Survivor-Triage aus
-``reports/c-scratch/batch-vault.json`` (Quelle ``triage-096-vault-rot-storage.json``):
+einem Mutations-Batch:
 26 Ueberlebende, verteilt auf sechs Rotationspfade (Attachments,
 EventHistory, Events, RectificationRequests, TOTP-Geraete, Client/Case ueber
 ``_rotate_dynamic_json_model``). Zwei wiederkehrende Muster:

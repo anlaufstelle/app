@@ -981,6 +981,41 @@ class TestGatherEventHistory:
             {"slug": "notiz", "label": "Notiz", "value": "Erstkontakt"},
         ]
 
+    def test_billable_flag_carries_a_readable_label_and_keeps_its_raw_value(self, sample_event, staff_user):
+        EventHistory.objects.create(
+            event=sample_event,
+            action=EventHistory.Action.CREATE,
+            changed_by=staff_user,
+            data_after={"dauer": 15, ":is_billable": True},
+            field_metadata=self._metadata(dauer="Dauer"),
+        )
+        entry = _gather_event_history([sample_event.pk])[0]
+        assert entry["data_after"] == [
+            {"slug": ":is_billable", "label": "Abrechenbar", "value": True},
+            {"slug": "dauer", "label": "Dauer", "value": 15},
+        ]
+
+    def test_access_report_shows_yes_and_no_instead_of_raw_booleans(
+        self, sample_event, staff_user, admin_user, facility
+    ):
+        from core.services.client import render_client_export_html
+
+        EventHistory.objects.create(
+            event=sample_event,
+            action=EventHistory.Action.UPDATE,
+            changed_by=staff_user,
+            data_before={":is_billable": False, "erstkontakt": True},
+            data_after={":is_billable": True, "erstkontakt": False},
+            field_metadata=self._metadata(erstkontakt="Erstkontakt"),
+        )
+
+        html = render_client_export_html(sample_event.client, facility, admin_user)
+
+        assert "Abrechenbar: Nein" in html and "Abrechenbar: Ja" in html
+        assert "Erstkontakt: Ja" in html and "Erstkontakt: Nein" in html
+        assert ":is_billable" not in html
+        assert "Abrechenbar: True" not in html and "Erstkontakt: False" not in html
+
     def test_data_before_and_after_are_not_swapped(self, sample_event, staff_user):
         """Mutation, die beide Snapshots auf dieselbe Quelle zieht, würde den
         Änderungsverlauf verfälschen."""

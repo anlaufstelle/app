@@ -115,7 +115,54 @@ class TestFieldTemplateRangeValidation:
 @pytest.mark.django_db
 class TestNumberRangeAcrossEntryPaths:
     def test_shared_number_validator_keeps_arbitrarily_large_integers_comparable(self):
-        validate_number_value(10**1000, None, None)
+        # Compared as integers without an OverflowError, and rejected beyond the technical limit.
+        with pytest.raises(ValidationError) as excinfo:
+            validate_number_value(10**1000, None, None)
+
+        assert excinfo.value.messages == ["Wert darf höchstens 9007199254740991 sein."]
+
+    @pytest.mark.parametrize(
+        ("value", "minimum", "maximum", "message"),
+        [
+            (2**53, None, None, "Wert darf höchstens 9007199254740991 sein."),
+            (-(2**53), None, None, "Wert muss mindestens -9007199254740991 sein."),
+            (1e300, None, 10**20, "Wert darf höchstens 9007199254740991 sein."),
+            (2**53, 0, 2**60, "Wert darf höchstens 9007199254740991 sein."),
+        ],
+    )
+    def test_shared_number_validator_applies_the_technical_limit(self, value, minimum, maximum, message):
+        with pytest.raises(ValidationError) as excinfo:
+            validate_number_value(value, minimum, maximum)
+
+        assert excinfo.value.messages == [message]
+
+    def test_shared_number_validator_accepts_values_up_to_the_technical_limit(self):
+        validate_number_value(2**53 - 1, None, None)
+        validate_number_value(-(2**53 - 1), None, None)
+        validate_number_value(10, 0, 2**60)
+
+    def test_event_form_rejects_a_number_beyond_the_technical_limit(
+        self, client, staff_user, client_identified, doc_type_contact
+    ):
+        from django.urls import reverse
+
+        client.force_login(staff_user)
+        payload = {
+            "client": str(client_identified.pk),
+            "document_type": str(doc_type_contact.pk),
+            "occurred_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+            "dauer": str(2**53),
+        }
+
+        response = client.post(reverse("core:event_create"), payload)
+
+        assert response.status_code == 200
+        assert response.context["data_form"].errors["dauer"] == ["Wert darf höchstens 9007199254740991 sein."]
+        assert not Event.objects.filter(document_type=doc_type_contact).exists()
+
+        payload["dauer"] = str(2**53 - 1)
+        assert client.post(reverse("core:event_create"), payload).status_code == 302
+        assert Event.objects.get(document_type=doc_type_contact).data_json["dauer"] == 2**53 - 1
 
     @pytest.mark.parametrize("value", [True, "3", float("nan"), float("inf")])
     def test_shared_number_validator_rejects_non_numeric_boolean_and_non_finite_values(self, facility, value):

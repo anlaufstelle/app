@@ -2,7 +2,7 @@
 
 Quelle: ``src/core/services/import_engine.py``; Mutantenbaum
 ``mutants/src/core/services/import_engine.py``. Herkunft der Triage:
-die Survivor-Triage release-0.94 (Ledger des Meilensteins) (60 triagierte, killbare
+die Survivor-Triage release-0.94 (60 triagierte, killbare
 Survivors; Restmenge nach dem 0.93-Batch ``test_mutation_pins_093_import_engine.py``).
 
 Schwerpunkt dieses Batches ist der **Wortlaut-Vertrag** der Import-Engine —

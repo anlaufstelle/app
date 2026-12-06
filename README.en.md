@@ -74,9 +74,9 @@ Pseudonymisation is the intended workflow: there is no required field for real n
 
 ### 2. Timeline documentation — like your logbook, but digital
 
-The start page shows what happened most recently — just like opening the logbook at the beginning of a shift. Every contact, observation, and service is recorded as an entry in the timeline.
+The timeline shows what happened most recently — just like opening the logbook at the beginning of a shift. The start page leads the roles of the facility to their tasks and from there into the timeline. Every contact, observation, and service is recorded as an entry in the timeline.
 
-You can define time periods to match your operations — e.g. "Night shift 21:30–09:00" or "Morning" — and generate reports and statistics aligned precisely to your work rhythm.
+You can define time periods to match your operations — e.g. "Night shift 21:30–09:00" or "Morning" — and align the timeline, handover and tally precisely to your work rhythm.
 
 ### 3. Tailored to your facility — no programming required
 
@@ -140,7 +140,7 @@ Anlaufstelle is open source and free to use. If you need help introducing the sy
 
 - **Consulting** — from needs assessment and documentation concepts to system setup
 - **Training** — team training via video conference or on-site
-- **Customization** — configuration of documentation types for your facility
+- **Customization** — configuration of document types for your facility
 
 **Initial consultation (30 minutes) free of charge.** Contact: [kontakt@anlaufstelle.app](mailto:kontakt@anlaufstelle.app)
 
@@ -217,7 +217,7 @@ For Tailwind watch mode (`docker compose --profile tailwind up tailwind`), local
 
 | Component | Technology |
 |---|---|
-| Backend | Django 6.1+, Python 3.14 |
+| Backend | Django 6.1+, Python 3.15 (production image), 3.14 (development and CI) |
 | Frontend | HTMX + Alpine.js + Tailwind CSS |
 | Database | PostgreSQL 18 |
 | Encryption | AES-128 (Fernet/MultiFernet, details in ADR-006/014) |
@@ -230,5 +230,5 @@ For Tailwind watch mode (`docker compose --profile tailwind up tailwind`), local
 
 <!-- translation-source: README.md -->
 <!-- translation-version: v0.99.12 -->
-<!-- translation-date: 2026-11-16 -->
-<!-- source-hash: 76aa040b948cdb26c11e7bd62bfdfae65b2247c0 -->
+<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: a099aeec91017d317cf9ba5ff5ccd26430943789 -->

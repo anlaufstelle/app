@@ -52,7 +52,7 @@ Konventionen wie ``test_mutation_pins_099_zeitstrom_watch_a.py`` /
 Teilstring. ``facility``/``user`` sind fuer die reinen Weiterreichungs-Spies
 bewusst leichte ``SimpleNamespace``-Platzhalter (nur ``.pk`` noetig) statt
 echter DB-Objekte — die Funktionen selbst fassen sie nur an, ohne sie zu
-lesen/zu speichern. ``_encryption_key`` liegt modulweit an (Lehre 112) — der
+lesen/zu speichern. ``_encryption_key`` liegt modulweit an — der
 Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 """
 

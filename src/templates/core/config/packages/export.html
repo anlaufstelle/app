@@ -9,7 +9,7 @@
 <form method="post" data-download-form class="card max-w-4xl space-y-5 p-5">
     {% csrf_token %}
     {% if form.errors %}
-    <div role="alert" tabindex="-1" class="rounded-md border border-danger p-3 text-sm text-danger" data-autofocus-error>
+    <div role="alert" tabindex="-1" class="bg-red-50 border border-red-200 rounded-[10px] p-3 text-sm text-red-700" data-autofocus-error>
         {{ form.non_field_errors }}
         {% for field in form %}
             {% if field.errors %}<p>{{ field.label }}</p>{{ field.errors }}{% endif %}

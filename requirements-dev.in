@@ -24,7 +24,7 @@ pytest-playwright>=0.8.0
 # E2E helpers import requests directly (conftest, authz audit helpers).
 requests>=2.33.1
 pytest-xdist>=3.5
-filelock==4.2.4
+filelock==4.3.0
 mypy>=2.3.1
 django-stubs[compatible-mypy]>=6.1.2
 # Mutation-Testing fuer core/services + core/forms (nightly, Refs #922/#923).
