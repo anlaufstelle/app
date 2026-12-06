@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Feldverschlüsselung bleibt aktiv** (#2864) — Nach dem Speichern einer verschlüsselten Feldvorlage ist die Abschaltung der Verschlüsselung gesperrt. Die Oberfläche erklärt die Sperre, und die Anwendung weist entsprechende Änderungsversuche zurück.
 - **Passwortabfrage vor Konfigurationsänderungen** (#2782) — Schreibende Änderungen an Dokumentationstypen, Feldvorlagen und Feldzuordnungen sowie das Übernehmen eines CSV-Imports erfordern eine aktuelle Sudo-Bestätigung. Listen, Typdetails und die Importvorschau lassen sich direkt öffnen.
-- **Härtungen aus der Code-Prüfung** (#2933) — Konfliktmeldungen der Aufbewahrungsübersicht werden maskiert eingesetzt, abgelehnte Aktionen melden ihren Grund als reinen Text. Das Rücksprungziel nach dem zweiten Faktor wird erneut geprüft, eine ungültige Absenderadresse aus dem Proxy-Kopf fällt auf die Verbindungsadresse zurück.
+- **Härtungen aus der Code-Prüfung** (#2933) — Die Aufbewahrungsübersicht maskiert Konflikttexte und meldet abgelehnte Aktionen als reinen Text. Rücksprünge nach dem zweiten Faktor und in der Spaltenansicht bleiben intern, bei ungültiger Absenderadresse im Proxy-Kopf zählt die Verbindungsadresse.
 - **Datenschutz bei Sentry-Fehlern** (#2725) — Fehlerereignisse übermitteln den Ausnahmetyp, während der Ausnahmetext vor dem Versand maskiert wird. Das schützt Pseudonyme und Freitext in Fehlermeldungen.
 - **Sitzung, Anmeldung und Protokolle gehärtet** (#3232) — Nach dem Update Offline-Akten online erneut mitnehmen, Entwürfe bleiben erhalten und die Assistenz erhält keine Fälle. Die offene Startseite verlängert die Sitzung nicht, das Anmeldelimit bündelt Unicode-Namensvarianten, Entsperr-Mails gehen an die gespeicherte Adresse und Caddy schwärzt Link- und CSRF-Token.
 
@@ -64,7 +64,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- **Strichlisten-Rücknahme korrigiert die Monatsstatistik** (#2925) — Ein rückgängig gemachter Strich zählt nicht mehr im Monatsaggregat. Aufbewahrungsüberträge bleiben unverändert.
+- **Strichlisten-Rücknahme korrigiert die Monatsstatistik** (#2925) — Ein rückgängig gemachter Strich zählt nicht mehr im Monatsaggregat, auch nicht in abgeschlossenen Monaten. Überträge aus Aufbewahrung und Löschung bleiben unverändert.
 - **Gesperrte Schaltflächen besser sichtbar** (#3152) — Gesperrte Standardknöpfe haben eine gestrichelte Kontur und kontrastreiche Texte im hellen und dunklen Farbschema.
 - **Aufgaben: Bestätigungsdialog und Offline-Liste** (#2991) — Nach dem Abbrechen lässt sich der Dialog „Als erledigt markieren“ in der Aufgabenübersicht erneut öffnen und bedienen, bisher blieben seine Knöpfe gesperrt. Die offline gespeicherte Aufgabenliste zeigt die Aufgaben-ID wie die Online-Liste.
 - **Artikelstatistik bei Aufbewahrungssperre** (#2979) — Artikel mit aktiver Aufbewahrungssperre zählen in der Artikelstatistik nicht mehr mit, wie schon in Übersicht und Redaktion. Nach Aufhebung der Sperre zählen sie wieder.
