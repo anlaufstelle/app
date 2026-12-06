@@ -560,7 +560,8 @@
         // durch eine Verweigerung/einen Fehler zu blockieren; kein
         // UI-Feedback an dieser Stelle.
         window.offlineStore.ensurePersistentStorage().catch(function () {});
-        await _store().saveOfflineEdit(record);
+        if (opts.confirmedDraft) await _store().saveOfflineEdit(record, opts.confirmedDraft);
+        else await _store().saveOfflineEdit(record);
         _fireCountEvent();
         return record;
     }

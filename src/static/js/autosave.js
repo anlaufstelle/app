@@ -42,6 +42,7 @@
     // ``restoreFormData`` iteriert ueber Formularelemente und laesst den
     // Schluessel damit unangetastet (er ist Purge-Metadatum, kein Formularwert).
     var PERSON_KEY = "__personPk";
+    var saveContexts = new WeakMap();
 
     function getStorageKey() {
         // Refs #1966: Die precachten Offline-Shells tragen kein
@@ -381,6 +382,19 @@
         return ctx.pending;
     }
 
+    function holdSubmissionDraft(form, token) {
+        var ctx = saveContexts.get(form);
+        if (!ctx || ctx.discarded || !token || ctx.submissionToken !== token) return null;
+        // The local contact and its matching draft are committed together.
+        // Stop the interval from recreating the draft during that commit.
+        ctx.discarded = true;
+        return {
+            confirmedDraft: {formKey: ctx.storageKey, token: token},
+            pending: ctx.pending,
+            release: function () { ctx.discarded = false; },
+        };
+    }
+
     async function clearConfirmedDrafts() {
         var markers = document.querySelectorAll("[data-autosave-confirmed]");
         var confirmedTokens = new Set();
@@ -578,6 +592,7 @@
         form.appendChild(tokenField);
         saveContext.submissionToken = tokenField.value;
         saveContext.tokenField = tokenField;
+        saveContexts.set(form, saveContext);
         var resumingSubmit = false;
         var submitPending = false;
         form.addEventListener("submit", function (event) {
@@ -636,6 +651,7 @@
     // der Personenbezug des Entwurfs ist DSGVO-relevant und muss ohne
     // Timer-/DOM-Choreografie pruefbar sein.
     window.autosave = {
+        holdSubmissionDraft: holdSubmissionDraft,
         _PERSON_KEY: PERSON_KEY,
         _getFormData: getFormData,
         _getPersonPk: getPersonPk,

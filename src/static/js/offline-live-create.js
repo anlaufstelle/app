@@ -34,7 +34,9 @@
         const notice = form.querySelector("[data-live-offline-status]");
         if (status === "nonexistent") {
             notify(form, form.dataset.localTimeMissing);
-            feedback(form.elements.namedItem("occurred_at"), notice);
+            const timeInput = form.elements.namedItem("occurred_at");
+            const visible = timeInput?.previousElementSibling?.querySelector("[data-app-date-visible]");
+            feedback(visible || timeInput, notice);
             return false;
         }
 
@@ -56,6 +58,12 @@
         return true;
     }
 
+    function formParts(form) {
+        const status = form.querySelector("[data-live-offline-status]");
+        const again = form.querySelector("[data-live-offline-again]");
+        return [...form.children].filter(part => !part.contains(status) && !part.contains(again));
+    }
+
     // Like the offline-opened form: once stored locally, the entry is done. A
     // further submit would store or post a second entry, so only a fresh form
     // remains. The fields leave the tab order and editing, so no correction
@@ -68,8 +76,7 @@
         }
         const status = form.querySelector("[data-live-offline-status]");
         const again = form.querySelector("[data-live-offline-again]");
-        for (const part of form.children) {
-            if (part === status || part === again || part.contains(status) || part.contains(again)) continue;
+        for (const part of formParts(form)) {
             part.setAttribute("inert", "");
             part.classList.add("opacity-60");
         }
@@ -92,20 +99,26 @@
     async function save(form, data, state, fingerprint, saveAndContinue) {
         const isEvent = form.dataset.liveOfflineCreate === "event";
         const client = data.get("client") || "";
+        const type = data.get("document_type") || "";
         data.delete("csrfmiddlewaretoken");
         data.delete("client");
         data.delete("_save_and_new");
 
+        const focused = document.activeElement;
+        const locked = formParts(form).filter(part => !part.hasAttribute("inert"));
+        for (const part of locked) part.setAttribute("inert", "");
+        const draft = isEvent && window.autosave?.holdSubmissionDraft?.(form, data.get("_autosave_token"));
         try {
             form.setAttribute("aria-busy", "true");
             let record;
             if (isEvent) {
-                const type = data.get("document_type") || "";
+                if (draft) await draft.pending;
                 const options = {
                     occurredAt: data.get("occurred_at") || "",
                     occurredAtFold: data.get("occurred_at_fold") || "",
                     casePk: data.get("case") || "",
                     documentTypeName: form.elements.namedItem("document_type")?.selectedOptions?.[0]?.textContent?.trim() || "",
+                    ...(draft ? {confirmedDraft: draft.confirmedDraft} : {}),
                 };
                 for (const key of ["document_type", "occurred_at", "occurred_at_fold", "case"]) data.delete(key);
                 record = await window.offlineEdit.markEventNew(client, type, takeFormData(data), options);
@@ -120,11 +133,16 @@
             if (isEvent && saveAndContinue) {
                 const next = new URL(form.action || location.href, location.origin);
                 next.search = "";
-                next.searchParams.set("document_type", form.elements.namedItem("document_type").value);
+                next.searchParams.set("document_type", type);
                 location.assign(next);
             }
         } catch (_error) {
             notify(form, form.dataset.localError);
+            if (!state.saved) {
+                draft?.release?.();
+                for (const part of locked) part.removeAttribute("inert");
+                if (form.contains(focused)) focused.focus();
+            }
         } finally {
             state.saving = false;
             form.removeAttribute("aria-busy");

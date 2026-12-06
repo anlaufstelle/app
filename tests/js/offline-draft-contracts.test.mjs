@@ -69,6 +69,59 @@ async function submit(p, notes) {
     await vi.waitFor(async () => expect((await p.store.getDecrypted("drafts", key))?.data.notes).toBe(notes));
 }
 
+async function openWarmOfflineForm() {
+    const p = await page(formHtml('data-live-offline-create="event" data-local-saved="Saved" data-local-error="Retry"'));
+    const {w} = p;
+    const form = w.document.querySelector("form");
+    form.insertAdjacentHTML("beforeend", '<input name="document_type" value="type-1">'
+        + '<input name="occurred_at" value="2026-10-25T14:00"><p data-live-offline-status></p>');
+    await start(p);
+    for (const module of ["offline-form-fields", "offline-edit", "offline-live-create"]) w.eval(source(module));
+    Object.defineProperty(w.navigator, "onLine", {value: false});
+    w.HTMLFormElement.prototype.requestSubmit = function () {
+        this.dispatchEvent(new w.Event("submit", {bubbles: true, cancelable: true}));
+    };
+    form.elements.notes.value = "Unsent contact";
+    form.elements.notes.dispatchEvent(new w.Event("input", {bubbles: true}));
+    await tick(p);
+    await vi.waitFor(async () => expect((await p.store.getDecrypted("drafts", key))?.data.notes).toBe("Unsent contact"));
+    return {...p, form};
+}
+
+it("saving a warm offline contact consumes its draft before another form can restore it", async () => {
+    const p = await openWarmOfflineForm();
+    p.form.requestSubmit();
+    await vi.waitFor(() => expect(p.form.querySelector("[data-live-offline-status]").textContent).toBe("Saved"));
+    expect(await p.store.count("events")).toBe(1);
+    expect(await p.store.getDecrypted("drafts", key)).toBeNull();
+    const next = await page(formHtml()); await start(next);
+    expect(next.w.document.querySelector("textarea").value).toBe("");
+});
+
+it("saving a warm offline contact does not delete a newer draft from another tab", async () => {
+    const p = await openWarmOfflineForm();
+    const other = await page();
+    const write = p.w.offlineEdit.markEventNew;
+    p.w.offlineEdit.markEventNew = async (...args) => {
+        await seed(other, {notes: "Newer draft", __submissionToken: oldToken});
+        return write(...args);
+    };
+    p.form.requestSubmit();
+    await vi.waitFor(() => expect(p.form.querySelector("[data-live-offline-status]").textContent).toBe("Saved"));
+    expect(await p.store.count("events")).toBe(1);
+    expect((await p.store.getDecrypted("drafts", key)).data.notes).toBe("Newer draft");
+});
+
+it("a failed matching-draft cleanup rolls back the new offline contact and keeps the inputs editable", async () => {
+    const p = await openWarmOfflineForm();
+    p.store.deleteConfirmedDraft = vi.fn(async () => { throw new Error("storage unavailable"); });
+    p.form.requestSubmit();
+    await vi.waitFor(() => expect(p.form.querySelector("[data-live-offline-status]").textContent).toBe("Retry"));
+    expect(await p.store.count("events")).toBe(0);
+    expect((await p.store.getDecrypted("drafts", key)).data.notes).toBe("Unsent contact");
+    expect(p.form.elements.notes.closest("[inert]")).toBeNull();
+});
+
 it("confirmed replay clears its draft and does not restore it on reopening", async () => {
     const p = await page(formHtml()); await start(p); await submit(p, "Offline queued contact");
     const token = p.w.document.querySelector('[name="_autosave_token"]').value;

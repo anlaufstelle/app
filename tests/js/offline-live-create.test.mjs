@@ -1,6 +1,7 @@
 import { beforeAll, expect, it, vi } from "vitest";
 
 beforeAll(async () => {
+    await import("../../src/static/js/date-input-i18n.js");
     await import("../../src/static/js/offline-form-fields.js");
     await import("../../src/static/js/offline-live-create.js");
 });
@@ -29,6 +30,7 @@ it("keeps a warm task form and focus when local storage fails, then queues it on
     await vi.waitFor(() => expect(message.textContent).toBe("Retry"));
     expect(document.activeElement).toBe(button);
     expect(form.querySelector("input").value).toBe("Draft tasks");
+    expect(form.querySelector("input").closest("[inert]")).toBeNull();
     submit();
     await vi.waitFor(() => expect(message.textContent).toBe("Saved"));
     expect(markWorkItemNew).toHaveBeenLastCalledWith("", {title: "Draft tasks"});
@@ -109,11 +111,19 @@ it("keeps the status region in the tree once a corrected hour clears its message
 it("refuses a skipped hour in an open contact form saved offline", () => {
     Object.defineProperty(navigator, "onLine", {configurable: true, value: false});
     const form = eventForm({timeZone: "Europe/Berlin", occurredAt: "2026-03-29T02:30"});
+    const time = form.elements.namedItem("occurred_at");
+    time.id = "id_occurred_at";
+    time.type = "datetime-local";
+    window.appDateFields.enhance(time);
+    const visible = form.querySelector("[data-app-date-visible]");
     const markEventNew = vi.fn().mockResolvedValue({pk: "queued-contact"});
     window.offlineEdit = { markEventNew };
 
     expect(submitForm(form).defaultPrevented).toBe(true);
     expect(form.querySelector("[data-live-offline-status]").textContent).toBe("Hour missing");
+    expect(document.activeElement).toBe(visible);
+    expect(visible.getAttribute("aria-invalid")).toBe("true");
+    expect(visible.getAttribute("aria-describedby")).toContain("live-offline-create-status");
     expect(markEventNew).not.toHaveBeenCalled();
 });
 
@@ -292,6 +302,7 @@ it("accepts no second submit while the local save runs, even when the connection
     const message = form.querySelector("[data-live-offline-status]");
 
     expect(submitForm(form).defaultPrevented).toBe(true);
+    expect(form.elements.namedItem("title").closest("[inert]")).not.toBeNull();
     setOnline(true);
     const secondClick = submitForm(form);
 

@@ -43,21 +43,30 @@
      * `record.pk` may be an existing offline-cached event pk or a client-
      * side-generated UUID for offline-created events (localStatus="new").
      */
-    async function saveOfflineEdit(record) {
+    async function saveOfflineEdit(record, confirmedDraft) {
         const crypto = _crypto();
         if (!record || !record.pk) throw new Error("MalformedEdit");
         const { pk, clientPk, localStatus, data } = record;
         const envelope = await crypto.encryptPayload(data, _aad("events", pk));
+        const write = () => db.events.put({
+            pk: pk,
+            clientPk: clientPk || "",
+            // Refs #1476 (R9): occurredAt NICHT plaintext ablegen — der
+            // Zeitstempel liegt im verschluesselten `data`-Envelope
+            // (`data.occurredAt`) und wird von dort gerendert.
+            localStatus: localStatus || "modified",
+            data: envelope,
+        });
         try {
-            await db.events.put({
-                pk: pk,
-                clientPk: clientPk || "",
-                // Refs #1476 (R9): occurredAt NICHT plaintext ablegen — der
-                // Zeitstempel liegt im verschluesselten `data`-Envelope
-                // (`data.occurredAt`) und wird von dort gerendert.
-                localStatus: localStatus || "modified",
-                data: envelope,
-            });
+            if (confirmedDraft) {
+                // Preserve both records on error and leave another tab's newer draft alone.
+                await db.transaction("rw", db.events, db.drafts, async () => {
+                    await write();
+                    await window.offlineStore.deleteConfirmedDraft(confirmedDraft.formKey, confirmedDraft.token);
+                });
+            } else {
+                await write();
+            }
         } catch (e) {
             // Refs #2060: Bis hierher stand das `put` NACKT da — ohne jedes
             // try/catch, waehrend die Schwesterfunktion `saveClientBundle`
