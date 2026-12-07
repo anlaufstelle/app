@@ -173,8 +173,15 @@ fi
 docker compose "${compose_files[@]}" stop cron
 docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' maintenance
 
-# 2. Pull the new images: web, cron and maintenance use the same app image.
-docker compose "${compose_files[@]}" pull web cron maintenance
+# 2. Pull the app, Caddy and their dependencies before the first maintenance job.
+# When updating backend images, take the backup in § 1.1 and edit the next line.
+# For #2931 on the production stack use backend_updates=(db redis clamav).
+backend_updates=()
+docker compose "${compose_files[@]}" pull --include-deps web cron maintenance caddy || exit 1
+if ((${#backend_updates[@]})); then
+    docker compose "${compose_files[@]}" stop web || exit 1
+    docker compose "${compose_files[@]}" up -d --wait "${backend_updates[@]}" || exit 1
+fi
 
 # 0203 blocks reads during its backfill and old workers cannot insert after commit.
 # Schedule downtime until step 4 if this migration is pending.
@@ -192,7 +199,7 @@ fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance
 
-# 4. Restart the stack (web + cron + caddy, DB stays up).
+# 4. Start web and cron and bring Caddy up with its pinned image.
 #    The entrypoint now only runs collectstatic + gunicorn.
 docker compose "${compose_files[@]}" up -d web cron caddy
 
@@ -205,7 +212,7 @@ docker compose "${compose_files[@]}" restart caddy
 
 **Background jobs and schema:** `cron` is a separate service with application code from the same image; `up -d web caddy` does not replace it, and it would keep running old code and old environment values against the new database. Therefore `cron` is stopped before the migration (step 1) and started again with the new image (step 4). Do not schedule the update into the windows of the night jobs (sidecar schedule: § 3.2; backup 02:00, retention 03:00 through session cleanup 05:00), because a job that is running when the service is stopped can be interrupted.
 
-**Expected downtime:** Normally about 3–5 seconds for the Gunicorn restart. With 0203 pending, the outage begins when the old workers stop and lasts through the entire backfill and index build until the new version starts. Migrations run beforehand in the one-shot job — the web container only comes up once the schema is ready. With several web replicas, none of them wait on the migrate lock anymore. Restarting Caddy in step 5 additionally interrupts availability for a few seconds.
+**Expected downtime:** An app-only update normally takes about 3–5 seconds for the Gunicorn restart. When updating backend images, the outage starts when the web workers stop in step 2 and includes the service health checks and migrations until step 4 starts the new workers. With 0203 pending, the outage begins when the old workers stop and lasts through the entire backfill and index build until the new version starts. Migrations run beforehand in the one-shot job — the web container only comes up once the schema is ready. With several web replicas, none of them wait on the migrate lock anymore. Restarting Caddy in step 5 additionally interrupts availability for a few seconds.
 
 > **Ownership normalization (Refs #1085, #1026):** The one-shot job still runs `normalize_db_ownership` after `migrate`. The **DB owner is the admin role** itself; since `migrate` runs as that very role, `REASSIGN OWNED BY current_user TO db_owner` is a **no-op** (`current_user == db_owner`). The app runtime no longer gets its table rights via ownership, but via a DML grant (`ALTER DEFAULT PRIVILEGES … TO app` in the init script, § 9). The step remains as an idempotent safety net; a failure aborts the deploy fail-fast before new web replicas go live.
 
@@ -249,9 +256,11 @@ docker compose "${compose_files[@]}" exec web \
 docker compose "${compose_files[@]}" exec web \
   python manage.py check --deploy
 
-# web and cron must run the same image (same image ID on both lines)
+# Compare the running image references with the configured digests.
+# Web and cron must have the same image ID.
+docker compose "${compose_files[@]}" config --images
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
-  $(docker compose "${compose_files[@]}" ps -q web cron)
+  $(docker compose "${compose_files[@]}" ps -q)
 
 # Read-only maintenance smoke test with the admin role (changes nothing)
 docker compose "${compose_files[@]}" run --rm maintenance check_db_roles
@@ -1623,7 +1632,14 @@ docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maint
 # one-shot, recreate the stack, restart Caddy. Without the one-shot the new code runs against
 # the old schema.
 docker compose "${compose_files[@]}" stop cron
-docker compose "${compose_files[@]}" pull web cron maintenance
+# When updating backend images, take the backup in § 1.1 and edit the next line.
+# For #2931 on the production stack use backend_updates=(db redis clamav).
+backend_updates=()
+docker compose "${compose_files[@]}" pull --include-deps web cron maintenance caddy || exit 1
+if ((${#backend_updates[@]})); then
+    docker compose "${compose_files[@]}" stop web || exit 1
+    docker compose "${compose_files[@]}" up -d --wait "${backend_updates[@]}" || exit 1
+fi
 
 # 0203 blocks reads during its backfill and old workers cannot insert after commit.
 # Schedule downtime until step 4 if this migration is pending.
@@ -3328,7 +3344,7 @@ The combination is backed by two system checks in [`core/checks.py`](https://git
 
 **Syntax (`core.E003`):** The value is parsed by **Caddy**, not by the application — the Caddyfile parser splits directive arguments only on spaces/tabs. A comma is therefore not a separator (`203.0.113.0/24,198.51.100.0/24` is, for Caddy, ONE unusable range), and Caddy does not understand netmasks (`192.168.0.0/255.255.255.0`). The check mirrors Caddy's parser exactly (Go's `netip.ParsePrefix`, including leading zeros like `/032`) — whatever passes here starts the reverse proxy; whatever fails here would have killed it.
 
-`trusted_proxies_strict` is additionally present in every global `servers` block: since Caddy 2.8, Caddy then reads the client IP headers from the **right** instead of the left, thereby taking the entry set by the proxy instead of the client-controlled one — the same reading direction that `get_client_ip` uses. The pinned image is `caddy:2-alpine` at version 2.11.4 (digest in `docker-compose.prod.yml`), and the directive is present there.
+`trusted_proxies_strict` is additionally present in every global `servers` block: since Caddy 2.8, Caddy then reads the client IP headers from the **right** instead of the left, thereby taking the entry set by the proxy instead of the client-controlled one — the same reading direction that `get_client_ip` uses. The `caddy:2-alpine` image pinned by digest in `docker-compose.prod.yml` supports the directive.
 
 ### 12.3 EXTERNAL_ORIGIN (Refs #1967)
 
@@ -3550,4 +3566,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.12 -->
 <!-- translation-date: 2026-12-07 -->
-<!-- source-hash: 865a5ae457ef561e4edab16ef59975938471ccf8 -->
+<!-- source-hash: 9ae3da32881e92dbfaff4a233be10c556aa6e308 -->
