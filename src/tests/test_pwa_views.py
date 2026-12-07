@@ -160,7 +160,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v87"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v88"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -774,7 +774,8 @@ class TestPrecachedShellBumpGuard:
     # Refs #3194: v84 follows the English help slug in the precached client list.
     # Refs #3123: v85 shows the hold status in the offline case overview.
     # Refs #3232: v87 refreshes the precached scripts for offline contact drafts.
-    _PINNED_CACHE_NAME = "anlaufstelle-v87"
+    # Refs #3237: v88 replaces Alpine on installations using unhashed static URLs.
+    _PINNED_CACHE_NAME = "anlaufstelle-v88"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
