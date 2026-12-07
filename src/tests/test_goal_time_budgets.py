@@ -135,14 +135,20 @@ def test_case_state_blocks_budget_changes_at_all_levels(
 
     with pytest.raises(ValidationError):
         update_case(case_open, staff_user, time_budget_minutes=60)
-    with pytest.raises(ValidationError):
-        update_goal(goal, staff_user, time_budget_minutes=60)
-    with pytest.raises(ValidationError):
-        update_milestone(milestone, staff_user, title=milestone.title, basis_token=token, time_budget_minutes=60)
-    with pytest.raises(ValidationError):
-        create_goal(case_open, staff_user, "Weiteres Ziel", time_budget_minutes=60)
-    with pytest.raises(ValidationError):
-        create_milestone(goal, staff_user, "Weiterer Meilenstein", time_budget_minutes=60)
+    goal_level_writes = [
+        lambda: update_goal(goal, staff_user, time_budget_minutes=60),
+        lambda: update_milestone(
+            milestone, staff_user, title=milestone.title, basis_token=token, time_budget_minutes=60
+        ),
+        lambda: create_goal(case_open, staff_user, "Weiteres Ziel", time_budget_minutes=60),
+        lambda: create_milestone(goal, staff_user, "Weiterer Meilenstein", time_budget_minutes=60),
+    ]
+    for write in goal_level_writes:
+        with pytest.raises(ValidationError) as refused:
+            write()
+        if blocker == "closed":
+            # The refusal is shown as a toast; it must name the reason and stay renderable.
+            assert refused.value.messages == ["Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."]
 
     for row, expected in [(case_open, 120), (goal, 100), (milestone, 80)]:
         row.refresh_from_db()
