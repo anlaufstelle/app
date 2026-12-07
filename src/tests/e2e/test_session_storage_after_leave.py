@@ -75,8 +75,10 @@ class _Window:
     def _probe(self, route):
         query = parse_qs(urlsplit(route.request.url).query, keep_blank_values=True)
         self.snapshots.append({key: values[0] for key, values in query.items()})
-        route.fulfill(status=200, content_type="text/plain", body=self.command)
-        self.command = ""
+        # Take the command before answering: ``fulfill`` yields to the test, which may set the
+        # next command meanwhile, and clearing afterwards would drop it unsent.
+        command, self.command = self.command, ""
+        route.fulfill(status=200, content_type="text/plain", body=command)
 
     def wait_until_held(self, page, seconds=15):
         """Wait until the navigation of the leave path is under way (its request is held)."""
