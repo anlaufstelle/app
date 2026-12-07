@@ -482,6 +482,76 @@ class TestOwnerGenericOverview:
         assert "authz.pdf" not in client.get(reverse(LIST_URL_NAME)).content.decode()
 
 
+@pytest.fixture
+def offered_type_candidates(facility, second_facility):
+    """Document types that probe each condition of the displayed type choice."""
+    ft = _file_template(facility, "Auswahl-Datei")
+    foreign_ft = _file_template(second_facility, "Fremde Auswahl-Datei")
+    inactive = _doc_type(facility, "Stillgelegter Dateityp", DocumentType.EntityType.EVENT, file_field=ft)
+    inactive.is_active = False
+    inactive.save(update_fields=["is_active"])
+    return {
+        "event": _doc_type(facility, "Sichtbarer Dateityp", DocumentType.EntityType.EVENT, file_field=ft),
+        "case": _doc_type(facility, "Fallakte mit Dateien", DocumentType.EntityType.CASE, file_field=ft),
+        "inactive": inactive,
+        "without_file": _doc_type(facility, "Typ ganz ohne Datei", DocumentType.EntityType.EVENT),
+        "foreign": _doc_type(
+            second_facility, "Dateityp der Nachbarstelle", DocumentType.EntityType.EVENT, file_field=foreign_ft
+        ),
+    }
+
+
+def _displayed_type_choices(response) -> dict[str, str]:
+    """Choices of the rendered "document type" filter, keyed by primary key."""
+    (control,) = [c for c in response.context["standard_table_controls"] if c["key"] == "document_type"]
+    return dict(control["choices"])
+
+
+class TestDisplayedDocumentTypeChoices:
+    """The rendered filter choice, not the unread ``doc_types`` context value.
+
+    The template renders ``standard_table_controls``; its choices come from
+    ``extended_list_tables._document_types``. Type names are information in
+    themselves (ADR-039 §12), so every condition is pinned on what is shown.
+    """
+
+    def test_staff_with_case_module_sees_only_active_own_file_types(self, client, staff_user, offered_type_candidates):
+        client.force_login(staff_user)
+        response = client.get(reverse(LIST_URL_NAME))
+        offered = _displayed_type_choices(response)
+        content = response.content.decode()
+        for key in ("event", "case"):
+            dt = offered_type_candidates[key]
+            assert offered.get(str(dt.pk)) == dt.name
+            assert dt.name in content
+        for key in ("inactive", "without_file", "foreign"):
+            dt = offered_type_candidates[key]
+            assert str(dt.pk) not in offered
+            assert dt.name not in content
+
+    def test_assistant_is_never_offered_a_case_type(self, client, assistant_user, offered_type_candidates):
+        client.force_login(assistant_user)
+        response = client.get(reverse(LIST_URL_NAME))
+        offered = _displayed_type_choices(response)
+        case_type, event_type = offered_type_candidates["case"], offered_type_candidates["event"]
+        assert str(case_type.pk) not in offered
+        assert case_type.name not in response.content.decode()
+        assert offered.get(str(event_type.pk)) == event_type.name
+
+    def test_staff_without_case_module_is_not_offered_a_case_type(
+        self, client, staff_user, settings_obj, offered_type_candidates
+    ):
+        settings_obj.feature_cases = False
+        settings_obj.save(update_fields=["feature_cases"])
+        client.force_login(staff_user)
+        response = client.get(reverse(LIST_URL_NAME))
+        offered = _displayed_type_choices(response)
+        case_type, event_type = offered_type_candidates["case"], offered_type_candidates["event"]
+        assert str(case_type.pk) not in offered
+        assert case_type.name not in response.content.decode()
+        assert offered.get(str(event_type.pk)) == event_type.name
+
+
 class TestRawVisibilityQuerysetCharacterization:
     """Pinnt die rohe Compliance-Menge vor dem Service-Umzug (Refs #1837)."""
 

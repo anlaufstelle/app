@@ -5,8 +5,9 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
-from core.models import PersonalListColumns
+from core.models import Client, DocumentType, DocumentTypeField, Event, FieldTemplate, PersonalListColumns
 from core.services.list_columns import column_configuration, default_column_keys, save_columns
 from core.services.saved_list_filters import (
     make_definition,
@@ -83,6 +84,62 @@ def test_attachment_presets_preserve_visible_context_and_reject_forbidden_filter
     )
     with pytest.raises(ValidationError):
         make_definition("attachments", {"client": str(foreign_client.pk)}, facility, lead_user)
+
+
+def test_attachment_type_preset_never_carries_a_case_type_for_the_assistant(facility, lead_user, assistant_user):
+    file_field = FieldTemplate.objects.create(
+        facility=facility, name="Preset-Datei", field_type=FieldTemplate.FieldType.FILE
+    )
+    case_type = DocumentType.objects.create(
+        facility=facility, name="Preset-Falltyp", entity_type=DocumentType.EntityType.CASE
+    )
+    DocumentTypeField.objects.create(document_type=case_type, field_template=file_field, sort_order=0)
+    params = {"document_type": str(case_type.pk)}
+    assert restore_definition(
+        make_definition("attachments", params, facility, lead_user), "attachments", facility, lead_user
+    ) == (
+        params,
+        True,
+    )
+    with pytest.raises(ValidationError):
+        make_definition("attachments", params, facility, assistant_user)
+
+
+@pytest.mark.parametrize(
+    "scenario",
+    ["trashed_person", "anonymized_person", "case_of_trashed_person", "staff_without_cases", "foreign_event"],
+)
+def test_attachment_context_preset_rejects_records_outside_the_readable_scope(
+    request, facility, staff_user, settings_obj, client_identified, case_open, sample_event, scenario
+):
+    params = {
+        "trashed_person": {"client": str(client_identified.pk)},
+        "anonymized_person": {"client": str(client_identified.pk)},
+        "case_of_trashed_person": {"case": str(case_open.pk)},
+        "staff_without_cases": {"case": str(case_open.pk)},
+        "foreign_event": {"event": str(sample_event.pk)},
+    }[scenario]
+    # Positive control: the same preset is accepted while the record is readable.
+    make_definition("attachments", params, facility, staff_user)
+    if scenario in ("trashed_person", "case_of_trashed_person"):
+        Client.objects.filter(pk=client_identified.pk).update(is_deleted=True, deleted_at=timezone.now())
+    elif scenario == "anonymized_person":
+        Client.objects.filter(pk=client_identified.pk).update(is_active=False, anonymized_at=timezone.now())
+    elif scenario == "staff_without_cases":
+        settings_obj.feature_cases = False
+        settings_obj.save(update_fields=["feature_cases"])
+    else:
+        foreign_staff = request.getfixturevalue("foreign_staff")
+        foreign = Event.objects.create(
+            facility=foreign_staff.facility,
+            document_type=request.getfixturevalue("foreign_doc_type"),
+            created_by=foreign_staff,
+            occurred_at=timezone.now(),
+        )
+        params = {"event": str(foreign.pk)}
+    user = type(staff_user).objects.select_related("facility__settings").get(pk=staff_user.pk)
+    with pytest.raises(ValidationError):
+        make_definition("attachments", params, facility, user)
 
 
 @pytest.mark.usefixtures("_encryption_key")
