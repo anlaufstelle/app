@@ -10,7 +10,7 @@
     "test": "vitest run"
   },
   "devDependencies": {
-    "@alpinejs/csp": "3.17.5",
+    "@alpinejs/csp": "3.17.6",
     "@tailwindcss/cli": "^4.3.5",
     "chart.js": "4.6.2",
     "dexie": "4.4.7",

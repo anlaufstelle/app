@@ -75,7 +75,7 @@ a review of its version and license row.
 | Package | Version | License | Upstream | Vendored Path | License text |
 |---|---|---|---|---|---|
 | htmx | 2.0.11 | 0BSD | <https://github.com/bigskysoftware/htmx> | `src/static/js/htmx.min.js` | `src/static/js/licenses/LICENSE-htmx.txt` |
-| Alpine.js CSP | 3.17.5 | MIT | <https://github.com/alpinejs/alpine> | `src/static/js/alpine-csp.min.js` | `src/static/js/licenses/LICENSE-alpine.txt` |
+| Alpine.js CSP | 3.17.6 | MIT | <https://github.com/alpinejs/alpine> | `src/static/js/alpine-csp.min.js` | `src/static/js/licenses/LICENSE-alpine.txt` |
 | Chart.js | 4.6.2 | MIT | <https://github.com/chartjs/Chart.js> | `src/static/js/chart.min.js` | `src/static/js/licenses/LICENSE-chartjs.txt` |
 | @kurkle/color | 0.6.6 | MIT | <https://github.com/kurkle/color> | bundled in `src/static/js/chart.min.js` | `src/static/js/licenses/LICENSE-kurkle-color.txt` |
 | Dexie.js | 4.4.7 | Apache-2.0 | <https://github.com/dexie/Dexie.js> | `src/static/js/dexie.min.js` | `src/static/js/licenses/LICENSE-dexie.txt`, `src/static/js/licenses/NOTICE-dexie.txt` |
