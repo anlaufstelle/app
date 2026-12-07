@@ -360,3 +360,27 @@ def test_article_type_load_uses_the_shared_fragment_and_keeps_no_js_defaults_qui
     response = client.post(url, {**post, "__article_fields_prefilled": "1"})
     assert b"__article_type_confirmation" in response.content
     assert b"Antwortweg" in response.content
+
+
+def _article_values(**overrides):
+    return {KNOWLEDGE_TITLE: "Anleitung", KNOWLEDGE_CATEGORY: "ablaeufe", KNOWLEDGE_BODY: "Inhalt", **overrides}
+
+
+@pytest.mark.parametrize(
+    "slug,limit,extra_attrs",
+    [(KNOWLEDGE_TITLE, 200, {}), (KNOWLEDGE_BODY, 100_000, {"rows": 14})],
+)
+def test_article_core_text_fields_enforce_their_length_limit(facility, slug, limit, extra_attrs):
+    article_type = ensure_knowledge_schema(facility)
+    at_limit = KnowledgeArticleForm(
+        _article_values(**{slug: "a" * limit}), facility=facility, document_type=article_type
+    )
+    assert at_limit.is_valid(), at_limit.errors
+    attrs = at_limit.fields[slug].widget.attrs
+    assert attrs["maxlength"] == limit
+    assert {key: attrs[key] for key in extra_attrs} == extra_attrs
+    over = KnowledgeArticleForm(
+        _article_values(**{slug: "a" * (limit + 1)}), facility=facility, document_type=article_type
+    )
+    assert not over.is_valid()
+    assert slug in over.errors
