@@ -40,7 +40,12 @@ pytestmark = pytest.mark.django_db
 
 # Der Wert, den ein defektes Backend aus ``build_dataset`` mitbringt. Er darf in
 # KEINER Fehlerantwort auftauchen — weder im Panel-HTML noch im Export-Body.
-_ROHWERT = 4711
+# The marker must never occur by chance in a page: random UUIDs (hex), CSRF
+# tokens ([A-Za-z0-9]), nonces, timestamps or counters. A bare number such as
+# 4711 did collide with a random UUID. Lowercase letters outside a-f plus
+# underscores cannot appear in hex or CSRF tokens, and the value passes HTML,
+# CSV, JSON and XML escaping unchanged, so a leaked record still shows up.
+_ROHWERT = "raw_value_marker_q7z"
 
 
 class _BasisBackend(DatasetBackend):
