@@ -9,7 +9,7 @@ pip-licenses>=5.5.5
 # click zieht mutmut/pip-tools ein (CVE-2026-7246, Command-Injection in
 # click.edit()); idna kommt transitiv ueber requests (CVE-2026-45409, ReDoS in
 # idna.encode()).
-click>=8.5.0
+click>=8.5.1
 idna>=3.20
 pip>=26.3  # CVE-2026-13346 / GHSA-qwm4-qh6w-59xr (Refs #2116)
 pytest>=9.2.0
@@ -24,7 +24,7 @@ pytest-playwright>=0.8.0
 # E2E helpers import requests directly (conftest, authz audit helpers).
 requests>=2.33.1
 pytest-xdist>=3.5
-filelock==4.3.0
+filelock==4.3.2
 mypy>=2.3.1
 django-stubs[compatible-mypy]>=6.1.2
 # Mutation-Testing fuer core/services + core/forms (nightly, Refs #922/#923).

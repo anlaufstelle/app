@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Härtungen aus der Code-Prüfung** (#2933) — Die Aufbewahrungsübersicht maskiert Konflikttexte und meldet abgelehnte Aktionen als reinen Text. Rücksprünge nach dem zweiten Faktor und in der Spaltenansicht bleiben intern, bei ungültiger Absenderadresse im Proxy-Kopf zählt die Verbindungsadresse.
 - **Datenschutz bei Sentry-Fehlern** (#2725) — Fehlerereignisse übermitteln den Ausnahmetyp, während der Ausnahmetext vor dem Versand maskiert wird. Das schützt Pseudonyme und Freitext in Fehlermeldungen.
 - **Sitzung, Anmeldung und Protokolle gehärtet** (#3232) — Nach dem Update Offline-Akten online erneut mitnehmen, Entwürfe bleiben erhalten und die Assistenz erhält keine Fälle. Die offene Startseite verlängert die Sitzung nicht, das Anmeldelimit bündelt Unicode-Namensvarianten, Entsperr-Mails gehen an die gespeicherte Adresse und Caddy schwärzt Link- und CSRF-Token.
+- **Sicherheitsupdate für Django und weitere Python-Abhängigkeiten** (#3236, #3238, #3239, #3240) — Django 6.1.4 übernimmt die Korrekturen des Upstream-Sicherheitsreleases, dazu kommen django-unfold 0.111.0 und psycopg 3.3.9. Die Entwicklungswerkzeuge filelock 4.3.2 und click 8.5.1 betreffen nur den Dev-Lock.
 
 ### Added
 

@@ -1,8 +1,9 @@
-# Django 6.1.2 includes the framework security patches from Refs #2592.
+# Django 6.1.4 includes the framework security patches of the 6.1.4
+# security release (previously 6.1.2, Refs #2592).
 # Keep the 6.1 release series: the 6.2 LTS upgrade is a separate step
 # planned no earlier than May 2027 (Refs #1662).
-Django>=6.1.2,<6.2
-psycopg[binary]>=3.3.6
+Django>=6.1.4,<6.2
+psycopg[binary]>=3.3.9
 gunicorn>=27.0.1
 whitenoise>=6.5
 django-htmx>=1.29.0
@@ -22,7 +23,7 @@ python-dotenv>=1.2.3
 # 70.0 bewusst gezogen: CVE-2026-55073 (write_pdf() ignorierte den
 # uebergebenen url_fetcher in zwei Kanaelen), SSRF-/Export-Tests gegen 70.0 gruen.
 weasyprint>=70.0,<71
-django-unfold>=0.110.0
+django-unfold>=0.111.0
 django-csp>=4.0
 # Refs #2694: Production relies on the SDK's default scrubber. Verify it
 # before raising the upper bound.
