@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Sitzung, Anmeldung und Protokolle gehärtet** (#3232) — Nach dem Update Offline-Akten online erneut mitnehmen, Entwürfe bleiben erhalten und die Assistenz erhält keine Fälle. Die offene Startseite verlängert die Sitzung nicht, das Anmeldelimit bündelt Unicode-Namensvarianten, Entsperr-Mails gehen an die gespeicherte Adresse und Caddy schwärzt Link- und CSRF-Token.
 - **Sicherheitsupdate für Django und weitere Python-Abhängigkeiten** (#3236, #3238, #3239, #3240) — Django 6.1.4 übernimmt die Korrekturen des Upstream-Sicherheitsreleases, dazu kommen django-unfold 0.111.0 und psycopg 3.3.9. Die Entwicklungswerkzeuge filelock 4.3.2 und click 8.5.1 betreffen nur den Dev-Lock.
 - **Sicherheitsupdate für Alpine.js CSP** (#3237) — Alpine.js CSP 3.17.6 liegt neu vendort unter `src/static/js/` und übernimmt die Upstream-Korrekturen für Attributbindungen und die Auswertung von CSP-Ausdrücken.
+- **Offizielle Images für PostgreSQL, Redis, ClamAV und Caddy** (#2931) — Alle Compose-Dateien pinnen wieder die öffentlichen Images, PostgreSQL bleibt bei 18.7 auf Alpine 3.23 ohne Datenbank-Umzug. Befunde, die der Betrieb nicht erreicht (Go in `gosu`, ungenutztes SQL/XML in `libxml2`, OpenSSL-QUIC, der in Redis nicht installierte BusyBox-Webserver), sind bis 2027-01-15 befristet ausgenommen.
 
 ### Added
 
