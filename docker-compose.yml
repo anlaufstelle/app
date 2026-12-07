@@ -25,7 +25,7 @@ name: anlaufstelle-dev
 services:
   db:
     logging: *default-logging
-    image: ghcr.io/anlaufstelle/stage-postgres@sha256:cf2108c3e65ccc6709796fb823c1b8fcd98fcb17953a5d0c9004b4058427a1b2
+    image: postgres:18.7-alpine3.23@sha256:339a86bf416979bb4d3d2e30a1f9e096e7302564faff4151b804cf53463059d5
     environment:
       POSTGRES_DB: anlaufstelle
       POSTGRES_USER: anlaufstelle
@@ -167,7 +167,7 @@ services:
 
   clamav:
     logging: *default-logging
-    image: clamav/clamav:stable@sha256:64e30c0bf976198024deb3dc6d5cfe2485fb969c0f73549ba0fdb364b9469614
+    image: clamav/clamav:stable@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
     # Opt-in per Profil (Refs #1062): ``CLAMAV_ENABLED`` ist im lokalen
     # web-Dienst ungesetzt, der Scanner also ohnehin unbenutzt. Als
     # profilloser Dienst lud ``docker compose up`` trotzdem ein ~1-GB-Image
