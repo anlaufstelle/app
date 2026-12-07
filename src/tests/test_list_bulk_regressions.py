@@ -5,9 +5,10 @@ from threading import Barrier
 
 import pytest
 from django.db import connections
+from django.utils import timezone
 
-from core.models import AuditLog, Case, DeletionRequest, LegalHold
-from core.services.list_bulk_actions import perform_bulk_action
+from core.models import AuditLog, Case, Client, DeletionRequest, Event, LegalHold, User
+from core.services.list_bulk_actions import bulk_actions, perform_bulk_action
 from tests.test_list_bulk_actions import request_for, selection
 
 pytestmark = pytest.mark.django_db
@@ -118,3 +119,91 @@ def test_concurrent_submissions_create_one_request_and_one_audit(staff_user, cli
     assert sorted(statuses) == ["done", "skipped"]
     assert DeletionRequest.objects.filter(target_id=client_identified.pk, status="pending").count() == 1
     assert AuditLog.objects.filter(action=AuditLog.Action.DELETION_REQUESTED).count() == 1
+
+
+PERSON_STATES = {
+    "trashed": {"is_deleted": True, "deleted_at": timezone.now},
+    "anonymized": {"is_active": False, "anonymized_at": timezone.now},
+}
+
+
+def _move_out_of_scope(person, state):
+    """Put a person into the trash or anonymize it without running the workflow."""
+    Client.objects.filter(pk=person.pk).update(
+        **{field: value() if callable(value) else value for field, value in PERSON_STATES[state].items()}
+    )
+
+
+def _event(user, person, doc_type):
+    return Event.objects.create(
+        facility=user.facility, client=person, document_type=doc_type, created_by=user, occurred_at=timezone.now()
+    )
+
+
+@pytest.mark.parametrize("state", sorted(PERSON_STATES))
+def test_trashed_or_anonymized_person_is_never_selectable_for_a_deletion_request(staff_user, client_identified, state):
+    live = Client.objects.create(facility=staff_user.facility, pseudonym="Bulk lebende Person", created_by=staff_user)
+    _move_out_of_scope(client_identified, state)
+
+    prepared = selection(staff_user, "clients", "request_delete", [client_identified, live])
+    hidden, control = prepared["rows"]
+    assert hidden["eligible"] is False
+    assert hidden["message"] == "Eintrag nicht verfügbar."
+    assert hidden["label"] == "Nicht verfügbar"
+    assert client_identified.pseudonym not in str(prepared)
+    assert control["eligible"] is True and control["label"] == live.pseudonym
+
+    result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Auf Wunsch löschen")
+    assert [row["status"] for row in result] == ["error", "done"]
+    assert not DeletionRequest.objects.filter(target_id=client_identified.pk).exists()
+    assert DeletionRequest.objects.filter(target_id=live.pk, status="pending").count() == 1
+    assert AuditLog.objects.filter(action=AuditLog.Action.DELETION_REQUESTED).count() == 1
+
+
+@pytest.mark.parametrize("state", sorted(PERSON_STATES))
+def test_contact_of_trashed_or_anonymized_person_cannot_be_deleted_in_bulk(
+    staff_user, client_identified, doc_type_contact, state
+):
+    live = Client.objects.create(facility=staff_user.facility, pseudonym="Bulk lebende Person", created_by=staff_user)
+    hidden = _event(staff_user, client_identified, doc_type_contact)
+    control = _event(staff_user, live, doc_type_contact)
+    _move_out_of_scope(client_identified, state)
+
+    prepared = selection(staff_user, "events", "delete", [hidden, control])
+    assert [row["eligible"] for row in prepared["rows"]] == [False, True]
+    assert prepared["rows"][0]["message"] == "Eintrag nicht verfügbar."
+    assert prepared["rows"][0]["label"] == "Nicht verfügbar"
+
+    result = perform_bulk_action(request_for(staff_user), prepared["token"], reason="Fehleintrag")
+    assert [row["status"] for row in result] == ["error", "done"]
+    hidden.refresh_from_db()
+    control.refresh_from_db()
+    assert not hidden.is_deleted and control.is_deleted
+    assert not DeletionRequest.objects.filter(target_id=hidden.pk).exists()
+
+
+def test_contacts_of_live_people_are_not_selectable_while_the_person_module_is_off(
+    staff_user, settings_obj, client_identified, doc_type_contact
+):
+    with_person = _event(staff_user, client_identified, doc_type_contact)
+    personless = _event(staff_user, None, doc_type_contact)
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    user = User.objects.select_related("facility__settings").get(pk=staff_user.pk)
+
+    prepared = selection(user, "events", "delete", [with_person, personless])
+    assert [row["eligible"] for row in prepared["rows"]] == [False, True]
+    assert prepared["rows"][0]["message"] == "Eintrag nicht verfügbar."
+
+    result = perform_bulk_action(request_for(user), prepared["token"], reason="Fehleintrag")
+    assert [row["status"] for row in result] == ["error", "done"]
+    with_person.refresh_from_db()
+    personless.refresh_from_db()
+    assert not with_person.is_deleted and personless.is_deleted
+    assert not DeletionRequest.objects.filter(target_id=with_person.pk).exists()
+
+
+def test_lead_keeps_case_assignment_next_to_closing_and_reopening(staff_user, lead_user, admin_user):
+    assert [key for key, _label in bulk_actions(staff_user, "cases")] == ["assign"]
+    for user in (lead_user, admin_user):
+        assert [key for key, _label in bulk_actions(user, "cases")] == ["assign", "close", "reopen"]
