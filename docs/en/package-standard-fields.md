@@ -57,6 +57,6 @@ cannot remove new choice options that are in use by now. The facility export has
 its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
-<!-- translation-version: v0.99.12 -->
+<!-- translation-version: v0.99.13 -->
 <!-- source-hash: 67f2bee6e5b3e2211b4570f22620087ba4cb7616 -->
 <!-- translation-date: 2026-12-06 -->

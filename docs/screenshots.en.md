@@ -111,6 +111,6 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 | ![Handover mobile](screenshots/uebergabe-mobil-en.webp) | ![Work hub mobile](screenshots/arbeitszentrale-mobil-en.webp) |
 
 <!-- translation-source: docs/screenshots.md -->
-<!-- translation-version: v0.99.12 -->
+<!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-11-13 -->
 <!-- source-hash: 4d4d4079702cd18b940713f3334d79030f28a546 -->

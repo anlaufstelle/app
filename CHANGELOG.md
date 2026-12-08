@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Erforderliche Betreiber-Aktionen
+
+- Keine.
+
+## [0.99.13] - 2026-12-08
+
 Einrichtungen können ihre Arbeitsbereiche vom anonymen Kontakt bis zur Fallarbeit mit Zeitbudget selbst zusammenstellen und die Konfiguration weitergeben, während Fachkräfte unterwegs in den vertrauten Listen und Formularen weiterarbeiten und die Anwendungsbetreuung festlegt, welche Spalten in den Berichten der Einrichtung erscheinen.
 
 ### Erforderliche Betreiber-Aktionen

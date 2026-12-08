@@ -725,6 +725,6 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 - [packages.md](../packages.md) — configuration packages (source of the document types that reports evaluate)
 
 <!-- translation-source: docs/reporting-plugins.md -->
-<!-- translation-version: v0.99.12 -->
+<!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-06 -->
 <!-- source-hash: 56484c62f904911d4310c3724f2da059791d00b6 -->

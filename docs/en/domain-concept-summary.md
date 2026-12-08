@@ -340,6 +340,12 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Operations signal what they cannot see**: missing backup signals or an unmeasurable disk degrade the health status, audit high-water marks are anchored offsite and checked in the restore drill, host scripts use the host backup path, and compliance warns about unlimited audit retention.
 - **Time and speed**: the nights of the clock change keep their real hours (shift end and event form both explain the doubled or skipped hour), person search uses trigram-friendly matching, and the timeline checks event visibility only within the own facility. The test suite was restructured with identical coverage.
 
+### v0.99.13 (2026-12-08)
+
+- **Modules and anonymous operation per facility.** Persons, cases, episodes, outcome goals, tasks, files and handover are active by default and can be switched off per facility. Without the person module, the team records contacts anonymously.
+- **Time budget, reports and configuration packages.** The optional time budget adds budget, visible contact time and the remainder to cases, goals and milestones. Facilities choose which report cards and columns they use, and application support transfers configuration as packages with a preview and a backup.
+- **Offline lists and official images.** The person list, contact and task forms, the task list, the timeline and the tally open offline at their usual addresses. All Compose files pin the official images for PostgreSQL, Redis, ClamAV and Caddy, which operators update during the upgrade.
+
 ### v0.99.12 (2026-11-28)
 
 - **Structured filters and personal views.** Staff can combine field and exclusion filters in the contact, person and case lists. Personal views save filters, columns and sorting for reuse.
@@ -406,6 +412,6 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Quick exit joins the glossary**: a header-bar action (button + keyboard shortcut) on every signed-in page that hides the content, ends the session and opens a neutral page, kept distinct from the separate opt-in privacy screen shown on window or tab switch.
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
-<!-- translation-version: v0.99.12 -->
+<!-- translation-version: v0.99.13 -->
 <!-- source-hash: c6e7fe74bae15c2a894984d51ac7dd5579d54876 -->
 <!-- translation-date: 2026-12-06 -->

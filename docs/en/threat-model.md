@@ -42,6 +42,6 @@ Selection covers the current page, never every matching record. CSRF-protected P
 The preview projects and displays the protected report result. Suppressed values remain gaps in charts. The release audit records the columns reported by the renderer. Inference risks from different populations or combined releases still apply. See the [disclosure analysis](security-notes.md#report-display-after-disclosure-protection).
 
 <!-- translation-source: docs/threat-model.md -->
-<!-- translation-version: v0.99.12 -->
-<!-- source-hash: 9433424505fab70876755f4858214af593cd1d8a -->
+<!-- translation-version: v0.99.13 -->
+<!-- source-hash: 131306ab7c01e22b6d62e693aa2e05b434bb4461 -->
 <!-- translation-date: 2026-12-06 -->

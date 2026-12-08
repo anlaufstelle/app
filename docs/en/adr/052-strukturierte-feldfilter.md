@@ -56,6 +56,6 @@ Field filters remain JSONB queries; no denormalized value table is introduced. P
 The Context says the decision on search logging in #2865 remains open and that expanded person/case search is not declared implemented here. That is outdated. On 3 December 2026 the maintainer decided on variant A ([ADR-043, addendum 2026-12-03](../../adr/043-suchraum-volltextsuche.md)). Since then the person list, the global person search and the case list also find people and cases through their details in `Client.search_text` and `Case.search_text`; the result row only shows “Match in field values”. The search scope therefore no longer covers only event field values and person pseudonyms. Like the rest of the free-text search, a field match creates no audit entry. The structured field filters of this ADR keep their own audit rules.
 
 <!-- translation-source: docs/adr/052-strukturierte-feldfilter.md -->
-<!-- translation-version: v0.99.12 -->
+<!-- translation-version: v0.99.13 -->
 <!-- source-hash: 14ef3fdc090586e8644fc3d218a979a92471518f -->
 <!-- translation-date: 2026-12-06 -->
