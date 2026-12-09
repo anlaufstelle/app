@@ -3,7 +3,7 @@
 **Verantwortlicher:** {{ facility_name }}
 **Datenschutzbeauftragte/r:** [Name und Kontakt eintragen]
 **Erstellt:** {{ date }}
-**Version:** 1.3 (Softwarestand v0.99.13, 2026-12-06)
+**Version:** 1.4 (Softwarestand v0.99.14, 2026-12-09)
 
 ---
 
@@ -106,6 +106,7 @@ Bestreitet eine betroffene Person die Richtigkeit ihrer Daten (Art. 18 Abs. 1 li
 - Anzeigeeinstellung „Hausverbot-Details im Zeitstrom ausgeblendet“ als Prüfwert der ausgeblendeten Liste, ohne Namen und Gründe; gelöscht beim Wiedereinblenden oder bei der nächsten Anzeige einer geänderten Liste, nicht nach einer festen Frist
 - Passwort-Hash, MFA-Pflicht und -Geräte, verschlüsselte TOTP-Secrets, gehashte Wiederherstellungscodes und Sicherheitsfristen
 - Anmelde-, Sperr- und Audit-Daten wie Zeitpunkt, Aktion, Konto- und Einrichtungskennung sowie bei protokollierten Vorgängen die IP-Adresse
+- Erfassende Person je Kontakt; zusammen mit der Kontaktdauer (Abschnitt 1.3) sehen berechtigte Rollen in der Ereignisliste, wer Kontakte welcher Dauer erfasst hat, und können nach der erfassenden Person filtern. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht
 
 ### 2.3 Rechtsgrundlage
 - Art. 6 Abs. 1 lit. b DSGVO (Arbeitsvertrag)

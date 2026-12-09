@@ -14,6 +14,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Englischer Begriff für Hausverbote** (#3232) — Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“, auch auf der Startseite, im Zeitstrom, bei den Modulen und beim Systemtyp eines Dokumentationstyps.
 
+### Docs
+
+- **Datenschutzvorlagen zum Zeitbudget** (#3232) — Beschäftigten-Information, Verarbeitungsverzeichnis, VVT-Ansicht und DSFA sagen jetzt, dass berechtigte Rollen Dauer und erfassende Person je Kontakt in der Ereignisliste sehen und die Anwendung eine Leistungs- oder Verhaltenskontrolle technisch nicht verhindert. Wer eine frühere Fassung ausgegeben hat, sollte sie ersetzen.
+
 ## [0.99.13] - 2026-12-08
 
 Einrichtungen können ihre Arbeitsbereiche vom anonymen Kontakt bis zur Fallarbeit mit Zeitbudget selbst zusammenstellen und die Konfiguration weitergeben, während Fachkräfte unterwegs in den vertrauten Listen und Formularen weiterarbeiten und die Anwendungsbetreuung festlegt, welche Spalten in den Berichten der Einrichtung erscheinen.

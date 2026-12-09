@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }}
 **Erstellt:** {{ date }}
-**Version:** 1.2 (Softwarestand v0.99.13, 2026-12-06)
+**Version:** 1.3 (Softwarestand v0.99.14, 2026-12-09)
 
 ---
 
@@ -25,10 +25,14 @@ sicheren, nachvollziehbaren Systemzugang erforderlich ist:
 - sicherheits- und fachbezogene Änderungen im Audit-Log nachweisen;
 - Einladungs- und Sicherheitsnachrichten versenden.
 
-Die Zeitauswertung dient der Planung und Auswertung von Fallarbeit.
-Sie fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen. Der Einsatz zur
-Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender bleibt
-ausgeschlossen.
+Erfasst ein Dokumentationstyp die Dauer eines Kontakts, speichert die Anwendung
+zu jedem Kontakt die Dauer und die erfassende Person. Bei aktivem Zeitbudget
+dient die Dauer der Planung und Auswertung von Fallarbeit; die Zeitauswertung
+fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen, nicht nach
+Mitarbeitenden. Berechtigte Rollen können Dauer und erfassende Person in der
+Ereignisliste nebeneinander anzeigen und die Liste nach der erfassenden Person
+filtern. Eine Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender ist
+organisatorisch untersagt; die Anwendung verhindert sie technisch nicht.
 
 Rechtsgrundlagen sind Art. 6 Abs. 1 lit. b DSGVO in Verbindung mit § 26 BDSG
 für Zwecke des Beschäftigungsverhältnisses sowie Art. 6 Abs. 1 lit. c und
@@ -49,7 +53,9 @@ Ausgabe dieser Information.
 - Passwort-Hash, MFA-Pflicht und -Geräte, verschlüsselte TOTP-Secrets,
   gehashte Wiederherstellungscodes und Sicherheitsfristen;
 - Anmelde-, Sperr- und Audit-Daten wie Zeitpunkt, Aktion, Konto- und
-  Einrichtungskennung sowie bei protokollierten Vorgängen die IP-Adresse.
+  Einrichtungskennung sowie bei protokollierten Vorgängen die IP-Adresse;
+- zu jedem von Ihnen dokumentierten Kontakt Ihr Konto als erfassende Person
+  und, wenn der Dokumentationstyp sie erfasst, die Dauer des Kontakts.
 
 Die Anwendung ist kein Personalverwaltungssystem. Lohn-, Krankheits-,
 Leistungsbeurteilungs- oder sonstige Personalaktendaten gehören nicht in freie

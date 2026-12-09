@@ -1487,3 +1487,82 @@ def test_vvt_view_names_both_time_report_breakdowns():
 @pytest.mark.parametrize("slug", ["processing-records", "employee-information-obligations"])
 def test_templates_name_both_time_report_breakdowns(facility, slug):
     assert _TIME_REPORT_BREAKDOWNS in _flat(render_document(slug, facility)[0])
+
+
+# ---------------------------------------------------------------------------
+# Contact duration and recorder: the templates say what the event list shows
+# ---------------------------------------------------------------------------
+#
+# Refs #3232: a contact stores who recorded it, and a document type with a
+# duration field stores how long it took. The events list shows "Erfasst von"
+# by default, the duration as a field column, and filters by recorder. The
+# templates may not claim that monitoring individual staff is ruled out: the
+# application does not prevent it, the facility forbids it.
+
+_MONITORING_FORBIDDEN = (
+    "Eine Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender ist organisatorisch untersagt"
+)
+_NOT_PREVENTED = "die Anwendung verhindert sie technisch nicht"
+
+
+def test_premise_events_list_shows_and_filters_the_recorder():
+    import inspect
+
+    from core.services.events import list_filters
+    from core.services.list_columns import BASE_FIELDS, DEFAULT_KEYS
+
+    assert ("created_by", "Erfasst von") in [(key, str(label)) for key, label in BASE_FIELDS["event"]]
+    assert "own:base:created_by" in DEFAULT_KEYS["events"]
+    assert '"created_by": "created_by_id"' in inspect.getsource(list_filters.event_list_queryset)
+
+
+def test_premise_time_report_has_no_axis_per_staff_member():
+    import inspect
+
+    from core.reporting.backends import contact_time
+
+    assert "created_by" not in inspect.getsource(contact_time)
+
+
+@pytest.mark.django_db
+def test_employee_information_says_what_the_application_shows(facility):
+    content = render_document("employee-information-obligations", facility)[0]
+    purposes = _flat(_section(content, "## 2.", "## 3."))
+    categories = _flat(_section(content, "## 3.", "## 4."))
+
+    assert "bleibt ausgeschlossen" not in purposes
+    assert "speichert die Anwendung zu jedem Kontakt die Dauer und die erfassende Person" in purposes
+    assert "in der Ereignisliste nebeneinander" in purposes
+    assert f"{_MONITORING_FORBIDDEN}; {_NOT_PREVENTED}." in purposes
+    assert "erfassende Person" in categories
+    assert "Dauer des Kontakts" in categories
+
+
+@pytest.mark.django_db
+def test_processing_records_name_recorder_and_duration_together(facility):
+    content = render_document("processing-records", facility)[0]
+    staff_categories = _flat(_section(content, "### 2.2", "### 2.3"))
+
+    assert "Erfassende Person je Kontakt" in staff_categories
+    assert _NOT_PREVENTED in staff_categories
+
+
+def test_vvt_view_names_recorder_and_duration_together():
+    activity = next(a for a in PROCESSING_ACTIVITIES if a["id"] == "falldaten")
+    categories = [str(category) for category in activity["data_categories"]]
+
+    assert any(
+        "Erfassende Person und Kontaktdauer" in category and _NOT_PREVENTED in category for category in categories
+    )
+
+
+@pytest.mark.django_db
+def test_dpia_names_the_time_budget_processing(facility):
+    content = render_document("dpia", facility)[0]
+    scope = _flat(_section(content, "### 1.2", "### 1.3"))
+    necessity = _flat(_section(content, "### 2.1", "### 2.2"))
+
+    assert "Zeitbudget" in scope
+    assert "erfassende Person" in scope
+    assert "| Kontaktdauer und erfassende Person |" in necessity
+    assert _NOT_PREVENTED in necessity

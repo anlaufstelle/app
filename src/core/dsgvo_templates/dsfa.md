@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }}
 **Erstellt:** {{ date }}
-**Version:** 1.6 (Softwarestand v0.99.13, 2026-12-06)
+**Version:** 1.7 (Softwarestand v0.99.14, 2026-12-09)
 
 ---
 
@@ -15,6 +15,7 @@ Die Software „Anlaufstelle" dient der Dokumentation von Kontakten mit begleite
 - Pseudonymisierte Kontaktdokumentation
 - Verschlüsselte Speicherung von Dateianhängen und einzelner sensibler Felder (je nach Konfiguration)
 - Statistische Auswertung für Fördergeber
+- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt; bei aktivem Zeitbudget (ab Werk aus) zusätzlich Fallbudget, Zielbezug, Kennzeichnung als abrechenbar und eine Zeitauswertung nach Kontaktart und Fallbezug
 
 ### 1.3 Kontext der Verarbeitung
 - Soziale Arbeit mit vulnerablen Gruppen
@@ -37,6 +38,7 @@ Die Software „Anlaufstelle" dient der Dokumentation von Kontakten mit begleite
 | Altersgruppe | Statistische Auswertung |
 | Kontaktstufe | Anpassung der Löschfristen |
 | Kontaktnotizen | Qualität der Betreuung |
+| Kontaktdauer und erfassende Person | Nachvollziehbarkeit der Dokumentation und, bei aktivem Zeitbudget, Planung der Fallarbeit; berechtigte Rollen sehen beides in der Ereignisliste. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht |
 
 ### 2.2 Datensparsamkeit
 - Keine Klarnamen erforderlich

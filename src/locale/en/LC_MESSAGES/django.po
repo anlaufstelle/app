@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 17:56+0100\n"
+"POT-Creation-Date: 2026-12-09 18:02+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18501,6 +18501,9 @@ msgstr "With Time budget enabled, the case list shows planned, recorded and rema
 
 msgid "Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
 msgstr "With time budget enabled: contact duration, case budget, goal assignment and billable status"
+
+msgid "Erfassende Person und Kontaktdauer: Berechtigte Rollen sehen in der Ereignisliste, wer Kontakte welcher Dauer erfasst hat. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht."
+msgstr "Recorder and contact duration: authorized roles see in the Events list who recorded contacts of which duration. Monitoring the performance or conduct of staff is forbidden by the organization; the application does not prevent it technically."
 
 msgid "Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."
 msgstr "Time budgets can be changed only in open cases."

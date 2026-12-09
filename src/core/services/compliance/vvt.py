@@ -162,6 +162,13 @@ PROCESSING_ACTIVITIES = [
             _("Ggf. Gesundheits-/Suchtkontext (je nach Feldkonfiguration verschlüsselt)"),
             _("Zeitstempel, Bearbeiter:in, Sensitivitätsstufe"),
             _("Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"),
+            # Refs #3232: the events list shows "Erfasst von" by default, a duration
+            # field as a column and filters by recorder; nothing prevents monitoring.
+            _(
+                "Erfassende Person und Kontaktdauer: Berechtigte Rollen sehen in der Ereignisliste, "
+                "wer Kontakte welcher Dauer erfasst hat. Eine Leistungs- oder Verhaltenskontrolle "
+                "ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht."
+            ),
         ],
         "recipients": [
             _("Intern: Mitarbeiter:innen der Einrichtung mit passender Rolle und Sensitivitätsfreigabe"),
