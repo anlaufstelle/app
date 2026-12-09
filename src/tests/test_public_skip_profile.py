@@ -13,6 +13,17 @@ pytestmark = pytest.mark.architecture
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def nested_env(*pythonpath):
+    """Return the environment for a nested pytest session.
+
+    ``PYTEST_ADDOPTS`` belongs to the outer session: options such as
+    ``--junitxml`` would otherwise change the nested session under test.
+    """
+    env = {key: value for key, value in os.environ.items() if key != "PYTEST_ADDOPTS"}
+    env["PYTHONPATH"] = os.pathsep.join(str(path) for path in pythonpath)
+    return env
+
+
 def run_profile(tmp_path, allowed, profile="public", collection_skip=False, source=None, show_skips=True):
     test_file = tmp_path / "test_sample.py"
     source = source or 'import pytest\ndef test_sample(): pytest.skip("Absent dev docs")\n'
@@ -46,7 +57,7 @@ def run_profile(tmp_path, allowed, profile="public", collection_skip=False, sour
             "no:cacheprovider",
         ],
         cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+        env=nested_env(ROOT / "src"),
         capture_output=True,
         text=True,
         check=False,
@@ -120,7 +131,7 @@ def test_export_defaults_to_public_and_reports_skip_reasons(tmp_path):
             "no:cacheprovider",
         ],
         cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join((str(plugin.parent), str(ROOT / "src")))},
+        env=nested_env(plugin.parent, ROOT / "src"),
         capture_output=True,
         text=True,
         check=False,
@@ -251,7 +262,7 @@ def test_bare_test_copy_keeps_the_dev_profile(tmp_path):
             "no:cacheprovider",
         ],
         cwd=tmp_path,
-        env={**os.environ, "PYTHONPATH": os.pathsep.join((str(plugin.parent), str(ROOT / "src")))},
+        env=nested_env(plugin.parent, ROOT / "src"),
         capture_output=True,
         text=True,
         check=False,
@@ -301,6 +312,15 @@ def test_skip_report_without_location_is_reported_loudly(tmp_path, profile):
     assert result.returncode == 1, result.stdout + result.stderr
     assert "Unreadable skip report" in result.stdout
     assert "test_sample.py::test_sample" in result.stdout
+
+
+def test_nested_runs_ignore_inherited_pytest_addopts(tmp_path, monkeypatch):
+    """Options for the outer session must not reach the nested session under test."""
+    outer_report = tmp_path / "outer-report.xml"
+    monkeypatch.setenv("PYTEST_ADDOPTS", f"--junitxml={outer_report}")
+    result, _ = run_profile(tmp_path, [entry()])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not outer_report.exists()
 
 
 def test_shipped_env_entries_match_their_skip_sites():
