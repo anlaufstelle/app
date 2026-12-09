@@ -88,14 +88,18 @@ repos:
         always_run: true
 
       # Commit check before every push (Refs #3232): identity, sign-off,
-      # signature, tool attribution and title of origin/main..HEAD. A hook of
-      # its own, not a step in pre-push-fast-ci: the chain stops at its first
+      # signature, tool attribution and title of origin/main..<pushed state>.
+      # pre-commit names the pushed state in PRE_COMMIT_TO_REF (a push such as
+      # `git push origin <sha>:refs/heads/main` need not push HEAD); without it
+      # the hook checks HEAD. pre-commit runs pre-push hooks once per push, for
+      # the first ref with new commits: push several refs one at a time. A hook
+      # of its own, not a step in pre-push-fast-ci: the chain stops at its first
       # red step, and this way a red commit check is named as such while the
       # fast CI still runs. In the public tree the target reports that the
       # maintainer script is absent and passes.
       - id: commit-check
-        name: Commit check (make dco-check, origin/main..HEAD)
-        entry: make dco-check
+        name: Commit check (make dco-check, origin/main..pushed state)
+        entry: bash -c 'make dco-check RANGE="origin/main..${PRE_COMMIT_TO_REF:-HEAD}"'
         language: system
         pass_filenames: false
         stages: [pre-push]

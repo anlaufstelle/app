@@ -372,7 +372,7 @@ pre-commit run --all-files               # run all commit-stage hooks against th
 **Two stages:**
 
 - **Commit-stage:** Ruff lint+format, `makemigrations --check`, `mypy`, translation version, `pip-compile` on lock-file drift. Runs in under 5 s.
-- **Pre-push:** `make lint && make deps-check && make check` — the solo-maintainer replacement for required status checks. Branch protection with required status checks does not fire on a direct `git push` to `main`; the pre-push hook therefore catches exactly what would otherwise produce red CI after a push (lock drift, format drift, migration drift). Runs in ~10 s. Tests remain in CI. A hook of its own then runs `make dco-check` for `origin/main..HEAD` (see [DCO](#developer-certificate-of-origin-dco)).
+- **Pre-push:** `make lint && make deps-check && make check` — the solo-maintainer replacement for required status checks. Branch protection with required status checks does not fire on a direct `git push` to `main`; the pre-push hook therefore catches exactly what would otherwise produce red CI after a push (lock drift, format drift, migration drift). Runs in ~10 s. Tests remain in CI. A hook of its own then runs `make dco-check` from `origin/main` to the pushed state (see [DCO](#developer-certificate-of-origin-dco)); pre-commit calls it once per push, so push several refs one at a time.
 
 > **Activate the venv before EVERY push** (lesson from the v0.89.0 handoff): the `pre-push` hook invokes `pre-commit`. Without an activated venv **every** push aborts with `pre-commit not found. Did you forget to activate your virtualenv?`. On a **tag** push this is particularly treacherous — git then only reports `failed to push some refs`, the tag stays behind locally without a word, and it may not surface until several steps later at the tag-push gate (`release-verify-tags.sh`). So run `. .venv/bin/activate` (or a one-off `PATH="$PWD/.venv/bin:$PATH" git push …`) — **not** `--no-verify`, which bypasses the quick CI.
 
@@ -1080,4 +1080,4 @@ src/
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-09 -->
-<!-- source-hash: bb79e2bd6ce2388512020baf0b4e688a600ddef7 -->
+<!-- source-hash: 0cdd03b94c1c0042626f3f90023392d3f78c09d6 -->
