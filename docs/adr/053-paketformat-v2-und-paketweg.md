@@ -11,7 +11,7 @@ Format v1 überträgt Feldvorlagen und Dokumentationstypen. `manage.py load_pack
 
 ## Decision
 
-Die Entscheide stammen aus #2827. E-1 bis E-4, E-6 und E-7 sind bestätigt. E-5 bleibt offen. Der Status dieses ADRs bleibt bis zu seiner Freigabe `Proposed`.
+Die Entscheide stammen aus #2827. E-1 bis E-4, E-6 und E-7 sind bestätigt. E-5 war bei der Abfassung offen und ist seit dem 2026-12-03 entschieden (Nachtrag 2026-12-09 am Ende). Der Status dieses ADRs bleibt bis zu seiner Freigabe `Proposed`.
 
 | Nr. | Entscheid |
 | --- | --- |
@@ -19,7 +19,7 @@ Die Entscheide stammen aus #2827. E-1 bis E-4, E-6 und E-7 sind bestätigt. E-5 
 | **E-2** | v2 ergänzt den Paketkopf, `is_active`, `description`, `retention_days`, Schnellvorlagen und Zeitfenster. Eine Aufbewahrungsfrist wird nur ausdrücklich bestätigt übernommen. Einrichtungseinstellungen gehören nicht ins Paket. |
 | **E-3** | Ein Dokumentationstyp wird über den Paketpfad kopiert. Der Export liefert die Vorlage, der Umbenennen-Baustein vergibt Name und Slugs neu und schreibt Verweise im Paket um. Anschließend lädt derselbe Dienst das Paket. „Neu aus Kopie“ für eine Feldvorlage öffnet ein vorbelegtes Anlegeformular. |
 | **E-4** | Eigener Meilenstein 0.99.16 nach Zeitbudget 0.99.15 und vor BYOAI. Die vorgezogenen Meilensteine 0.99.12 und 0.99.13 müssen für den Start dieses Meilensteins integriert sein. |
-| **E-5** | **Offen ist die endgültige Vorauswahl.** „Behalten“, „Als Kopie anlegen“ und „Angleichen“ werden angeboten. „Behalten“ ist vorläufig über eine austauschbare Konstante vorausgewählt. Die Entscheidung fällt anhand der Vorschau. |
+| **E-5** | „Behalten“, „Als Kopie anlegen“ und „Angleichen“ werden angeboten. Bei der Abfassung war die endgültige Vorauswahl offen und „Behalten“ vorläufig über eine austauschbare Konstante vorausgewählt. **Seit dem 2026-12-03 ist „Behalten“ als Vorauswahl entschieden** (Nachtrag 2026-12-09). Die Entscheidung im Einzelfall fällt anhand der Vorschau. |
 | **E-6** | Eine Kopie eines Dokumentationstyps entsteht inaktiv. Sie übernimmt Systemtyp, Berichtszuordnung, Strichliste und Aufbewahrungsfrist. Für die Fristübernahme gilt die ausdrückliche Bestätigung aus E-2. |
 | **E-7** | Aus dem Katalog lassen sich ganze Pakete oder einzelne Typen und Feldvorlagen übernehmen. Ein Import bietet vor dem Schreiben eine Sicherung und den Modus „Als Kopie anlegen“. Schnellvorlagen und Zeitfenster lassen sich in der Oberfläche pflegen. |
 
@@ -81,3 +81,13 @@ Der Schreibpfad muss als Webrequest und als Kommando mit getrennten Datenbankrol
 - [ADR-033: Runtime-Datenbankrolle](033-runtime-owner-role-separation.md)
 - [Schema](../../src/core/packages/schema.py) · [Lader](../../src/core/packages/loader.py) · [Kommando](../../src/core/management/commands/load_package.py)
 - Formatvorschlag #2141 · Request-Dienst #1882
+
+## Nachtrag 2026-12-09: E-5 entschieden, Vorauswahl „Behalten“ (#2827)
+
+Der Maintainer hat E-5 am 2026-12-03 in #2827 entschieden: Die Vorauswahl beim Import bleibt „Behalten“, alle drei Wege bleiben wählbar. Nur „Behalten“ verändert bei einem wiederholten Import nichts, und die Vorschau zeigt vor der Übernahme, was nicht ankommt. Der Code steht so: `DEFAULT_PACKAGE_IMPORT_MODE = "keep"` in [`forms/packages.py`](../../src/core/forms/packages.py). Die Sätze zu E-5 im Abschnitt Decision beschreiben den Stand bei der Abfassung. Die Vorschläge 1 bis 13 bleiben unbestätigt, der Status bleibt deshalb `Proposed`.
+
+## Nachtrag 2026-12-09: Abgewählte Vorbelegungen lassen den Bestand stehen (#3232)
+
+Der Maintainer hat am 2026-12-09 bestätigt, wie das Häkchen „Vorbelegte Werte mitnehmen“ wirkt. Ist es beim Export abgewählt, lässt der Export den Schlüssel `prefilled_data` bei jeder Schnellvorlage weg ([`export.py`](../../src/core/services/packages/export.py)). Ist es beim Import abgewählt, entfernt der Import den Schlüssel vor dem Laden aus dem Paket ([`import_preview.py`](../../src/core/services/packages/import_preview.py)). Ein fehlender Schlüssel heißt „Bestand behalten“ (`KEY_MISSING` in [`schema.py`](../../src/core/packages/schema.py), Lader [`loader.py`](../../src/core/packages/loader.py)): Vorhandene Vorbelegungen gleichnamiger Schnellvorlagen bleiben auch beim Angleichen stehen, neu angelegte Schnellvorlagen starten ohne Vorbelegung. Ein ausdrückliches `prefilled_data: {}` leert die Vorbelegungen weiterhin.
+
+Das präzisiert Vorschlag 10 und die Regel für dreiwertige Felder unter „Format und Ausführung“ für Schnellvorlagen. Vor dieser Festlegung schrieb der Export ohne Häkchen ein leeres `{}`, und ein beim Import abgewähltes Häkchen leerte beim Angleichen die Vorbelegungen vorhandener Schnellvorlagen.
