@@ -93,6 +93,7 @@ Die Index-Titel entsprechen der Titelzeile der Datei ohne `ADR-NNN:`. Erläutern
 | [ADR-052](052-strukturierte-feldfilter.md) | Strukturierte Feldfilter | Accepted |
 | [ADR-053](053-paketformat-v2-und-paketweg.md) | Paketformat v2 und Paketweg in der Oberfläche | Proposed |
 | [ADR-054](054-modulschalter-je-einrichtung.md) | Modulschalter je Einrichtung | Accepted |
+| [ADR-055](055-englische-url-pfade-ohne-weiterleitungen.md) | Englische URL-Pfade ohne Weiterleitungen | Accepted |
 
 ## Backlog — geplante / noch zu schreibende ADRs
 
