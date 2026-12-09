@@ -967,9 +967,10 @@ We cannot accept pull requests without a sign-off; a forgotten sign-off can be a
 
     make dco-check RANGE=origin/main..HEAD
 
-For each commit the check verifies the sign-off, a cryptographic signature, an
-allowed author and committer identity, the absence of credits to AI tools, and the
-title format. It is a local maintainer/dev-only tool. In the public source tree the
+From outside contributions we ask only for the sign-off. The check is a local
+maintainer/dev-only tool and also enforces working rules for the maintainer's commits in
+the development repository (signature, identity list, credits to AI tools, title
+format). In the public source tree the
 target reports that it is unavailable; inspect the `Signed-off-by` lines with
 `git log --format=full origin/main..HEAD` instead. The unavailability message is
 not a successful DCO check. There is no server-side enforcement; enabling the GitHub DCO
@@ -1080,4 +1081,4 @@ src/
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-09 -->
-<!-- source-hash: 0cdd03b94c1c0042626f3f90023392d3f78c09d6 -->
+<!-- source-hash: 635ffa269039a1ba492919eda7535f511520fb42 -->

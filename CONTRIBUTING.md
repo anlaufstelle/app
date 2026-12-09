@@ -979,9 +979,10 @@ Sign-off lässt sich mit `git commit --amend -s` bzw. `git rebase --signoff` nac
 
     make dco-check RANGE=origin/main..HEAD
 
-Der Check prüft je Commit Sign-off, kryptografische Signatur, zugelassene Autor- und
-Committer-Identität, Zuschreibungen an KI-Werkzeuge und das Titelformat. Er ist ein
-lokales Maintainer-/dev-only-Werkzeug. Im öffentlichen Baum
+Von Beiträgen von außen verlangen wir nur das Sign-off. Der Check ist ein lokales
+Maintainer-/dev-only-Werkzeug und prüft zusätzlich Arbeitsregeln für die Commits des
+Maintainers im Entwicklungs-Repository (Signatur, Identitätsliste, Zuschreibungen an
+KI-Werkzeuge, Titelformat). Im öffentlichen Baum
 meldet das Target seine Nichtverfügbarkeit; stattdessen die `Signed-off-by`-
 Zeilen mit `git log --format=full origin/main..HEAD` prüfen. Die
 Nichtverfügbarkeitsmeldung ist keine bestandene DCO-Prüfung. Es gibt keinen
