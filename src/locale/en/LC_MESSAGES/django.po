@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 04:06+0100\n"
+"POT-Creation-Date: 2026-12-09 17:56+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -1943,11 +1943,11 @@ msgstr "Revoked at"
 
 #: src/core/models/ban_revision.py:52
 msgid "Hausverbots-Revision"
-msgstr "House ban revision"
+msgstr "Facility ban revision"
 
 #: src/core/models/ban_revision.py:53
 msgid "Hausverbots-Revisionen"
-msgstr "House ban revisions"
+msgstr "Facility ban revisions"
 
 #: src/core/models/ban_revision.py:45
 msgid "Revision (normal)"
@@ -15473,7 +15473,7 @@ msgstr "Permanently delete filter"
 
 #: src/templates/core/zeitstrom/partials/bans_slot.html:35
 msgid "Gültige Hausverbote in der Ereignisliste anzeigen"
-msgstr "Show active entry bans in the Events list"
+msgstr "Show active facility bans in the Events list"
 
 #: src/templates/partials/_navigation_mobile.html:22
 msgid "Ereignis erstellen"
@@ -16509,7 +16509,7 @@ msgstr "No records edited yet."
 
 #: templates/core/dashboard/partials/ban_panel.html:18
 msgid "Keine aktiven Hausverbote"
-msgstr "No active entry bans"
+msgstr "No active facility bans"
 
 #: templates/core/events/create.html:42
 msgid "Dieser Tab speichert keinen Entwurf zwischen, damit der Entwurf im anderen Tab erhalten bleibt."
@@ -17373,7 +17373,7 @@ msgstr "Search document types"
 
 #: src/templates/core/config/document_types/form.html:95
 msgid "Bei Systemtyp Hausverbot Pflicht."
-msgstr "Required for the system type Hausverbot (entry ban)."
+msgstr "Required for the system type Facility ban."
 
 msgid "Legt fest, wofür der Typ gilt: Ereignis, Person, Fall, Episode, Aufgabe oder Wissensartikel. Nach dem Anlegen nicht änderbar."
 msgstr "Sets what the type applies to: event, person, case, episode, task, or knowledge article. It cannot be changed after creation."
@@ -18018,7 +18018,7 @@ msgid "Aktive Dokumentationstypen mit Mindest-Kontaktstufe benötigen das Modul 
 msgstr "Active document types with a minimum contact stage require the People module."
 
 msgid "Aktive personenbezogene Hausverbote: {}. <a href='{}'>Hausverbote im Zeitstrom prüfen</a>"
-msgstr "Active entry bans linked to people: {}. <a href='{}'>Review entry bans in the timeline</a>"
+msgstr "Active facility bans linked to people: {}. <a href='{}'>Review facility bans in the timeline</a>"
 
 msgid "Auskunft und Datenübertragbarkeit"
 msgstr "Access and data portability"

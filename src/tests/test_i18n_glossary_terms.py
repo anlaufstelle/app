@@ -8,6 +8,7 @@ or hint read differently from page to page:
 - Dokumentationstyp = "Document type" (not "documentation type")
 - Anwendungsbetreuung = "Application support" (not "application
   administration", "facility administrator" or a bare "administrator")
+- Hausverbot = "Facility ban" (not "entry ban", "house ban" or "site ban")
 
 Only the terms listed here are checked; other glossary pairs have more than
 one established form in the catalogue and are decided separately.
@@ -33,6 +34,7 @@ RULES = [
         re.compile(r"application[- ]admin|facility[- ]admin|administrator", re.IGNORECASE),
         re.compile("Anwendungsbetreuung"),
     ),
+    ("facility ban", re.compile(r"\b(?:entry|house|site)[- ]bans?\b", re.IGNORECASE), None),
 ]
 
 
@@ -55,8 +57,14 @@ def test_the_check_reports_the_excluded_variants():
         ("Dokumentationstyp wechseln", False, ["Change documentation type"]),
         ("Nur die Anwendungsbetreuung kann das.", False, ["Only facility administrators can do this."]),
         ("Nur die Anwendungsbetreuung darf das.", False, ["Only the application administration may."]),
+        ("Keine aktiven Hausverbote", False, ["No active entry bans"]),
+        ("Hausverbots-Revision", False, ["House ban revision"]),
+        ("Hausverbot", False, ["Site ban"]),
         ("Dokumentationstyp", False, ["Document type"]),
         ("Anwendungsbetreuung", False, ["Application support"]),
+        ("Hausverbote", False, ["Facility bans"]),
+        # A banner on a web site is not a ban.
+        ("Hinweisbanner der Website", False, ["Web site banner"]),
         # An administrator that is not the Anwendungsbetreuung stays allowed.
         ("Bitte die Administration fragen.", False, ["Ask your administrator."]),
     ]
@@ -67,6 +75,9 @@ def test_the_check_reports_the_excluded_variants():
         "documentation type",
         "application support",
         "application support",
+        "facility ban",
+        "facility ban",
+        "facility ban",
     ]
 
 
