@@ -27,8 +27,8 @@
 | Pseudonym | Selbstgewählter Name | Nein |
 | Altersgruppe | Unter 18, 18–26, 27+, Unbekannt | Nein |
 | Kontaktstufe | Nur Pseudonym, Mit Zusatzangaben | Nein |
-| Kontaktdaten | Dokumentation einzelner Kontakte | Teilweise |
-| Zeitbudget | Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar | Kontaktdauer gemäß Feldkonfiguration |
+| Kontaktdaten | Dokumentation einzelner Kontakte, Kontaktdauer gemäß Feldkonfiguration | Teilweise |
+| Zeitbudget | Fallbudget, Zielbezug und Kennzeichnung als abrechenbar | Nein |
 | Sensible Felder | Felder, die die Einrichtung als verschlüsselt konfiguriert (z. B. Krisen- oder Gesundheitsnotizen) | Ja (Fernet) |
 | Sperrvermerk (Art. 18) | Kennzeichen, Rechtsgrund (Art. 18 Abs. 1 lit. a–d), Zeitpunkt, setzende Person | Nein |
 

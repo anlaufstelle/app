@@ -1037,8 +1037,9 @@ gehören in ein Abrechnungssystem.
 **Personalverwaltung.** Arbeitszeiterfassung, Urlaubsplanung und
 Gehaltsabrechnung gehören in HR-Software. Anlaufstelle verwaltet
 Benutzer und Rollen. Die Zeitauswertung gruppiert dokumentierte Zeiten
-nach Kontaktart und nach Fallbezug. Der Einsatz zur Leistungs- oder Verhaltenskontrolle
-einzelner Mitarbeitender bleibt ausgeschlossen.
+nach Kontaktart und nach Fallbezug, nicht nach Mitarbeitenden. Eine Leistungs- oder
+Verhaltenskontrolle einzelner Mitarbeitender ist organisatorisch untersagt; die
+Anwendung verhindert sie technisch nicht.
 
 **Einrichtungsübergreifender Datenaustausch (Zielbild).** Gemeinsame Personenakten zwischen Einrichtungen sind nicht implementiert. Ein solches Zielbild erfordert eine eigene fachliche und datenschutzrechtliche Entscheidung; eine gemeinsame Organisation hebt die Einrichtungsgrenze nicht auf.
 

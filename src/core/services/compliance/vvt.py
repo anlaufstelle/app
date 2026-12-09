@@ -161,7 +161,7 @@ PROCESSING_ACTIVITIES = [
             _("Kontaktanlass, Themen, Vermittlungen"),
             _("Ggf. Gesundheits-/Suchtkontext (je nach Feldkonfiguration verschlüsselt)"),
             _("Zeitstempel, Bearbeiter:in, Sensitivitätsstufe"),
-            _("Bei aktivem Zeitbudget: Kontaktdauer, Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"),
+            _("Bei aktivem Zeitbudget: Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"),
             # Refs #3232: the events list shows "Erfasst von" by default, a duration
             # field as a column and filters by recorder; nothing prevents monitoring.
             _(

@@ -76,8 +76,10 @@ and milestones can each have a budget. Contacts can be linked to an
 episode, a goal or a milestone. The contact time report groups minutes by
 contact type and by case link (no case, case without goal, open goal,
 achieved goal) and shows billable and case-linked subtotals. Hourly rates,
-amounts, cost approvals and invoices belong in a billing system. Staff
-performance or conduct monitoring is outside the purpose of the report.
+amounts, cost approvals and invoices belong in a billing system. The report
+has no breakdown by staff member. Monitoring the performance or conduct of
+individual staff is forbidden by the organization; the application does not
+prevent it technically.
 
 Application support can enable People, Cases, Episodes, Outcome goals, Tasks, Files and Handover per facility. Cases depend on People. Episodes and Outcome goals depend on Cases. In anonymous mode, staff record contacts without linking a person. Facility leads can handle data subject rights for retained records in the Data protection area. Re-enabling a module restores its saved submodule settings. The offline app adopts current module settings when it next synchronizes.
 
@@ -413,5 +415,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: c6e7fe74bae15c2a894984d51ac7dd5579d54876 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 5bbe51e8b4937380b35bbb9936fe065ac4bf7365 -->
+<!-- translation-date: 2026-12-09 -->

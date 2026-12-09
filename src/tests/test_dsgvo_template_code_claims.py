@@ -1566,3 +1566,48 @@ def test_dpia_names_the_time_budget_processing(facility):
     assert "erfassende Person" in scope
     assert "| Kontaktdauer und erfassende Person |" in necessity
     assert _NOT_PREVENTED in necessity
+
+
+@pytest.mark.django_db
+def test_processing_records_list_contact_duration_outside_the_time_budget(facility):
+    rows = {
+        row.split("|")[1].strip(): row
+        for row in _section(render_document("processing-records", facility)[0], "### 1.3", "### 1.4").splitlines()
+        if row.startswith("| ")
+    }
+
+    assert "Kontaktdauer" in rows["Kontaktdaten"]
+    assert "Kontaktdauer" not in rows["Zeitbudget"]
+
+
+def test_vvt_view_lists_contact_duration_outside_the_time_budget():
+    activity = next(a for a in PROCESSING_ACTIVITIES if a["id"] == "falldaten")
+    categories = [str(category) for category in activity["data_categories"]]
+    budget = [category for category in categories if category.startswith("Bei aktivem Zeitbudget")]
+
+    assert len(budget) == 1
+    assert "Kontaktdauer" not in budget[0]
+    assert any(category.startswith("Erfassende Person und Kontaktdauer") for category in categories)
+
+
+@pytest.mark.architecture
+@pytest.mark.parametrize(
+    ("path", "stale", "current"),
+    [
+        (
+            REPO_ROOT / "docs" / "fachkonzept-anlaufstelle.md",
+            "bleibt ausgeschlossen",
+            f"{_MONITORING_FORBIDDEN}; {_NOT_PREVENTED}.",
+        ),
+        (
+            REPO_ROOT / "docs" / "en" / "domain-concept-summary.md",
+            "outside the purpose of the report",
+            "is forbidden by the organization; the application does not prevent it technically.",
+        ),
+    ],
+)
+def test_domain_concept_says_what_the_application_prevents(path, stale, current):
+    text = _read_flat(path)
+
+    assert stale not in text
+    assert current in text
