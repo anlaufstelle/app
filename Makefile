@@ -24,7 +24,7 @@ export CI_LOCK CI_LOCK_TIMEOUT
 # Lauf dann am Laufen, ohne dass jemand das Rezept patchen muss.
 AUDIT_LEVEL ?= moderate
 
-.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check scan-images
+.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check commit-check scan-images
 
 .PHONY: i18n-check i18n-update
 
@@ -165,9 +165,13 @@ lint:
 	$(PYTHON) -m ruff check $(LINT_PATHS)
 	$(PYTHON) -m ruff format --check $(LINT_PATHS)
 
+# Commit check (Refs #3232): identity, sign-off, signature, tool attribution and
+# title of every commit in RANGE; commit-check is the descriptive alias.
 dco-check: RANGE ?= origin/main..HEAD
 dco-check:
 	@if [ -f scripts/dev/check_dco.py ]; then $(PYTHON) scripts/dev/check_dco.py $(RANGE); else echo "dco-check: not available in the public source tree (maintainer tool)"; fi
+
+commit-check: dco-check
 
 # mypy auf core/services strikt, Rest mit permissiver Baseline (Refs #741).
 # Erweiterung modulweise via [[tool.mypy.overrides]] in pyproject.toml.
@@ -866,6 +870,7 @@ help:
 	@echo "ci: lint, Django checks, changelog/dependency/audit/drift/test-matrix-index-check/translation/i18n/release/vendor/agent/CSS guards, mypy, JS and unit tests"
 	@echo "typecheck: mypy on services, forms, packages and management commands"
 	@echo "test-e2e-smoke: E2E flows marked smoke"
+	@echo "dco-check (alias commit-check): identity, sign-off, signature, tool attribution and title of each commit in RANGE"
 	@echo "dco-check / mutation*: maintainer tools; availability is checked in public trees"
 	@echo "CI_LOCK: shared host lock; default XDG_RUNTIME_DIR, TMPDIR or /tmp + /anlaufstelle-ci.lock"
 	@echo "nightly-guards: perf smoke (medium/large seed), complete demo gate, public skip profile, docs screenshots; red at the end, not at the first failure"
