@@ -222,7 +222,6 @@
   "src/tests/test_cases_trash_invariant.py": 5.53,
   "src/tests/test_changelog_operator_actions.py": 0.0,
   "src/tests/test_check_db_roles.py": 0.04,
-  "src/tests/test_check_dco.py": 0.03,
   "src/tests/test_check_statistics_performance.py": 0.01,
   "src/tests/test_ci_lock_defaults.py": 0.0,
   "src/tests/test_ci_tool_pins.py": 0.01,

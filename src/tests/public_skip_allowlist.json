@@ -1127,27 +1127,6 @@
     "rationale": "The release strip list excludes docs/dev; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_check_dco.py::test_accepts_signed_commits_and_ignores_merge_commit",
-    "profile": "public",
-    "reason": "scripts/dev/ nicht im Public-Snapshot — Test nur im Dev-Repo relevant",
-    "exclusion": "scripts/dev",
-    "rationale": "The release strip list excludes scripts/dev; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_check_dco.py::test_invalid_revision_range_exits_with_two",
-    "profile": "public",
-    "reason": "scripts/dev/ nicht im Public-Snapshot — Test nur im Dev-Repo relevant",
-    "exclusion": "scripts/dev",
-    "rationale": "The release strip list excludes scripts/dev; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_check_dco.py::test_reports_every_unsigned_non_merge_commit",
-    "profile": "public",
-    "reason": "scripts/dev/ nicht im Public-Snapshot — Test nur im Dev-Repo relevant",
-    "exclusion": "scripts/dev",
-    "rationale": "The release strip list excludes scripts/dev; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_ci_lock_defaults.py::test_make_and_runner_lock_defaults_match_without_ci_lock[None]",
     "profile": "public",
     "reason": "scripts/dev/run_mutmut.py is excluded from public snapshots",
