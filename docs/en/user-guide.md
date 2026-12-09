@@ -174,7 +174,7 @@ Invalid calendar dates (such as `2026-02-30`) and values outside the permitted b
 
 ## 2. Timeline
 
-The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and entry bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift open the Timeline with these filters.
+The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and facility bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift open the Timeline with these filters.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -195,7 +195,7 @@ The feed combines four sources for the current day:
 | **Contacts** (Events) | Documentation entries with preview fields |
 | **Activities** | System operations (created, edited, deleted ...) |
 | **Tasks** (Work Items) | Hints and tasks with priority and status |
-| **Entry Bans** | Active entry bans -- additionally shown as red rows on top (see [Entry Ban banner](#entry-ban-banner)) |
+| **Facility bans** | Active facility bans -- additionally shown as red rows on top (see [Facility ban banner](#facility-ban-banner)) |
 
 **Header row.** At the very top, a single row holds the title, the date switcher and the shift selection. The shift is named only there. On desktop, **New** groups **Create task** and **Create person** for social workers and higher roles. On a phone, date and shift are one shared tap target that opens a sheet from the bottom; **Close**, the Escape key or a tap beside the sheet closes it again, and the focus returns to the tap target.
 
@@ -204,7 +204,7 @@ The feed combines four sources for the current day:
 - **Contacts on shift** -- documented contacts of the selected shift and day (without a selected shift the figure reads **Contacts today**, on an earlier day **Contacts on this day**). The link opens the events list with the same filters plus "without tally"; tally marks do not count here.
 - **Counted (tally)** -- tally entries in the live window, including entries of types that have since been disabled; visible only when the tally is visible. The link opens the events list with "tally only" and the same time window. Tiles continue to count all anonymous contacts of their type, so their sum can differ from this figure.
 - **My tasks** and **overdue** -- open tasks assigned to you (not the unassigned team tasks); "overdue" is red as soon as the figure is above zero.
-- **Entry bans active** -- visible only while entry bans exist; it comes first in the row so that it is visible on a phone without scrolling sideways. The details are directly below and can be hidden and shown again through this figure (see [Entry Ban banner](#entry-ban-banner)).
+- **active facility bans** -- visible only while facility bans exist; it comes first in the row so that it is visible on a phone without scrolling sideways. The details are directly below and can be hidden and shown again through this figure (see [Facility ban banner](#facility-ban-banner)).
 
 The row applies to every role with Timeline access. The figures update with every tally mark, with **Undo**, when the shift or a filter changes, and in the background when other people change something. The handover shows the full summary of the shift instead.
 
@@ -225,7 +225,7 @@ Each type appears as a **tile** with a large counter, an action mark (`+1` or `+
 
 **Counted contacts in the feed.** Tally entries appear as one expandable row per hour, for example “18–19 · 15 counted · anonymous · 12 Contact · 3 Needle exchange · Team”. Even a single tally forms a group. Enter or Space on the row opens the counts by type; **Show counted contacts** opens the day's contact list filtered to tally entries. “+1” and “Undo” update the group on the next feed refresh, including in other open Timeline tabs. The group count includes visible tally entries in the selected time window; with an active document-type filter, only entries of that type are included. Entries of types that have since been disabled also count, so the group count may differ from the sum of the available tiles. Anonymous contacts created through the documentation form remain individual rows. Grouping also applies with the contacts or document-type filter; offline, local tallies remain individual entries.
 
-Entries share one list with aligned time, type and person columns; on a phone each entry occupies two rows. An additional kind badge identifies activities, tasks and entry bans; contacts show their document type without a “Contact” badge.
+Entries share one list with aligned time, type and person columns; on a phone each entry occupies two rows. An additional kind badge identifies activities, tasks and facility bans; contacts show their document type without a “Contact” badge.
 
 ### Changing the date
 
@@ -255,7 +255,7 @@ Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](..
 
 #### Handover note
 
-Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift, or to the Timeline while the module is off. If you open a crisis, an entry ban or a task from the handover, its back link returns to the handover with the same day and shift. Application support can turn it on or off under **Management → Settings → Modules**.
+Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift, or to the Timeline while the module is off. If you open a crisis, a facility ban or a task from the handover, its back link returns to the handover with the same day and shift. Application support can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -282,20 +282,20 @@ Filter chips and a type selector above the feed:
 
 Filter changes reload only the feed (HTMX), without a full page refresh.
 
-### Entry Ban banner
+### Facility ban banner
 
-If there are active entry bans in your facility, the red-marked figure **Entry bans active** comes first in the key figures row, and directly below it one red row per ban appears with the pseudonym and, depending on permissions and available content, the reason and "Until" date. The detail rows sit outside the sideways-scrolling key figures row and are visible at first.
+If there are active facility bans in your facility, the red-marked figure **active facility bans** comes first in the key figures row, and directly below it one red row per ban appears with the pseudonym and, depending on permissions and available content, the reason and "Until" date. The detail rows sit outside the sideways-scrolling key figures row and are visible at first.
 
 - **Hide:** The **×** next to the rows hides the whole block once the server has confirmed the choice; without an answer, or if the list changes in the meantime, the rows stay visible. The figure stays in red and is then the only notice; the focus moves to it.
 - **Show:** A click on the figure shows the rows again (and hides them). The figure tells screen readers whether the details are expanded.
 - **Saved:** Your choice belongs to your user account and stays after a reload, in new tabs, after signing out and on other devices. Only a check value of the hidden list is stored (a hash formed with a server secret), no names and no reasons.
-- **Change of the list:** When an entry ban is created, changed, expired or deleted, the rows reappear, also in the open page in the background. Changes that your role does not see in the list (for example a reason you may not read, or words behind the shown excerpt of the reason) do not show anything again.
+- **Change of the list:** When a facility ban is created, changed, expired or deleted, the rows reappear, also in the open page in the background. Changes that your role does not see in the list (for example a reason you may not read, or words behind the shown excerpt of the reason) do not show anything again.
 - **Handover:** In the handover the rows are always shown, without **×**.
 - **Without JavaScript:** **×** and the figure work as form buttons and reload the page.
 
-In the **people list** (`/clients/`) every person with an active entry ban carries the red badge **Facility ban** next to the pseudonym, in the table and in the card on a phone. It names no reason and follows the same visibility rule as the red rows in the Timeline.
+In the **people list** (`/clients/`) every person with an active facility ban carries the red badge **Facility ban** next to the pseudonym, in the table and in the card on a phone. It names no reason and follows the same visibility rule as the red rows in the Timeline.
 
-**Creating an entry ban:** Choose the document type "Hausverbot" and assign a person; without a person the application rejects the ban. "Pseudonym only" is enough as a contact stage. Existing bans without a person stay editable and can be deactivated.
+**Creating a facility ban:** Choose the document type "Hausverbot" and assign a person; without a person the application rejects the ban. "Pseudonym only" is enough as a contact stage. Existing bans without a person stay editable and can be deactivated.
 
 ---
 
@@ -303,7 +303,7 @@ In the **people list** (`/clients/`) every person with an active entry ban carri
 
 ### Events list
 
-The **Events list** (`/events/`) is a working list spanning multiple days, for example “all crisis conversations last month” or “my entries this week”. The Timeline remains the daily view with activities, tasks and entry bans.
+The **Events list** (`/events/`) is a working list spanning multiple days, for example “all crisis conversations last month” or “my entries this week”. The Timeline remains the daily view with activities, tasks and facility bans.
 
 Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](../screenshots/kontakte-mobil-en.webp).
 
@@ -325,13 +325,13 @@ Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](
 | **Anonymous** | All, only anonymous or only non-anonymous contacts |
 | **Entry channel** | **Without tally** shows contacts not created through the tally, **Tally only** those counted through it |
 | **Field filters** | Choose the type first, then filter Yes/No, single choice, multiple choice, number range or date range |
-| **Only valid entry bans** | Same rule as the banner: Active is Yes and Until is empty or has not expired; available only if you may see every active entry-ban type |
+| **Current facility bans only** | Same rule as the banner: Active is Yes and Until is empty or has not expired; available only if you may see every active facility-ban type |
 
 **Field conditions:** Different fields apply together (**AND**); several selected values within one field are alternatives (**OR**). Number and date bounds are inclusive. **No** also includes `null` and a missing key. **Not filled in** for single choice, multiple choice, number and date includes missing values, `null`, `""` and `[]`; it can be combined with options or a range. Only active, assigned, unencrypted fields within your role's sensitivity limit and with **Offer as a field filter** enabled are offered. Text and file fields cannot be filtered; inactive choice options remain selectable for old entries. Changing the type or removing its chip clears its field conditions. Chips show active conditions and can be removed individually. Without JavaScript, first apply the type with **Filter**, then choose field conditions and select **Filter** again.
 
 Under **Exclude**, choose which options to leave out. Excluding an option also includes records with an empty field. To show only filled fields, exclude **Not filled in** or **No date**. You can do this in People and Cases too, including for fields of a selected contact type. Contacts also offers **Exclude document type** and **Exclude creator**.
 
-**Entry bans:** **Active: Yes** checks the field value alone and also shows expired bans. **Only valid entry bans** additionally checks the end date, using the banner's rule. The switch and the link in the Timeline's entry-ban block are absent if no active entry-ban type exists or your role cannot see all active entry-ban types; individual ban-field sensitivity levels do not determine this permission.
+**Facility bans:** **Active: Yes** checks the field value alone and also shows expired bans. **Current facility bans only** additionally checks the end date, using the banner's rule. The switch and the link in the Timeline's facility-ban block are absent if no active facility-ban type exists or your role cannot see all active facility-ban types; individual ban-field sensitivity levels do not determine this permission.
 
 On this page the header search field searches the Events list: the list filters as you type, and the term appears as a **Search: …** chip beside the active filters. The list has no second search field. The search scope matches global search (#1862, [ADR-043](../adr/043-suchraum-volltextsuche.md)): event search text contains only unencrypted fields with effective **Normal** sensitivity. Encrypted, elevated or high field values, case titles and file contents are excluded. Global search suggestions open here only with **Search everywhere ↓** or the Arrow-down key (see [Search](#6-search)). Contacts belonging to people in the trash are excluded when a search term is used. **Reset all** opens the unfiltered list again and also clears the search term.
 
@@ -363,7 +363,7 @@ The **Day and shift** widget leads to the Timeline, events and activities of a g
 
 To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows up to ten pinned views. If a view can no longer be used, its shortcut opens the view details, where you can adjust or unpin it.
 
-Expand or collapse the details in the **Entry bans** widget. Changes to visible entry bans bring the updated notice back. You can still open the visible count if you hide the widget.
+Expand or collapse the details in the **Facility bans** widget. Changes to visible facility bans bring the updated notice back. You can still open the visible count if you hide the widget.
 
 **Manager** -- title "Lead work center", GDPR workflows, retention, and statistics:
 
@@ -675,7 +675,7 @@ The **Contact entry** block combines a type, field conditions and a period. The 
 
 Valid own field conditions or a used contact block produce `LIST_FIELD_FILTER` once per normalized filter state in the session, without values or person identifiers. Type selection alone, stage, age, the ban shortcut alone and discarded conditions do not produce this entry. The search term is not part of this filter state: typing in the search field does not produce an entry per keystroke. The search term is not stored automatically; its chip removes it. [Saved filters and columns](#2b-personal-list-views) are available here too.
 
-> **Note:** People with an active entry ban carry the red badge **Facility ban** in the list (see [Entry Ban banner](#entry-ban-banner)).
+> **Note:** People with an active facility ban carry the red badge **Facility ban** in the list (see [Facility ban banner](#facility-ban-banner)).
 
 ### Person Detail Page and Chronology
 
@@ -1474,4 +1474,4 @@ Phone, email, date and address patterns are detected heuristically and locally o
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- source-hash: 0f26ae3ddc5493be3d5be354d5270df007bc51e0 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- translation-date: 2026-12-09 -->

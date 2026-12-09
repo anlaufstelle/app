@@ -320,7 +320,7 @@ Consumers that want to answer "does this type/field template appear in a report?
 
 - **`key` vs. `ziel` vs. `label` — three different things.** `key` is the report key (the value in `report_key`; for a behaviour report, the `system_type` value). `ziel` is what `resolve()` returns: **backend-specific**, and for `snapshot_enabled` reports a **persisted** key — German plain text, never `gettext_lazy` (otherwise the stored data depends on the language of the writing process, see [§ 2](#2-api-reference)). Without `ziel` a key resolves to itself. `label` is the **translated name of the key** and is canonical facility-wide: if two reports declare the same key with different labels, the registry raises `ImproperlyConfigured`.
 - **One key, no second path** (#1849, decision E-E). Only `report_key` decides: set and declared ⇒ match, anything else ⇒ no match. The former slug secondary key was invisible (you had to work it out from the slug) and produced a disclosure leak in #1785 — a ban type with the slug `kontakt` pulled its events into the report. The repair rule that came with it ("a set first-stage key wins including its exclusions") is gone too: there is nothing left to lock out.
-- **`bindet="system_type"` only for behaviour reports.** `ban-overview` reports on entry bans and stays bound to the system identifier for good — the deviation belongs in the declaration, not in a comment.
+- **`bindet="system_type"` only for behaviour reports.** `ban-overview` reports on facility bans and stays bound to the system identifier for good — the deviation belongs in the declaration, not in a comment.
 - **At most one field template per (type, field key)** (decision E-J). At type level multiple assignment is the whole point; at field level the backend reads **values per event**, so two templates with the same key would mean double-counted minutes. Validated at the form, the service and the package loader; if the duplicate binding arises anyway, the backend counts **neither** field and reports `duplicate_field_binding`.
 - **`category` never.** It is pure UI grouping, freely editable — regrouping in the config UI must never move report figures ([ADR-034](../adr/034-config-ui-category-system-type.md)).
 - **Keep the declaration conservative.** Only add what unambiguously belongs to a category. The key `excluded` is reserved ("explicitly belongs in no report") and must not be declared — the registry raises `ImproperlyConfigured` otherwise.
@@ -726,5 +726,5 @@ Before committing: `make verify-fast` (lint, checks, type check, unit tests). Fo
 
 <!-- translation-source: docs/reporting-plugins.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- translation-date: 2026-12-09 -->
 <!-- source-hash: 56484c62f904911d4310c3724f2da059791d00b6 -->
