@@ -372,7 +372,7 @@ pre-commit run --all-files               # run all commit-stage hooks against th
 **Two stages:**
 
 - **Commit-stage:** Ruff lint+format, `makemigrations --check`, `mypy`, translation version, `pip-compile` on lock-file drift. Runs in under 5 s.
-- **Pre-push:** `make lint && make deps-check && make check` — the solo-maintainer replacement for required status checks. Branch protection with required status checks does not fire on a direct `git push` to `main`; the pre-push hook therefore catches exactly what would otherwise produce red CI after a push (lock drift, format drift, migration drift). Runs in ~10 s. Tests remain in CI.
+- **Pre-push:** `make lint && make deps-check && make check` — the solo-maintainer replacement for required status checks. Branch protection with required status checks does not fire on a direct `git push` to `main`; the pre-push hook therefore catches exactly what would otherwise produce red CI after a push (lock drift, format drift, migration drift). Runs in ~10 s. Tests remain in CI. A hook of its own then runs `make dco-check` for `origin/main..HEAD` (see [DCO](#developer-certificate-of-origin-dco)).
 
 > **Activate the venv before EVERY push** (lesson from the v0.89.0 handoff): the `pre-push` hook invokes `pre-commit`. Without an activated venv **every** push aborts with `pre-commit not found. Did you forget to activate your virtualenv?`. On a **tag** push this is particularly treacherous — git then only reports `failed to push some refs`, the tag stays behind locally without a word, and it may not surface until several steps later at the tag-push gate (`release-verify-tags.sh`). So run `. .venv/bin/activate` (or a one-off `PATH="$PWD/.venv/bin:$PATH" git push …`) — **not** `--no-verify`, which bypasses the quick CI.
 
@@ -967,7 +967,9 @@ We cannot accept pull requests without a sign-off; a forgotten sign-off can be a
 
     make dco-check RANGE=origin/main..HEAD
 
-The check is a local maintainer/dev-only tool. In the public source tree the
+For each commit the check verifies the sign-off, a cryptographic signature, an
+allowed author and committer identity, the absence of credits to AI tools, and the
+title format. It is a local maintainer/dev-only tool. In the public source tree the
 target reports that it is unavailable; inspect the `Signed-off-by` lines with
 `git log --format=full origin/main..HEAD` instead. The unavailability message is
 not a successful DCO check. There is no server-side enforcement; enabling the GitHub DCO
@@ -1077,5 +1079,5 @@ src/
 
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-06 -->
-<!-- source-hash: 68049399e6a3942245aa87fc1c783fab0499de7a -->
+<!-- translation-date: 2026-12-09 -->
+<!-- source-hash: bb79e2bd6ce2388512020baf0b4e688a600ddef7 -->
