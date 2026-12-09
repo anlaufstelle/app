@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Security
+
+- **Anmeldung und Wiederherstellung** (#3232) — Nach vielen Fehlversuchen antwortet die Anmeldung für das Systemkonto wie für jedes andere Konto und verrät so seinen Namen nicht mehr. Solange der Link der vorigen Mail funktioniert, verschicken weitere Anfragen je Konto höchstens alle 15 Minuten eine neue Passwort-Reset- oder Entsperr-Mail.
+
 ### Changed
 
 - **Englischer Begriff für Hausverbote** (#3232) — Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“, auch auf der Startseite, im Zeitstrom, bei den Modulen und beim Systemtyp eines Dokumentationstyps.

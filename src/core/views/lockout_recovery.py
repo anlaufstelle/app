@@ -37,6 +37,13 @@ from core.services.security import (
 from core.services.security import unlock as unlock_user
 from core.services.security.lockout_recovery import consume_recovery_token
 from core.services.security.origin import build_external_url
+from core.services.security.recovery_mail import (
+    COOLDOWN_REASON,
+    UNLOCK_FLOW,
+    claim_mail,
+    first_suppression,
+    release_mail,
+)
 from core.signals.audit import _set_session_vars, get_client_ip
 from core.utils.formatting import same_email_address
 from core.utils.ratelimit import ratelimit
@@ -108,6 +115,22 @@ class LockoutRecoveryRequestView(FormView):
         # The token anchors on the latest failed login of this account.
         _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
         token = build_recovery_token(user)
+        # Refs #3232: one unlock mail per account within the cooldown, counted
+        # apart for links already spent when mailed (no failed login since the
+        # last unlock), so such a link never holds back a working one. Only
+        # the first suppressed request of a cooldown is audited, so repeated
+        # requests cannot flood the audit log; the caller sees no difference.
+        link_works = verify_recovery_token(token) is not None
+        if not claim_mail(UNLOCK_FLOW, user, link_works=link_works):
+            if first_suppression(UNLOCK_FLOW, user, link_works=link_works):
+                log_audit_event(
+                    self.request,
+                    AuditLog.Action.PASSWORD_RESET_REQUESTED,
+                    user=user,
+                    facility=getattr(user, "facility", None),
+                    detail={"flow": "lockout_recovery_token", "reason": COOLDOWN_REASON},
+                )
+            return
         confirm_path = reverse_lazy("core:lockout_recovery_confirm", kwargs={"token": token})
         # Refs #1967: scheme and host come from EXTERNAL_ORIGIN, not from the
         # request -- the unlock link carries a token and must not point to a
@@ -129,6 +152,8 @@ class LockoutRecoveryRequestView(FormView):
             )
         except Exception:
             logger.exception("Sending the recovery mail failed")
+            # No working link reached the mailbox, so no cooldown either.
+            release_mail(UNLOCK_FLOW, user, link_works=link_works)
         log_audit_event(
             self.request,
             AuditLog.Action.PASSWORD_RESET_REQUESTED,

@@ -48,5 +48,5 @@ The **General key figures** and **Example Activity Report** cards apply disclosu
 
 <!-- translation-source: docs/security-notes.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 2940ded762af08937875fae346bae1aa8f602764 -->
+<!-- source-hash: d931374df5570da88e27bba0b6c30d66c7fd8431 -->
 <!-- translation-date: 2026-12-06 -->

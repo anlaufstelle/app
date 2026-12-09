@@ -144,16 +144,18 @@ class TestAuditLogCreationAllowlist:
         },
         # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
         # Refs #3134: validating the forwarded client address shifts every handler by five lines.
+        # Refs #3232: the failed-login branch no longer hands the alarm count to the view, which
+        # shifts every later write by three lines; no new write site.
         "core/signals/audit.py": {
             120: "on_user_logged_in — auth signal, kein Request",
             139: "on_user_logged_out — auth signal",
             172: "on_user_login_failed — no-facility branch",
-            190: "on_user_login_failed — with-facility branch",
-            274: "post_save User — request-driven creation (Refs #1871)",
-            302: "post_save User — role change detection (actor attribution, Refs #1369)",
-            321: "post_save User — deactivation detection (actor attribution, Refs #1369)",
-            353: "post_save User — MFA requirement change (Refs #2172)",
-            374: "post_save User — deletion approval permission change (Refs #1053/#1369)",
+            187: "on_user_login_failed — with-facility branch",
+            271: "post_save User — request-driven creation (Refs #1871)",
+            299: "post_save User — role change detection (actor attribution, Refs #1369)",
+            318: "post_save User — deactivation detection (actor attribution, Refs #1369)",
+            350: "post_save User — MFA requirement change (Refs #2172)",
+            371: "post_save User — deletion approval permission change (Refs #1053/#1369)",
         },
     }
 
@@ -321,6 +323,11 @@ class TestAuditDetailKeyInventory:
             "AUDIT_DETAIL_KEYS deklariert (Refs #1960)",
         ),
         "core/views/attachments.py": (1, "self._audit_detail(...) der Anhang-Domaene"),
+        "core/views/auth.py": (
+            1,
+            "Refs #3232: reset request audit carries email_hash and, for the first request held back by "
+            "the mail cooldown, reason; both keys are declared in AUDIT_DETAIL_KEYS",
+        ),
         "core/views/mixins.py": (1, "**extra + **release_detail(...) des Export-Helpers"),
     }
 

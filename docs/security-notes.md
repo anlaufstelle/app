@@ -1838,6 +1838,7 @@ erzeugt — zählt Fehlversuche
 **je Quell-IP**. Fremde Falschpasswörter sperren den Login des Opfers von dessen eigener IP damit
 **nicht** mehr; der frühere *harte* Victim-Lockout ist geschlossen.
 Ausgenommen ist die Rolle `super_admin`: Sie wird nie gesperrt (Break-Glass-Konto, `is_locked` in `core.services.security.login_lockout`) und ist deshalb auf das IP- und Username-Limit angewiesen.
+Die Anmeldung antwortet auf Fehlversuche für dieses Konto genauso wie für jedes andere und für unbekannte Namen, damit der Name des Break-Glass-Kontos nicht an der Antwort erkennbar ist; gehäufte Fehlversuche meldet stattdessen der Alarm `super_admin_bruteforce` (#3232).
 
 ### Trade-off — warum das `10/h`-Username-Limit bleibt
 
@@ -1862,6 +1863,34 @@ deutlich begrenzt:
 - erzeugt **keinen** `is_locked`-Zustand (kein Account-Lockout, keine Admin-Entsperrung nötig);
 - **Recovery-Pfade bleiben frei**: Password-Reset und die übrigen Auth-Flows bucketen nicht auf
   denselben Username-Schlüssel und sind IP-basiert erreichbar.
+
+**Abkühlzeit für Reset- und Entsperr-Mails** (#3232):
+Damit eine bekannte Adresse nicht im Takt des IP-Limits Mails erhält, geht je Konto und Ablauf
+(Passwort-Reset, Entsperrung) höchstens eine Mail je 15 Minuten hinaus (`RECOVERY_MAIL_COOLDOWN_SECONDS`),
+solange der Link der vorigen Mail funktioniert.
+Die Abwägung oben bleibt dabei bestehen, denn die Abkühlzeit sperrt die Wiederherstellung nicht:
+
+- Sie beginnt erst, wenn die Mail an den Mailserver übergeben ist; scheitert der Versand, gibt es keine.
+- Sie dauert nie länger, als der Link der vorigen Mail gilt (Reset standardmäßig 2 Stunden, Entsperrung 30 Minuten),
+  und endet sofort, wenn dieser Link ungültig wird: beim Reset durch eine Änderung von Passwort,
+  Adresse oder letzter Anmeldung, bei der Entsperrung durch eine spätere Entsperrung.
+- Ein Entsperr-Link gilt nur, wenn das Konto seit der letzten Entsperrung neue Fehlversuche hat; sonst
+  ist er schon beim Versand verbraucht. Für solche Links läuft eine eigene Abkühlzeit. Sie hält keinen
+  brauchbaren Link zurück: Hat das Konto wieder Fehlversuche, geht sofort eine Mail mit brauchbarem
+  Link hinaus, und erst sie startet die Abkühlzeit für brauchbare Links. Weitere Fehlversuche
+  entwerten diesen Link nicht. Je Konto und Abkühlzeit sind es so höchstens zwei Entsperr-Mails.
+- Wird eine Anfrage zurückgehalten, während das Konto gesperrt ist, liegt im Postfach also immer ein
+  gültiger Link.
+- Es gibt keinen Deckel je Zieladresse, der sich nicht von selbst wieder öffnet. Fordert ein Dritter die
+  Mail an, erhält das Konto genau diese Mail; erst eine weitere Anfrage innerhalb der Abkühlzeit
+  verschickt nichts, und auch das nur, solange der Link der vorigen Mail funktioniert oder nicht
+  gebraucht wird.
+- Die Antwort an den Anfragenden ist dieselbe wie bei Versand oder unbekannter Adresse. Eine gedrosselte
+  Anfrage ist etwa so schnell wie eine für eine unbekannte Adresse; der Laufzeitunterschied zwischen
+  einer Anfrage mit und einer ohne Versand bleibt als Restrisiko, wie zwischen bekannter und
+  unbekannter Adresse.
+- Im Audit-Log steht je Konto, Ablauf und Abkühlzeit höchstens ein Eintrag für gedrosselte Anfragen
+  (`reason: "mail_cooldown"`), damit Wiederholungen das Log nicht fluten.
 
 ### Monitoring statt hartem Fix
 

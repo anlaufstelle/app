@@ -89,6 +89,11 @@ HEALTH_DISK_REQUIRED = env_bool("DJANGO_HEALTH_DISK_REQUIRED", default=True)
 # auch die Einladungs-Gueltigkeit verkuerzen.
 PASSWORD_RESET_TIMEOUT = env_int("DJANGO_PASSWORD_RESET_TIMEOUT", 2 * 60 * 60)
 
+# Refs #3232: at most one reset mail and one unlock mail per account within
+# this cooldown; the link of the previous mail stays valid meanwhile. The
+# effective cooldown never exceeds the lifetime of the link it protects.
+RECOVERY_MAIL_COOLDOWN_SECONDS = 15 * 60
+
 # L4 (Refs #1375): Getrennte Gueltigkeit fuer Einladungs-Setup-Links. Ein neu
 # eingeladener Mitarbeitender braucht realistisch Tage, um den Link zu oeffnen —
 # daher laenger als der Reset-Timeout. Default 3 Tage; per ENV anpassbar.

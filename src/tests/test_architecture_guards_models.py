@@ -829,7 +829,7 @@ class TestTenantModelScopeGuard:
     # keine Session und damit kein ``request.current_facility`` — die Facility
     # ist erst das *Ergebnis* der Identifikation, nicht ihre Voraussetzung.
     _VIEWS_ALLOWLIST = {
-        "auth.py:RateLimitedPasswordResetView.form_valid:User": (
+        "auth.py:RateLimitedPasswordResetView._audit_request:User": (
             "Passwort-Reset: E-Mail-Lookup vor jeder Authentifizierung; Anti-Enumeration "
             "ist separat geloest (identische Antwort mit/ohne Treffer, Refs #598/#791)."
         ),
@@ -1080,6 +1080,10 @@ class TestTenantModelScopeGuard:
         "security/lockout_recovery.py:_latest_failed_anchor:AuditLog": (
             "Fehlversuchs-Anker zum bereits aufgeloesten ``user`` — die Sperre gilt am "
             "Login und damit VOR jedem Facility-Kontext (pre-auth)."
+        ),
+        "security/recovery_mail.py:_link_state:AuditLog": (
+            "Latest unlock of the already resolved ``user`` that keys the unlock-mail "
+            "cooldown (Refs #3232) -- pre-auth like the recovery token next to it."
         ),
         "security/lockout_recovery.py:verify_recovery_token:AuditLog": (
             "Prueft Anker und Entsperrung zum ``user`` aus dem signierten Token — "

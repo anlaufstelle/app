@@ -18,12 +18,14 @@ from django.views.i18n import set_language
 from django_ratelimit import UNSAFE
 
 from core.constants import RATELIMIT_MUTATION
+from core.forms.password_reset import CooldownPasswordResetForm
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
 from core.models import AuditLog, User
 from core.models.settings import DEFAULT_SESSION_ABSOLUTE_HOURS
 from core.services.audit import hmac_hash_email, log_audit_event
 from core.services.security import RevocationReason, invite_token_generator, is_locked, revoke_credentials
 from core.services.security.origin import external_link_context
+from core.services.security.recovery_mail import COOLDOWN_REASON
 from core.services.security.session_rotation import rotate_session_after_privilege_gain
 from core.signals.audit import get_client_ip
 from core.utils.formatting import same_email_address
@@ -79,6 +81,11 @@ class CustomLoginView(auth_views.LoginView):
     - Username-Limit (10/h): schützt vor verteilten Angriffen auf einen Account
       (Botnet mit rotierenden IPs). Ein echter Nutzer tippt nicht 10× in einer
       Stunde das falsche Passwort — dann geht er auf Password-Reset.
+
+    Failed logins of the system account get the ordinary answer, also past
+    the alarm threshold: a distinct status or header would tell an anonymous
+    caller which name belongs to the one account that is never locked. The
+    failed-login signal raises the alarm instead (Refs #3232).
     """
 
     template_name = "auth/login.html"
@@ -91,22 +98,6 @@ class CustomLoginView(auth_views.LoginView):
 
     def get_success_url(self):
         return resolve_post_login_url(self.request, self.get_redirect_url())
-
-    def form_invalid(self, form):
-        count = getattr(self.request, "super_admin_failed_login_count", 0)
-        if count:
-            from django_ratelimit.exceptions import Ratelimited
-
-            from core.services.security.login_lockout import LOCKOUT_THRESHOLD
-            from core.views.errors import permission_denied
-
-            # Retry advice only: failed passwords never occupy sleeping workers
-            # or establish a lock that rejects a subsequent valid password.
-            self.request.rate_limit_reason = "super_admin_backoff"
-            response = permission_denied(self.request, Ratelimited())
-            response["Retry-After"] = str(2 ** min(count - LOCKOUT_THRESHOLD, 3))
-            return response
-        return super().form_invalid(form)
 
     def form_valid(self, form):
         # Account-Lockout (Refs #612): Nach 10 Fehlversuchen in 15 Minuten
@@ -260,7 +251,9 @@ class CustomLogoutView(auth_views.LogoutView):
 @method_decorator(ratelimit(key="ip", rate="5/m", method=UNSAFE, block=True), name="dispatch")
 @method_decorator(anonymous_session_required, name="dispatch")
 class RateLimitedPasswordResetView(auth_views.PasswordResetView):
-    """Password reset with rate limiting and audit logging."""
+    """Password reset with rate limiting, a per-account mail cooldown and audit logging."""
+
+    form_class = CooldownPasswordResetForm
 
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
@@ -272,8 +265,28 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
         einem Account zugeordnet ist (Anti-Enumeration). Im Audit-Log wird der
         User nur eingetragen, wenn genau ein eindeutiger Treffer existiert —
         das ist für Admin-Forensik relevant, ohne PII-Enumeration via Logs.
+
+        A request whose accounts are all within the mail cooldown sent
+        nothing: only the first such request of a cooldown is audited, with
+        a fixed reason, so repeated requests cannot flood the audit log
+        (Refs #3232).
         """
-        email = form.cleaned_data.get("email", "")
+        # Refs #1967: Protokoll und Host des Reset-Links kommen aus
+        # EXTERNAL_ORIGIN, nicht aus ``request.is_secure()``/der aktuellen
+        # Site. ``extra_email_context`` ist dafuer der richtige Hebel — es wird
+        # in ``PasswordResetForm.save()`` zuletzt in den Mail-Kontext gemergt
+        # und schlaegt damit beide abgeleiteten Werte. ``domain_override``
+        # ueberschriebe dagegen nur ``domain`` und liesse ``protocol`` am
+        # Request haengen.
+        self.extra_email_context = {**(self.extra_email_context or {}), **external_link_context()}
+        response = super().form_valid(form)
+        only_suppressed = form.mails_suppressed and not form.mails_attempted
+        if only_suppressed and not form.suppression_to_audit:
+            return response
+        self._audit_request(form.cleaned_data.get("email", ""), cooldown=bool(only_suppressed))
+        return response
+
+    def _audit_request(self, email, *, cooldown):
         matched_user = None
         facility = None
         try:
@@ -297,6 +310,9 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
         # DSGVO-Datenminimierung. Stattdessen HMAC-Hash schreiben — Lookup
         # bei bekannter E-Mail bleibt moeglich (gleiche E-Mail -> gleicher
         # Hash), eingegebene Adressen leben aber nicht 24 Monate weiter.
+        detail = {"email_hash": hmac_hash_email(email)} if email else {}
+        if cooldown:
+            detail["reason"] = COOLDOWN_REASON
         log_audit_event(
             self.request,
             AuditLog.Action.PASSWORD_RESET_REQUESTED,
@@ -304,18 +320,8 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
             facility=facility,
             target_type="User" if matched_user else "",
             target_id=str(matched_user.pk) if matched_user else "",
-            detail={"email_hash": hmac_hash_email(email)} if email else {},
+            detail=detail,
         )
-
-        # Refs #1967: Protokoll und Host des Reset-Links kommen aus
-        # EXTERNAL_ORIGIN, nicht aus ``request.is_secure()``/der aktuellen
-        # Site. ``extra_email_context`` ist dafuer der richtige Hebel — es wird
-        # in ``PasswordResetForm.save()`` zuletzt in den Mail-Kontext gemergt
-        # und schlaegt damit beide abgeleiteten Werte. ``domain_override``
-        # ueberschriebe dagegen nur ``domain`` und liesse ``protocol`` am
-        # Request haengen.
-        self.extra_email_context = {**(self.extra_email_context or {}), **external_link_context()}
-        return super().form_valid(form)
 
 
 # Refs #2034: ``View.as_view()`` kopiert ``cls.dispatch.__dict__`` auf die

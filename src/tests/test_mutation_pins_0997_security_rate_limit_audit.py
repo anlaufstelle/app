@@ -1,10 +1,13 @@
 """Rate-limit identity, isolation, expiry and warning contracts.
 
 Source: mutation delta of the release-0.99.7 checkpoint, 33 mutants.
-Groups: pre-auth identity and facility fallback (9), request facility (3),
-facility buckets (5), account buckets (3), backoff reason (7), expiry (1),
-structured warning facility (5). Public audit_rate_limit calls persist real
-entries; the failure test replaces only the unavailable audit sink.
+Groups: request facility (3), facility buckets (5), account buckets (3),
+expiry (1), structured warning facility (5). The pre-auth identity and the
+backoff reason left the code with the separate system-account answer on the
+login page (Refs #3232); their tests now pin that an unauthenticated request
+names no account and that the home facility is the fallback. Public
+audit_rate_limit calls persist real entries; the failure test replaces only
+the unavailable audit sink.
 """
 
 import json
@@ -40,17 +43,21 @@ def _entries():
 
 
 @pytest.mark.parametrize("request_user", [AnonymousUser(), SimpleNamespace()], ids=["anonymous", "no-auth-attribute"])
-def test_known_failed_login_retains_identity_and_fallback_facility(rf, staff_user, request_user):
-    """Pre-auth audit keeps the known account and its facility without request scope.
-
-    x_audit_rate_limit__mutmut_26, x_audit_rate_limit__mutmut_27,
-    x_audit_rate_limit__mutmut_32, x_audit_rate_limit__mutmut_33,
-    x_audit_rate_limit__mutmut_48, x_audit_rate_limit__mutmut_56,
-    x_audit_rate_limit__mutmut_61, x_audit_rate_limit__mutmut_62,
-    x_audit_rate_limit__mutmut_103.
-    """
+def test_unauthenticated_request_names_no_account(rf, request_user):
+    """Without a signed-in account the entry names neither account nor facility."""
     request = _request(rf, request_user)
-    request.failed_login_user = staff_user
+
+    audit_rate_limit(request)
+
+    entry = _entries().get()
+    assert entry.user is None
+    assert entry.facility is None
+    assert entry.detail == {"path_class": "/login/", "reason": "request_rate"}
+
+
+def test_signed_in_account_without_selected_facility_falls_back_to_its_own(rf, staff_user):
+    """The account's home facility applies when the request selected none."""
+    request = _request(rf, staff_user)
 
     audit_rate_limit(request)
 
@@ -106,26 +113,6 @@ def test_accounts_in_one_facility_have_independent_buckets(rf, staff_user, facil
         audit_rate_limit(request)
 
     assert sorted(_entries().values_list("user_id", flat=True)) == sorted([staff_user.pk, other.pk])
-
-
-def test_pre_auth_backoff_keeps_reason_and_system_identity(rf, super_admin_user):
-    """Backoff overrides the default reason and retains the known system account.
-
-    x_audit_rate_limit__mutmut_102, x_audit_rate_limit__mutmut_34,
-    x_audit_rate_limit__mutmut_39, x_audit_rate_limit__mutmut_40,
-    x_audit_rate_limit__mutmut_42, x_audit_rate_limit__mutmut_43,
-    x_audit_rate_limit__mutmut_44.
-    """
-    request = _request(rf, AnonymousUser())
-    request.failed_login_user = super_admin_user
-    request.rate_limit_reason = "super_admin_backoff"
-
-    audit_rate_limit(request)
-
-    entry = _entries().get()
-    assert entry.user == super_admin_user
-    assert entry.facility is None
-    assert entry.detail == {"path_class": "/login/", "reason": "super_admin_backoff"}
 
 
 def test_bucket_expires_after_the_audit_interval(rf, staff_user):

@@ -28,13 +28,7 @@ def audit_rate_limit(request, *, reason="request_rate"):
     else:
         path_class = mask_url(request.path_info)
     request_user = getattr(request, "user", None)
-    user = (
-        request_user
-        if getattr(request_user, "is_authenticated", False)
-        else getattr(request, "failed_login_user", None)
-    )
-    if getattr(request, "rate_limit_reason", None) == "super_admin_backoff":
-        reason = "super_admin_backoff"
+    user = request_user if getattr(request_user, "is_authenticated", False) else None
     facility = getattr(request, "current_facility", None) or getattr(user, "facility", None)
     subject = f"{path_class}:{getattr(user, 'pk', '')}:{getattr(facility, 'pk', '')}"
     key = "rate-limit-audit:" + hashlib.sha256(subject.encode()).hexdigest()

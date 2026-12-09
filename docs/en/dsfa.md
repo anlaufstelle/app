@@ -34,11 +34,11 @@ Anonymization does not redact the audit log. Entries without a facility follow t
 
 ## Authentication and system-administration access
 
-Account lockout follows ten failed attempts within fifteen minutes per account and source IP, alongside sign-in rate limits (five attempts per minute per IP, ten per hour per username). System administration is exempt from account lockout; authentication alerts and retry guidance apply without introducing a new account lock (see TOM section 1.2).
+Account lockout follows ten failed attempts within fifteen minutes per account and source IP, alongside sign-in rate limits (five attempts per minute per IP, ten per hour per username). System administration is exempt from account lockout; an authentication alert applies without introducing a new account lock (see TOM section 1.2).
 
 PostgreSQL row-level security protects facility-bound sessions against cross-facility access even if the ORM layer is faulty. System-administration sessions set `app.is_super_admin` and permit cross-facility access. `SYSTEM_VIEW` records system-area calls and list/detail views for all registered admin models, including deletion requests, users, settings, audit logs, snapshots, templates, organization and facilities. If audit recording fails, output is blocked with HTTP 403. Events and event history show only metadata in the admin, without field contents.
 
 <!-- translation-source: src/core/dsgvo_templates/dsfa.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-09 -->
-<!-- source-hash: 10b73b2b59079def05caa9b36a8375e7a6820e95 -->
+<!-- source-hash: 79a9f135173971761e5f6e9ef5e317291e196ee0 -->

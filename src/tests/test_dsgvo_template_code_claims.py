@@ -1201,8 +1201,8 @@ _STALE_MFA_CLAIMS = ("Optionale 2FA", "sensible Rollen", "Argon2", "(30 Min)", "
 
 
 _DSFA_LOCKOUT_EXEMPTION = (
-    "; das Systemadministrationskonto ist von der Sperre ausgenommen; zusätzlich gelten Auth-Alarmierung "
-    "und Retry-Empfehlung ohne neue Kontosperre (TOM § 1.2)"
+    "; das Systemadministrationskonto ist von der Sperre ausgenommen; zusätzlich gilt eine Auth-Alarmierung "
+    "ohne neue Kontosperre (TOM § 1.2)"
 )
 
 

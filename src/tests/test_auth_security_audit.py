@@ -22,7 +22,7 @@ def _system_user(username):
 def test_failed_login_threshold_records_one_alarm_without_locking(client, super_admin_user):
     for attempt in range(12):
         response = client.post("/login/", {"username": super_admin_user.username, "password": "wrong"})
-        assert response.status_code in (200, 429)
+        assert response.status_code == 200
         alarms = AuditLog.objects.filter(user=super_admin_user, action=AuditLog.Action.SECURITY_VIOLATION)
         assert alarms.count() == (0 if attempt < 9 else 1)
     alarm = alarms.get()
@@ -76,17 +76,51 @@ def test_full_scan_delivers_existing_login_alarm(client, super_admin_user, first
 
 
 @override_settings(RATELIMIT_ENABLE=False)
-def test_super_admin_backoff_is_bounded_retry_advice_and_never_sleeps(client, super_admin_user):
+def test_system_account_failures_past_the_threshold_get_the_ordinary_answer(client, super_admin_user):
+    """A distinct answer past the alarm threshold would name the break-glass account."""
     with patch("time.sleep", side_effect=AssertionError("Workers must not sleep")):
-        for attempt in range(15):
+        for _ in range(15):
             response = client.post("/login/", {"username": super_admin_user.username, "password": "wrong"})
-            if attempt >= 9:
-                assert response.status_code == 429
-                assert int(response["Retry-After"]) == min(2 ** (attempt - 9), 8)
+            assert response.status_code == 200
+            assert "Retry-After" not in response
         assert (
             client.post("/login/", {"username": super_admin_user.username, "password": "testpass123"}).status_code
             == 302
         )
+
+
+def _tenth_failed_login(client, username):
+    # One source address per attempt keeps the IP limit out of the way, as a
+    # caller with several addresses would; the username limit stays active.
+    for attempt in range(10):
+        response = client.post(
+            "/login/", {"username": username, "password": "wrong"}, REMOTE_ADDR=f"10.40.40.{attempt + 1}"
+        )
+    return response
+
+
+def test_tenth_failure_does_not_tell_the_system_account_apart(client, super_admin_user, staff_user, ratelimit_enabled):
+    """System account, ordinary account and unknown name get the same answer."""
+    answers = {
+        name: _tenth_failed_login(client, name)
+        for name in (super_admin_user.username, staff_user.username, "nobody-with-this-name")
+    }
+
+    for name, response in answers.items():
+        assert response.status_code == 200, name
+        assert "Retry-After" not in response, name
+        assert response.templates[0].name == "auth/login.html", name
+    header_names = {name: sorted(response.headers) for name, response in answers.items()}
+    assert len({tuple(names) for names in header_names.values()}) == 1, header_names
+    errors = {name: response.context["form"].non_field_errors() for name, response in answers.items()}
+    assert len(set(map(tuple, errors.values()))) == 1, errors
+    assert next(iter(errors.values())), errors
+
+    # The alarm and the failed-login trail stay; the answer is no rejection.
+    alarm = AuditLog.objects.get(user=super_admin_user, action=AuditLog.Action.SECURITY_VIOLATION)
+    assert alarm.detail["reason"] == "super_admin_bruteforce"
+    assert AuditLog.objects.filter(user=super_admin_user, action=AuditLog.Action.LOGIN_FAILED).count() == 10
+    assert not AuditLog.objects.filter(action=AuditLog.Action.RATE_LIMITED).exists()
 
 
 @pytest.mark.django_db(transaction=True)
