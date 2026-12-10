@@ -31,3 +31,27 @@ it("filters the local chronicle by application day and document type from the UR
     expect(location.search).toBe("?date=2026-09-19");
     expect(page.events.map((row) => row.pk)).toEqual(["utc", "wall", "other"]);
 });
+
+it("writes filters chosen under the home address to the timeline address", () => {
+    history.replaceState(null, "", "/");
+    const page = factory();
+
+    page.clearFilters();
+    expect(location.pathname + location.search).toBe("/");
+
+    page.selectedDate = "2026-09-19";
+    page.applyFilters();
+    expect(location.pathname + location.search).toBe("/timeline/?date=2026-09-19");
+});
+
+it("moves a document type filter off the home address as well", () => {
+    history.replaceState(null, "", "/?lang=de");
+    const page = factory();
+
+    page.clearFilters();
+    expect(location.pathname + location.search).toBe("/?lang=de");
+
+    page.selectedType = "contact";
+    page.applyFilters();
+    expect(location.pathname + location.search).toBe("/timeline/?lang=de&doc_type=contact");
+});

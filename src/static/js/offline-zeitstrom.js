@@ -114,6 +114,8 @@
                     if (value) url.searchParams.set(key, value);
                     else url.searchParams.delete(key);
                 }
+                // The shell also answers "/" offline, where a filtered address is not a page online.
+                if (url.pathname === "/" && (this.selectedDate || this.selectedType)) url.pathname = "/timeline/";
                 history.replaceState(history.state, "", url);
             },
             clearFilters() {
