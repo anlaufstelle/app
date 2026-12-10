@@ -46,3 +46,7 @@ Einrichtungen arbeiten verschieden: Ein Awareness-Team dokumentiert anonym und o
 ## Nachtrag 2026-12-06: Englische Datenschutzadressen (#3194)
 
 Der Absatz „Betroffenenrechte“ legte bei der Annahme fest: „Das Präfix `/datenschutz/` bleibt deutsch wie die übrigen Datenschutzadressen.“ Diese Festlegung ist durch #3194 überholt: Alle Adressen sind englisch, auch die Datenschutzadressen (`/privacy/`, `/gdpr/`), und die früheren deutschen Adressen leiten nicht weiter. Bei der Umstellung am 2026-12-03 wurden im Absatz nur die Pfade ersetzt (`/datenschutz/betroffenenrechte/` durch `/privacy/data-subject-rights/`); der dadurch widersprüchliche Satz ist gestrichen. Der Wächter [`test_architecture_guards_url_paths.py`](../../src/tests/test_architecture_guards_url_paths.py) lehnt bekannte deutsche Pfadsegmente ab.
+
+## Nachtrag 2026-12-10: Alte Übergabe-Links antworten mit 404 (#3232)
+
+Der Satz im Absatz „Aus heißt 404“, dass alte Links mit `?view=uebergabe` bei ausgeschaltetem Modul in den Zeitstrom führen, ist durch den [Nachtrag 2026-12-10 in ADR-055](055-englische-url-pfade-ohne-weiterleitungen.md#nachtrag-2026-12-10-zwei-alte-linkformen-antworten-mit-404-3232) aufgehoben. Diese Links auf `/` und `/timeline/` antworten mit 404, ob das Modul eingeschaltet ist oder nicht.
