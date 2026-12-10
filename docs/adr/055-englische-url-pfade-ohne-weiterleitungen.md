@@ -28,7 +28,7 @@ Begründung: Es gibt keine Installationen auf Ständen vor 1.0, deren Lesezeiche
   - Routennamen (`name=`) und Viewklassen gehören nicht zum Pfad und sind teils deutsch geblieben, etwa `core:datenschutz_uebersicht` oder `core:zeitstrom_feed_partial`. Ihre Umstellung gehört zur Umstellung der Codesprache (#1548).
   - Die heruntergeladenen DSGVO-Dokumente behalten ihre deutschen Dateinamen (etwa `verarbeitungsverzeichnis.md`); nur die Adresse ist englisch.
   - Werte in Platzhaltern prüft der Wächter nur für Hilfe-Slugs, Hilfe-Anker und DSGVO-Dokumentschlüssel. Kennungen, Slugs aus der Konfiguration einer Einrichtung und die Namen der mitgelieferten Katalogpakete (`/config/packages/catalog/beratungsstelle/`) erfasst er nicht.
-  - Abfrageparameter prüft der Wächter nicht. Die alten Linkformen mit Abfrageparametern regelt der [Nachtrag 2026-12-10](#nachtrag-2026-12-10-alte-linkformen-mit-abfrageparametern-antworten-mit-404-3232).
+  - Abfrageparameter prüft der Wächter nicht. Mit 404 antworten nur die zwei Linkformen aus dem [Nachtrag 2026-12-10](#nachtrag-2026-12-10-zwei-alte-linkformen-antworten-mit-404-3232). Andere Seiten nehmen ihre Parameter weiter an, auch alte Werte wie `?view=berichte` und `?period=…` unter `/statistics/` oder `?due=week` unter `/workitems/`.
 - Spätere ADR-Nachträge folgen der Regel: [ADR-054, Nachtrag 2026-12-06](054-modulschalter-je-einrichtung.md) zu den englischen Datenschutzadressen und [ADR-023, Nachtrag 2026-12-06](023-k-anonymization-statistik.md) zur entfernten Adresse `/statistics/external/`.
 
 ## Alternatives considered
@@ -41,11 +41,11 @@ Begründung: Es gibt keine Installationen auf Ständen vor 1.0, deren Lesezeiche
 - [`src/core/urls/`](../../src/core/urls/) — URL-Konfiguration
 - [Doku-Konventionen](../README.md#konventionen) — keine Installationen auf Vor-1.0-Ständen
 
-## Nachtrag 2026-12-10: Alte Linkformen mit Abfrageparametern antworten mit 404 (#3232)
+## Nachtrag 2026-12-10: Zwei alte Linkformen antworten mit 404 (#3232)
 
-Nach der Annahme leiteten noch zwei alte Linkformen weiter. Der Maintainer hat am 09.12.2026 entschieden, dass auch sie mit 404 antworten. Damit gilt Regel 2 für Links mit Abfrageparametern ebenso:
+Nach der Annahme leiteten noch zwei alte Linkformen weiter. Der Maintainer hat am 09.12.2026 entschieden, dass auch diese beiden ohne Weiterleitung mit 404 antworten:
 
-- `/` mit einem der Zeitstrom-Filterschlüssel `date`, `time_filter`, `type`, `doc_type` oder `view` antwortet angemeldeten Konten jeder Rolle mit 404, gleich welcher Wert folgt. `/` ohne diese Schlüssel bleibt die Startseite.
+- `/` mit einem der Zeitstrom-Filterschlüssel `date`, `time_filter`, `type`, `doc_type` oder `view` (darunter `?view=uebergabe`) antwortet angemeldeten Konten jeder Rolle mit 404, gleich welcher Wert folgt. `/` ohne diese Schlüssel bleibt die Startseite.
 - `/timeline/?view=uebergabe` antwortet angemeldeten Konten jeder Rolle mit 404. Die Übergabe liegt unter `/handover/`.
 
 Beide Regeln stehen in [`zeitstrom_filters.py`](../../src/core/services/zeitstrom_filters.py) (`is_retired_home_query`, `is_retired_timeline_query`); [`test_zeitstrom.py`](../../src/tests/test_zeitstrom.py) prüft sie je Rolle. Der Satz im [ADR-054](054-modulschalter-je-einrichtung.md), dass alte Links mit `?view=uebergabe` bei ausgeschaltetem Modul in den Zeitstrom führen, gilt nicht mehr.
