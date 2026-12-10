@@ -214,7 +214,9 @@
     "scale": 1.0,
     "fallback": {
       "seconds_per_test": 2.7805,
-      "test_counts": {}
+      "test_counts": {
+        "test_system_audit_chain.py": 3
+      }
     }
   }
 }
