@@ -76,6 +76,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 from django.core.exceptions import ValidationError
@@ -93,7 +94,7 @@ from core.models.time_filter import TimeFilter
 from core.packages.schema import KEY_MISSING, ConditionDef, DocumentTypeDef, FieldTemplateDef, GroupDef, Package
 from core.services.compliance.sensitivity import is_article_core_field, validate_explicit_high_field
 from core.services.config import conflicting_report_key_field
-from core.services.dashboard.quick_templates import CORE_VALUES_KEY, filter_prefilled_data
+from core.services.dashboard.quick_templates import CORE_VALUES_KEY, filter_prefilled_data, filter_template_data
 
 if TYPE_CHECKING:
     # Refs #1058 (Review-Haertung, mypy-Schaerfe): nur fuer Typannotationen —
@@ -360,12 +361,34 @@ def _apply_comfort_object(
         _upsert(model, lookup, desired, section, report, identifier, existing=existing)
 
 
-def _with_stored_form_values(existing: QuickTemplate, desired: dict[str, Any]) -> dict[str, Any]:
-    # The package format has no slot for the fixed form values, so it never clears them.
-    stored = existing.prefilled_data.get(CORE_VALUES_KEY) if isinstance(existing.prefilled_data, dict) else None
-    if stored is None or "prefilled_data" not in desired:
-        return desired
-    return {**desired, "prefilled_data": {**desired["prefilled_data"], CORE_VALUES_KEY: stored}}
+def _compose_prefills(
+    stored: object, field_values: dict[str, Any] | None, core_values: dict[str, str] | None
+) -> dict[str, Any]:
+    """Build the stored column from both package entries; ``None`` keeps that stored part."""
+    stored = stored if isinstance(stored, dict) else {}
+    if field_values is None:
+        field_values = {key: value for key, value in stored.items() if key != CORE_VALUES_KEY}
+    if core_values is None:
+        core_values = stored.get(CORE_VALUES_KEY)
+    return {**field_values, CORE_VALUES_KEY: core_values} if core_values else dict(field_values)
+
+
+def _with_stored_prefills(
+    existing: QuickTemplate,
+    desired: dict[str, Any],
+    *,
+    field_values: dict[str, Any] | None,
+    core_values: dict[str, str] | None,
+) -> dict[str, Any]:
+    return {**desired, "prefilled_data": _compose_prefills(existing.prefilled_data, field_values, core_values)}
+
+
+def _warn_on_discarded_prefills(
+    wanted: dict[str, Any], accepted: dict[str, Any], report: PackageReport, prefix: str
+) -> None:
+    for key, value in wanted.items():
+        if key not in accepted or accepted[key] != value:
+            report.warnings.append((f"{prefix}.{key}", str(_("Die Vorbelegung wurde ganz oder teilweise verworfen."))))
 
 
 def _apply_time_filters(facility: Facility, package: Package, report: PackageReport, *, keep: bool) -> None:
@@ -408,15 +431,21 @@ def _apply_quick_templates(
             report.errors.append((identifier, str(_("Der Dokumentationstyp konnte nicht angewendet werden."))))
             continue
         desired: dict[str, Any] = {}
-        # A package without the key keeps the stored prefills (``KEY_MISSING``).
+        # A package without a prefill entry keeps that stored part (``KEY_MISSING``).
+        field_values = core_values = None
         if isinstance(definition.prefilled_data, dict):
-            prefilled = filter_prefilled_data(document_type, definition.prefilled_data, inactive_slugs=inactive_slugs)
-            for slug, value in definition.prefilled_data.items():
-                if slug not in prefilled or prefilled[slug] != value:
-                    report.warnings.append(
-                        (f"{identifier}.{slug}", str(_("Die Vorbelegung wurde ganz oder teilweise verworfen.")))
-                    )
-            desired["prefilled_data"] = prefilled
+            field_values = filter_prefilled_data(
+                document_type, definition.prefilled_data, inactive_slugs=inactive_slugs
+            )
+            _warn_on_discarded_prefills(definition.prefilled_data, field_values, report, identifier)
+        if isinstance(definition.core_values, dict):
+            filtered = filter_template_data(document_type, {CORE_VALUES_KEY: definition.core_values})
+            core_values = filtered.get(CORE_VALUES_KEY, {})
+            _warn_on_discarded_prefills(definition.core_values, core_values, report, f"{identifier}.core_values")
+        adjust_desired = None
+        if field_values is not None or core_values is not None:
+            desired["prefilled_data"] = _compose_prefills({}, field_values, core_values)
+            adjust_desired = partial(_with_stored_prefills, field_values=field_values, core_values=core_values)
         if definition.is_active is not KEY_MISSING:
             desired["is_active"] = definition.is_active
         if definition.sort_order is not KEY_MISSING:
@@ -430,7 +459,7 @@ def _apply_quick_templates(
             identifier,
             keep=keep,
             create_defaults={"created_by": created_by},
-            adjust_desired=_with_stored_form_values,
+            adjust_desired=adjust_desired,
         )
 
 

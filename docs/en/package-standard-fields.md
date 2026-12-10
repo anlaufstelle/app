@@ -32,7 +32,17 @@ The optional event type setting `default_billable` marks new contacts as billabl
 Schema v2 can include time windows (`time_filters`) and quick templates
 (`quick_templates`). Quote times in `"HH:MM"` format. Quick templates refer to
 document types and fields defined in the package. Import warns when it
-discards part or all of a preset. Duplicate identities abort the import. The quick-template example in the German reference uses the `kontakt` type and its `dauer` field from the full example. Add the two lists to that example and set `schema_version: 2`.
+discards part or all of a preset. Duplicate identities abort the import. The optional quick-template
+entry `core_values` carries the fixed creation fields `title`, `item_type`,
+`priority` and `contact_stage`, as far as the type offers them (`title` for
+cases, episodes and tasks, `item_type` and `priority` for tasks,
+`contact_stage` for people; none from sensitivity **Elevated** upwards). It and
+`prefilled_data` work independently: when updating, a missing key keeps that
+stored part and an empty mapping clears it. The export writes `core_values`
+only for types with fixed fields. Without **Include preset values** both keys
+are left out, and the import checkbox does the same. Packages without
+`core_values` remain valid; a version that does not know the entry, including
+v0.99.13, rejects a package that carries it. The quick-template example in the German reference uses the `kontakt` type and its `dauer` field from the full example. Add the two lists to that example and set `schema_version: 2`.
 `load_package --default` reconciles both lists and reports the changes. Initial
 facility setup populates each list when it is empty.
 
@@ -58,5 +68,5 @@ its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 67f2bee6e5b3e2211b4570f22620087ba4cb7616 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 43d83ff20ae149257fe6d0f58b9153043754c7b9 -->
+<!-- translation-date: 2026-12-10 -->

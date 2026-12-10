@@ -419,6 +419,18 @@ class TestEnsureFacilityBaseline:
 
         assert created == []
 
+    def test_declared_form_values_reach_the_new_template(self, facility):
+        from core.services.facility_bootstrap import QuickTemplateDef, ensure_quick_templates
+
+        DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
+
+        created = ensure_quick_templates(
+            facility,
+            (QuickTemplateDef("rueckruf", "Rückruf", {}, core_values={"title": "Rückruf", "priority": "sofort"}),),
+        )
+
+        assert [template.prefilled_data for template in created] == [{"__form__": {"title": "Rückruf"}}]
+
     def test_a_broken_catalog_takes_the_whole_baseline_with_it(self, facility, monkeypatch):
         """Fail-loud: keine halb ausgestattete Einrichtung (Muster aus Refs #1883)."""
         from core.models import TimeFilter

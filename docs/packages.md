@@ -284,8 +284,13 @@ Einrichtung schon gleichnamige Schnellvorlagen an einem Typ, brechen Export,
 Typkopie und Importvorschau mit einer Meldung ab, die Name und Typ nennt und
 auf **Verwaltung → Schnellvorlagen** zum Umbenennen verweist. Der Typ muss im
 Paket stehen. `prefilled_data` verweist
-auf dessen `field_refs`. Der Lader prüft die Vorbelegung gegen die tatsächlich
-vorhandene Konfiguration und meldet jedes ganz oder teilweise verworfene Feld.
+auf dessen `field_refs`. Der optionale Eintrag `core_values` führt die festen
+Formularangaben: `title`, `item_type`, `priority` und `contact_stage`, jeweils
+als Text und nur, soweit der Typ die Angabe kennt (`title` bei Fall, Episode
+und Aufgabe, `item_type` und `priority` bei Aufgabe, `contact_stage` bei
+Person; keine davon ab Sensibilität **Erhöht**). Ein anderer Schlüssel ist ein
+Fehler. Der Lader prüft beide Einträge gegen die tatsächlich
+vorhandene Konfiguration und meldet jede ganz oder teilweise verworfene Angabe.
 Für das folgende Beispiel setzen Sie oben `schema_version: 2` und hängen
 die beiden Listen an das [vollständige Beispiel](#vollständiges-beispiel) an.
 
@@ -296,17 +301,23 @@ quick_templates:
   - {document_type: kontakt, name: Kontakt 30 Min, prefilled_data: {dauer: 30}}
 ```
 
+An einem Aufgabentyp stehen die festen Angaben als eigenes Mapping am
+Eintrag, etwa `core_values: {title: Rückruf vereinbaren, priority: important}`.
+
 Beide Listen können `is_active` und `sort_order` mitführen. Bei fehlendem
 Schlüssel gilt der bisherige Wert oder bei einer Neuanlage der Modell-Default.
-Für `prefilled_data` gilt dasselbe: Fehlt der Schlüssel, bleibt die
-Vorbelegung einer vorhandenen Schnellvorlage beim Angleichen unverändert, und
-eine neue Schnellvorlage startet ohne Vorbelegung. `prefilled_data: {}` leert
-beim Angleichen die frei belegten Felder. Mit **Behalten** und **Als Kopie
-importieren** bleiben vorhandene Schnellvorlagen ohnehin unverändert. Feste
-Formularangaben wie Titel oder Priorität führt das Paket nicht; beim
-Angleichen bleiben sie im Bestand erhalten. Ein Export ohne **Vorbelegte
-Werte mitnehmen** lässt den Schlüssel weg; beim Import wirkt das abgewählte
-Häkchen ebenso.
+Für `prefilled_data` und `core_values` gilt dasselbe, je Eintrag für sich:
+Fehlt der Schlüssel, bleibt dieser Teil der Vorbelegung an einer vorhandenen
+Schnellvorlage beim Angleichen unverändert, und eine neue Schnellvorlage
+startet ohne ihn. `prefilled_data: {}` leert beim Angleichen die frei belegten
+Felder, `core_values: {}` die festen Angaben. Mit **Behalten** und **Als Kopie
+importieren** bleiben vorhandene Schnellvorlagen ohnehin unverändert; neu
+angelegte Kopien erhalten beide Einträge. Der Export schreibt `core_values`
+nur bei Typen, die feste Angaben kennen, dort auch leer. Ein Export ohne
+**Vorbelegte Werte mitnehmen** lässt beide Schlüssel weg; beim Import wirkt das
+abgewählte Häkchen ebenso. Pakete ohne `core_values` bleiben gültig. Ein
+Programmstand, der den Eintrag nicht kennt, darunter v0.99.13, weist ein Paket
+mit `core_values` als unbekannten Schlüssel ab.
 Doppelte Kennungen im Paket oder eine mehrdeutige Zuordnung im Bestand führen
 zum Abbruch des ganzen Laufs. Die Vorschau zeigt Unterschiede für beide
 Objektarten. Der Modus `keep` bewahrt vorhandene Einträge.

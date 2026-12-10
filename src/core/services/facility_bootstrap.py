@@ -70,7 +70,7 @@ from core.models.time_filter import TimeFilter
 from core.packages.catalog import parse_catalog_package
 from core.packages.loader import PackageReport, load_package
 from core.packages.schema import Package, QuickTemplateDef, TimeFilterDef
-from core.services.dashboard import filter_prefilled_data
+from core.services.dashboard.quick_templates import CORE_VALUES_KEY, filter_template_data
 
 
 @dataclass(frozen=True)
@@ -170,8 +170,12 @@ def ensure_quick_templates(facility: Facility, definitions: tuple[QuickTemplateD
                 facility=facility,
                 document_type=doc_type,
                 name=item.name,
-                prefilled_data=filter_prefilled_data(
-                    doc_type, dict(item.prefilled_data) if isinstance(item.prefilled_data, dict) else {}
+                prefilled_data=filter_template_data(
+                    doc_type,
+                    {
+                        **(item.prefilled_data if isinstance(item.prefilled_data, dict) else {}),
+                        CORE_VALUES_KEY: item.core_values if isinstance(item.core_values, dict) else {},
+                    },
                 ),
                 sort_order=item.sort_order if isinstance(item.sort_order, int) else len(created),
                 is_active=item.is_active is not False,

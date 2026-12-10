@@ -90,6 +90,9 @@ _PACKAGE_V2_KEYS = frozenset({"package", "time_filters", "quick_templates"})
 _TIME_FILTER_REQUIRED = frozenset({"label", "start_time", "end_time"})
 _QUICK_TEMPLATE_REQUIRED = frozenset({"document_type", "name"})
 _COMFORT_OPTIONAL = frozenset({"is_active", "sort_order"})
+# The two optional prefill entries of a quick template: dynamic fields and fixed creation fields.
+_QUICK_TEMPLATE_PREFILLS = frozenset({"prefilled_data", "core_values"})
+_CORE_VALUE_KEYS = frozenset({"title", "item_type", "priority", "contact_stage"})
 _PACKAGE_HEADER_KEYS = frozenset({"name", "description", "origin", "app_version", "exported_at"})
 _FIELD_TEMPLATE_V2_KEYS = frozenset({"is_active"})
 _DOCUMENT_TYPE_V2_KEYS = frozenset({"is_active", "description", "retention_days"})
@@ -385,6 +388,7 @@ class QuickTemplateDef:
     prefilled_data: dict[str, Any] | _KeyMissing
     is_active: bool | _KeyMissing = KEY_MISSING
     sort_order: int | _KeyMissing = KEY_MISSING
+    core_values: dict[str, str] | _KeyMissing = KEY_MISSING
 
 
 @dataclass(frozen=True)
@@ -1333,6 +1337,18 @@ def _parse_time_filters(raw: Any, errors: Errors) -> tuple[TimeFilterDef, ...]:
     return tuple(definitions)
 
 
+def _parse_core_values(data: dict[str, Any], path: str, errors: Errors) -> dict[str, str] | _KeyMissing:
+    """Fixed creation fields: only the shape is checked here, the loader checks them against the type."""
+    if "core_values" not in data:
+        return KEY_MISSING
+    values_path = f"{path}.core_values"
+    values = _mapping(data["core_values"], values_path, errors)
+    if values is None:
+        return KEY_MISSING
+    _check_keys(values, values_path, _CORE_VALUE_KEYS, frozenset(), errors)
+    return {key: _str_value(values, key, values_path, errors) for key in values if key in _CORE_VALUE_KEYS}
+
+
 def _parse_quick_templates(
     raw: Any,
     doc_types: list[DocumentTypeDef | None],
@@ -1353,7 +1369,7 @@ def _parse_quick_templates(
         _check_keys(
             data,
             path,
-            _QUICK_TEMPLATE_REQUIRED | _COMFORT_OPTIONAL | {"prefilled_data"},
+            _QUICK_TEMPLATE_REQUIRED | _COMFORT_OPTIONAL | _QUICK_TEMPLATE_PREFILLS,
             _QUICK_TEMPLATE_REQUIRED,
             errors,
         )
@@ -1361,6 +1377,7 @@ def _parse_quick_templates(
         name = _required_name(data, "name", path, errors)
         active = _bool_value(data, "is_active", path, errors) if "is_active" in data else KEY_MISSING
         order = _key_missing_int_value(data, "sort_order", path, errors)
+        core_values = _parse_core_values(data, path, errors)
         values = _mapping(data.get("prefilled_data", {}), f"{path}.prefilled_data", errors) or {}
         try:
             json_compatible = json.loads(json.dumps(values, allow_nan=False)) == values
@@ -1392,7 +1409,7 @@ def _parse_quick_templates(
             continue
         seen.add(identity)
         prefilled = dict(values) if "prefilled_data" in data else KEY_MISSING
-        definitions.append(QuickTemplateDef(document_type, name, prefilled, active, order))
+        definitions.append(QuickTemplateDef(document_type, name, prefilled, active, order, core_values))
     return tuple(definitions)
 
 

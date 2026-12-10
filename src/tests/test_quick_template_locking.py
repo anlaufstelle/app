@@ -5,6 +5,7 @@ from threading import Event as ThreadEvent
 from types import SimpleNamespace
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.db import connections, transaction
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
@@ -133,3 +134,50 @@ def test_model_template_write_waits_before_fk_persistence(facility, sample_event
             assert not QuickTemplate.objects.filter(facility=facility, name="Model entry").exists()
         template_id = writer.result(timeout=12)
     assert QuickTemplate.objects.get(pk=template_id).document_type_id == sample_event.document_type_id
+
+
+@pytest.mark.parametrize("second_writer", ["add", "rename", "admin"])
+def test_parallel_writers_cannot_store_a_name_twice(facility, sample_event, admin_user, second_writer):
+    """The name check runs again under the gate, so the later writer sees the committed first one."""
+    document_type = sample_event.document_type
+    other = QuickTemplate.objects.create(facility=facility, document_type=document_type, name="Other entry")
+    saved, release_writer, second_started = ThreadEvent(), ThreadEvent(), ThreadEvent()
+    pids = {}
+
+    def first():
+        with transaction.atomic():
+            QuickTemplate.objects.create(facility=facility, document_type=document_type, name="Quick entry")
+            saved.set()
+            assert release_writer.wait(10), "First transaction was not released"
+
+    def second():
+        pids["second"] = connections["default"].connection.info.backend_pid
+        second_started.set()
+        if second_writer == "rename":
+            other.name = "Quick entry"
+            other.save()
+            return
+        obj = QuickTemplate(facility=facility, document_type=document_type, name="Quick entry")
+        if second_writer == "add":
+            obj.save()
+            return
+        QuickTemplateAdmin(QuickTemplate, anlaufstelle_admin_site).save_model(
+            _request(RequestFactory(), admin_user),
+            obj,
+            SimpleNamespace(changed_data=["name", "document_type"]),
+            change=False,
+        )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        writer = pool.submit(run_connection, first)
+        try:
+            assert saved.wait(5), "First writer did not reach its commit boundary"
+            later = pool.submit(run_connection, second)
+            assert second_started.wait(5)
+            assert wait_for_completion_or_lock(later, pids["second"])
+        finally:
+            release_writer.set()
+        writer.result(timeout=12)
+        with pytest.raises(ValidationError):
+            later.result(timeout=12)
+    assert QuickTemplate.objects.filter(document_type=document_type, name="Quick entry").count() == 1

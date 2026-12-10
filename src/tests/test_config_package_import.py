@@ -1,5 +1,6 @@
 import hashlib
 import html
+from copy import deepcopy
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -361,6 +362,59 @@ def test_update_without_prefilled_values_keeps_existing_quick_template_values(ad
     assert result.status_code == 200
     preset.refresh_from_db()
     assert preset.prefilled_data == {"dauer": 15}
+
+
+def _task_package(facility):
+    """A task type with one stored quick template and a package that sets fixed form values."""
+    from core.models import QuickTemplate
+    from core.services.packages.export import export_package
+
+    kind = DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
+    preset = QuickTemplate.objects.create(facility=facility, document_type=kind, name="Rückruf")
+    package = export_package(facility)
+    package["quick_templates"][0]["core_values"] = {"title": "Rückruf vereinbaren", "priority": "urgent"}
+    package["quick_templates"].append({**deepcopy(package["quick_templates"][0]), "name": "Neu"})
+    return preset, package
+
+
+@pytest.mark.parametrize("include_prefilled", [True, False])
+def test_prefill_checkbox_covers_the_fixed_form_values(admin_user, client, include_prefilled):
+    from core.services.packages.export import package_to_yaml
+
+    preset, package = _task_package(admin_user.facility)
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    upload = _upload(client, url, package_to_yaml(package).encode("utf-8"))
+    options = {"include_prefilled": "on"} if include_prefilled else {}
+    preview = _preview(client, url, upload, mode="update", include_quick_templates="on", **options)
+    result = client.post(url, {"action": "confirm", "draft": preview.context["draft_token"]})
+
+    assert result.status_code == 200
+    expected = {"__form__": {"title": "Rückruf vereinbaren", "priority": "urgent"}} if include_prefilled else {}
+    preset.refresh_from_db()
+    assert preset.prefilled_data == expected
+    assert admin_user.facility.quick_templates.get(name="Neu").prefilled_data == expected
+
+
+def test_applying_the_backup_removes_fixed_form_values_the_import_added(admin_user, client):
+    from core.services.packages.export import package_to_yaml
+
+    preset, package = _task_package(admin_user.facility)
+    client.force_login(admin_user)
+    url = reverse("core:config_package_import")
+    options = {"include_quick_templates": "on", "include_prefilled": "on"}
+    upload = _upload(client, url, package_to_yaml(package).encode("utf-8"))
+    preview = _preview(client, url, upload, mode="update", **options)
+    backup = client.post(url, {"action": "backup", "draft": preview.context["draft_token"]}).content
+    client.post(url, {"action": "confirm", "draft": preview.context["draft_token"]})
+    preset.refresh_from_db()
+    assert preset.prefilled_data["__form__"]["priority"] == "urgent"
+
+    restore = _preview(client, url, _upload(client, url, backup), mode="update", **options)
+    client.post(url, {"action": "confirm", "draft": restore.context["draft_token"]})
+
+    preset.refresh_from_db()
+    assert preset.prefilled_data == {}
 
 
 _ENGLISH = {

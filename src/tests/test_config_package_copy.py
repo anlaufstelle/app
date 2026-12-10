@@ -4,9 +4,10 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory
 from django.urls import reverse
 
-from core.models import AuditLog, DocumentType, FieldTemplate, QuickTemplate
+from core.models import AuditLog, DocumentType, DocumentTypeField, FieldTemplate, QuickTemplate
 from core.packages.loader import PackageLoadError, load_package
 from core.packages.schema import parse_package
+from core.services.packages.export import export_package
 
 pytestmark = pytest.mark.django_db
 
@@ -139,3 +140,70 @@ def test_unexpected_update_rolls_back_copy_and_records_rejection(admin_user, mon
         )
     assert not admin_user.facility.document_types.exists()
     assert AuditLog.objects.get(action=AuditLog.Action.CONFIG_IMPORT).detail["operation"] == "rejected"
+
+
+_FIXED = {"title": "Rückruf vereinbaren", "item_type": "task", "priority": "urgent"}
+
+
+def _task_type_with_preset(facility):
+    kind = DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
+    duration = FieldTemplate.objects.create(facility=facility, slug="dauer", name="Dauer", field_type="number")
+    DocumentTypeField.objects.create(document_type=kind, field_template=duration)
+    QuickTemplate.objects.create(
+        facility=facility, document_type=kind, name="Rückruf", prefilled_data={"__form__": _FIXED, "dauer": 5}
+    )
+    return kind
+
+
+@pytest.mark.parametrize(
+    ("include_fields", "expected"),
+    [(True, {"__form__": _FIXED, "dauer": 5}), (False, {"__form__": _FIXED})],
+    ids=["with-fields", "without-fields"],
+)
+def test_document_type_copy_takes_the_fixed_form_prefills_along(admin_user, client, include_fields, expected):
+    kind = _task_type_with_preset(admin_user.facility)
+    client.force_login(admin_user)
+    data = {"name": "Zweiter Rückruf", "include_quick_templates": "on"}
+    if include_fields:
+        data["include_fields"] = "on"
+
+    response = client.post(reverse("core:config_doctype_copy", args=[kind.pk]), data)
+
+    assert response.status_code == 302
+    copied = admin_user.facility.document_types.get(name="Zweiter Rückruf")
+    assert copied.quick_templates.get().prefilled_data == expected
+    assert kind.quick_templates.get().prefilled_data == {"__form__": _FIXED, "dauer": 5}
+
+
+def test_import_as_copy_takes_the_fixed_form_prefills_along(admin_user, client):
+    facility = admin_user.facility
+    kind = _task_type_with_preset(facility)
+    package = export_package(facility)
+    package["document_types"][0]["name"] = "Rückruf neu"
+    client.force_login(admin_user)
+
+    result = _apply(client, _preview(client, package))
+
+    assert not result.context["report"].errors
+    copied = facility.document_types.get(slug="rueckruf-2")
+    assert copied.quick_templates.get().prefilled_data == {"__form__": _FIXED, "dauer": 5}
+    assert kind.quick_templates.get().prefilled_data == {"__form__": _FIXED, "dauer": 5}
+
+
+@pytest.mark.parametrize("include_fields", [True, False], ids=["with-fields", "without-fields"])
+def test_document_type_copy_takes_the_contact_stage_along(admin_user, client, include_fields):
+    facility = admin_user.facility
+    kind = DocumentType.objects.create(facility=facility, slug="aufnahme", name="Aufnahme", entity_type="client")
+    stored = {"__form__": {"contact_stage": "qualified"}}
+    QuickTemplate.objects.create(facility=facility, document_type=kind, name="Erstaufnahme", prefilled_data=stored)
+    client.force_login(admin_user)
+    data = {"name": "Zweite Aufnahme", "include_quick_templates": "on"}
+    if include_fields:
+        data["include_fields"] = "on"
+
+    response = client.post(reverse("core:config_doctype_copy", args=[kind.pk]), data)
+
+    assert response.status_code == 302
+    copied = facility.document_types.get(name="Zweite Aufnahme")
+    assert copied.quick_templates.get().prefilled_data == stored
+    assert kind.quick_templates.get().prefilled_data == stored

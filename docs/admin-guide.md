@@ -817,8 +817,9 @@ die Anwendungsbetreuung das Passwort und lädt eine YAML-Datei mit bis zu
 behalten oder sie angleichen. Aufbewahrungsfristen werden nur mit gesetztem
 Häkchen übernommen. Ist **Vorbelegte Werte mitnehmen** abgewählt, bleiben
 die Vorbelegungen vorhandener Schnellvorlagen unverändert, und neue
-Schnellvorlagen kommen ohne Vorbelegung an. Feste Angaben wie Titel oder
-Priorität bleiben beim Angleichen immer erhalten.
+Schnellvorlagen kommen ohne Vorbelegung an. Die festen Angaben Titel, Art,
+Priorität und Kontaktstufe reisen im Paket mit und folgen demselben Häkchen.
+Führt eine Paketdatei sie nicht, bleiben vorhandene beim Angleichen erhalten.
 
 Die Vorschau zeigt Änderungen, Warnungen und die Zahl der betroffenen
 Datensätze. Laden Sie dort die Sicherung herunter, bevor Sie das Paket

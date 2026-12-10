@@ -25,7 +25,11 @@ from core.models import (
 from core.packages.schema import PackageValidationError, parse_package
 from core.packages.yaml_io import safe_load_unique
 from core.services.config.block_order import iter_blocks_in_order
-from core.services.dashboard.quick_templates import filter_prefilled_data
+from core.services.dashboard.quick_templates import (
+    filter_prefilled_data,
+    template_core_fields,
+    template_form_defaults,
+)
 from core.services.knowledge_schema import FIELD_TYPES, without_knowledge_core_templates
 from core.services.system.health import app_versions
 
@@ -195,6 +199,17 @@ def _reject_duplicate_quick_templates(presets: Collection[QuickTemplate]) -> Non
         )
 
 
+def _prefill_entries(preset: QuickTemplate) -> dict[str, Any]:
+    entries: dict[str, Any] = {
+        "prefilled_data": filter_prefilled_data(preset.document_type, preset.prefilled_data),
+    }
+    # Types with fixed creation fields always carry the entry, so that applying a backup clears values
+    # an import added; other types keep their entries unchanged.
+    if template_core_fields(preset.document_type):
+        entries["core_values"] = template_form_defaults(preset)
+    return entries
+
+
 def export_package(
     facility: Facility,
     *,
@@ -294,12 +309,8 @@ def export_package(
             {
                 **_values(preset),
                 "document_type": preset.document_type.slug,
-                # Without prefills the key is left out: an empty mapping would clear them on import.
-                **(
-                    {"prefilled_data": filter_prefilled_data(preset.document_type, preset.prefilled_data)}
-                    if include_prefilled
-                    else {}
-                ),
+                # Without prefills the keys are left out: an empty mapping would clear them on import.
+                **(_prefill_entries(preset) if include_prefilled else {}),
             }
             for preset in presets
         ],

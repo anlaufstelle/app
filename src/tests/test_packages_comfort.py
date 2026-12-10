@@ -1,6 +1,7 @@
 from datetime import time
 
 import pytest
+from django.utils.translation import override
 
 from core.models import QuickTemplate, TimeFilter
 from core.packages.loader import PackageLoadError, load_package
@@ -144,31 +145,174 @@ def test_update_without_prefilled_key_keeps_stored_values_and_creates_empty(faci
     assert existing.prefilled_data == {}
 
 
-@pytest.mark.django_db
-def test_update_keeps_fixed_form_prefills_the_package_cannot_carry(facility):
+_FIXED = {"title": "Rückruf vereinbaren", "item_type": "task", "priority": "urgent"}
+
+
+def _form_type(facility, slug, entity_type, **values):
     from core.models import DocumentType, DocumentTypeField, FieldTemplate
+
+    kind = DocumentType.objects.create(
+        facility=facility, slug=slug, name=slug.title(), entity_type=entity_type, **values
+    )
+    duration, _created = FieldTemplate.objects.get_or_create(
+        facility=facility, slug="dauer", defaults={"name": "Dauer", "field_type": "number"}
+    )
+    DocumentTypeField.objects.create(document_type=kind, field_template=duration)
+    return kind
+
+
+def _preset(kind, name, prefilled_data):
+    return QuickTemplate.objects.create(
+        facility=kind.facility, document_type=kind, name=name, prefilled_data=prefilled_data
+    )
+
+
+def _exported(facility, **options):
     from core.packages.yaml_io import safe_load_unique
     from core.services.packages.export import export_package, package_to_yaml
 
-    kind = DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
-    duration = FieldTemplate.objects.create(facility=facility, slug="dauer", name="Dauer", field_type="number")
-    DocumentTypeField.objects.create(document_type=kind, field_template=duration)
-    fixed = {"title": "Rückruf vereinbaren", "priority": "important"}
-    preset = QuickTemplate.objects.create(
-        facility=facility, document_type=kind, name="Rückruf", prefilled_data={"__form__": fixed, "dauer": 5}
+    return safe_load_unique(package_to_yaml(export_package(facility, **options)))
+
+
+def _stored(facility):
+    return {preset.name: preset.prefilled_data for preset in QuickTemplate.objects.for_facility(facility)}
+
+
+@pytest.mark.django_db
+def test_package_without_core_values_keeps_stored_form_prefills(facility):
+    kind = _form_type(facility, "rueckruf", "workitem")
+    stored = {"__form__": _FIXED, "dauer": 5}
+    preset = _preset(kind, "Rückruf", stored)
+    legacy = _exported(facility)
+    legacy["quick_templates"][0].pop("core_values", None)
+
+    package = parse_package(legacy)
+    assert package.quick_templates[0].core_values is KEY_MISSING
+    report = load_package(facility, package, on_existing="update")
+    assert report.quick_templates.unchanged == ["rueckruf/Rückruf"]
+    assert not report.warnings
+    preset.refresh_from_db()
+    assert preset.prefilled_data == stored
+
+    legacy["quick_templates"][0]["prefilled_data"] = {}
+    load_package(facility, parse_package(legacy), on_existing="update")
+    preset.refresh_from_db()
+    assert preset.prefilled_data == {"__form__": _FIXED}
+
+
+@pytest.mark.django_db
+def test_fixed_form_prefills_travel_into_another_facility(facility, second_facility):
+    task = _form_type(facility, "rueckruf", "workitem")
+    person = _form_type(facility, "aufnahme", "client")
+    _preset(task, "Rückruf", {"__form__": _FIXED, "dauer": 5})
+    _preset(task, "Ohne feste Werte", {"dauer": 10})
+    _preset(person, "Erstaufnahme", {"__form__": {"contact_stage": "qualified"}})
+
+    report = load_package(second_facility, parse_package(_exported(facility)))
+
+    assert not report.warnings
+    assert _stored(second_facility) == {
+        "Rückruf": {"__form__": _FIXED, "dauer": 5},
+        "Ohne feste Werte": {"dauer": 10},
+        "Erstaufnahme": {"__form__": {"contact_stage": "qualified"}},
+    }
+    again = load_package(second_facility, parse_package(_exported(facility)), on_existing="update")
+    assert len(again.quick_templates.unchanged) == 3
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("entries", "expected"),
+    [
+        ({"core_values": {"title": "Neu"}}, {"__form__": {"title": "Neu"}, "dauer": 5}),
+        ({"core_values": {}}, {"dauer": 5}),
+        ({"core_values": {}, "prefilled_data": {"dauer": 7}}, {"dauer": 7}),
+        ({"core_values": {"title": "Neu"}, "prefilled_data": {}}, {"__form__": {"title": "Neu"}}),
+    ],
+    ids=["replace-form-only", "clear-form-only", "clear-form-and-replace-fields", "replace-form-and-clear-fields"],
+)
+def test_form_and_field_prefills_are_applied_independently(facility, entries, expected):
+    kind = _form_type(facility, "rueckruf", "workitem")
+    preset = _preset(kind, "Rückruf", {"__form__": _FIXED, "dauer": 5})
+    raw = _exported(facility, include_prefilled=False)
+    raw["quick_templates"][0].update(entries)
+
+    report = load_package(facility, parse_package(raw), on_existing="update")
+
+    assert report.quick_templates.updated == ["rueckruf/Rückruf"]
+    preset.refresh_from_db()
+    assert preset.prefilled_data == expected
+
+
+@pytest.mark.django_db
+def test_form_prefills_the_target_type_does_not_offer_are_discarded_with_a_warning(facility, second_facility):
+    task = _form_type(facility, "rueckruf", "workitem")
+    _preset(task, "Rückruf", {"dauer": 5})
+    raw = _exported(facility)
+    raw["quick_templates"][0]["core_values"] = {
+        "title": "Bleibt",
+        "item_type": "task",
+        "priority": "sofort",
+        "contact_stage": "qualified",
+    }
+
+    report = load_package(second_facility, parse_package(raw))
+
+    assert _stored(second_facility) == {"Rückruf": {"__form__": {"title": "Bleibt", "item_type": "task"}, "dauer": 5}}
+    assert [where for where, _message in report.warnings] == [
+        "rueckruf/Rückruf.core_values.priority",
+        "rueckruf/Rückruf.core_values.contact_stage",
+    ]
+
+
+@pytest.mark.django_db
+def test_export_writes_form_prefills_only_where_the_type_offers_fixed_fields(facility):
+    _preset(_form_type(facility, "rueckruf", "workitem"), "Leer", {"dauer": 5})
+    _preset(_form_type(facility, "kontakt", "event"), "Kontakt", {"dauer": 5})
+    _preset(
+        _form_type(facility, "intern", "workitem", sensitivity="elevated"),
+        "Erhöht",
+        {"__form__": {"title": "Bleibt intern"}},
     )
 
-    exported = parse_package(safe_load_unique(package_to_yaml(export_package(facility))))
-    report = load_package(facility, exported, on_existing="update")
-    assert report.quick_templates.unchanged == ["rueckruf/Rückruf"]
-    preset.refresh_from_db()
-    assert preset.prefilled_data == {"__form__": fixed, "dauer": 5}
+    entries = {entry["name"]: entry for entry in _exported(facility)["quick_templates"]}
 
-    cleared = safe_load_unique(package_to_yaml(export_package(facility)))
-    cleared["quick_templates"][0]["prefilled_data"] = {}
-    load_package(facility, parse_package(cleared), on_existing="update")
-    preset.refresh_from_db()
-    assert preset.prefilled_data == {"__form__": fixed}
+    assert entries["Leer"]["core_values"] == {}
+    assert "core_values" not in entries["Kontakt"]
+    assert "core_values" not in entries["Erhöht"]
+
+
+def test_every_fixed_form_field_has_a_place_in_the_package():
+    from core.models import DocumentType
+    from core.services.dashboard.quick_templates import template_core_fields
+
+    names = {
+        name
+        for entity_type in DocumentType.EntityType
+        for name in template_core_fields(DocumentType(entity_type=entity_type, sensitivity="normal"))
+    }
+    assert names == {"title", "item_type", "priority", "contact_stage"}
+    raw = _package()
+    raw["quick_templates"][0]["core_values"] = dict.fromkeys(names, "Wert")
+    assert parse_package(raw).quick_templates[0].core_values == dict.fromkeys(names, "Wert")
+
+
+@pytest.mark.parametrize(
+    ("value", "path", "message"),
+    [
+        ({"client": "x"}, "quick_templates[0].core_values.client", "Unbekannter Schlüssel."),
+        ({"title": 5}, "quick_templates[0].core_values.title", "Erwartet wird eine Zeichenkette."),
+        (None, "quick_templates[0].core_values", "Erwartet wird ein Mapping."),
+        (["title"], "quick_templates[0].core_values", "Erwartet wird ein Mapping."),
+    ],
+    ids=["unknown-field", "not-a-string", "null", "list"],
+)
+def test_form_prefills_are_parsed_strictly(value, path, message):
+    raw = _package()
+    raw["quick_templates"][0]["core_values"] = value
+    with override("de"), pytest.raises(PackageValidationError) as caught:
+        parse_package(raw)
+    assert [(where, str(text)) for where, text in caught.value.errors] == [(path, message)]
 
 
 @pytest.mark.django_db
@@ -185,6 +329,7 @@ def test_export_without_prefills_omits_the_key_and_keeps_values_when_applied_bac
 
     raw = safe_load_unique(package_to_yaml(export_package(facility, include_prefilled=False)))
     assert "prefilled_data" not in raw["quick_templates"][0]
+    assert "core_values" not in raw["quick_templates"][0]
     report = load_package(facility, parse_package(raw), on_existing="update")
     assert report.quick_templates.unchanged == ["rueckruf/Rückruf"]
     preset.refresh_from_db()

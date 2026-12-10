@@ -812,8 +812,9 @@ up to 512 KiB. They can select what to import and choose to keep or update
 existing configuration. Select the retention checkbox to apply retention
 periods. If **Include preset values** is unticked, existing quick templates
 keep their preset values and new quick templates arrive without preset
-values. Fixed values such as title or priority are always kept when
-updating.
+values. The fixed values title, type, priority and contact stage travel with
+the package and follow the same checkbox. If a package file does not contain
+them, existing ones are kept when updating.
 
 The preview shows changes, warnings and the number of affected records.
 Download the backup there before applying the package. If the configuration
@@ -2794,5 +2795,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 50d0fa9bf897a94ad8eacea7e3cbaeb57865352e -->
-<!-- translation-date: 2026-12-09 -->
+<!-- source-hash: 216a4c3f5d2cf1b1d5befc14a874a23871a6e907 -->
+<!-- translation-date: 2026-12-10 -->

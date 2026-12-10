@@ -33,10 +33,10 @@ def _select_package_data(raw, selection):
         result.pop("time_filters", None)
     if selection["include_quick_templates"] and "quick_templates" in raw:
         result["quick_templates"] = [
-            # Omitting the key keeps stored values; an empty mapping would clear them.
+            # Omitting the keys keeps stored values; an empty mapping would clear them.
             quick
             if selection["include_prefilled"]
-            else {key: value for key, value in quick.items() if key != "prefilled_data"}
+            else {key: value for key, value in quick.items() if key not in ("prefilled_data", "core_values")}
             for quick in raw["quick_templates"]
             if quick["document_type"] in kinds
         ]

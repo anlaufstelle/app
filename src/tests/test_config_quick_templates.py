@@ -464,3 +464,37 @@ def test_prefill_rejected_after_validation_raises_validation_error(facility, doc
     with override("de"), pytest.raises(ValidationError) as error:
         form.prefilled_data()
     assert error.value.messages == ["Eine vorbelegte Angabe ist für diesen Dokumentationstyp nicht verfügbar."]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("operation", ["add", "change"])
+def test_technical_admin_rejects_a_taken_quick_template_name(
+    client, settings, facility, admin_user, doc_type_contact, operation
+):
+    settings.SUDO_MODE_ENABLED = False
+    QuickTemplate.objects.create(facility=facility, document_type=doc_type_contact, name="Kurzkontakt")
+    other = QuickTemplate.objects.create(facility=facility, document_type=doc_type_contact, name="Andere")
+    client.force_login(admin_user)
+    url = (
+        reverse("admin:core_quicktemplate_add")
+        if operation == "add"
+        else reverse("admin:core_quicktemplate_change", args=[other.pk])
+    )
+
+    with override("de"):
+        response = client.post(
+            url,
+            {
+                "facility": facility.pk,
+                "document_type": doc_type_contact.pk,
+                "name": "Kurzkontakt",
+                "prefilled_data": "{}",
+                "sort_order": 0,
+                "is_active": "on",
+            },
+            HTTP_ACCEPT_LANGUAGE="de",
+        )
+        assert response.status_code == 200
+        assert response.context["adminform"].form.errors["name"] == [_DUPLICATE_NAME_ERROR]
+
+    assert sorted(facility.quick_templates.values_list("name", flat=True)) == ["Andere", "Kurzkontakt"]

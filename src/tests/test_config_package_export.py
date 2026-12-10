@@ -3,7 +3,7 @@ import hashlib
 import pytest
 from django.urls import reverse
 
-from core.models import AuditLog, QuickTemplate
+from core.models import AuditLog, DocumentType, QuickTemplate
 from core.packages.schema import KEY_MISSING, parse_package
 from core.packages.yaml_io import safe_load_unique
 from core.services.packages.export import export_package, package_to_yaml
@@ -52,6 +52,25 @@ def test_export_download_pulls_type_fields_omits_prefills_and_audits_bytes(clien
     assert package.quick_templates[0].prefilled_data is KEY_MISSING
     audit = AuditLog.objects.for_facility(facility).get(action=AuditLog.Action.CONFIG_EXPORT)
     assert audit.detail["sha256"] == hashlib.sha256(response.content).hexdigest()
+
+
+@pytest.mark.parametrize("include_prefilled", [True, False])
+def test_export_download_carries_fixed_form_values_only_with_prefills(client, admin_user, include_prefilled):
+    facility = admin_user.facility
+    kind = DocumentType.objects.create(facility=facility, slug="rueckruf", name="Rückruf", entity_type="workitem")
+    fixed = {"title": "Rückruf vereinbaren", "item_type": "task", "priority": "urgent"}
+    QuickTemplate.objects.create(
+        facility=facility, document_type=kind, name="Rückruf", prefilled_data={"__form__": fixed}
+    )
+    client.force_login(admin_user)
+    data = {"scope": "selected", "document_types": [kind.slug], "include_quick_templates": "on"}
+    if include_prefilled:
+        data["include_prefilled"] = "on"
+
+    response = client.post(reverse("core:config_package_export"), data)
+
+    entry = safe_load_unique(response.content)["quick_templates"][0]
+    assert entry.get("core_values") == (fixed if include_prefilled else None)
 
 
 def test_export_form_prefills_a_type_and_requires_an_explicit_selection(client, admin_user, doc_type_contact):
