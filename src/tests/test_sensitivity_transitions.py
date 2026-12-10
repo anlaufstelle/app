@@ -99,11 +99,11 @@ def test_person_protection_rewrites_only_changed_rows(facility, lead_user, alrea
     assert all(is_encrypted_value(data[field.slug]) for data in records.values_list("data_json", flat=True))
 
 
-def test_configuration_timeout_renders_error_and_preserves_protection(client, facility, admin_user, monkeypatch):
+def test_configuration_timeout_renders_error_and_preserves_protection(client, facility, admin_user, settings):
     record, field = make_record(facility, admin_user, "client")
     document_type = record.document_type
     client.force_login(admin_user)
-    monkeypatch.setattr(dynamic_protection, "_INTERACTIVE_REWRITE_TIMEOUT_MS", 0, raising=False)
+    settings.DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS = 0
 
     response = client.post(
         reverse("core:config_doctype_update", args=[document_type.pk]),

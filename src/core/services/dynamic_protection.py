@@ -5,11 +5,11 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from copy import copy
 from dataclasses import dataclass, field
-from os import environ
 from threading import get_ident
 from time import monotonic
 from uuid import UUID
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection, transaction
 from django.db.models import QuerySet
@@ -27,7 +27,6 @@ class _ConfigurationBatch:
 
 
 _configuration_batch: ContextVar[_ConfigurationBatch | None] = ContextVar("configuration_batch", default=None)
-_INTERACTIVE_REWRITE_TIMEOUT_MS = 10_000
 _interactive_rewrite_deadline: ContextVar[float | None] = ContextVar("interactive_rewrite_deadline", default=None)
 
 
@@ -50,9 +49,8 @@ def _check_rewrite_deadline(deadline):
 def interactive_configuration_rewrite():
     """Keep blocking SQL and cumulative rewrite time within the web request budget."""
     # The cumulative rewrite and its last blocked statement must both fit under
-    # the worker timeout. Keep the existing maintenance-window tuning usable.
-    worker_timeout = int(environ.get("GUNICORN_TIMEOUT", "30")) or 30
-    budget_ms = _INTERACTIVE_REWRITE_TIMEOUT_MS * worker_timeout // 30
+    # the worker timeout, so operators keep the budget at a third of it at most (Refs #3034).
+    budget_ms = settings.DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS * 1000
     deadline = monotonic() + budget_ms / 1000
     token = _interactive_rewrite_deadline.set(deadline)
     try:

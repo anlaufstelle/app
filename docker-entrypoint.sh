@@ -16,7 +16,9 @@ python manage.py check --deploy
 # sein. Der ClamAV-Upload-Scan läuft synchron im Worker; ist das Worker-Timeout
 # <= dem Scan-Timeout, killt Gunicorn den Worker bei langsamem clamd zuerst
 # (→ 500) statt den fail-closed "Scanner nicht erreichbar"-Pfad greifen zu lassen.
+# Refs #3034: one request scans several files one after another; the deployment
+# check above warns (core.W006) when a full file field does not fit.
 exec gunicorn anlaufstelle.wsgi:application \
     --bind 0.0.0.0:8000 \
     --workers "${GUNICORN_WORKERS:-3}" \
-    --timeout "${GUNICORN_TIMEOUT:-30}"
+    --timeout "${GUNICORN_TIMEOUT:-120}"

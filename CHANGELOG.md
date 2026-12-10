@@ -8,15 +8,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- Keine.
+- **Zeitgrenze für Anfragen** (#3034) — Compose-Datei dieses Stands übernehmen und eine eigene Zeile `GUNICORN_TIMEOUT` in der `.env` entfernen, damit 120 Sekunden gelten. Wer den Wert für größere Schutzänderungen angehoben hatte, setzt dafür jetzt `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS`. Die neue Startwarnung `core.W006` erscheint auch mit den Vorgabewerten (Ops-Runbook § 5.4).
 
 ### Security
 
+- **BusyBox-Befund in PostgreSQL, Caddy und ClamAV** (#3244) — Für CVE-2026-140044 gibt es noch keinen behobenen Herstellerbau. Der betroffene BusyBox-Webserver ist in keinem der Images installiert oder gestartet; neun Ausnahmen gelten bis 2027-01-15 (Ops-Runbook § 8.4b).
 - **Anmeldung und Wiederherstellung** (#3232) — Nach vielen Fehlversuchen antwortet die Anmeldung für das Systemkonto wie für jedes andere Konto und verrät so seinen Namen nicht mehr. Solange der Link der vorigen Mail funktioniert, verschicken weitere Anfragen je Konto höchstens alle 15 Minuten eine neue Passwort-Reset- oder Entsperr-Mail.
 
 ### Changed
 
 - **Schnellvorlagen, alte Links und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen auch vorbelegten Titel, Art, Priorität und Kontaktstufe; v0.99.13 lädt solche Pakete nicht. Alte Links auf `/` mit Zeitstrom-Filtern oder `?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche sagt durchgängig „Facility ban“.
+
+### Fixed
+
+- **Uploads mit mehreren Dateien** (#3034) — Eine Anfrage darf standardmäßig 120 statt 30 Sekunden dauern, sodass Uploads mit mehreren Dateien seltener mit einem Serverfehler enden; beim Start warnt die Anwendung, wenn alle Virenscans eines vollen Dateifelds nicht hineinpassen. Das Zeitbudget für Schutzänderungen wächst nicht mit.
 
 ### Docs
 

@@ -18,14 +18,18 @@ bevor Caddy am Deploy daran scheitert.
 
 from __future__ import annotations
 
+import importlib.util
 from pathlib import Path
 
 import pytest
+from django.core.checks import run_checks
 from django.test import override_settings
 
+from anlaufstelle.settings import base
 from anlaufstelle.settings._env import env_tokens
 from core.checks import (
     check_file_upload_temp_dir_configured,
+    check_gunicorn_timeout_covers_upload_scans,
     check_media_root_persistent,
     check_redis_cache_requires_password,
     check_trusted_proxy_cidrs,
@@ -351,3 +355,73 @@ class TestRedisCachePasswordCheck:
         assert message.msg == "Eine Redis-Cache-URL ist syntaktisch ungültig."
         assert "REDIS_URL" in message.hint
         assert "supergeheim" not in f"{message.msg} {message.hint}"
+
+
+class TestGunicornTimeoutUploadScanCheck:
+    """Refs #3034: all scans of one full file field have to fit into the worker timeout."""
+
+    @pytest.fixture(autouse=True)
+    def _four_files_of_fifteen_seconds(self, settings):
+        settings.DEBUG = False
+        settings.CLAMAV_ENABLED = True
+        settings.CLAMAV_TIMEOUT = 15
+        settings.FILE_VAULT_MAX_UPLOAD_FILES = 4
+
+    @override_settings(GUNICORN_TIMEOUT=60)
+    def test_timeout_equal_to_scan_time_warns(self):
+        (message,) = check_gunicorn_timeout_covers_upload_scans(None)
+
+        assert message.id == "core.W006"
+        assert "GUNICORN_TIMEOUT=60" in message.msg
+        assert "4 files x CLAMAV_TIMEOUT=15 s = 60 s" in message.msg
+
+    @override_settings(GUNICORN_TIMEOUT=61)
+    def test_timeout_above_scan_time_is_clean(self):
+        assert check_gunicorn_timeout_covers_upload_scans(None) == []
+
+    @override_settings(GUNICORN_TIMEOUT=60, FILE_VAULT_MAX_UPLOAD_FILES=3)
+    def test_fewer_files_fit(self):
+        assert check_gunicorn_timeout_covers_upload_scans(None) == []
+
+    @override_settings(GUNICORN_TIMEOUT=60, CLAMAV_TIMEOUT=14)
+    def test_shorter_scan_deadline_fits(self):
+        assert check_gunicorn_timeout_covers_upload_scans(None) == []
+
+    @override_settings(GUNICORN_TIMEOUT=0)
+    def test_disabled_worker_timeout_is_clean(self):
+        # Gunicorn reads 0 as "no timeout".
+        assert check_gunicorn_timeout_covers_upload_scans(None) == []
+
+    @override_settings(GUNICORN_TIMEOUT=60, CLAMAV_ENABLED=False)
+    def test_without_virus_scan_is_clean(self):
+        assert check_gunicorn_timeout_covers_upload_scans(None) == []
+
+    @override_settings(GUNICORN_TIMEOUT=60, DEBUG=True)
+    def test_debug_skips_check(self):
+        assert check_gunicorn_timeout_covers_upload_scans(None) == []
+
+    @override_settings(GUNICORN_TIMEOUT=60)
+    def test_reported_by_the_deployment_check_only(self):
+        def ids(deploy):
+            return _ids(run_checks(include_deployment_checks=deploy, databases=[]))
+
+        assert "core.W006" in ids(True)
+        assert "core.W006" not in ids(False)
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(None, 120), ("", 120), ("45", 45)],
+    ids=["unset", "empty", "operator-value"],
+)
+def test_gunicorn_timeout_setting(monkeypatch, value, expected):
+    if value is None:
+        monkeypatch.delenv("GUNICORN_TIMEOUT", raising=False)
+    else:
+        monkeypatch.setenv("GUNICORN_TIMEOUT", value)
+    # A second module object of base.py: the configured settings stay untouched.
+    spec = importlib.util.spec_from_file_location("anlaufstelle.settings._timeout_probe", base.__file__)
+    probe = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(probe)
+
+    assert expected == probe.GUNICORN_TIMEOUT

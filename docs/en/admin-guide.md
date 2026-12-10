@@ -178,7 +178,7 @@ The following tables document application settings and operating variables (see 
 | `SUPPORT_CONTACT` | passed from `.env` to `web`; empty shows a generic reference to the facility's application support on the server-error page |
 | `PUBLIC_INSTANCE_NAME` | passed from `.env` to `web`; shared public name of the installation for the sign-in heading and browser title, the same for every facility; empty shows “Anlaufstelle” ([Ops Runbook § 1](ops-runbook.md#1-deployment-procedure)) |
 | `DJANGO_SETTINGS_MODULE`, `POSTGRES_HOST`, `CLAMAV_HOST` | `DJANGO_SETTINGS_MODULE` and `POSTGRES_HOST` are fixed in `docker-compose.prod.yml` to `anlaufstelle.settings.prod` and `db`; `CLAMAV_HOST` is configurable through `.env` |
-| `MEDIA_ROOT`, `BACKUP_DIR`, `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `REDIS_URL`, `SOURCE_CODE_URL`, `SOURCE_CODE_VERSION`, `DJANGO_AUDIT_HWM_PATH`, `DJANGO_HEALTH_BACKUP_REQUIRED`, `DJANGO_HEALTH_DISK_REQUIRED` | passed from `.env` to `web`; without an entry the Compose fallback from the "Default" column of the tables below applies |
+| `MEDIA_ROOT`, `BACKUP_DIR`, `GUNICORN_WORKERS`, `GUNICORN_TIMEOUT`, `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS`, `REDIS_URL`, `SOURCE_CODE_URL`, `SOURCE_CODE_VERSION`, `DJANGO_AUDIT_HWM_PATH`, `DJANGO_HEALTH_BACKUP_REQUIRED`, `DJANGO_HEALTH_DISK_REQUIRED` | passed from `.env` to `web`; without an entry the Compose fallback from the "Default" column of the tables below applies |
 | `REDIS_PASSWORD` | `redis` (password protection); Compose embeds the value in the `REDIS_URL` fallback of `web`, `cron` and `maintenance`, `web` does not receive the variable itself |
 | `APP_VERSION`, `APP_IMAGE_DIGEST` | only select the image (`image:` in `docker-compose.prod.yml`); they do not reach `web` |
 | `ANLAUFSTELLE_PROCESS_ROLE`, `DJANGO_LOAD_DOTENV`, `POSTGRES_APP_USER`, `FILE_UPLOAD_TEMP_DIR` | internal: fixed in `docker-compose.prod.yml` (`POSTGRES_APP_USER` derived from `POSTGRES_USER`); do not control them through `.env` |
@@ -258,7 +258,7 @@ Remove old keys only after restore and data evidence exists. A later rotation fo
 | `CLAMAV_ENABLED` | `true` | Enables virus scanning before upload encryption. Fail-closed: if the daemon is unreachable, the upload is rejected. `false` is permitted only for development and tests, not in production. |
 | `CLAMAV_HOST` | `clamav` | Hostname of the ClamAV daemon (service name in the Compose network). Configure an external scanner through `CLAMAV_HOST` and `CLAMAV_PORT`; `CLAMAV_HOST` is passed through from `.env`. |
 | `CLAMAV_PORT` | `3310` | TCP port of the clamd socket. |
-| `CLAMAV_TIMEOUT` | `15` | Wall-clock timeout in seconds per scan invocation; MUST be below `GUNICORN_TIMEOUT`, otherwise the worker timeout kills the request instead of failing closed. |
+| `CLAMAV_TIMEOUT` | `15` | Wall-clock timeout in seconds per scan invocation; MUST be below `GUNICORN_TIMEOUT`, otherwise the worker timeout kills the request instead of failing closed. With several files the sum of the deadlines counts (warning `core.W006`, [Ops Runbook § 5.4](ops-runbook.md#54-gunicorn-timeout)). |
 
 **Logging**
 
@@ -353,7 +353,8 @@ Service-layer hard limits as defense-in-depth (independent of the per-facility c
 | `APP_VERSION` | Compose fallback: most recently pinned release tag | Selects the release tag of the app image used by `docker-compose.prod.yml` (e.g. `v1.2.3`). Whether a tag is published is shown by `docker manifest inspect ghcr.io/anlaufstelle/app:<tag>` (exit code 0 = published) or the [GHCR package page](https://github.com/anlaufstelle/app/pkgs/container/app). The variable does not reach the `web` container; `/health/` shows the value baked in at image build time in the `version` detail field (token/authenticated callers only), which is `dev` for a locally built image. |
 | `APP_IMAGE_DIGEST` | empty | Additionally binds the image to an immutable digest; written with a leading `@`, e.g. `@sha256:…`. Compose appends the value unchanged to the tag from `APP_VERSION` (Operations Runbook § 8.4a). |
 | `GUNICORN_WORKERS` | `3` | Number of Gunicorn workers in the `web` service (read by `docker-entrypoint.sh`). |
-| `GUNICORN_TIMEOUT` | `30` | Worker timeout in seconds; must be greater than `CLAMAV_TIMEOUT`. |
+| `GUNICORN_TIMEOUT` | `120` | Worker timeout in seconds; must be greater than `CLAMAV_TIMEOUT`. `check --deploy` reports `core.W006` if `FILE_VAULT_MAX_UPLOAD_FILES × CLAMAV_TIMEOUT` reaches or exceeds the value – with the defaults (300 s) that is the case. See [Ops Runbook § 5.4](ops-runbook.md#54-gunicorn-timeout), #3034. |
+| `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS` | `10` (demo and barbara: `15`) | Time budget in seconds for protection changes of document types and field templates in the configuration screens. At most a third of `GUNICORN_TIMEOUT`; an empty or non-positive value counts as `10`. |
 | `REDIS_URL` | Compose: `redis://redis:6379/1` (with `REDIS_PASSWORD` set: `redis://:<password>@redis:6379/1`) | Shared cache for rate limits and health-detail caching. A custom value points to an external Redis; a deliberately empty value (`REDIS_URL=`) switches to the database cache. |
 | `REDIS_PASSWORD` | empty | Password of the delivered `redis` service; URL-safe characters only. When empty, `check --deploy` reports the warning `core.W004` (see [Step 4](#step-4-start-the-stack)). |
 | `SOURCE_CODE_URL` | `https://github.com/anlaufstelle/app` | Source-code link in the footer (AGPL § 13). Forks and modified installations enter their own source mirror here. |
@@ -2795,5 +2796,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 216a4c3f5d2cf1b1d5befc14a874a23871a6e907 -->
+<!-- source-hash: d53a9d575ad1aacafb46a9eab2f5ac1f048a2e9d -->
 <!-- translation-date: 2026-12-10 -->

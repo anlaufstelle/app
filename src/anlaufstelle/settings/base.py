@@ -567,12 +567,21 @@ _validate_encryption_key_ring(ENCRYPTION_KEYS)
 CLAMAV_ENABLED = env_bool("CLAMAV_ENABLED", default=False)
 CLAMAV_HOST = os.environ.get("CLAMAV_HOST", "clamav")
 CLAMAV_PORT = env_int("CLAMAV_PORT", 3310)
-# Refs #1283: MUSS unter dem Gunicorn-Worker-Timeout (GUNICORN_TIMEOUT, Default
-# 30s — siehe docker-entrypoint.sh) bleiben, inkl. Marge für die
-# Fehlerbehandlung. scan_file erzwingt diesen Wert als harte Wall-Clock-Deadline;
-# liegt er >= dem Worker-Timeout, killt Gunicorn den Worker bei langsamem clamd
-# zuerst → 500 statt fail-closed "Scanner nicht erreichbar".
+# Refs #1283: MUST stay below the Gunicorn worker timeout (GUNICORN_TIMEOUT, see
+# below), with a margin for error handling. scan_file enforces this value as a hard
+# wall-clock deadline; if it reaches the worker timeout, Gunicorn kills the worker
+# first on a slow clamd (500) instead of the fail-closed "scanner unreachable" path.
 CLAMAV_TIMEOUT = env_int("CLAMAV_TIMEOUT", 15)
+
+# Refs #3034: Worker timeout of the web server in seconds (0 = none). Read here for
+# the startup check ``core.W006``; ``docker-entrypoint.sh`` hands the same default
+# to Gunicorn. An empty value counts as unset.
+GUNICORN_TIMEOUT = int(os.environ.get("GUNICORN_TIMEOUT") or 120)
+# Refs #3034: Time budget in seconds for an interactive protection rewrite of a
+# document type or field template. A running statement may exceed it, so keep it at
+# a third of GUNICORN_TIMEOUT at most. Empty or not positive = 10.
+_protection_budget = int(os.environ.get("DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS") or 0)
+DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS = _protection_budget if _protection_budget > 0 else 10
 
 # --- File-Vault Upload-Limits (Refs #1268) ---
 # Service-Layer-Obergrenzen als Defense-in-Depth gegen authentifizierten

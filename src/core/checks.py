@@ -27,6 +27,8 @@ neue ID ``core.W003``, der unbrauchbare Bereich die neue ID ``core.E003``.
 ``core.W005`` (deprecated single-key operation) was removed: a set
 ``ENCRYPTION_KEY`` already stops the start in ``settings/base.py``. The ID is not
 reused.
+``core.W006`` (since #3034, deployment check) names a worker timeout shorter than
+the virus scans of one full file field.
 """
 
 from __future__ import annotations
@@ -266,6 +268,47 @@ def check_file_upload_temp_dir_configured(app_configs, **kwargs):
             )
         )
 
+    return messages
+
+
+@register(deploy=True)
+def check_gunicorn_timeout_covers_upload_scans(app_configs, **kwargs):
+    """Warn when the virus scans of one full file field exceed the worker timeout (Refs #3034).
+
+    A request scans its files one after another, each with its own deadline
+    ``CLAMAV_TIMEOUT``. With ``FILE_VAULT_MAX_UPLOAD_FILES`` files a slow
+    scanner can therefore keep the worker busy for the product of both; Gunicorn
+    kills it at ``GUNICORN_TIMEOUT`` and the user gets a server error. Time for
+    transfer and encryption comes on top, so equality does not fit either.
+
+    A deployment check: ``docker-entrypoint.sh`` runs ``check --deploy`` at
+    start, while scheduled management commands stay quiet.
+    """
+    messages = []
+    if settings.DEBUG or "collectstatic" in sys.argv:
+        return messages
+
+    worker_timeout = settings.GUNICORN_TIMEOUT
+    # 0 disables the Gunicorn worker timeout.
+    if not settings.CLAMAV_ENABLED or worker_timeout <= 0:
+        return messages
+
+    files = settings.FILE_VAULT_MAX_UPLOAD_FILES
+    scan_seconds = files * settings.CLAMAV_TIMEOUT
+    if scan_seconds >= worker_timeout:
+        messages.append(
+            Warning(
+                f"GUNICORN_TIMEOUT={worker_timeout} s does not cover the virus scans of a full upload: "
+                f"{files} files x CLAMAV_TIMEOUT={settings.CLAMAV_TIMEOUT} s = {scan_seconds} s.",
+                hint=(
+                    "A slow virus scanner can then end the worker in the middle of an upload (server "
+                    f"error instead of a rejection). Set GUNICORN_TIMEOUT above {scan_seconds}, or lower "
+                    "CLAMAV_TIMEOUT or FILE_VAULT_MAX_UPLOAD_FILES. Details: docs/ops-runbook.md "
+                    "section 5.4."
+                ),
+                id="core.W006",
+            )
+        )
     return messages
 
 

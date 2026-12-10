@@ -40,7 +40,6 @@ REVERSE_ALLOWLIST: dict[str, str] = {
     "POSTGRES_HOST": "Compose-internal service name",
     "POSTGRES_PORT": "Compose-internal default",
     "GUNICORN_WORKERS": "tuning default, never required",
-    "GUNICORN_TIMEOUT": "tuning default, never required",
     "DJANGO_HEALTH_BACKUP_REQUIRED": "optional health-check switch",
     "BACKUP_OFFSITE_TARGET": "optional backup target, documented in the runbook",
     "CLAMAV_HOST": "Compose-internal service name",
