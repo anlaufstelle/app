@@ -2091,5 +2091,61 @@
     "reason": "Requires demo profile (E2E_DEMO_MODE=1, E2E_SEED_SCALE=demo)",
     "requires_env": "E2E_DEMO_MODE=1",
     "rationale": "The demo suite is opt-in through the make test-e2e-demo gate with E2E_DEMO_MODE=1 and E2E_SEED_SCALE=demo."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_compose_web_service_defaults_the_timeout_to_120[docker-compose.demo.yml]",
+    "profile": "public",
+    "reason": "docker-compose.demo.yml, .env.demo.example: stripped from the public snapshot",
+    "exclusion": "docker-compose.demo.yml",
+    "rationale": "The release strip list excludes docker-compose.demo.yml; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_compose_web_service_defaults_the_timeout_to_120[docker-compose.dev.yml]",
+    "profile": "public",
+    "reason": "docker-compose.dev.yml, .env.dev.example: stripped from the public snapshot",
+    "exclusion": "docker-compose.dev.yml",
+    "rationale": "The release strip list excludes docker-compose.dev.yml; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_compose_web_service_defaults_the_timeout_to_120[docker-compose.staging.yml]",
+    "profile": "public",
+    "reason": "docker-compose.staging.yml, .env.staging.example: stripped from the public snapshot",
+    "exclusion": "docker-compose.staging.yml",
+    "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_compose_web_service_defaults_the_timeout_to_120[dev-ops/deploy/barbara/docker-compose.barbara.yml]",
+    "profile": "public",
+    "reason": "dev-ops/ is stripped from the public snapshot",
+    "exclusion": "dev-ops",
+    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_stack_keeps_its_rewrite_budget[docker-compose.demo.yml]",
+    "profile": "public",
+    "reason": "docker-compose.demo.yml, .env.demo.example: stripped from the public snapshot",
+    "exclusion": "docker-compose.demo.yml",
+    "rationale": "The release strip list excludes docker-compose.demo.yml; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_stack_keeps_its_rewrite_budget[docker-compose.dev.yml]",
+    "profile": "public",
+    "reason": "docker-compose.dev.yml, .env.dev.example: stripped from the public snapshot",
+    "exclusion": "docker-compose.dev.yml",
+    "rationale": "The release strip list excludes docker-compose.dev.yml; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_stack_keeps_its_rewrite_budget[docker-compose.staging.yml]",
+    "profile": "public",
+    "reason": "docker-compose.staging.yml, .env.staging.example: stripped from the public snapshot",
+    "exclusion": "docker-compose.staging.yml",
+    "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
+  },
+  {
+    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_stack_keeps_its_rewrite_budget[dev-ops/deploy/barbara/docker-compose.barbara.yml]",
+    "profile": "public",
+    "reason": "dev-ops/ is stripped from the public snapshot",
+    "exclusion": "dev-ops",
+    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   }
 ]

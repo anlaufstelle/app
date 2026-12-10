@@ -34,11 +34,23 @@ STACKS = {
 }
 
 
+def _skip_stripped_stack(name: str) -> None:
+    """Skip the stacks the release build strips from the public snapshot; production ships and stays checked."""
+    if (REPO_ROOT / name).exists():
+        return
+    if name == "docker-compose.staging.yml":
+        pytest.skip("docker-compose.staging.yml, .env.staging.example: stripped from the public snapshot")
+    if name == "docker-compose.demo.yml":
+        pytest.skip("docker-compose.demo.yml, .env.demo.example: stripped from the public snapshot")
+    if name == "docker-compose.dev.yml":
+        pytest.skip("docker-compose.dev.yml, .env.dev.example: stripped from the public snapshot")
+    if name == "dev-ops/deploy/barbara/docker-compose.barbara.yml":
+        pytest.skip("dev-ops/ is stripped from the public snapshot")
+
+
 def _web_environment(name: str) -> dict:
-    path = REPO_ROOT / name
-    if not path.exists():
-        pytest.skip("not part of the release snapshot")
-    return yaml.safe_load(path.read_text(encoding="utf-8"))["services"]["web"]["environment"]
+    _skip_stripped_stack(name)
+    return yaml.safe_load((REPO_ROOT / name).read_text(encoding="utf-8"))["services"]["web"]["environment"]
 
 
 def _compose_default(name: str, variable: str) -> str:
