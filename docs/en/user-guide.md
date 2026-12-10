@@ -174,7 +174,7 @@ Invalid calendar dates (such as `2026-02-30`) and values outside the permitted b
 
 ## 2. Timeline
 
-The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and facility bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift open the Timeline with these filters.
+The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and facility bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift no longer work: when you are signed in and online, you get “Page not found” (404). Save such bookmarks again under `/timeline/`.
 
 On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
 
@@ -255,7 +255,7 @@ Handover screenshots: [Desktop](../screenshots/uebergabe-en.webp) · [Mobile](..
 
 #### Handover note
 
-Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` redirect to Handover with the saved date and shift, or to the Timeline while the module is off. If you open a crisis, a facility ban or a task from the handover, its back link returns to the handover with the same day and shift. Application support can turn it on or off under **Management → Settings → Modules**.
+Open **Handover** from the sidebar, from **More → Handover** on phones, or from the dashboard widget. The menu item and widget appear when the module is enabled. The page is at `/handover/`. Older links with `?view=uebergabe` on `/` or `/timeline/` no longer work: when you are signed in and online, you get “Page not found” (404). Save such bookmarks again under `/handover/`. If you open a crisis, a facility ban or a task from the handover, its back link returns to the handover with the same day and shift. Application support can turn it on or off under **Management → Settings → Modules**.
 
 At the very top of the handover -- before the statistics -- sits the **handover note**: a free-text field for everything no metric captures ("B coped very well today, please follow up"). You see two blocks there: the note of the **shift that just ended**, the one you are taking over, and below it the field for the **current shift** you are working in. If **no shifts** are configured for your facility, the calendar day is the shift: the note from **yesterday** appears at the top, the field for **today** below it.
 
@@ -1473,5 +1473,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 0f26ae3ddc5493be3d5be354d5270df007bc51e0 -->
-<!-- translation-date: 2026-12-09 -->
+<!-- source-hash: 6121415fa966f5d5e92f08149f911aa61bf53f73 -->
+<!-- translation-date: 2026-12-10 -->

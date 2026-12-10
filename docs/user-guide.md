@@ -172,7 +172,7 @@ Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erl
 
 ## 2. Zeitstrom
 
-Der **Zeitstrom** (`/timeline/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`. Ältere Links auf `/` mit Zeitstrom-Filtern wie Datum oder Schicht führen samt diesen Filtern in den Zeitstrom.
+Der **Zeitstrom** (`/timeline/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`. Ältere Links auf `/` mit Zeitstrom-Filtern wie Datum oder Schicht gelten nicht mehr: Angemeldet und mit Netzverbindung erhalten Sie „Seite nicht gefunden“ (404). Speichern Sie solche Lesezeichen unter `/timeline/` neu.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 
@@ -253,7 +253,7 @@ Screenshots der Übergabe: [Desktop](screenshots/uebergabe.webp) · [Mobil](scre
 
 #### Übergabenotiz
 
-Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/handover/`. Ältere Links mit `?view=uebergabe` leiten mit dem gespeicherten Datum und der Schicht zur Übergabe weiter, bei ausgeschaltetem Modul in den Zeitstrom. Öffnen Sie aus der Übergabe eine Krise, ein Hausverbot oder eine Aufgabe, führt der Rücklink dort zurück in die Übergabe mit Tag und Schicht. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
+Öffnen Sie **Übergabe** in der Seitenleiste, auf dem Handy unter **Mehr → Übergabe** oder über die Startseiten-Kachel. Der Menüpunkt und die Kachel erscheinen bei aktiviertem Modul. Die Seite öffnet sich unter `/handover/`. Ältere Links mit `?view=uebergabe` auf `/` oder `/timeline/` gelten nicht mehr: Angemeldet und mit Netzverbindung erhalten Sie „Seite nicht gefunden“ (404). Speichern Sie solche Lesezeichen unter `/handover/` neu. Öffnen Sie aus der Übergabe eine Krise, ein Hausverbot oder eine Aufgabe, führt der Rücklink dort zurück in die Übergabe mit Tag und Schicht. Die Anwendungsbetreuung kann es unter **Verwaltung → Einstellungen → Module** ein- und ausschalten.
 
 Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergabenotiz**: ein Freitextfeld für das, was keine Kennzahl abbildet („B war heute sehr belastbar, bitte nachfassen"). Sie sehen dort zwei Blöcke: die Notiz der **zuletzt abgeschlossenen Schicht**, die Sie gerade übernehmen, und darunter das Feld für die **laufende Schicht**, in der Sie selbst arbeiten. Sind für Ihre Einrichtung **keine Schichten** eingerichtet, gilt der Kalendertag als Schicht: oben steht dann die Notiz von **gestern**, darunter das Feld für **heute**.
 

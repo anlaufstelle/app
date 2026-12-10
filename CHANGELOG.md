@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Englischer Begriff für Hausverbote** (#3232) — Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“, auch auf der Startseite, im Zeitstrom, bei den Modulen und beim Systemtyp eines Dokumentationstyps.
+- **Alte Links und englische Hausverbote** (#3232) — Alte Links auf `/` mit Zeitstrom-Filtern oder mit `?view=uebergabe` antworten mit 404 statt weiterzuleiten; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“.
 
 ### Docs
 

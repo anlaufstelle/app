@@ -159,7 +159,7 @@ Jede Entsperrung wird im AuditLog als `LOGIN_UNLOCK` protokolliert.
 
 ### 5. Wie funktioniert der Zeitstrom?
 
-Der Zeitstrom (`/timeline/`) zeigt einen chronologischen Aktivitäts-Feed für den aktuellen Tag und ist die zentrale Tagesansicht. Die Startseite unter `/` zeigt dagegen die Übersicht Ihrer Rolle; ältere Links auf `/` mit Zeitstrom-Filtern führen in den Zeitstrom.
+Der Zeitstrom (`/timeline/`) zeigt einen chronologischen Aktivitäts-Feed für den aktuellen Tag und ist die zentrale Tagesansicht. Die Startseite unter `/` zeigt dagegen die Übersicht Ihrer Rolle; ältere Links auf `/` mit Zeitstrom-Filtern antworten angemeldet und mit Netzverbindung mit „Seite nicht gefunden“ (404).
 
 #### Welche Daten zeigt der Zeitstrom?
 
@@ -251,7 +251,7 @@ Die **Übergabe** ist ein Dashboard für den Schichtwechsel — ersetzt das anal
 
 **Automatisches Verhalten:**
 - Öffnet man die Übergabe **heute**, wird automatisch der **zuletzt abgeschlossene Dienst** mit seinem Schichtdatum vorausgewählt — auch nach Mitternacht und beim Wechsel vom Nachtdienst zum Frühdienst
-- Datums-Navigation (vor/zurück) und Schicht-Auswahl mit „Ganzer Tag"; die Übergabe ist eine eigene Seite unter `/handover/`, ältere Links mit `?view=uebergabe` führen mit Datum und Schicht dorthin
+- Datums-Navigation (vor/zurück) und Schicht-Auswahl mit „Ganzer Tag"; die Übergabe ist eine eigene Seite unter `/handover/`, ältere Links mit `?view=uebergabe` auf `/` oder `/timeline/` antworten angemeldet und mit Netzverbindung mit 404
 - Nachtschichten über Mitternacht werden korrekt via `covers_time()`-Logik behandelt
 - Im Zeitstrom stehen Datum und Schicht in der Kopfzeile und die Zahlen zur gewählten Ansicht in der Kennzahlenzeile; die Übergabe selbst enthält keine allgemeine Aufgabenliste. Dafür gibt es die Team-Fokusbox und die Aufgabenübersicht.
 - Hinweise zu Bearbeitungsfrist, Verschlüsselung und Aufbewahrung der Notiz stehen im [Benutzerhandbuch](user-guide.md#übergabenotiz).

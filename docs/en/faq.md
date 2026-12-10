@@ -108,5 +108,5 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-09 -->
-<!-- source-hash: 068c24a62d6a8aefeb18c87234adc6d6aa4aecdc -->
+<!-- translation-date: 2026-12-10 -->
+<!-- source-hash: 656a84091a97596da92a4911d2f09d0d17ba5635 -->
