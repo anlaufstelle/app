@@ -279,6 +279,10 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
         "(Refs #2129: quota_exceeded), or webhook failure "
         "(Refs #2719: scheme/hostname/unresolvable/not_global/address/transport); fixed slugs"
     ),
+    "break_row_id": "ID of the audit row whose chain break is acknowledged (Refs #3035)",
+    "break_reason": "Fixed reason text of the acknowledged chain break from verify_chain (Refs #3035)",
+    "break_fingerprint": "SHA-256 digest pinning the acknowledged break to the row as it was (Refs #3035)",
+    "predecessor_hash": "entry_hash of the row before the acknowledged break, no content (Refs #3035)",
     # -- Bewusst zugelassener Freitext ------------------------------------
     # Diese Schluessel tragen echten Freitext. Sie zu verbieten waere falsch —
     # sie unkommentiert zu erlauben auch. Deshalb je eine Begruendung, warum
@@ -301,6 +305,11 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
         "Freie Betriebsnotiz zum Wartungsmodus bzw. zum Restore-Test. Von der Anwendungsbetreuung "
         "selbst eingegeben, ueber einen Klientenbezug gibt es dort keinen Anlass; die Minimierung "
         "ist hier Betreiber-Obliegenheit (Admin-Handbuch), keine technische Zusicherung."
+    ),
+    "justification": (
+        "Free-text reason of the system administration for acknowledging a chain break (Refs #3035). "
+        "Entered by the administration itself; minimisation is an operator duty (admin manual), "
+        "not a technical guarantee."
     ),
     "recipient": "Release recipient: bounded text, contact patterns and probable personal names rejected",
     "purpose": "Release purpose: same mandatory value validation as recipient",

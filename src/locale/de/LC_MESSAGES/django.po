@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-09 18:10+0100\n"
+"POT-Creation-Date: 2026-12-10 13:01+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19244,3 +19244,140 @@ msgstr ""
 "Die Feldvorlage %(slug)s nutzt eine reservierte Kennung und kann nicht in eine andere "
 "Einrichtung übernommen werden. Wählen Sie diese Vorlage und die darauf verweisenden "
 "Dokumentationstypen beim Export ab."
+
+#, python-format
+msgid "Anerkannt von %(user)s am %(at)s"
+msgstr "Anerkannt von %(user)s am %(at)s"
+
+msgid "Anerkannte Brüche"
+msgstr "Anerkannte Brüche"
+
+msgid "Audit-Kettenbruch anerkannt"
+msgstr "Audit-Kettenbruch anerkannt"
+
+msgid "Bruch anerkennen"
+msgstr "Bruch anerkennen"
+
+msgid "Der Bruch hat sich seit der Anzeige geändert, bitte neu prüfen."
+msgstr "Der Bruch hat sich seit der Anzeige geändert, bitte neu prüfen."
+
+msgid "Der Bruch ist anerkannt. In den externen Anker kommt die Anerkennung erst mit dem nächsten nächtlichen Prüflauf (verify_audit_chain), in dem alle Ketten ohne offenen Bruch sind."
+msgstr "Der Bruch ist anerkannt. In den externen Anker kommt die Anerkennung erst mit dem nächsten nächtlichen Prüflauf (verify_audit_chain), in dem alle Ketten ohne offenen Bruch sind."
+
+msgid "Der externe Anker ist nicht lesbar oder seine Signatur ist ungültig."
+msgstr "Der externe Anker ist nicht lesbar oder seine Signatur ist ungültig."
+
+#, python-format
+msgid "Die Begründung darf höchstens %(max)d Zeichen lang sein."
+msgstr "Die Begründung darf höchstens %(max)d Zeichen lang sein."
+
+msgid "Die Prüfung läuft ohne Abgleich mit dem Anker."
+msgstr "Die Prüfung läuft ohne Abgleich mit dem Anker."
+
+msgid "Die Seite prüft eine Audit-Kette und zeigt ihre Brüche. Einen erklärten Bruch, etwa nach einer Wiederherstellung, kann die Systemverwaltung nach erneuter Passwortabfrage anerkennen. Er zählt danach nicht mehr als Fehler, jeder weitere Bruch schon. Im externen Anker steht eine Anerkennung erst nach dem nächsten nächtlichen Prüflauf (verify_audit_chain), in dem alle Ketten ohne offenen Bruch sind; bis dahin steht sie nur im Audit-Log."
+msgstr "Die Seite prüft eine Audit-Kette und zeigt ihre Brüche. Einen erklärten Bruch, etwa nach einer Wiederherstellung, kann die Systemverwaltung nach erneuter Passwortabfrage anerkennen. Er zählt danach nicht mehr als Fehler, jeder weitere Bruch schon. Im externen Anker steht eine Anerkennung erst nach dem nächsten nächtlichen Prüflauf (verify_audit_chain), in dem alle Ketten ohne offenen Bruch sind; bis dahin steht sie nur im Audit-Log."
+
+msgid "Diesen Bruch wirklich anerkennen?"
+msgstr "Diesen Bruch wirklich anerkennen?"
+
+msgid "Dieser Bruch hängt an keiner vorhandenen Zeile und lässt sich hier nicht anerkennen."
+msgstr "Dieser Bruch hängt an keiner vorhandenen Zeile und lässt sich hier nicht anerkennen."
+
+msgid "Dieser Bruch ist in der Kette nicht oder nicht mehr offen."
+msgstr "Dieser Bruch ist in der Kette nicht oder nicht mehr offen."
+
+msgid "Keine personenbezogenen Daten eintragen."
+msgstr "Keine personenbezogenen Daten eintragen."
+
+msgid "Kette"
+msgstr "Kette"
+
+msgid "Kette wählen"
+msgstr "Kette wählen"
+
+msgid "Kettenprüfung"
+msgstr "Kettenprüfung"
+
+msgid "Kettenprüfung (System)"
+msgstr "Kettenprüfung (System)"
+
+msgid "Kettenprüfung des Audit-Logs"
+msgstr "Kettenprüfung des Audit-Logs"
+
+msgid "Offene Brüche"
+msgstr "Offene Brüche"
+
+msgid "System (ohne Einrichtung)"
+msgstr "System (ohne Einrichtung)"
+
+msgid "ohne Zeile"
+msgstr "ohne Zeile"
+
+#, python-format
+msgid "%(count)s weiterer Bruch ist nicht aufgelistet."
+msgid_plural "%(count)s weitere Brüche sind nicht aufgelistet."
+msgstr[0] "%(count)s weiterer Bruch ist nicht aufgelistet."
+msgstr[1] "%(count)s weitere Brüche sind nicht aufgelistet."
+
+#, python-format
+msgid "Kette gebrochen: %(breaks)s offener Bruch."
+msgid_plural "Kette gebrochen: %(breaks)s offene Brüche."
+msgstr[0] "Kette gebrochen: %(breaks)s offener Bruch."
+msgstr[1] "Kette gebrochen: %(breaks)s offene Brüche."
+
+#, python-format
+msgid "Anker nicht prüfbar: %(rows)s Zeile in sich geprüft, der Abgleich mit dem externen Anker fehlt."
+msgid_plural "Anker nicht prüfbar: %(rows)s Zeilen in sich geprüft, der Abgleich mit dem externen Anker fehlt."
+msgstr[0] "Anker nicht prüfbar: %(rows)s Zeile in sich geprüft, der Abgleich mit dem externen Anker fehlt."
+msgstr[1] "Anker nicht prüfbar: %(rows)s Zeilen in sich geprüft, der Abgleich mit dem externen Anker fehlt."
+
+msgid "Die Kette wird gerade geschrieben, bitte gleich erneut bestätigen."
+msgstr "Die Kette wird gerade geschrieben, bitte gleich erneut bestätigen."
+
+#, python-format
+msgid "Kein externer Anker eingerichtet: %(rows)s Zeile in sich geprüft, das Kettenende ist nirgends außerhalb der Datenbank gesichert."
+msgid_plural "Kein externer Anker eingerichtet: %(rows)s Zeilen in sich geprüft, das Kettenende ist nirgends außerhalb der Datenbank gesichert."
+msgstr[0] "Kein externer Anker eingerichtet: %(rows)s Zeile in sich geprüft, das Kettenende ist nirgends außerhalb der Datenbank gesichert."
+msgstr[1] "Kein externer Anker eingerichtet: %(rows)s Zeilen in sich geprüft, das Kettenende ist nirgends außerhalb der Datenbank gesichert."
+
+#, python-format
+msgid "Kein Vergleichsstand: %(rows)s Zeile in sich geprüft, der externe Anker enthält diese Kette noch nicht."
+msgid_plural "Kein Vergleichsstand: %(rows)s Zeilen in sich geprüft, der externe Anker enthält diese Kette noch nicht."
+msgstr[0] "Kein Vergleichsstand: %(rows)s Zeile in sich geprüft, der externe Anker enthält diese Kette noch nicht."
+msgstr[1] "Kein Vergleichsstand: %(rows)s Zeilen in sich geprüft, der externe Anker enthält diese Kette noch nicht."
+
+msgid "Der Bruch ist anerkannt. Kein externer Anker eingerichtet: Die Anerkennung steht nur im Audit-Log."
+msgstr "Der Bruch ist anerkannt. Kein externer Anker eingerichtet: Die Anerkennung steht nur im Audit-Log."
+
+msgid "Verkettung unterbrochen (Zeile gelöscht oder eingefügt)"
+msgstr "Verkettung unterbrochen (Zeile gelöscht oder eingefügt)"
+
+msgid "Hash stimmt nicht (Zeile nachträglich verändert)"
+msgstr "Hash stimmt nicht (Zeile nachträglich verändert)"
+
+msgid "Verankertes Kettenende ist eine Zeile mit abweichendem Hash"
+msgstr "Verankertes Kettenende ist eine Zeile mit abweichendem Hash"
+
+msgid "Zeile ohne Hash vor dem Kettenanfang"
+msgstr "Zeile ohne Hash vor dem Kettenanfang"
+
+msgid "Zeile ohne Hash (am Kettenhash vorbei eingefügt)"
+msgstr "Zeile ohne Hash (am Kettenhash vorbei eingefügt)"
+
+msgid "Bereinigungsnachweis fehlt (während der Prüfung gelöscht)"
+msgstr "Bereinigungsnachweis fehlt (während der Prüfung gelöscht)"
+
+msgid "Anerkennung fehlt (während der Prüfung gelöscht)"
+msgstr "Anerkennung fehlt (während der Prüfung gelöscht)"
+
+msgid "Anerkennung widerspricht dem externen Anker"
+msgstr "Anerkennung widerspricht dem externen Anker"
+
+msgid "Widerspruch zum Anker: Die Kette ist im externen Anker als stillgelegt verzeichnet, ihre Zeilen sind aber wieder da. Der nächtliche Prüflauf bricht ab."
+msgstr "Widerspruch zum Anker: Die Kette ist im externen Anker als stillgelegt verzeichnet, ihre Zeilen sind aber wieder da. Der nächtliche Prüflauf bricht ab."
+
+#, python-format
+msgid "Kette intakt: %(rows)s Zeile geprüft."
+msgid_plural "Kette intakt: %(rows)s Zeilen geprüft."
+msgstr[0] "Kette intakt: %(rows)s Zeile geprüft."
+msgstr[1] "Kette intakt: %(rows)s Zeilen geprüft."

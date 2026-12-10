@@ -1,6 +1,6 @@
 """Unit tests for the enforce_retention management command."""
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
@@ -599,13 +599,19 @@ def test_retention_creates_snapshot_before_deletion(facility_with_settings, doc_
         facility=facility_with_settings,
         client=None,
         document_type=doc_type_contact,
-        occurred_at=timezone.now() - timedelta(days=100),
+        # Half past midnight local time on the first of a past month: in UTC
+        # the event still lies in the previous month (Refs #3035).
+        occurred_at=timezone.localtime(timezone.now() - timedelta(days=100))
+        .replace(day=1, hour=0, minute=30, second=0, microsecond=0)
+        .astimezone(UTC),
         data_json={"dauer": 10},
         is_anonymous=True,
         created_by=staff_user,
     )
-    event_month = event.occurred_at.month
-    event_year = event.occurred_at.year
+    # Snapshots count local months (Europe/Berlin), not UTC months.
+    local = timezone.localtime(event.occurred_at)
+    event_month = local.month
+    event_year = local.year
 
     assert StatisticsSnapshot.objects.count() == 0
 

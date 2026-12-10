@@ -23,7 +23,15 @@ from core.retention.legal_holds import (
     get_active_hold_target_ids,
 )
 from core.services.audit import audit_event
-from core.services.audit.chain import _checkpoint_boundaries, advisory_lock_name, compute_entry_hash
+from core.services.audit.chain import (
+    BREAK_LINKAGE,
+    BREAK_MISMATCH,
+    BREAK_UNHASHED,
+    ChainAcknowledgements,
+    _checkpoint_boundaries,
+    advisory_lock_name,
+    compute_entry_hash,
+)
 from core.services.dashboard.release_log import RELEASE_EXPORT_Q
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.dynamic_records import DYNAMIC_DATA_MODELS, dynamic_case_lookup, dynamic_client_lookup
@@ -232,12 +240,16 @@ def _check_expired_links(facility, cutoff, candidates, boundary_hashes):
     Every boundary hash must belong to one of the returned rows -- a boundary
     from a row outside this set would legitimise a gap nobody authenticated.
 
+    A break covered by an authenticated acknowledgement passes, with the
+    same rule ``verify_chain`` applies (Refs #3035).
+
     Returns ``(candidate_pks, newest_hash)`` in chain order; raises
     :class:`AuditPruneIntegrityError` at the first row that fails.
     """
     chain = AuditLog.objects.filter(facility=facility)
     checkpoints = chain.filter(action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT).select_for_update(of=("self",))
     covered = _checkpoint_boundaries(checkpoints.order_by("timestamp", "id"))
+    acks = _acknowledgements(facility, covered)
     rows = (
         chain.filter(timestamp__lt=cutoff)
         .annotate(prunable=Exists(candidates.filter(pk=OuterRef("pk"))))
@@ -248,23 +260,55 @@ def _check_expired_links(facility, cutoff, candidates, boundary_hashes):
     pks = []
     newest = ""
     previous = None
+    previous_unverified = False
+    unverified: set[str] = set()
     for row in rows.iterator(chunk_size=_AUTHENTICATE_CHUNK_SIZE):
         if not row.entry_hash:
-            raise AuditPruneIntegrityError(row.pk, "row without entry_hash")
-        if not hmac.compare_digest(compute_entry_hash(row, row.prev_hash or ""), row.entry_hash):
+            if acks.match(row, BREAK_UNHASHED, previous)[1] is None:
+                raise AuditPruneIntegrityError(row.pk, "row without entry_hash")
+            if row.prunable:
+                pks.append(row.pk)
+            continue
+        authentic = hmac.compare_digest(compute_entry_hash(row, row.prev_hash or ""), row.entry_hash)
+        if not authentic and acks.match(row, BREAK_MISMATCH, previous)[1] is None:
             raise AuditPruneIntegrityError(row.pk, "entry_hash mismatch")
         link = row.prev_hash or ""
         linked = link == previous if previous is not None else link == ""
-        if not linked and link not in covered:
+        # Refs #3035: the stored hash of an acknowledged mismatch proves no
+        # link, so the link after it needs its own acknowledgement.
+        if (
+            link not in covered
+            and (not linked or previous_unverified)
+            and acks.match(row, BREAK_LINKAGE, previous)[1] is None
+        ):
             raise AuditPruneIntegrityError(row.pk, "prev_hash linkage break")
         previous = row.entry_hash
+        previous_unverified = not authentic
+        if not authentic:
+            unverified.add(row.entry_hash)
         if row.prunable:
             pks.append(row.pk)
             newest = row.entry_hash
             pending.discard(row.entry_hash)
     if pending:
         raise AuditPruneIntegrityError(None, "boundary outside the authenticated rows")
+    # Refs #3035: a kept row whose predecessor is an expired, acknowledged
+    # mismatch would turn that unproven hash into a signed boundary; its link
+    # needs an acknowledgement of its own first.
+    for survivor in chain.filter(timestamp__gte=cutoff, prev_hash__in=sorted(unverified)).order_by("timestamp", "id"):
+        if acks.match(survivor, BREAK_LINKAGE, survivor.prev_hash)[1] is None:
+            raise AuditPruneIntegrityError(survivor.pk, "prev_hash linkage break")
     return pks, newest
+
+
+def _acknowledgements(facility, covered):
+    """Authenticated break acknowledgements of the chain, locked (Refs #3035)."""
+    rows = (
+        AuditLog.objects.filter(facility=facility, action=AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED)
+        .select_for_update(of=("self",))
+        .order_by("timestamp", "id")
+    )
+    return ChainAcknowledgements(rows, covered)
 
 
 def _delete_checked(candidates, pks):
@@ -334,6 +378,13 @@ def _prune_auditlog(facility, settings_obj, now=None, dry_run=False):
             AuditLog.objects.filter(facility=facility, prev_hash__in=qs.exclude(entry_hash="").values("entry_hash"))
             .exclude(pk__in=qs.values("pk"))
             .values_list("prev_hash", flat=True)
+        )
+        # Refs #3035: a deleted predecessor of an acknowledged gap becomes a
+        # boundary, so the acknowledgement keeps covering the gap.
+        | set(
+            qs.filter(entry_hash__in=_acknowledgements(facility, set()).predecessor_hashes()).values_list(
+                "entry_hash", flat=True
+            )
         )
     )
     pks, newest_boundary = _check_expired_links(facility, cutoff, qs, boundary_hashes)

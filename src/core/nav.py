@@ -179,6 +179,13 @@ SYSTEM = NavSection(
             gates=("is_super_admin",),
         ),
         NavItem(
+            key="system_audit_chain",
+            label=_("Kettenprüfung"),
+            url_name="core:system_audit_chain",
+            family=frozenset({"system_audit_chain", "system_audit_chain_acknowledge"}),
+            gates=("is_super_admin",),
+        ),
+        NavItem(
             key="system_lockout_list",
             label=_("Sperrkonten"),
             url_name="core:system_lockout_list",
@@ -1061,6 +1068,7 @@ BACKLINK_EXEMPT: frozenset[str] = frozenset(
         # Reiterseiten der Bereiche
         "system_organization",
         "system_audit_list",
+        "system_audit_chain",
         "system_lockout_list",
         "system_maintenance",
         "system_retention",

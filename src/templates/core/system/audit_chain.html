@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Kettenprüfung (System)" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+{% include "core/system/_banner.html" %}
+
+<div class="flex items-center justify-between mb-6">
+    <h1 class="text-[22px] font-bold text-ink">{% trans "Kettenprüfung des Audit-Logs" %}</h1>
+</div>
+
+{% include "core/system/_subnav.html" %}
+
+<section class="mb-4 card p-4 text-[13px] text-ink-muted">
+    {% blocktrans trimmed %}
+    Die Seite prüft eine Audit-Kette und zeigt ihre Brüche. Einen erklärten Bruch, etwa nach einer Wiederherstellung, kann die Systemverwaltung nach erneuter Passwortabfrage anerkennen. Er zählt danach nicht mehr als Fehler, jeder weitere Bruch schon. Im externen Anker steht eine Anerkennung erst nach dem nächsten nächtlichen Prüflauf (verify_audit_chain), in dem alle Ketten ohne offenen Bruch sind; bis dahin steht sie nur im Audit-Log.
+    {% endblocktrans %}
+</section>
+
+<form method="get" action="{% url 'core:system_audit_chain' %}" class="mb-4 flex flex-wrap items-end gap-3" data-testid="system-audit-chain-select">
+    <div>
+        <label for="chain-select" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Kette" %}</label>
+        <select id="chain-select" name="chain" class="bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft focus:outline-hidden focus:ring-2 focus:ring-accent">
+            <option value="">{% trans "Kette wählen" %}</option>
+            {% for key, label in chains %}
+            <option value="{{ key }}"{% if key == selected %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <button type="submit" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas" data-testid="system-audit-chain-check">{% trans "Prüfen" %}</button>
+</form>
+
+{% if result %}
+{% if anchor_error %}
+<section class="mb-4 bg-orange-50 border border-orange-200 rounded-[10px] p-4 text-sm text-orange-800" data-testid="system-audit-chain-anchor-error">
+    {{ anchor_error }} {% trans "Die Prüfung läuft ohne Abgleich mit dem Anker." %}
+</section>
+{% endif %}
+
+<section class="mb-4 card p-4" data-testid="system-audit-chain-status">
+    {% if result.ok and anchor_state == "unconfigured" %}
+    <p class="text-sm font-semibold text-orange-800">{% blocktrans trimmed count rows=result.rows_checked %}Kein externer Anker eingerichtet: {{ rows }} Zeile in sich geprüft, das Kettenende ist nirgends außerhalb der Datenbank gesichert.{% plural %}Kein externer Anker eingerichtet: {{ rows }} Zeilen in sich geprüft, das Kettenende ist nirgends außerhalb der Datenbank gesichert.{% endblocktrans %}</p>
+    {% elif result.ok and anchor_state == "missing" %}
+    <p class="text-sm font-semibold text-orange-800">{% blocktrans trimmed count rows=result.rows_checked %}Kein Vergleichsstand: {{ rows }} Zeile in sich geprüft, der externe Anker enthält diese Kette noch nicht.{% plural %}Kein Vergleichsstand: {{ rows }} Zeilen in sich geprüft, der externe Anker enthält diese Kette noch nicht.{% endblocktrans %}</p>
+    {% elif result.ok and anchor_state == "retired" %}
+    <p class="text-sm font-semibold text-red-700">{% trans "Widerspruch zum Anker: Die Kette ist im externen Anker als stillgelegt verzeichnet, ihre Zeilen sind aber wieder da. Der nächtliche Prüflauf bricht ab." %}</p>
+    {% elif result.ok and anchor_state != "anchored" %}
+    <p class="text-sm font-semibold text-orange-800">{% blocktrans trimmed count rows=result.rows_checked %}Anker nicht prüfbar: {{ rows }} Zeile in sich geprüft, der Abgleich mit dem externen Anker fehlt.{% plural %}Anker nicht prüfbar: {{ rows }} Zeilen in sich geprüft, der Abgleich mit dem externen Anker fehlt.{% endblocktrans %}</p>
+    {% elif result.ok %}
+    <p class="text-sm font-semibold text-ink">{% blocktrans trimmed count rows=result.rows_checked %}Kette intakt: {{ rows }} Zeile geprüft.{% plural %}Kette intakt: {{ rows }} Zeilen geprüft.{% endblocktrans %}</p>
+    {% else %}
+    <p class="text-sm font-semibold text-red-700">{% blocktrans trimmed count breaks=result.break_count %}Kette gebrochen: {{ breaks }} offener Bruch.{% plural %}Kette gebrochen: {{ breaks }} offene Brüche.{% endblocktrans %}</p>
+    {% endif %}
+</section>
+
+{% if open_breaks %}
+<section class="mb-4 card p-4" data-testid="system-audit-chain-open">
+    <h2 class="text-[15px] font-semibold text-ink mb-3">{% trans "Offene Brüche" %}</h2>
+    <ul class="space-y-3">
+        {% for break in open_breaks %}
+        <li class="border-b border-subtle pb-3" data-testid="system-audit-chain-break">
+            <p class="text-sm text-ink"><span class="font-mono">{{ break.row_id|default:_("ohne Zeile") }}</span> – {{ break.label }}</p>
+            {% if break.fingerprint %}
+            <form method="post" action="{% url 'core:system_audit_chain_acknowledge' %}" class="mt-2 space-y-2"
+                  data-confirm="{% trans 'Diesen Bruch wirklich anerkennen?' %}">
+                {% csrf_token %}
+                <input type="hidden" name="chain" value="{{ selected }}">
+                <input type="hidden" name="row_id" value="{{ break.row_id }}">
+                <input type="hidden" name="fingerprint" value="{{ break.fingerprint }}">
+                <input type="hidden" name="predecessor_hash" value="{{ break.predecessor_hash }}">
+                <label for="justification-{{ forloop.counter }}" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Begründung" %}</label>
+                <textarea id="justification-{{ forloop.counter }}" name="justification" rows="2" required maxlength="{{ justification_max_length }}" class="w-full bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft focus:outline-hidden focus:ring-2 focus:ring-accent"></textarea>
+                <p class="text-[12px] text-ink-muted">{% trans "Keine personenbezogenen Daten eintragen." %}</p>
+                <button type="submit" class="px-4 py-2 rounded-md text-[13px] font-semibold bg-accent text-white hover:bg-accent/90" data-testid="system-audit-chain-acknowledge">{% trans "Bruch anerkennen" %}</button>
+            </form>
+            {% else %}
+            <p class="mt-1 text-[12px] text-ink-muted">{% trans "Dieser Bruch hängt an keiner vorhandenen Zeile und lässt sich hier nicht anerkennen." %}</p>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% if unlisted_breaks %}
+    <p class="mt-3 text-[12px] text-ink-muted">{% blocktrans trimmed count count=unlisted_breaks %}{{ count }} weiterer Bruch ist nicht aufgelistet.{% plural %}{{ count }} weitere Brüche sind nicht aufgelistet.{% endblocktrans %}</p>
+    {% endif %}
+</section>
+{% endif %}
+
+{% if acknowledged_breaks %}
+<section class="mb-4 card p-4" data-testid="system-audit-chain-acknowledged">
+    <h2 class="text-[15px] font-semibold text-ink mb-3">{% trans "Anerkannte Brüche" %}</h2>
+    <ul class="space-y-3">
+        {% for entry in acknowledged_breaks %}
+        <li class="border-b border-subtle pb-3 text-sm text-ink" data-testid="system-audit-chain-acknowledged-break">
+            <p><span class="font-mono">{{ entry.item.row_id }}</span> – {{ entry.label }}</p>
+            {% if entry.ack %}
+            <p class="text-[12px] text-ink-muted">{% blocktrans trimmed with user=entry.ack.user.username|default:"–" at=entry.ack.timestamp|date:"DATETIME_FORMAT" %}Anerkannt von {{ user }} am {{ at }}{% endblocktrans %}</p>
+            <p class="whitespace-pre-line">{{ entry.ack.detail.justification }}</p>
+            {% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

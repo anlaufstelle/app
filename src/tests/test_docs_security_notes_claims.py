@@ -63,6 +63,13 @@ def test_policy_declares_free_text_keys() -> None:
     assert {"recipient", "purpose"} <= set(keys)
 
 
+def test_chain_acknowledgement_keys_are_classified_by_their_content() -> None:
+    """Only the justification is entered by a person (Refs #3035)."""
+    keys = set(free_text_keys(DETAIL_POLICY.read_text(encoding="utf-8")))
+    assert "justification" in keys
+    assert keys.isdisjoint({"break_row_id", "break_reason", "break_fingerprint", "predecessor_hash"})
+
+
 def test_notes_make_no_universal_pii_claim() -> None:
     text = SECURITY_NOTES.read_text(encoding="utf-8")
     found = [claim for claim in UNIVERSAL_CLAIMS if claim in text]

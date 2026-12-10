@@ -15,6 +15,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **BusyBox-Befund in PostgreSQL, Caddy und ClamAV** (#3244) — Für CVE-2026-140044 gibt es noch keinen behobenen Herstellerbau. Der betroffene BusyBox-Webserver ist in keinem der Images installiert oder gestartet; neun Ausnahmen gelten bis 2027-01-15 (Ops-Runbook § 8.4b).
 - **Anmeldung und Wiederherstellung** (#3232) — Nach vielen Fehlversuchen antwortet die Anmeldung für das Systemkonto wie für jedes andere Konto und verrät so seinen Namen nicht mehr. Solange der Link der vorigen Mail funktioniert, verschicken weitere Anfragen je Konto höchstens alle 15 Minuten eine neue Passwort-Reset- oder Entsperr-Mail.
 
+### Added
+
+- **Kettenbruch im Audit-Log anerkennen** (#3035) — Die Systemverwaltung sieht unter Systembereich → Kettenprüfung die Brüche einer Audit-Kette und kann einen erklärten Bruch nach erneuter Passwortabfrage mit Begründung anerkennen. Die Anerkennung gilt bis zum Ablauf der regulären Aufbewahrungsfrist; jeder weitere Bruch hält die Prüfung rot.
+
 ### Changed
 
 - **Schnellvorlagen, alte Links und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen auch vorbelegten Titel, Art, Priorität und Kontaktstufe; v0.99.13 lädt solche Pakete nicht. Alte Links auf `/` mit Zeitstrom-Filtern oder `?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche sagt durchgängig „Facility ban“.

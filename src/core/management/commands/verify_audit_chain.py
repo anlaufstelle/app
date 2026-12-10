@@ -13,6 +13,12 @@ Gibt jeden Bruch mit Zeilen-ID aus und beendet sich mit Exit-Code != 0,
 sobald irgendeine Kette gebrochen ist — damit ein Cron-Job das Finding
 eskalieren kann.
 
+Breaks acknowledged in the system area are printed with ``ACK`` and do not
+count (Refs #3035). After a green run every authenticated acknowledgement of a
+chain is added to its entry in the external anchor, also when the prune has
+already deleted the break row; this command is the only regular writer of
+the anchor.
+
 **Bekannte Grenze (Tail-Truncation):** Erkannt werden In-Place-Manipulation und
 MITTIGE Loeschung/Einschuebe. Das Abschneiden der *juengsten* Zeile(n) am
 Ketten-Ende ist NICHT erkennbar — die Restkette bleibt in sich konsistent und es
@@ -384,6 +390,11 @@ class Command(BaseCommand):
             label = "System (facility=NULL)" if facility is None else f"Facility '{facility.name}'"
             result = verify_chain(facility, hwm=hwm)
             results.append((facility, result))
+            # Refs #3035: acknowledged breaks stay visible in every run.
+            for item in result.acknowledged:
+                self.stdout.write(
+                    self.style.WARNING(f"ACK  {label}: break at row {item.row_id} acknowledged — {item.reason}")
+                )
             if result.ok:
                 self.stdout.write(self.style.SUCCESS(f"OK   {label}: {result.rows_checked} Zeile(n) intakt."))
             else:
@@ -412,7 +423,17 @@ class Command(BaseCommand):
             try:
                 for facility, result in results:
                     facility_id = None if facility is None else facility.pk
-                    hwm.record(facility_id, result.rows_checked, result.last_entry_hash, result.last_entry_at)
+                    # Refs #3035: the nightly run, not the web process, puts
+                    # every authenticated acknowledgement into the signed
+                    # anchor, also one whose break row the prune has already
+                    # deleted (enforce_retention runs before this command).
+                    hwm.record(
+                        facility_id,
+                        result.rows_checked,
+                        result.last_entry_hash,
+                        result.last_entry_at,
+                        acknowledged=result.acknowledgements,
+                    )
             except HwmIntegrityError as exc:
                 # Refs #2296: ein zurueckgekehrter, zuvor stillgelegter Bestand.
                 # Abbruch VOR ``save`` und vor dem Erfolgsmarker — die Datei
@@ -439,3 +460,12 @@ class Command(BaseCommand):
         )
 
         self.stdout.write(self.style.SUCCESS("Alle Audit-Ketten intakt."))
+        if hwm is None:
+            # Refs #3035: a green run without an anchor secures nothing outside
+            # the database; acknowledgements stay in the audit log only.
+            self.stdout.write(
+                self.style.WARNING(
+                    "NOTE no external anchor configured (AUDIT_HWM_PATH is empty): chain ends and "
+                    "acknowledgements are kept in the audit log only."
+                )
+            )

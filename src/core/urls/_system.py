@@ -23,6 +23,7 @@ from core.views.system import (
     SystemUnlockView,
     SystemVVTView,
 )
+from core.views.system.audit_chain import SystemAuditChainAcknowledgeView, SystemAuditChainView
 from core.views.system.legal_holds import SystemLegalHoldDismissView
 
 urlpatterns = [
@@ -35,6 +36,13 @@ urlpatterns = [
     path("system/audit/<uuid:pk>/", SystemAuditLogDetailView.as_view(), name="system_audit_detail"),
     # Refs #873: AuditLog-Export (CSV/JSON via ?format=...).
     path("system/audit/export/", SystemAuditLogExportView.as_view(), name="system_audit_export"),
+    # Refs #3035: chain breaks and their acknowledgement (sudo).
+    path("system/audit/chain/", SystemAuditChainView.as_view(), name="system_audit_chain"),
+    path(
+        "system/audit/chain/acknowledge/",
+        SystemAuditChainAcknowledgeView.as_view(),
+        name="system_audit_chain_acknowledge",
+    ),
     path("system/organization/", SystemOrganizationView.as_view(), name="system_organization"),
     # Refs #872: Sperrkonten-Uebersicht + Unlock-Button.
     path("system/lockouts/", SystemLockoutListView.as_view(), name="system_lockout_list"),

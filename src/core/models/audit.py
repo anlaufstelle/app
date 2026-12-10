@@ -234,6 +234,12 @@ class AuditLog(models.Model):
         # HMAC-Kette wird nie umgeschrieben — der Checkpoint legitimiert die
         # Diskontinuitaet, die das Loeschen alter Zeilen hinterlaesst.
         AUDIT_PRUNE_CHECKPOINT = "audit_prune_checkpoint", _("Audit-Pruning-Checkpoint")
+        # Refs #3035: the system administration acknowledges one known break
+        # of an audit chain. The row sits in the chain it concerns; its own
+        # hash authenticates it, and ``verify_chain`` then no longer counts
+        # exactly that break. It carries free text and expires with the
+        # regular period; a break whose row outlives it is open again.
+        AUDIT_CHAIN_BREAK_ACKNOWLEDGED = "audit_chain_break_acknowledged", _("Audit-Kettenbruch anerkannt")
         # Refs #2065 (ADR-050 D5.3/M-4): Nachweis je Charge des
         # EventHistory-Sweeps. Er belegt, dass die Append-only-Garantie fuer
         # genau diese Zeilen legitim geoeffnet wurde — und muss deshalb mit

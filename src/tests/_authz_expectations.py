@@ -957,6 +957,9 @@ EXPECTATIONS = (
     # Refs #1253: Cross-Facility-Audit-Export inkl. IP-Adressen — Bulk-Rohdaten,
     # Analogon zum sudo-gegateten Klienten-Export.
     E("core:system_audit_export", "system", get=SUPER_ONLY, sudo=True),
+    # Refs #3035: chain breaks; acknowledging one needs sudo.
+    E("core:system_audit_chain", "system", get=SUPER_ONLY),
+    E("core:system_audit_chain_acknowledge", "system", post=SUPER_ONLY, sudo=True),
     E("core:system_organization", "system", get=SUPER_ONLY),
     E("core:system_lockout_list", "system", get=SUPER_ONLY),
     # Refs #1253: Konto-Entsperrung hebt einen Schutz-Lockout auf (destruktiv).

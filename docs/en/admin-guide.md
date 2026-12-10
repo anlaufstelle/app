@@ -2441,6 +2441,30 @@ On top of that — **regardless of the action** — comes the fifth class: entri
 >
 > **Residual data-protection risk:** because the log is append-only, anonymising a person does **not** redact it — details and countermeasures in (DE: [`security-notes.md` § Audit-Log-Restdaten überleben die Art.-17-Löschung](../security-notes.md#audit-log-restdaten-überleben-die-art-17-löschung-issue-1753)) (German).
 
+#### Acknowledging a chain break (#3035)
+
+`verify_audit_chain` counts every break of an audit chain and lists at most the first 100 per chain individually (`FAIL … Bruch bei Zeile …`), followed by the total. The system administration (`super_admin`) acknowledges an explained break, for example after a restore, under **System area → Chain check** (`/system/audit/chain/`):
+
+1. Choose a chain (system or one facility) and click **Review**. The page shows the open and the already acknowledged breaks of that chain. With more than 100 open breaks it shows the first 100 individually and states the number of the others; they move up once the first ones are acknowledged.
+2. Enter a reason at the open break (at most 1,000 characters, no personal data) and click **Acknowledge break**.
+3. With sudo mode active (the default) and no fresh password confirmation, the application first asks for the password and then returns to the chain check without submitting the acknowledgement. Choose the chain again, enter the reason again and click **Acknowledge break** again. If the password was confirmed recently, there is no prompt and the acknowledgement is submitted right away.
+
+Other roles reach neither the page nor the action. Only a break attached to an existing row can be acknowledged; a break without a row, such as a missing anchor at the end of the chain, stays open. The page shows "Chain intact" only if the external anchor is configured, readable, validly signed and holds a state of this chain. Otherwise it shows, for an internally consistent chain, "No external anchor configured", "Anchor cannot be checked", "No reference state" (the chain is not in the anchor yet, for example before the first nightly run) or "Conflict with the anchor" (the chain is recorded as retired in the anchor, but its rows are back).
+
+With "Hash does not match (row changed afterwards)" it is open whether the content or the stored hash of the row was changed. Even after the acknowledgement the stored hash therefore proves nothing: the link to the next row then shows up as a break of its own, "Link broken (row deleted or inserted)", and if the row is the anchored end of the chain, "Anchored chain end is a row with a mismatching hash" appears. Both can be acknowledged separately after checking them; until then the check stays red and `enforce_retention` does not clean up the chain there.
+
+On submission the application checks the whole chain again before it locks the chain for writing. Under the lock it only reads the broken row, the row before it, the acknowledgements of that row and the clean-up records naming their hashes, so other audit entries of the same chain wait only briefly, even with a long clean-up history. In these cases it writes no acknowledgement and reports:
+
+- "This break is not, or no longer, open in the chain." – the row has been changed or removed again since it was shown, or the break has been acknowledged in the meantime. If two people confirm the same break at the same time, only one acknowledgement is recorded this way.
+- "The break has changed since it was shown, please check again." – the row is unchanged, but a different row now precedes it, for example because further rows before the gap are missing.
+- "The chain is being written right now, please confirm again in a moment." – other writes had the chain locked: for more than 5 seconds, or after about one second when the database detects a mutual lock (for example with the person anonymisation). With a mutual lock the database aborts one of the two sides; if it is the other side, the acknowledgement is written and the other operation ends with an error.
+
+The regular access log of the system area is written in every case. A gap that has grown can be acknowledged again; the newer acknowledgement then applies to it, the older one does not cover it.
+
+The acknowledgement is itself an audit log entry (action "Audit chain break acknowledged") in the affected chain, with person, time, row ID and reason. It is subject to the regular retention period; if it expires while the broken row is still there (for example because that row is kept permanently), the break is open again. It covers this break only in its current state: if the row is changed again or the row before it is removed, that is a new, open break, and every further break keeps the check red. The binding to the row before ends once the regular clean-up has deleted that row: if a row further up is removed afterwards, the check does not notice. The same limit applies without any acknowledgement wherever the clean-up has deleted rows.
+
+Once all breaks of all checked chains are acknowledged, `verify_audit_chain` ends green again, lists the acknowledged breaks with `ACK … break at row … acknowledged` and moves the anchor on. Without an external anchor (`AUDIT_HWM_PATH` empty) the run ends with the note `NOTE no external anchor configured …`: the chain end and the acknowledgements are then kept in the audit log only, and the success message of the page says so as well. Only this run writes every existing acknowledgement of a chain into the external anchor, even if the clean-up has already deleted the broken row; until then the acknowledgement is only in the audit log, the web application does not write the anchor. For each acknowledgement the anchor records which break is acknowledged: the row hash of the acknowledgement, the broken row, its checksum and the hash of the row before it (the gap boundary), but not who and why. If the acknowledgement is the newest row of its chain, its time is in the anchor as the end of the chain, like that of any newest row. If the anchor names a different break, or several different ones, for the same row hash, the check ends red (`… conflicts with the anchor …`) and leaves the anchor unchanged, even if the acknowledgement has already expired from the audit log. If an acknowledgement expires, its entry stays in the anchor but no longer covers any break; only the audit entry counts. `enforce_retention` also cleans up a chain whose breaks are all acknowledged again.
+
 ### 7.5 Deletion Requests (Four-Eyes Principle / Dual Approval)
 
 Completed requests remain visible for the configured period (default 1095 days). With existing events, downgrading from additional details to pseudonym only also requires a request and another person with deletion confirmation permission. Person records and trash display the number of pending history versions after anonymization; hold, Art. 18 or concurrent editing can defer regular nightly redaction.
@@ -2796,5 +2820,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: d53a9d575ad1aacafb46a9eab2f5ac1f048a2e9d -->
+<!-- source-hash: 90f73315383c25ad20cf5feca1314b2c6c4a8a28 -->
 <!-- translation-date: 2026-12-10 -->

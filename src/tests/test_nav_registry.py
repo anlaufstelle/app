@@ -106,7 +106,8 @@ NAV_ROUTE_PREFIXES = (
 # timeline to /timeline/ (#3138) without adding or removing a route: 230 -> 230.
 # Goal and episode linking, milestone editing and configuration packages add nine routes.
 # The field-template suggestions of the administration hub add one route (#3188).
-_EXPECTED_TOTAL_PATTERNS = 240
+# The audit chain check of the system area adds its page and the acknowledgement (#3035).
+_EXPECTED_TOTAL_PATTERNS = 242
 
 
 def _prefixed_route_names() -> dict[str, str]:

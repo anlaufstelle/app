@@ -34,7 +34,7 @@ Person notes and descriptions for cases, episodes and tasks use type-bound stand
 
 `Client.pseudonym`, `Case.title`, `Episode.title` and `WorkItem.title` remain plaintext navigation labels: keep them short, without real names or GDPR Art. 9 data. Their online form guidance is not technical content validation. Outcome goal titles/descriptions, milestone titles and deletion-request/legal-hold reasons also remain plaintext. The shipped event `notiz` is unencrypted; other event fields follow their own configuration.
 
-Anonymization clears dynamic person/case/episode/task data and redacts related titles, goal text and reasons. `AuditLog.detail` remains unchanged until its own retention expires; minimization must happen when writing. Permitted free-text keys do not guarantee PII-free values. Only `recipient` and `purpose` have an additional limited value heuristic. The database itself is not encrypted; backups, tenant isolation and role permissions do not replace field encryption or careful input.
+Anonymization clears dynamic person/case/episode/task data and redacts related titles, goal text and reasons. `AuditLog.detail` remains unchanged until its own retention expires; minimization must happen when writing. Permitted free-text keys do not guarantee PII-free values. Only `recipient` and `purpose` have an additional limited value heuristic. The `justification` entered when acknowledging an audit chain break (#3035) is free text as well: it is kept only in the acknowledgement entry, not in the external anchor, and is deleted with that entry after the regular retention period. The database itself is not encrypted; backups, tenant isolation and role permissions do not replace field encryption or careful input.
 
 ## Limits of free-text review (#918)
 
@@ -48,5 +48,5 @@ The **General key figures** and **Example Activity Report** cards apply disclosu
 
 <!-- translation-source: docs/security-notes.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: d931374df5570da88e27bba0b6c30d66c7fd8431 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: d71b79bf8498bf43c9db2f3bcbaa47144860d762 -->
+<!-- translation-date: 2026-12-10 -->

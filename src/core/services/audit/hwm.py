@@ -299,7 +299,9 @@ class HighWaterMarkStore:
         """
         return self.chains.pop(_chain_key(facility_id), {}) or {}
 
-    def record(self, facility_id, count: int, last_entry_hash: str | None, last_entry_at=None) -> None:
+    def record(
+        self, facility_id, count: int, last_entry_hash: str | None, last_entry_at=None, acknowledged=None
+    ) -> None:
         """Setzt den Anker der Kette auf den aktuellen Tail (In-Memory).
 
         Nur nach einem vollstaendig gruenen Verify aufrufen — dann ist der neue
@@ -315,6 +317,14 @@ class HighWaterMarkStore:
         ist das Signal (unvollstaendige Wiederherstellung, alter Dump,
         untergeschobener Bestand). Fail-loud statt stiller Ueberschreibung; der
         ausdrueckliche Weg zurueck ist :meth:`reactivate`.
+
+        ``acknowledged`` lists the authenticated break acknowledgements of the
+        chain as ``{"ack_hash", "row_id", "fingerprint", "predecessor_hash"}``
+        (Refs #3035), keyed by the acknowledgement's authenticated row hash.
+        They are added to those already anchored for the chain, so an
+        acknowledgement stays in the signed file after its break is gone.
+        ``verify_chain`` fails a chain whose anchored entry for a row hash
+        names another break, so a green run never merges a conflict.
         """
         key = _chain_key(facility_id)
         existing = self.chains.get(key)
@@ -336,4 +346,13 @@ class HighWaterMarkStore:
         }
         if last_entry_at is not None:
             record["last_entry_at"] = last_entry_at.astimezone(UTC).isoformat()
+        previous = existing.get("acknowledged") if isinstance(existing, dict) else None
+        merged = [item for item in previous or [] if isinstance(item, dict)]
+        known = {item.get("ack_hash") for item in merged}
+        for item in acknowledged or []:
+            if item["ack_hash"] not in known:
+                merged.append(dict(item))
+                known.add(item["ack_hash"])
+        if merged:
+            record["acknowledged"] = merged
         self.chains[key] = record

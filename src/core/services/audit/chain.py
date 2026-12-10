@@ -262,6 +262,146 @@ def assign_chain_fields(instance) -> None:
     instance.entry_hash = compute_entry_hash(instance, prev_hash)
 
 
+# Refs #3035: the reasons of row breaks, shared with the prune.
+REASON_MISMATCH = "entry_hash mismatch (in-place tampering)"
+REASON_LINKAGE = "prev_hash linkage break (row deleted/inserted)"
+REASON_ANCHOR_UNVERIFIED = "anchored chain end is a row whose entry_hash does not verify"
+
+# Kinds of row breaks bound into a fingerprint.
+BREAK_UNHASHED = "unhashed"
+BREAK_MISMATCH = "mismatch"
+BREAK_LINKAGE = "linkage"
+BREAK_ANCHOR = "anchor"
+
+
+def unhashed_reason(after_chain_start: bool) -> str:
+    where = "after" if after_chain_start else "before"
+    return f"unhashed row {where} chain start (inserted without hash)"
+
+
+def break_fingerprint(row, kind: str) -> str:
+    """Digest that pins a row break to the row as it is now (Refs #3035).
+
+    It binds the row id, its stored ``prev_hash`` and ``entry_hash`` and the
+    hash its stored fields produce. Any further change to the row gives a new
+    fingerprint, so an acknowledgement never covers a later edit. The
+    predecessor of a linkage break is bound separately (see
+    :class:`ChainAcknowledgements`), because a regular prune may remove it.
+    """
+    payload = json.dumps(
+        [kind, str(row.pk), row.prev_hash or "", row.entry_hash or "", compute_entry_hash(row, row.prev_hash or "")],
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+@dataclass(frozen=True)
+class AcknowledgedBreak:
+    """A row break covered by an acknowledgement (Refs #3035)."""
+
+    row_id: str
+    reason: str
+    fingerprint: str
+    ack_id: str
+
+
+class ChainAcknowledgements:
+    """Authenticated break acknowledgements of one chain (Refs #3035).
+
+    Only ``AUDIT_CHAIN_BREAK_ACKNOWLEDGED`` rows whose own ``entry_hash``
+    verifies count: a role that writes past the triggers but lacks
+    ``AUDIT_HASH_KEY`` cannot forge one. An acknowledgement covers a break
+    only if the break's fingerprint is the one it names. For a linkage break
+    the observed predecessor must also be the one it names, or that
+    predecessor must be a boundary of an authenticated prune checkpoint --
+    otherwise deleting the row before an acknowledged gap would hide behind
+    the acknowledgement. Fingerprint and predecessor are matched together:
+    of several acknowledgements of the same row, the youngest one that fits
+    the break as observed now applies, so a gap that grew and was
+    acknowledged again is covered by the new acknowledgement only.
+    """
+
+    def __init__(self, rows, boundaries: set[str]):
+        from core.models import AuditLog
+
+        self.boundaries = boundaries
+        self.rows: list = []
+        self._by_fingerprint: dict[str, list] = {}
+        for row in rows:
+            if row.action != AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED or not row.entry_hash:
+                continue
+            if not hmac.compare_digest(compute_entry_hash(row, row.prev_hash or ""), row.entry_hash):
+                continue
+            detail = row.detail or {}
+            fingerprint = detail.get("break_fingerprint")
+            if not isinstance(fingerprint, str) or not isinstance(detail.get("break_row_id"), str):
+                continue
+            self.rows.append(row)
+            self._by_fingerprint.setdefault(fingerprint, []).append(row)
+
+    def anchor_entries(self) -> list[dict]:
+        """Which breaks are acknowledged, without who, when and why.
+
+        An entry is keyed by the acknowledgement's own ``entry_hash``: its
+        HMAC covers the acknowledged break, unlike the row id, which a
+        restore may change. The observed predecessor is kept as well, so a
+        gap acknowledged again after it grew stays distinguishable from the
+        first acknowledgement once the audit rows have expired.
+        """
+        entries: dict[str, dict] = {}
+        for row in self.rows:
+            predecessor = row.detail.get("predecessor_hash")
+            entries.setdefault(
+                row.entry_hash,
+                {
+                    "ack_hash": row.entry_hash,
+                    "row_id": row.detail["break_row_id"],
+                    "fingerprint": row.detail["break_fingerprint"],
+                    "predecessor_hash": predecessor if isinstance(predecessor, str) else "",
+                },
+            )
+        return list(entries.values())
+
+    def anchor_conflicts(self, anchored) -> list[str]:
+        """Row hashes the anchor maps to more than one break, or to another one.
+
+        Independent of the order of the anchored entries and of whether the
+        acknowledgement is still in the audit log.
+        """
+        by_hash: dict[str, list] = {}
+        for item in anchored or []:
+            if isinstance(item, dict) and isinstance(item.get("ack_hash"), str) and item["ack_hash"]:
+                by_hash.setdefault(item["ack_hash"], []).append(item)
+        conflicts = {value for value, items in by_hash.items() if any(item != items[0] for item in items)}
+        for entry in self.anchor_entries():
+            if any(item != entry for item in by_hash.get(entry["ack_hash"], [])):
+                conflicts.add(entry["ack_hash"])
+        return sorted(conflicts)
+
+    def predecessor_hashes(self) -> set[str]:
+        hashes = {(row.detail or {}).get("predecessor_hash") for row in self.rows}
+        return {value for value in hashes if isinstance(value, str) and value}
+
+    def match(self, row, kind: str, predecessor: str | None):
+        """``(fingerprint, acknowledgement row or None)`` for a row break."""
+        fingerprint = break_fingerprint(row, kind)
+        for ack in reversed(self._by_fingerprint.get(fingerprint, [])):
+            if self._covers(ack, row, kind, predecessor):
+                return fingerprint, ack
+        return fingerprint, None
+
+    def _covers(self, ack, row, kind: str, predecessor: str | None) -> bool:
+        detail = ack.detail or {}
+        if detail.get("break_row_id") != str(row.pk):
+            return False
+        if kind != BREAK_LINKAGE:
+            return True
+        expected = detail.get("predecessor_hash")
+        if not isinstance(expected, str):
+            return False
+        return (predecessor or "") == expected or expected in self.boundaries
+
+
 @dataclass
 class ChainResult:
     """Ergebnis von :func:`verify_chain` fuer eine Facility-Kette."""
@@ -285,6 +425,20 @@ class ChainResult:
     # ``_MAX_LISTED_BREAKS``; ``break_count`` is the full number.
     breaks: list[tuple[str | None, str]] = field(default_factory=list)
     break_count: int = 0
+    # Refs #3035: breaks covered by an authenticated acknowledgement. They are
+    # neither in ``breaks`` nor in ``break_count``.
+    acknowledged: list[AcknowledgedBreak] = field(default_factory=list)
+    # Refs #3035: fingerprint and observed predecessor hash of every listed
+    # row break, keyed like ``breaks``. A break without a row (anchor) has
+    # none and cannot be acknowledged.
+    fingerprints: dict[tuple[str, str], str] = field(default_factory=dict)
+    predecessors: dict[tuple[str, str], str] = field(default_factory=dict)
+    # Refs #3035: every authenticated acknowledgement of the chain as
+    # ``{"ack_hash", "row_id", "fingerprint", "predecessor_hash"}``, whether its break still exists
+    # or not. The nightly run anchors these: the prune may delete an
+    # acknowledged break row before the check runs. Who, when and why stay in
+    # the audit row only.
+    acknowledgements: list[dict] = field(default_factory=list)
 
 
 # Breaks listed per chain; a wrong key makes every row a break (Refs #3029).
@@ -400,6 +554,12 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
     ``facility`` darf eine ``Facility``-Instanz, ein PK oder ``None`` (System-
     Kette) sein. Vergleich via :func:`hmac.compare_digest`.
 
+    **Acknowledged breaks (Refs #3035).** A row break covered by an
+    authenticated ``AUDIT_CHAIN_BREAK_ACKNOWLEDGED`` row of this chain (see
+    :class:`ChainAcknowledgements`) goes to ``acknowledged`` instead of
+    ``breaks``; the chain is ``ok`` only if no other break is left. Like a
+    checkpoint, every acknowledgement must reappear among the streamed rows.
+
     **Tail-Truncation / whole-chain wipe (R16, Refs #1476/#1665).** Die
     Zeilen-gegen-Zeilen-Pruefung allein erkennt In-Place-Manipulation und
     MITTIGE Loeschung/Einschuebe, aber NICHT das Abschneiden der *juengsten*
@@ -432,11 +592,15 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
     # earlier gap -- and they are few (one per prune run that deleted rows).
     checkpoints = list(chain.filter(action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT).order_by("timestamp", "id"))
     boundaries = _checkpoint_boundaries(checkpoints)
+    acks = ChainAcknowledgements(
+        chain.filter(action=AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED).order_by("timestamp", "id"), boundaries
+    )
     # Every checkpoint used as evidence (gap boundary or pruned anchor) must
     # reappear unchanged in the streamed rows: a checkpoint deleted between
     # the two reads would otherwise vouch for rows the stream no longer
     # contains (Refs #2717, finding no. 9).
     evidence = {row.pk: row.entry_hash for row in _authenticated_checkpoints(checkpoints)}
+    ack_evidence = {row.pk: row.entry_hash for row in acks.rows}
     # R16: the anchor must physically be in the chain; otherwise the tail was
     # cut off or the chain emptied. Only the anchor itself is looked for
     # instead of collecting every hash of the chain.
@@ -446,39 +610,74 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
 
     breaks: list[tuple[str | None, str]] = []
     break_count = 0
+    acknowledged: list[AcknowledgedBreak] = []
+    fingerprints: dict[tuple[str, str], str] = {}
+    predecessors: dict[tuple[str, str], str] = {}
 
     def report(row_id, reason):
         nonlocal break_count
         break_count += 1
         if len(breaks) < _MAX_LISTED_BREAKS:
             breaks.append((row_id, reason))
+            return True
+        return False
+
+    def report_row(row, kind, reason, predecessor):
+        # Refs #3035: an acknowledged break is listed apart and does not count.
+        key = (str(row.pk), reason)
+        fingerprint, ack = acks.match(row, kind, predecessor)
+        if ack is not None:
+            acknowledged.append(AcknowledgedBreak(key[0], reason, fingerprint, str(ack.pk)))
+        elif not report(*key):
+            return None
+        fingerprints[key] = fingerprint
+        predecessors[key] = predecessor or ""
+        return ack
 
     prev_entry: str | None = None
+    prev_unverified = False
     prev_at = None
     checked = 0
     for row in chain.order_by("timestamp", "id").iterator(chunk_size=_VERIFY_CHUNK_SIZE):
         if not row.entry_hash:
-            where = "after" if checked else "before"
-            report(str(row.pk), f"unhashed row {where} chain start (inserted without hash)")
+            report_row(row, BREAK_UNHASHED, unhashed_reason(bool(checked)), prev_entry)
             continue
         checked += 1
         expected = compute_entry_hash(row, row.prev_hash or "")
+        unverified = False
         if not hmac.compare_digest(expected, row.entry_hash):
-            report(str(row.pk), "entry_hash mismatch (in-place tampering)")
+            # Refs #3035: an acknowledged mismatch no longer counts as a break,
+            # but its stored hash stays unproven. It is no evidence for the
+            # link after it or for the anchored chain end; both are breaks of
+            # their own until acknowledged on their own.
+            unverified = report_row(row, BREAK_MISMATCH, REASON_MISMATCH, prev_entry) is not None
 
         pv = row.prev_hash or ""
         linked = pv == prev_entry if prev_entry is not None else pv == ""
-        if not linked and pv not in boundaries:
-            report(str(row.pk), "prev_hash linkage break (row deleted/inserted)")
-        prev_entry = row.entry_hash
-        prev_at = row.timestamp
+        if pv not in boundaries and (not linked or prev_unverified):
+            report_row(row, BREAK_LINKAGE, REASON_LINKAGE, prev_entry)
         if anchor and row.entry_hash == anchor:
             anchor_seen = True
+            if unverified:
+                report_row(row, BREAK_ANCHOR, REASON_ANCHOR_UNVERIFIED, prev_entry)
+        prev_entry = row.entry_hash
+        prev_unverified = unverified
+        prev_at = row.timestamp
         if evidence.get(row.pk) == row.entry_hash:
             del evidence[row.pk]
+        if ack_evidence.get(row.pk) == row.entry_hash:
+            del ack_evidence[row.pk]
 
     for missing in evidence:
         report(str(missing), "prune checkpoint missing from the checked rows (deleted during verification)")
+    for missing in ack_evidence:
+        report(str(missing), "break acknowledgement missing from the checked rows (deleted during verification)")
+
+    if isinstance(anchor_entry, dict):
+        # Refs #3035: an anchored acknowledgement with the same row hash must
+        # name the same break; otherwise anchor or audit log was altered.
+        for ack_hash in acks.anchor_conflicts(anchor_entry.get("acknowledged")):
+            report(None, f"break acknowledgement {ack_hash[:16]} conflicts with the anchor (other break or gap)")
 
     if hwm is not None:
         present_hashes = {anchor} if anchor_seen and anchor else set()
@@ -495,5 +694,18 @@ def verify_chain(facility, *, hwm=None) -> ChainResult:
             last_entry_at=prev_at,
             breaks=breaks,
             break_count=break_count,
+            acknowledged=acknowledged,
+            fingerprints=fingerprints,
+            predecessors=predecessors,
+            acknowledgements=acks.anchor_entries(),
         )
-    return ChainResult(True, checked, last_entry_hash=prev_entry, last_entry_at=prev_at)
+    return ChainResult(
+        True,
+        checked,
+        last_entry_hash=prev_entry,
+        last_entry_at=prev_at,
+        acknowledged=acknowledged,
+        fingerprints=fingerprints,
+        predecessors=predecessors,
+        acknowledgements=acks.anchor_entries(),
+    )
