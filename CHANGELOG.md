@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Schnellvorlagen, alte Links und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen jetzt auch vorbelegten Titel, Art, Priorität und Kontaktstufe (Häkchen „Vorbelegte Werte mitnehmen“); v0.99.13 kann Pakete mit diesem Zusatzeintrag nicht laden. Alte Links auf `/` mit Zeitstrom-Filtern und `/timeline/?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“.
+- **Schnellvorlagen, alte Links und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen auch vorbelegten Titel, Art, Priorität und Kontaktstufe; v0.99.13 lädt solche Pakete nicht. Alte Links auf `/` mit Zeitstrom-Filtern oder `?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche sagt durchgängig „Facility ban“.
 
 ### Docs
 
