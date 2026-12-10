@@ -5,11 +5,13 @@ from datetime import date, datetime, time, timedelta
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import pytest
 from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
+from django_otp.plugins.otp_totp.models import TOTPDevice
 
 from core.models import DocumentType, Event, TimeFilter
 from core.services.events import get_time_range
@@ -681,6 +683,32 @@ class TestRetiredLinkForms:
 
         assert followed.redirect_chain == [(address, 302)]
         assert followed.status_code == 404
+
+    @pytest.mark.parametrize("address", ["/?date=2026-11-29", "/timeline/?view=uebergabe"])
+    @pytest.mark.parametrize("step", ["password_change", "mfa_setup", "mfa_verify"])
+    def test_pending_account_step_comes_before_the_404(self, client, staff_user, step, address):
+        flag = {"password_change": "must_change_password", "mfa_setup": "mfa_required"}.get(step)
+        if flag:
+            setattr(staff_user, flag, True)
+            staff_user.save(update_fields=[flag])
+        else:
+            TOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
+        client.force_login(staff_user)
+
+        asked = client.get(address)
+
+        assert asked.status_code == 302
+        assert urlsplit(asked.url).path == reverse(step)
+
+        if flag:
+            setattr(staff_user, flag, False)
+            staff_user.save(update_fields=[flag])
+        else:
+            session = client.session
+            session["mfa_verified"] = True
+            session.save()
+
+        _assert_gone(client.get(address))
 
     @pytest.mark.parametrize(
         "address",
