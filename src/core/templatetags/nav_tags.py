@@ -36,7 +36,7 @@ from django.utils.functional import Promise
 from django.utils.translation import gettext as _
 
 from core import nav
-from core.services.zeitstrom_filters import ZEITSTROM_FILTER_KEYS
+from core.services.zeitstrom_filters import is_retired_home_query, is_retired_timeline_query
 from core.views.help import help_slug_for
 from core.views.utils import is_get_navigable, is_read_only_page, safe_redirect_path
 
@@ -312,7 +312,7 @@ def _source_back_link(request, fallback_url, fallback_label):
         or match.url_name in nav.BACKLINK_NON_PAGE
         or match.url_name in nav.KNOWN_NON_NAV_ROUTES
         or not (is_read_only_page(match) or match.url_name in nav.BACKLINK_SOURCES_WITH_DISPLAY_POST)
-        or _redirects_to_the_timeline(match, source.query)
+        or _is_retired_address(match, source.query)
     ):
         return None
     if source.path == urlsplit(fallback_url).path:
@@ -328,15 +328,12 @@ def _source_back_link(request, fallback_url, fallback_label):
     return {"url": url, "label": label, "contextual": True, "suppress_referrer": True}
 
 
-def _redirects_to_the_timeline(match, query: str) -> bool:
-    """``/`` with timeline parameters never renders the start page (Refs #2991).
-
-    ``HomeView`` redirects such a request to the timeline, so the browser
-    reports the timeline as the origin; an address like ``/?date=…`` cannot be
-    the page the user came from.
-    """
-    keys = {key for key, _value in parse_qsl(query, keep_blank_values=True)}
-    return match.url_name == "home" and not keys.isdisjoint(ZEITSTROM_FILTER_KEYS)
+def _is_retired_address(match, query: str) -> bool:
+    """A retired link form answers 404, so it cannot be the page the user came from (Refs #2991, #3232)."""
+    params = dict(parse_qsl(query, keep_blank_values=True))
+    if match.url_name == "home":
+        return is_retired_home_query(params)
+    return match.url_name == "zeitstrom" and is_retired_timeline_query(params)
 
 
 def _source_label(match, user) -> str | Promise:

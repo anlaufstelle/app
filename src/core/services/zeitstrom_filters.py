@@ -18,6 +18,16 @@ ZEITSTROM_FILTER_KEYS = ("date", "time_filter", "type", "doc_type", "view")
 ZEITSTROM_FEED_TYPES = frozenset({"", "events", "activities", "workitems", "bans"})
 
 
+def is_retired_home_query(params: Mapping[str, str]) -> bool:
+    """``/`` with any timeline filter key is a retired link form and answers 404."""
+    return any(key in params for key in ZEITSTROM_FILTER_KEYS)
+
+
+def is_retired_timeline_query(params: Mapping[str, str]) -> bool:
+    """The handover has its own page, so ``/timeline/?view=uebergabe`` answers 404."""
+    return params.get("view") == "uebergabe"
+
+
 @dataclass(frozen=True)
 class ZeitstromState:
     """Vollständig aufgelöster, kanonischer Request-Zustand."""

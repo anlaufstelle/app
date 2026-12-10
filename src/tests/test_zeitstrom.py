@@ -1,10 +1,13 @@
 """Tests für den Zeitstrom (unified activity stream)."""
 
+import re
 from datetime import date, datetime, time, timedelta
 from html.parser import HTMLParser
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -400,20 +403,7 @@ class TestZeitstromNoCurrentShiftBox:
 class TestZeitstromUebergabeMode:
     """Standalone handover with its existing selection and summary."""
 
-    def test_legacy_handover_link_preserves_day_and_shift(self, client, staff_user, time_filter_frueh):
-        client.force_login(staff_user)
-        selection = {"date": "2026-04-15", "time_filter": str(time_filter_frueh.pk)}
-        legacy = reverse("core:zeitstrom", query={**selection, "view": "uebergabe", "type": "events"})
-        response = client.get(legacy)
-        assert response.status_code == 302
-        assert response.url == reverse("core:handover", query=selection)
-
-        legacy_home = reverse("core:home", query={**selection, "view": "uebergabe"})
-        followed = client.get(legacy_home, follow=True)
-        assert followed.status_code == 200
-        assert followed.redirect_chain[-1] == (reverse("core:handover", query=selection), 302)
-
-    def test_handover_lives_under_english_paths(self, client, staff_user, time_filter_frueh):
+    def test_handover_lives_under_english_paths(self, client, staff_user):
         """Decision 8 (#2791): page under /handover/, note under /handover/note/."""
         client.force_login(staff_user)
         assert reverse("core:handover") == "/handover/"
@@ -421,36 +411,6 @@ class TestZeitstromUebergabeMode:
         assert client.get("/handover/").status_code == 200
         assert client.get("/uebergabe/").status_code == 404
         assert client.get("/uebergabe/notiz/").status_code == 404
-
-        shift = str(time_filter_frueh.pk)
-        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}&type=events", follow=True)
-        assert followed.status_code == 200
-        assert followed.redirect_chain[-1] == (f"/handover/?date=2026-04-15&time_filter={shift}", 302)
-
-    @pytest.mark.parametrize("role_user", ["staff_user", "lead_user"])
-    def test_old_home_handover_link_leads_to_the_handover_in_one_step(
-        self, client, request, time_filter_frueh, role_user
-    ):
-        """Refs #2791, #2991: ``/?view=uebergabe`` goes straight to /handover/ with day and shift."""
-        client.force_login(request.getfixturevalue(role_user))
-        shift = str(time_filter_frueh.pk)
-        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}&type=events", follow=True)
-        assert followed.status_code == 200
-        assert followed.redirect_chain == [(f"/handover/?date=2026-04-15&time_filter={shift}", 302)]
-        assert followed.context["zeitstrom_filter_state"]["view"] == "uebergabe"
-
-    def test_old_home_handover_link_ends_in_the_timeline_without_the_module(
-        self, client, staff_user, settings_obj, time_filter_frueh
-    ):
-        """Refs #2791: with the handover switched off the old link opens the timeline."""
-        settings_obj.feature_handover = False
-        settings_obj.save(update_fields=["feature_handover"])
-        client.force_login(staff_user)
-        shift = str(time_filter_frueh.pk)
-        followed = client.get(f"/?view=uebergabe&date=2026-04-15&time_filter={shift}", follow=True)
-        assert followed.status_code == 200
-        assert followed.redirect_chain == [("/timeline/", 302)]
-        assert b'data-testid="zeitstrom-head"' in followed.content
 
     def test_handover_has_separate_navigation_and_no_feed_tab(self, client, assistant_user):
         client.force_login(assistant_user)
@@ -618,43 +578,22 @@ class TestHomeAndTimelineAddresses:
         assert reverse("core:zeitstrom_feed_partial") == "/partials/timeline/feed/"
         assert reverse("core:zeitstrom_ban_details") == "/timeline/ban-details/"
 
-    @pytest.mark.parametrize(
-        "query",
-        ["date=2026-11-29", "time_filter=all", "type=contact", "doc_type=7", "view=feed"],
-    )
-    def test_each_filter_key_on_home_redirects_to_timeline(self, client, staff_user, query):
-        client.force_login(staff_user)
-        response = client.get(f"/?{query}")
-        assert response.status_code == 302
-        assert response.url == f"/timeline/?{query}"
-
-    def test_redirect_keeps_repeated_and_unrelated_parameters(self, client, assistant_user):
-        # QueryDict.urlencode groups repeated keys; every value and its order survive.
-        client.force_login(assistant_user)
-        response = client.get("/?saved=7&type=a&date=2026-11-29&type=b&time_filter=all")
-        assert response.status_code == 302
-        assert response.url == "/timeline/?saved=7&type=a&type=b&date=2026-11-29&time_filter=all"
-
     def test_home_without_filter_keys_does_not_redirect(self, client, staff_user):
         client.force_login(staff_user)
         response = client.get("/?saved=7&dates=2026-11-29")
         assert response.status_code == 200
         assert b'data-testid="operational-dashboard"' in response.content
 
-    def test_lead_sees_the_work_centre_at_home_and_follows_old_filter_links(self, client, lead_user):
+    def test_lead_sees_the_work_centre_at_home(self, client, lead_user):
         client.force_login(lead_user)
         home = client.get("/")
         assert home.status_code == 200
         assert b'data-testid="lead-dashboard-cards"' in home.content
         assert b'data-testid="operational-dashboard"' not in home.content
-        legacy = client.get("/?date=2026-11-29&time_filter=all")
-        assert legacy.status_code == 302
-        assert legacy.url == "/timeline/?date=2026-11-29&time_filter=all"
 
-    @pytest.mark.parametrize("path", ["/", "/?date=2026-11-29&time_filter=all"])
-    def test_super_admin_lands_in_the_system_area(self, client, super_admin_user, path):
+    def test_super_admin_lands_in_the_system_area(self, client, super_admin_user):
         client.force_login(super_admin_user)
-        response = client.get(path)
+        response = client.get("/")
         assert response.status_code == 302
         assert response.url == reverse("core:system_dashboard")
 
@@ -675,9 +614,115 @@ class TestHomeAndTimelineAddresses:
         assert response.url.startswith(reverse("demo_scenario_select"))
 
     def test_second_home_address_keeps_day_window_parameters(self, client, staff_user):
-        # The home day window links to /start/ with date and time_filter; the
-        # Zeitstrom redirect only applies at /, so the day stays on the home page.
+        # The home day window links to /start/ with date and time_filter; only
+        # the root address refuses these keys, so the day stays on the home page.
         client.force_login(staff_user)
         response = client.get("/start/?date=2026-11-29&time_filter=all")
         assert response.status_code == 200
         assert b'data-testid="operational-dashboard"' in response.content
+
+
+RETIRED_HOME_QUERIES = [
+    "date=2026-11-29",
+    "time_filter=all",
+    "type=events",
+    "doc_type=7",
+    "view=feed",
+    "view=uebergabe",
+    # The key alone is enough, with or without a value.
+    "date=",
+    "view=uebergabe&date=2026-04-15&time_filter=all&type=events",
+    "saved=7&date=2026-11-29",
+]
+RETIRED_TIMELINE_QUERIES = [
+    "view=uebergabe",
+    "view=uebergabe&date=2026-04-15&time_filter=all",
+    "view=uebergabe&type=events",
+]
+SIGNED_IN_ROLES = ["assistant_user", "staff_user", "lead_user", "admin_user", "super_admin_user"]
+
+
+def _assert_gone(response):
+    assert response.status_code == 404
+    assert "Location" not in response.headers
+
+
+@pytest.mark.django_db
+class TestRetiredLinkForms:
+    """Old link forms answer 404 and never redirect (Refs #3232)."""
+
+    @pytest.mark.parametrize("role", SIGNED_IN_ROLES)
+    @pytest.mark.parametrize("query", RETIRED_HOME_QUERIES)
+    def test_home_with_timeline_filters_is_not_found(self, client, request, role, query):
+        client.force_login(request.getfixturevalue(role))
+        _assert_gone(client.get(f"/?{query}"))
+
+    @pytest.mark.parametrize("role", SIGNED_IN_ROLES)
+    @pytest.mark.parametrize("query", RETIRED_TIMELINE_QUERIES)
+    def test_handover_view_on_the_timeline_is_not_found(self, client, request, role, query):
+        client.force_login(request.getfixturevalue(role))
+        _assert_gone(client.get(f"/timeline/?{query}"))
+
+    @pytest.mark.parametrize("address", ["/?view=uebergabe", "/timeline/?view=uebergabe"])
+    def test_switched_off_handover_module_changes_nothing(self, client, staff_user, settings_obj, address):
+        settings_obj.feature_handover = False
+        settings_obj.save(update_fields=["feature_handover"])
+        client.force_login(staff_user)
+        _assert_gone(client.get(address))
+
+    @pytest.mark.parametrize("address", ["/?date=2026-11-29", "/timeline/?view=uebergabe"])
+    def test_anonymous_visitor_logs_in_first_and_then_finds_nothing(self, client, staff_user, address):
+        # The login redirect guards every page alike; it does not translate the old link.
+        asked = client.get(address)
+        assert asked.status_code == 302
+        assert asked.url.startswith(reverse("login") + "?next=")
+
+        followed = client.post(asked.url, {"username": "teststaff", "password": "testpass123"}, follow=True)
+
+        assert followed.redirect_chain == [(address, 302)]
+        assert followed.status_code == 404
+
+    @pytest.mark.parametrize(
+        "address",
+        [
+            "/",
+            "/?saved=7&dates=2026-11-29",
+            "/start/?date=2026-11-29&time_filter=all",
+            "/timeline/",
+            "/timeline/?view=feed",
+            "/timeline/?date=2026-11-29&time_filter=all&type=events",
+            "/handover/?date=2026-04-15&time_filter=all",
+            "/handover/?view=uebergabe",
+        ],
+    )
+    def test_neighbouring_addresses_still_answer(self, client, staff_user, address):
+        client.force_login(staff_user)
+        assert client.get(address).status_code == 200
+
+
+# Spellings under which a template could build one of the retired forms.
+RETIRED_LINK_PATTERN = re.compile(r"""view=uebergabe|\{%\s*url\s+['"]core:home['"]\s*%\}\?|["']/\?[a-z_]+=""")
+
+
+class TestNoRetiredLinkIsBuilt:
+    def test_pattern_recognises_the_retired_forms(self):
+        for sample in ('href="?view=uebergabe"', "{% url 'core:home' %}?date=1", 'href="/?type=events"'):
+            assert RETIRED_LINK_PATTERN.search(sample), sample
+        for sample in ("{% url 'core:home' %}", 'href="/timeline/?date=1"', 'href="/start/?date=1"'):
+            assert not RETIRED_LINK_PATTERN.search(sample), sample
+
+    def test_templates_build_no_retired_link(self):
+        templates = sorted((Path(settings.BASE_DIR) / "templates").rglob("*.html"))
+        assert templates
+        hits = [str(path) for path in templates if RETIRED_LINK_PATTERN.search(path.read_text())]
+        assert not hits
+
+    @pytest.mark.django_db
+    @pytest.mark.parametrize("role", ["assistant_user", "staff_user", "lead_user", "admin_user"])
+    def test_home_page_has_no_query_only_link(self, client, request, time_filter_frueh, role):
+        # On "/" a bare "?date=..." resolves to a filtered root address, which is gone.
+        client.force_login(request.getfixturevalue(role))
+        html = client.get("/").content.decode()
+        targets = re.findall(r'(?:href|hx-get|action)="([^"]*)"', html)
+        assert targets
+        assert not [target for target in targets if target.startswith(("?", "/?"))]

@@ -237,26 +237,27 @@ def test_start_page_origin_keeps_its_day_and_shift(client, staff_user, sample_ev
     assert _text(link) == "Startseite"
 
 
-def test_timeline_reached_through_the_home_redirect_is_the_origin(client, staff_user, sample_event):
-    """``/`` with timeline parameters redirects; the browser then reports the timeline as origin."""
-    client.force_login(staff_user)
-    response = client.get("/?date=2026-04-15")
-    assert response.status_code == 302
+def test_filtered_timeline_is_the_origin(client, staff_user, sample_event):
+    origin = reverse("core:zeitstrom") + "?date=2026-04-15&view=feed"
     detail = reverse("core:event_detail", args=[sample_event.pk])
+    client.force_login(staff_user)
 
-    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{response.url}"))
+    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{origin}"))
 
-    assert f'href="{response.url}"' in unescape(link)
+    assert f'href="{origin}"' in unescape(link)
     assert _text(link) == "Zeitstrom"
 
 
-@pytest.mark.parametrize("query", ["?date=2026-04-15", "?time_filter=all", "?view=uebergabe"])
-def test_home_with_timeline_parameters_is_no_origin(client, staff_user, sample_event, query):
-    """Such an address never renders the start page, so it cannot be where the user came from."""
+@pytest.mark.parametrize(
+    "address",
+    ["/?date=2026-04-15", "/?time_filter=all", "/?view=uebergabe", "/timeline/?view=uebergabe&date=2026-04-15"],
+)
+def test_retired_address_is_no_origin(client, staff_user, sample_event, address):
+    """Such an address answers 404, so it cannot be where the user came from."""
     detail = reverse("core:event_detail", args=[sample_event.pk])
     client.force_login(staff_user)
 
-    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver/{query}"))
+    link = _link(client.get(detail, HTTP_REFERER=f"http://testserver{address}"))
 
     assert f'href="{reverse("core:zeitstrom")}"' in link
     assert "data-contextual-back" not in link

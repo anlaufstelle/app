@@ -10,7 +10,7 @@ from uuid import UUID
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
-from django.http import HttpResponse, HttpResponseNotAllowed, JsonResponse
+from django.http import Http404, HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -56,7 +56,11 @@ from core.services.system.ban_details import (
 )
 from core.services.system.ban_revision import ban_revision_projection
 from core.services.zeitstrom_display import format_shift_window
-from core.services.zeitstrom_filters import ZEITSTROM_FILTER_KEYS, resolve_zeitstrom_state
+from core.services.zeitstrom_filters import (
+    ZEITSTROM_FILTER_KEYS,
+    is_retired_timeline_query,
+    resolve_zeitstrom_state,
+)
 from core.services.zeitstrom_kpis import build_zeitstrom_kpis
 from core.services.zeitstrom_watch import (
     WATCH_COMPONENTS,
@@ -166,19 +170,6 @@ def _feed_context(facility, user, state, *, limit=None):
 
 def _handover_page_url(params):
     return reverse("core:handover", query={key: params[key] for key in ("date", "time_filter") if key in params})
-
-
-def legacy_handover_redirect(request):
-    """Answer an old ``?view=uebergabe`` link in one step (Refs #2791).
-
-    The handover page takes day and shift; without the handover module the
-    link opens the timeline. ``None`` for any other request.
-    """
-    if request.GET.get("view") != "uebergabe":
-        return None
-    if "handover" not in request.user.facility_features:
-        return redirect("core:zeitstrom")
-    return redirect(_handover_page_url(request.GET))
 
 
 def _selection_url(state, day, *, shift=None, keep_shift=True):
@@ -325,10 +316,11 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
     template_name = "core/zeitstrom/index.html"
     handover_page = False
 
-    def get(self, request, *args, **kwargs):
-        if not self.handover_page and (response := legacy_handover_redirect(request)):
-            return response
-        return super().get(request, *args, **kwargs)
+    def test_func(self):
+        # Runs after the login check and before the role is judged: the old form is gone for every account (Refs #3232).
+        if not self.handover_page and is_retired_timeline_query(self.request.GET):
+            raise Http404
+        return super().test_func()
 
     def get_login_url(self):
         """Use the public scenario selection as the demo entry point."""

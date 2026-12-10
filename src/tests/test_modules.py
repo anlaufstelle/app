@@ -143,7 +143,7 @@ def test_disabled_handover_hides_operational_surfaces(client, staff_user, settin
 
     assert b'data-testid="nav-handover"' not in client.get(reverse("core:zeitstrom")).content
     assert b'data-testid="dashboard-handover"' not in client.get(reverse("core:dashboard")).content
-    assert client.get(reverse("core:zeitstrom", query={"view": "uebergabe"})).url == reverse("core:zeitstrom")
+    assert client.get(reverse("core:zeitstrom", query={"view": "uebergabe"})).status_code == 404
     assert client.post(reverse("core:handover_note"), {}).status_code == 404
     assert client.get(reverse("core:handover_note")).status_code == 404
     assert client.get(reverse("core:handover")).status_code == 404

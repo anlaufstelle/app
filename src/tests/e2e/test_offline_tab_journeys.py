@@ -346,9 +346,11 @@ def test_online_root_serves_start_and_time_stream_stays_reachable(browser, base_
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
         page.get_by_test_id("operational-dashboard").wait_for(state="visible")
         assert not page.get_by_test_id("zeitstrom-head").count()
-        page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        gone = page.goto(f"{base_url}/?time_filter=all", wait_until="domcontentloaded")
+        assert gone.status == 404, gone.status
+        assert page.url == f"{base_url}/?time_filter=all"
+        page.goto(f"{base_url}/timeline/?time_filter=all", wait_until="domcontentloaded")
         page.get_by_test_id("zeitstrom-head").wait_for(state="visible")
-        assert page.url == f"{base_url}/timeline/?time_filter=all"
         assert not page.get_by_test_id("offline-zeitstrom").count()
     finally:
         with suppress(Exception):
