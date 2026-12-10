@@ -198,8 +198,8 @@ def test_dashboard_day_window_widget_preserves_saved_order_and_opens_each_destin
     day = "2026-10-24"
     response = client.get(reverse("core:dashboard"), {"date": day, "time_filter": night.pk})
     assert 'data-dashboard-widget="day_window"' in response.content.decode()
-    # The day and shift links stay on /start/: at / the same keys are the
-    # Zeitstrom filters and would redirect to /timeline/ (Refs #2991).
+    # The day and shift links stay on /start/: at / the same keys are a
+    # retired Zeitstrom filter form and answer 404 (Refs #2991, #3232).
     controls = response.context["day_window"]
     own_links = [controls["prev_url"], controls["next_url"], *(choice["url"] for choice in controls["choices"])]
     assert {urlsplit(url).path for url in own_links} == {reverse("core:dashboard")}
