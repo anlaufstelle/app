@@ -16,7 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Alte Links und englische Hausverbote** (#3232) — Alte Links auf `/` mit Zeitstrom-Filtern oder mit `?view=uebergabe` antworten mit 404 statt weiterzuleiten; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“.
+- **Alte Links und englische Hausverbote** (#3232) — Alte Links auf `/` mit Zeitstrom-Filtern und `/timeline/?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche nennt Hausverbote durchgängig „Facility ban“.
 
 ### Docs
 
