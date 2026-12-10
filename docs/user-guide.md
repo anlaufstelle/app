@@ -172,7 +172,7 @@ Ungültige Kalendertage (zum Beispiel `30.02.2026`) und Werte außerhalb der erl
 
 ## 2. Zeitstrom
 
-Der **Zeitstrom** (`/timeline/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`. Ältere Links auf `/` mit Zeitstrom-Filtern wie Datum oder Schicht gelten nicht mehr: Angemeldet und mit Netzverbindung erhalten Sie „Seite nicht gefunden“ (404). Speichern Sie solche Lesezeichen unter `/timeline/` neu.
+Der **Zeitstrom** (`/timeline/`) führt Kontakte, Systemaktivitäten, Aufgaben und Hausverbote in einem chronologischen Tagesfeed zusammen. Die [Startseite Ihrer Rolle](#2a-arbeitszentrale) öffnet sich unter `/`. Ältere Links auf `/` mit Zeitstrom-Filtern wie Datum oder Schicht gelten nicht mehr: Angemeldet und mit Netzverbindung erhalten Sie „Seite nicht gefunden“ (404). Speichern Sie solche Lesezeichen unter `/timeline/` neu. Stehen noch die Einrichtung oder Abfrage des zweiten Faktors oder ein Passwortwechsel aus, führen alte Links (auch mit `?view=uebergabe`) wie jede Seite zuerst dorthin; erst danach antworten sie mit 404.
 
 Auf dem Handy steht der Titel der Hauptliste neben **Verlassen**. Auf Seiten mit Rücklink finden Sie dort den Rückweg. Die Lupe öffnet das Suchfeld. Mit **Esc** schließen Sie es und kehren zum Suchknopf zurück.
 

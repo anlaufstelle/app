@@ -53,5 +53,6 @@ Beide Regeln stehen in [`zeitstrom_filters.py`](../../src/core/services/zeitstro
 Grenzen:
 
 - Ohne Anmeldung leiten beide Adressen wie jede geschützte Seite zur Anmeldung, das 404 folgt danach. Die alte Form wird dabei nicht in eine neue Adresse übersetzt.
+- Steht die Einrichtung oder Abfrage des zweiten Faktors oder ein Passwortwechsel aus, leitet die Anwendung wie bei jeder Seite zuerst dorthin (302). Das 404 erhält erst ein Aufruf nach diesem Schritt.
 - Ohne Netzverbindung liefert der Service Worker unter `/` und `/timeline/` die Offline-Chronik, gleich welche Abfrageparameter folgen. Wählt man dort unter `/` einen Filter, schreibt die Ansicht ihn an `/timeline/`.
 - `/start/` ist eine eigene Adresse; `date` und `time_filter` gehören dort zum Tagesfenster der Startseite.
