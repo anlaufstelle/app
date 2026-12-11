@@ -33,7 +33,7 @@ STACKS = {
     "docker-compose.dev.yml": (".env.dev.example", 10),
     # Operator stacks under dev-ops/ kept 15 seconds; a published tree has none (Refs #3232).
     **{
-        compose: (f"dev-ops/deploy/{name}/.env.{name}.example", 15)
+        compose: (Path(compose).with_name(f".env.{name}.example").as_posix(), 15)
         for name, compose in zip(private_stack_names(), private_stack_files("docker-compose.*.yml"), strict=True)
     },
 }
