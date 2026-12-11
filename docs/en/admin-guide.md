@@ -1543,7 +1543,7 @@ Relevant files: [`src/core/services/system/export.py`](https://github.com/anlauf
 
 ### 2.12 Import Wizard
 
-The import wizard under **Data import** (`/import/`) imports CSV files as people or events. It is visible only to the **Application support** role. If the **People** module is turned off, it refuses every file instead of silently importing rows linked to a person as anonymous contacts. A file may contain at most 5 MB and 1,000 non-empty data rows; its first row must contain unique, non-empty column headings. UTF-8 and Windows-1252 are supported, as are semicolons, commas, and tabs as delimiters; encoding and delimiter can be detected automatically or selected explicitly. Events require an active document type.
+The import wizard under **Data import** (`/import/`) imports CSV files as people or events. It is visible only to the **Application support** role. If the **People** module is turned off, the **New import** page shows a notice instead of the upload form and accepts no file, so that rows linked to a person are not silently imported as anonymous contacts. A file may contain at most 5 MB and 1,000 non-empty data rows; its first row must contain unique, non-empty column headings. UTF-8 and Windows-1252 are supported, as are semicolons, commas, and tabs as delimiters; encoding and delimiter can be detected automatically or selected explicitly. Events require an active document type.
 
 Each record must contain exactly as many cells as the header; empty optional cells also need their delimiter. Too many or too few cells reject the entire file before any data is imported. A quote may open a field only at its start; quotes inside quoted fields must be doubled, and a closing quote may only be followed by the end of the field or record. Invalid quote positions and unclosed fields also reject the file. The message gives the physical line and logical record (including the header), never cell contents. UTF-8 with a BOM, correctly quoted delimiters and multiline fields remain valid. Preview, dry run and commit check the same complete file structure.
 
@@ -2820,5 +2820,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 90f73315383c25ad20cf5feca1314b2c6c4a8a28 -->
+<!-- source-hash: bf761479767465d9b4c51d4e0a1232f336ffc79c -->
 <!-- translation-date: 2026-12-10 -->

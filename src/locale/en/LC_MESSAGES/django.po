@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-10 13:01+0100\n"
+"POT-Creation-Date: 2026-12-11 11:37+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19151,6 +19151,10 @@ msgid ""
 msgstr ""
 "Field template %(slug)s uses a reserved identifier and cannot be transferred to another "
 "facility. Exclude this template and any document types that reference it from the export."
+
+#: src/templates/core/import/upload.html
+msgid "Personen und Ereignisse lassen sich erst wieder importieren, wenn das Modul eingeschaltet ist."
+msgstr "People and events can only be imported again once the module is enabled."
 
 #, python-format
 msgid "Anerkannt von %(user)s am %(at)s"

@@ -6,24 +6,32 @@
 {% block content %}
 <div class="max-w-lg">
     <h1 class="text-[22px] font-bold text-ink mb-1">{% trans "Neuer Import" %}</h1>
-    {% include "core/import/partials/_stepper.html" with step=1 %}
+    {% if people_module_off %}
+    <div class="card p-5 mt-4 mb-4" role="status" data-testid="import-people-module-off">
+        <p class="text-sm text-ink">{% trans "Das Modul „Personen“ ist ausgeschaltet." %}</p>
+        <p class="mt-2 text-sm text-ink-muted">{% trans "Personen und Ereignisse lassen sich erst wieder importieren, wenn das Modul eingeschaltet ist." %}</p>
+    </div>
+    <a href="{% url 'core:import_list' %}" class="btn-secondary px-4 py-2">{% trans "Zurück" %}</a>
+    {% else %}
+        {% include "core/import/partials/_stepper.html" with step=1 %}
 
-    <form method="post" enctype="multipart/form-data" class="space-y-4" data-testid="import-upload-form">
-        {% csrf_token %}
-        {% include "core/_form_errors.html" %}
+        <form method="post" enctype="multipart/form-data" class="space-y-4" data-testid="import-upload-form">
+            {% csrf_token %}
+            {% include "core/_form_errors.html" %}
 
-        <div class="card p-5 space-y-4">
-            {% for field in form %}
-            {% include "components/_form_field.html" %}
-            {% endfor %}
-        </div>
+            <div class="card p-5 space-y-4">
+                {% for field in form %}
+                {% include "components/_form_field.html" %}
+                {% endfor %}
+            </div>
 
-        <div class="flex items-center gap-3">
-            <button type="submit" class="btn-primary px-4 py-2 hover:opacity-90"
-                    data-testid="import-upload-submit">{% trans "Hochladen und fortfahren" %}</button>
-            <a href="{% url 'core:import_list' %}"
-               class="btn-secondary px-4 py-2">{% trans "Abbrechen" %}</a>
-        </div>
-    </form>
+            <div class="flex items-center gap-3">
+                <button type="submit" class="btn-primary px-4 py-2 hover:opacity-90"
+                        data-testid="import-upload-submit">{% trans "Hochladen und fortfahren" %}</button>
+                <a href="{% url 'core:import_list' %}"
+                   class="btn-secondary px-4 py-2">{% trans "Abbrechen" %}</a>
+            </div>
+        </form>
+    {% endif %}
 </div>
 {% endblock %}

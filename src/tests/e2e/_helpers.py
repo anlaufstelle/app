@@ -5,6 +5,10 @@ import re
 import signal
 import subprocess
 import sys
+import time
+from datetime import datetime, timedelta
+
+from django.utils import timezone
 
 SEED_PASSWORD = "anlaufstelle2026"
 """Passwort aller geseedeten E2E-Benutzer (Refs #1839).
@@ -148,6 +152,45 @@ def django_shell(e2e_env, script, timeout=SHELL_TIMEOUT_SECONDS):
         env=e2e_env,
     )
     return [ln for ln in out.stdout.strip().splitlines() if ln.strip()]
+
+
+SHIFT_BOUNDARY_LEAD = timedelta(seconds=90)
+"""Time a test needs between its first and last look at the running shift."""
+
+SHIFT_BOUNDARY_TEST_TIMEOUT = 300
+"""Per-test timeout in seconds for tests that may wait for a shift boundary.
+
+The suite runs with ``--timeout=120``, less than the longest wait plus a test.
+"""
+
+
+def wait_clear_of_shift_boundary(e2e_env, facility_name="Hauptstelle"):
+    """Sleep past a shift change that the following test steps could straddle.
+
+    Shift windows include both ends, and the event form stores whole minutes:
+    an event recorded during the boundary minute belongs to both shifts. A
+    boundary shortly ahead would move the running shift in the middle of a
+    test. Waits at most ``SHIFT_BOUNDARY_LEAD`` plus one minute, and only near
+    a start or end of one of the facility's active time filters.
+    """
+    boundaries = django_shell(
+        e2e_env,
+        "from core.models import TimeFilter;"
+        f" shifts = TimeFilter.objects.filter(facility__name={facility_name!r}, is_active=True);"
+        " [print(t.isoformat()) for s in shifts for t in (s.start_time, s.end_time)]",
+    )
+    # An empty answer would turn the helper into a silent no-op.
+    assert boundaries, f"no active time filters for facility {facility_name!r}"
+    now = timezone.localtime()
+    waits = [0.0]
+    for boundary in boundaries:
+        wall_clock = datetime.strptime(boundary, "%H:%M:%S").time()
+        for offset in (-1, 0, 1):
+            instant = datetime.combine(now.date() + timedelta(days=offset), wall_clock, now.tzinfo)
+            clear_at = instant + timedelta(minutes=1, seconds=1)
+            if instant - SHIFT_BOUNDARY_LEAD <= now < clear_at:
+                waits.append((clear_at - now).total_seconds())
+    time.sleep(max(waits))
 
 
 def next_totp_code(e2e_env, username: str, secret: str) -> str:

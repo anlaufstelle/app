@@ -36,6 +36,7 @@ from django.views import View
 from core.constants import RATELIMIT_BULK_ACTION, RATELIMIT_MUTATION
 from core.forms.import_data import ImportUploadForm
 from core.models import ImportJob
+from core.modules import module_enabled
 from core.services import import_engine
 from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
@@ -92,6 +93,8 @@ class ImportCreateView(FacilityAdminRequiredMixin, View):
     """Schritt 1: CSV hochladen und den Lauf anlegen."""
 
     def get(self, request):
+        if not module_enabled(request.current_facility, "clients"):
+            return self._people_module_off(request)
         return render(
             request,
             "core/import/upload.html",
@@ -100,6 +103,8 @@ class ImportCreateView(FacilityAdminRequiredMixin, View):
 
     def post(self, request):
         facility = request.current_facility
+        if not module_enabled(facility, "clients"):
+            return self._people_module_off(request)
         form = ImportUploadForm(request.POST, request.FILES, facility=facility)
         if form.is_valid():
             try:
@@ -121,6 +126,10 @@ class ImportCreateView(FacilityAdminRequiredMixin, View):
                 messages.success(request, _("Datei hochgeladen. Bitte die Spalten zuordnen."))
                 return redirect("core:import_mapping", pk=job.pk)
         return render(request, "core/import/upload.html", {"form": form})
+
+    def _people_module_off(self, request):
+        # Both import targets need people, so a form could only refuse every file (Refs #2788).
+        return render(request, "core/import/upload.html", {"people_module_off": True})
 
 
 @method_decorator(

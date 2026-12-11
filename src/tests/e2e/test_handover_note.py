@@ -18,9 +18,14 @@ physischen Zeilenreihenfolge (Refs #2166 — die UUID-PK würfelt sie).
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, enter_sudo_mode
+from ._helpers import (
+    SHIFT_BOUNDARY_TEST_TIMEOUT,
+    django_shell,
+    enter_sudo_mode,
+    wait_clear_of_shift_boundary,
+)
 
-pytestmark = pytest.mark.e2e
+pytestmark = [pytest.mark.e2e, pytest.mark.timeout(SHIFT_BOUNDARY_TEST_TIMEOUT)]
 
 VERGANGENES_DATUM = "2026-04-15"
 
@@ -119,6 +124,8 @@ def leere_notizen(e2e_env):
         " TimeFilter.objects.filter(facility=f).update(is_active=True);"
         " print('ok')",
     )
+    # Several tests expect two page loads to see the same running shift.
+    wait_clear_of_shift_boundary(e2e_env)
     return True
 
 

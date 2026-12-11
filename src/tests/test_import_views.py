@@ -12,7 +12,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client as DjangoClient
 from django.urls import reverse
 
-from core.models import Client, FieldTemplate, ImportJob
+from core.models import Client, FieldTemplate, ImportJob, Settings
 from core.services import import_engine
 from tests._standard_text import job_text_target
 
@@ -417,3 +417,54 @@ def test_upload_displays_structure_error_without_cell_contents(admin_client_logg
     assert "Zeile 2" in response.content.decode()
     assert "SECRET" not in response.content.decode()
     assert not ImportJob.objects.for_facility(facility).exists()
+
+
+def _switch_people_module(facility, *, enabled):
+    Settings.objects.update_or_create(facility=facility, defaults={"feature_clients": enabled})
+
+
+@pytest.mark.django_db
+class TestUploadWithPeopleModuleOff:
+    """Without the People module every import is refused, so no form is offered (Refs #2788)."""
+
+    NOTICE = "Das Modul „Personen“ ist ausgeschaltet."
+
+    def test_page_shows_a_notice_instead_of_the_form(self, admin_client_logged_in, facility):
+        _switch_people_module(facility, enabled=False)
+        response = admin_client_logged_in.get(reverse("core:import_create"))
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert self.NOTICE in content
+        assert 'data-testid="import-upload-form"' not in content
+        assert 'name="source_file"' not in content
+
+    def test_post_is_refused_without_creating_a_job(
+        self, admin_client_logged_in, facility, doc_type_contact, media_root
+    ):
+        _switch_people_module(facility, enabled=False)
+        response = admin_client_logged_in.post(
+            reverse("core:import_create"),
+            {
+                "target_type": ImportJob.TargetType.EVENT,
+                "document_type": str(doc_type_contact.pk),
+                "source_file": SimpleUploadedFile("import.csv", CSV.encode(), content_type="text/csv"),
+                "delimiter": "",
+                "encoding": "",
+            },
+        )
+        content = response.content.decode()
+        assert response.status_code == 200
+        assert self.NOTICE in content
+        assert 'data-testid="import-upload-form"' not in content
+        assert not ImportJob.objects.for_facility(facility).exists()
+        assert not list(media_root.rglob("*.*"))
+
+    @pytest.mark.parametrize("own_enabled", [False, True])
+    def test_only_the_switch_of_the_own_facility_counts(
+        self, admin_client_logged_in, facility, second_facility, own_enabled
+    ):
+        _switch_people_module(second_facility, enabled=not own_enabled)
+        _switch_people_module(facility, enabled=own_enabled)
+        content = admin_client_logged_in.get(reverse("core:import_create")).content.decode()
+        assert ('data-testid="import-upload-form"' in content) is own_enabled
+        assert (self.NOTICE in content) is not own_enabled

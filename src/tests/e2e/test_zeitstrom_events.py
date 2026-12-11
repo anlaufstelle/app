@@ -14,8 +14,10 @@ from playwright.sync_api import expect
 
 from ._helpers import (
     SHELL_TIMEOUT_SECONDS,
+    SHIFT_BOUNDARY_TEST_TIMEOUT,
     run_child,
     track_console_errors,
+    wait_clear_of_shift_boundary,
     wait_for_active_service_worker,
     wait_until_htmx_bound,
 )
@@ -423,9 +425,11 @@ class TestEventEditAndDelete:
 class TestNachtdienstShiftAssignment:
     """Event erscheint im korrekten Schicht-Tab (Refs #281)."""
 
-    def test_event_appears_only_in_its_selected_shift(self, authenticated_page, base_url):
+    @pytest.mark.timeout(SHIFT_BOUNDARY_TEST_TIMEOUT)
+    def test_event_appears_only_in_its_selected_shift(self, authenticated_page, base_url, e2e_env):
         """A newly created contact appears in its running shift and disappears in another."""
         page = authenticated_page
+        wait_clear_of_shift_boundary(e2e_env)
         page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
         page.select_option("select[name='document_type']", label="Kontakt")
         page.locator("#event-submit-btn").click()
