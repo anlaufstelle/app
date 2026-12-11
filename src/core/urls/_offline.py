@@ -26,6 +26,7 @@ from core.views.offline import (
     OfflineEventCreateShellView,
     OfflineFacilityBundleView,
     OfflineNoteExportAuditView,
+    OfflineQuickExitStateView,
     OfflineWorkItemCreateShellView,
     OfflineWorkItemListShellView,
     OfflineZeitstromShellView,
@@ -59,6 +60,12 @@ urlpatterns = [
         "api/v1/offline/csrf/",
         OfflineCsrfTokenView.as_view(),
         name="offline_csrf",
+    ),
+    # Refs #3098: current quick-exit state for the offline views, which render none.
+    path(
+        "api/v1/offline/quick-exit/",
+        OfflineQuickExitStateView.as_view(),
+        name="offline_quick_exit_state",
     ),
     # Refs #1476 (R10): Audit-Spur fuer den Offline-Notiz-Export
     # (entschluesselte Art.-9-PII als Klartext-Datei). Client meldet online

@@ -220,23 +220,27 @@
     }
 </style>
 </head>
-<body data-i18n-db-update-required="{% trans 'Die lokal gespeicherten Daten stammen aus einer neueren Programmversion. Bitte die Seite neu laden, um die Anwendung zu aktualisieren.' %}"
+<body data-quick-exit-state-url="{% url 'core:offline_quick_exit_state' %}" data-i18n-db-update-required="{% trans 'Die lokal gespeicherten Daten stammen aus einer neueren Programmversion. Bitte die Seite neu laden, um die Anwendung zu aktualisieren.' %}"
       data-i18n-db-update-dismiss="{% trans 'Schließen' %}">
     {% include "components/_offline_security_status.html" %}
     <a href="#main-content" class="skip-link">{% trans "Zum Inhalt springen" %}</a>
     {# Refs #2660: same button and privacy screen as the layouts, spelled with inline CSS. The #}
     {# page is rendered without a session (precached like the offline shells), so it carries #}
     {# no sign-out address: quick-exit.js reads the target from its localStorage mirror. #}
+    {# Its tooltip therefore promises no end of the session (Refs #3098). #}
+    {# Refs #3098: the button ships hidden; quick-exit.js reveals it from the same mirror. #}
     <div class="quick-exit-bar">
-        <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
-                aria-keyshortcuts="Control+Shift+X Shift+Escape"
-                aria-label="{% trans 'Schnell verlassen' %}"
-                title="{% trans 'Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc.' %}"
-                class="quick-exit-button">
-            <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
-            <span class="qe-short">{% trans "Verlassen" %}</span>
-            <span class="qe-full">{% trans "Schnell verlassen" %}</span>
-        </button>
+        <div data-quick-exit-slot hidden>
+            <button type="button" id="quick-exit-button" data-testid="quick-exit-button"
+                    aria-keyshortcuts="Control+Shift+X Shift+Escape"
+                    aria-label="{% trans 'Schnell verlassen' %}"
+                    title="{% trans 'Verdeckt den Inhalt sofort und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc.' %}"
+                    class="quick-exit-button">
+                <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9"/></svg>
+                <span class="qe-short">{% trans "Verlassen" %}</span>
+                <span class="qe-full">{% trans "Schnell verlassen" %}</span>
+            </button>
+        </div>
     </div>
     <div id="privacy-screen" data-testid="privacy-screen" hidden
          role="dialog" aria-modal="true" aria-labelledby="privacy-screen-title">

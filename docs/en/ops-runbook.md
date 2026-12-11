@@ -433,8 +433,18 @@ docker compose "${compose_files[@]}" up -d db
 
 # 2. Restore the backup — DB plus optional media.
 #    restore.sh fills a fresh recovery database, verifies it against the signed
-#    manifest and only then switches over under write quiescence; the previous
+#    manifest, lifts the shoulder-surfing protection revisions above those of
+#    the previous database (#3098) and only then switches over under write
+#    quiescence; the previous
 #    state remains as <POSTGRES_DB>_vor_restore_<timestamp>.
+#    If it stops with "ERROR: could not advance the quick-exit revisions",
+#    nothing was switched: the previous database is unchanged, web and cron
+#    stay stopped. On exit the script tries to remove the recovery database
+#    <POSTGRES_DB>_restore_<PID>; a failure there is not reported (for example
+#    when PostgreSQL cannot be reached). So check with psql -l in the db
+#    container, as in step 7, whether it is still there, and then remove it
+#    with DROP DATABASE. Fix the cause shown in the psql output and repeat
+#    step 2, or start the previous state without a restore with step 5.
 #    Without --yes (or RESTORE_CONFIRM=ja) the script asks interactively for "ja";
 #    non-interactively (cron, pipe, no terminal) it aborts before any change.
 #    A set without a signed manifest is not restored. If the set binds an audit
@@ -3575,4 +3585,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-11 -->
-<!-- source-hash: b8962caf0a1e57eb3ffcd00c28c5b2e311c82010 -->
+<!-- source-hash: 189c9448a473522de48ddb523d34bbdbd7b0d113 -->

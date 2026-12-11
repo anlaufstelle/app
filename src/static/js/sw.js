@@ -216,7 +216,17 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3123: v85 refreshes the offline person dossier to show held cases.
 // Refs #3232: refresh the offline reader which invalidates older person bundles.
 // Refs #3237: refresh Alpine CSP on installations with unhashed static URLs.
-const CACHE_NAME = "anlaufstelle-v89";
+// Refs #3098: v90 refreshes quick-exit.js and the offline shells so installed
+// devices follow the facility switch of the shoulder-surfing protection.
+// Refs #3098: v91 refreshes quick-exit.js and the offline layout so installed devices
+// keep the newest state, ask for it while online and sign out on quick exit.
+// Refs #3098: refresh persisted switch ordering and online state/token lookups.
+// Refs #3098: v93 compares stored states only within their facility and account.
+// Refs #3098: v94 applies online values over stored ones and shows the button while
+// it is unclear whose stored state applies.
+// Refs #3098: v95 forgets a confirmed state once the button had to show again.
+// Refs #3098: v96 withdraws every confirmation on any change on the device.
+const CACHE_NAME = "anlaufstelle-v96";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

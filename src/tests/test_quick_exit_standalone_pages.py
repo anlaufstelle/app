@@ -95,14 +95,17 @@ class _Document(HTMLParser):
         self.metas = []
         self.button_count = 0
         self.button_ancestor_classes = []
+        self.button_ships_hidden = False
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
-        hidden_ancestor = any("hidden" in a for _, a in self.stack)
+        # A quick-exit slot ships hidden and is revealed by quick-exit.js (Refs #3098).
+        hidden_ancestor = any("hidden" in a and "data-quick-exit-slot" not in a for _, a in self.stack)
         if attributes.get("id"):
             self.ids[attributes["id"]] = attributes
         if attributes.get("id") == "quick-exit-button":
             self.button_count += 1
+            self.button_ships_hidden = any("hidden" in a for _, a in self.stack)
             self.button_ancestor_classes = [set(a.get("class", "").split()) for _, a in self.stack]
         if tag == "body":
             self.body = attributes
@@ -194,6 +197,9 @@ class TestRenderedStandalonePages:
         (first_tag, first), (second_tag, second) = document.focusables[:2]
         assert first.get("href") == "#main-content", "the skip link comes first"
         assert second.get("id") == "quick-exit-button" and second_tag == "button"
+        # Only documents without a facility on the request wait for the script.
+        without_facility = {"offline.html", "auth/facility_archived.html", "auth/facility_missing.html"}
+        assert document.button_ships_hidden == (name in without_facility)
 
     def test_the_button_is_the_same_markup_as_in_the_layouts(self, rendered, client, staff_user, name):
         html = rendered(name)
@@ -201,8 +207,11 @@ class TestRenderedStandalonePages:
         reference = client.get(reverse("core:zeitstrom")).content.decode()
 
         # The session-less fallback styles the button with inline CSS: compare without classes.
+        # It signs nobody out, so its tooltip differs on purpose (pinned separately in
+        # test_quick_exit_facility_switch.test_offline_notice_page_does_not_promise_a_sign_out).
         def bare(markup):
-            return re.sub(r' class="[^"]*"', "", markup)
+            markup = re.sub(r' class="[^"]*"', "", markup)
+            return re.sub(r' title="[^"]*"', "", markup) if name == "offline.html" else markup
 
         assert bare(_button_markup(html)) == bare(_button_markup(reference))
 

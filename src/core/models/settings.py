@@ -397,6 +397,13 @@ class Settings(models.Model):
     # Refs #2136 (N-2): Mitschauen-/Shoulder-Surfing-Schutz. Beide Felder sind
     # einrichtungsweit (wie alles in dieser Zeile) — die Zielseite ist eine
     # fachliche Entscheidung der Einrichtung, nicht des Betreibers der Instanz.
+    # Refs #3098: master switch. Off means no quick-exit button, no shortcuts and
+    # no privacy screen; the two settings below stay stored for the next switch-on.
+    shoulder_surfing_protection_enabled = models.BooleanField(
+        default=True,
+        db_default=True,
+        verbose_name=_("Mitschauen-Schutz aktivieren"),
+    )
     quick_exit_url = models.URLField(
         max_length=200,
         default=DEFAULT_QUICK_EXIT_URL,

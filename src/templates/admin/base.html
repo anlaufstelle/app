@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% load static %}
+
+{% block extrahead %}
+    {{ block.super }}
+    {% if user.is_authenticated %}
+        <meta name="csrf-token" content="{{ csrf_token }}">
+        <link rel="stylesheet" href="{% static 'css/admin-quick-exit.css' %}">
+        <script src="{% static 'js/admin-quick-exit.js' %}" defer></script>
+        <script src="{% static 'js/crypto.min.js' %}" defer></script>
+        <script src="{% static 'js/sync-orchestrator.min.js' %}" defer></script>
+    {% endif %}
+{% endblock %}
+
+{% block base %}
+    {% if user.is_authenticated %}
+        {# Unfold exposes no block for body attributes; the adapter installs them before quick-exit.js. #}
+        <div id="admin-quick-exit-config" hidden
+             data-user-id="{{ request.user.pk }}" data-session-age="{{ request.session.get_expiry_age }}"
+             data-offline-key-max-age="{{ offline_key_max_age }}"
+             {% include "partials/_quick_exit_body_attrs.html" %}></div>
+        {% include "partials/_quick_exit_standalone.html" %}
+    {% endif %}
+    {{ block.super }}
+{% endblock %}

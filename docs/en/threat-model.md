@@ -41,7 +41,11 @@ Selection covers the current page, never every matching record. CSRF-protected P
 
 The preview projects and displays the protected report result. Suppressed values remain gaps in charts. The release audit records the columns reported by the renderer. Inference risks from different populations or combined releases still apply. See the [disclosure analysis](security-notes.md#report-display-after-disclosure-protection).
 
+## Shoulder-surfing protection
+
+Quick exit and the opt-in privacy screen apply while the facility has shoulder-surfing protection switched on (default); each account can hide the button. Online, each page applies on load the state the server renders for it. After every change on the device, open pages show the button until the own session confirms the state; offline until they are reloaded. Offline views the session has not confirmed, an answer requested before the last change and cleared or unwritable storage keep the button visible and quick exit active. Quick exit hands a sign-out request to the browser without awaiting confirmation; without a server connection it cannot sign out on the server. The `/offline/` notice page never requests server sign-out. Signed-in online pages cover and reload on a return from the back/forward cache; the offline layout, including client previews opened online, is excluded. Details: [data protection](data-protection.md).
+
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 131306ab7c01e22b6d62e693aa2e05b434bb4461 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: b851a5f95f1ad7091ba5680695da1962b34ac9c4 -->
+<!-- translation-date: 2026-12-11 -->

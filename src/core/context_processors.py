@@ -57,6 +57,7 @@ def source_code(request):
     and ``session_fully_authenticated``: authenticated, no pending second
     factor, and no forced password change.
     """
+    from core.services.quick_exit import quick_exit_state
     from core.services.security.offline_keys import offline_key_max_age
     from core.services.security.session_state import session_fully_authenticated
 
@@ -72,6 +73,11 @@ def source_code(request):
     show_quick_exit_button = getattr(user, "show_quick_exit_button", True)
     if getattr(settings, "DEMO_MODE", False) and user and user.is_authenticated:
         show_quick_exit_button = getattr(request, "session", {}).get("show_quick_exit_button", True)
+    # Refs #3098: the facility switch wins over the personal one. Without a facility
+    # or a settings row the protection stays on, which is the stored default.
+    state = quick_exit_state(request) if getattr(request, "current_facility", None) else {}
+    protection_enabled = state.get("enabled", True)
+    show_quick_exit_button = state.get("button", show_quick_exit_button)
     return {
         "SOURCE_CODE_URL": settings.SOURCE_CODE_URL,
         "PROJECT_WEBSITE_URL": project_url,
@@ -79,7 +85,10 @@ def source_code(request):
         "app_version": app_version,
         "app_build": app_build,
         "session_fully_authenticated": session_fully_authenticated(request),
-        "show_quick_exit_button": show_quick_exit_button,
+        "shoulder_surfing_protection_enabled": protection_enabled,
+        "show_quick_exit_button": protection_enabled and show_quick_exit_button,
+        "quick_exit_revision": state.get("revision", 0),
+        "quick_exit_state": state,
         "offline_key_max_age": offline_key_max_age(getattr(request, "current_facility", None)),
     }
 

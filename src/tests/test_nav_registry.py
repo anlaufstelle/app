@@ -108,7 +108,8 @@ NAV_ROUTE_PREFIXES = (
 # The field-template suggestions of the administration hub add one route (#3188).
 # Refs #2973: the file name search posts to its own route (+1).
 # The audit chain check of the system area adds its page and the acknowledgement (#3035, +2).
-_EXPECTED_TOTAL_PATTERNS = 243
+# The quick-exit state for the offline views adds one route (#3098): 240 -> 241.
+_EXPECTED_TOTAL_PATTERNS = 244
 
 
 def _prefixed_route_names() -> dict[str, str]:

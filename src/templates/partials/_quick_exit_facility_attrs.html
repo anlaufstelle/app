@@ -1,0 +1,9 @@
+{# Refs #3098: facility values of quick-exit.js. Only a page of a facility renders #}
+{# them: they replace what the device keeps for its offline views, so a page without #}
+{# one (anonymous, account without facility, system administration) stays silent. #}
+{# The block page of an archived facility has the switches only, no scope or target; #}
+{# an opaque key tells one archive from another. #}
+{# The account key tells the state of one account from another's (the button differs). #}
+{# A signed-in account without a facility renders its personal switch alone. #}
+{# NOTE: the output must stay on one line, it is spliced into the <body> tag. #}
+{% if quick_exit_state.scope %} data-quick-exit-scope="{{ request.current_facility.pk }}" data-quick-exit-url="{{ quick_exit_state.url }}" data-privacy-screen="{% if quick_exit_state.privacyScreen %}1{% else %}0{% endif %}"{% elif quick_exit_state.archived %} data-quick-exit-archived="1" data-quick-exit-archive="{{ quick_exit_state.archive }}" data-privacy-screen="{% if quick_exit_state.privacyScreen %}1{% else %}0{% endif %}"{% endif %}{% if quick_exit_state %} data-quick-exit-account="{{ quick_exit_state.account }}" data-quick-exit-enabled="{% if shoulder_surfing_protection_enabled == False %}0{% else %}1{% endif %}" data-quick-exit-button="{% if show_quick_exit_button == False %}0{% else %}1{% endif %}" data-quick-exit-revision="{{ quick_exit_revision|stringformat:"d" }}"{% elif request.user.is_authenticated %} data-quick-exit-button="{% if show_quick_exit_button == False %}0{% else %}1{% endif %}"{% endif %}

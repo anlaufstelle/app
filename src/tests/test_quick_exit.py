@@ -101,7 +101,11 @@ class TestFormular:
         Fluchtseite bewusst waehlen, nicht zwischen zwei Sitzungs-Timeouts."""
         form = FacilitySettingsForm(instance=settings_obj, facility=facility)
         gruppen = {str(titel): [feld.name for feld in felder] for titel, felder in form.grouped_fields}
-        assert gruppen["Mitschauen-Schutz"] == ["quick_exit_url", "privacy_screen_on_blur"]
+        assert gruppen["Mitschauen-Schutz"] == [
+            "shoulder_surfing_protection_enabled",
+            "quick_exit_url",
+            "privacy_screen_on_blur",
+        ]
 
 
 @pytest.mark.django_db
@@ -220,19 +224,17 @@ class TestAnonymeSeiten:
 
 @pytest.mark.django_db
 class TestSystemrolleOhneEinrichtung:
-    def test_kein_crash_und_leeres_ziel(self, client, super_admin_user):
-        """``request.current_facility`` ist fuer die Systemrolle ``None``.
+    def test_no_crash_and_no_facility_values(self, client, super_admin_user):
+        """The system role has no facility: no values, the script keeps its stored state.
 
-        Der Template-Zugriff faellt still auf den leeren String zurueck
-        (``ObjectDoesNotExist.silent_variable_failure``); das Skript nimmt dann
-        seine eigene Vorgabe. Ein 500er waere hier die eigentliche Regression.
+        A 500 here would be the actual regression.
         """
         client.force_login(super_admin_user)
         response = client.get(reverse("core:system_dashboard"))
         assert response.status_code == 200
         body = response.content.decode()
-        assert 'data-quick-exit-url=""' in body
-        assert 'data-privacy-screen="0"' in body
+        assert "data-quick-exit-url" not in body
+        assert "data-privacy-screen" not in body
         assert 'data-testid="quick-exit-button"' in body
 
 
@@ -275,7 +277,8 @@ class TestOfflineShell:
         # Kein Sitzungszustand: die Konfiguration kommt offline aus dem
         # localStorage-Spiegel, nicht aus dem Template.
         assert "data-quick-exit-url" not in body
-        assert "data-quick-exit-logout-url" not in body
+        # Static and the same for everybody; signs out once the server is reachable.
+        assert 'data-quick-exit-logout-url="/logout/"' in body
 
 
 class _ButtonContext(HTMLParser):

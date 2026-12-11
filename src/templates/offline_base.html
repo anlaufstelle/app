@@ -17,6 +17,10 @@ Verzweigung. Kein request.user, keine csrf_token, keine Flash-Messages, keine
 Zeitstempel. Eine Shell-Antwort ist byte-gleich, egal wer sie abruft —
 festgenagelt von src/tests/test_offline_shell_neutrality.py.
 
+The one exception (Refs #3098): the two signed-in pk views that render these
+templates online set ``quick_exit_server_values`` and hand over the facility
+values of quick-exit.js. No shell view sets it.
+
 GEGENSTUECK ZUR DRIFT (#1826): Diese Datei ist bewusst KEIN zweites
 Vollayout. Sie traegt exakt zwei Dinge, die base.html auch traegt und die
 offline gebraucht werden: die Asset-/Skriptkette und den Offline-Statusbalken.
@@ -84,7 +88,10 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
       data-i18n-offline-storage-unavailable="{% trans 'Offline-Speicher nicht verfügbar.' %}"
       data-i18n-offline-conflict-changed="{% trans 'Der Server wurde erneut geändert. Bitte den Konflikt nochmals prüfen.' %}"
       data-i18n-sw-update="{% trans 'Neue Version verfügbar.' %}" data-i18n-sw-reload="{% trans 'Neu laden' %}" data-i18n-sw-dismiss="{% trans 'Schließen' %}"
-      data-i18n-db-update-required="{% trans 'Die lokal gespeicherten Daten stammen aus einer neueren Programmversion. Bitte die Seite neu laden, um die Anwendung zu aktualisieren.' %}">
+      data-i18n-db-update-required="{% trans 'Die lokal gespeicherten Daten stammen aus einer neueren Programmversion. Bitte die Seite neu laden, um die Anwendung zu aktualisieren.' %}"{% if quick_exit_server_values %}{% include "partials/_quick_exit_facility_attrs.html" %}{% endif %}
+      data-quick-exit-logout-url="{% url 'logout' %}"
+      data-csrf-url="{% url 'core:offline_csrf' %}"
+      data-quick-exit-state-url="{% url 'core:offline_quick_exit_state' %}">
 
     {# Refs #2136: focus:z-[80] instead of focus:z-50 — the quick-exit button below #}
     {# sits in a sticky wrapper on z-50; with equal z-index it would win as the later #}
@@ -96,7 +103,8 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
 
     <div class="sticky top-0 z-30 md:ml-60">
         <div id="quick-exit-bar" class="flex flex-wrap items-center gap-2 bg-canvas px-4 md:px-8 py-2">
-            <div class="shrink-0 cursor-pointer md:order-last md:ml-auto">
+            {# Refs #3098: ships hidden; quick-exit.js reveals it when facility and profile show the button. #}
+            <div class="shrink-0 cursor-pointer md:order-last md:ml-auto" data-quick-exit-slot hidden>
                 {% include "partials/_quick_exit_button.html" %}
             </div>
             <div id="application-header-search" class="flex-[1_1_9rem] min-w-0" data-testid="header-search">

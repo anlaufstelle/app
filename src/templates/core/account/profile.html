@@ -54,6 +54,8 @@
         </div>
     </div>
 
+    {# Refs #3098: nothing to choose while the facility has the protection switched off. #}
+    {% if shoulder_surfing_protection_enabled %}
     <section class="card p-5 mb-5" aria-labelledby="quick-exit-settings">
         <h2 id="quick-exit-settings" class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Mitschauen-Schutz" %}</h2>
         <form method="post" action="{% url 'core:account_profile' %}" novalidate>
@@ -67,6 +69,7 @@
             <button type="submit" class="btn-primary mt-3 min-h-[44px]">{% trans "Speichern" %}</button>
         </form>
     </section>
+    {% endif %}
 
     {% comment %}
     Offline-Konflikte (Refs #1813, Konzept #1801 §7.1): bisher war

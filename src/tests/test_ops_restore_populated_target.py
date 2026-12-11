@@ -81,10 +81,18 @@ printf 'docker %s\\n' "$*" >> "$ACTION_LOG"
 if [[ "$*" == *" run --rm --entrypoint sh -T maintenance -c "* && "$*" == *"MEDIA_ROOT"* ]]; then
     MEDIA_ROOT="${TEST_WEB_MEDIA_ROOT-/data/media}" sh -c "${@: -1}"
 elif [[ "$*" == *" exec -T db psql "* ]]; then
+    if [[ -n "${TEST_PSQL_FAIL_AT-}" && "$*" == *"${TEST_PSQL_FAIL_AT}"* ]]; then
+        printf 'ERROR: simulated failure\\n' >&2
+        exit 1
+    fi
     if [[ "$*" == *'RENAME TO "anlaufstelle_vor_restore_'* && "${TEST_ABORT_IN_SWITCH:-0}" == "1" ]]; then
         # Abbruch (SIGTERM) genau zwischen den beiden Umbenennungen.
         kill -TERM "$PPID"
         exit 0
+    elif [[ "$*" == *"FROM pg_sequences"* ]]; then
+        printf '%s\\n' "${TEST_ISSUED_REVISION-0}"
+    elif [[ "$*" == *"SELECT to_regclass("* ]]; then
+        printf '%s\\n' "${TEST_REVISION_SEQUENCE-f}"
     elif [[ "$*" == *"FROM pg_database"* ]]; then
         printf '%s\\n' "${TEST_TARGET_EXISTS-1}"
     elif [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
@@ -422,3 +430,75 @@ def test_compose_calls_use_only_the_base_file_when_no_extra_file_exists(tmp_path
     assert calls
     for line in calls:
         assert line.startswith(f"docker compose {expected} "), line
+
+
+def test_restored_quick_exit_revisions_restart_above_the_replaced_database(tmp_path: Path) -> None:
+    """Devices keep revisions they received after the backup; the restored state must outrank them."""
+    root, bindir, action_log, db_backup, media_backup = _sandbox(tmp_path)
+
+    result = _run(
+        root,
+        bindir,
+        action_log,
+        db_backup,
+        media_backup,
+        TEST_ISSUED_REVISION="1800000000000123",
+        TEST_REVISION_SEQUENCE="t",
+    )
+
+    assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    lines = _lines(action_log)
+    stop_pos = _index(lines, "stop web cron")
+    read_pos = _index(lines, "FROM pg_sequences")
+    advance_pos = _index(lines, "setval('core_quick_exit_revision_seq'")
+    rename_new_pos = _index(lines, f'RENAME TO "{TARGET_DB}";')
+    # Read from the replaced database once writers stopped, applied before the switch.
+    assert stop_pos < read_pos < advance_pos < rename_new_pos
+    assert f"-d {TARGET_DB} " in lines[read_pos]
+    assert f"-d {TARGET_DB}_restore_" in lines[advance_pos]
+    assert "1800000000000123" in lines[advance_pos]
+    assert "UPDATE core_facility SET quick_exit_revision" in lines[advance_pos]
+
+
+def test_a_backup_without_quick_exit_revisions_is_restored_without_advancing(tmp_path: Path) -> None:
+    root, bindir, action_log, db_backup, media_backup = _sandbox(tmp_path)
+
+    result = _run(root, bindir, action_log, db_backup, media_backup, TEST_REVISION_SEQUENCE="f")
+
+    assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    assert not [line for line in _lines(action_log) if "setval(" in line]
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"TEST_PSQL_FAIL_AT": "FROM pg_sequences"},
+        {"TEST_ISSUED_REVISION": "unreadable"},
+        {"TEST_PSQL_FAIL_AT": "SELECT to_regclass("},
+        {"TEST_REVISION_SEQUENCE": ""},
+        {"TEST_PSQL_FAIL_AT": "SELECT setval("},
+    ],
+    ids=["read-fails", "read-unreadable", "check-fails", "check-unreadable", "advance-fails"],
+)
+def test_a_failed_revision_advance_stops_the_restore_before_the_switch(tmp_path: Path, failure: dict) -> None:
+    root, bindir, action_log, db_backup, media_backup = _sandbox(tmp_path)
+    overrides = {"TEST_ISSUED_REVISION": "1800000000000123", "TEST_REVISION_SEQUENCE": "t", **failure}
+
+    result = _run(root, bindir, action_log, db_backup, media_backup, **overrides)
+
+    assert result.returncode != 0
+    assert "could not advance the quick-exit revisions; not switching over" in result.stderr
+    lines = _lines(action_log)
+    assert _index(lines, "stop web cron") >= 0
+    # Neither database was renamed. After the failure the exit trap tries to drop
+    # the restore database again: a second DROP besides the one before CREATE.
+    assert not [line for line in lines if "RENAME TO" in line]
+    failure_pos = max(
+        index
+        for index, line in enumerate(lines)
+        if any(step in line for step in ("FROM pg_sequences", "SELECT to_regclass(", "SELECT setval("))
+    )
+    drops = [index for index, line in enumerate(lines) if f'DROP DATABASE IF EXISTS "{TARGET_DB}_restore_' in line]
+    assert len(drops) == 2
+    assert drops[0] < _index(lines, f'CREATE DATABASE "{TARGET_DB}_restore_') < failure_pos < drops[1]
+    assert not [line for line in lines if "start web" in line or "up -d" in line]

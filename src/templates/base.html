@@ -81,13 +81,11 @@
       {# Refs #2060: Meldung fuer den Versionskonflikt der lokalen Datenbank (offline-db.js) — #}
       {# derselbe data-i18n-Kanal wie beim Service-Worker-Toast darueber. #}
       data-i18n-db-update-required="{% trans 'Die lokal gespeicherten Daten stammen aus einer neueren Programmversion. Bitte die Seite neu laden, um die Anwendung zu aktualisieren.' %}"
-      {# Refs #2136 (N-2): Facility-Konfiguration des Mitschauen-Schutzes. quick-exit.js #}
-      {# spiegelt beide Werte in den localStorage, weil die precachten Offline-Shells sie #}
-      {# nicht serverseitig rendern duerfen (Byte-Neutralitaet, Refs #1966). Fehlt eine #}
-      {# Einrichtung (Systemrolle) oder ihr Einstellungssatz, bleibt der Wert leer und #}
-      {# das Skript faellt auf seine Vorgabe zurueck. #}
-      data-quick-exit-url="{{ request.current_facility.settings.quick_exit_url }}"
-      data-privacy-screen="{% if request.current_facility.settings.privacy_screen_on_blur %}1{% else %}0{% endif %}"
+      {# Refs #2136, #3098: shoulder-surfing settings of the facility. quick-exit.js copies #}
+      {# them into localStorage, because the precached offline shells must not render them #}
+      {# (byte neutrality, Refs #1966). Without a facility nothing is rendered and the #}
+      {# script keeps to what the device already stored. #}
+      {% include "partials/_quick_exit_facility_attrs.html" %} data-quick-exit-state-url="{% url 'core:offline_quick_exit_state' %}"
       data-quick-exit-logout-url="{% url 'logout' %}">
 
     {# Refs #2136: focus:z-[80] instead of focus:z-50 — the quick-exit wrapper below #}
@@ -103,11 +101,11 @@
     {# With less than 9rem left beside the button the search wraps to its own row instead of overflowing (WCAG 1.4.10). #}
     <div class="sticky top-0 z-30 md:ml-60">
         <div id="quick-exit-bar" class="flex flex-wrap items-center gap-2 bg-canvas px-4 md:px-8 py-2">
-            {% if show_quick_exit_button != False %}
-                <div class="shrink-0 cursor-pointer md:order-last md:ml-auto">
-                    {% include "partials/_quick_exit_button.html" %}
-                </div>
-            {% endif %}
+            {# Refs #3098: every page ships the button, hidden while it is switched off, so #}
+            {# quick-exit.js can reveal it without a reload, also after a change of account. #}
+            <div class="shrink-0 cursor-pointer md:order-last md:ml-auto" data-quick-exit-slot{% if not request.current_facility or show_quick_exit_button == False %} hidden{% endif %}>
+                {% include "partials/_quick_exit_button.html" %}
+            </div>
             {% if session_fully_authenticated %}
             {% if user.is_assistant_or_above or user.is_super_admin and standard_table_search %}
             {% block header_search_region %}

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 18:18+0100\n"
+"POT-Creation-Date: 2026-12-11 22:20+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -11612,6 +11612,9 @@ msgstr "Schnell verlassen"
 msgid "Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc."
 msgstr "Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc."
 
+msgid "Verdeckt den Inhalt sofort und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc."
+msgstr "Verdeckt den Inhalt sofort und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc."
+
 msgid "Anlaufstelle — Zum Fortfahren klicken oder Taste drücken"
 msgstr "Anlaufstelle — Zum Fortfahren klicken oder Taste drücken"
 
@@ -19232,6 +19235,14 @@ msgstr ""
 "Die Feldvorlage %(slug)s nutzt eine reservierte Kennung und kann nicht in eine andere "
 "Einrichtung übernommen werden. Wählen Sie diese Vorlage und die darauf verweisenden "
 "Dokumentationstypen beim Export ab."
+
+#: src/core/models/settings.py
+msgid "Mitschauen-Schutz aktivieren"
+msgstr "Mitschauen-Schutz aktivieren"
+
+#: src/core/forms/facility_settings.py
+msgid "Gilt für alle Konten der Einrichtung. Ausgeschaltet entfallen Knopf „Verlassen“, Tastenkürzel und Sichtschutz auf Seiten, deren Stand die eigene Sitzung bestätigt hat; Zieladresse und Sichtschutz-Einstellung bleiben gespeichert. Nach jeder Änderung auf dem Gerät zeigen offene Seiten den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen."
+msgstr "Gilt für alle Konten der Einrichtung. Ausgeschaltet entfallen Knopf „Verlassen“, Tastenkürzel und Sichtschutz auf Seiten, deren Stand die eigene Sitzung bestätigt hat; Zieladresse und Sichtschutz-Einstellung bleiben gespeichert. Nach jeder Änderung auf dem Gerät zeigen offene Seiten den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen."
 
 #: src/core/services/security/login_lockout.py
 #, python-format

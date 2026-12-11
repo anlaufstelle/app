@@ -127,7 +127,7 @@ def test_personal_button_setting_preserves_quick_exit_shortcut(browser, base_url
 
         preference.uncheck()
         save.click()
-        expect(button).to_have_count(0)
+        expect(button).to_be_hidden()
         assert header_search(page).bounding_box()["width"] > search_width
         page.reload()
         expect(preference).not_to_be_checked()
@@ -141,7 +141,7 @@ def test_personal_button_setting_preserves_quick_exit_shortcut(browser, base_url
         expect(button).to_be_visible()
         preference.uncheck()
         save.click()
-        expect(button).to_have_count(0)
+        expect(button).to_be_hidden()
         _stub_exit_target(page)
         header_search(page).press("Shift+Escape")
         page.wait_for_url(EXIT_TARGET)
@@ -626,3 +626,88 @@ class TestOfflineSmoke:
             context.set_offline(False)
             context.close()
             _set_facility_settings(e2e_env, quick_exit_url=EXIT_TARGET, privacy_screen=False)
+
+
+def _set_protection(e2e_env, enabled):
+    """Switch the shoulder-surfing protection of the facility „Hauptstelle"."""
+    _shell(
+        e2e_env,
+        "from core.models import Facility, Settings;"
+        " f = Facility.objects.get(name='Hauptstelle');"
+        " s, _ = Settings.objects.get_or_create(facility=f);"
+        f" s.shoulder_surfing_protection_enabled = {bool(enabled)};"
+        " s.save(update_fields=['shoulder_surfing_protection_enabled']);"
+        " print(s.shoulder_surfing_protection_enabled)",
+    )
+
+
+@pytest.fixture
+def protection_switch(e2e_env, privacy_screen_on):
+    """Privacy screen on, protection on; restores the default afterwards."""
+    _set_protection(e2e_env, True)
+    yield lambda enabled: _set_protection(e2e_env, enabled)
+    _set_protection(e2e_env, True)
+
+
+def _expect_protection_inactive(page):
+    expect(page.get_by_test_id("quick-exit-button")).to_be_hidden()
+    url = page.url
+    page.keyboard.press("Shift+Escape")
+    page.keyboard.press("Control+Shift+X")
+    page.evaluate("() => window.dispatchEvent(new Event('blur'))")
+    expect(page.get_by_test_id("privacy-screen")).to_be_hidden()
+    assert page.url == url
+
+
+class TestFacilitySwitch:
+    """Refs #3098: the facility turns the whole protection off, online and offline."""
+
+    def test_switched_off_facility_has_no_protection_online(self, browser, base_url, protection_switch):
+        context = browser.new_context(locale="de-DE")
+        page = context.new_page()
+        try:
+            _do_real_login(page, base_url)
+            protection_switch(False)
+
+            page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+            page.locator("#main-content h1:has-text('Personen')").wait_for(state="visible", timeout=15000)
+            _expect_protection_inactive(page)
+
+            page.goto(f"{base_url}/account/", wait_until="domcontentloaded")
+            expect(page.get_by_role("checkbox", name="Knopf ‚Verlassen‘ anzeigen")).to_have_count(0)
+        finally:
+            context.close()
+
+    def test_offline_shell_keeps_protection_until_the_session_confirms_the_switch(
+        self, browser, base_url, protection_switch
+    ):
+        context = browser.new_context(locale="de-DE")
+        page = context.new_page()
+        try:
+            _do_real_login(page, base_url)
+            page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+            _wait_for_active_service_worker(page)
+
+            context.set_offline(True)
+            page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+            expect(page.get_by_test_id("quick-exit-button")).to_be_visible(timeout=15000)
+
+            # The next online page stores the new value on the device.
+            context.set_offline(False)
+            protection_switch(False)
+            page.goto(f"{base_url}/account/", wait_until="domcontentloaded")
+            context.set_offline(True)
+            page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+            page.locator("body[data-offline-shell]").wait_for(timeout=15000)
+
+            # The shell is the same for every account: without the server nothing
+            # confirms that the stored state is this session's, so the button stays.
+            expect(page.get_by_test_id("quick-exit-button")).to_be_visible(timeout=15000)
+
+            # With a server connection the notice page asks the session and applies it.
+            context.set_offline(False)
+            page.goto(f"{base_url}/offline/", wait_until="domcontentloaded")
+            _expect_protection_inactive(page)
+        finally:
+            context.set_offline(False)
+            context.close()

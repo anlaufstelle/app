@@ -162,7 +162,10 @@ printf 'docker %s\\n' "$*" >> "$ACTION_LOG"
 if [[ "$*" == *" run --rm --entrypoint sh -T maintenance -c "* && "$*" == *"MEDIA_ROOT"* ]]; then
     MEDIA_ROOT="${TEST_WEB_MEDIA_ROOT-/data/media}" sh -c "${@: -1}"
 elif [[ "$*" == *" exec -T db psql "* || "$*" == *" exec -T db sh -c "* ]]; then
-    if [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
+    # Like psql: the restored backup has no quick-exit revision sequence.
+    if [[ "$*" == *"SELECT to_regclass("* ]]; then
+        printf 'f\\n'
+    elif [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
         printf '["1","alpha.bin"]\\n'
     elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '1\\n'

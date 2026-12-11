@@ -74,6 +74,7 @@ _AUDIT_FIELDS = (
     # Refs #2136 (N-2): Mitschauen-Schutz. Ein stilles Abschalten des
     # Sichtschutzes oder ein Umbiegen der Fluchtseite auf eine verraeterische
     # Adresse ist eine sicherheitsrelevante Konfigurationsaenderung.
+    "shoulder_surfing_protection_enabled",
     "quick_exit_url",
     "privacy_screen_on_blur",
 )
@@ -134,6 +135,7 @@ _AUDIT_VALUE_FIELDS = frozenset(
         # Adresse, die ohnehin in jeder ausgelieferten Seite steht. Das
         # Umbiegen der Fluchtseite muss forensisch rekonstruierbar sein,
         # genau wie das Hochsetzen des Sitzungs-Caps.
+        "shoulder_surfing_protection_enabled",
         "quick_exit_url",
         "privacy_screen_on_blur",
     }

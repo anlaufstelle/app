@@ -8,6 +8,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import document_type_label
@@ -69,7 +70,10 @@ _FIELD_GROUPS = (
     # Awareness) — und die Wahl der Fluchtseite ist eine Entscheidung, die eine
     # Einrichtung bewusst treffen soll, nicht eine, die zwischen zwei
     # Sitzungs-Timeouts untergeht.
-    (_("Mitschauen-Schutz"), ("quick_exit_url", "privacy_screen_on_blur")),
+    (
+        _("Mitschauen-Schutz"),
+        ("shoulder_surfing_protection_enabled", "quick_exit_url", "privacy_screen_on_blur"),
+    ),
     (_("Legal Holds"), tuple(LEGAL_HOLD_SETTINGS.values())),
     (_("Dateien"), ("allowed_file_types", "max_file_size_mb", "max_storage_mb")),
 )
@@ -81,6 +85,12 @@ AUTO_APPROVE_AFTER_DEFER_HELP = _(
     "Zurückstellungszahl und Ablauf der Wiedervorlage ohne zweite Person freigegeben. "
     "Es zählen nur Zurückstellungen durch Personen mit dem Recht „Löschbestätigung“, "
     "wenn kein Aufschub desselben Vorschlags mehr läuft."
+)
+SHOULDER_SURFING_PROTECTION_HELP = _(
+    "Gilt für alle Konten der Einrichtung. Ausgeschaltet entfallen Knopf „Verlassen“, Tastenkürzel und "
+    "Sichtschutz auf Seiten, deren Stand die eigene Sitzung bestätigt hat; Zieladresse und "
+    "Sichtschutz-Einstellung bleiben gespeichert. Nach jeder Änderung auf dem Gerät zeigen offene Seiten "
+    "den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen."
 )
 HANDOVER_RETENTION_HELP = _("Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist gelöscht.")
 
@@ -103,7 +113,43 @@ _RETENTION_PERIODS = {
 }
 
 
-class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
+PROTECTION_SWITCH = "shoulder_surfing_protection_enabled"
+
+
+class AlwaysSubmittedCheckbox(forms.CheckboxInput):
+    """Checkbox that also posts ``false`` when unchecked (Refs #3098)."""
+
+    def render(self, name, value, attrs=None, renderer=None):
+        checkbox = super().render(name, value, attrs, renderer)
+        return format_html('<input type="hidden" name="{}" value="false">{}', name, checkbox)
+
+
+class ProtectionSwitchForm(forms.ModelForm):
+    """Keep the stored switch when a form does not carry it at all.
+
+    A settings page opened before the field existed has no checkbox for it. Read as
+    "unchecked", saving it would turn the protection off for every account.
+    """
+
+    def clean(self):
+        cleaned = super().clean() or {}
+        if PROTECTION_SWITCH in self.fields and self.add_prefix(PROTECTION_SWITCH) not in self.data:
+            # The instance still holds the stored value here, and the model default
+            # when settings are being added.
+            cleaned[PROTECTION_SWITCH] = getattr(self.instance, PROTECTION_SWITCH)
+        return cleaned
+
+
+class SettingsAdminForm(ProtectionSwitchForm):
+    """The same rule for the settings page of the Django admin."""
+
+    class Meta:
+        model = Settings
+        fields = "__all__"
+        widgets = {PROTECTION_SWITCH: AlwaysSubmittedCheckbox}
+
+
+class FacilitySettingsForm(TailwindFormMixin, ProtectionSwitchForm):
     """Alle fachlich editierbaren ``Settings``-Felder, ohne Facility-Scope."""
 
     FIELD_GROUPS = _FIELD_GROUPS
@@ -113,9 +159,11 @@ class FacilitySettingsForm(TailwindFormMixin, forms.ModelForm):
     class Meta:
         model = Settings
         fields = tuple(field for _title, fields in _FIELD_GROUPS for field in fields)
+        widgets = {PROTECTION_SWITCH: AlwaysSubmittedCheckbox}
         help_texts = {
             "retention_auto_approve_after_defer": AUTO_APPROVE_AFTER_DEFER_HELP,
             "retention_handover_notes_days": HANDOVER_RETENTION_HELP,
+            "shoulder_surfing_protection_enabled": SHOULDER_SURFING_PROTECTION_HELP,
         }
 
     def __init__(self, *args, facility, **kwargs):

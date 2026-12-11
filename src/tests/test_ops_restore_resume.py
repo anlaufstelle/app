@@ -49,6 +49,11 @@ elif "psql" in args:
             sys.exit("ERROR: SQL import failed")
     elif "SELECT COUNT(*)" in command or "FROM pg_database" in command:
         print(1)
+    elif "FROM pg_sequences" in command:
+        # Like psql: the replaced database never issued a quick-exit revision.
+        print(0)
+    elif "SELECT to_regclass(" in command:
+        print("f")
     elif "SELECT facility_id" in command:
         print("1|alpha.bin")
     elif 'RENAME TO "anlaufstelle";' in command:

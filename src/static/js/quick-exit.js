@@ -22,6 +22,23 @@
  * ONLINE-Seiten sie hinterlegt haben. Ohne Spiegel greifen die Vorgaben
  * (Standardziel, Sichtschutz aus).
  *
+ * FACILITY SWITCH (Refs #3098): the facility turns the whole protection on or
+ * off, the profile only hides the button. Pages of a facility carry both as
+ * ``data-`` attributes with the facility, an opaque account key and the revision
+ * the database stored with the last change of these values, and copy them into
+ * the same ``localStorage`` mirror; every write carries an id of its own. A
+ * revision orders states only within one facility and account: there the mirror
+ * keeps the newer state, while the state of another facility or account always
+ * replaces it. Online a page applies the values the server rendered for it. The
+ * offline layout renders no values: it takes target and privacy screen from the
+ * mirror, shows the button and asks the server for the current state while it is
+ * reachable. Every change of the mirror by another page withdraws what an open
+ * page had confirmed, whatever the change carries: the button shows and quick
+ * exit stays on until an answer of the own session to a request sent after that
+ * change confirms the state for exactly this page; offline until the page is
+ * reloaded. For its sign-out the offline layout first fetches a token, which the
+ * exit waits for briefly.
+ *
  * KEIN Audit-Ereignis und kein Zaehler: Zweck der Aktion ist der Schutz der
  * Person, nicht die Rechenschaft ueber ihr Verhalten.
  */
@@ -162,42 +179,232 @@
 
     function _readMirror() {
         try {
-            var raw = window.localStorage.getItem(STORAGE_KEY);
-            return raw ? JSON.parse(raw) : null;
+            var storage = window.localStorage;
+            var raw = storage.getItem(STORAGE_KEY);
+            var newest = null;
+            try {
+                newest = raw ? JSON.parse(raw) : null;
+            } catch (_ignoredLegacy) {
+                // A damaged legacy slot must not hide intact revision slots.
+            }
+            // Every writer sets the shared slot last, so it names the facility and
+            // account the device follows (Refs #3098). Within them the highest
+            // revision counts. Each revision has its own slot: two tabs cannot
+            // overwrite one another between comparing and writing the shared slot.
+            var context = newest ? _context(newest) : null;
+            for (var i = 0; i < storage.length; i++) {
+                var key = storage.key(i);
+                if (!key || key.indexOf(STORAGE_KEY + ":") !== 0) continue;
+                var entry;
+                try {
+                    entry = JSON.parse(storage.getItem(key));
+                } catch (_ignored) {
+                    continue;
+                }
+                if (!entry || (context !== null && _context(entry) !== context)) continue;
+                if (!newest || _revision(entry.revision) >= _revision(newest.revision)) newest = entry;
+            }
+            return newest;
         } catch (_e) {
             return null;
         }
     }
 
-    function _writeMirror(config) {
+    var _writes = 0;
+
+    /** A value no other write stores (Refs #3098): an unchanged state written
+     * again still reaches the other open pages as a change. */
+    function _writeId() {
+        _writes += 1;
+        var random = Math.random().toString(36).slice(2);
         try {
-            window.localStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify({ url: config.url, privacyScreen: config.privacyScreen })
-            );
+            random = window.crypto.getRandomValues(new Uint32Array(2)).join("-");
         } catch (_e) {
-            // Privater Modus / abgeschaltete Speicherung: die Online-Seite
-            // funktioniert weiter, offline greifen die Vorgaben.
+            // Without a random source the time and the counter still differ.
         }
+        return Date.now().toString(36) + "-" + _writes + "-" + random;
+    }
+
+    /** Store a state; ``false`` when the device could not keep it. */
+    function _writeMirror(state) {
+        try {
+            var storage = window.localStorage;
+            var value = JSON.stringify(Object.assign({}, state, { write: _writeId() }));
+            var revision = _revision(state.revision);
+            if (revision) storage.setItem(STORAGE_KEY + ":" + revision, value);
+            // Keep the legacy slot readable by pages loaded before the update.
+            storage.setItem(STORAGE_KEY, value);
+            // Delete only older slots, never the one another writer just added,
+            // and every slot of another facility, archive or account.
+            var context = _context(state);
+            for (var i = storage.length - 1; i >= 0; i--) {
+                var key = storage.key(i);
+                if (!key || key.indexOf(STORAGE_KEY + ":") !== 0) continue;
+                if (_revision(key.slice(STORAGE_KEY.length + 1)) < revision || _isForeign(storage.getItem(key), context)) {
+                    storage.removeItem(key);
+                }
+            }
+            return true;
+        } catch (_e) {
+            // Online values still apply if the device cannot persist them. A state
+            // left behind could be another account's: drop it, so that other views
+            // show the button instead of keeping it.
+            _dropMirror();
+            return false;
+        }
+    }
+
+    function _dropMirror() {
+        try {
+            var storage = window.localStorage;
+            for (var i = storage.length - 1; i >= 0; i--) {
+                var key = storage.key(i);
+                if (key === STORAGE_KEY || (key && key.indexOf(STORAGE_KEY + ":") === 0)) storage.removeItem(key);
+            }
+        } catch (_e) {
+            // Nothing readable is left behind when the storage refuses access.
+        }
+    }
+
+    /** Facility (or archive) and account a state belongs to (Refs #3098).
+     *
+     * Archive states name no facility, only an opaque key of the archive. The
+     * account matters because the personal switch decides the button.
+     */
+    function _context(state) {
+        if (!state || typeof state !== "object") return "|";
+        return (state.archived ? "archive:" + (state.archive || "") : state.scope || "") + "|" + (state.account || "");
+    }
+
+    /** Whether a stored slot holds a state of another ``context``. */
+    function _isForeign(raw, context) {
+        try {
+            var entry = JSON.parse(raw);
+            return !!entry && _context(entry) !== context;
+        } catch (_e) {
+            return false;
+        }
+    }
+
+    /** Persisted change order of a state; zero for legacy device values. */
+    function _revision(value) {
+        return Number(value) || 0;
+    }
+
+    /** Whether the stored state is newer than ``revision`` (Refs #3098).
+     *
+     * Revisions count the changes of all facilities, so only a state of the same
+     * facility and account can be newer. Any other one is replaced, never kept.
+     */
+    function _isOutdated(revision, context) {
+        var mirror = _readMirror();
+        return !!mirror && _context(mirror) === context && _revision(mirror.revision) > _revision(revision);
+    }
+
+    /** Pages of a facility render its values; shells and fallback do not. */
+    function _hasServerConfig() {
+        var body = _body();
+        if (!body) return false;
+        return typeof body.dataset.quickExitUrl === "string" || typeof body.dataset.quickExitEnabled === "string";
+    }
+
+    /** Pages without a facility may still render the personal switch (Refs #3098). */
+    function _hasOwnValues() {
+        return _hasServerConfig() || typeof _body().dataset.quickExitButton === "string";
+    }
+
+    /** A switch from its ``data-`` attribute, else from the mirror; on unless off. */
+    function _switch(attribute, mirrored) {
+        if (typeof attribute === "string") return attribute === "1";
+        return mirrored !== false;
+    }
+
+    /** A configuration from a stored or fetched state. */
+    function _fromState(state) {
+        return {
+            url: _isNavigableUrl(state.url) ? state.url : DEFAULT_URL,
+            privacyScreen: !!state.privacyScreen,
+            enabled: state.enabled !== false,
+            button: state.button !== false,
+            revision: _revision(state.revision) || undefined,
+            archived: state.archived || undefined,
+            archive: state.archive || undefined,
+        };
+    }
+
+    /** Facility (or archive) and account of the values the page itself carries. */
+    function _pageContext() {
+        var dataset = _body().dataset;
+        return _context({
+            scope: dataset.quickExitScope,
+            account: dataset.quickExitAccount,
+            archived: dataset.quickExitArchived === "1",
+            archive: dataset.quickExitArchive,
+        });
+    }
+
+    /** The safe direction (Refs #3098): while it is unclear whose state applies,
+     * the button shows and quick exit stays on. Only a confirmed state of the
+     * own facility and account may hide it. */
+    function _safeConfig() {
+        return Object.assign({}, _active || _fromState({}), { enabled: true, button: true });
+    }
+
+    /** Turn to the safe direction (Refs #3098). Only a reload or an answer of
+     * the session to a request sent after the last change confirms again. */
+    function _withdraw() {
+        _applyConfig(_safeConfig());
+    }
+
+    /** Values of a view without own ones (Refs #3098): the stored target and
+     * privacy screen, but the device state alone never hides the button. It may
+     * be another account's; only an answer of the session confirms it. */
+    function _neutralConfig() {
+        // A page without a facility may hide it by the personal switch it rendered.
+        var button = _body().dataset.quickExitButton !== "0";
+        return Object.assign(_fromState(_readMirror() || {}), { enabled: true, button: button });
+    }
+
+    /** Raw shared slot: every write changes it, also before its event arrives. */
+    function _stamp() {
+        try {
+            return window.localStorage.getItem(STORAGE_KEY);
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    /** Another page changed the device state (Refs #3098). Neither its content nor
+     * the order or bundling of the events counts: whose state applies is unclear
+     * again, so the button shows and the session is asked once more. */
+    function _onDeviceChange() {
+        _changes += 1;
+        _withdraw();
+        if (!_asking) _fetchState(_body().dataset.quickExitStateUrl);
     }
 
     /** Konfiguration: Online aus den ``data-``-Attributen, offline aus dem Spiegel. */
     function _config() {
         var body = _body();
         var dataset = body ? body.dataset : {};
-        var hasServerConfig = typeof dataset.quickExitUrl === "string";
-        if (hasServerConfig) {
-            var config = {
-                url: _isNavigableUrl(dataset.quickExitUrl) ? dataset.quickExitUrl : DEFAULT_URL,
-                privacyScreen: dataset.privacyScreen === "1",
-            };
-            _writeMirror(config);
-            return config;
+        var mirror = _readMirror() || {};
+        // Online the values the server rendered for this page count, whatever the
+        // device stored (also after a restore). Without own values the stored ones do.
+        if (!_hasServerConfig()) {
+            var stored = _fromState(mirror);
+            // A page may render the personal switch alone.
+            stored.button = _switch(dataset.quickExitButton, mirror.button);
+            return stored;
         }
-        var mirror = _readMirror();
+        var url = dataset.quickExitUrl;
         return {
-            url: mirror && _isNavigableUrl(mirror.url) ? mirror.url : DEFAULT_URL,
-            privacyScreen: !!(mirror && mirror.privacyScreen),
+            url: _isNavigableUrl(url) ? url : DEFAULT_URL,
+            privacyScreen: dataset.privacyScreen === "1",
+            enabled: _switch(dataset.quickExitEnabled, mirror.enabled),
+            button: _switch(dataset.quickExitButton, mirror.button),
+            revision: _revision(dataset.quickExitRevision) || undefined,
+            archived: dataset.quickExitArchived === "1" || undefined,
+            archive: dataset.quickExitArchive || undefined,
         };
     }
 
@@ -320,10 +527,7 @@
      * ``fetch`` mit ``keepalive`` — dieselbe Zusage, die Anfrage ueberlebt
      * die Navigation.
      */
-    function _logout() {
-        var url = _logoutUrl();
-        if (!url) return false; // Offline-Shell: kein Server erreichbar.
-        var token = (typeof window.getCsrfToken === "function" && window.getCsrfToken()) || "";
+    function _sendLogout(url, token) {
         var body = "csrfmiddlewaretoken=" + encodeURIComponent(token);
         if (navigator.sendBeacon) {
             var blob = new Blob([body], { type: "application/x-www-form-urlencoded" });
@@ -346,6 +550,27 @@
             return false;
         }
         return true;
+    }
+
+    /** Ends the server session. Returns a promise only while the request still
+     * has to be handed to the browser. */
+    function _logout() {
+        var url = _logoutUrl();
+        if (!url) return null; // static fallback page: nothing to sign out of
+        var token = (typeof window.getCsrfToken === "function" && window.getCsrfToken()) || "";
+        // The offline layout renders no token (its shells are the same for
+        // everybody), so it is fetched. Without a server there is no sign-out.
+        if (token || !_body().hasAttribute("data-offline-shell") || !window.csrfUtils) {
+            _sendLogout(url, token);
+            return null;
+        }
+        var handedOver = window.csrfUtils.refresh().then(function (fresh) {
+            if (fresh) _sendLogout(url, fresh);
+        });
+        var gaveUp = new Promise(function (resolve) {
+            window.setTimeout(resolve, KEY_DROP_TIMEOUT_MS);
+        });
+        return Promise.race([handedOver, gaveUp]).catch(function () {});
     }
 
     /** Sitzungsschluessel verwerfen — und zwar FERTIG, bevor navigiert wird.
@@ -623,7 +848,8 @@
 
     /** Gibt ein Promise zurueck, das nach der Navigation aufloest (fuer Tests). */
     function quickExit() {
-        var target = _config().url;
+        // The applied state: a newer one may have arrived from another tab.
+        var target = (_active || _config()).url;
         // Refs #2352: zuerst die alte Seite stilllegen — bevor der Logout
         // ueberhaupt losgeht, kann keine ihrer Antworten eine Login-Weiterleitung
         // tragen, die ungeschuetzt ankaeme.
@@ -634,8 +860,11 @@
         _showOverlay("exit");
         _shield(true);
         _wipeTabStorage();
-        _logout();
-        return _dropSessionKey().then(function (status) {
+        var signingOut = _logout();
+        var keyDropped = _dropSessionKey();
+        // The sign-out has to be handed over before the page is left.
+        var ready = signingOut ? signingOut.then(function () { return keyDropped; }) : keyDropped;
+        return ready.then(function (status) {
             if (status === KEY_DROP_CLEARED) {
                 _broadcastKeyCleared();
             } else {
@@ -665,6 +894,8 @@
 
     function _onKeydown(event) {
         if (_isQuickExitShortcut(event)) {
+            // Switched off: the key combination belongs to the browser again.
+            if (!_active.enabled) return;
             // Capture-Phase am window: das Kuerzel wirkt auch aus einem
             // fokussierten Eingabefeld heraus und vor jedem Alpine-Handler.
             //
@@ -692,11 +923,139 @@
         }
     }
 
+    // The configuration the listeners act on; ``_applyConfig`` replaces it.
+    var _active = null;
+    // Device changes seen so far, and whether a state request is on its way.
+    var _changes = 0;
+    var _asking = false;
+
+    function _coversOnBlur(config) {
+        return !!config && config.enabled && config.privacyScreen;
+    }
+
+    function _applyConfig(config) {
+        // Only a change of an applied state counts, not the first one on page load.
+        var turnedOn = !!_active && !_coversOnBlur(_active) && _coversOnBlur(config);
+        if (_body().dataset.quickExitArchived === "1") config.url = DEFAULT_URL;
+        _active = config;
+        var button = document.getElementById("quick-exit-button");
+        if (button) {
+            var slot = button.closest("[data-quick-exit-slot]") || button;
+            var visible = config.enabled && config.button;
+            // Session-less documents ship the slot hidden. Where there is no slot the
+            // button itself is the target, and its classes override ``hidden``.
+            slot.hidden = !visible;
+            slot.style.display = visible ? "" : "none";
+        }
+        if (!_coversOnBlur(config)) releasePrivacyScreen();
+        // A view that already lost the focus gets no further ``blur`` to react to.
+        if (turnedOn && (document.hidden || !document.hasFocus())) armPrivacyScreen();
+    }
+
+    /** An answer of the session (Refs #3098). It confirms only if nothing changed
+     * on the device since its request left, and on a page with own values only
+     * for exactly that page's facility (or archive) and account. */
+    function _takeOver(state, changes, stamp) {
+        if (!state || _exiting) return;
+        if (changes !== _changes || stamp !== _stamp()) {
+            // The answer may stem from the previous session: ask again.
+            _withdraw();
+            _fetchState(_body().dataset.quickExitStateUrl);
+            return;
+        }
+        // The session has no facility (any more): nothing confirms a stored state.
+        if (!state.scope && !state.archived) {
+            _withdraw();
+            return;
+        }
+        var context = _context(state);
+        // An answer for another context, or older than a state stored for its
+        // own, never hides the button.
+        if ((_hasOwnValues() && context !== _pageContext()) || _isOutdated(state.revision, context)) {
+            _withdraw();
+            return;
+        }
+        // Store the answer only if the device does not know its context and
+        // revision yet: an unchanged state is not announced to other pages again.
+        var mirror = _readMirror();
+        var known = !!mirror && _context(mirror) === context && _revision(mirror.revision) === _revision(state.revision);
+        if (!known && !_writeMirror(state)) {
+            // A state the device cannot keep would leave another one behind.
+            _withdraw();
+            return;
+        }
+        _applyConfig(_fromState(state));
+    }
+
+    /** Ask the session for its state while online; offline nothing confirms. */
+    function _fetchState(url) {
+        if (!url || _exiting) return;
+        var changes = _changes;
+        var stamp = _stamp();
+        _asking = true;
+        window
+            .fetch(url, { credentials: "same-origin", headers: { Accept: "application/json" } })
+            .then(function (response) {
+                if (response.status === 200) return response.json();
+                if (response.status !== 403) return null;
+                return response.text().then(function (html) {
+                    // Parse only inert switch attributes; never insert response HTML.
+                    var data = new DOMParser().parseFromString(html, "text/html").body.dataset;
+                    if (data.quickExitArchived !== "1" || !data.quickExitRevision) return null;
+                    return {
+                        archived: true,
+                        archive: data.quickExitArchive,
+                        account: data.quickExitAccount,
+                        enabled: data.quickExitEnabled === "1",
+                        button: data.quickExitButton === "1",
+                        privacyScreen: data.privacyScreen === "1",
+                        revision: _revision(data.quickExitRevision),
+                    };
+                });
+            })
+            .then(function (state) {
+                _asking = false;
+                _takeOver(state, changes, stamp);
+            })
+            .catch(function () {
+                // No server: the button stays until the page is reloaded.
+                _asking = false;
+            });
+    }
+
+    function _onFocusLoss() {
+        if (_coversOnBlur(_active)) armPrivacyScreen();
+    }
+
     function init() {
-        var config = _config();
+        var own = _hasServerConfig();
+        _applyConfig(own ? _config() : _neutralConfig());
+        // Only here: a page that is being left must not write its older values back.
+        // Every page with own values writes, so that open pages learn of it: no
+        // page replaces a newer state of its facility and account with its own,
+        // it stores that one again (after a restore, for instance).
+        var data = _body().dataset;
+        if (own) {
+            // Facility and account let other open pages tell whether the state is theirs.
+            var url = data.quickExitUrl === undefined ? undefined : _active.url;
+            var state = Object.assign({}, _active, { scope: data.quickExitScope, account: data.quickExitAccount, url: url });
+            _writeMirror(_isOutdated(data.quickExitRevision, _pageContext()) ? _readMirror() : state);
+        }
+        window.addEventListener("storage", function (event) {
+            // ``key`` is null when the whole storage was cleared.
+            if (event.key !== null && event.key !== STORAGE_KEY && event.key.indexOf(STORAGE_KEY + ":") !== 0) return;
+            _onDeviceChange();
+        });
+
+        var stateUrl = _body().dataset.quickExitStateUrl;
+        if (stateUrl && !_hasOwnValues()) _fetchState(stateUrl);
 
         var button = document.getElementById("quick-exit-button");
-        if (button) button.addEventListener("click", quickExit);
+        if (button) {
+            button.addEventListener("click", function () {
+                if (_active.enabled) quickExit();
+            });
+        }
 
         var overlay = _overlay();
         if (overlay) overlay.addEventListener("click", releasePrivacyScreen);
@@ -709,7 +1068,7 @@
         // Verlassen — also verdecken und neu laden; nach dem Logout endet der
         // Reload auf /login/. Nur auf angemeldeten Online-Seiten: in der
         // Offline-Shell wuerde ein Reload ins Netz laufen.
-        if (_logoutUrl()) {
+        if (_logoutUrl() && !_body().hasAttribute("data-offline-shell")) {
             window.addEventListener("pageshow", function (event) {
                 if (!event.persisted) return;
                 _showOverlay("exit");
@@ -718,12 +1077,10 @@
             });
         }
 
-        if (config.privacyScreen) {
-            window.addEventListener("blur", armPrivacyScreen);
-            document.addEventListener("visibilitychange", function () {
-                if (document.hidden) armPrivacyScreen();
-            });
-        }
+        window.addEventListener("blur", _onFocusLoss);
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) _onFocusLoss();
+        });
     }
 
     if (document.readyState === "loading") {

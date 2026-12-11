@@ -44,6 +44,8 @@ done
 # A4.3: Encrypt-then-MAC-Helfer (backup_verify_hmac).
 # shellcheck source=scripts/ops/_backup_common.sh
 source "${SCRIPT_DIR}/_backup_common.sh"
+# shellcheck source=scripts/ops/lib/quick_exit_revision.sh
+source "${SCRIPT_DIR}/lib/quick_exit_revision.sh"
 # Satz-/Manifestpruefung, geteilt mit ``backup.sh --verify`` (Refs #2290, #2292).
 # shellcheck source=scripts/ops/lib/backup-set.sh
 source "${SCRIPT_DIR}/lib/backup-set.sh"
@@ -203,6 +205,31 @@ done
 db_psql() {
     "${COMPOSE[@]}" exec -T db \
         psql -v ON_ERROR_STOP=1 -U "$SU_USER" "$@" < /dev/null
+}
+
+# Refs #3098: devices keep the quick-exit revisions they received, also those
+# issued after the backup. Read the last one of the replaced database (writers
+# are stopped) and restart the restored sequence above it, so the first online
+# page replaces an older stored state. A backup taken before the revision
+# migration has no sequence; the migration creates it later. Zero stands only for
+# a replaced database without revisions: a failed or unreadable query stops the
+# restore before the switch.
+advance_quick_exit_revisions() {
+    local issued=0 present
+    if [[ "$TARGET_EXISTS" == "1" ]]; then
+        issued=$(db_psql -d "$POSTGRES_DB" -t -A -c "SELECT COALESCE(MAX(last_value), 0) FROM pg_sequences WHERE sequencename = '${QUICK_EXIT_SEQUENCE}';") \
+            || return 1
+        issued=${issued//[[:space:]]/}
+        [[ "$issued" =~ ^[0-9]+$ ]] || return 1
+    fi
+    present=$(db_psql -d "$RESTORE_DB" -t -A -c "SELECT to_regclass('${QUICK_EXIT_SEQUENCE}') IS NOT NULL;") || return 1
+    present=${present//[[:space:]]/}
+    case "$present" in
+        t) ;;
+        f) return 0 ;;
+        *) return 1 ;;
+    esac
+    db_psql -d "$RESTORE_DB" -c "$(quick_exit_advance_sql "$issued")" > /dev/null
 }
 
 # One-shot maintenance containers also work when a previous restore stopped web.
@@ -453,6 +480,10 @@ db_psql -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity W
 
 TARGET_EXISTS=$(db_psql -d postgres -t -A -c "SELECT 1 FROM pg_database WHERE datname = '${POSTGRES_DB}';" 2>/dev/null \
     | tr -d '[:space:]' || true)
+if ! advance_quick_exit_revisions; then
+    echo "ERROR: could not advance the quick-exit revisions; not switching over. The previous database stays in place, web and cron stay stopped." >&2
+    exit 1
+fi
 SWITCH_PENDING=1
 if [[ "$TARGET_EXISTS" == "1" ]]; then
     echo "Sichere bisherigen Datenbankstand als '${OLD_DB}' ..."

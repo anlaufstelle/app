@@ -1,6 +1,7 @@
 > This document summarizes the German domain concept ([Fachkonzept](../fachkonzept-anlaufstelle.md)).
 > It is not a 1:1 translation. For the complete specification, refer to the German original.
 > See also the [Glossary](glossary.md) for domain term translations.
+> Quick exit and the privacy screen apply while the facility has shoulder-surfing protection switched on (default), including under `/admin-mgmt/`. Quick exit requests server sign-out without awaiting confirmation; the `/offline/` notice page never signs out on the server. See "Quick exit" in the glossary.
 
 # Domain Concept Summary
 
@@ -417,5 +418,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: b5c4045ce9f68cb7f2862e7c7b0c665be1dc6b93 -->
+<!-- source-hash: 21d7e475085a16ddca2d1809710bdcfd96eb402b -->
 <!-- translation-date: 2026-12-10 -->

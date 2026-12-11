@@ -126,12 +126,14 @@ The red **Quick exit** button sits on the right side of the desktop header. On a
 
 The button is visible by default. Go to **My profile → Shoulder-surfing protection** to turn **Show the ‘Leave’ button** off or on. The keyboard shortcuts work in both settings. On devices without a keyboard, there is no quick exit left once the button is hidden.
 
-The button is always visible in offline views.
+Application support can switch shoulder-surfing protection off for your whole facility (default: on, #3098). The pages of your facility then have no button, no keyboard shortcut and no privacy screen, and the **Shoulder-surfing protection** section is missing from **My profile**.
+
+Online, every page applies on load the state of your facility. Offline views, including the `/offline/` notice page, take the target page and the privacy screen from your device, but show the button until they have queried the state of your session while the server is reachable. If you open an offline view without a server connection, the button is therefore visible there, even when shoulder-surfing protection is off or the button is hidden. After every change on the device, open pages show the button until the own session confirms the state; offline until they are reloaded. A change occurs when a page in another tab of the same browser saves or clears the quick-exit state. This can also be a page of another account. Without a stored state the default applies: the button is visible.
 
 One click does three things, in this order:
 
 1. The screen content is **covered immediately**.
-2. You are **signed out** -- the session ends on the server as well, not just in the browser.
+2. With a server connection, **sign-out is requested**; navigation does not wait for confirmation. The `/offline/` notice page does not request server sign-out.
 3. The browser navigates to a **neutral page** (your facility decides which one; the default is the Wikipedia home page).
 
 Two **keyboard shortcuts** trigger the same action, including from inside a text field:
@@ -143,7 +145,7 @@ Two **keyboard shortcuts** trigger the same action, including from inside a text
 
 > **Unsaved input is lost in the process.** That is not special behavior of this button: every sign-out clears the locally cached drafts. If you have time, save first; if you do not, the protection matters more than the draft.
 
-Pressing **Back** in the browser does not bring the application back: the page covers itself again and reloads -- you end up on the sign-in form.
+When a signed-in online page returns from the browser cache after pressing **Back**, it covers itself and reloads. After successful sign-out, the sign-in form appears. Offline views, including a client preview opened online, do not automatically reload on this return; previously displayed content can remain there. Close other open views after leaving.
 
 **Without an internet connection** the button works as well: the content is covered, the local key for the offline data is deleted, and the browser navigates to the neutral page. Signing out on the server is not possible offline -- but the offline data is unreadable without signing in again, the encrypted data initially stays on the device. Restarting does not delete it. The app removes expired offline data (after 48 hours) only with a loaded key, for example when opened after signing in again; entries that have not yet been transferred are not deleted by this expiry.
 
@@ -1487,5 +1489,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 11a549d9e9fc2e9dfba8618fdf9d45c55444ecea -->
-<!-- translation-date: 2026-12-10 -->
+<!-- source-hash: 49d3e9c2966749e2bfda057ee2a2fe2b3f0a6e81 -->
+<!-- translation-date: 2026-12-11 -->

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 18:18+0100\n"
+"POT-Creation-Date: 2026-12-11 22:20+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -11529,6 +11529,9 @@ msgstr "Quick exit"
 msgid "Verdeckt den Inhalt sofort, beendet die Sitzung und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc."
 msgstr "Covers the content immediately, ends the session and opens a neutral page. Unsaved input is lost in the process. Shortcuts: Ctrl+Shift+X or Shift+Esc."
 
+msgid "Verdeckt den Inhalt sofort und öffnet eine neutrale Seite. Ungespeicherte Eingaben gehen dabei verloren. Tastenkürzel: Strg+Umschalt+X oder Umschalt+Esc."
+msgstr "Covers the content immediately and opens a neutral page. Unsaved input is lost in the process. Shortcuts: Ctrl+Shift+X or Shift+Esc."
+
 msgid "Anlaufstelle — Zum Fortfahren klicken oder Taste drücken"
 msgstr "Anlaufstelle — click or press a key to continue"
 
@@ -19139,6 +19142,14 @@ msgid ""
 msgstr ""
 "Field template %(slug)s uses a reserved identifier and cannot be transferred to another "
 "facility. Exclude this template and any document types that reference it from the export."
+
+#: src/core/models/settings.py
+msgid "Mitschauen-Schutz aktivieren"
+msgstr "Enable shoulder-surfing protection"
+
+#: src/core/forms/facility_settings.py
+msgid "Gilt für alle Konten der Einrichtung. Ausgeschaltet entfallen Knopf „Verlassen“, Tastenkürzel und Sichtschutz auf Seiten, deren Stand die eigene Sitzung bestätigt hat; Zieladresse und Sichtschutz-Einstellung bleiben gespeichert. Nach jeder Änderung auf dem Gerät zeigen offene Seiten den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen."
+msgstr "Applies to all accounts of the facility. When off, the “Leave” button, the keyboard shortcuts and the privacy screen are dropped on pages whose state the own session has confirmed; the destination address and the privacy screen setting stay stored. After every change on the device, open pages show the button until the own session confirms the state; offline until they are reloaded."
 
 #: src/core/services/security/login_lockout.py
 #, python-format

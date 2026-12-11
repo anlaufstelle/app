@@ -15,7 +15,7 @@ Beobachtetes Verhalten:
 from __future__ import annotations
 
 import pytest
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 from ._helpers import SEED_PASSWORD
 
@@ -112,6 +112,7 @@ def test_facility_admin_accesses_admin_via_sudo(page: Page, base_url: str) -> No
     # SuperAdminOnly-Modelle fehlen einem facility_admin im Index.
     assert page.locator("a[href*='/admin-mgmt/core/organization/']").count() == 0
     assert page.locator("a[href*='/admin-mgmt/core/facility/']").count() == 0
+    expect(page.get_by_test_id("quick-exit-button")).to_be_visible()
 
 
 def test_lead_blocked_from_admin(page: Page, base_url: str) -> None:

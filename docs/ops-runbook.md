@@ -432,8 +432,19 @@ docker compose "${compose_files[@]}" up -d db
 
 # 2. Backup wiederherstellen — DB plus optional Medien.
 #    restore.sh fuellt eine frische Wiederherstellungs-Datenbank, verifiziert sie
-#    gegen das signierte Manifest und schaltet erst danach unter Schreibruhe um;
+#    gegen das signierte Manifest, hebt die Revisionen des Mitschauen-Schutzes
+#    ueber die der bisherigen Datenbank (#3098) und schaltet erst danach unter
+#    Schreibruhe um;
 #    der bisherige Stand bleibt als <POSTGRES_DB>_vor_restore_<Zeitstempel> liegen.
+#    Bricht es mit "ERROR: could not advance the quick-exit revisions" ab, ist
+#    nichts umgeschaltet: Die bisherige Datenbank ist unveraendert, web und cron
+#    bleiben gestoppt. Beim Beenden versucht das Skript, die
+#    Wiederherstellungs-Datenbank <POSTGRES_DB>_restore_<PID> zu entfernen; ein
+#    Fehlschlag dabei wird nicht gemeldet (etwa wenn PostgreSQL nicht erreichbar
+#    ist). Deshalb wie in Schritt 7 im db-Container mit psql -l pruefen, ob sie
+#    noch da ist, und sie dann mit DROP DATABASE entfernen. Ursache anhand der
+#    psql-Ausgabe beheben und Schritt 2 wiederholen, oder den bisherigen Stand
+#    ohne Restore mit Schritt 5 wieder starten.
 #    Ohne --yes (oder RESTORE_CONFIRM=ja) fragt das Skript interaktiv nach "ja";
 #    nicht-interaktiv (Cron, Pipe, kein Terminal) bricht es vor jeder Aenderung ab.
 #    Ein Satz ohne signiertes Manifest wird nicht eingespielt. Bindet der Satz

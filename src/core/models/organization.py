@@ -44,6 +44,8 @@ class Facility(models.Model):
     name = models.CharField(max_length=200, unique=True, verbose_name=_("Name"))
     description = models.TextField(blank=True, verbose_name=_("Beschreibung"))
     is_active = models.BooleanField(default=True, verbose_name=_("Aktiv"))
+    # Database triggers order committed changes to the quick-exit state (Refs #3098).
+    quick_exit_revision = models.BigIntegerField(default=0, editable=False)
     created_at = models.DateTimeField(auto_now_add=True, verbose_name=_("Erstellt am"))
 
     class Meta:

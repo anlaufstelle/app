@@ -139,8 +139,9 @@ class TestAuditLogCreationAllowlist:
             # Settings for personal notes, default types, article trash and Legal Holds shift these writes.
             # Refs #3141, #2791: the module switches, anonymous work and the handover switch shift
             # both writes by 47 lines; no new write site.
-            266: "update_settings body — settings diff helper",
-            295: "log_settings_change body — second create call",
+            # Refs #3098: the protection switch in both field lists shifts both writes by two lines.
+            268: "update_settings body — settings diff helper",
+            297: "log_settings_change body — second create call",
         },
         # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
         # Refs #3134: validating the forwarded client address shifts every handler by five lines.

@@ -27,7 +27,7 @@ Refs #542, #586, #733, #867, #2067, #2090.
 """
 
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 from django.http import HttpResponseForbidden
 from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
@@ -114,6 +114,9 @@ FACILITY_MISSING_EXEMPT_URLS = (
     # Refresh-Pfad des Offline-Replays; die uebrigen /api/v1/offline/-Endpunkte
     # sind facility-gebunden und bleiben BEWUSST draussen.
     "/api/v1/offline/csrf/",
+    # The public offline shells ask for the quick-exit state; without a facility
+    # the answer is an empty object (Refs #3098).
+    "/api/v1/offline/quick-exit/",
     # oeffentlich und PII-frei
     "/robots.txt",
     "/csp-report/",
@@ -230,7 +233,7 @@ class FacilityScopeMiddleware:
             # die Sprachpraeferenz aktiviert wurde, und laege sonst immer auf
             # ``LANGUAGE_CODE``. Der User ist hier bereits bekannt, deshalb die
             # Praeferenz mit derselben Regel wie dort selbst aktivieren.
-            response = self._render_block(request, ARCHIVED_TEMPLATE)
+            response = self._render_block(request, ARCHIVED_TEMPLATE, archived_facility=facility)
             # Refs #2067 (Cross-Review Finding 1): die Sperre muss auch den
             # OFFLINE-Pfad erreichen. Serverseitig sind API, HTMX, Exporte und
             # Replay ab hier dicht — bereits entschluesselt im Browser liegende
@@ -260,7 +263,20 @@ class FacilityScopeMiddleware:
         return self.get_response(request)
 
     @staticmethod
-    def _render_block(request, template):
+    def _archived_switches(request, facility):
+        """Read the own switches and revision under a temporary RLS scope."""
+        from core.services.quick_exit import quick_exit_state
+
+        if connection.vendor != "postgresql":
+            return quick_exit_state(request, archived=True)
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('app.current_facility_id', %s, true)", [str(facility.pk)])
+            state = quick_exit_state(request, archived=True)
+            cursor.execute("SELECT set_config('app.current_facility_id', '', true)")
+        return state
+
+    @staticmethod
+    def _render_block(request, template, archived_facility=None):
         """Rendert eine Sperrseite als 403 — geteilt von beiden Sperren.
 
         ``render_to_string`` **ohne** ``request``: die Context-Prozessoren
@@ -298,6 +314,17 @@ class FacilityScopeMiddleware:
             **context_processors.source_code(request),
             **context_processors.legal_pages(request),
         }
+        if archived_facility is not None:
+            # Refs #3098: the response empties the browser storage, so the page
+            # carries the switches itself. Without a facility on the request the
+            # context above holds only the personal one.
+            state = FacilityScopeMiddleware._archived_switches(request, archived_facility)
+            if state:
+                context["shoulder_surfing_protection_enabled"] = state["enabled"]
+                context["show_quick_exit_button"] = state["button"]
+                context["quick_exit_revision"] = state["revision"]
+                context["quick_exit_state"] = state
+                context["archived_facility_switches"] = {"privacy_screen": state["privacyScreen"]}
         with translation.override(lang):
             body = render_to_string(template, context)
         response = HttpResponseForbidden(body)

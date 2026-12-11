@@ -1,5 +1,7 @@
 """Tests fuer die Benutzerprofilseite."""
 
+import re
+
 import pytest
 from django.test import Client
 from django.urls import reverse
@@ -11,6 +13,13 @@ from core.models import DocumentType, Event, WorkItem
 @pytest.fixture
 def profile_url():
     return reverse("core:account_profile")
+
+
+def _button_hidden(response):
+    """Whether the page ships its quick-exit button hidden (Refs #3098)."""
+    html = response.content.decode()
+    assert 'data-testid="quick-exit-button"' in html
+    return re.search(r"data-quick-exit-slot\s+hidden", html) is not None
 
 
 class TestAccountProfileView:
@@ -26,22 +35,22 @@ class TestAccountProfileView:
         dashboard = reverse("core:zeitstrom")
         client.force_login(staff_user)
         assert client.post(profile_url, {}).status_code == 400
-        assert button in client.get(profile_url).content
+        assert not _button_hidden(client.get(profile_url))
 
         assert client.post(profile_url, {"show_quick_exit_button": "off", "user": assistant_user.pk}).url == profile_url
-        assert button not in client.get(dashboard).content
-        assert button not in client.get(reverse("password_change")).content
+        assert _button_hidden(client.get(dashboard))
+        assert _button_hidden(client.get(reverse("password_change")))
         assert b"js/quick-exit.js" in client.get(dashboard).content
         assert button in client.get(reverse("core:offline_client_shell")).content
 
         other_browser = Client()
         other_browser.force_login(assistant_user)
-        assert button in other_browser.get(dashboard).content
+        assert not _button_hidden(other_browser.get(dashboard))
         other_browser.force_login(staff_user)
-        assert button not in other_browser.get(dashboard).content
+        assert _button_hidden(other_browser.get(dashboard))
 
         assert client.post(profile_url, {"show_quick_exit_button": "on"}).url == profile_url
-        assert button in client.get(dashboard).content
+        assert not _button_hidden(client.get(dashboard))
 
     def test_quick_exit_setting_help_warns_about_devices_without_keyboard(self, client, staff_user, profile_url):
         client.force_login(staff_user)
@@ -50,14 +59,13 @@ class TestAccountProfileView:
 
     def test_demo_quick_exit_button_preference_is_per_session(self, client, staff_user, profile_url, settings):
         settings.DEMO_MODE = True
-        button = b'data-testid="quick-exit-button"'
         client.force_login(staff_user)
         other_browser = Client()
         other_browser.force_login(staff_user)
 
         assert client.post(profile_url, {"show_quick_exit_button": "off"}).url == profile_url
-        assert button not in client.get(profile_url).content
-        assert button in other_browser.get(profile_url).content
+        assert _button_hidden(client.get(profile_url))
+        assert not _button_hidden(other_browser.get(profile_url))
 
     def test_profile_accessible_for_assistant(self, client, assistant_user, profile_url):
         client.force_login(assistant_user)

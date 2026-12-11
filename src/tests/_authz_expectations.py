@@ -1337,6 +1337,8 @@ EXPECTATIONS = (
     # Geheimnis (Django rendert ihn in jedes Formular), PII-frei; bisherige
     # Refresh-Quelle /login/ war ebenfalls public.
     E("core:offline_csrf", "public", get=ALL_AUTH, anonymous_ok=True),
+    # Refs #3098: quick-exit switches of the own facility for the offline views.
+    E("core:offline_quick_exit_state", "public", get=ALL_AUTH, anonymous_ok=True),
     # Refs #1476 (R10): Audit-Spur fuer den Offline-Notiz-Export. POST-only,
     # ASSISTANT_PLUS (wie die uebrigen Offline-APIs). Kein Objekt-Lookup: die
     # View schreibt nur einen AuditLog-Eintrag mit der client-seitigen Event-pk

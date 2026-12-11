@@ -171,7 +171,10 @@ if [[ "$*" == *" run --rm --entrypoint sh -T maintenance -c "* && "$*" == *"MEDI
     fi
     MEDIA_ROOT="${TEST_WEB_MEDIA_ROOT-/data/media}" sh -c "${@: -1}"
 elif [[ "$*" == *" exec -T db psql "* ]]; then
-    if [[ "$*" == *"relrowsecurity"* ]]; then
+    # Like psql: the restored backup has no quick-exit revision sequence.
+    if [[ "$*" == *"SELECT to_regclass("* ]]; then
+        printf 'f\\n'
+    elif [[ "$*" == *"relrowsecurity"* ]]; then
         printf '20\\n'
     elif [[ "$*" == *"FROM pg_trigger"* ]]; then
         printf '1\\n'
@@ -588,6 +591,11 @@ if [[ "$*" == *" exec -T db psql "* ]]; then
         printf '%s\\n' "${ATTACHMENT_ROWS#*|}"
     elif [[ "$*" == *"FROM pg_database"* ]]; then
         printf '1\\n'
+    elif [[ "$*" == *"FROM pg_sequences"* ]]; then
+        # Like psql: the replaced database never issued a quick-exit revision.
+        printf '0\\n'
+    elif [[ "$*" == *"SELECT to_regclass("* ]]; then
+        printf 'f\\n'
     elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '1\\n'
     else
@@ -712,6 +720,11 @@ if [[ "$*" == *" run --rm --entrypoint sh -T maintenance "* ]]; then
     exit $?
 fi
 if [[ "$*" == *" exec -T db psql "* ]]; then
+    # Like psql: the restored backup has no quick-exit revision sequence.
+    if [[ "$*" == *"SELECT to_regclass("* ]]; then
+        printf 'f\\n'
+        exit 0
+    fi
     if [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '1\\n'
         exit 0

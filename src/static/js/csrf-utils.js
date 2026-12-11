@@ -37,7 +37,9 @@
         // !ok/Netzwerkfehler null zurueckgeben — die Aufrufer behalten dann
         // ihre bestehende Fehler-/revoked-Klassifikation.
         try {
-            var resp = await fetch(CSRF_ENDPOINT, {
+            // Neutral shells resolve the endpoint with the deployment's URL prefix.
+            var endpoint = (document.body && document.body.dataset.csrfUrl) || CSRF_ENDPOINT;
+            var resp = await fetch(endpoint, {
                 method: "GET",
                 credentials: "same-origin",
                 headers: { Accept: "application/json" },

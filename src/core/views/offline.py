@@ -24,6 +24,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
 from core.constants import RATELIMIT_OFFLINE_BUNDLE, RATELIMIT_OFFLINE_REVOCATIONS
+from core.context_processors import source_code
 from core.models import AuditLog, Client, WorkItem
 from core.services.audit import log_audit_event
 from core.services.case.workitems import DONE_PERIOD_CHOICES, DUE_FILTER_CHOICES, STATUS_FILTER_CHOICES
@@ -307,6 +308,31 @@ class OfflineCsrfTokenView(View):
         return response
 
 
+class OfflineQuickExitStateView(View):
+    """``GET /api/v1/offline/quick-exit/`` — current quick-exit state (Refs #3098).
+
+    The offline shells and the conflict list render no switches (byte
+    neutrality), so ``quick-exit.js`` asks for them while the server is reachable.
+
+    Public on purpose, like the shells that call it: without a session or a
+    facility there is nothing to hand over, and the answer is an empty object
+    unless password-change or MFA middleware redirects first. Archived facilities
+    still receive the middleware's 403. No authentication exemption is added.
+    """
+
+    http_method_names = ["get"]
+
+    def get(self, request):
+        facility = request.current_facility
+        if facility is None:
+            response = JsonResponse({})
+        else:
+            switches = source_code(request)
+            response = JsonResponse(switches["quick_exit_state"])
+        response["Cache-Control"] = "no-store"
+        return response
+
+
 class OfflineClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """Offline-detail scaffold for ``/offline/clients/<uuid>/``.
 
@@ -333,7 +359,8 @@ class OfflineClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixi
         return render(
             request,
             "core/clients/offline_detail.html",
-            {"client_pk": str(pk)},
+            # Refs #3098: signed in and online, so the device takes over the current switches.
+            {"client_pk": str(pk), "quick_exit_server_values": True},
         )
 
 
@@ -528,7 +555,8 @@ class OfflineConflictReviewView(AssistantOrAboveRequiredMixin, View):
         return render(
             request,
             "core/events/conflict_review.html",
-            {"event_pk": str(pk)},
+            # Refs #3098: as in OfflineClientDetailView.
+            {"event_pk": str(pk), "quick_exit_server_values": True},
         )
 
 

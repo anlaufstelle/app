@@ -10,6 +10,7 @@ from unfold.admin import ModelAdmin
 
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
+from core.forms.facility_settings import SettingsAdminForm
 from core.models import AuditLog, Settings, StatisticsSnapshot
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS
 
@@ -47,6 +48,7 @@ class AuditLogAdmin(FacilityScopedAdminMixin, ModelAdmin):
 class SettingsAdmin(FacilityScopedAdminMixin, ModelAdmin):
     # Updates retain their specialized SETTINGS_CHANGE entry.
     admin_audit_save_actions = ("create",)
+    form = SettingsAdminForm
 
     list_display = (
         "facility",

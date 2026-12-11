@@ -124,12 +124,14 @@ Der rote Knopf **Schnell verlassen** steht am Desktop rechts in der Kopfzeile. A
 
 Der Knopf ist standardmäßig sichtbar. Unter **Mein Profil → Mitschauen-Schutz** können Sie **Knopf ‚Verlassen‘ anzeigen** aus- und wieder einschalten. Die Tastenkürzel funktionieren in beiden Einstellungen. Auf Geräten ohne Tastatur gibt es dann keinen Schnellausstieg mehr, wenn der Knopf ausgeblendet ist.
 
-In den Offline-Ansichten wird der Knopf immer angezeigt.
+Die Anwendungsbetreuung kann den Mitschauen-Schutz für Ihre ganze Einrichtung ausschalten (Voreinstellung: an, #3098). Dann gibt es auf den Seiten Ihrer Einrichtung weder den Knopf noch die Tastenkürzel noch den Sichtschutz, und der Abschnitt **Mitschauen-Schutz** fehlt in **Mein Profil**.
+
+Online gilt beim Laden jeder Seite der Stand Ihrer Einrichtung. Offline-Ansichten einschließlich der Hinweisseite `/offline/` übernehmen Zieladresse und Sichtschutz von Ihrem Gerät, zeigen den Knopf aber, bis sie mit Serververbindung den Stand Ihrer Sitzung abgefragt haben. Öffnen Sie eine Offline-Ansicht ohne Serververbindung, ist der Knopf dort deshalb sichtbar, auch wenn der Mitschauen-Schutz ausgeschaltet oder der Knopf ausgeblendet ist. Nach jeder Änderung auf dem Gerät zeigen offene Seiten den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen. Als Änderung zählt, wenn eine Seite in einem anderen Tab desselben Browsers den Stand des Mitschauen-Schutzes speichert oder löscht. Das kann auch eine Seite eines anderen Kontos sein. Ohne gespeicherten Stand gilt die Vorgabe: Der Knopf ist sichtbar.
 
 Ein Klick bewirkt drei Dinge in dieser Reihenfolge:
 
 1. Der Bildschirminhalt wird **sofort verdeckt**.
-2. Sie werden **abgemeldet** — die Sitzung endet auch auf dem Server, nicht nur im Browser.
+2. Mit Serververbindung wird die **Abmeldung angefordert**; der Seitenwechsel wartet nicht auf deren Bestätigung. Die Hinweisseite `/offline/` fordert keine Server-Abmeldung an.
 3. Der Browser wechselt auf eine **neutrale Seite** (welche, legt Ihre Einrichtung fest; Standard ist die Startseite von Wikipedia).
 
 Dieselbe Aktion lösen zwei **Tastenkürzel** aus, auch aus einem Eingabefeld heraus:
@@ -141,7 +143,7 @@ Dieselbe Aktion lösen zwei **Tastenkürzel** aus, auch aus einem Eingabefeld he
 
 > **Ungespeicherte Eingaben gehen dabei verloren.** Das ist kein Sonderverhalten des Knopfs: Jede Abmeldung räumt die lokal zwischengespeicherten Entwürfe ab. Wenn Sie Zeit haben, speichern Sie vorher; wenn nicht, ist der Schutz wichtiger als der Entwurf.
 
-Ein **Zurück** im Browser bringt die Anwendung nicht wieder: Die Seite verdeckt sich erneut und lädt neu — Sie landen auf der Anmeldemaske.
+Kommt eine angemeldete Online-Seite beim **Zurück** aus dem Browsercache, verdeckt sie sich und lädt neu. Nach erfolgreicher Abmeldung erscheint die Anmeldemaske. Offline-Ansichten einschließlich der online geöffneten Personenvorschau laden bei dieser Rückkehr nicht automatisch neu; dort kann bereits angezeigter Inhalt erhalten bleiben. Schließen Sie weitere offene Ansichten deshalb nach dem Verlassen.
 
 **Ohne Internetverbindung** funktioniert der Knopf ebenfalls: Der Inhalt wird verdeckt, der lokale Schlüssel für die Offline-Daten wird gelöscht und der Browser wechselt auf die neutrale Seite. Eine Abmeldung am Server ist offline nicht möglich — dafür sind die Offline-Daten ohne erneute Anmeldung nicht mehr lesbar, die verschlüsselten Daten bleiben zunächst auf dem Gerät. Ein Neustart löscht sie nicht. Abgelaufene Offline-Bestände (nach 48 Stunden) räumt die App erst mit geladenem Schlüssel auf, etwa beim Öffnen nach erneuter Anmeldung; noch nicht übertragene Einträge werden durch diesen Fristablauf nicht gelöscht.
 
