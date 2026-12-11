@@ -216,7 +216,7 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3123: v85 refreshes the offline person dossier to show held cases.
 // Refs #3232: refresh the offline reader which invalidates older person bundles.
 // Refs #3237: refresh Alpine CSP on installations with unhashed static URLs.
-const CACHE_NAME = "anlaufstelle-v88";
+const CACHE_NAME = "anlaufstelle-v89";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
