@@ -140,17 +140,19 @@ class AuditLog(models.Model):
         USER_DEACTIVATED = "user_deactivated", _("Benutzer deaktiviert")
         DELETION_CONFIRMER_CHANGED = "deletion_confirmer_changed", _("Recht Löschbestätigung geändert")
         PASSWORD_RESET_REQUESTED = "password_reset_requested", _("Passwort-Reset angefordert")
-        # Refs #1965: Abschluss eines Credential-Wechsels (Passwortwechsel,
-        # Passwort-Reset, Invite-Setup) samt der daran haengenden Widerrufe —
-        # Offline-Salt, Sudo-Fenster, Zwangswechsel-Flag, Lockout. Bewusst EINE
-        # Aktion mit ``detail["reason"]`` statt drei Aktionen: die Frage unter
-        # /audit/ ist "wann wechselten hier zuletzt Zugangsdaten", nicht "ueber
-        # welche der drei Routen". Bewusst NICHT auf dem Rechteentzugs-Pfad
-        # (Rollenwechsel/Deaktivierung/Lockout) geschrieben — der traegt mit
-        # ``USER_ROLE_CHANGED``/``USER_DEACTIVATED``/``LOGIN_FAILED`` bereits
-        # seine eigene Spur. Der Name folgt der Funktion ``revoke_credentials``:
-        # protokolliert wird der WIDERRUF der am alten Passwort haengenden
-        # Artefakte, nicht das neue Passwort.
+        # Refs #1965: completion of a credential change (password change,
+        # password reset, invite setup) with the revocations tied to it —
+        # offline salt, sudo window, forced-change flag, lock. Deliberately ONE
+        # action with ``detail["reason"]`` instead of three: the question in
+        # /audit/ is "when did credentials last change here", not "via which
+        # of the three routes". Deliberately NOT written on the access-removal
+        # path (role change, deactivation) — that path already leaves its own
+        # trail with ``USER_ROLE_CHANGED``/``USER_DEACTIVATED``. A refused
+        # login revokes nothing either and writes no ``CREDENTIALS_REVOKED``
+        # row (Refs #3232).
+        # The name follows ``revoke_credentials``: the log records the
+        # REVOCATION of the artefacts tied to the old password, not the new
+        # password.
         CREDENTIALS_REVOKED = "credentials_revoked", _("Zugangsdaten widerrufen")
         RATE_LIMITED = "rate_limited", _("Anfrage gedrosselt")
         SECURITY_VIOLATION = "security_violation", _("Sicherheitsverletzung")

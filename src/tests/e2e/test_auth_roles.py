@@ -250,18 +250,14 @@ class TestPasswordToggle:
 
 
 class TestZZAccountLockout:
-    """Account-Lockout nach Schwelle (Refs #612). ZZ-Prefix, da mehrere
-    AuditLog-Einträge in die Session geschrieben werden und andere Auth-Tests
-    auf einen sauberen Zustand angewiesen sind.
+    """Account lockout after the threshold (Refs #612). The ZZ prefix runs it
+    late: it writes several AuditLog rows, and other auth tests rely on a clean
+    state.
 
-    WICHTIG: Der Lockout-Block-Test darf KEINEN User mit geteiltem
-    Storage-State (miriam/lena/emma/admin) verwenden: Seit R18 (Refs
-    #1476/#1666) behandelt die Login-View einen korrekten Passwort-Login
-    gegen ein gesperrtes Konto als Revocation-Ereignis und flusht ALLE
-    Sessions des Users — der session-gescopte Storage-State wäre für den
-    Rest der Suite tot (jeder spätere Test der Rolle landet auf /login/).
-    Deshalb läuft der Test mit dem sonst ungenutzten Seed-User ``markus``
-    (STAFF wie miriam)."""
+    The lockout test uses the otherwise unused seed user ``markus`` (staff,
+    like miriam) so that its failed logins never touch a user with shared
+    storage state. A correct password against a locked account no longer
+    ends any session (Refs #3232)."""
 
     @pytest.fixture(autouse=True)
     def _cleanup_lockout_state(self, e2e_env):
@@ -273,31 +269,36 @@ class TestZZAccountLockout:
         _clear_lockout_for(["markus", "lena"], e2e_env)
 
     def test_lockout_blocks_correct_password_login(self, base_url, browser, e2e_env):
-        """10 LOGIN_FAILED → auch korrektes Passwort blockiert, Fehlermeldung sichtbar.
+        """10 LOGIN_FAILED: the correct password is refused with the wrong-password answer.
 
-        Nutzt bewusst ``markus`` (kein Storage-State-User, s. Klassen-Docstring):
-        der R18-Zweig der Login-View flusht beim Treffer die Sessions des Users.
+        The fixed lockout hint shows on every failed attempt, so it proves
+        nothing about the lock. The lock shows in two things: the correct
+        password does not sign in, and its error block matches the one of a
+        wrong password exactly (Refs #3232).
         """
         _seed_failed_logins_and_check_lock("markus", e2e_env, n=10)
 
         context = browser.new_context(locale="de-DE")
         page = context.new_page()
         try:
-            page.goto(f"{base_url}/login/")
-            page.fill('input[name="username"]', "markus")
-            page.fill('input[name="password"]', SEED_PASSWORD)
-            page.click('#login-form button[type="submit"]')
 
-            # Erst auf die Sperr-Meldung warten, DANN die URL prüfen:
-            # ein URL-Assert direkt nach domcontentloaded gewinnt sonst das
-            # Rennen gegen den Erfolgs-Redirect und kaschiert einen
-            # fälschlich durchgelassenen Login. Timeout grosszuegig, um
-            # unter Parallel-Last nicht falsch-rot zu werden (Refs #761).
-            locked_msg = page.locator("text=gesperrt")
-            locked_msg.wait_for(state="visible", timeout=10000)
-            # Weiterhin auf /login/ — kein Redirect auf /
-            assert page.url.endswith("/login/"), f"Unerwartete Weiterleitung: {page.url}"
-            assert locked_msg.is_visible(), f"Seiten-HTML ohne Lockout-Text:\n{page.content()[:2000]}"
+            def submit(password):
+                page.goto(f"{base_url}/login/")
+                page.wait_for_load_state("domcontentloaded")
+                page.fill('input[name="username"]', "markus")
+                page.fill('input[name="password"]', password)
+                page.click('#login-form button[type="submit"]')
+                # Wait for the error block before checking the URL, so a
+                # wrongly granted login cannot win the race against the assert.
+                errors = page.locator("#login-errors")
+                errors.wait_for(state="visible", timeout=10000)
+                assert page.url.endswith("/login/"), f"Unexpected redirect: {page.url}"
+                expect(page.get_by_test_id("login-lockout-hint")).to_be_visible()
+                return errors.inner_text()
+
+            locked_answer = submit(SEED_PASSWORD)
+            wrong_answer = submit("definitely-not-the-password")
+            assert locked_answer == wrong_answer, (locked_answer, wrong_answer)
         finally:
             context.close()
 

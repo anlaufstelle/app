@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 13:59+0100\n"
+"POT-Creation-Date: 2026-12-11 18:18+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4295,14 +4295,6 @@ msgstr "Nächster Monat (%(date)s)"
 #: src/core/views/_json_contracts.py:97
 msgid "Idempotenz-Schlüssel wurde bereits mit anderem Inhalt verwendet."
 msgstr "Idempotenz-Schlüssel wurde bereits mit anderem Inhalt verwendet."
-
-#: src/core/views/auth.py:112
-msgid ""
-"Ihr Konto ist nach mehreren fehlgeschlagenen Versuchen temporär gesperrt. "
-"Bitte später erneut versuchen oder Administration kontaktieren."
-msgstr ""
-"Ihr Konto ist nach mehreren fehlgeschlagenen Versuchen temporär gesperrt. "
-"Bitte später erneut versuchen oder Administration kontaktieren."
 
 #: src/core/views/case_episodes.py:69
 msgid "Episode wurde erstellt."
@@ -19240,6 +19232,11 @@ msgstr ""
 "Die Feldvorlage %(slug)s nutzt eine reservierte Kennung und kann nicht in eine andere "
 "Einrichtung übernommen werden. Wählen Sie diese Vorlage und die darauf verweisenden "
 "Dokumentationstypen beim Export ab."
+
+#: src/core/services/security/login_lockout.py
+#, python-format
+msgid "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein; dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration."
+msgstr "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein; dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration."
 
 #: src/templates/core/attachments/name_search.html
 msgid "Bitte geben Sie einen Dateinamen ein."

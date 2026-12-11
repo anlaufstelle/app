@@ -32,7 +32,7 @@ from django.test import Client
 
 from core.models import AuditLog, User
 from core.models import EncryptedTOTPDevice as TOTPDevice
-from core.services.security import RevocationReason, generate_backup_codes, revoke_credentials
+from core.services.security import generate_backup_codes
 from core.services.user_access import resend_user_invitation
 
 SETTINGS_URL = "/mfa/settings/"
@@ -146,7 +146,7 @@ def _verified_browser(user):
 @pytest.mark.django_db
 @pytest.mark.parametrize(
     ("trigger", "survivor_stays_signed_in"),
-    [("lockout", True), ("role_change", True), ("deactivation", False), ("invitation_resend", False)],
+    [("role_change", True), ("deactivation", False), ("invitation_resend", False)],
 )
 def test_session_missed_by_scan_limit(trigger, survivor_stays_signed_in, settings, staff_user, admin_user):
     settings.OFFLINE_REVOCATION_SESSION_SCAN_LIMIT = 1
@@ -157,9 +157,7 @@ def test_session_missed_by_scan_limit(trigger, survivor_stays_signed_in, setting
     browsers = [_verified_browser(staff_user), _verified_browser(staff_user)]
     keys = [browser.session.session_key for browser in browsers]
 
-    if trigger == "lockout":
-        revoke_credentials(staff_user, reason=RevocationReason.ACCOUNT_LOCKOUT)
-    elif trigger == "role_change":
+    if trigger == "role_change":
         staff_user.role = User.Role.ASSISTANT
         staff_user.save(update_fields=["role"])
     elif trigger == "deactivation":

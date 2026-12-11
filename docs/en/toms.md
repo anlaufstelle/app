@@ -26,5 +26,5 @@ Person pseudonyms and case/episode/task titles remain plaintext navigation label
 
 <!-- translation-source: src/core/dsgvo_templates/toms.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: ec779aed114d29a1487f70e884fa91d2a80ae83b -->
-<!-- translation-date: 2026-12-09 -->
+<!-- source-hash: 4234b4461808334aa3691adcfbfad340bf5de6cd -->
+<!-- translation-date: 2026-12-10 -->

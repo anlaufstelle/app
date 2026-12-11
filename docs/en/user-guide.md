@@ -41,13 +41,13 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
 
 > **Note:** If you were told to change your password on first login, you will be redirected to the password change page immediately after signing in.
 
-> **Account locked after multiple failed attempts?** After **10 failed sign-in attempts within 15 minutes** from the same IP address, your account is locked for sign-ins from that address. System administration (`super_admin`) is exempt from this account lock; rate limits and 2FA are unaffected. The login page then shows the notice that your account is temporarily locked -- even if you enter the correct password. The lock ends by itself once fewer than 10 failed attempts lie within the last 15 minutes -- without new failed attempts at the latest 15 minutes after the last one. Another attempt with a wrong or the correct password counts as well and keeps the lock in place. Independently, sign-in accepts at most 5 attempts per minute from the same IP address and 10 per hour for the same username; beyond that the browser shows only an empty error page (HTTP 429) instead of the login page, and only waiting until the time window ends helps. After ten failed attempts this is often what you see first; these rejected attempts do not count for the lock. You can lift the lock itself faster through three self-service options on the login page (Refs #869):
+> **Account locked after multiple failed attempts?** After **10 failed sign-in attempts within 15 minutes** from the same IP address, your account is locked for sign-ins from that address. System administration (`super_admin`) is exempt from this account lock; rate limits and 2FA are unaffected. During the lock the correct password is refused as well, and the login page shows the same message as for a wrong password; below it, every failed attempt shows the same notice that an account can be locked after several failed attempts and how to unlock it (#3232). The lock ends by itself once fewer than 10 failed attempts lie within the last 15 minutes -- without new failed attempts at the latest 15 minutes after the last one. Another attempt with a wrong or the correct password counts as well and keeps the lock in place. Independently, sign-in accepts at most 5 attempts per minute from the same IP address and 10 per hour for the same username; beyond that the browser shows only an empty error page (HTTP 429) instead of the login page, and only waiting until the time window ends helps. After ten failed attempts this is often what you see first; these rejected attempts do not count for the lock. You can lift the lock itself faster through three self-service options on the login page (Refs #869):
 >
 > - **Forgot password?** -- Classic reset by email. Setting a new password automatically unlocks your account.
 > - **Unlock account by email** -- Sends an unlock link to your registered email address, valid for 30 minutes. No new password required.
 > - **Redeem a backup code** -- If you have 2FA enabled, enter your username plus one of your backup codes. Each code is single-use.
 >
-> If none of these options works, ask the application support of your facility to unlock the account (Management > Access). All actions are recorded in the audit log.
+> An unlock does not lift the sign-in limit of 10 attempts per hour per username; once it is used up, only waiting until the hourly window ends helps. If none of these options works, ask the application support of your facility to unlock the account (Management > Access). All actions are recorded in the audit log.
 
 ### Changing Your Password
 
@@ -1487,5 +1487,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 9c6fe2c75bacad90fc76b0c60e182a626ac2ae3f -->
+<!-- source-hash: 11a549d9e9fc2e9dfba8618fdf9d45c55444ecea -->
 <!-- translation-date: 2026-12-10 -->

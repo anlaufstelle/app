@@ -18,12 +18,14 @@ from django.views.i18n import set_language
 from django_ratelimit import UNSAFE
 
 from core.constants import RATELIMIT_MUTATION
+from core.forms.login import DeferredRehashAuthenticationForm, record_stale_password_failure
 from core.forms.password_reset import CooldownPasswordResetForm
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
 from core.models import AuditLog, User
 from core.models.settings import DEFAULT_SESSION_ABSOLUTE_HOURS
 from core.services.audit import hmac_hash_email, log_audit_event
 from core.services.security import RevocationReason, invite_token_generator, is_locked, revoke_credentials
+from core.services.security.login_lockout import lockout_hint
 from core.services.security.origin import external_link_context
 from core.services.security.recovery_mail import COOLDOWN_REASON
 from core.services.security.session_rotation import rotate_session_after_privilege_gain
@@ -89,9 +91,12 @@ class CustomLoginView(auth_views.LoginView):
     """
 
     template_name = "auth/login.html"
+    authentication_form = DeferredRehashAuthenticationForm
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(instance_name=settings.PUBLIC_INSTANCE_NAME or "Anlaufstelle", **kwargs)
+        return super().get_context_data(
+            instance_name=settings.PUBLIC_INSTANCE_NAME or "Anlaufstelle", lockout_hint=lockout_hint(), **kwargs
+        )
 
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
@@ -113,18 +118,12 @@ class CustomLoginView(auth_views.LoginView):
         # "reason=locked"-Audit-Write trägt (über log_audit_event) die Request-IP
         # mit, sodass der Block je Quell-IP self-sustaining bleibt (gewollt).
         if is_locked(user, ip_address=get_client_ip(self.request)):
-            # R18 (Refs #1476/#1666): Ein gesperrter Account ist ein Revocation-
-            # Ereignis — sein Offline-Bundle-Schlüssel (und etwaige noch aktive
-            # Fremd-Sessions) dürfen die Sperre nicht überdauern. Salt rotieren +
-            # Sessions flushen wie bei Rollenwechsel/Deaktivierung. Der Zweig
-            # feuert NUR bei korrektem Passwort gegen einen gesperrten Account
-            # (AuthenticationForm hat validiert) → nicht angreifer-getrieben:
-            # wer das Passwort nicht kennt, erreicht ihn nie. Refs #1965: der
-            # Widerruf laeuft ueber dieselbe Funktion wie die drei
-            # Passwort-Pfade; die Wirkungs-Matrix des Lockout-Grundes waehlt
-            # Rotation + Flush, aber keine Passwort-Nebenwirkungen und keine
-            # eigene Audit-Zeile (der folgende LOGIN_FAILED-Write ist die Spur).
-            revoke_credentials(user, reason=RevocationReason.ACCOUNT_LOCKOUT, request=self.request)
+            # Refs #3232: a locked account gets the answer of a wrong password,
+            # so the answer reveals neither the lock nor a correct password; the
+            # template adds the fixed lockout hint to every failed attempt. No
+            # credential revocation here: offline key and sessions stay. The
+            # LOGIN_FAILED row below is the trail, counts towards the lock and
+            # feeds breach detection like any other failed login.
             log_audit_event(
                 self.request,
                 AuditLog.Action.LOGIN_FAILED,
@@ -136,27 +135,20 @@ class CustomLoginView(auth_views.LoginView):
                     "reason": "locked",
                 },
             )
-            form.add_error(
-                None,
-                _(
-                    "Ihr Konto ist nach mehreren fehlgeschlagenen Versuchen "
-                    "temporär gesperrt. Bitte später erneut versuchen oder "
-                    "Administration kontaktieren."
-                ),
-            )
+            user.discard_deferred_rehash()
+            form.add_error(None, form.get_invalid_login_error())
             return self.form_invalid(form)
 
-        # Refs #2067: archivierte Einrichtung sperrt die Anmeldung. Muster wie
-        # der Lockout-Zweig darueber — VOR ``super().form_valid()``, es
-        # existiert also noch keine Session. ``AuthenticationForm`` hat nur
-        # ``User.is_active`` geprueft; ``Facility.is_active`` war bis hierher
-        # wirkungslos. Die Middleware faengt zusaetzlich die bereits laufenden
-        # Sitzungen ab — beide Ebenen zusammen ergeben „archiviert heisst
-        # gesperrt", nicht „gesperrt ab dem naechsten Login".
-        # ``super_admin`` ist ausgenommen: die Rolle IST der Reaktivierungspfad
-        # (``FacilityAdmin`` ist super-only, L1/Refs #1375). Kein
-        # Credential-Widerruf wie beim Lockout — Archivieren ist ein
-        # organisatorischer Vorgang, kein Kompromittierungsverdacht.
+        # Refs #2067: an archived facility blocks the sign-in. Same pattern as
+        # the lock branch above — BEFORE ``super().form_valid()``, so no
+        # session exists yet. ``AuthenticationForm`` checked only
+        # ``User.is_active``; ``Facility.is_active`` had no effect up to here.
+        # The middleware also catches sessions already running — both layers
+        # together mean "archived means blocked", not "blocked from the next
+        # sign-in". ``super_admin`` is exempt: that role IS the reactivation
+        # path (``FacilityAdmin`` is super-only, L1/Refs #1375).
+        # No credential revocation, as with any refused login: archiving is
+        # an organisational step, not a suspected compromise.
         login_facility = getattr(user, "facility", None)
         if login_facility is not None and not login_facility.is_active and not getattr(user, "is_super_admin", False):
             log_audit_event(
@@ -170,6 +162,7 @@ class CustomLoginView(auth_views.LoginView):
                     "reason": "facility_inactive",
                 },
             )
+            user.discard_deferred_rehash()
             form.add_error(
                 None,
                 _(
@@ -180,6 +173,13 @@ class CustomLoginView(auth_views.LoginView):
             )
             return self.form_invalid(form)
 
+        # The login is allowed: finish the password check held back during
+        # the form check (Refs #3232) before the session binds to the hash. A
+        # password changed in between refuses the login like a wrong one.
+        if not user.apply_deferred_rehash():
+            record_stale_password_failure(self.request, form.cleaned_data.get("username"))
+            form.add_error(None, form.get_invalid_login_error())
+            return self.form_invalid(form)
         response = super().form_valid(form)
         # Load session timeout from facility settings
         facility = getattr(user, "facility", None)

@@ -239,10 +239,15 @@ class TestRevokeOfflineAccessHelper:
 
 
 @pytest.mark.django_db
-class TestLockoutTriggersRevocation:
-    """R18 (Refs #1476/#1666): Ein Account-Lockout rotiert den Offline-Salt und
-    flusht die Sessions — der Login-Block-Zweig feuert nur bei KORREKTEM Passwort
-    gegen einen gesperrten Account (nicht angreifer-getrieben)."""
+class TestLockoutKeepsOfflineAccess:
+    """A refused login revokes nothing (Refs #3232, replaces R18 of #1476/#1666).
+
+    The lock used to rotate the offline salt and flush the sessions when the
+    correct password met a locked account. That consequence told a caller the
+    password was right, so a locked account now gets the ordinary failed-login
+    answer and keeps offline salt and sessions. Role change and deactivation
+    still revoke (classes above).
+    """
 
     def _seed_lockout(self, facility, user, ip):
         from core.models import AuditLog
@@ -257,14 +262,14 @@ class TestLockoutTriggersRevocation:
                 detail={"username": user.username},
             )
 
-    def test_blocked_login_on_locked_account_revokes_offline_access(self, client, facility, staff_user):
+    def test_blocked_login_on_locked_account_keeps_offline_access(self, client, facility, staff_user):
         from django.urls import reverse
 
-        staff_user.ensure_offline_key_salt()
-        assert staff_user.offline_key_salt
-        # Bestehende (Fremd-)Session, die die Rotation überdauern würde.
+        salt = staff_user.ensure_offline_key_salt()
+        assert salt
+        # An existing session in another browser.
         key = _make_db_session_for(staff_user)
-        # Lockout für die Test-Client-IP (REMOTE_ADDR default 127.0.0.1) seeden.
+        # Lock for the test client IP (REMOTE_ADDR default 127.0.0.1).
         self._seed_lockout(facility, staff_user, "127.0.0.1")
 
         response = client.post(
@@ -272,12 +277,13 @@ class TestLockoutTriggersRevocation:
             {"username": staff_user.username, "password": "testpass123"},
             REMOTE_ADDR="127.0.0.1",
         )
-        # Login bleibt blockiert (Formular-Fehler, kein Redirect).
+        # The login stays refused (form error, no redirect).
         assert response.status_code == 200
+        assert response.wsgi_request.user.is_anonymous
 
         staff_user.refresh_from_db()
-        assert staff_user.offline_key_salt == ""
-        assert not Session.objects.filter(session_key=key).exists()
+        assert staff_user.offline_key_salt == salt
+        assert Session.objects.filter(session_key=key).exists()
 
 
 @pytest.mark.django_db

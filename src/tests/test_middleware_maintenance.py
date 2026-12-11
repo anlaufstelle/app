@@ -121,6 +121,18 @@ class TestMaintenanceModeWhitelist:
             response = MaintenanceModeMiddleware(lambda r: sentinel)(request)
         assert response is sentinel
 
+    @pytest.mark.parametrize("path", ["/mfa/setup/", "/password-change/", "/webauthn/registration/begin/"])
+    def test_whitelisted_ip_reaches_the_blocked_setup_steps(self, flag_file, path):
+        """Refs #3037: the documented way out for an account with a pending setup step."""
+        open(flag_file, "w").close()
+        sentinel = object()
+        with override_settings(MAINTENANCE_FLAG_FILE=flag_file, MAINTENANCE_ALLOW_IPS=["10.0.0.42"]):
+            middleware = MaintenanceModeMiddleware(lambda r: sentinel)
+            allowed = middleware(RequestFactory().get(path, HTTP_X_FORWARDED_FOR="10.0.0.42"))
+            other = middleware(RequestFactory().get(path, HTTP_X_FORWARDED_FOR="10.0.0.43"))
+        assert allowed is sentinel
+        assert other.status_code == 503
+
     def test_non_whitelisted_ip_blocked(self, flag_file):
         open(flag_file, "w").close()
         with override_settings(
@@ -210,6 +222,11 @@ class TestMaintenanceOffSwitchReachable:
             ("/mfa/settings/", False),
             ("/mfa/disable/", False),
             ("/webauthn/registration/begin/", False),
+            # Refs #3037: setup steps of the sign-in chain stay blocked; the
+            # ops runbook names the way out (flag file, MAINTENANCE_ALLOW_IPS).
+            ("/mfa/setup/", False),
+            ("/password-change/", False),
+            ("/webauthn/registration/complete/", False),
             ("/password-reset/", False),
             ("/system/", False),
             ("/", False),

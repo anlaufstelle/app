@@ -1645,8 +1645,8 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
     compose_files=()
 fi
 
-# Aktivieren (File-Flag im persistenten Web-Volume anlegen)
-docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
+# Aktivieren (File-Flag unter dem im Web-Container konfigurierten Pfad anlegen)
+docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'
 
 # Update ausfuehren (Schritte 0 bis 5 aus § 1.2): cron anhalten, Images ziehen,
 # Migrations-One-Shot, Stack neu erzeugen, Caddy neu starten. Ohne den One-Shot laeuft der neue Code
@@ -1673,16 +1673,21 @@ docker compose "${compose_files[@]}" up -d web cron caddy
 docker compose "${compose_files[@]}" restart caddy
 
 # Deaktivieren (dieselbe File-Flag im neu angelegten Web-Container entfernen)
-docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maintenance
+docker compose "${compose_files[@]}" exec -T web sh -c 'rm -f "$MAINTENANCE_FLAG_FILE"'
 ```
 
-Der Produktions-Stack setzt `MAINTENANCE_FLAG_FILE` ohne weitere Konfiguration auf `/media/anlaufstelle.maintenance`. Der Pfad liegt im benannten `media`-Volume, ist für `appuser` beschreibbar und übersteht deshalb das Neuanlegen von `web`. Ein bereits in `.env` gesetzter Wert überschreibt den Standard weiterhin, muss aber ein beschreibbarer, persistenter **Container-Pfad** sein. Alternativ schaltet eine Systemadministration den Modus unter `/system/maintenance/` ein oder aus; die Seite schreibt dieselbe Datei.
+Der Produktions-Stack setzt `MAINTENANCE_FLAG_FILE` ohne weitere Konfiguration auf `/media/anlaufstelle.maintenance`. Der Pfad liegt im benannten `media`-Volume, ist für `appuser` beschreibbar und übersteht deshalb das Neuanlegen von `web`. Ein bereits in `.env` gesetzter Wert überschreibt den Standard weiterhin, muss aber ein beschreibbarer, persistenter **Container-Pfad** sein. Beide Befehle lesen den Pfad aus der Umgebung des laufenden `web`-Containers und treffen deshalb auch einen eigenen Wert. Alternativ schaltet eine Systemadministration den Modus unter `/system/maintenance/` ein oder aus; die Seite schreibt dieselbe Datei.
 
 
 Whitelist:
 
 - `/health/` und `/static/...` bleiben erreichbar (Loadbalancer / Reverse-Proxy)
 - `MAINTENANCE_ALLOW_IPS` (komma-separiert) erlaubt Ops-Zugriff via `X-Forwarded-For` — z.B. fuer den eigenen Admin-Laptop waehrend des Wartungsfensters
+
+**Anmeldung während der Wartung** (#3037): Erreichbar bleiben Anmeldung, Abmeldung, die Sudo-Bestätigung, die 2FA-Prüfung (TOTP und Passkey) und `/system/maintenance/`. Gesperrt bleiben die 2FA-Einrichtung (`/mfa/setup/`), die Passkey-Registrierung (`/webauthn/registration/…`) und der erzwungene Passwortwechsel (`/password-change/`), weil sie für jedes Konto Schreibwege öffnen würden, während zum Beispiel Migrationen laufen. Ein Systemkonto, das erst 2FA einrichten oder sein Passwort wechseln muss, erreicht den Ausschalter deshalb nicht. Ausweg über die Kommandozeile:
+
+- Flag-Datei entfernen (Befehl „Deaktivieren“ im Block oben); die Anwendung ist danach spätestens nach `MAINTENANCE_CACHE_TTL` Sekunden wieder für alle erreichbar.
+- Oder die Betriebs-IP in `MAINTENANCE_ALLOW_IPS` in der `.env` eintragen und `web` neu erzeugen (`docker compose "${compose_files[@]}" up -d web`); die Einstellung wird nur beim Start gelesen. Anfragen von dieser IP umgehen den Wartungsmodus vollständig, Rollen-, 2FA- und Sudo-Prüfung gelten weiter. Nach der Wartung den Eintrag wieder entfernen und `web` erneut erzeugen.
 
 `Retry-After`-Header (Default 600s) hilft Browsern + Loadbalancern, sinnvoll zu reagieren. Die Flag-Datei wird pro Worker max alle `MAINTENANCE_CACHE_TTL` Sekunden geprueft (Default 5s) — Per-Request-Kosten praktisch null wenn aus.
 
@@ -3442,7 +3447,7 @@ echo "Volume: ${pg_volume:-NICHT GEFUNDEN}"   # genau ein Name, z. B. anlaufstel
 # 0. Maintenance-Mode aktivieren (§ 6.5a). web und cron laufen weiter: backup.sh
 #    liest die Medien über web und den Audit-Anker über cron, beide Dienste
 #    müssen für das Backup laufen.
-docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
+docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'
 
 # 1. Finales verschlüsseltes Backup (§ 1.1, Restore § 6.6); db, web und cron
 #    müssen laufen.
@@ -3538,7 +3543,7 @@ curl -sf https://$DOMAIN/health/ | python3 -m json.tool
 
 # 10. Maintenance-Mode aus. Der Arbeits-Dump enthält KLARTEXT-Daten — sofort
 #     löschen; den Tarball nach der Aufbewahrungsfrist (z. B. 1 Woche) entsorgen.
-docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maintenance
+docker compose "${compose_files[@]}" exec -T web sh -c 'rm -f "$MAINTENANCE_FLAG_FILE"'
 rm -f "$dump"
 ```
 

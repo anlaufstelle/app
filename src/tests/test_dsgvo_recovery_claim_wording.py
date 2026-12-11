@@ -46,8 +46,8 @@ APPROVED_RECOVERY_SENTENCES = frozenset(
         # TOM (src/core/dsgvo_templates/toms.md)
         "Nach Ablauf der Leerlaufzeit löscht die Anwendung beim nächsten Ausführen den Schlüssel; ungesendete "
         "Arbeit bleibt verschlüsselt erhalten und wird nach erneuter Anmeldung nur wieder lesbar, wenn Passwort "
-        "und Offline-Salt des Kontos unverändert sind; den Salt erneuert der Server bei Rollenwechsel, "
-        "Deaktivierung und einer Anmeldung mit korrektem Passwort an einem gesperrten Konto, eine Passwortänderung "
+        "und Offline-Salt des Kontos unverändert sind; den Salt erneuert der Server bei Rollenwechsel und "
+        "Deaktivierung, eine Passwortänderung "
         "(auch das Zurücksetzen) ändert die Schlüsselableitung ohnehin — danach ist der alte Bestand nicht mehr "
         "entschlüsselbar (zwischengespeicherte Daten werden verworfen, ungesendete Einträge als nicht zustellbar "
         "angezeigt).",
@@ -69,7 +69,7 @@ APPROVED_RECOVERY_SENTENCES = frozenset(
         # English summary (docs/en/domain-concept-summary.md)
         "With unsynced work it removes only the key and keeps the ciphertext, which becomes readable again after "
         "the next login only if password and offline salt are unchanged -- the server rotates the salt on role "
-        "change, on deactivation and on a correct-password login against a locked account, after which cached rows "
+        "change and on deactivation, after which cached rows "
         "are discarded and unsynced entries show as undeliverable.",
     }
 )

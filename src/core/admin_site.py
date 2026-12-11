@@ -43,26 +43,52 @@ _admin_login_username_key = login_username_key
 
 
 class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
-    """Login-Formular der Admin-Site mit Account-Lockout-Pruefung (Refs #2020).
+    """Login form of the admin site with the account lockout check (Refs #2020).
 
-    Der App-Login prueft den Lockout in ``CustomLoginView.form_valid``
-    (``views/auth.py``); der Admin-Login fiel bis hierher auf Djangos
-    Stock-Auth zurueck — ein nach 10 Fehlversuchen gesperrter Account kam dort
-    mit korrektem Passwort weiterhin durch.
+    The app login checks the lockout in ``CustomLoginView.form_valid``
+    (``views/auth.py``); before #2020 the admin login fell back to Django's
+    stock authentication, so an account locked after 10 failed attempts still
+    got in there with the correct password.
 
-    ``confirm_login_allowed`` ist dafuer der richtige Haken statt eines
-    View-Overrides: ``AuthenticationForm.clean()`` ruft ihn genau zwischen
-    ``authenticate()`` und ``auth_login()`` auf — dieselbe Stelle im Ablauf wie
-    der Check in ``form_valid``. Es existiert also noch keine gebundene
-    Session, die widerrufen werden muesste, und die ``is_staff``-Pruefung der
-    Django-/Unfold-Basisklasse bleibt ueber ``super()`` erhalten.
+    ``confirm_login_allowed`` is the right hook for this rather than a view
+    override: ``AuthenticationForm.clean()`` calls it exactly between
+    ``authenticate()`` and ``auth_login()``, the same point in the flow as the
+    check in ``form_valid``. No bound session exists yet, and the ``is_staff``
+    check of the Django/Unfold base class stays in place via ``super()``.
 
-    Die Wirkung spiegelt ``CustomLoginView`` bewusst vollstaendig — Widerruf
-    (Salt-Rotation + Session-Flush ueber die ACCOUNT_LOCKOUT-Wirkungsmatrix,
-    Refs #1965) und ``LOGIN_FAILED``-Zeile mit ``reason="locked"``. Eine
-    Sperre, die je nach Login-Formular andere Konsequenzen haette, waere genau
-    die Asymmetrie, die dieses Ticket schliesst.
+    The effect mirrors ``CustomLoginView``: a locked account gets the answer
+    of a wrong password, every failed attempt carries the fixed lockout hint,
+    and the attempt is logged as ``LOGIN_FAILED`` with ``reason="locked"``
+    without revoking offline key or sessions (Refs #3232). A lock with other
+    consequences depending on the login form would be exactly the asymmetry
+    this class closes.
     """
+
+    def clean(self):
+        # Refs #3232: every failed attempt carries the same fixed lockout hint,
+        # whatever the reason (field error, unknown name, wrong password, lock,
+        # no admin access), so the hint itself reveals nothing about the
+        # account. The password hash upgrade is held back until the login is
+        # allowed, so a refused login changes nothing.
+        from core.forms.login import record_stale_password_failure
+        from core.models.user import deferred_password_rehash
+        from core.services.security.login_lockout import lockout_hint
+
+        hint = ValidationError(lockout_hint(), code="lockout_hint")
+        try:
+            with deferred_password_rehash():
+                cleaned_data = super().clean()
+        except ValidationError as error:
+            if self.user_cache is not None:
+                self.user_cache.discard_deferred_rehash()
+            raise ValidationError([error, hint]) from error
+        if self._errors:
+            raise hint
+        # A password changed after the check refuses the login like a wrong one.
+        if self.user_cache is not None and not self.user_cache.apply_deferred_rehash():
+            record_stale_password_failure(self.request, cleaned_data.get("username"))
+            raise ValidationError([self.get_invalid_login_error(), hint])
+        return cleaned_data
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
@@ -71,16 +97,13 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
         # importiert (die ModelAdmins registrieren sich an dieser Site).
         from core.models import AuditLog
         from core.services.audit import log_audit_event
-        from core.services.security import RevocationReason, is_locked, revoke_credentials
+        from core.services.security import is_locked
         from core.signals.audit import get_client_ip
 
         # N9 (Refs #1446): Lockout je Quell-IP — fremde Falschpassworter sperren
         # den Admin-Login des Opfers von dessen eigener IP nicht.
         ip_address = get_client_ip(self.request)
         if is_locked(user, ip_address=ip_address):
-            # R18 (Refs #1476/#1666): Der Zweig feuert NUR bei korrektem Passwort
-            # gegen einen gesperrten Account — nicht angreifer-getrieben.
-            revoke_credentials(user, reason=RevocationReason.ACCOUNT_LOCKOUT, request=self.request)
             log_audit_event(
                 self.request,
                 AuditLog.Action.LOGIN_FAILED,
@@ -92,14 +115,7 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
                     "reason": "locked",
                 },
             )
-            raise ValidationError(
-                _(
-                    "Ihr Konto ist nach mehreren fehlgeschlagenen Versuchen "
-                    "temporär gesperrt. Bitte später erneut versuchen oder "
-                    "Administration kontaktieren."
-                ),
-                code="locked",
-            )
+            raise self.get_invalid_login_error()
 
         self._confirm_facility_active(user, log_audit_event, AuditLog.Action.LOGIN_FAILED)
 

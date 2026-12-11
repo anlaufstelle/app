@@ -55,7 +55,7 @@
             {% if form.errors %}
             <div id="login-errors" class="mb-4 p-3 bg-red-100 text-red-800 rounded-md text-sm" role="alert">
                 {% if form.non_field_errors %}
-                    {# Spezifische Meldungen (z.B. Account-Lockout, Refs #612) durchreichen. #}
+                    {# Non-field errors (wrong credentials, archived facility) are passed through. #}
                     {% for error in form.non_field_errors %}
                         <p>{{ error }}</p>
                     {% endfor %}
@@ -63,6 +63,8 @@
                     {# Field-Level-Fehler verallgemeinern — keine Enumeration ob Username oder Passwort falsch ist. #}
                     {% trans "Benutzername oder Passwort falsch." %}
                 {% endif %}
+                {# Refs #3232: same fixed lockout hint on every failed attempt; a locked account gets the wrong-password answer. #}
+                <p class="mt-2" data-testid="login-lockout-hint">{{ lockout_hint }}</p>
             </div>
             {% endif %}
 

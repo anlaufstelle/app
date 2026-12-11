@@ -7,8 +7,8 @@ Three claim families are pinned against the implementation:
   device is not a wipe, the idle check only locks the key while unsynced work
   exists, and index metadata stays in clear text next to the envelope.
   Locked ciphertext only becomes readable again while password and offline
-  salt are unchanged; role change, deactivation and a correct-password login
-  against a locked account rotate the salt. The exact wording of that
+  salt are unchanged; role change and deactivation rotate the salt, a
+  correct-password login against a locked account does not (Refs #3232). The exact wording of that
   promise is pinned in ``test_dsgvo_recovery_claim_wording.py``.
 * Encryption promises (Refs #2465): only individually configured fields are
   encrypted (``is_encrypted`` in the shipped packages), the database itself
@@ -372,8 +372,10 @@ STALE_RECOVERY_CLAIMS = (
 
 
 def _assert_salt_rotation_triggers_named(name: str, text: str) -> None:
-    for trigger in ("Rollenwechsel", "Deaktivierung", "gesperrten Konto"):
+    for trigger in ("Rollenwechsel", "Deaktivierung"):
         assert trigger in text, (name, trigger)
+    # A login against a locked account no longer rotates the salt (Refs #3232).
+    assert "gesperrten Konto" not in text, name
 
 
 @pytest.mark.django_db
@@ -382,11 +384,10 @@ class TestOfflineRecoveryPremise:
         rotating = {reason for reason, effects in REVOCATION_EFFECTS.items() if effects.rotate_offline_salt}
         assert rotating == {
             RevocationReason.PASSWORD_CHANGE,
-            RevocationReason.ACCOUNT_LOCKOUT,
             RevocationReason.PRIVILEGE_REVOKED,
         }
 
-    def test_correct_password_login_against_locked_account_rotates_salt(self, client, staff_user):
+    def test_correct_password_login_against_locked_account_keeps_salt(self, client, staff_user):
         from core.services.security.login_lockout import LOCKOUT_THRESHOLD
 
         salt = staff_user.ensure_offline_key_salt()
@@ -397,10 +398,10 @@ class TestOfflineRecoveryPremise:
                 action=AuditLog.Action.LOGIN_FAILED,
                 ip_address="127.0.0.1",
             )
-        client.post("/login/", {"username": staff_user.username, "password": "testpass123"})
+        response = client.post("/login/", {"username": staff_user.username, "password": "testpass123"})
+        assert response.wsgi_request.user.is_anonymous
         staff_user.refresh_from_db()
-        assert staff_user.offline_key_salt == ""
-        assert staff_user.ensure_offline_key_salt() != salt
+        assert staff_user.offline_key_salt == salt
 
     def test_deactivation_rotates_salt_and_reactivation_keeps_it_new(self, staff_user):
         salt = staff_user.ensure_offline_key_salt()
@@ -440,7 +441,7 @@ class TestOfflineRecoveryDocs:
             "does not prevent decryption",
             "not a wipe",
             "only the key",
-            "locked account",
+            "on role change and on deactivation",
             "clear text",
             "app.is_super_admin",
             "the description in this section applies",

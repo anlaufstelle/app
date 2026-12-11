@@ -95,7 +95,7 @@
 |---------|-------|---------|--------|-----|
 | Auth | fachkraft (`miriam`) | C | — | `test_auth_roles.py::TestZZAccountLockout` |
 
-**Voraussetzung:** IP-Rate-Limit (5/m) vorübergehend deaktiviert ODER `RATELIMIT_ENABLE=False` in Test-Settings.
+**Voraussetzung:** Beide Ratelimits der Anmeldung (5/m je IP, 10/h je Benutzername) aus, also `RATELIMIT_ENABLE=False` in den Test-Settings; nur das IP-Limit abzuschalten reicht nicht, der elfte Versuch fiele unter das Namenslimit. JavaScript im Browser abgeschaltet: Mit JavaScript schickt die Anmeldeseite nach jeder Fehlerantwort das Formular ein zweites Mal ab, und jeder Klick zählt doppelt.
 
 **Vorbereitung:**
 - Privates Fenster, kein aktiver Login.
@@ -107,8 +107,7 @@
 
 **Erwartetes Ergebnis:**
 - Versuche 1–10: jeweils `LOGIN_FAILED`-AuditLog-Eintrag.
-- Versuch 11: trotz korrektem Passwort kein Login. Form-Fehler:
-  `"Ihr Konto ist nach mehreren fehlgeschlagenen Versuchen temporär gesperrt. Bitte später erneut versuchen oder Administration kontaktieren."`
+- Versuch 11: trotz korrektem Passwort kein Login. Dieselbe Meldung wie bei falschem Passwort, darunter der feste Hinweis auf Sperre und Entsperrwege (erscheint bei jedem Fehlversuch, Refs #3232); Offline-Schlüssel und Sitzungen von `miriam` bleiben unberührt.
 - Zusätzlicher AuditLog-Eintrag `LOGIN_FAILED` mit `detail.reason="locked"` und `detail.message="Login blockiert durch Account-Lockout"`.
 - Kein `LOGIN`-Erfolgs-Eintrag, kein Session-Cookie.
 - `is_locked(miriam)` gibt `True` zurück (Schwelle erreicht innerhalb 15-Minuten-Fenster).
@@ -6028,7 +6027,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 **Ist-Stand:** Die Offline-Funktion liefert Personen- und Einrichtungs-Bundles mit 48 Stunden Gültigkeit (`BUNDLE_TTL_SECONDS`). Der Service Worker hält die App-Shell und statische Ressourcen vor. Dexie/IndexedDB speichert verschlüsselte Nutzdaten für Personen, Fälle, Ereignisse, Aufgaben, Queue und Entwürfe sowie Metadaten. `OfflineClientRevocation` bildet personenbezogene Widerrufe nach Anonymisierung ab, keine Geräte-Leases. Die Online-Revalidierung entfernt lokale Personendaten bei Zugriffsverlust; ein reiner Server-Neustart ist dafür kein Auslöser.
 
-**Tatsächlicher Widerruf:** Rollenänderung oder Deaktivierung widerrufen den Offline-Zugang durch Salt-Rotation und Flush der im gedeckelten Scan gefundenen DB-Sessions dieses Users (`src/core/signals/offline_invalidation.py`, `revoke_offline_access`; `src/core/services/security/credentials.py`, `flush_user_sessions`). Bei Erreichen von `OFFLINE_REVOCATION_SESSION_SCAN_LIMIT` können nicht erfasste Sessions bis zu ihrem Ablauf verbleiben; ein Login mit korrektem Passwort gegen eine aktive Kontosperre löst denselben Credential-Widerruf aus (`src/core/views/auth.py`, `CustomLoginView.form_valid`). Die Salt-Rotation nach Passwortwechsel wird in [ENT-OFFL-10](#tc-id-ent-offl-10--salt-rotation-nach-pwd-wechsel) geprüft; [ENT-OFFL-14](#tc-id-ent-offl-14--rollen-sensitivity-änderung-invalidiert-offline-bundle) prüft die rollenabhängigen Bundle-Inhalte, nicht den Session-Flush.
+**Tatsächlicher Widerruf:** Rollenänderung oder Deaktivierung widerrufen den Offline-Zugang durch Salt-Rotation und Flush der im gedeckelten Scan gefundenen DB-Sessions dieses Users (`src/core/signals/offline_invalidation.py`, `revoke_offline_access`; `src/core/services/security/credentials.py`, `flush_user_sessions`). Bei Erreichen von `OFFLINE_REVOCATION_SESSION_SCAN_LIMIT` können nicht erfasste Sessions bis zu ihrem Ablauf verbleiben; ein Login mit korrektem Passwort gegen eine aktive Kontosperre widerruft nichts — Salt, Sitzungen und Passwort-Hash bleiben (Refs #3232). Die Salt-Rotation nach Passwortwechsel wird in [ENT-OFFL-10](#tc-id-ent-offl-10--salt-rotation-nach-pwd-wechsel) geprüft; [ENT-OFFL-14](#tc-id-ent-offl-14--rollen-sensitivity-änderung-invalidiert-offline-bundle) prüft die rollenabhängigen Bundle-Inhalte, nicht den Session-Flush.
 
 **Code-Beleg:** `src/core/services/system/offline.py` (`BUNDLE_TTL_SECONDS`, Bundle-Erstellung), `src/core/models/offline_revocation.py` (`OfflineClientRevocation`), `src/core/views/offline.py` (Bundle-/Widerrufs-Views), `src/static/js/sw.js`, `src/static/js/offline-db.js` (Dexie-Schema), `src/static/js/offline-bundles.js` (`revalidateCachedClient`), `src/static/js/offline-revocations.js` (Widerrufs-Purge).
 

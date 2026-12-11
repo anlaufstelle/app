@@ -96,7 +96,6 @@ class TestWirkungsMatrix:
             (RevocationReason.PASSWORD_CHANGE, True, False, True, True, False, True),
             (RevocationReason.PASSWORD_RESET, False, False, True, True, True, True),
             (RevocationReason.INVITE_SETUP, False, False, True, True, True, True),
-            (RevocationReason.ACCOUNT_LOCKOUT, True, True, False, False, False, False),
             (RevocationReason.PRIVILEGE_REVOKED, True, True, False, False, False, False),
         ),
     )
@@ -295,17 +294,11 @@ class TestWirkungsMatrix:
         assert not Session.objects.filter(session_key=key).exists()
         assert not _credentials_rows(staff_user).exists()
 
-    def test_lockout_rotiert_flusht_und_schweigt_im_audit(self, staff_user):
-        """Der Lockout schreibt seine Spur als ``LOGIN_FAILED`` mit ``reason=locked``."""
-        staff_user.ensure_offline_key_salt()
-        key = _db_session_for(staff_user)
-
-        revoke_credentials(staff_user, reason=RevocationReason.ACCOUNT_LOCKOUT)
-
-        staff_user.refresh_from_db()
-        assert staff_user.offline_key_salt == ""
-        assert not Session.objects.filter(session_key=key).exists()
-        assert not _credentials_rows(staff_user).exists()
+    def test_lockout_is_no_revocation_reason(self):
+        """A login against a locked account revokes nothing (Refs #3232)."""
+        assert "account_lockout" not in {str(reason) for reason in RevocationReason}
+        with pytest.raises(ValueError):
+            RevocationReason("account_lockout")
 
     def test_ohne_request_bleibt_die_audit_zeile_erhalten(self, staff_user):
         """Ein Aufruf ohne Request (Service-/CLI-Kontext) darf nicht kippen —

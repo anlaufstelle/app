@@ -17,9 +17,9 @@ def _maintenance_default(compose: dict[str, object]) -> str:
     return match.group(1)
 
 
-def _maintenance_section(path: Path) -> str:
+def _maintenance_section(path: Path, heading: str = "### 6.5a ") -> str:
     lines = path.read_text(encoding="utf-8").splitlines()
-    start = next(index for index, line in enumerate(lines) if line.startswith("### 6.5a "))
+    start = next(index for index, line in enumerate(lines) if line.startswith(heading))
     end = next(
         (index for index in range(start + 1, len(lines)) if lines[index].startswith("### ")),
         len(lines),
@@ -42,11 +42,23 @@ def test_default_flag_is_on_a_named_web_volume() -> None:
     assert matching_mounts, f"{flag_path} must be stored below a named web volume"
 
 
+# The commands read the path the running web container is configured with, so
+# a custom MAINTENANCE_FLAG_FILE is honoured too (Refs #3037).
+CONFIGURED_TOUCH = """exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'"""
+CONFIGURED_REMOVE = """exec -T web sh -c 'rm -f "$MAINTENANCE_FLAG_FILE"'"""
+
+
+# Section 6.5a documents the mode; 13.1 switches it on and off around a
+# data-preserving reinstall.
+@pytest.mark.parametrize("heading", ["### 6.5a ", "### 13.1 "])
 @pytest.mark.parametrize("runbook", RUNBOOKS)
-def test_runbook_uses_the_container_flag_path_from_the_host(runbook: Path) -> None:
+def test_runbook_uses_the_configured_container_flag_path(runbook: Path, heading: str) -> None:
     compose = yaml.safe_load(PROD_COMPOSE.read_text(encoding="utf-8"))
     flag_path = _maintenance_default(compose)
-    section = _maintenance_section(runbook)
+    section = _maintenance_section(runbook, heading)
 
-    assert f"exec -T web touch {flag_path}" in section
-    assert f"exec -T web rm -f {flag_path}" in section
+    assert "MAINTENANCE_FLAG_FILE" in compose["services"]["web"]["environment"]
+    assert CONFIGURED_TOUCH in section
+    assert CONFIGURED_REMOVE in section
+    assert f"exec -T web touch {flag_path}" not in section
+    assert f"exec -T web rm -f {flag_path}" not in section

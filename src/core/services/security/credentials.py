@@ -1,58 +1,58 @@
-"""Zentraler Credential-Lifecycle (Refs #1965).
+"""Central credential lifecycle (Refs #1965).
 
-Drei Wege enden mit einem neuen Passwort — Passwortwechsel
-(``CustomPasswordChangeView``), Self-Service-Reset
-(``CustomPasswordResetConfirmView``) und Invite-Setup (``InviteConfirmView``) —
-und ein vierter (Rechteentzug/Lockout) entwertet den Zugang ohne Passwort.
-Bis hierher trug jeder dieser Wege seine eigene Teilmenge der Nebenwirkungen im
-Rumpf seiner ``form_valid``: der Wechsel rotierte den ``offline_key_salt``,
-leerte das Sudo-Fenster und loeste den Zwangswechsel; Reset und Invite hoben den
-Lockout auf und loesten den Zwangswechsel, fassten Salt und Sudo-Fenster aber
-nicht an. Welche Wirkung wo fehlte, war nur durch Vergleich der Rumpfe zu
-erkennen — eine Auslassung sah aus wie eine Entscheidung.
+Three paths end with a new password: password change
+(``CustomPasswordChangeView``), self-service reset
+(``CustomPasswordResetConfirmView``) and invite setup (``InviteConfirmView``).
+A fourth one (privilege revocation) invalidates access without a password. A
+login against a locked account revokes nothing (Refs #3232).
+Until #1965 each path carried its own subset of side effects in the body of
+its ``form_valid``: the change rotated the ``offline_key_salt``, cleared the
+sudo window and resolved the forced change; reset and invite lifted the lock
+and resolved the forced change but left salt and sudo window alone. Which
+effect was missing where could only be seen by comparing the bodies, so an
+omission looked like a decision.
 
-:func:`revoke_credentials` ist der einzige Einstieg. Die Unterschiede zwischen
-den Wegen bleiben — sie sind fachlich begruendet —, stehen jetzt aber als EINE
-erklaerte Wirkungs-Matrix (:data:`REVOCATION_EFFECTS`) an einer Stelle statt als
-Zufall in vier.
+:func:`revoke_credentials` is the only entry point. The differences between
+the paths remain, they have domain reasons, but they now stand as ONE
+explained effect matrix (:data:`REVOCATION_EFFECTS`) in one place instead of
+by chance in four.
 
-Korrigierte Praemisse: Alt-Sessions sterben ohnehin am Auth-Hash
-================================================================
+Corrected premise: old sessions die on the auth hash anyway
+===========================================================
 
-Ein wiederkehrender Review-Befund lautet, Reset und Invite liessen Alt-Sessions
-weiterlaufen. Das ist **falsch** und soll hier nicht erneut als Luecke gemeldet
-werden: Django prueft in ``django.contrib.auth.get_user()`` bei JEDEM Request
-den Session-Auth-Hash (``constant_time_compare`` gegen
-``user.get_session_auth_hash()``, abgeleitet aus dem Passwort-Hash). Die dafuer
-noetige ``AuthenticationMiddleware`` ist aktiv (``settings/base.py``), und
-``User`` erbt von ``AbstractUser``. Ein neues Passwort entwertet damit jede
-Alt-Session beim naechsten Request — auch ohne Session-Flush. Der Salt-Endpunkt
-``OfflineKeySaltView`` haengt an ``LoginRequiredMixin`` und ist fuer eine tote
-Session ebenfalls zu.
+A recurring review finding claims that reset and invite let old sessions run
+on. That is **wrong** and should not be reported as a gap again: Django checks
+the session auth hash in ``django.contrib.auth.get_user()`` on EVERY request
+(``constant_time_compare`` against ``user.get_session_auth_hash()``, derived
+from the password hash). The required ``AuthenticationMiddleware`` is active
+(``settings/base.py``), and ``User`` inherits from ``AbstractUser``. A new
+password therefore invalidates every old session on its next request, even
+without a session flush. The salt endpoint ``OfflineKeySaltView`` hangs on
+``LoginRequiredMixin`` and is closed for a dead session as well.
 
-Zwei bewusste Nicht-Erweiterungen folgen daraus (#1965, Entscheidungspunkte):
+Two deliberate non-extensions follow (#1965, decision points):
 
-* **Keine harte Salt-Rotation bei Reset/Invite.** Der Offline-Schluessel ist
-  ``PBKDF2(passwort, salt)``; ein neues Passwort entwertet ihn unabhaengig vom
-  Salt, der alte IndexedDB-Chiffretext wird ohnehin unlesbar und beim naechsten
-  Login verworfen. Der Restnutzen einer Rotation ist der Reset auf DASSELBE
-  Passwort; die Kosten sind der sofort verlorene Offline-Cache eines noch
-  offenen Tabs derselben Nutzerin. Der Passwortwechsel rotiert weiterhin, weil
-  dort die eigene Session per ``update_session_auth_hash`` bewusst am Leben
-  bleibt.
-* **Kein Session-Flush bei Reset/Invite.** Sicherheitsseitig redundant (s.o.),
-  kostet aber einen Scan ueber ALLE aktiven Sessions (Djangos DB-Backend hat
-  keinen User-Index). Der Flush bleibt dem Rechteentzug vorbehalten, wo die
-  Session gerade NICHT am Passwort stirbt.
+* **No hard salt rotation on reset/invite.** The offline key is
+  ``PBKDF2(password, salt)``; a new password invalidates it regardless of the
+  salt, the old IndexedDB ciphertext becomes unreadable anyway and is
+  discarded on the next login. The remaining benefit of a rotation is a reset
+  to the SAME password; the cost is the immediately lost offline cache of a
+  still open tab of the same person. The password change keeps rotating,
+  because there the own session deliberately survives via
+  ``update_session_auth_hash``.
+* **No session flush on reset/invite.** Redundant for security (see above),
+  but costs a scan over ALL active sessions (Django's DB backend has no user
+  index). The flush stays reserved for privilege revocation, where the session
+  does NOT die on the password.
 
-Warum hier und nicht in ``signals/offline_invalidation``
-========================================================
+Why here and not in ``signals/offline_invalidation``
+====================================================
 
-Die Mechanik (Salt-Rotation, Session-Flush samt DoS-Deckel) lag bis #1965 im
-Signal-Modul, obwohl drei ihrer vier Ausloeser Views sind. Sie liegt jetzt in
-der Service-Schicht; ``core.signals.offline_invalidation.revoke_offline_access``
-bleibt als Einstieg des Signal-Pfads bestehen und ruft hierher. Die
-Importrichtung ist damit eindeutig ``signals -> services`` (kein Zirkel).
+Until #1965 the mechanics (salt rotation, session flush including the DoS cap)
+lived in the signal module although three of its four triggers are views. They
+now live in the service layer; ``core.signals.offline_invalidation.revoke_offline_access``
+remains the entry of the signal path and calls into this module. The import
+direction is thus clearly ``signals -> services`` (no cycle).
 """
 
 from __future__ import annotations
@@ -97,7 +97,6 @@ class RevocationReason(StrEnum):
     PASSWORD_CHANGE = "password_change"  # noqa: S105
     PASSWORD_RESET = "password_reset"  # noqa: S105
     INVITE_SETUP = "invite_setup"
-    ACCOUNT_LOCKOUT = "account_lockout"
     PRIVILEGE_REVOKED = "privilege_revoked"
 
 
@@ -122,14 +121,12 @@ class RevocationEffects:
 
 #: Die Wirkungs-Matrix — die einzige Wahrheit darueber, was ein Ausloeser tut.
 #:
-#: Die drei Passwort-Wege teilen alles ausser der Salt-Rotation (Begruendung im
-#: Modul-Docstring). Die beiden Entzugs-Wege teilen Rotation und Flush, aber
-#: nichts aus dem Passwort-Bereich: dort wechselt kein Passwort, ein
-#: aufgeloester Zwangswechsel oder ein aufgehobener Lockout waere schlicht
-#: falsch. Ihre Audit-Spur schreiben sie selbst (``USER_ROLE_CHANGED`` /
-#: ``USER_DEACTIVATED`` ueber ``signals/audit.py`` bzw. ``LOGIN_FAILED`` mit
-#: ``reason=locked`` in ``views/auth.py``) — eine zweite Zeile beschriebe
-#: denselben Vorgang doppelt.
+#: The three password paths share everything except the salt rotation (reason
+#: in the module docstring). The revocation path rotates and flushes but takes nothing
+#: from the password area: no password changes there, and resolving a forced
+#: change or lifting a lock would simply be wrong. It writes its own audit trail
+#: (``USER_ROLE_CHANGED`` / ``USER_DEACTIVATED`` via ``signals/audit.py``); a
+#: second row would describe the same event twice.
 REVOCATION_EFFECTS: dict[RevocationReason, RevocationEffects] = {
     RevocationReason.PASSWORD_CHANGE: RevocationEffects(
         rotate_offline_salt=True,
@@ -154,14 +151,6 @@ REVOCATION_EFFECTS: dict[RevocationReason, RevocationEffects] = {
         reset_forced_change=True,
         lift_lockout=True,
         write_audit=True,
-    ),
-    RevocationReason.ACCOUNT_LOCKOUT: RevocationEffects(
-        rotate_offline_salt=True,
-        flush_sessions=True,
-        clear_sudo_window=False,
-        reset_forced_change=False,
-        lift_lockout=False,
-        write_audit=False,
     ),
     RevocationReason.PRIVILEGE_REVOKED: RevocationEffects(
         rotate_offline_salt=True,

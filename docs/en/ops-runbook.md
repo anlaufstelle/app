@@ -1629,8 +1629,8 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
     compose_files=()
 fi
 
-# Activate (create the file flag in the persistent web volume)
-docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
+# Activate (create the file flag at the path configured in the web container)
+docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'
 
 # Run the update (steps 0 to 5 of § 1.2): stop cron, pull images, migration
 # one-shot, recreate the stack, restart Caddy. Without the one-shot the new code runs against
@@ -1657,16 +1657,21 @@ docker compose "${compose_files[@]}" up -d web cron caddy
 docker compose "${compose_files[@]}" restart caddy
 
 # Deactivate (remove the same file flag in the recreated web container)
-docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maintenance
+docker compose "${compose_files[@]}" exec -T web sh -c 'rm -f "$MAINTENANCE_FLAG_FILE"'
 ```
 
-Without additional configuration, the production stack sets `MAINTENANCE_FLAG_FILE` to `/media/anlaufstelle.maintenance`. This path is on the named `media` volume, is writable by `appuser`, and therefore survives recreation of `web`. A value already set in `.env` continues to override the default, but it must be a writable, persistent **container path**. Alternatively, a system administrator can enable or disable the mode at `/system/maintenance/`; the page writes the same file.
+Without additional configuration, the production stack sets `MAINTENANCE_FLAG_FILE` to `/media/anlaufstelle.maintenance`. This path is on the named `media` volume, is writable by `appuser`, and therefore survives recreation of `web`. A value already set in `.env` continues to override the default, but it must be a writable, persistent **container path**. Both commands read the path from the environment of the running `web` container and therefore also hit a custom value. Alternatively, a system administrator can enable or disable the mode at `/system/maintenance/`; the page writes the same file.
 
 
 Whitelist:
 
 - `/health/` and `/static/...` stay reachable (load balancer / reverse proxy)
 - `MAINTENANCE_ALLOW_IPS` (comma-separated) allows ops access via `X-Forwarded-For` — e.g. for your own admin laptop during the maintenance window
+
+**Signing in during maintenance** (#3037): Login, logout, the sudo confirmation, the 2FA check (TOTP and passkey) and `/system/maintenance/` stay reachable. 2FA setup (`/mfa/setup/`), passkey registration (`/webauthn/registration/…`) and the forced password change (`/password-change/`) stay blocked, because they would open write paths for every account while, for example, migrations run. A system account that first has to set up 2FA or change its password therefore cannot reach the off switch. Way out via the command line:
+
+- Remove the flag file ("Deactivate" command in the block above); the application is reachable for everyone again after at most `MAINTENANCE_CACHE_TTL` seconds.
+- Or add the operations IP to `MAINTENANCE_ALLOW_IPS` in `.env` and recreate `web` (`docker compose "${compose_files[@]}" up -d web`); the setting is only read at startup. Requests from this IP bypass maintenance mode completely; role, 2FA and sudo checks still apply. After maintenance, remove the entry and recreate `web` again.
 
 The `Retry-After` header (default 600s) helps browsers + load balancers react sensibly. The flag file is checked per worker at most every `MAINTENANCE_CACHE_TTL` seconds (default 5s) — per-request cost is practically zero when it's off.
 
@@ -3407,7 +3412,7 @@ echo "Volume: ${pg_volume:-NICHT GEFUNDEN}"   # exactly one name, e.g. anlaufste
 # 0. Enable maintenance mode (§ 6.5a). web and cron keep running: backup.sh
 #    reads the media through web and the audit anchor through cron, so both
 #    services must run for the backup.
-docker compose "${compose_files[@]}" exec -T web touch /media/anlaufstelle.maintenance
+docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'
 
 # 1. Final encrypted backup (§ 1.1, restore § 6.6); db, web and cron must run.
 ./scripts/ops/backup.sh
@@ -3503,7 +3508,7 @@ curl -sf https://$DOMAIN/health/ | python3 -m json.tool
 
 # 10. Maintenance mode off. The working dump contains PLAINTEXT data — delete it
 #     immediately; dispose of the tarball after the retention period (e.g. 1 week).
-docker compose "${compose_files[@]}" exec -T web rm -f /media/anlaufstelle.maintenance
+docker compose "${compose_files[@]}" exec -T web sh -c 'rm -f "$MAINTENANCE_FLAG_FILE"'
 rm -f "$dump"
 ```
 
@@ -3570,4 +3575,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-11 -->
-<!-- source-hash: 9d129b1b23424f1203ac9805ba8338c5ffd62c44 -->
+<!-- source-hash: b8962caf0a1e57eb3ffcd00c28c5b2e311c82010 -->

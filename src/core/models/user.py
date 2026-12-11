@@ -2,6 +2,8 @@
 
 import base64
 import secrets
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -16,6 +18,28 @@ from core.modules import facility_features
 
 # Sign-in attempts against a hash replaced concurrently before failing closed.
 REHASH_ATTEMPTS = 3
+
+# While set, a successful password check does not store an upgraded hash yet;
+# the login form applies it only once the login is allowed (Refs #3232).
+_DEFER_REHASH: ContextVar[bool] = ContextVar("defer_password_rehash", default=False)
+
+
+@contextmanager
+def deferred_password_rehash():
+    """Check passwords without upgrading the stored hash inside this block.
+
+    A refused login (lock, archived facility, missing admin access) must not
+    change the hash: the change would end the account's sessions and reset
+    links and so reveal that the password was right. Once the login is
+    allowed, call ``User.apply_deferred_rehash`` and refuse the login when it
+    returns ``False``; on a refused login call
+    ``User.discard_deferred_rehash``.
+    """
+    token = _DEFER_REHASH.set(True)
+    try:
+        yield
+    finally:
+        _DEFER_REHASH.reset(token)
 
 
 class SessionRevocationError(Exception):
@@ -198,6 +222,8 @@ class User(AbstractUser):
         Upgrades replace its inner hash while retaining the session revision.
         Compare-and-swap prevents an upgrade from undoing a concurrent reset;
         even without an upgrade a wrapped hash is rechecked against storage.
+        Inside ``deferred_password_rehash`` that storage step waits for
+        ``apply_deferred_rehash``, whose result then decides the login.
         """
         for _attempt in range(REHASH_ATTEMPTS):
             verified = self.password
@@ -207,25 +233,62 @@ class User(AbstractUser):
                 return valid
             if inner is None and not outdated:
                 return True
-            accounts = type(self)._base_manager.using(self._state.db)
-            if not outdated:
-                if accounts.filter(pk=self.pk, password=verified).exists():
-                    return True
-            else:
-                fresh = hashers.make_password(raw_password)
-                if inner is not None:
-                    revision = verified.split("$", 2)[1]
-                    fresh = f"{self.SESSION_REVOCATION_PREFIX}{revision}${fresh}"
-                    if len(fresh) > self._meta.get_field("password").max_length:
-                        raise SessionRevocationError("The upgraded password hash does not fit the revocation wrapper.")
-                if accounts.filter(pk=self.pk, password=verified).update(password=fresh) == 1:
-                    self.password = fresh
-                    return True
-            stored = accounts.filter(pk=self.pk).values_list("password", flat=True).first()
+            if _DEFER_REHASH.get():
+                # Only the storage step waits; see deferred_password_rehash.
+                self._deferred_rehash = (raw_password, verified, outdated)
+                return True
+            stored = self._store_checked_password(raw_password, verified, outdated)
+            if stored is True:
+                return True
             if stored is None:
                 return False
             self.password = stored
         return False
+
+    def _store_checked_password(self, raw_password, verified, outdated):
+        """Store the upgrade of ``verified`` or confirm it is still current.
+
+        Returns ``True`` on success; otherwise the hash now stored (``None``
+        if the account is gone), which the caller has to verify again.
+        """
+        accounts = type(self)._base_manager.using(self._state.db)
+        if not outdated:
+            if accounts.filter(pk=self.pk, password=verified).exists():
+                return True
+        else:
+            fresh = hashers.make_password(raw_password)
+            if verified.startswith(self.SESSION_REVOCATION_PREFIX):
+                revision = verified.split("$", 2)[1]
+                fresh = f"{self.SESSION_REVOCATION_PREFIX}{revision}${fresh}"
+                if len(fresh) > self._meta.get_field("password").max_length:
+                    raise SessionRevocationError("The upgraded password hash does not fit the revocation wrapper.")
+            if accounts.filter(pk=self.pk, password=verified).update(password=fresh) == 1:
+                self.password = fresh
+                return True
+        return accounts.filter(pk=self.pk).values_list("password", flat=True).first()
+
+    def apply_deferred_rehash(self) -> bool:
+        """Finish the password check held back by ``deferred_password_rehash``.
+
+        Returns whether the password is still valid. ``False`` means it changed
+        after the check, so the caller must refuse the login. The password is
+        removed from the instance either way.
+        """
+        deferred = self.__dict__.pop("_deferred_rehash", None)
+        if deferred is None:
+            return True
+        raw_password, verified, outdated = deferred
+        stored = self._store_checked_password(raw_password, verified, outdated)
+        if stored is True:
+            return True
+        if stored is None:
+            return False
+        self.password = stored
+        return self.check_password(raw_password)
+
+    def discard_deferred_rehash(self) -> None:
+        """Drop a held-back check of a refused login, with its password."""
+        self.__dict__.pop("_deferred_rehash", None)
 
     async def acheck_password(self, raw_password):
         return await sync_to_async(self.check_password)(raw_password)

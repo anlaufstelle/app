@@ -21,6 +21,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from core.models import AuditLog, User
 from core.services.audit import audit_event
@@ -56,6 +57,23 @@ from core.services.system import rls_bypass_for_read
 # weiterhin ALLE Fehlversuche (Frage „ist der Account überhaupt gesperrt?").
 LOCKOUT_THRESHOLD = 10
 LOCKOUT_WINDOW = timedelta(minutes=15)
+
+
+def lockout_hint() -> str:
+    """Fixed hint on the lock and the ways out, shown with every failed login.
+
+    A locked account gets the answer of a wrong password (Refs #3232); this
+    sentence tells the person at the keyboard why a right password can be
+    refused. It is the same for every account and every failure, so it reveals
+    neither the lock nor the account. Called per request, so the active
+    language applies.
+    """
+    return _(
+        "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein; dann wird auch das "
+        "richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. "
+        "Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder "
+        "„Passwort vergessen?“ oder durch die Administration."
+    ) % {"minutes": int(LOCKOUT_WINDOW.total_seconds() // 60)}
 
 
 def is_locked(user, ip_address=None) -> bool:

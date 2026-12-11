@@ -1,34 +1,33 @@
-"""Server-gefuehrte Revoke-Liste fuer ausgelieferte Offline-Bundles (Refs #1760).
+"""Server-held revoke list for delivered offline bundles (Refs #1760).
 
-Ein bereits auf ein Geraet uebertragenes Offline-Bundle
-(:mod:`core.services.system.offline`) traegt bis zu ``BUNDLE_TTL_SECONDS``
-(48 h) Klartext im IndexedDB des Browsers — Pseudonym, Notizen, Fall-Titel,
-Ereignisdaten. Wird die Person serverseitig anonymisiert, invalidierte bis
-#1760 **kein** Signal diesen Bestand:
+An offline bundle already transferred to a device
+(:mod:`core.services.system.offline`) holds up to ``BUNDLE_TTL_SECONDS``
+(48 h) of plain text in the browser's IndexedDB — pseudonym, notes, case
+titles, event data. Until #1760 **no** signal invalidated this copy when the
+person was anonymised on the server:
 
-* die bestehende Revalidierung (``revalidateCachedClient`` in
-  ``offline-store.js``) purgt nur bei 401/404/410 — eine anonymisierte Person
-  existiert aber weiter und liefert **200** mit anonymisiertem Bundle, und
-* dieses 200 ueberschreibt den lokalen Klartext NICHT, solange zu der Person
-  ungesyncte Aenderungen offen sind (``"skipped"``-Zweig).
+* the existing revalidation (``revalidateCachedClient`` in
+  ``offline-store.js``) purges only on 401/404/410 — an anonymised person
+  still exists and returns **200** with an anonymised bundle, and
+* that 200 does NOT overwrite the local plain text while unsynced changes
+  for the person are pending (``"skipped"`` branch).
 
-Diese Tabelle ist die **positive** Gegenrichtung: sie nennt personen-genau,
-was das Geraet loeschen muss, unabhaengig davon, was der Bundle-Endpoint zu
-dieser Person antwortet.
+This table is the **positive** counterpart: it names per person what the
+device must delete, whatever the bundle endpoint answers for this person.
 
-**Kein Klartext.** Der Eintrag traegt ausschliesslich Facility-Scope, die
-(ehemalige) Client-UUID und den Zeitstempel. Ein Pseudonym oder eine
-Begruendung waere neue PII, die die Anonymisierung ueberlebt — genau das, was
-#1760 verhindern soll. ``client_pk`` ist bewusst **kein** ``ForeignKey``: der
-Eintrag muss die Zeile ueberdauern koennen, auf die er zeigt, und darf keine
-Kaskade erben.
+**No plain text.** An entry carries only the facility scope, the (former)
+client UUID and the timestamp. A pseudonym or a reason would be new personal
+data that survives the anonymisation — exactly what #1760 prevents.
+``client_pk`` is deliberately **not** a ``ForeignKey``: the entry must be able
+to outlive the row it points to and must not inherit a cascade.
 
-Abgrenzung zu :func:`core.signals.offline_invalidation.revoke_offline_access`:
-jener Kanal entwertet den Offline-Zugang **einer Nutzer:in** komplett (Salt-
-Rotation + Session-Flush, bei Rollenwechsel/Deaktivierung/Lockout). Hier geht es
-um die Gegenachse — **eine Person**, aber auf allen Geraeten aller Nutzer:innen
-der Einrichtung. Eine Salt-Rotation waere dafuer das falsche Werkzeug: sie
-entwertete den gesamten Offline-Bestand jeder Kraft der Einrichtung.
+Distinct from :func:`core.signals.offline_invalidation.revoke_offline_access`:
+that channel invalidates the offline access of **one user** completely (salt
+rotation + session flush, on role change or deactivation; an account lock
+revokes nothing, Refs #3232). This table covers the opposite axis — **one
+person**, but on every device of every user of the facility. A salt rotation
+would be the wrong tool for that: it would invalidate the whole offline copy
+of every staff member of the facility.
 """
 
 from uuid import uuid4
