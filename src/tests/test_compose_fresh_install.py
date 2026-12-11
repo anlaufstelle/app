@@ -334,8 +334,9 @@ def test_compose_app_version_default_matches_published_tag() -> None:
     assert version_match, "keine version-Zeile in pyproject.toml gefunden"
     release_version = version_match.group(1)
     # Refs #2931: Stage-only cuts keep the last published App image.
-    stage_only_cuts = {"0.99.12", "0.99.13"}
-    expected_tag = "v0.99.11" if release_version in stage_only_cuts else f"v{release_version}"
+    cuts = json.loads((REPO_ROOT / "scripts" / "stage_only_cuts.json").read_text(encoding="utf-8"))
+    published = cuts["last_published_app_version"] if release_version in cuts["versions"] else release_version
+    expected_tag = f"v{published}"
 
     compose_text = PROD_PATH.read_text(encoding="utf-8")
     defaults = re.findall(r"\$\{APP_VERSION:-([^}]+)\}", compose_text)

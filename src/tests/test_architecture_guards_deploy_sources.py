@@ -21,11 +21,13 @@ from pathlib import Path
 
 import pytest
 
+from tests._private_stacks import private_stack_files
+
 pytestmark = pytest.mark.architecture
 
 DEPLOY_SCRIPTS = (
     "dev-ops/deploy/deploy-dev.sh",
-    "dev-ops/deploy/barbara/deploy-barbara.sh",
+    *private_stack_files("deploy-*.sh"),
     "dev-ops/deploy/deploy-demo.sh",
 )
 

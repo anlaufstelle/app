@@ -1196,7 +1196,7 @@ FROM pg_locks l JOIN pg_stat_activity a USING (pid)
 WHERE a.datname = current_database() AND NOT l.granted;
 ```
 
-Changing the protection of a document type or field template can rewrite stored values or their search index. The configuration screen cancels and rolls back changes that take too long. The time budget for this is a setting of its own, `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS` (default 10 seconds; the Compose files of the demo and barbara environments set 15), and does not depend on `GUNICORN_TIMEOUT` (#3034). For larger datasets, operators can temporarily raise the budget in the `.env` during a maintenance window, for example to `40`, recreate the web container as shown above, save the change, and remove the entry again. Keep the budget at a third of `GUNICORN_TIMEOUT` at most: a running database statement can exceed it, and if the worker timeout ends first, a server error appears instead of the cancellation message. Other writes for the same facility wait while the change is in progress. #2863
+Changing the protection of a document type or field template can rewrite stored values or their search index. The configuration screen cancels and rolls back changes that take too long. The time budget for this is a setting of its own, `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS` (default 10 seconds; the Compose files of the demo environment and of some operator stacks set 15), and does not depend on `GUNICORN_TIMEOUT` (#3034). For larger datasets, operators can temporarily raise the budget in the `.env` during a maintenance window, for example to `40`, recreate the web container as shown above, save the change, and remove the entry again. Keep the budget at a third of `GUNICORN_TIMEOUT` at most: a running database statement can exceed it, and if the worker timeout ends first, a server error appears instead of the cancellation message. Other writes for the same facility wait while the change is in progress. #2863
 
 ### 5.4a Cache Backend / Multi-Worker (Refs #795, #2002)
 
@@ -3569,5 +3569,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-10 -->
-<!-- source-hash: 9e670b09b616f5ed3177ba51d9977693e8a09271 -->
+<!-- translation-date: 2026-12-11 -->
+<!-- source-hash: 9d129b1b23424f1203ac9805ba8338c5ffd62c44 -->

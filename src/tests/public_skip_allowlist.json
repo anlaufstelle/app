@@ -203,13 +203,6 @@
     "rationale": "The release strip list excludes dev-ops/deploy/deploy-demo.sh; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_deploy_ships_every_sourced_repo_file[dev-ops/deploy/barbara/deploy-barbara.sh]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/deploy-barbara.sh: dev-ops/ (incl. dev-ops/deploy/deploy-dev.sh) is stripped from the public snapshot",
-    "exclusion": "deploy/deploy-dev.sh",
-    "rationale": "The release strip list excludes deploy/deploy-dev.sh; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_architecture_guards_deploy_sources.py::test_deploy_ships_every_sourced_repo_file[dev-ops/deploy/deploy-demo.sh]",
     "profile": "public",
     "reason": "dev-ops/deploy/deploy-demo.sh: dev-ops/ (incl. dev-ops/deploy/deploy-dev.sh) is stripped from the public snapshot",
@@ -266,13 +259,6 @@
     "rationale": "The release strip list excludes Caddyfile.staging; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_access_log_uses_a_filtering_encoder[dev-ops/deploy/barbara/barbara.caddy]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/barbara.caddy nicht im Public-Snapshot (Refs #1047, #1963)",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_path_without_query_survives_untouched[Caddyfile.demo]",
     "profile": "public",
     "reason": "Caddyfile.demo nicht im Public-Snapshot (Refs #1047, #1963)",
@@ -292,13 +278,6 @@
     "reason": "Caddyfile.staging nicht im Public-Snapshot (Refs #1047, #1963)",
     "exclusion": "Caddyfile.staging",
     "rationale": "The release strip list excludes Caddyfile.staging; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_path_without_query_survives_untouched[dev-ops/deploy/barbara/barbara.caddy]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/barbara.caddy nicht im Public-Snapshot (Refs #1047, #1963)",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_query_bearing_fields_are_redacted[Caddyfile.demo]",
@@ -322,13 +301,6 @@
     "rationale": "The release strip list excludes Caddyfile.staging; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_query_bearing_fields_are_redacted[dev-ops/deploy/barbara/barbara.caddy]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/barbara.caddy nicht im Public-Snapshot (Refs #1047, #1963)",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_retention_is_pinned_everywhere[Caddyfile.demo]",
     "profile": "public",
     "reason": "Caddyfile.demo nicht im Public-Snapshot (Refs #1047, #1963)",
@@ -348,13 +320,6 @@
     "reason": "Caddyfile.staging nicht im Public-Snapshot (Refs #1047, #1963)",
     "exclusion": "Caddyfile.staging",
     "rationale": "The release strip list excludes Caddyfile.staging; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyAccessLogQueryRedaction::test_retention_is_pinned_everywhere[dev-ops/deploy/barbara/barbara.caddy]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/barbara.caddy nicht im Public-Snapshot (Refs #1047, #1963)",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_architecture_guards_ops.py::TestCaddyErrorLogRedaction::test_error_log_keeps_the_path_readable[Caddyfile.demo]",
@@ -826,13 +791,6 @@
     "rationale": "The release strip list excludes .env.staging.example; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_architecture_guards_ops.py::TestServerErrorSupportContactAcrossAllStacks::test_error_page_settings_are_documented_in_the_example_env[compose_path5-example_path5]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/.env.barbara.example is stripped from the public release snapshot (Refs #1904).",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_architecture_guards_ops.py::TestServerErrorSupportContactAcrossAllStacks::test_error_page_settings_reach_the_web_container[compose_path1-example_path1]",
     "profile": "public",
     "reason": "docker-compose.dev.yml is stripped from the public release snapshot (Refs #1904).",
@@ -852,13 +810,6 @@
     "reason": "docker-compose.staging.yml is stripped from the public release snapshot (Refs #1904).",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_architecture_guards_ops.py::TestServerErrorSupportContactAcrossAllStacks::test_error_page_settings_reach_the_web_container[compose_path5-example_path5]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/docker-compose.barbara.yml is stripped from the public release snapshot (Refs #1904).",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_architecture_guards_ops.py::TestStagingEnvFileIsParametrisable::test_compose_resolves_an_absolute_env_file_outside_the_project",
@@ -1078,13 +1029,6 @@
     "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_audit_anchor_volume.py::test_anchor_volume_is_read_only_for_web_and_writable_only_for_maintenance[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/docker-compose.barbara.yml not in the public snapshot — dev repo only",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_audit_anchor_volume.py::test_anchor_volume_is_read_only_for_web_and_writable_only_for_maintenance[demo]",
     "profile": "public",
     "reason": "docker-compose.demo.yml not in the public snapshot — dev repo only",
@@ -1104,13 +1048,6 @@
     "reason": "docker-compose.staging.yml not in the public snapshot — dev repo only",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_audit_media_upgrade_docs.py::test_active_deployment_docs_use_current_media_root[dev-ops/deploy/barbara/.env.barbara.example]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/.env.barbara.example not in the public snapshot (docs/dev/, dev-ops/ stripped)",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_audit_media_upgrade_docs.py::test_active_deployment_docs_use_current_media_root[docs/dev/dev-deployment.md]",
@@ -1183,13 +1120,6 @@
     "rationale": "The release strip list excludes release; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_compose_log_rotation.py::test_barbara_services_use_the_production_log_limits",
-    "profile": "public",
-    "reason": "dev-ops/ is stripped from the public snapshot — guard only applies to the development tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_compose_log_rotation.py::test_every_service_uses_bounded_container_logs[docker-compose.demo.yml]",
     "profile": "public",
     "reason": "docker-compose.demo.yml is excluded from this release tree",
@@ -1253,13 +1183,6 @@
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_deliberately_empty_role_list_reaches_web_as_empty[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_deliberately_empty_role_list_reaches_web_as_empty[dev]",
     "profile": "public",
     "reason": "docker-compose.dev.yml is excluded from this release tree",
@@ -1272,13 +1195,6 @@
     "reason": "docker-compose.staging.yml and .env.staging.example are excluded from this release tree",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_discovery_follows_the_settings_module_of_the_stack[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_discovery_follows_the_settings_module_of_the_stack[demo]",
@@ -1302,13 +1218,6 @@
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_every_setting_variable_reaches_the_services_that_need_it[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_every_setting_variable_reaches_the_services_that_need_it[demo]",
     "profile": "public",
     "reason": "docker-compose.demo.yml and .env.demo.example are excluded from this release tree",
@@ -1328,13 +1237,6 @@
     "reason": "docker-compose.staging.yml and .env.staging.example are excluded from this release tree",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_mfa_and_webauthn_operator_values_reach_web[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_mfa_and_webauthn_operator_values_reach_web[demo]",
@@ -1358,13 +1260,6 @@
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_mfa_role_defaults_in_web_match_the_settings[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_mfa_role_defaults_in_web_match_the_settings[dev]",
     "profile": "public",
     "reason": "docker-compose.dev.yml is excluded from this release tree",
@@ -1377,13 +1272,6 @@
     "reason": "docker-compose.staging.yml and .env.staging.example are excluded from this release tree",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_web_does_not_replace_a_code_default_with_an_empty_value[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_web_does_not_replace_a_code_default_with_an_empty_value[demo]",
@@ -1407,13 +1295,6 @@
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_web_exemptions_are_read_kept_out_of_web_and_justified[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_web_exemptions_are_read_kept_out_of_web_and_justified[demo]",
     "profile": "public",
     "reason": "docker-compose.demo.yml and .env.demo.example are excluded from this release tree",
@@ -1433,13 +1314,6 @@
     "reason": "docker-compose.staging.yml and .env.staging.example are excluded from this release tree",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_compose_settings_env_reach.py::test_web_keeps_the_explicit_allowlist[barbara]",
-    "profile": "public",
-    "reason": "dev-ops/ is excluded from this release tree",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_compose_settings_env_reach.py::test_web_keeps_the_explicit_allowlist[demo]",
@@ -1946,13 +1820,6 @@
     "rationale": "The release strip list excludes docs/dev; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_prod_settings.py::TestAusgelieferteDeployVorlagenStarten::test_vorlage_startet_und_leitet_die_oeffentliche_domain_ab[.env.barbara.example]",
-    "profile": "public",
-    "reason": "dev-ops/deploy/barbara/.env.barbara.example nicht im Public-Snapshot — Guard nur im Dev-Repo relevant",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_prod_settings.py::TestAusgelieferteDeployVorlagenStarten::test_vorlage_startet_und_leitet_die_oeffentliche_domain_ab[.env.demo.example]",
     "profile": "public",
     "reason": ".env.demo.example nicht im Public-Snapshot — Guard nur im Dev-Repo relevant",
@@ -2114,13 +1981,6 @@
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_compose_web_service_defaults_the_timeout_to_120[dev-ops/deploy/barbara/docker-compose.barbara.yml]",
-    "profile": "public",
-    "reason": "dev-ops/ is stripped from the public snapshot",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
-  },
-  {
     "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_stack_keeps_its_rewrite_budget[docker-compose.demo.yml]",
     "profile": "public",
     "reason": "docker-compose.demo.yml, .env.demo.example: stripped from the public snapshot",
@@ -2140,12 +2000,5 @@
     "reason": "docker-compose.staging.yml, .env.staging.example: stripped from the public snapshot",
     "exclusion": "docker-compose.staging.yml",
     "rationale": "The release strip list excludes docker-compose.staging.yml; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_gunicorn_timeout_default.py::test_stack_keeps_its_rewrite_budget[dev-ops/deploy/barbara/docker-compose.barbara.yml]",
-    "profile": "public",
-    "reason": "dev-ops/ is stripped from the public snapshot",
-    "exclusion": "dev-ops",
-    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   }
 ]

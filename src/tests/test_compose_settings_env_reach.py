@@ -8,7 +8,7 @@ A variable that the settings read but the allowlist lacks therefore works in
 is how ``MFA_ENFORCED_ROLES_*`` and ``OTP_WEBAUTHN_*`` were documented as
 operator settings while ``web`` never saw them.
 
-The guard covers every stack (production, staging, dev, demo, barbara). For
+The guard covers every stack (production, staging, dev, demo and every further stack under dev-ops/). For
 each stack it derives the variable set from the settings module its services
 run (that module plus every settings module it imports), so a new
 ``os.environ.get``/``env_*`` read fails here until it is either passed
@@ -31,11 +31,13 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests._private_stacks import private_stack_names
+
 pytestmark = pytest.mark.architecture
 
 ROOT = Path(__file__).resolve().parents[2]
 SETTINGS_DIR = ROOT / "src" / "anlaufstelle" / "settings"
-BARBARA_DIR = ROOT / "dev-ops" / "deploy" / "barbara"
+PRIVATE_STACKS = private_stack_names()
 
 APP_SERVICES = frozenset({"web", "maintenance", "cron"})
 
@@ -207,12 +209,12 @@ PROD_MAIL_HOST_GAP = {
     )
 }
 
-STACK_IDS = ("barbara", "demo", "dev", "prod", "staging")
+STACK_IDS = tuple(sorted(("demo", "dev", "prod", "staging", *PRIVATE_STACKS)))
 WEB_EXEMPTIONS: dict[str, dict[str, Exemption]] = {
     "staging": NO_REDIS,
     "dev": NO_REDIS,
     "demo": {**NO_REDIS, **DEMO_NO_MAIL, **DEMO_NO_ROLE_ENFORCEMENT},
-    "barbara": {**NO_REDIS, **CONSOLE_MAIL},
+    **{name: {**NO_REDIS, **CONSOLE_MAIL} for name in PRIVATE_STACKS},
 }
 EMPTY_LIKE_UNSET: dict[str, dict[str, Exemption]] = {"dev": DEV_EMPTY_MAIL_HOST, "prod": PROD_MAIL_HOST_GAP}
 ROLE_STACKS = sorted(
@@ -298,14 +300,18 @@ def _stack(stack_id: str) -> Stack:
         pytest.skip("docker-compose.demo.yml and .env.demo.example are excluded from this release tree")
     if stack_id == "dev" and not (ROOT / "docker-compose.dev.yml").exists():
         pytest.skip("docker-compose.dev.yml is excluded from this release tree")
-    if stack_id == "barbara" and not BARBARA_DIR.exists():
-        pytest.skip("dev-ops/ is excluded from this release tree")
     compose, settings_entry = {
         "prod": (ROOT / "docker-compose.prod.yml", SETTINGS_DIR / "prod.py"),
         "staging": (ROOT / "docker-compose.staging.yml", SETTINGS_DIR / "prod.py"),
         "dev": (ROOT / "docker-compose.dev.yml", SETTINGS_DIR / "devlive.py"),
         "demo": (ROOT / "docker-compose.demo.yml", SETTINGS_DIR / "demo.py"),
-        "barbara": (BARBARA_DIR / "docker-compose.barbara.yml", BARBARA_DIR / "barbara_settings.py"),
+        **{
+            name: (
+                ROOT / "dev-ops" / "deploy" / name / f"docker-compose.{name}.yml",
+                ROOT / "dev-ops" / "deploy" / name / f"{name}_settings.py",
+            )
+            for name in PRIVATE_STACKS
+        },
     }[stack_id]
     return Stack(
         stack_id,

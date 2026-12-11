@@ -20,6 +20,8 @@ from django.http import HttpResponse
 from django.middleware.security import SecurityMiddleware
 from django.test import RequestFactory, override_settings
 
+from tests._private_stacks import private_stack_files
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_DIR = REPO_ROOT / "src"
 
@@ -671,7 +673,7 @@ class TestAusgelieferteDeployVorlagenStarten:
 
     _VORLAGEN = [
         ".env.demo.example",
-        "dev-ops/deploy/barbara/.env.barbara.example",
+        *private_stack_files(".env.*.example"),
     ]
 
     @pytest.mark.parametrize("vorlage", _VORLAGEN, ids=lambda p: p.rsplit("/", 1)[-1])
@@ -753,10 +755,9 @@ class TestProdHealthcheckRedirectExempt:
     Exempt antwortet ``SecurityMiddleware`` (erste Middleware) mit 301 auf
     ``https://``, der Healthcheck-Client kann lokal aber kein TLS. Folge: ``web``
     wird nie ``healthy``, und ``caddy`` (``condition: service_healthy``) startet
-    nie. Der Exempt gehoert deshalb an die Wurzel ``prod.py`` und nicht (nur) in
-    die Overlays ``devlive.py``/``barbara_settings.py``, die ihn je einzeln
-    nachgezogen haben — ``docker-compose.staging.yml`` pinnt ``settings.prod``
-    direkt.
+    nie. The exemption therefore belongs in the root ``prod.py``, not (only) in the
+    overlays that each added it themselves (``devlive.py`` and those of further
+    stacks) — ``docker-compose.staging.yml`` pins ``settings.prod`` directly.
     """
 
     _VALID_ENV = {

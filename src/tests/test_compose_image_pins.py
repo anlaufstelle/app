@@ -113,7 +113,7 @@ def test_digest_update_groups_flags_separate_ecosystem_updates() -> None:
     separate = {
         "updates": [
             {"package-ecosystem": "docker", "directory": "/"},
-            {"package-ecosystem": "docker-compose", "directories": ["/", "/dev-ops/deploy/barbara"]},
+            {"package-ecosystem": "docker-compose", "directories": ["/", "/dev-ops/deploy/example"]},
         ]
     }
     assert set(digest_update_groups(separate)) == {""}
@@ -142,14 +142,14 @@ def test_digest_update_groups_accepts_one_shared_group() -> None:
             },
             {
                 "package-ecosystem": "docker-compose",
-                "directories": ["/", "/dev-ops/deploy/barbara"],
+                "directories": ["/", "/dev-ops/deploy/example"],
                 "multi-ecosystem-group": "base-images",
                 "patterns": ["*"],
             },
         ],
     }
     assert digest_update_groups(grouped) == {
-        "base-images": {"docker@/", "docker-compose@/", "docker-compose@/dev-ops/deploy/barbara"}
+        "base-images": {"docker@/", "docker-compose@/", "docker-compose@/dev-ops/deploy/example"}
     }
 
 

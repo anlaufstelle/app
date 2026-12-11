@@ -20,6 +20,7 @@ from dotenv import dotenv_values
 
 from anlaufstelle.settings import base
 from core.services.dynamic_protection import interactive_configuration_rewrite
+from tests._private_stacks import private_stack_discovery_is_complete, private_stack_files, private_stack_names
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BUDGET = "DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS"
@@ -30,7 +31,11 @@ STACKS = {
     "docker-compose.staging.yml": (".env.staging.example", 10),
     "docker-compose.demo.yml": (".env.demo.example", 15),
     "docker-compose.dev.yml": (".env.dev.example", 10),
-    "dev-ops/deploy/barbara/docker-compose.barbara.yml": ("dev-ops/deploy/barbara/.env.barbara.example", 15),
+    # Operator stacks under dev-ops/ kept 15 seconds; a published tree has none (Refs #3232).
+    **{
+        compose: (f"dev-ops/deploy/{name}/.env.{name}.example", 15)
+        for name, compose in zip(private_stack_names(), private_stack_files("docker-compose.*.yml"), strict=True)
+    },
 }
 
 
@@ -44,8 +49,6 @@ def _skip_stripped_stack(name: str) -> None:
         pytest.skip("docker-compose.demo.yml, .env.demo.example: stripped from the public snapshot")
     if name == "docker-compose.dev.yml":
         pytest.skip("docker-compose.dev.yml, .env.dev.example: stripped from the public snapshot")
-    if name == "dev-ops/deploy/barbara/docker-compose.barbara.yml":
-        pytest.skip("dev-ops/ is stripped from the public snapshot")
 
 
 def _web_environment(name: str) -> dict:
@@ -106,6 +109,11 @@ def test_entrypoint_hands_the_timeout_to_gunicorn(tmp_path, value, expected):
     arguments = _run_entrypoint(tmp_path, value)
 
     assert arguments[arguments.index("--timeout") + 1] == expected
+
+
+@pytest.mark.architecture
+def test_operator_stacks_are_discovered():
+    assert private_stack_discovery_is_complete()
 
 
 @pytest.mark.architecture

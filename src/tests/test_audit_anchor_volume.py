@@ -15,22 +15,24 @@ from core.services.audit import audit_event
 from core.services.audit.chain import verify_chain
 from core.services.audit.hwm import HighWaterMarkStore
 from core.services.system.health import last_backup_info
+from tests._private_stacks import private_stack_names
 from tests.test_ops_backup_anchor_warning import _run_backup, _sandbox
 from tests.test_system_health import _write_backup_set
 
 ROOT = Path(__file__).resolve().parents[2]
+PRIVATE_STACKS = private_stack_names()
 
 
 @pytest.mark.architecture
-@pytest.mark.parametrize("compose_name", ["prod", "staging", "dev", "demo", "barbara"])
+@pytest.mark.parametrize("compose_name", ["prod", "staging", "dev", "demo", *PRIVATE_STACKS])
 def test_anchor_volume_is_read_only_for_web_and_writable_only_for_maintenance(compose_name):
     compose_path = ROOT / (
-        "dev-ops/deploy/barbara/docker-compose.barbara.yml"
-        if compose_name == "barbara"
+        f"dev-ops/deploy/{compose_name}/docker-compose.{compose_name}.yml"
+        if compose_name in PRIVATE_STACKS
         else f"docker-compose.{compose_name}.yml"
     )
-    if compose_name == "barbara" and not compose_path.is_file():
-        pytest.skip("dev-ops/deploy/barbara/docker-compose.barbara.yml not in the public snapshot — dev repo only")
+    if compose_name in PRIVATE_STACKS and not compose_path.is_file():
+        pytest.skip(f"dev-ops/ not in the public snapshot, no {compose_path.name} — dev repo only")
     if compose_name == "dev" and not compose_path.is_file():
         pytest.skip("docker-compose.dev.yml not in the public snapshot — dev repo only")
     if compose_name == "staging" and not compose_path.is_file():
@@ -154,7 +156,7 @@ def test_deploy_check_recommends_the_writable_media_volume(settings):
 
 
 @pytest.mark.architecture
-@pytest.mark.parametrize("compose_name", ["prod", "staging", "dev", "demo", "barbara"])
+@pytest.mark.parametrize("compose_name", ["prod", "staging", "dev", "demo", *PRIVATE_STACKS])
 def test_missing_compose_files_follow_the_public_profile(compose_name, tmp_path, monkeypatch):
     import sys
 

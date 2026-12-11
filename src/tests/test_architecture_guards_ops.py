@@ -11,6 +11,8 @@ import pytest
 import yaml
 from markdown_it import MarkdownIt
 
+from tests._private_stacks import private_stack_discovery_is_complete, private_stack_files, private_stack_names
+
 pytestmark = pytest.mark.architecture
 
 
@@ -562,7 +564,7 @@ class TestServerErrorSupportContactAcrossAllStacks:
     ``_deployment_compose_paths()`` (prod, dev, and demo when present) and,
     in ``test_documented_runtime_variables_stay_in_allowlist``, derives its
     expected variable set from each stack's own example env file. Both
-    choices leave it blind here: staging, the private Barbara stack, and the
+    choices leave it blind here: staging, further stacks under dev-ops/, and the
     local quick-start stack are never visited at all, and a variable missing
     from *both* the compose file and its example file looks consistent
     instead of broken. This guard pins the setting explicitly, independent
@@ -573,7 +575,7 @@ class TestServerErrorSupportContactAcrossAllStacks:
     ``docker-compose.staging.yml``, ``docker-compose.demo.yml``, their
     example env files (``dev-ops/release/build-release.sh:324-329``), and
     the entire ``dev-ops/`` tree (``build-release.sh:285``, covering the
-    private Barbara stack) are stripped from the public release snapshot. A
+    operator's own stacks) are stripped from the public release snapshot. A
     missing path is only ever treated as that legitimate strip — and
     skipped — when the tree under test also carries none of the other,
     independent paths the same release build strips and this guard does not
@@ -603,15 +605,18 @@ class TestServerErrorSupportContactAcrossAllStacks:
         (Path("docker-compose.demo.yml"), Path(".env.demo.example")),
         (Path("docker-compose.staging.yml"), Path(".env.staging.example")),
         (Path("docker-compose.prod.yml"), Path(".env.example")),
-        (
-            Path("dev-ops/deploy/barbara/docker-compose.barbara.yml"),
-            Path("dev-ops/deploy/barbara/.env.barbara.example"),
+        *(
+            (
+                Path(f"dev-ops/deploy/{name}/docker-compose.{name}.yml"),
+                Path(f"dev-ops/deploy/{name}/.env.{name}.example"),
+            )
+            for name in private_stack_names()
         ),
     )
 
     # Paths dev-ops/release/build-release.sh physically removes from the
     # public release snapshot. An entry with no trailing slash also covers
-    # everything nested under it (e.g. "dev-ops" covers the Barbara stack's
+    # everything nested under it (e.g. "dev-ops" covers the further stacks'
     # compose and example files, which never get their own entry here).
     _STRIPPED_FROM_RELEASE_SNAPSHOT = (
         "docker-compose.staging.yml",  # build-release.sh:324
@@ -697,7 +702,7 @@ class TestServerErrorSupportContactAcrossAllStacks:
         services = yaml.safe_load(compose_path.read_text(encoding="utf-8"))["services"]
         return services["web"].get("environment", {})
 
-    def test_all_six_web_starting_stacks_are_covered(self) -> None:
+    def test_every_web_starting_stack_is_covered(self) -> None:
         """Guards the guard: this list must not silently shrink again."""
         assert [str(path) for path, _example in self._STACKS] == [
             "docker-compose.yml",
@@ -705,8 +710,10 @@ class TestServerErrorSupportContactAcrossAllStacks:
             "docker-compose.demo.yml",
             "docker-compose.staging.yml",
             "docker-compose.prod.yml",
-            "dev-ops/deploy/barbara/docker-compose.barbara.yml",
+            *private_stack_files("docker-compose.*.yml"),
         ]
+        # The development tree must not lose its further stacks unnoticed.
+        assert private_stack_discovery_is_complete()
 
     @classmethod
     def _assert_error_page_settings_reach_the_web_container(cls, root: Path, compose_path: Path) -> None:
@@ -786,7 +793,15 @@ class TestServerErrorSupportContactGuardFailsClosed:
     published release tree, so it is not recognised as one: it fails too.
     """
 
-    _ALL_STACKS = TestServerErrorSupportContactAcrossAllStacks._STACKS
+    # The synthetic trees carry their own stack under dev-ops/, so these cases also run without one.
+    _EXAMPLE_STACK = (
+        Path("dev-ops/deploy/example/docker-compose.example.yml"),
+        Path("dev-ops/deploy/example/.env.example.example"),
+    )
+    _ALL_STACKS = (
+        *(stack for stack in TestServerErrorSupportContactAcrossAllStacks._STACKS if stack[0].parts[0] != "dev-ops"),
+        _EXAMPLE_STACK,
+    )
 
     @staticmethod
     def _write_compliant_stack(root: Path, compose_path: Path, example_path: Path | None) -> None:
@@ -863,7 +878,7 @@ class TestServerErrorSupportContactGuardFailsClosed:
             Path("docker-compose.dev.yml"),
             Path("docker-compose.demo.yml"),
             Path("docker-compose.staging.yml"),
-            Path("dev-ops/deploy/barbara/docker-compose.barbara.yml"),
+            Path("dev-ops/deploy/example/docker-compose.example.yml"),
         ],
     )
     def test_case_2_one_missing_compose_file_fails_in_the_development_tree(
@@ -878,7 +893,7 @@ class TestServerErrorSupportContactGuardFailsClosed:
         # Refs #1904 (counter-case): dev-ops/ is gone, but AGENTS.md and
         # docs/dev/ — both removed by the same release build — still stand.
         # That combination is not a finished release strip, so the two
-        # Barbara paths it took with it must fail here, not skip.
+        # dev-ops/ paths it took with it must fail here, not skip.
         self._build_complete_development_tree(tmp_path)
         shutil.rmtree(tmp_path / "dev-ops")
         compose_path, example_path = self._ALL_STACKS[-1]
@@ -892,7 +907,7 @@ class TestServerErrorSupportContactGuardFailsClosed:
             Path(".env.demo.example"),
             Path(".env.staging.example"),
             Path(".env.example"),
-            Path("dev-ops/deploy/barbara/.env.barbara.example"),
+            Path("dev-ops/deploy/example/.env.example.example"),
         ],
     )
     def test_case_4_one_missing_example_env_fails_in_the_development_tree(
@@ -1785,7 +1800,7 @@ class TestCaddyAccessLogQueryRedaction:
         Path("Caddyfile.staging"),
         # Fuenfter, live laufender Site-Block: wird per ``import sites.d/*.caddy``
         # aus Caddyfile.dev geladen (ADR-017) und loggt in dasselbe Volume.
-        Path("dev-ops/deploy/barbara/barbara.caddy"),
+        *(Path(path) for path in private_stack_files("*.caddy")),
     )
 
     @staticmethod
@@ -1870,9 +1885,9 @@ class TestCaddyErrorLogRedaction:
     ``logging.logs.default.exclude`` ein (mit ``caddy adapt`` am selben Image
     geprueft), stderr bleibt fuer alles uebrige zustaendig.
 
-    ``dev-ops/deploy/barbara/barbara.caddy`` steht hier nicht: Es ist ein per
-    ``import`` eingebundener Site-Block, der benannte Logger ist eine globale
-    Option und deckt aus Caddyfile.dev alle Sites des Servers ab.
+    Site blocks under ``dev-ops/deploy/`` are not listed here: each is pulled in
+    with ``import``, and the named logger is a global option that covers every
+    site of the server from Caddyfile.dev.
     """
 
     _CADDYFILES = (
@@ -1973,8 +1988,8 @@ class TestCaddyTrustedProxies:
 
     _ENV_VAR = "TRUSTED_PROXY_CIDRS"
 
-    # barbara.caddy ist ein per ``import`` eingebundener Site-Block; globale
-    # Server-Optionen gelten serverweit und werden von Caddyfile.dev gestellt.
+    # Further site blocks are pulled in with ``import``; global server options
+    # apply server-wide and are set by Caddyfile.dev.
     _CADDYFILES = (
         Path("Caddyfile"),
         Path("Caddyfile.dev"),

@@ -34,7 +34,7 @@ der naechste Cron-Lauf holt sie nach Ablauf des Holds nach — dieselbe
 Aufschub-Semantik wie im Sweep.
 
 **Die Hold-Pruefung liegt JE CHARGE in der Chargen-Transaktion**, nicht in
-einem einmaligen Vorab-Snapshot (Review Finding A). Migrationen laufen
+einem einmaligen Vorab-Snapshot. Migrationen laufen
 dokumentiert VOR dem Rolling-Restart, waehrend der Webprozess noch bedient
 (ops-runbook § 3): ein nach dem Snapshot angeordneter Hold wuerde sonst von
 einer spaeteren Charge ueberholt — genau das Fenster, das D2 im laufenden
@@ -109,7 +109,7 @@ def redact_deleted_event_history_backlog(apps, schema_editor):
     # Schleife nicht ueber eine Menge laeuft, die sie selbst verkleinert.
     #
     # Sie ist bewusst NICHT hold-gefiltert: der Hold-Zustand wird je Charge in
-    # deren Transaktion gelesen (Review Finding A). Ein Vorab-Filter waere
+    # deren Transaktion gelesen. Ein Vorab-Filter waere
     # wieder der Snapshot, dessen Veralterung das Live-Rennen ausmacht.
     pks = list(
         EventHistory.objects.filter(

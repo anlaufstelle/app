@@ -4,6 +4,8 @@ from pathlib import Path
 
 import pytest
 
+from tests._private_stacks import private_stack_files
+
 pytestmark = pytest.mark.architecture
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,7 +38,7 @@ def test_auth_hand_check_is_in_actual_unreleased_section():
     assert "`/mfa/verify/`" in active or any("`/mfa/verify/`" in a.read_text() for a in archives)
 
 
-@pytest.mark.parametrize("path", ["docs/dev/dev-deployment.md", "dev-ops/deploy/barbara/.env.barbara.example"])
+@pytest.mark.parametrize("path", ["docs/dev/dev-deployment.md", *private_stack_files(".env.*.example")])
 def test_active_deployment_docs_use_current_media_root(path):
     doc = ROOT / path
     if not doc.is_file():

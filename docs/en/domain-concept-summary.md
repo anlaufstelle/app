@@ -342,6 +342,8 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Operations signal what they cannot see**: missing backup signals or an unmeasurable disk degrade the health status, audit high-water marks are anchored offsite and checked in the restore drill, host scripts use the host backup path, and compliance warns about unlimited audit retention.
 - **Time and speed**: the nights of the clock change keep their real hours (shift end and event form both explain the doubled or skipped hour), person search uses trigram-friendly matching, and the timeline checks event visibility only within the own facility. The test suite was restructured with identical coverage.
 
+### Unreleased
+
 ### v0.99.13 (2026-12-08)
 
 - **Modules and anonymous operation per facility.** Persons, cases, episodes, outcome goals, tasks, files and handover are active by default and can be switched off per facility. Without the person module, the team records contacts anonymously.

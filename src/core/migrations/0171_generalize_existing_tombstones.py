@@ -34,12 +34,9 @@ from django.utils import timezone
 
 from core.utils.migration_guards import assert_migration_role_bypasses_rls
 
-#: Chargengroesse. Der Backfill laeuft ueber den gesamten Tombstone-Bestand
-#: einer Installation. Sie begrenzt die Zahl der Zeilen, die **gleichzeitig**
-#: im Speicher liegen UND in einem Statement geschrieben werden — nicht nur die
-#: Zahl der vorgelesenen Personen-IDs (Review: die erste Fassung
-#: begrenzte genau das Falsche, ``pending`` sammelte unbeschraenkt alle
-#: Ereignisse von 500 Personen).
+#: Upper bound of rows held in memory AND written in one statement per batch.
+#: It limits the rows themselves, not just the person IDs read ahead: a bound on
+#: the IDs alone would let ``pending`` collect every event of 500 persons.
 _CHUNK = 500
 
 
@@ -123,27 +120,25 @@ def _backfill(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    # ``atomic = False`` — bewusst, mit Begruendung (Review):
+    # ``atomic = False`` on purpose:
     #
-    # Der Backfill beruehrt potenziell jede Ereigniszeile einer Installation.
-    # In EINER Transaktion haelt er deren Zeilensperren bis zum Ende des
-    # gesamten Laufs; auf einem gewachsenen Bestand ist das eine
-    # ausfallzeit-lange Sperre, und die Chargen-Schleife brächte dann gar
-    # nichts — genau der Einwand des Re-Reviews. Ohne die aeussere Transaktion
-    # committet jeder Block einzeln, die Sperren fallen sofort wieder.
+    # The backfill can touch every event row of an installation. In ONE
+    # transaction it would hold those row locks until the whole run ends; on a
+    # grown dataset that is a lock as long as an outage, and the batch loop
+    # would gain nothing. Without the outer transaction every batch commits on
+    # its own and releases its locks at once.
     #
-    # Vertretbar ist das NUR, weil der Lauf idempotent ist: bereits
-    # gebucketete Ereignisse und bereits zurueckgesetzte ``contact_stage``
-    # fallen aus der Aenderungsmenge (gepinnt in
-    # ``test_tombstone_backfill_migration.py::test_is_idempotent``). Bricht der
-    # Lauf ab, markiert Django die Migration als NICHT angewendet, der naechste
-    # ``migrate`` faengt von vorne an und ueberspringt das bereits Erledigte.
+    # This is acceptable ONLY because the run is idempotent: events already
+    # bucketed and ``contact_stage`` values already reset drop out of the set
+    # to change (pinned in
+    # ``test_tombstone_backfill_migration.py::test_is_idempotent``). If the run
+    # aborts, Django records the migration as NOT applied, and the next
+    # ``migrate`` starts over and skips what is already done.
     #
-    # Preis, ehrlich benannt: zwischen Abbruch und Wiederholung ist der
-    # Bestand teil-generalisiert, waehrend der Export-Marker
-    # ``event_timestamps_generalized`` bereits ``true`` liefert. Das ist ein
-    # sichtbarer Zustand (``migrate`` endet mit Fehler, das Deployment stoppt),
-    # kein stiller — und der Wiederholungslauf loest ihn auf.
+    # The price: between abort and repeat the data is partly generalised while
+    # the export marker ``event_timestamps_generalized`` already reads
+    # ``true``. That state is visible (``migrate`` ends with an error and the
+    # deployment stops), and the repeated run resolves it.
     atomic = False
 
     dependencies = [

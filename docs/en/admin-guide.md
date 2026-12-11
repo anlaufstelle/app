@@ -354,7 +354,7 @@ Service-layer hard limits as defense-in-depth (independent of the per-facility c
 | `APP_IMAGE_DIGEST` | empty | Additionally binds the image to an immutable digest; written with a leading `@`, e.g. `@sha256:…`. Compose appends the value unchanged to the tag from `APP_VERSION` (Operations Runbook § 8.4a). |
 | `GUNICORN_WORKERS` | `3` | Number of Gunicorn workers in the `web` service (read by `docker-entrypoint.sh`). |
 | `GUNICORN_TIMEOUT` | `120` | Worker timeout in seconds; must be greater than `CLAMAV_TIMEOUT`. `check --deploy` reports `core.W006` if `FILE_VAULT_MAX_UPLOAD_FILES × CLAMAV_TIMEOUT` reaches or exceeds the value – with the defaults (300 s) that is the case. See [Ops Runbook § 5.4](ops-runbook.md#54-gunicorn-timeout), #3034. |
-| `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS` | `10` (demo and barbara: `15`) | Time budget in seconds for protection changes of document types and field templates in the configuration screens. At most a third of `GUNICORN_TIMEOUT`; an empty or non-positive value counts as `10`. |
+| `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS` | `10` (demo and some operator stacks: `15`) | Time budget in seconds for protection changes of document types and field templates in the configuration screens. At most a third of `GUNICORN_TIMEOUT`; an empty or non-positive value counts as `10`. |
 | `REDIS_URL` | Compose: `redis://redis:6379/1` (with `REDIS_PASSWORD` set: `redis://:<password>@redis:6379/1`) | Shared cache for rate limits and health-detail caching. A custom value points to an external Redis; a deliberately empty value (`REDIS_URL=`) switches to the database cache. |
 | `REDIS_PASSWORD` | empty | Password of the delivered `redis` service; URL-safe characters only. When empty, `check --deploy` reports the warning `core.W004` (see [Step 4](#step-4-start-the-stack)). |
 | `SOURCE_CODE_URL` | `https://github.com/anlaufstelle/app` | Source-code link in the footer (AGPL § 13). Forks and modified installations enter their own source mirror here. |
@@ -2824,5 +2824,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: f4a19e2cf9bddc92adf1db311f3fa11d0e662c8d -->
-<!-- translation-date: 2026-12-10 -->
+<!-- source-hash: 1375a8c87ec6d88662174b9e9e5308caf8ba64c8 -->
+<!-- translation-date: 2026-12-11 -->
