@@ -333,6 +333,10 @@ class TestGuardMechanics:
         assert not violations_in_html("core:system_audit_list", html, "super_admin")
         assert violations_in_html("core:system_audit_list", html, "facility_admin")
 
+    def test_checks_personal_list_links_against_the_target_list_kind(self):
+        html = '<a href="/list-columns/events/">Spalten anpassen</a>'
+        assert violations_in_html("core:system_audit_list", html, "super_admin")
+
     def test_detects_a_form_action_to_a_narrower_route(self):
         html = '<form method="post" action="/clients/new/"></form>'
         assert violations_in_html("core:client_list", html, "assistant")

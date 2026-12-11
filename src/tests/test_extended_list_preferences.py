@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Client, DocumentType, DocumentTypeField, Event, FieldTemplate, PersonalListColumns
+from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.list_columns import column_configuration, default_column_keys, save_columns
 from core.services.saved_list_filters import (
     make_definition,
@@ -174,3 +175,55 @@ def test_system_and_facility_configuration_routing(client, admin_user, super_adm
 
     route = reverse("core:saved_filter_manage", kwargs={"list_kind": "system_audit"})
     assert client.get(route).status_code == 200
+
+
+def test_unconfigured_list_keeps_its_order_and_opens_the_record_from_the_id(admin_user):
+    config = column_configuration(request_for(admin_user), "doctype")
+
+    assert not config["customized"]
+    assert [column["key"] for column in config["columns"]][:3] == ["own:base:id", "own:base:name", "own:base:slug"]
+    assert config["layout"] == {"quick_filters": [], "linked_columns": ["own:base:id"], "pinned_filters": []}
+
+
+@pytest.mark.parametrize("kind", ["system_audit", "system_holds"])
+def test_system_facility_choices_require_the_system_role(kind, facility, admin_user, super_admin_user):
+    facility_filter = EXTENDED_LISTS[kind].filters["facility"]
+
+    with pytest.raises(PermissionDenied):
+        facility_filter.options(facility, admin_user)
+    assert (facility.pk, facility.name) in facility_filter.options(None, super_admin_user)
+
+
+def test_pinned_toolbar_filters_belong_to_the_account_that_chose_them(client, facility, staff_user, lead_user):
+    definition = make_definition("activities", {"object_type": "client"}, facility, staff_user)
+    saved = mutate_saved_filter(facility, staff_user, "activities", "create", name="Personen", definition=definition)
+    editor = reverse("core:list_columns", kwargs={"list_kind": "activities"})
+    data = {"operation": "save", "columns": ["own:base:verb"], "revision": 0, "layout_present": "1"}
+
+    client.force_login(staff_user)
+    assert client.post(editor, {**data, "pinned_filters": [str(saved.pk)]}).status_code == 302
+    pins = client.get(reverse("core:activity_list")).context["saved_filter_ui"]["pins"]
+    assert [pin["name"] for pin in pins] == ["Personen"]
+
+    client.force_login(lead_user)
+    assert client.get(reverse("core:activity_list")).context["saved_filter_ui"]["pins"] == []
+    # Nor can another account pin a filter it does not own.
+    refused = client.post(editor, {**data, "pinned_filters": [str(saved.pk)]})
+    assert refused.status_code == 400
+    assert not PersonalListColumns.objects.filter(owner=lead_user).exists()
+
+
+def test_list_without_layout_choices_still_shows_its_chosen_columns(client, admin_user):
+    """The trash lists offer no filters; their editor marks the layout all the same."""
+    client.force_login(admin_user)
+    route = reverse("core:list_columns", kwargs={"list_kind": "clients_trash"})
+    assert 'name="layout_present"' in client.get(route).content.decode()
+    data = {"operation": "save", "columns": ["own:base:deleted_at"], "revision": 0, "layout_present": "1"}
+
+    assert client.post(route, data).status_code == 302
+
+    columns = column_configuration(request_for(admin_user), "clients_trash")["columns"]
+    assert [column["key"] for column in columns] == ["own:base:deleted_at"]
+    preference = PersonalListColumns.objects.get(owner=admin_user, list_kind="clients_trash")
+    empty = {**data, "columns": [], "revision": preference.revision, "preference_id": preference.pk}
+    assert "Wählen Sie mindestens eine Spalte." in client.post(route, empty).content.decode()

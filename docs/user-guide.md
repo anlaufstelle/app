@@ -599,12 +599,26 @@ Jede Zeile weist aus, **woran** die Datei hängt: **Ereignis**, **Person** oder 
 
 ### Filter
 
-Zwei Filter oberhalb der Tabelle:
+Drei Filter oberhalb der Tabelle:
 
 - **Dokumentationstyp** — nur Anhänge zu Datensätzen eines bestimmten Typs (z. B. „Beratungsgespräch", „Aufnahmebogen"). Angeboten werden nur Typen, die Sie laut Ihrer Rolle einsehen dürfen.
 - **Personen** — alle Anhänge zu einem bestimmten Pseudonym. Der Filter greift über **alle drei** Wege, auf denen eine Datei zu einer Person gehört: über ihr Ereignis, direkt an der Person und über einen ihrer Fälle.
+- **Dateityp** — Auswahl eines Formats (PDF, JPEG, PNG, GIF, WebP, TIFF, BMP, SVG, HEIC, DOCX, XLSX, PPTX, ODT, ODS, ODP, DOC, XLS, TXT, CSV oder ZIP), maßgeblich ist der Typ, den der Browser beim Hochladen gemeldet hat, nicht der erkannte Inhalt. Ein Freitextfeld dafür gibt es nicht.
 
 Die Filter sind kombinierbar und aktualisieren die Liste via HTMX ohne kompletten Seitenreload.
+
+### Suche im Dateinamen
+
+Über der Tabelle steht ein eigenes Suchfeld mit der Schaltfläche **Dateiname suchen**. Wie gesucht wird, hängt davon ab, worauf die Liste eingegrenzt ist:
+
+- **Auf eine Person, einen Fall oder ein Ereignis eingegrenzt** (Feld **Person-ID** oder der Link zu den Dateien auf der Detailseite): Ein **Teil des Dateinamens** genügt.
+- **Ohne diese Eingrenzung**, also in der ganzen Einrichtung: Gefunden wird nur der **vollständige Dateiname** mit Endung. Der Filter **Dokumentationstyp** ändert daran nichts.
+
+Groß- und Kleinschreibung spielt keine Rolle. Treffer und Trefferzahl umfassen nur Dateien, die Sie nach den Regeln unter [Sichtbarkeit](#sichtbarkeit) auch in der Liste sehen. Verglichen wird der Name der aktuellen Version, nicht der von Vorversionen. In der Ansicht **Entfernte Dateien** (Leitung und Administration) durchsucht die Suche die entfernten Dateien. Die gewählten Filter und die Sortierung der Liste gelten auch für die Treffer.
+
+Umfasst die Auswahl mehr als 5.000 Dateien, sucht die Anwendung nicht, sondern bittet Sie, die Liste einzugrenzen. Je Konto sind höchstens 120 Suchanfragen pro Stunde möglich; das Blättern in den Treffern zählt mit.
+
+Dateinamen können Angaben zu Personen enthalten. Der Suchbegriff erscheint deshalb nicht in der Adresszeile und wird weder in gespeicherten Filtern noch im Audit-Log festgehalten. Der Rücklink **Dateien** führt zur Liste mit denselben Filtern zurück.
 
 ### Herunterladen
 

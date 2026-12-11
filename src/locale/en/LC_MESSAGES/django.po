@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 11:37+0100\n"
+"POT-Creation-Date: 2026-12-11 13:59+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -17477,10 +17477,6 @@ msgstr ""
 "If you confirm now, the unsent entries on this device will be permanently "
 "lost."
 
-#: src/templates/core/attachments/list.html:7
-msgid "Dateityp suchen"
-msgstr "Search by file type"
-
 #: src/templates/core/events/partials/day_heading.html:4
 #, python-format
 msgid "%(count)s Ereignis"
@@ -19151,6 +19147,39 @@ msgid ""
 msgstr ""
 "Field template %(slug)s uses a reserved identifier and cannot be transferred to another "
 "facility. Exclude this template and any document types that reference it from the export."
+
+#: src/templates/core/attachments/name_search.html
+msgid "Bitte geben Sie einen Dateinamen ein."
+msgstr "Please enter a file name."
+
+#: src/templates/core/attachments/partials/name_search_form.html
+msgid "Dateiname suchen"
+msgstr "Search file name"
+
+#: src/templates/core/attachments/name_search.html
+#, python-format
+msgid "Die Auswahl umfasst mehr als %(limit)s Dateien. Grenzen Sie die Dateiliste nach Person, Fall, Ereignis oder Dokumentationstyp ein und suchen Sie erneut."
+msgstr "The selection holds more than %(limit)s files. Narrow the file list by person, case, event or document type and search again."
+
+#: src/templates/core/attachments/partials/name_search_form.html
+msgid "Findet jeden Teil des Namens. Groß- und Kleinschreibung spielt keine Rolle."
+msgstr "Finds any part of the name. Upper and lower case do not matter."
+
+#: src/templates/core/attachments/partials/name_search_form.html
+msgid "Findet nur den vollständigen Namen mit Endung. Teiltreffer gibt es, wenn die Liste auf eine Person, einen Fall oder ein Ereignis eingegrenzt ist."
+msgstr "Finds only the complete name including the extension. Partial matches are available when the list is narrowed to a person, a case or an event."
+
+#: src/templates/core/attachments/name_search.html
+msgid "Suche im Dateinamen"
+msgstr "File name search"
+
+#: src/templates/core/attachments/partials/name_search_form.html
+msgid "Teil des Dateinamens"
+msgstr "Part of the file name"
+
+#: src/templates/core/attachments/partials/name_search_form.html
+msgid "Vollständiger Dateiname"
+msgstr "Complete file name"
 
 #: src/templates/core/import/upload.html
 msgid "Personen und Ereignisse lassen sich erst wieder importieren, wenn das Modul eingeschaltet ist."

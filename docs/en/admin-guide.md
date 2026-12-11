@@ -1461,6 +1461,10 @@ For events, persons and cases, **soft-deleted records are rotated too**. That is
 - Per request: Caddy rejects requests above `request_body max_size` (**1100 MiB**, sized for 20 files of 50 MB per field) with HTTP 413. The value in the `Caddyfile` does not follow a changed per-file limit automatically; after raising `FILE_VAULT_MAX_UPLOAD_BYTES` or `FILE_VAULT_MAX_UPLOAD_FILES`, adjust it as well (Operations Runbook § 5.7).
 - Django's `DATA_UPLOAD_MAX_MEMORY_SIZE` (2.5 MB, fixed in `prod.py`) only limits form data without files and is no limit for attachments.
 
+#### File name search
+
+The search in the file overview decrypts the file names of the selection on every request: with more than 5,000 files it does not search but asks you to narrow the list, and each account can send at most 120 search requests per hour (paging through the matches counts).
+
 #### Storage Quotas
 
 The upload limit above applies **per file**. Refs #2129 adds a cap on the **sum** of all file attachments **per facility**. The reason is multi-tenant operation: without a quota, one facility can fill the shared `MEDIA_ROOT` with nothing but legitimate uploads -- and the consequences (upload failures, backup failures) hit **every** facility on the instance. The disk check in `/health/` reports a full volume, it does not prevent one, and it knows nothing about facilities.
@@ -2820,5 +2824,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: bf761479767465d9b4c51d4e0a1232f336ffc79c -->
+<!-- source-hash: f4a19e2cf9bddc92adf1db311f3fa11d0e662c8d -->
 <!-- translation-date: 2026-12-10 -->

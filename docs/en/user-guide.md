@@ -601,12 +601,26 @@ Each row states **what** the file is attached to: **Event**, **Person**, or **Ca
 
 ### Filters
 
-Two filters above the table:
+Three filters above the table:
 
 - **Document type** -- only attachments belonging to records of a specific type (e.g., "Counseling", "Intake form"). Only types you are allowed to view according to your role are offered.
 - **Person** -- all attachments for a specific pseudonym. The filter covers **all three** paths by which a file can belong to a person: via their event, directly on the person, and via one of their cases.
+- **File type** -- choose a format (PDF, JPEG, PNG, GIF, WebP, TIFF, BMP, SVG, HEIC, DOCX, XLSX, PPTX, ODT, ODS, ODP, DOC, XLS, TXT, CSV, or ZIP); what counts is the type the browser reported at upload, not the detected content. There is no free text field for it.
 
 The filters can be combined and update the list via HTMX without a full page reload.
+
+### Searching by file name
+
+Above the table there is a separate search field with the button **Search file name**. How the search matches depends on what the list is narrowed to:
+
+- **Narrowed to a person, a case, or an event** (the **Person ID** field or the link to the files on the detail page): **part of the file name** is enough.
+- **Without such narrowing**, that is across the whole facility: only the **complete file name** including the extension is found. The **Document type** filter does not change this.
+
+Upper and lower case do not matter. Results and the result count only include files that you also see in the list according to the rules under [Visibility](#visibility). The name of the current version is compared, not that of previous versions. In the **Removed files** view (managers and administration) the search covers the removed files. The chosen filters and the sorting of the list apply to the results as well.
+
+If the selection holds more than 5,000 files, the application does not search and asks you to narrow the list instead. Each account can send at most 120 searches per hour; paging through the results counts as well.
+
+File names can contain information about people. The search term therefore does not appear in the address bar and is recorded neither in saved filters nor in the audit log. The back link **Files** returns to the list with the same filters.
 
 ### Download
 
@@ -1473,5 +1487,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: e5200ec8a0cd3da36c772251dfb3d6262454d2d1 -->
+<!-- source-hash: 9c6fe2c75bacad90fc76b0c60e182a626ac2ae3f -->
 <!-- translation-date: 2026-12-10 -->

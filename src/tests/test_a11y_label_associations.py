@@ -137,3 +137,15 @@ def test_person_label_targets_the_combobox_input(client, staff_user, url_name):
     target = [(f, d) for f, d, _ in dom.labels if f == "client-autocomplete-input"][0]
     assert target[1] == "inputId" and attrs[":id"] == "inputId"
     assert not [i for i, n in Counter(dom.ids).items() if n > 1]
+
+
+def test_shared_table_filters_have_an_explicit_label(client, admin_user):
+    """Refs #2973: every filter control of a shared list frame is bound to a label."""
+    dom = _dom(_page(client, admin_user, reverse("core:config_doctype_list")))
+
+    for key in ("entity_type", "is_active"):
+        control_id = f"table-filter-{key}"
+        tag, attrs = dom.tags[control_id]
+        assert tag == "select" and attrs["name"] == key
+        assert _label_for(dom, control_id)
+    assert not [control_id for control_id, count in Counter(dom.ids).items() if count > 1]

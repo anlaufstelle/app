@@ -6,7 +6,13 @@
     <table class="list-table">
         <thead>
             <tr>
+                {% if name_search %}
+                {# Refs #2973: sort links would be plain GET requests and drop the posted term. #}
+                {% for column in list_columns.columns %}<th scope="col">{{ column.label }}</th>{% endfor %}
+                <th scope="col">{% trans "Aktionen" %}</th>
+                {% else %}
                 {% include "components/_standard_table_headers.html" with has_actions=True %}
+                {% endif %}
             </tr>
         </thead>
         <tbody>
@@ -87,12 +93,16 @@
     </table>
 </div>
 
+{% if name_search %}
+{% include "core/attachments/partials/name_search_pagination.html" %}
+{% else %}
 {% include "components/_pagination.html" with page=standard_table_page extra_params=pagination_params %}
+{% endif %}
 
 {% else %}
 {# Refs #1874: eigene Leermeldung fuer die Entfernt-Ansicht — „Keine Dateien gefunden" #}
 {# laese sich dort als Filterfehler statt als aufgeraeumter Zustand. #}
-{% if show_removed %}
+{% if show_removed and not name_search %}
 {% include "components/_empty_state.html" with icon="paperclip" message=_("Keine entfernten Dateien") %}
 {% else %}
 {% include "components/_empty_state.html" with icon="paperclip" message=_("Keine Dateien gefunden") %}

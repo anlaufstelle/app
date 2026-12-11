@@ -785,6 +785,9 @@ _MIME_EQUIVALENCE = {
     # JPEG: Browser sendet manchmal "image/jpg" statt des offiziellen "image/jpeg"
     "jpg": {"image/jpeg", "image/jpg"},
     "jpeg": {"image/jpeg", "image/jpg"},
+    # Second names browsers report for plain archives and bitmaps.
+    "zip": {"application/zip", "application/x-zip-compressed"},
+    "bmp": {"image/bmp", "image/x-ms-bmp"},
 }
 
 

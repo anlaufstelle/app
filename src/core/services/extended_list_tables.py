@@ -120,6 +120,39 @@ def _audit_facilities(facility, user):
     return [("__null__", _("System")), *_facilities(facility, user)]
 
 
+# The types the file overview can be narrowed to. Compared is the type the
+# browser reported at upload, not the detected content.
+ATTACHMENT_MIME_TYPES = (
+    ("application/pdf", "PDF"),
+    ("image/jpeg", "JPEG"),
+    ("image/png", "PNG"),
+    ("image/gif", "GIF"),
+    ("image/webp", "WebP"),
+    ("image/tiff", "TIFF"),
+    ("image/bmp", "BMP"),
+    ("image/svg+xml", "SVG"),
+    ("image/heic", "HEIC"),
+    ("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "DOCX"),
+    ("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "XLSX"),
+    ("application/vnd.openxmlformats-officedocument.presentationml.presentation", "PPTX"),
+    ("application/vnd.oasis.opendocument.text", "ODT"),
+    ("application/vnd.oasis.opendocument.spreadsheet", "ODS"),
+    ("application/vnd.oasis.opendocument.presentation", "ODP"),
+    ("application/msword", "DOC"),
+    ("application/vnd.ms-excel", "XLS"),
+    ("text/plain", "TXT"),
+    ("text/csv", "CSV"),
+    ("application/zip", "ZIP"),
+)
+# Second names of a listed type. A file is stored under the name the browser
+# reported; the upload check accepts each of these for the matching extension.
+ATTACHMENT_MIME_ALIASES = {
+    "image/jpeg": ("image/jpg",),
+    "image/bmp": ("image/x-ms-bmp",),
+    "application/zip": ("application/x-zip-compressed",),
+}
+
+
 def _document_types(facility, user):
     choices = (
         DocumentType.objects.for_facility(facility)
@@ -265,7 +298,10 @@ EXTENDED_LISTS = {
             "created_at": TableColumn(_("Datum"), "created_at"),
             "created_by": TableColumn(_("Erstellt von"), "created_by__username", visible=False, value_optional=True),
         },
-        {"document_type": TableFilter(_("Dokumentationstyp"), _document_types)},
+        {
+            "document_type": TableFilter(_("Dokumentationstyp"), _document_types),
+            "mime_type": TableFilter(_("Dateityp"), ATTACHMENT_MIME_TYPES),
+        },
         context_filters={
             "client": TableFilter(_("Person"), validator=_attachment_context_filter("client")),
             "case": TableFilter(_("Fall"), validator=_attachment_context_filter("case")),

@@ -893,7 +893,8 @@ class TestRemovedOverviewIsReachable:
         content = client.get(reverse(LIST_URL_NAME), {"removed": "1"}).content.decode()
         leiste = content.split('<form id="standard-table-filters"', 1)[1].split("</form>", 1)[0]
         assert 'hx-trigger="submit, change target:[data-standard-table-filter]"' in leiste
-        assert 'hx-include="#standard-table-filters"' in leiste
+        # The file overview has no free text search; the bar sends only its filters.
+        assert 'name="q"' not in leiste
         assert '<input type="hidden" name="removed" value="1">' in leiste
 
 

@@ -2,6 +2,7 @@
 
 import logging
 import uuid
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
@@ -13,6 +14,7 @@ from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.decorators.debug import sensitive_post_parameters
 
 from core.constants import RATELIMIT_FREQUENT, RATELIMIT_MUTATION
 from core.models import AuditLog, Client, DocumentType, FieldTemplate, LegalHold
@@ -35,12 +37,16 @@ from core.services.compliance import (
     user_can_see_document_type,
     visible_attachments_for_user,
 )
+from core.services.extended_list_tables import ATTACHMENT_MIME_ALIASES, ATTACHMENT_MIME_TYPES
 from core.services.file_vault import (
     filename_audit_fields,
     get_attachment_path,
     get_decrypted_file_stream,
     get_original_filename,
+    name_search,
 )
+from core.services.list_columns import column_configuration, list_column_context
+from core.services.list_ordering import apply_list_ordering
 from core.services.scoping import get_scoped_object
 from core.utils.downloads import safe_download_response
 from core.utils.formatting import format_file_size
@@ -51,6 +57,7 @@ from core.views.mixins import (
     FeatureRequiredMixin,
     HTMXPartialMixin,
     LeadOrAdminRequiredMixin,
+    PaginatedListMixin,
     StaffRequiredMixin,
 )
 from core.views.standard_table import StandardTableMixin
@@ -218,41 +225,8 @@ class FileVaultRequiredMixin(FeatureRequiredMixin):
     required_feature = "file_vault"
 
 
-class AttachmentListView(
-    AssistantOrAboveRequiredMixin, FileVaultRequiredMixin, StandardTableMixin, HTMXPartialMixin, View
-):
-    """Zentrale Datei-Uebersicht einer Einrichtung — owner-generisch.
-
-    M24/AP4 (Refs #1738, ADR-039): Anhaenge haengen an Ereignis, Person ODER
-    Fall. Das Basis-Queryset scopt deshalb **direkt** ueber
-    ``Attachment.facility`` (nicht mehr ueber den Join ``event__facility``) —
-    eine personen-/falleigene Zeile waere ueber den Event-Join unsichtbar
-    gewesen.
-
-    Die Sichtbarkeitsregeln gelten vor Trefferzählung und Seitennavigation:
-
-    * Owner nicht im Papierkorb (je Owner-Typ, ``NULL``-tolerant),
-    * Doc-Type-Sensitivity des Owners ueber eine ``Coalesce``-Annotation ueber
-      alle drei Owner — **fail-closed**, wenn der Owner keinen Typ hat,
-    * Feld-Sensitivity des ``field_template`` (Override oder Erbe),
-    * Assistenz sieht keine fall-eigenen Zeilen (ADR-039 §12: Faelle sind fuer
-      sie unsichtbar) — und im Dropdown auch keine Fall-Typnamen.
-
-    B4 (Refs #1781, Maintainer-Entscheid #1785): die Liste zeigt nur
-    **Ketten-Spitzen** (``is_current=True``). Ersetzte Vorversionen erschienen
-    bis dahin als eigene Zeilen — dieselbe Datei mehrfach, mit identischem
-    Owner und ohne Hinweis darauf, welche die aktuelle ist. Die Kettenlaenge
-    kommt stattdessen als Badge mit (``version_count``).
-
-    Refs #1874: ``?removed=1`` schaltet fuer Leitung/Anwendungsbetreuung auf die
-    **entfernten** Ketten-Spitzen um — der Einstieg in das ersatzlose Loeschen
-    einer Datei, die zuvor nur ueber die Checkbox „Entfernen" aus der
-    Dokumentation genommen wurde. Alle uebrigen Filter und Sichtbarkeits-Schnitte
-    gelten dort unveraendert; nur der ``deleted_at``-Filter kippt.
-    """
-
-    template_name = "core/attachments/list.html"
-    partial_template_name = "core/attachments/partials/attachment_table.html"
+class AttachmentOverviewMixin:
+    """Scope and rows shared by the file overview and the file name search."""
 
     #: Beschriftung der Spalte „Zugeordnet zu" je Owner-Typ.
     OWNER_LABELS = {
@@ -267,14 +241,14 @@ class AttachmentListView(
         "case": "core:case_detail",
     }
 
-    table_kind = "attachments"
-    search_fields = ["mime_type"]
-    table_extra_filter_labels = {"client": _("Person-ID"), "case": _("Fall-ID"), "event": _("Ereignis-ID")}
+    def scoped_attachments(self, request):
+        """Visible attachments narrowed by the filters of the query string.
 
-    def get(self, request):
+        Returns the queryset and the filter values that took effect; a filter
+        of a disabled module and a refused ``removed`` stay empty.
+        """
         facility = request.current_facility
         user = request.user
-        allowed = allowed_sensitivities_for_user(user)
         # Refs #1874: Zweite Ansicht derselben Liste — die **entfernten**
         # Ketten-Spitzen. Ohne sie war der Anlassfall des Tickets eine
         # Sackgasse: wer die irrtuemlich hochgeladene Datei zuerst ueber die
@@ -336,35 +310,42 @@ class AttachmentListView(
         if event_id:
             attachments = self._filter_by_uuid(attachments, event_id, lambda value: Q(event_id=value))
 
-        page = self.paginate(self.table_queryset(attachments.select_related("created_by")), request)
-        held = _held_attachments(facility, page) if page and user.is_lead_or_admin else set()
-        visible = [self._build_row(user, attachment, hold_blocked=attachment.pk in held) for attachment in page]
+        # Only a type from the fixed list takes effect and is echoed back.
+        mime_type = request.GET.get("mime_type", "")
+        mime_type = mime_type if mime_type in dict(ATTACHMENT_MIME_TYPES) else ""
+        if mime_type:
+            attachments = attachments.filter(mime_type__in=(mime_type, *ATTACHMENT_MIME_ALIASES.get(mime_type, ())))
+
         filters = {
             "document_type": doc_type_id,
+            "mime_type": mime_type,
             "client": client_id,
             "case": case_id,
             "event": event_id,
             "removed": "1" if show_removed else "",
         }
-        context = {
-            **self.table_context(page, filters),
-            "creator_columns_oob": self.is_htmx(),
-            "attachments": visible,
-            "doc_types": self._filter_doc_types(facility, user, allowed),
-            "selected_doc_type": doc_type_id or "",
-            "selected_client": client_id or "",
-            # Refs #1813 T4: fuers HTMX-Nachladen (Partial-Filter-Requests
-            # tragen die Query-Parameter erneut mit, siehe selected_client).
-            "selected_case": case_id or "",
-            "selected_event": event_id or "",
-            # Refs #1874: steuert Umschalter, Badge und Leermeldung; nur
-            # Leitung/Anwendungsbetreuung kann ihn ueberhaupt auf ``True``
-            # bringen (siehe oben).
-            "show_removed": show_removed,
-            "may_purge": user.is_lead_or_admin,
-        }
+        return attachments, filters
 
-        return self.render_htmx_or_full(context)
+    def name_search_context(self, request, filters, term=""):
+        """Form data of the file name search for the current filters.
+
+        The term is posted; the query string of the action keeps only the
+        filters and the ordering.
+        """
+        params = {key: value for key, value in filters.items() if value}
+        if sort := request.GET.get("sort", "").strip():
+            params["sort"] = sort
+        action = reverse("core:attachment_name_search")
+        list_url = reverse("core:attachment_list")
+        query = f"?{urlencode(params)}" if params else ""
+        return {
+            "name_search_action": action + query,
+            # Prefix for the page links of the results, which post the form again.
+            "name_search_page_action": f"{action}{query}{'&' if query else '?'}page=",
+            "name_search_list_url": list_url + query,
+            "name_search_partial": any(filters[key] for key in ("client", "case", "event")),
+            "name_search_term": term,
+        }
 
     @staticmethod
     def _filter_by_uuid(queryset, raw_value, condition):
@@ -386,40 +367,16 @@ class AttachmentListView(
             return queryset.none()
         return queryset.filter(condition(raw_value))
 
-    def _filter_doc_types(self, facility, user, allowed):
-        """Dokumentationstypen fuer das Filter-Dropdown.
-
-        E21-Revision (Refs #1738): Der Filter ist ein DATEI-Filter, kein
-        Ereignis-Filter. Angeboten werden aktive Typen ALLER drei
-        Entitaetsarten, aber nur solche **mit einem FILE-Feld** — ein Typ ohne
-        Datei-Feld kann hier nie ein Ergebnis liefern. Die uebrigen fuenf
-        E21-Stellen (Event-Dropdowns) bleiben unveraendert event-only.
-
-        B2 (Refs #1738, Security): Sensitivity-Filter wie auf den Zeilen — der
-        Typname ist selbst eine Information. Und ohne den Fall-Ausschluss
-        erfuehre die Assistenz hier die Namen der Fall-Typen, deren Zeilen sie
-        gerade nicht sehen darf.
-        """
-        doc_types = (
-            DocumentType.objects.for_facility(facility)
-            .filter(
-                is_active=True,
-                sensitivity__in=allowed,
-                fields__field_template__field_type=FieldTemplate.FieldType.FILE,
-            )
-            .distinct()
-            .order_by("name")
-        )
-        if not user.is_staff_or_above or "cases" not in user.facility_features:
-            doc_types = doc_types.exclude(entity_type=DocumentType.EntityType.CASE)
-        return doc_types
+    def build_rows(self, request, page):
+        user = request.user
+        held = _held_attachments(request.current_facility, page) if page and user.is_lead_or_admin else set()
+        return [self._build_row(user, attachment, hold_blocked=attachment.pk in held) for attachment in page]
 
     def _build_row(self, user, attachment, *, hold_blocked=False):
-        """Anzeige-Dict einer Zeile inklusive Owner-Spalte „Zugeordnet zu".
+        """Display data of one row, including the owner column.
 
-        ``attachment.owner`` branch't auf die ``*_id``-Spalten und greift erst
-        dann auf die Relation zu — die steht durch das ``select_related`` oben
-        bereits im Speicher (kein N+1).
+        ``attachment.owner`` branches on the ``*_id`` columns before touching
+        the relation, which ``select_related`` already holds (no N+1).
         """
         owner_type = attachment.owner_type
         owner = attachment.owner
@@ -456,6 +413,171 @@ class AttachmentListView(
             # Badge erst ab 2 — bei genau einer Version waere er nur Rauschen.
             "version_count": attachment.version_count,
         }
+
+
+class AttachmentListView(
+    AssistantOrAboveRequiredMixin,
+    FileVaultRequiredMixin,
+    AttachmentOverviewMixin,
+    StandardTableMixin,
+    HTMXPartialMixin,
+    View,
+):
+    """Zentrale Datei-Uebersicht einer Einrichtung — owner-generisch.
+
+    M24/AP4 (Refs #1738, ADR-039): Anhaenge haengen an Ereignis, Person ODER
+    Fall. Das Basis-Queryset scopt deshalb **direkt** ueber
+    ``Attachment.facility`` (nicht mehr ueber den Join ``event__facility``) —
+    eine personen-/falleigene Zeile waere ueber den Event-Join unsichtbar
+    gewesen.
+
+    Die Sichtbarkeitsregeln gelten vor Trefferzählung und Seitennavigation:
+
+    * Owner nicht im Papierkorb (je Owner-Typ, ``NULL``-tolerant),
+    * Doc-Type-Sensitivity des Owners ueber eine ``Coalesce``-Annotation ueber
+      alle drei Owner — **fail-closed**, wenn der Owner keinen Typ hat,
+    * Feld-Sensitivity des ``field_template`` (Override oder Erbe),
+    * Assistenz sieht keine fall-eigenen Zeilen (ADR-039 §12: Faelle sind fuer
+      sie unsichtbar) — und im Dropdown auch keine Fall-Typnamen.
+
+    B4 (Refs #1781, Maintainer-Entscheid #1785): die Liste zeigt nur
+    **Ketten-Spitzen** (``is_current=True``). Ersetzte Vorversionen erschienen
+    bis dahin als eigene Zeilen — dieselbe Datei mehrfach, mit identischem
+    Owner und ohne Hinweis darauf, welche die aktuelle ist. Die Kettenlaenge
+    kommt stattdessen als Badge mit (``version_count``).
+
+    Refs #1874: ``?removed=1`` schaltet fuer Leitung/Anwendungsbetreuung auf die
+    **entfernten** Ketten-Spitzen um — der Einstieg in das ersatzlose Loeschen
+    einer Datei, die zuvor nur ueber die Checkbox „Entfernen" aus der
+    Dokumentation genommen wurde. Alle uebrigen Filter und Sichtbarkeits-Schnitte
+    gelten dort unveraendert; nur der ``deleted_at``-Filter kippt.
+    """
+
+    template_name = "core/attachments/list.html"
+    partial_template_name = "core/attachments/partials/attachment_table.html"
+
+    table_kind = "attachments"
+    table_extra_filter_labels = {"client": _("Person-ID"), "case": _("Fall-ID"), "event": _("Ereignis-ID")}
+
+    def get_search_term(self, request):
+        # Typed text would stay in the address and the access log, and on
+        # this page it is likely a file or person name. The list has no
+        # free text search; file types are a selection.
+        return ""
+
+    def get(self, request):
+        facility = request.current_facility
+        user = request.user
+        allowed = allowed_sensitivities_for_user(user)
+        attachments, filters = self.scoped_attachments(request)
+        show_removed = bool(filters["removed"])
+
+        page = self.paginate(self.table_queryset(attachments.select_related("created_by")), request)
+        context = {
+            **self.table_context(page, filters),
+            **self.name_search_context(request, filters),
+            # Not even the filter bar's field for browsers without JavaScript.
+            "filter_without_term": True,
+            "creator_columns_oob": self.is_htmx(),
+            "attachments": self.build_rows(request, page),
+            "doc_types": self._filter_doc_types(facility, user, allowed),
+            "selected_doc_type": filters["document_type"] or "",
+            "selected_client": filters["client"] or "",
+            # Refs #1813 T4: fuers HTMX-Nachladen (Partial-Filter-Requests
+            # tragen die Query-Parameter erneut mit, siehe selected_client).
+            "selected_case": filters["case"] or "",
+            "selected_event": filters["event"] or "",
+            # Refs #1874: steuert Umschalter, Badge und Leermeldung; nur
+            # Leitung/Anwendungsbetreuung kann ihn ueberhaupt auf ``True``
+            # bringen (siehe ``scoped_attachments``).
+            "show_removed": show_removed,
+            "may_purge": user.is_lead_or_admin,
+        }
+
+        return self.render_htmx_or_full(context)
+
+    def _filter_doc_types(self, facility, user, allowed):
+        """Dokumentationstypen fuer das Filter-Dropdown.
+
+        E21-Revision (Refs #1738): Der Filter ist ein DATEI-Filter, kein
+        Ereignis-Filter. Angeboten werden aktive Typen ALLER drei
+        Entitaetsarten, aber nur solche **mit einem FILE-Feld** — ein Typ ohne
+        Datei-Feld kann hier nie ein Ergebnis liefern. Die uebrigen fuenf
+        E21-Stellen (Event-Dropdowns) bleiben unveraendert event-only.
+
+        B2 (Refs #1738, Security): Sensitivity-Filter wie auf den Zeilen — der
+        Typname ist selbst eine Information. Und ohne den Fall-Ausschluss
+        erfuehre die Assistenz hier die Namen der Fall-Typen, deren Zeilen sie
+        gerade nicht sehen darf.
+        """
+        doc_types = (
+            DocumentType.objects.for_facility(facility)
+            .filter(
+                is_active=True,
+                sensitivity__in=allowed,
+                fields__field_template__field_type=FieldTemplate.FieldType.FILE,
+            )
+            .distinct()
+            .order_by("name")
+        )
+        if not user.is_staff_or_above or "cases" not in user.facility_features:
+            doc_types = doc_types.exclude(entity_type=DocumentType.EntityType.CASE)
+        return doc_types
+
+
+class AttachmentNameSearchView(
+    AssistantOrAboveRequiredMixin, FileVaultRequiredMixin, AttachmentOverviewMixin, PaginatedListMixin, View
+):
+    """Search the file overview by original file name (Refs #2973).
+
+    The query string carries the filters of the list, the term arrives in the
+    POST body only: a file name can name a person. Inside a person, case or
+    event context any part of the name matches, across the facility only the
+    complete name. Matching happens before counting and paging.
+    """
+
+    template_name = "core/attachments/name_search.html"
+
+    def get(self, request):
+        # Without a body there is nothing to search; keep the filters.
+        url = reverse("core:attachment_list")
+        params = request.GET.copy()
+        for key in ("page", "filename", "q"):
+            params.pop(key, None)
+        return redirect(f"{url}?{params.urlencode()}" if params else url)
+
+    # The limit stays outermost, where the architecture guard can prove it.
+    @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="POST", block=True))
+    @method_decorator(sensitive_post_parameters("filename"))
+    def post(self, request):
+        term = request.POST.get("filename", "").strip()
+        attachments, filters = self.scoped_attachments(request)
+        search = self.name_search_context(request, filters, term)
+
+        too_large = False
+        matches = []
+        if term:
+            try:
+                matches = name_search.matching_attachment_ids(attachments, term, partial=search["name_search_partial"])
+            except name_search.FilenameSearchTooLargeError:
+                too_large = True
+
+        configuration = column_configuration(request, "attachments", editor=True)
+        ordered = apply_list_ordering(
+            attachments.filter(pk__in=matches).select_related("created_by"), request, "attachments"
+        )
+        page = self.paginate(ordered, request)
+        context = {
+            **list_column_context(request, "attachments", page, configuration=configuration),
+            **search,
+            "name_search_too_large": too_large,
+            "name_search_limit": name_search.FILENAME_SEARCH_MAX_FILES,
+            "standard_table_page": page,
+            "attachments": self.build_rows(request, page),
+            "show_removed": bool(filters["removed"]),
+            "may_purge": request.user.is_lead_or_admin,
+        }
+        return render(request, self.template_name, context)
 
 
 class BaseAttachmentDownloadView(View):

@@ -19,7 +19,7 @@ Context: ``active_filter_count``, ``clear_filters_url``. Callers supply the tran
         </summary>
         <div data-filter-panel-body="" role="group" aria-label="{% translate 'Filter' %}" class="list-menu p-4 md:left-0 md:right-auto md:w-[28rem]">
             {# HTMX parses noscript markup as HTML, so emit the fallback only on a normal navigation. #}
-            {% if request.headers.hx_request != 'true' %}
+            {% if request.headers.hx_request != 'true' and not filter_without_term %}
             <noscript><div class="mb-4"><label for="{{ filter_entity }}-q" class="block text-sm text-ink-soft mb-1">{% translate "Suchbegriff" %}</label>
                 <input id="{{ filter_entity }}-q" type="search" name="q" value="{{ filter_query }}" data-filter-persist-exclude class="w-full min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink"></div></noscript>
             {% endif %}

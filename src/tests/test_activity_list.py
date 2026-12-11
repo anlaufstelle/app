@@ -419,3 +419,33 @@ def test_activity_filters_reject_unavailable_object_types_shifts_and_dates(facil
     ):
         with pytest.raises(ValidationError):
             make_definition("activities", params, facility, assistant_user)
+
+
+def test_unconfigured_activity_list_keeps_its_columns_and_the_object_link_in_the_details(
+    client, staff_user, client_identified
+):
+    """Refs #2973: the default columns, with the object reachable from the details of the row."""
+    from tests.test_a11y_board_navigation import TreeParser
+
+    log_activity(
+        facility=client_identified.facility,
+        actor=staff_user,
+        verb=Activity.Verb.CREATED,
+        target=client_identified,
+        action=Activity.Action.CLIENT_CREATED,
+    )
+    client.force_login(staff_user)
+
+    response = client.get(reverse("core:activity_list"))
+
+    assert [column["base"] for column in response.context["list_columns"]["columns"]] == [
+        "occurred_at",
+        "verb",
+        "person",
+        "description",
+        "created_by",
+    ]
+    table = TreeParser(response.content.decode()).root.find('.//table[@aria-label="Aktivitäten"]')
+    assert [link.get("href") for link in table.findall(".//tr[@data-activity-detail-row]//a[@href]")] == [
+        reverse("core:client_detail", args=[client_identified.pk])
+    ]

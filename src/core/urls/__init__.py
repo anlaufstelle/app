@@ -15,6 +15,7 @@ from core.views.activity_list import ActivityListView
 from core.views.attachments import (
     AttachmentDownloadView,
     AttachmentListView,
+    AttachmentNameSearchView,
     AttachmentPurgeView,
     CaseAttachmentDownloadView,
     ClientAttachmentDownloadView,
@@ -328,6 +329,8 @@ urlpatterns = [
     path("cases/<uuid:case_pk>/milestones/<uuid:pk>/delete/", MilestoneDeleteView.as_view(), name="milestone_delete"),
     # Attachments (central file overview)
     path("attachments/", AttachmentListView.as_view(), name="attachment_list"),
+    # Refs #2973: the file name travels in the POST body, never in the URL.
+    path("attachments/search/", AttachmentNameSearchView.as_view(), name="attachment_name_search"),
     # Refs #1874: ersatzloses Loeschen einer Versionskette (Bestaetigung + POST).
     # Owner-frei adressiert (nur die Anhang-PK), weil die Uebersicht owner-generisch
     # ist; den Owner leitet der View aus der Zeile ab und gatet ihn wie beim Download.

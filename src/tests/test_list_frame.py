@@ -352,9 +352,10 @@ def test_system_header_search_is_list_only(client, super_admin_user, facility, r
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(("lang", "label"), [("de", "Dateityp suchen"), ("en", "Search by file type")])
-def test_file_list_search_names_the_mime_type(client, staff_user, lang, label):
+@pytest.mark.parametrize(("lang", "label"), [("de", "Dateityp"), ("en", "File type")])
+def test_file_list_offers_the_type_as_a_selection(client, staff_user, lang, label):
     html = page(client, staff_user, "attachment_list", {"q": "image", "lang": lang})
-    field = re.search(r'<input type="text" name="q"[^>]*data-testid="global-search-input"', html, re.S)[0]
-    assert f'placeholder="{label}"' in field and f'aria-label="{label}"' in field
-    assert 'value="image"' in field and '@click="clearListSearch"' in html
+    assert re.search(r'<select[^>]*name="mime_type"', html) and label in html
+    assert "clearListSearch" not in html and 'value="image"' not in html
+    # Not even the field for browsers without JavaScript.
+    assert 'name="q"' not in toolbar(html)

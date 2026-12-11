@@ -25,7 +25,7 @@
     <table class="list-table">
         <thead>
             <tr>
-                {% include "components/_standard_table_headers.html" %}
+                {% include "components/_standard_table_headers.html" with has_actions=True %}
             </tr>
         </thead>
         <tbody>
@@ -71,6 +71,11 @@
                     {% else %}
                         <span class="text-ink-muted">–</span>
                     {% endif %}
+                </td>
+                {% endif %}
+                {% endfor %}
+                {# Outside the configurable columns: hiding a column must not hide the action. #}
+                <td data-label="{% trans 'Aktionen' %}">
                     {% if not hold.dismissed_at %}
                     <form method="post" action="{% url 'core:system_legal_hold_dismiss' hold.pk %}">
                         {% csrf_token %}
@@ -83,8 +88,6 @@
                     </form>
                     {% endif %}
                 </td>
-                {% endif %}
-                {% endfor %}
             </tr>
             {% endfor %}
         </tbody>

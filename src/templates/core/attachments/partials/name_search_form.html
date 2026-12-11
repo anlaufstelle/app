@@ -1,0 +1,16 @@
+{% load i18n %}
+{# Refs #2973: posted, so that the file name never becomes part of a URL. #}
+<form method="post" action="{{ name_search_action }}" role="search" aria-label="{% trans 'Suche im Dateinamen' %}" class="flex flex-wrap items-end gap-2 px-3 py-2 no-print"
+      data-testid="attachment-name-search" data-name-search="{% if name_search_partial %}partial{% else %}exact{% endif %}">
+    {% csrf_token %}
+    <label for="attachment-name-search-input" class="block flex-1 min-w-[14rem] text-sm text-ink-soft">
+        <span>{% if name_search_partial %}{% trans "Teil des Dateinamens" %}{% else %}{% trans "Vollständiger Dateiname" %}{% endif %}</span>
+        <input id="attachment-name-search-input" type="search" name="filename" value="{{ name_search_term }}" maxlength="255"
+               autocomplete="off" data-filter-persist-exclude aria-describedby="attachment-name-search-help"
+               class="block w-full min-h-11 rounded-md border border-subtle bg-surface px-3 text-ink">
+    </label>
+    <button type="submit" class="btn-secondary min-h-11 px-3.5 text-[13px]">{% trans "Dateiname suchen" %}</button>
+    <p id="attachment-name-search-help" class="w-full text-xs text-ink-muted">
+        {% if name_search_partial %}{% trans "Findet jeden Teil des Namens. Groß- und Kleinschreibung spielt keine Rolle." %}{% else %}{% trans "Findet nur den vollständigen Namen mit Endung. Teiltreffer gibt es, wenn die Liste auf eine Person, einen Fall oder ein Ereignis eingegrenzt ist." %}{% endif %}
+    </p>
+</form>

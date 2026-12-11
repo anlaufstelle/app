@@ -13,11 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Security
 
 - **BusyBox-Befund in PostgreSQL, Caddy und ClamAV** (#3244) — Für CVE-2026-140044 gibt es noch keinen behobenen Herstellerbau. Der betroffene BusyBox-Webserver ist in keinem der Images installiert oder gestartet; neun Ausnahmen gelten bis 2027-01-15 (Ops-Runbook § 8.4b).
+- **Dateityp in der Dateiübersicht auswählen** (#2973) — Statt eines Freitextfelds, dessen Eingabe in Adresszeile und Zugriffsprotokoll stand, wählen Sie den Dateityp unter **Dateien** jetzt aus einer festen Liste.
 - **Anmeldung und Wiederherstellung** (#3232) — Nach vielen Fehlversuchen antwortet die Anmeldung für das Systemkonto wie für jedes andere Konto und verrät so seinen Namen nicht mehr. Solange der Link der vorigen Mail funktioniert, verschicken weitere Anfragen je Konto höchstens alle 15 Minuten eine neue Passwort-Reset- oder Entsperr-Mail.
 
 ### Added
 
 - **Kettenbruch im Audit-Log anerkennen** (#3035) — Die Systemverwaltung sieht unter Systembereich → Kettenprüfung die Brüche einer Audit-Kette und kann einen erklärten Bruch nach erneuter Passwortabfrage mit Begründung anerkennen. Die Anerkennung gilt bis zum Ablauf der regulären Aufbewahrungsfrist; jeder weitere Bruch hält die Prüfung rot.
+- **Suche im Dateinamen** (#2973) — Unter **Dateien** lassen sich Anhänge nach ihrem Originalnamen suchen: innerhalb einer Person, eines Falls oder eines Ereignisses mit einem Namensteil, sonst mit dem vollständigen Namen. Die Suche zeigt nur sichtbare Dateien, und der Begriff erscheint weder in der Adresszeile noch im Audit-Log.
 
 ### Changed
 
@@ -27,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Fixed
 
 - **Uploads mit mehreren Dateien** (#3034) — Eine Anfrage darf standardmäßig 120 statt 30 Sekunden dauern, sodass Uploads mit mehreren Dateien seltener mit einem Serverfehler enden; beim Start warnt die Anwendung, wenn alle Virenscans eines vollen Dateifelds nicht hineinpassen. Das Zeitbudget für Schutzänderungen wächst nicht mit.
+- **Legal Hold aufheben, ZIP und BMP hochladen** (#2973) — **Aufheben** bleibt erreichbar, wenn die Spalte „Ablauf“ ausgeblendet ist. Passende ZIP- und BMP-Dateien werden nicht mehr abgewiesen, nur weil der Browser einen zweiten Typnamen meldet.
 
 ### Docs
 

@@ -21,10 +21,15 @@ Diese Tests dokumentieren:
 
 from __future__ import annotations
 
+import io
+import struct
+import zipfile
+
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
+from PIL import Image
 
 # libmagic-Setup analog zu ``test_file_vault_magic_bytes.py`` — ohne libmagic1
 # kann der Service den Upload nicht validieren; dann sind die Tests sinnlos.
@@ -370,3 +375,83 @@ class TestOversizeViaForm:
         assert "groß" in all_errors.lower() or "max" in all_errors.lower() or "mb" in all_errors.lower(), (
             f"Erwarteter Größen-Hinweis in Fehlermeldung, got: {form.errors}"
         )
+
+
+def _zip_bytes():
+    """A small archive that libmagic names ``application/zip`` from a buffer.
+
+    Many other archives come back as ``application/octet-stream`` there, which
+    the upload check lets through for any declared type.
+    """
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("mimetype", "application/zip")
+    return buffer.getvalue()
+
+
+def _image_bytes(image_format):
+    buffer = io.BytesIO()
+    Image.new("RGB", (2, 2)).save(buffer, image_format)
+    return buffer.getvalue()
+
+
+PE_BYTES = (
+    b"MZ"
+    + b"\x90\x00\x03\x00\x00\x00\x04\x00\x00\x00\xff\xff\x00\x00\xb8"
+    + b"\x00" * 43
+    + struct.pack("<I", 64)
+    + b"PE\x00\x00"
+    + struct.pack("<HHIIIHH", 0x14C, 0, 0, 0, 0, 224, 0x102)
+    + b"\x0b\x01"
+    + b"\x00" * 222
+)
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_encryption_key")
+class TestBrowserTypeSpellings:
+    """Browsers report some formats under a second name."""
+
+    @pytest.fixture(autouse=True)
+    def _allow_types(self, facility_with_settings):
+        Settings.objects.filter(facility=facility_with_settings).update(allowed_file_types="zip,bmp")
+
+    @pytest.mark.parametrize(
+        ("filename", "content", "declared", "detected"),
+        [
+            ("files.zip", _zip_bytes(), "application/zip", "application/zip"),
+            ("files.zip", _zip_bytes(), "application/x-zip-compressed", "application/zip"),
+            ("scan.bmp", _image_bytes("BMP"), "image/x-ms-bmp", "image/bmp"),
+        ],
+    )
+    def test_the_second_name_is_accepted(
+        self, facility_with_settings, staff_user, doc_type_with_file, event, filename, content, declared, detected
+    ):
+        _, ft_file = doc_type_with_file
+        uploaded = SimpleUploadedFile(filename, content, content_type=declared)
+
+        attachment = store_encrypted_file(facility_with_settings, uploaded, ft_file, event, staff_user)
+
+        assert (attachment.mime_type, attachment.detected_mime) == (declared, detected)
+
+    @pytest.mark.parametrize(
+        ("filename", "content", "declared"),
+        [
+            ("files.zip", PE_BYTES, "application/x-zip-compressed"),
+            ("files.zip", VALID_PDF_BYTES, "application/x-zip-compressed"),
+            ("files.zip", _zip_bytes(), "application/octet-stream"),
+            ("scan.bmp", _image_bytes("PNG"), "image/x-ms-bmp"),
+            ("scan.pdf", _zip_bytes(), "application/x-zip-compressed"),
+        ],
+    )
+    def test_other_content_stays_rejected(
+        self, facility_with_settings, staff_user, doc_type_with_file, event, filename, content, declared
+    ):
+        Settings.objects.filter(facility=facility_with_settings).update(allowed_file_types="zip,bmp,pdf")
+        _, ft_file = doc_type_with_file
+        uploaded = SimpleUploadedFile(filename, content, content_type=declared)
+
+        with pytest.raises(ValidationError):
+            store_encrypted_file(facility_with_settings, uploaded, ft_file, event, staff_user)
+
+        assert not Attachment.objects.filter(event=event).exists()

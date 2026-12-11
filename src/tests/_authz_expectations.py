@@ -447,6 +447,8 @@ EXPECTATIONS = (
     E("core:event_list", "facility-read", get=ASSISTANT_PLUS),
     # The attachment views additionally require the facility’s Files module.
     E("core:attachment_list", "facility-read", get=ASSISTANT_PLUS),
+    # Read-only search: the term is posted so that it never appears in a URL.
+    E("core:attachment_name_search", "facility-read", get=ASSISTANT_PLUS, post=ASSISTANT_PLUS),
     E(
         "core:event_detail",
         "facility-read",

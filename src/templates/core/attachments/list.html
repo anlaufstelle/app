@@ -3,11 +3,6 @@
 
 {% block title %}{% trans "Dateien" %} – Anlaufstelle{% endblock %}
 
-{% block header_search %}
-{% trans "Dateityp suchen" as search_label %}
-{% include "components/_standard_table_search.html" with standard_table_search_label=search_label %}
-{% endblock %}
-
 {% block content %}
 <div class="flex items-center justify-between mb-6">
     <h1 class="text-[22px] font-bold text-ink">{% trans "Dateien" %}</h1>
@@ -15,6 +10,7 @@
 
 <div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false">
     {% include "components/_standard_table_controls.html" %}
+    {% include "core/attachments/partials/name_search_form.html" %}
 {% comment %} Refs #1874: Zweite Ansicht derselben Liste — die über die Checkbox
 „Entfernen" aus der Dokumentation genommenen Ketten. Ohne sie war der Anlassfall des
 Tickets eine Sackgasse: die irrtümlich hochgeladene Datei, die zuerst nur entfernt

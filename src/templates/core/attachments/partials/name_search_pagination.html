@@ -1,0 +1,30 @@
+{% load i18n %}
+{# Refs #2973: page links post the term again instead of putting it into the URL. #}
+{% with page=standard_table_page %}
+<div class="list-footer" data-testid="list-footer">
+    <div>
+        {% blocktrans with start=page.start_index end=page.end_index total=page.paginator.count %}
+        {{ start }}–{{ end }} von {{ total }} Einträgen
+        {% endblocktrans %}
+    </div>
+    {% if page.has_other_pages %}
+    <form method="post" action="{{ name_search_action }}" class="flex items-center gap-1">
+        {% csrf_token %}
+        <input type="hidden" name="filename" value="{{ name_search_term }}">
+        {% if page.has_previous %}
+        <button type="submit" formaction="{{ name_search_page_action }}{{ page.previous_page_number }}"
+                aria-label="{% trans 'Vorherige Seite' %}"
+                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-9 md:min-w-9 rounded border border-subtle bg-surface hover:bg-canvas"><span aria-hidden="true">‹</span></button>
+        {% endif %}
+        <span class="px-3 py-1.5 rounded border border-accent/30 bg-accent-light text-accent font-medium">
+            {{ page.number }} / {{ page.paginator.num_pages }}
+        </span>
+        {% if page.has_next %}
+        <button type="submit" formaction="{{ name_search_page_action }}{{ page.next_page_number }}"
+                aria-label="{% trans 'Nächste Seite' %}"
+                class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center md:min-h-9 md:min-w-9 rounded border border-subtle bg-surface hover:bg-canvas"><span aria-hidden="true">›</span></button>
+        {% endif %}
+    </form>
+    {% endif %}
+</div>
+{% endwith %}

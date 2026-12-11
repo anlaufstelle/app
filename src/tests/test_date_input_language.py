@@ -93,3 +93,16 @@ def test_existing_occurrence_seconds_remain_in_iso_transport(language):
     with override(language):
         html = str(EventMetaForm(initial={"occurred_at": "2026-10-14T13:45:17"})["occurred_at"])
     assert 'value="2026-10-14T13:45:17"' in html
+
+
+@pytest.mark.parametrize("language,placeholder", [("de", "TT.MM.JJJJ"), ("en", "YYYY-MM-DD")])
+def test_shared_table_date_filters_keep_iso_and_language_metadata(language, placeholder):
+    """Refs #2973: lists filter their dates through the shared toolbar control."""
+    control = {"key": "date_from", "label": "Von", "date": True, "selected": "2026-10-01"}
+
+    with override(language):
+        html = render_to_string("components/_standard_table_filter.html", {"control": control})
+
+    assert html.count(f'data-date-placeholder="{placeholder}"') == 1
+    assert 'id="table-filter-date_from"' in html and 'name="date_from"' in html
+    assert 'value="2026-10-01"' in html

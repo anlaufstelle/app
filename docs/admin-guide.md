@@ -1470,6 +1470,10 @@ Bei Ereignissen, Personen und Fällen werden **auch soft-gelöschte Datensätze*
 - Je Anfrage: Caddy weist Anfragen über `request_body max_size` (**1100 MiB**, ausgelegt auf 20 Dateien zu 50 MB je Feld) mit HTTP 413 ab. Der Wert in der `Caddyfile` folgt einer geänderten Datei-Obergrenze nicht automatisch; nach einer Erhöhung von `FILE_VAULT_MAX_UPLOAD_BYTES` oder `FILE_VAULT_MAX_UPLOAD_FILES` ziehen Sie ihn nach (Ops-Runbook § 5.7).
 - Djangos `DATA_UPLOAD_MAX_MEMORY_SIZE` (2,5 MB, in `prod.py` fest gesetzt) begrenzt nur Formulardaten ohne Dateien und ist keine Grenze für Anhänge.
 
+#### Suche im Dateinamen
+
+Die Suche in der Dateiübersicht entschlüsselt die Dateinamen der Auswahl bei jeder Anfrage: Ab mehr als 5.000 Dateien sucht sie nicht, sondern bittet um Eingrenzung, und je Konto sind höchstens 120 Suchanfragen pro Stunde möglich (das Blättern in den Treffern zählt mit).
+
 #### Speicherkontingente
 
 Das Upload-Limit oben gilt **pro Datei**. Refs #2129 ergänzt eine Obergrenze für die **Summe** aller Dateianhänge **je Einrichtung**. Anlass ist der Mehr-Mandanten-Betrieb: Ohne Kontingent kann eine Einrichtung mit lauter legitimen Uploads den gemeinsamen `MEDIA_ROOT` füllen — die Folge (Upload-Fehler, Backup-Fehler) trifft dann **alle** Einrichtungen der Instanz. Der Disk-Check in `/health/` meldet einen vollen Datenträger, verhindert ihn nicht und kennt keine Einrichtung.

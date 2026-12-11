@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n nav_tags %}
+
+{% block title %}{% trans "Suche im Dateinamen" %} – Anlaufstelle{% endblock %}
+
+{% block content %}
+{% trans "Dateien" as files_label %}
+{# Back to the list with the same filters. #}
+{% back_link url=name_search_list_url label=files_label %}
+<h1 class="text-[22px] font-bold text-ink mb-6">{% trans "Suche im Dateinamen" %}</h1>
+{% if show_removed %}
+<div class="mb-4 no-print">
+    <span class="inline-flex items-center rounded-full bg-canvas border border-subtle px-2.5 py-0.5 text-[12px] font-medium text-ink-muted" data-testid="attachment-removed-badge">{% trans "Entfernte Dateien" %}</span>
+</div>
+{% endif %}
+
+<div class="list-frame" data-list-frame data-list-table hx-history="false">
+    {% include "core/attachments/partials/name_search_form.html" %}
+    {% if name_search_too_large %}
+    <p role="alert" class="px-3 py-2 text-sm text-red-700" data-testid="attachment-name-search-too-large">
+        {% blocktrans with limit=name_search_limit %}Die Auswahl umfasst mehr als {{ limit }} Dateien. Grenzen Sie die Dateiliste nach Person, Fall, Ereignis oder Dokumentationstyp ein und suchen Sie erneut.{% endblocktrans %}
+    </p>
+    {% elif not name_search_term %}
+    <p role="alert" class="px-3 py-2 text-sm text-red-700" data-testid="attachment-name-search-empty-term">{% trans "Bitte geben Sie einen Dateinamen ein." %}</p>
+    {% else %}
+    <p role="status" class="px-3 py-2 text-sm text-ink-muted">
+        {% blocktrans count count=standard_table_page.paginator.count %}{{ count }} Treffer{% plural %}{{ count }} Treffer{% endblocktrans %}
+    </p>
+    {% include "core/attachments/partials/attachment_table.html" with name_search=True %}
+    {% endif %}
+</div>
+{% endblock %}

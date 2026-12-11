@@ -1,12 +1,14 @@
 """Exercise the common list frame through its real routes."""
 
 import re
+import uuid
 
 import pytest
 from django.template import Context, Template
 from django.urls import reverse
 
-from core.models import DocumentType
+from core.models import DocumentType, LegalHold
+from core.services.list_columns import save_columns
 from tests._factories import make_document_type
 
 
@@ -114,3 +116,19 @@ def test_system_list_has_shared_frame_for_super_admin(client, super_admin_user, 
     assert response.status_code == 200
     assert 'id="standard-table"' in response.content.decode()
     assert response.context["saved_filter_ui"]
+
+
+@pytest.mark.django_db
+def test_legal_hold_can_be_dismissed_whatever_columns_are_shown(client, super_admin_user, facility, lead_user):
+    hold = LegalHold.objects.create(
+        facility=facility, target_type="Event", target_id=uuid.uuid4(), reason="Reason", created_by=lead_user
+    )
+    save_columns(None, super_admin_user, "system_holds", ["own:base:facility"], preference_id=None, revision=0)
+    client.force_login(super_admin_user)
+
+    page = client.get(reverse("core:system_legal_hold_list")).content.decode()
+
+    assert 'data-label="Ablauf"' not in page
+    assert reverse("core:system_legal_hold_dismiss", args=[hold.pk]) in page
+    table = page[page.index('<table class="list-table">') : page.index("</table>")]
+    assert len(re.findall(r"<th\b", table)) == len(re.findall(r"<td\b", table))

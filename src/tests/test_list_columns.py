@@ -980,3 +980,44 @@ def test_extended_columns_editor_describes_the_personal_scope(client, admin_user
     scope = html.split('data-testid="columns-scope">', 1)[1].split("</p>", 1)[0]
     assert scope == "Diese Darstellung gilt für Ihr Konto in dieser Einrichtung."
     assert "Erstellt von" in html
+
+
+def test_chosen_columns_decide_which_values_open_the_record(client, staff_user, client_identified):
+    """Refs #2973: the ID can hand its link to another column or share it."""
+    from tests.test_a11y_board_navigation import TreeParser
+
+    client.force_login(staff_user)
+    editor = reverse("core:list_columns", kwargs={"list_kind": "clients"})
+    href = reverse("core:client_detail", args=[client_identified.pk])
+    data = {"columns": ["own:base:id", "own:base:pseudonym"], "operation": "save", "linked_columns_present": "1"}
+
+    def links_after_saving(linked, **revision):
+        assert client.post(editor, {**data, **revision, "linked_columns": linked}).status_code == 302
+        page = TreeParser(client.get(reverse("core:client_list")).content.decode()).root
+        row = page.find(f".//tr[@data-pk='{client_identified.pk}']")
+        return {
+            cell.get("data-label"): [link.get("href") for link in cell.iter("a")]
+            for cell in row
+            if cell.get("data-label") in ("ID", "Pseudonym")
+        }
+
+    assert links_after_saving(["own:base:pseudonym"], revision=0) == {"ID": [], "Pseudonym": [href]}
+    preference = PersonalListColumns.objects.get(owner=staff_user, list_kind="clients")
+    # A column that is not shown cannot stay linked.
+    both = ["own:base:id", "own:base:pseudonym", "own:base:age"]
+    assert links_after_saving(both, revision=1, preference_id=preference.pk) == {"ID": [href], "Pseudonym": [href]}
+    preference.refresh_from_db()
+    assert preference.layout == {"linked_columns": ["own:base:id", "own:base:pseudonym"]}
+
+
+@pytest.mark.parametrize("kind", ["attachments", "imports", "clients_trash", "cases_trash"])
+def test_former_creator_switch_lists_offer_every_column(client, admin_user, kind):
+    """Refs #2973: these lists offered only the creator; the editor covers the whole table."""
+    client.force_login(admin_user)
+    html = client.get(reverse("core:list_columns", kwargs={"list_kind": kind})).content.decode()
+
+    assert 'data-column-key="own:base:id"' in html
+    # The creator stays one step away: shown where it was by default, offered otherwise.
+    shown = 'data-column-key="own:base:created_by"' in html
+    assert shown == (kind == "imports")
+    assert ('data-catalogue-key="own:base:created_by"' in html) != shown

@@ -419,7 +419,7 @@ DATEIEN = NavItem(
     # die Familie — sie ist eine Vollseite unter der Dateien-Uebersicht und
     # bekommt von hier ihren Rücklink „← Dateien". Der Nav-Eintrag selbst bleibt
     # dadurch auch waehrend der Bestaetigung aktiv markiert.
-    family=frozenset({"attachment_list", "attachment_delete"}),
+    family=frozenset({"attachment_list", "attachment_delete", "attachment_name_search"}),
     gates=("is_assistant_or_above",),
     feature="file_vault",
     testid="nav-attachments",
