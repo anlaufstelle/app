@@ -23,6 +23,18 @@ def e2e_servers(monkeypatch):
     return module
 
 
+def test_worker_environment_does_not_expose_values_in_tracebacks(e2e_servers, monkeypatch):
+    monkeypatch.setattr(e2e_servers, "_E2E_ENV", {"INHERITED_SETTING": "private-example"})
+    monkeypatch.setenv("E2E_PORT_BASE", "8844")
+    env = e2e_servers.e2e_env.__wrapped__("http://127.0.0.1:8846")
+
+    assert env["E2E_DATABASE_NAME"] == "anlaufstelle_e2e_2"
+    assert env["E2E_PORT_BASE"] == "8846"
+    assert env["INHERITED_SETTING"] == "private-example"
+    assert "private-example" not in repr(env)
+    assert "private-example" not in str(env)
+
+
 @pytest.mark.parametrize("port_base", [None, 8854, 8944])
 @pytest.mark.parametrize("worker_num, worker_count", [(0, 1), (0, 4), (3, 4), (99, 100), (101, 128)])
 def test_enforced_server_uses_separate_port_range(e2e_servers, monkeypatch, port_base, worker_num, worker_count):
