@@ -8,16 +8,18 @@ Tests:
 
 import os
 import re
+from datetime import timedelta
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
+from django.utils import timezone
 from playwright.sync_api import expect
 
+from ._date_helpers import fill_date
 from ._helpers import (
     SHELL_TIMEOUT_SECONDS,
-    SHIFT_BOUNDARY_TEST_TIMEOUT,
     run_child,
     track_console_errors,
-    wait_clear_of_shift_boundary,
     wait_for_active_service_worker,
     wait_until_htmx_bound,
 )
@@ -425,28 +427,42 @@ class TestEventEditAndDelete:
 class TestNachtdienstShiftAssignment:
     """Event erscheint im korrekten Schicht-Tab (Refs #281)."""
 
-    @pytest.mark.timeout(SHIFT_BOUNDARY_TEST_TIMEOUT)
-    def test_event_appears_only_in_its_selected_shift(self, authenticated_page, base_url, e2e_env):
-        """A newly created contact appears in its running shift and disappears in another."""
+    def test_event_appears_only_in_its_selected_shift(self, authenticated_page, base_url):
+        """A morning contact appears in the early shift and disappears in the late shift."""
         page = authenticated_page
-        wait_clear_of_shift_boundary(e2e_env)
+        day = (timezone.localdate() - timedelta(days=1)).isoformat()
         page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
         page.select_option("select[name='document_type']", label="Kontakt")
+        fill_date(page, "#id_occurred_at", f"{day}T09:00")
         page.locator("#event-submit-btn").click()
         page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/$"))
         event_id = page.url.rstrip("/").rsplit("/", 1)[1]
-        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+
+        timeline_url = f"{base_url}/timeline/?date={day}"
+        page.goto(timeline_url, wait_until="domcontentloaded")
+        shift = page.get_by_test_id("zeitstrom-shift-select")
+        early_shift = shift.locator('option[data-label="Frühdienst"]').get_attribute("value")
+        late_shift = shift.locator('option[data-label="Spätdienst"]').get_attribute("value")
+        page.goto(f"{timeline_url}&time_filter={early_shift}", wait_until="domcontentloaded")
+        expect(shift).to_have_value(early_shift)
         contact = page.locator(f"#feed-list button[aria-controls='event-detail-{event_id}']")
         expect(contact).to_be_visible()
-        shift = page.get_by_test_id("zeitstrom-shift-select")
-        values = shift.locator("option").evaluate_all("els => els.map(el => el.value)")
-        other_shift = next(value for value in values if value not in ("all", shift.input_value()))
+
+        def is_late_shift_response(response):
+            url = urlsplit(response.url)
+            params = dict(parse_qsl(url.query))
+            return (
+                url.path == "/partials/timeline/feed/"
+                and response.status == 200
+                and params.get("date") == day
+                and params.get("time_filter") == late_shift
+                and response.request.headers.get("x-zeitstrom-filter-transition") == "time_filter"
+            )
+
         wait_until_htmx_bound(page, shift)
-        with page.expect_response(
-            lambda response: "/partials/timeline/feed/" in response.url and response.status == 200
-        ):
-            shift.select_option(other_shift)
-        expect(shift).to_have_value(other_shift)
+        with page.expect_response(is_late_shift_response):
+            shift.select_option(late_shift)
+        expect(shift).to_have_value(late_shift)
         expect(contact).to_have_count(0)
 
 
