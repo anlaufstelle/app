@@ -105,8 +105,8 @@ def xdist_role_suffix() -> str:
     """Distinguish cluster-wide PostgreSQL test roles by database and worker.
 
     Each xdist worker or mutmut slot (Refs #1479, #2097) has its own test
-    database. Distinct test lanes can still use the same worker or slot number
-    on one PostgreSQL cluster. Use the configured base name, which stays
+    database. Parallel test runs can reuse worker or slot numbers on a shared
+    PostgreSQL cluster. Use the configured base name, which stays
     stable when Django changes the connection's name during test setup.
     """
     database = os.environ.get("POSTGRES_DB", "anlaufstelle")
