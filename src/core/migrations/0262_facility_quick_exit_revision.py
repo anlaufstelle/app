@@ -2,7 +2,6 @@
 
 from django.db import migrations, models
 
-
 FORWARD = """
 -- Browsers keep the revisions they received, also across a rollback of this
 -- migration. A sequence created again therefore starts at the microseconds since
@@ -15,8 +14,11 @@ BEGIN
         || floor(extract(epoch FROM clock_timestamp()) * 1000000)::bigint;
 END;
 $$;
+-- Keep the sequence with its column when a schema reset drops the table.
+ALTER SEQUENCE core_quick_exit_revision_seq OWNED BY core_facility.quick_exit_revision;
 
-CREATE FUNCTION core_quick_exit_facility_revision() RETURNS trigger
+-- Trigger functions can survive the table reset and can be installed again.
+CREATE OR REPLACE FUNCTION core_quick_exit_facility_revision() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
     IF TG_OP = 'INSERT' THEN
@@ -36,7 +38,7 @@ BEFORE INSERT OR UPDATE ON core_facility
 FOR EACH ROW EXECUTE FUNCTION core_quick_exit_facility_revision();
 UPDATE core_facility SET quick_exit_revision = quick_exit_revision + 1;
 
-CREATE FUNCTION core_quick_exit_bump_facility() RETURNS trigger
+CREATE OR REPLACE FUNCTION core_quick_exit_bump_facility() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
     -- This row lock serializes changes within a facility until commit. A reader
