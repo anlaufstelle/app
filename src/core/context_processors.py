@@ -2,11 +2,11 @@
 
 import datetime
 import os
-from functools import lru_cache
+from functools import cache, lru_cache
 from urllib.parse import urlsplit
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import SimpleLazyObject
@@ -73,11 +73,13 @@ def source_code(request):
     show_quick_exit_button = getattr(user, "show_quick_exit_button", True)
     if getattr(settings, "DEMO_MODE", False) and user and user.is_authenticated:
         show_quick_exit_button = getattr(request, "session", {}).get("show_quick_exit_button", True)
-    # Refs #3098: the facility switch wins over the personal one. Without a facility
-    # or a settings row the protection stays on, which is the stored default.
-    state = quick_exit_state(request) if getattr(request, "current_facility", None) else {}
-    protection_enabled = state.get("enabled", True)
-    show_quick_exit_button = state.get("button", show_quick_exit_button)
+
+    # Templates that include the quick-exit control share one fresh snapshot.
+    # Fragment templates have no need to read these values.
+    @cache
+    def exit_state():
+        return quick_exit_state(request) if getattr(request, "current_facility", None) else {}
+
     return {
         "SOURCE_CODE_URL": settings.SOURCE_CODE_URL,
         "PROJECT_WEBSITE_URL": project_url,
@@ -85,10 +87,10 @@ def source_code(request):
         "app_version": app_version,
         "app_build": app_build,
         "session_fully_authenticated": session_fully_authenticated(request),
-        "shoulder_surfing_protection_enabled": protection_enabled,
-        "show_quick_exit_button": protection_enabled and show_quick_exit_button,
-        "quick_exit_revision": state.get("revision", 0),
-        "quick_exit_state": state,
+        "shoulder_surfing_protection_enabled": lambda: exit_state().get("enabled", True),
+        "show_quick_exit_button": lambda: exit_state().get("button", show_quick_exit_button),
+        "quick_exit_revision": lambda: exit_state().get("revision", 0),
+        "quick_exit_state": exit_state,
         "offline_key_max_age": offline_key_max_age(getattr(request, "current_facility", None)),
     }
 
@@ -138,18 +140,16 @@ def workitem_counts(request):
 
     base_qs = workitems_for_read(facility).filter(active_filter).filter(user_filter)
 
-    count = base_qs.count()
     # Refs #1478 (COD-02): Überfälligkeits-Anker über ``timezone.localdate()``
     # (Europe/Berlin) statt des naiven, server-lokalen ``date.today()`` — sonst
     # weicht der Nav-Badge nahe Mitternacht um einen Tag von Dashboard/Focus-Box
     # ab, die bereits die lokale Kalenderdatum-Grenze nutzen (analog #1191).
-    overdue_count = base_qs.filter(due_date__lt=timezone.localdate()).count()
+    counts = base_qs.aggregate(
+        open_workitems_count=Count("pk"),
+        overdue_workitems_count=Count("pk", filter=Q(due_date__lt=timezone.localdate())),
+    )
 
-    return {
-        "open_workitems_count": count,
-        "overdue_workitems_count": overdue_count,
-        "current_facility": facility,
-    }
+    return {**counts, "current_facility": facility}
 
 
 def review_counts(request):

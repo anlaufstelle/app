@@ -24,12 +24,12 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.generic import TemplateView
 
 from core.constants import RATELIMIT_OFFLINE_BUNDLE, RATELIMIT_OFFLINE_REVOCATIONS
-from core.context_processors import source_code
 from core.models import AuditLog, Client, WorkItem
 from core.services.audit import log_audit_event
 from core.services.case.workitems import DONE_PERIOD_CHOICES, DUE_FILTER_CHOICES, STATUS_FILTER_CHOICES
 from core.services.list_columns import BASE_FIELDS
 from core.services.list_ordering import LOCAL_CLIENT_SORT_KEYS
+from core.services.quick_exit import quick_exit_state
 from core.services.scoping import get_scoped_object
 from core.services.system import (
     OFFLINE_REVOCATION_RETENTION_SECONDS,
@@ -323,12 +323,8 @@ class OfflineQuickExitStateView(View):
     http_method_names = ["get"]
 
     def get(self, request):
-        facility = request.current_facility
-        if facility is None:
-            response = JsonResponse({})
-        else:
-            switches = source_code(request)
-            response = JsonResponse(switches["quick_exit_state"])
+        state = quick_exit_state(request) if request.current_facility is not None else {}
+        response = JsonResponse(state)
         response["Cache-Control"] = "no-store"
         return response
 

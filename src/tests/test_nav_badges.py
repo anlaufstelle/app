@@ -262,9 +262,9 @@ class TestLiveNavBadges:
         django_assert_num_queries,
     ):
         """Query budget of one refresh (ADR-046 §5): every visible tab repeats it
-        every 30 seconds, so it stays flat and read-only. Eleven queries for both
+        every 30 seconds, so it stays flat and read-only. Ten queries for both
         roles: session, user, facility, RLS ``set_config``, two second-factor
-        checks, settings, two work item COUNTs, and either the requester EXISTS
+        checks, settings, one combined work item COUNT, and either the requester EXISTS
         plus the deletion COUNT (staff) or the deletion and rectification COUNTs
         (lead)."""
         due_date = timezone.localdate() - timedelta(days=1)
@@ -277,7 +277,7 @@ class TestLiveNavBadges:
         # The first request after force_login writes the one-off session grace stamp.
         client.get(url)
 
-        with django_assert_num_queries(11) as captured:
+        with django_assert_num_queries(10) as captured:
             response = client.get(url)
 
         assert response.status_code == 200
