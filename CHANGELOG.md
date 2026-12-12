@@ -8,11 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
+- **PostgreSQL-Image aktualisieren** (#3244) — Beim Update von 0.99.13 nach dem Backup die neue Compose-Datei mit PostgreSQL 18.7 auf Alpine 3.25 übernehmen und in [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte) `backend_updates=(db)` setzen. Meldet PostgreSQL nach dem Wechsel der ICU-Version eine abweichende Version für `de_natural`, die Kollationsversion gemäß [Ops-Runbook § 3.6](docs/ops-runbook.md#36-listenindizes-und-persönliche-ansichten) aktualisieren.
 - **Zeitgrenze für Anfragen** (#3034) — Compose-Datei dieses Stands übernehmen und eine eigene Zeile `GUNICORN_TIMEOUT` in der `.env` entfernen, damit 120 Sekunden gelten. Wer den Wert für größere Schutzänderungen angehoben hatte, setzt dafür jetzt `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS`. Die neue Startwarnung `core.W006` erscheint auch mit den Vorgabewerten (Ops-Runbook § 5.4).
 
 ### Security
 
-- **BusyBox-Befund in PostgreSQL, Caddy und ClamAV** (#3244) — Für CVE-2026-140044 gibt es noch keinen behobenen Herstellerbau. Der betroffene BusyBox-Webserver ist in keinem der Images installiert oder gestartet; neun Ausnahmen gelten bis 2027-01-15 (Ops-Runbook § 8.4b).
+- **Fremdimages** (#3244) — Das neue PostgreSQL-Image enthält Korrekturen für BusyBox, OpenSSL und libxml2. Bis 15.01.2027 gelten Ausnahmen für BusyBox in Caddy, ClamAV und Redis sowie für [CVE-2026-116591](https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8) in Caddy. Der betroffene Zstd-Lesepfad war in den geprüften Caddy-Binärdateien nicht nachweisbar.
 - **Dateityp in der Dateiübersicht auswählen** (#2973) — Statt eines Freitextfelds, dessen Eingabe in Adresszeile und Zugriffsprotokoll stand, wählen Sie den Dateityp unter **Dateien** jetzt aus einer festen Liste.
 - **Anmeldung und Wiederherstellung** (#3232) — Gesperrte, unbekannte und andere Konten samt Systemkonto erhalten dieselbe Anmeldeantwort, auch beim richtigen Passwort in der Sperre, mit Hinweis auf Sperre und Entsperrwege; Passwort-Hash, Offline-Salt und Sitzungen bleiben unverändert. Reset- und Entsperr-Mails haben je Konto 15 Minuten Abkühlzeit im Cache, solange der vorige Link funktioniert.
 

@@ -9,6 +9,14 @@
       "expires": "2027-01-15"
     },
     {
+      "vulnerability": "CVE-2026-116591",
+      "image": "caddy",
+      "package": "github.com/klauspost/compress",
+      "target": "/usr/bin/caddy",
+      "reason": "Caddy 2.11.9 embeds github.com/klauspost/compress v1.20.1. The affected zstd decoder is fixed in 1.20.2. As of 2026-12-12, the official Linux amd64 and arm64 binaries show the zstd writer but no zstd.NewReader, Decoder.DecodeAll or huff0.ReadTable in their Go function tables. The shipped configurations do not request zstd decoding. Recheck the upstream image before release and remove this exception once the fixed build passes the scan.",
+      "expires": "2027-01-15"
+    },
+    {
       "vulnerability": "CVE-2026-78661",
       "image": "caddy",
       "package": "golang.org/x/net",
@@ -66,88 +74,11 @@
       "expires": "2027-01-15"
     },
     {
-      "vulnerability": "CVE-2026-107494",
-      "image": "postgres",
-      "package": "libcrypto3",
-      "reason": "CVE-2026-107494 affects only the OpenSSL QUIC stack (Alpine package libcrypto3 3.5.9-r0, fixed in 3.5.10-r0) in the upstream postgres:18.7-alpine3.23 image; PostgreSQL and libpq use TLS over TCP only, and no binary or library in the image imports the OpenSSL QUIC entry points (OSSL_QUIC_*_method, SSL_new_listener), checked on amd64 and arm64 of the exact digest (built 2026-11-18). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-124709",
-      "image": "postgres",
-      "package": "libcrypto3",
-      "reason": "CVE-2026-124709 affects only the OpenSSL QUIC stack (Alpine package libcrypto3 3.5.9-r0, fixed in 3.5.10-r0) in the upstream postgres:18.7-alpine3.23 image; PostgreSQL and libpq use TLS over TCP only, and no binary or library in the image imports the OpenSSL QUIC entry points (OSSL_QUIC_*_method, SSL_new_listener), checked on amd64 and arm64 of the exact digest (built 2026-11-18). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-107494",
-      "image": "postgres",
-      "package": "libssl3",
-      "reason": "CVE-2026-107494 affects only the OpenSSL QUIC stack (Alpine package libssl3 3.5.9-r0, fixed in 3.5.10-r0) in the upstream postgres:18.7-alpine3.23 image; PostgreSQL and libpq use TLS over TCP only, and no binary or library in the image imports the OpenSSL QUIC entry points (OSSL_QUIC_*_method, SSL_new_listener), checked on amd64 and arm64 of the exact digest (built 2026-11-18). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-124709",
-      "image": "postgres",
-      "package": "libssl3",
-      "reason": "CVE-2026-124709 affects only the OpenSSL QUIC stack (Alpine package libssl3 3.5.9-r0, fixed in 3.5.10-r0) in the upstream postgres:18.7-alpine3.23 image; PostgreSQL and libpq use TLS over TCP only, and no binary or library in the image imports the OpenSSL QUIC entry points (OSSL_QUIC_*_method, SSL_new_listener), checked on amd64 and arm64 of the exact digest (built 2026-11-18). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-11979",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. The affected xmlcatalog utility is not installed in the image (amd64 and arm64). Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-86138",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-86139",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-86140",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-86142",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-86143",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-86144",
-      "image": "postgres",
-      "package": "libxml2",
-      "reason": "Alpine package libxml2 2.13.9-r1 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 2.13.9-r2, the upstream tag has not been rebuilt with it as of 2026-12-07. PostgreSQL reaches libxml2 only through its SQL/XML functions inside a database session; the application uses no SQL/XML (no xml type and no XML functions in code or migrations), and no stack publishes the database beyond the host (internal Compose network only, the local development compose binds 127.0.0.1), so only someone who can already run arbitrary SQL can reach it. Ends once an official build with the fix scans clean (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
       "vulnerability": "CVE-2025-68121",
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.13, 1.25.7, 1.26.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.13, 1.25.7, 1.26.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -155,7 +86,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.12, 1.25.6). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.12, 1.25.6). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -163,7 +94,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.11, 1.25.5). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.11, 1.25.5). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -171,7 +102,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.10, 1.27.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.10, 1.27.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -179,7 +110,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.8, 1.26.1). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.8, 1.26.1). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -187,7 +118,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.11, 1.26.4). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.11, 1.26.4). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -195,7 +126,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -203,7 +134,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -211,7 +142,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -219,7 +150,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -227,7 +158,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -235,7 +166,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -243,7 +174,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -251,7 +182,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -259,7 +190,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.12, 1.26.5, 1.27.0-rc.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.12, 1.26.5, 1.27.0-rc.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -267,7 +198,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -275,7 +206,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -283,7 +214,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.11, 1.26.4). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.11, 1.26.4). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -291,7 +222,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -299,7 +230,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -307,7 +238,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -315,7 +246,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -323,7 +254,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -331,7 +262,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -339,7 +270,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {
@@ -347,28 +278,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.23 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-140044",
-      "image": "postgres",
-      "package": "busybox",
-      "reason": "Alpine package busybox 1.37.0-r30 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only PostgreSQL through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No postgres:18.7 Alpine build with the fix as of 2026-12-09 (Refs #3244).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-140044",
-      "image": "postgres",
-      "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only PostgreSQL through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No postgres:18.7 Alpine build with the fix as of 2026-12-09 (Refs #3244).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-140044",
-      "image": "postgres",
-      "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream postgres:18.7-alpine3.23 image (built 2026-11-18); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only PostgreSQL through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No postgres:18.7 Alpine build with the fix as of 2026-12-09 (Refs #3244).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
       "expires": "2027-01-15"
     },
     {

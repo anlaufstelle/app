@@ -20,7 +20,7 @@ Eine portable Lösung müsste den kleinsten gemeinsamen Nenner verwenden und all
 
 ## Decision
 
-PostgreSQL (aktuell Major-Version 18, `postgres:18.7-alpine3.23`) ist die einzige unterstützte Datenbank — in Entwicklung, Test, E2E und Produktion. Migrations dürfen PostgreSQL-spezifische Features verwenden (`JSONB`, `GIN`, RLS-Policies, Trigger, `TSVECTOR`). Major-Upgrades laufen über den dump/restore-Pfad in [`docs/ops-runbook.md`](../ops-runbook.md) (Refs #1039).
+PostgreSQL (aktuell Major-Version 18, `postgres:18.7-alpine3.25`) ist die einzige unterstützte Datenbank — in Entwicklung, Test, E2E und Produktion. Migrations dürfen PostgreSQL-spezifische Features verwenden (`JSONB`, `GIN`, RLS-Policies, Trigger, `TSVECTOR`). Major-Upgrades laufen über den dump/restore-Pfad in [`docs/ops-runbook.md`](../ops-runbook.md) (Refs #1039).
 
 ## Consequences
 

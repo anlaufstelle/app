@@ -5,6 +5,5 @@ ADD --checksum=sha256:207a2045e890d3ca3326027c5f585733085960b401a49dbc00e3bb628c
 RUN tar -xzf /tmp/gosu.tar.gz --strip-components=1 \
     && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" go build -trimpath -o /out/gosu .
 
-FROM postgres:18.7-alpine3.23@sha256:339a86bf416979bb4d3d2e30a1f9e096e7302564faff4151b804cf53463059d5
-RUN apk add --no-cache --upgrade libxml2=2.13.9-r2
+FROM postgres:18.7-alpine3.25@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
 COPY --from=gosu /out/gosu /usr/local/bin/gosu
