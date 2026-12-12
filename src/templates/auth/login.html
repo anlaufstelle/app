@@ -52,21 +52,25 @@
         </div>
 
         <div class="bg-surface border border-subtle rounded-[10px] p-7">
-            {% if form.errors %}
-            <div id="login-errors" class="mb-4 p-3 bg-red-100 text-red-800 rounded-md text-sm" role="alert">
-                {% if form.non_field_errors %}
-                    {# Non-field errors (wrong credentials, archived facility) are passed through. #}
-                    {% for error in form.non_field_errors %}
-                        <p>{{ error }}</p>
-                    {% endfor %}
-                {% else %}
-                    {# Field-Level-Fehler verallgemeinern — keine Enumeration ob Username oder Passwort falsch ist. #}
-                    {% trans "Benutzername oder Passwort falsch." %}
+            <div id="login-errors" data-auth-errors
+                 data-retry-message="{% trans 'Bitte laden Sie die Seite neu oder versuchen Sie es erneut.' %}"
+                 data-rate-limit-message="{% trans 'Zu viele Anfragen in kurzer Zeit. Bitte kurz warten und es erneut versuchen.' %}">
+                {% if form.errors %}
+                <div class="mb-4 p-3 bg-red-100 text-red-800 rounded-md text-sm" role="alert">
+                    {% if form.non_field_errors %}
+                        {# Non-field errors (wrong credentials, archived facility) are passed through. #}
+                        {% for error in form.non_field_errors %}
+                            <p>{{ error }}</p>
+                        {% endfor %}
+                    {% else %}
+                        {# Field-Level-Fehler verallgemeinern — keine Enumeration ob Username oder Passwort falsch ist. #}
+                        {% trans "Benutzername oder Passwort falsch." %}
+                    {% endif %}
+                    {# Refs #3232: same fixed lockout hint on every failed attempt; a locked account gets the wrong-password answer. #}
+                    <p class="mt-2" data-testid="login-lockout-hint">{{ lockout_hint }}</p>
+                </div>
                 {% endif %}
-                {# Refs #3232: same fixed lockout hint on every failed attempt; a locked account gets the wrong-password answer. #}
-                <p class="mt-2" data-testid="login-lockout-hint">{{ lockout_hint }}</p>
             </div>
-            {% endif %}
 
             {% if demo_mode %}{% include "auth/_demo_credentials.html" %}{% endif %}
 

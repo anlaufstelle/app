@@ -29,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Anmeldung und Passwortwechsel** (#3232) — Das Formular sendet pro Versuch eine Anfrage und zeigt die Fehlermeldung im selben Fenster. Mit JavaScript und WebCrypto bittet die Anmeldung nach Erreichen des Limits um eine kurze Wartezeit.
 - **Uploads mit mehreren Dateien** (#3034) — Eine Anfrage darf standardmäßig 120 statt 30 Sekunden dauern, sodass Uploads mit mehreren Dateien seltener mit einem Serverfehler enden; beim Start warnt die Anwendung, wenn alle Virenscans eines vollen Dateifelds nicht hineinpassen. Das Zeitbudget für Schutzänderungen wächst nicht mit.
 - **Legal Hold aufheben, ZIP und BMP hochladen** (#2973) — **Aufheben** bleibt erreichbar, wenn die Spalte „Ablauf“ ausgeblendet ist. Passende ZIP- und BMP-Dateien werden nicht mehr abgewiesen, nur weil der Browser einen zweiten Typnamen meldet.
 

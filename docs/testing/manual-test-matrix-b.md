@@ -95,7 +95,7 @@
 |---------|-------|---------|--------|-----|
 | Auth | fachkraft (`miriam`) | C | — | `test_auth_roles.py::TestZZAccountLockout` |
 
-**Voraussetzung:** Beide Ratelimits der Anmeldung (5/m je IP, 10/h je Benutzername) aus, also `RATELIMIT_ENABLE=False` in den Test-Settings; nur das IP-Limit abzuschalten reicht nicht, der elfte Versuch fiele unter das Namenslimit. JavaScript im Browser abgeschaltet: Mit JavaScript schickt die Anmeldeseite nach jeder Fehlerantwort das Formular ein zweites Mal ab, und jeder Klick zählt doppelt.
+**Voraussetzung:** Beide Ratelimits der Anmeldung (5/m je IP, 10/h je Benutzername) in den Test-Settings mit `RATELIMIT_ENABLE=False` ausschalten. Der elfte Versuch braucht auch ein ausgeschaltetes Namenslimit.
 
 **Vorbereitung:**
 - Privates Fenster, kein aktiver Login.
@@ -106,7 +106,7 @@
 2. Beim 11. Versuch das **korrekte** Passwort `anlaufstelle2026` eingeben.
 
 **Erwartetes Ergebnis:**
-- Versuche 1–10: jeweils `LOGIN_FAILED`-AuditLog-Eintrag.
+- Versuche 1–10: je Klick genau ein POST im Netzwerkprotokoll des Browsers und ein `LOGIN_FAILED`-AuditLog-Eintrag.
 - Versuch 11: trotz korrektem Passwort kein Login. Dieselbe Meldung wie bei falschem Passwort, darunter der feste Hinweis auf Sperre und Entsperrwege (erscheint bei jedem Fehlversuch, Refs #3232); Offline-Schlüssel und Sitzungen von `miriam` bleiben unberührt.
 - Zusätzlicher AuditLog-Eintrag `LOGIN_FAILED` mit `detail.reason="locked"` und `detail.message="Login blockiert durch Account-Lockout"`.
 - Kein `LOGIN`-Erfolgs-Eintrag, kein Session-Cookie.
@@ -134,12 +134,12 @@
 - Privates Fenster, gleiche Quell-IP.
 
 **Schritte:**
-1. Innerhalb 60 Sekunden 5× POST auf `/login/` mit Username `miriam` + falschem Passwort.
-2. 6. Versuch innerhalb derselben Minute durchführen.
+1. Innerhalb 60 Sekunden fünfmal `/login/` mit Username `miriam` und einem falschen Passwort absenden.
+2. Den sechsten Versuch innerhalb derselben Minute durchführen und die Statuscodes im Netzwerkprotokoll prüfen.
 
 **Erwartetes Ergebnis:**
-- Versuche 1–5: HTTP 200, Login-Form mit Fehler.
-- Versuch 6: `block=True` greift → HTTP 429 (Ratelimited)-Response (Django-Default-Page oder Custom-Page).
+- Versuche 1–5: je Klick genau ein POST mit HTTP 200, das Anmeldeformular zeigt den Fehler.
+- Versuch 6: genau ein POST mit HTTP 429. Bei aktivem JavaScript und WebCrypto bleibt das Anmeldeformular sichtbar und bittet um eine kurze Wartezeit.
 - Es entstehen **keine** zusätzlichen `LOGIN_FAILED`-Einträge für gesperrte Versuche, da die View gar nicht ausgeführt wird.
 - Nach 60 Sekunden Wartezeit ist neue Anfrage wieder möglich.
 

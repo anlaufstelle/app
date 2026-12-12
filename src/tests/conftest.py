@@ -2,6 +2,7 @@
 
 import datetime
 import os
+from hashlib import blake2s
 from pathlib import Path
 from unittest import mock
 
@@ -101,38 +102,23 @@ def _restore_pil_pixel_limit():
 
 
 def xdist_role_suffix() -> str:
-    """Worker-Suffix fuer cluster-globale Postgres-Rollennamen unter ``-n auto``.
+    """Distinguish cluster-wide PostgreSQL test roles by database and worker.
 
-    Postgres-Rollen sind **cluster-global** — parallele pytest-xdist-Worker
-    teilen sich den Rollen-Namespace, obwohl jeder Worker seine eigene Test-DB
-    hat. Ohne Suffix kollidieren die ``CREATE ROLE``/``DROP ROLE`` zweier Worker
-    (``role already exists`` / ``cannot drop role``). Alle ``transaction=True``-
-    Tests, die statische Testrollen anlegen, haengen daher diesen Suffix an ihre
-    Rollennamen. Generalisiert das Worker-Erkennungsmuster aus
-    ``src/tests/e2e/conftest.py::_get_worker_info`` (Refs #1479, TST-03).
-
-    Seriell (kein xdist, ``PYTEST_XDIST_WORKER`` leer oder ``master``): leerer
-    Suffix, damit die Rollennamen unveraendert bleiben.
-
-    Mutationslauf (Refs #2097): mutmut faehrt KEIN xdist (``-x -q -p
-    no:randomly`` ohne ``-n``), forkt aber bis ``max_children`` pytest-
-    Prozesse gleichzeitig. Seit #2097 hat jeder davon eine eigene Test-DB
-    (``MUTMUT_DB_SLOT`` → ``test_<POSTGRES_DB>_mut<N>``) — getrennte
-    DATENBANKEN loesen die Rollenkollision aber NICHT, weil Rollen
-    clusterweit sind. Ohne Slot-Suffix liefen alle Forks in dasselbe
-    ``CREATE ROLE``/``DROP ROLE`` und produzierten ``role already exists``
-    bzw. ``cannot drop role`` — denselben Fremdfehler-Kanal und damit
-    denselben Bias nach oben, den #2097 beseitigt. Darum haengt der Suffix
-    hier auch an der Slot-Nummer.
+    Each xdist worker or mutmut slot (Refs #1479, #2097) has its own test
+    database. Distinct test lanes can still use the same worker or slot number
+    on one PostgreSQL cluster. Use the configured base name, which stays
+    stable when Django changes the connection's name during test setup.
     """
+    database = os.environ.get("POSTGRES_DB", "anlaufstelle")
+    suffix = f"_{blake2s(database.encode(), digest_size=8).hexdigest()}"
     worker = os.environ.get("PYTEST_XDIST_WORKER", "")
     if worker and worker != "master":
-        return f"_{worker}"
+        return f"{suffix}_{worker}"
     try:
         slot = int(os.environ.get("MUTMUT_DB_SLOT", "").strip())
     except ValueError:
-        return ""
-    return f"_mut{slot}" if slot >= 0 else ""
+        return suffix
+    return f"{suffix}_mut{slot}" if slot >= 0 else suffix
 
 
 @pytest.fixture

@@ -159,34 +159,36 @@
      * `preventDefault` + `stopImmediatePropagation` auf dem ersten Submit,
      * dann nach dem (asynchronen) Check ein programmatischer
      * `form.requestSubmit()`. Ein `bypass`-Flag laesst den zweiten,
-     * programmatischen Submit unangetastet durch — kein natives
-     * `form.submit()` (das wuerde den unten registrierten Fetch-basierten
-     * Handler von `attach()` umgehen und die Salt-Ableitung nach dem
-     * Passwortwechsel verpassen) und keine Rekursion/Endlosschleife, weil
-     * der Guard-Listener beim Bypass fruehzeitig zurueckkehrt.
+     * programmatischen Submit zum Fetch-Handler von `attach()` durch.
+     * Browser ohne `requestSubmit()` senden das Formular nativ.
      */
     function attachUnsyncedGuard(form) {
         var bypass = false;
         form.addEventListener("submit", function (event) {
-            if (bypass) return; // programmatischer Re-Submit nach confirm/Fail-Open
+            if (bypass) return;
             event.preventDefault();
             event.stopImmediatePropagation();
             unsyncedEntryCount()
+                .catch(function () {
+                    // Fail open if counting pending work failed.
+                    return 0;
+                })
                 .then(function (count) {
                     if (count > 0) {
                         var template = form.getAttribute("data-unsynced-confirm-text") || "";
                         var msg = template.replace("{count}", String(count));
                         if (msg && !window.confirm(msg)) return; // Abbruch: erst synchronisieren
                     }
+                    if (!form.requestSubmit) {
+                        form.submit();
+                        return;
+                    }
                     bypass = true;
-                    if (form.requestSubmit) form.requestSubmit();
-                    else form.submit();
-                })
-                .catch(function () {
-                    // FAIL-OPEN: Zaehl-Check fehlgeschlagen → nicht blockieren.
-                    bypass = true;
-                    if (form.requestSubmit) form.requestSubmit();
-                    else form.submit();
+                    try {
+                        form.requestSubmit();
+                    } finally {
+                        bypass = false;
+                    }
                 });
         });
     }
@@ -194,9 +196,8 @@
     function attach(formId, passwordField, before) {
         var form = document.getElementById(formId);
         if (!form) return;
-        var disarmed = false;
-        // One sign-in per page: a further submit while one runs would post the
-        // token that the accepted sign-in has already rotated.
+        var errors = document.querySelector("[data-auth-errors]");
+        // A further submit while this one runs could send a spent CSRF token.
         var busy = false;
         if (!before) {
             // Re-read the revocation marker while the user interacts, so the
@@ -208,7 +209,6 @@
             });
         }
         form.addEventListener("submit", function (event) {
-            if (disarmed) return; // native fallback path
             event.preventDefault();
             if (busy) return;
             busy = true;
@@ -222,6 +222,46 @@
             });
             return Promise.race([refresh, timeout]).then(submitByFetch);
         });
+
+        function showRetryMessage(message) {
+            form.querySelectorAll('input[autocomplete$="-password"]').forEach(function (input) {
+                input.value = "";
+            });
+            var alert = document.createElement("p");
+            alert.className = "mb-4 p-3 bg-red-100 text-red-800 rounded-md text-sm";
+            alert.setAttribute("role", "alert");
+            alert.tabIndex = -1;
+            alert.textContent = message;
+            errors.replaceChildren(alert);
+            alert.focus();
+            busy = false;
+        }
+
+        function showFormErrors(html) {
+            var page = new DOMParser().parseFromString(html, "text/html");
+            var nextForm = page.getElementById(formId);
+            var nextErrors = page.querySelector("[data-auth-errors]");
+            var token = nextForm && nextForm.querySelector('input[name="csrfmiddlewaretoken"]');
+            if (!token || !token.value || !nextErrors ||
+                nextForm.querySelector("script") || nextErrors.querySelector("script")) {
+                showRetryMessage(errors.dataset.retryMessage);
+                return;
+            }
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.content = token.value;
+            // The same-origin templates supply only the form and its errors.
+            // Keep the original form node and its submit listeners.
+            errors.replaceChildren(...nextErrors.childNodes);
+            form.replaceChildren(...nextForm.childNodes);
+            var invalid = form.querySelector('[aria-invalid="true"]');
+            var alert = errors.querySelector('[role="alert"]');
+            if (invalid) invalid.focus();
+            else if (alert) {
+                alert.tabIndex = -1;
+                alert.focus();
+            }
+            busy = false;
+        }
 
         function submitByFetch() {
             var formData = new FormData(form);
@@ -238,6 +278,7 @@
                 body: formData,
                 redirect: "manual",
                 credentials: "same-origin",
+                mode: "same-origin",
             })
                 .then(function (resp) {
                     var redirected =
@@ -246,10 +287,9 @@
                         resp.type === "opaqueredirect" ||
                         resp.status === 0;
                     if (!redirected) {
-                        // Server-rendered errors → fall back to native submit
-                        disarmed = true;
-                        form.submit();
-                        return null;
+                        if (resp.status === 200) return resp.text().then(showFormErrors);
+                        showRetryMessage(resp.status === 429 ? errors.dataset.rateLimitMessage : errors.dataset.retryMessage);
+                        return;
                     }
                     accepted = true;
                     // Refs #867: Location-Header ist bei
@@ -279,15 +319,8 @@
                         window.location.href = "/";
                         return;
                     }
-                    // Do not restart a revoked login through native submit. Before
-                    // acceptance only the request itself can fail, so this branch
-                    // is a safeguard; it keeps the form usable.
-                    if (error.name === "NoSessionKeyError") {
-                        busy = false;
-                        return;
-                    }
-                    disarmed = true;
-                    form.submit();
+                    // A failed response does not establish whether the POST ran.
+                    showRetryMessage(errors.dataset.retryMessage);
                 });
         }
     }

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 22:20+0100\n"
+"POT-Creation-Date: 2026-12-12 18:45+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4469,6 +4469,10 @@ msgstr "No field to move provided."
 #: src/core/views/errors.py:28
 msgid "Zu viele Anfragen in kurzer Zeit. Bitte kurz warten und es erneut versuchen."
 msgstr "Too many requests in a short time. Please wait a moment and try again."
+
+#: src/templates/auth/login.html:56 src/templates/auth/password_change.html:41
+msgid "Bitte laden Sie die Seite neu oder versuchen Sie es erneut."
+msgstr "Please reload the page or try again."
 
 #: src/core/views/event_deletion.py:132
 msgid "Sie können Ihren eigenen Löschantrag nicht genehmigen."
