@@ -78,7 +78,7 @@
                 <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zu erledigen bis" %}</h2>
                 {% due_date_info workitem as ddi %}
                 {% if ddi %}
-                <p class="text-sm font-medium {{ ddi.css_class }}">{{ ddi.text }}</p>
+                <p class="text-sm font-medium {{ ddi.css_class }}">{{ ddi.text }}{% if ddi.time_text %} · {{ ddi.time_text }}{% endif %}</p>
                 <p class="text-xs text-ink-muted">{{ ddi.raw_date|date:"DATE_FORMAT" }}</p>
                 {% else %}
                 <p class="text-sm text-ink-muted">{% trans "Keine Frist" %}</p>

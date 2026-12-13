@@ -626,7 +626,7 @@
                 <td>{{ wi.created_by|default:"-" }}</td>
                 <td>{{ wi.assigned_to|default:"-" }}</td>
                 <td>{{ wi.created_at }}</td>
-                <td>{{ wi.due_date|default:"-" }}</td>
+                <td>{{ wi.due_date|default:"-" }}{% if wi.due_time %} {{ wi.due_time }}{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>

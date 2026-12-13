@@ -227,6 +227,7 @@ EXPECTED = {
             True,
             {"min": ANY, "max": ANY, "data-msg-too-early": ANY, "data-msg-too-late": ANY},
         ),
+        "due_time": ("AppTimeInput", True, {"step": "60"}),
         "remind_at": (
             "AppDateInput",
             True,
@@ -244,6 +245,7 @@ EXPECTED_INPUT_TYPES = {
     ("EpisodeForm", "ended_at"): "date",
     ("EventMetaForm", "occurred_at"): "datetime-local",
     ("WorkItemForm", "due_date"): "date",
+    ("WorkItemForm", "due_time"): "time",
     ("WorkItemForm", "remind_at"): "date",
 }
 

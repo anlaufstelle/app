@@ -174,6 +174,7 @@
             title: "",
             priority: "normal",
             due_date: "",
+            due_time: "",
             remind_at: "",
             recurrence: "none",
             assigned_to: "",
@@ -185,7 +186,7 @@
     // bzw. /workitems/<pk>/edit/) -- Komponenten-Zustand jenseits der acht
     // Formularfelder bleibt draussen.
     function workItemFormData(wiValues) {
-        return {
+        const formData = {
             item_type: wiValues.item_type,
             title: normalizeWorkItemTitle(wiValues.title),
             priority: wiValues.priority,
@@ -194,6 +195,12 @@
             recurrence: wiValues.recurrence,
             assigned_to: wiValues.assigned_to,
         };
+        // Refs #3179: a record stored before the due time existed carries no
+        // such key; omitting it keeps the server's time, while "" clears it.
+        if (wiValues.due_time !== undefined && wiValues.due_time !== null) {
+            formData.due_time = wiValues.due_time;
+        }
+        return formData;
     }
 
     function validateWorkItemForm(values, root, focus = true) {
@@ -210,6 +217,11 @@
         if (values.remind_at && values.due_date && values.remind_at > values.due_date) {
             errors.remind_at = messages.wiReminderAfterDue || "Die Erinnerung muss vor oder am Fälligkeitstag liegen.";
         }
+        // Refs #3179: same rule as the server; the time is never cleared silently.
+        if (values.due_time && !values.due_date) {
+            errors.due_time = messages.wiTimeWithoutDate ||
+                "Eine Uhrzeit ist nur zusammen mit einem Fälligkeitsdatum möglich. Bitte ein Datum angeben oder die Uhrzeit leeren.";
+        }
         let firstInvalid = null;
         const fieldsRoot = root?.closest?.("form") || owner;
         fieldsRoot?.querySelectorAll?.("[data-wi-field]").forEach(input => {
@@ -220,13 +232,15 @@
                 error.textContent = message || "";
                 error.hidden = !message;
             }
+            // A field's own help text stays described next to its error.
+            const describedBy = [message ? errorId : "", input.dataset.wiHelpId || ""].filter(Boolean).join(" ");
+            if (describedBy) input.setAttribute("aria-describedby", describedBy);
+            else input.removeAttribute("aria-describedby");
             if (message) {
                 input.setAttribute("aria-invalid", "true");
-                input.setAttribute("aria-describedby", errorId);
                 firstInvalid ||= input;
             } else {
                 input.removeAttribute("aria-invalid");
-                input.removeAttribute("aria-describedby");
             }
         });
         if (focus) firstInvalid?.focus();
@@ -352,6 +366,20 @@
         return window.appDateFields.format(calendarDate ? value : dateTimeInput(d).slice(0, 10), "date", window.appDateFields.language());
     }
 
+    // Refs #3179: a task's due day with its optional time of day, as online:
+    // "Heute · 09:05 Uhr" there, "10.12.2026 · 09:05 Uhr" here. ``timeLabel`` is
+    // the translated "{time} Uhr" from the page; without it German is used.
+    function formatDueTime(value, timeLabel) {
+        if (!value) return "";
+        return (timeLabel || "{time} Uhr").replace("{time}", String(value).slice(0, 5));
+    }
+
+    function formatDue(dueDate, dueTime, timeLabel) {
+        const day = formatDate(dueDate);
+        const time = day ? formatDueTime(dueTime, timeLabel) : "";
+        return time ? day + " · " + time : day;
+    }
+
     // Selection labels are display-only; the underlying slug array stays
     // intact for conflict resolution and replay (Refs #2520).
     function formatValue(v, options, booleanLabels, kind) {
@@ -394,6 +422,8 @@
         wallTimeInput: wallTimeInput,
         formatTs: formatTs,
         formatDate: formatDate,
+        formatDueTime: formatDueTime,
+        formatDue: formatDue,
         formatValue: formatValue,
     };
 })();

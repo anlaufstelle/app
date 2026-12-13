@@ -30,6 +30,15 @@ def isoformat_or_none(value: Any) -> str | None:
     return value.isoformat() if value else None
 
 
+def minute_time_or_none(value: Any) -> str | None:
+    """``HH:MM`` of an optional time of day — ``None`` stays ``None``.
+
+    Refs #3179: the due time of a task has minute resolution; exports, the
+    offline bundle and conflict answers carry it in this form.
+    """
+    return value.strftime("%H:%M") if value is not None else None
+
+
 def format_file_size(size_bytes: int) -> str:
     """Format file size for display (B / KB / MB)."""
     if size_bytes < 1024:

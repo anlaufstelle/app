@@ -439,6 +439,8 @@ class TestSerializeWorkitem:
             "priority",
             "item_type",
             "due_date",
+            # Refs #3179: optional time next to the due date.
+            "due_time",
             # Refs #1398: Offline-Edit-Metadaten — Konflikt-Token +
             # editierbare WorkItemForm-Felder + Edit-Berechtigung.
             "updated_at",

@@ -62,13 +62,15 @@
             if (task.due_date < today) return COMPLETED.includes(task.status) ? 5 : 0;
             return task.due_date === today ? 1 : 2;
         }
+        // Refs #3179: within a day all-day tasks first ("" sorts first), then by time.
         return bucket(left) - bucket(right) ||
             (left.due_date || "").localeCompare(right.due_date || "") ||
+            (left.due_time || "").localeCompare(right.due_time || "") ||
             PRIORITIES.indexOf(left.priority || "normal") - PRIORITIES.indexOf(right.priority || "normal") ||
             (right.created_at || "").localeCompare(left.created_at || "");
     }
 
-    function toRow(task, editHref) {
+    function toRow(task, editHref, dueTimeLabel) {
         const status = task.status || "open";
         const priority = task.priority || "normal";
         const hasPerson = Boolean(task.pseudonym);
@@ -96,8 +98,8 @@
             priorityImportant: priority === "important",
             itemTypeHint: task.item_type === "hint",
             isUnsynced: Boolean(task.statusChange) || (task.localStatus || "clean") !== "clean",
-            dueDateLabel: task.due_date ? window.appDateFields.format(
-                task.due_date.slice(0, 10), "date", window.appDateFields.language()
+            dueDateLabel: task.due_date ? window.offlineFormFields.formatDue(
+                task.due_date.slice(0, 10), task.due_time, dueTimeLabel
             ) : "–",
         };
     }
@@ -171,7 +173,7 @@
                         const period = this.showDonePeriod ? this.filters.done_period : "7";
                         return period === "all" || new Date(task.completed_at).getTime() >= Date.now() - Number(period) * DAY_MS;
                     })
-                    .map(task => toRow(task, "/workitems/" + task.pk + "/edit/?" + back));
+                    .map(task => toRow(task, "/workitems/" + task.pk + "/edit/?" + back, this.$root?.dataset?.dueTimeLabel));
             },
             get openRows() {
                 return this.filters.status === "" || this.filters.status === "open" ? this.rowsFor(["open"]) : [];

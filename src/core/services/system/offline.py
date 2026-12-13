@@ -34,7 +34,7 @@ from core.services.dynamic_data import is_file_marker, orphan_gating_sensitivity
 from core.services.file_vault import safe_decrypt
 from core.services.targets import TARGET_CASE, TARGET_EVENT, target_q
 from core.services.workitem_visibility import workitems_for_read
-from core.utils.formatting import isoformat_or_none
+from core.utils.formatting import isoformat_or_none, minute_time_or_none
 
 # Include at most this many events per client, or all events within the
 # lookback window — whichever is smaller. Caps the offline bundle size.
@@ -294,6 +294,7 @@ def _serialize_workitem(user, workitem, *, held) -> dict[str, Any]:
         "priority": workitem.priority,
         "item_type": workitem.item_type,
         "due_date": isoformat_or_none(workitem.due_date),
+        "due_time": minute_time_or_none(workitem.due_time),
         "completed_at": isoformat_or_none(workitem.completed_at),
         "created_at": workitem.created_at.isoformat(),
         # Refs #1398: Offline-Edit-Metadaten — Konflikt-Token (updated_at, wie

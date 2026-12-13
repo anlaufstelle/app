@@ -27,6 +27,7 @@ Personen-Notizen sowie Fall-, Episoden- und Aufgabenbeschreibungen stehen aussch
 - **Referenzielle Integrität:** alle FK-Referenzen sind UUID-Strings (`<name>_id`); jede `client_id`/`case_id`/`episode_id` ist innerhalb der Datei auflösbar (bzw. `null` bei den nullable FKs `event.client_id`, `event.case_id`, `event.episode_id`, `work_item.client_id`).
 - **Konfiguration unfiltriert:** `document_types`/`field_templates` sind nicht soft-löschbar; `is_active` ist dort ein UI-Schalter und wird als Information exportiert, nicht als Filter verwendet.
 - Datetimes ISO-8601 (UTC), reine JSON-Typen, kein Custom-Encoder nötig.
+- `work_items[].due_time` ist die optionale Uhrzeit zur Frist als `HH:MM` in Ortszeit der Einrichtung ohne Zeitzone, sonst `null` (additiv, Refs #3179).
 
 ## Schema v2 — Feldliste
 
@@ -59,7 +60,7 @@ entities:
                 created_at, milestones[]: {id, title, time_budget_minutes, is_completed, completed_at, sort_order, created_at}}
   work_items[]:{id, client_id, created_by_id, assigned_to_id, item_type, status,
                 priority, title, document_type_id, data_json, created_at, updated_at, completed_at,
-                due_date, remind_at, recurrence}
+                due_date, due_time, remind_at, recurrence}
 
 attachments[] (eingebettet unter client/event/case):
   {id, owner, original_filename, size, content_type, created_at, sha256}

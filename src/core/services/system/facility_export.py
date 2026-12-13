@@ -78,6 +78,7 @@ from core.services.file_vault import (
     safe_decrypt,
 )
 from core.utils.formatting import isoformat_or_none as _isoformat
+from core.utils.formatting import minute_time_or_none
 
 logger = logging.getLogger(__name__)
 
@@ -426,6 +427,7 @@ def _serialize_workitem(work_item: WorkItem) -> dict:
         "updated_at": work_item.updated_at.isoformat(),
         "completed_at": _isoformat(work_item.completed_at),
         "due_date": _isoformat(work_item.due_date),
+        "due_time": minute_time_or_none(work_item.due_time),
         "remind_at": _isoformat(work_item.remind_at),
         "recurrence": work_item.recurrence,
     }

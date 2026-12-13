@@ -45,6 +45,18 @@ logger = logging.getLogger(__name__)
 #: einem geloeschten Datensatz; der Weg zurueck ist das Wiederherstellen.
 WORKITEM_DELETED_MESSAGE = _("Diese Aufgabe wurde gelöscht — sie kann nicht mehr geändert werden.")
 
+#: Refs #3179: a time of day needs a due date. Also raised when the date is
+#: removed while a time is stored: the time is never cleared silently.
+DUE_TIME_WITHOUT_DATE_MESSAGE = _(
+    "Eine Uhrzeit ist nur zusammen mit einem Fälligkeitsdatum möglich. Bitte ein Datum angeben oder die Uhrzeit leeren."
+)
+
+
+def _check_due_time(due_date, due_time) -> None:
+    """Refuse a due time without a due date as an error of the time field."""
+    if due_time is not None and due_date is None:
+        raise ValidationError({"due_time": DUE_TIME_WITHOUT_DATE_MESSAGE})
+
 
 class WorkItemBatchForbiddenError(PermissionDenied):
     """At the locked rows, the actor may not change some work items of a batch.
@@ -277,7 +289,7 @@ def build_inbox_sections(facility, user, params: QueryDict) -> dict[str, object]
                 output_field=IntegerField(),
             ),
         )
-        .order_by("due_date_bucket", "due_date", "priority_order", "-created_at")
+        .order_by("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")
     )
 
     raw_assigned_to = params.get("assigned_to")
@@ -479,6 +491,7 @@ WORKITEM_FORM_STATE_FIELDS = (
     "data_json",
     "priority",
     "due_date",
+    "due_time",
     "remind_at",
     "recurrence",
     "assigned_to_id",
@@ -711,6 +724,7 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
 
     facility_id = getattr(facility, "pk", facility)
     _assert_actor_in_facility(user, facility_id)
+    _check_due_time(data.get("due_date"), data.get("due_time"))
     if "document_type_id" in data:
         raise ValueError("Use document_type instead of document_type_id.")
     lock_dynamic_protection(facility_id)
@@ -864,7 +878,7 @@ def update_workitem(
     locked_state = (
         type(workitem)
         ._base_manager.select_related("created_by", "assigned_to", "document_type")
-        .only("pk", "is_deleted", "created_by", "assigned_to", "document_type", "data_json")
+        .only("pk", "is_deleted", "created_by", "assigned_to", "document_type", "data_json", "due_date", "due_time")
         .get(pk=workitem.pk, facility_id=workitem.facility_id)
     )
     if locked_state.is_deleted:
@@ -896,12 +910,18 @@ def update_workitem(
         "data_json",
         "priority",
         "due_date",
+        "due_time",
         "assigned_to",
         "client",
         "remind_at",
         "recurrence",
     }
     check_update_allowlist(fields, allowed)
+    # Refs #3179: judged against the locked row for the fields not sent.
+    _check_due_time(
+        fields.get("due_date", locked_state.due_date),
+        fields.get("due_time", locked_state.due_time),
+    )
     effective_type = resolve_entity_document_type(
         workitem.facility,
         fields.get("document_type", locked_state.document_type),
@@ -1117,7 +1137,7 @@ def duplicate_recurring_workitem(workitem, user):
     """Create a follow-up WorkItem for a recurring task (Refs #266, #596).
 
     Copies relevant fields (title, data_json, priority, assigned_to, client,
-    item_type, facility, recurrence, remind_at) and bumps ``due_date`` by the
+    item_type, facility, recurrence, remind_at, due_time) and bumps ``due_date`` by the
     recurrence interval. If the source has no ``due_date`` the interval is
     applied to today so the new item still has a valid deadline.
 
@@ -1197,6 +1217,7 @@ def duplicate_recurring_workitem(workitem, user):
         data_json=dict(source.data_json),
         priority=source.priority,
         due_date=new_due_date,
+        due_time=source.due_time,
         remind_at=new_remind_at,
         recurrence=source.recurrence,
         status=WorkItem.Status.OPEN,

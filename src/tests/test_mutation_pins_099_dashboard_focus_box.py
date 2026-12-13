@@ -142,7 +142,7 @@ class TestCreatedAtBreaksFullTies:
 
         build_focus_box(facility)
 
-        assert ("due_date_bucket", "due_date", "priority_order", "-created_at") in calls
+        assert ("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at") in calls
 
 
 class TestFocusBoxLimitPicksTheRightEightTasks:

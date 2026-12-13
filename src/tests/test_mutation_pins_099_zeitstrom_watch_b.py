@@ -206,7 +206,7 @@ class TestFocusBoxProjectionOrderByAndLimit:
 
         _focus_box_projection(facility)
 
-        assert calls == [("due_date_bucket", "due_date", "priority_order", "-created_at")]
+        assert calls == [("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")]
 
     def test_focus_box_projection_limits_to_eight_entries(self, facility):
         """Mutant ``x__focus_box_projection__mutmut_88`` (``[:8]`` ->

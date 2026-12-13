@@ -36,7 +36,7 @@ from core.services.dashboard.quick_templates import apply_template, get_template
 from core.services.entity_details import entity_details_context
 from core.services.scoping import get_scoped_object
 from core.services.workitem_visibility import workitems_for_read
-from core.utils.formatting import isoformat_or_none
+from core.utils.formatting import isoformat_or_none, minute_time_or_none
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._json_contracts import (
@@ -74,6 +74,7 @@ def _workitem_conflict_response(workitem, client_expected, *, error="conflict"):
         "item_type": workitem.item_type,
         "priority": workitem.priority,
         "due_date": isoformat_or_none(workitem.due_date),
+        "due_time": minute_time_or_none(workitem.due_time),
         "remind_at": isoformat_or_none(workitem.remind_at),
         "recurrence": workitem.recurrence,
         "assigned_to": str(workitem.assigned_to_id or ""),
@@ -423,6 +424,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                         **form.dynamic_payload(),
                         priority=form.cleaned_data["priority"],
                         due_date=form.cleaned_data.get("due_date"),
+                        due_time=form.cleaned_data.get("due_time"),
                         remind_at=form.cleaned_data.get("remind_at"),
                         recurrence=form.cleaned_data.get("recurrence") or WorkItem.Recurrence.NONE,
                         assigned_to=form.cleaned_data.get("assigned_to"),
@@ -564,6 +566,10 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
             # klassischen Formular-Pfad. JSON-/HTMX-Clients (Offline-Replay)
             # behalten ihren Versionsvertrag unveraendert: jeder Mismatch = 409.
             expected_form_state = None if wants_json else (request.POST.get("expected_form_state") or None)
+            # Refs #3179: an empty field clears the time, a missing one keeps it
+            # (older offline clients replay edits without the field). The
+            # service then judges the stored time against the posted date.
+            time_kwargs = {"due_time": form.cleaned_data.get("due_time")} if "due_time" in request.POST else {}
             try:
                 update_workitem(
                     workitem,
@@ -584,6 +590,7 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
                     **form.dynamic_payload(),
                     priority=form.cleaned_data["priority"],
                     due_date=form.cleaned_data.get("due_date"),
+                    **time_kwargs,
                     remind_at=form.cleaned_data.get("remind_at"),
                     recurrence=form.cleaned_data.get("recurrence") or WorkItem.Recurrence.NONE,
                     assigned_to=form.cleaned_data.get("assigned_to"),

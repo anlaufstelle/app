@@ -45,7 +45,7 @@ class AppDateInput(forms.DateInput):
 
 
 class AppTimeInput(forms.TimeInput):
-    """Time input retaining second precision."""
+    """Time input retaining second precision unless a coarser ``step`` is given."""
 
     input_type = "time"
 
@@ -54,7 +54,8 @@ class AppTimeInput(forms.TimeInput):
 
     def get_context(self, name, value, attrs):
         context = super().get_context(name, value, attrs)
-        context["widget"]["attrs"].update(date_input_attributes("time", seconds=True))
+        widget_attrs = context["widget"]["attrs"]
+        widget_attrs.update(date_input_attributes("time", seconds=widget_attrs.get("step") == "1"))
         return context
 
 

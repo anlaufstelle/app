@@ -27,6 +27,7 @@ Person notes and case, episode and task descriptions are stored exclusively in t
 - **References:** foreign keys are UUID strings named `<name>_id`. Person, case and episode references resolve within the export, or are `null` where the underlying foreign key is nullable.
 - **Configuration remains unfiltered:** `is_active` on document types and field templates is exported as metadata rather than used as an export filter.
 - Datetimes use ISO 8601 UTC. The export uses ordinary JSON values without a custom encoder.
+- `work_items[].due_time` is the optional time of the deadline as `HH:MM` in the facility's local time without a time zone, otherwise `null` (additive, #3179).
 
 ## Schema v2 — fields
 
@@ -59,7 +60,7 @@ entities:
                 created_at, milestones[]: {id, title, time_budget_minutes, is_completed, completed_at, sort_order, created_at}}
   work_items[]:{id, client_id, created_by_id, assigned_to_id, item_type, status,
                 priority, title, document_type_id, data_json, created_at, updated_at, completed_at,
-                due_date, remind_at, recurrence}
+                due_date, due_time, remind_at, recurrence}
 
 attachments[] (embedded under client/event/case):
   {id, owner, original_filename, size, content_type, created_at, sha256}
@@ -81,5 +82,5 @@ User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID str
 
 <!-- translation-source: docs/facility-export-schema.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 334abe54d9fcf203a3ad9b9c035ce57d5a320715 -->
+<!-- source-hash: 93eb71703109d90e979be6cee6e745d3ff2b5af7 -->
 <!-- translation-date: 2026-12-06 -->

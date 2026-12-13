@@ -52,6 +52,9 @@
                 {% endif %}
             </div>
 
+            {# Uhrzeit zur Frist, optional (Refs #3179) #}
+            {% include "components/_form_field.html" with field=form.due_time %}
+
             {# Wiedervorlage am #}
             <div x-data="dateQuickButtons" data-target-input="id_remind_at">
                 <label for="id_remind_at" class="block text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{{ form.remind_at.label }}</label>

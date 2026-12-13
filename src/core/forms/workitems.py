@@ -12,8 +12,8 @@ from core.forms.dynamic import configure_entity_document_type
 from core.forms.entity_details import EntityDetailsMixin
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import DocumentType, User, WorkItem
-from core.services.case.workitems import assignable_workitem_users
-from core.utils.date_input import AppDateInput
+from core.services.case.workitems import DUE_TIME_WITHOUT_DATE_MESSAGE, assignable_workitem_users
+from core.utils.date_input import AppDateInput, AppTimeInput
 
 
 def max_workitem_date() -> date:
@@ -50,6 +50,7 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             "document_type",
             "priority",
             "due_date",
+            "due_time",
             "remind_at",
             "recurrence",
             "assigned_to",
@@ -69,6 +70,8 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             # values computed here would freeze at import time (Refs #2380).
             "due_date": AppDateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "remind_at": AppDateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            # Refs #3179: minute resolution, no combined date-time field.
+            "due_time": AppTimeInput(format="%H:%M", attrs={"step": "60"}),
         }
 
     def __init__(self, *args, facility=None, user=None, pinned_client=None, initial_data=None, **kwargs):
@@ -162,10 +165,20 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             missing_error=_("Ungültige Person-ID"),  # pragma: no mutate
         )
 
+    def clean_due_time(self):
+        due_time = self.cleaned_data.get("due_time")
+        if due_time is not None and (due_time.second or due_time.microsecond):
+            raise forms.ValidationError(_("Bitte die angegebene Zeitgenauigkeit einhalten."))
+        return due_time
+
     def clean(self):
         cleaned = super().clean() or {}
         remind_at = cleaned.get("remind_at")
         due_date = cleaned.get("due_date")
+        # Refs #3179: same rule as the service, reported at the time field.
+        # Skipped when the date itself is invalid, which reports its own error.
+        if cleaned.get("due_time") is not None and due_date is None and "due_date" not in self.errors:
+            self.add_error("due_time", DUE_TIME_WITHOUT_DATE_MESSAGE)
         if remind_at and due_date and remind_at > due_date:
             raise forms.ValidationError({"remind_at": _("Die Erinnerung muss vor oder am Fälligkeitstag liegen.")})  # pragma: no mutate  # noqa: E501  # fmt: skip
 

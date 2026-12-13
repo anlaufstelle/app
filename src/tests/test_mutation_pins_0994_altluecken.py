@@ -107,4 +107,4 @@ def test_focus_box_orders_by_created_at_as_final_tiebreak(facility, staff_user, 
 
     build_focus_box(facility)
 
-    assert ("due_date_bucket", "due_date", "priority_order", "-created_at") in calls
+    assert ("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at") in calls

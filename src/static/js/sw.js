@@ -228,7 +228,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3098: v96 withdraws every confirmation on any change on the device.
 // Refs #3250: v97 also precaches the updated views-menu partial.
 // Refs #3169: v98 carries the protection status into the offline views.
-const CACHE_NAME = "anlaufstelle-v98";
+// Refs #3179: v99 carries the optional due time into the offline task views.
+const CACHE_NAME = "anlaufstelle-v99";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

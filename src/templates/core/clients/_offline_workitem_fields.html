@@ -45,6 +45,16 @@
            data-wi-field="due_date" data-wi-error-id="wi-error-{{ id_prefix }}-due-date" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-due-date" role="alert" hidden class="text-sm text-red-600"></p>
 </div>
+{# Refs #3179: optional time next to the due date, same place and label as online. #}
+<div>
+    <label for="{{ id_prefix }}-due-time" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Uhrzeit" %}</label>
+    <input id="{{ id_prefix }}-due-time" type="time" step="60" {% app_date_attrs "time" %} x-model="wiValues.due_time"
+           class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-due_time"
+           aria-describedby="wi-help-{{ id_prefix }}-due-time" data-wi-help-id="wi-help-{{ id_prefix }}-due-time"
+           data-wi-field="due_time" data-wi-error-id="wi-error-{{ id_prefix }}-due-time" @input="clearWorkItemErrors">
+    <p id="wi-error-{{ id_prefix }}-due-time" role="alert" hidden class="text-sm text-red-600"></p>
+    <p id="wi-help-{{ id_prefix }}-due-time" class="mt-1 text-xs text-ink-muted">{% trans "Optional. Ohne Uhrzeit gilt die Aufgabe für den ganzen Tag." %}</p>
+</div>
 <div>
     <label for="{{ id_prefix }}-remind-at" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Wiedervorlage am" %}</label>
     <input id="{{ id_prefix }}-remind-at" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.remind_at" :min="wiRemindMin" :max="wiDateMax"

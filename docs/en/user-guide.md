@@ -801,6 +801,7 @@ The list updates without a page reload.
    - **Title:** A brief, concise description
    - **Document type and standard field:** Enter details in the configured additional field; the shipped type encrypts this field.
    - **Priority:** Normal, Important, or Urgent
+   - **Due by** and **Time:** The task's deadline (optional). The time, such as “15:14”, is only possible together with a date; without a time, the task applies to the whole day.
    - **Assigned to:** A specific person from your facility (optional -- leave blank if the task applies to everyone)
    - **Person:** If the task concerns a specific person (optional)
 3. Click **Save**.
@@ -839,11 +840,14 @@ Tasks have two distinct time fields:
 | Field | Meaning |
 |---|---|
 | **Due by** | Deadline -- the latest point at which the task must be completed |
+| **Time** | Optional time for the deadline, in the facility's local time. The list and the detail page show it next to the deadline, such as “Today · 15:14” |
 | **Follow-up on** | The date from whose preceding day the task is highlighted when you open the inbox/list -- usually before the due date |
 
 **Example:** **Due by** is April 15th, and **Follow-up on** is April 10th. The yellow “Due tomorrow” badge appears on April 9th; the orange “Due today” badge appears from April 10th until the task is closed. There is no email, push message or background notification.
 
 Both fields are optional. You can also create a task with only a due date, or only a reminder.
+
+The time only changes the order within a day: tasks without a time come first, followed by those with a time in ascending order, online and offline. A task still becomes overdue only on the day after its deadline, even if its time has passed; due filters, reminders and counters also count in whole days. To remove the date of a task with a time, also clear the time; otherwise the form reports an error at the “Time” field.
 
 ### Recurring Due Dates
 
@@ -1501,5 +1505,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: bd7ad01125b9ce9fafee1b255932245be083003c -->
+<!-- source-hash: 3da58574dee769f6f9c194f795be3016359fa94c -->
 <!-- translation-date: 2026-12-12 -->

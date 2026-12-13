@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import date
+from dataclasses import dataclass, replace
+from datetime import date, time
 
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -19,6 +19,9 @@ class DueDatePresentation:
     css_class: str
     is_overdue: bool
     raw_date: date | None
+    #: Refs #3179: the optional time of day, shown next to ``text``; empty
+    #: for an all-day task. It never changes ``is_overdue`` (day-based).
+    time_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -79,9 +82,22 @@ def describe_remind_at(
     return None
 
 
+def format_due_time(due_time: time | None) -> str:
+    """Time of day of a due date in the application's format (Refs #3179).
+
+    24-hour ``HH:MM`` as in the date fields of both languages; German adds
+    „Uhr“ (``09:05 Uhr``), English shows ``09:05``. The offline views use the
+    same message with the same placeholder. ``None`` gives an empty text.
+    """
+    if due_time is None:
+        return ""
+    return _("{time} Uhr").format(time=due_time.strftime("%H:%M"))
+
+
 def describe_due_date(
     due_date: date | None,
     *,
+    due_time: time | None = None,
     is_closed: bool = False,
     today: date | None = None,
 ) -> DueDatePresentation | None:
@@ -89,12 +105,26 @@ def describe_due_date(
 
     Args:
         due_date: The due date (None = no deadline).
+        due_time: Optional time of day (Refs #3179); only adds ``time_text``.
         is_closed: True if the WorkItem is done/dismissed.
         today: Overridable for tests, default = localdate().
 
     Returns:
         DueDatePresentation or None if no date is set.
     """
+    presentation = _describe_due_day(due_date, is_closed=is_closed, today=today)
+    if presentation is None or due_time is None:
+        return presentation
+    return replace(presentation, time_text=format_due_time(due_time))
+
+
+def _describe_due_day(
+    due_date: date | None,
+    *,
+    is_closed: bool,
+    today: date | None,
+) -> DueDatePresentation | None:
+    """Day-based part of :func:`describe_due_date`; overdue never depends on a time."""
     if due_date is None:
         return None
 

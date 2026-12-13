@@ -29,6 +29,7 @@ _BUSINESS_FIELDS = {
         "priority",
         "assigned_to_id",
         "due_date",
+        "due_time",
         "remind_at",
         "recurrence",
         "is_deleted",

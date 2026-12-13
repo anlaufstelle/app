@@ -162,6 +162,7 @@ def test_offline_client_fields_link_labels_to_unique_controls() -> None:
         "document-type",
         "priority",
         "due-date",
+        "due-time",
         "remind-at",
         "recurrence",
         "assigned-to",

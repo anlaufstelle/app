@@ -9,7 +9,7 @@
     <div class="flex flex-wrap items-center gap-1">
         {% due_date_info wi as ddi %}
         {% if ddi %}
-        <span class="inline-flex items-center px-1.5 py-px rounded-full text-[12px] leading-tight font-semibold {{ ddi.css_class }}">{{ ddi.text }}</span>
+        <span class="inline-flex items-center px-1.5 py-px rounded-full text-[12px] leading-tight font-semibold {{ ddi.css_class }}">{{ ddi.text }}{% if ddi.time_text %} · {{ ddi.time_text }}{% endif %}</span>
         {% endif %}
         {% remind_at_info wi as rai %}
         {% if rai %}

@@ -15,6 +15,7 @@
      data-wi-title-required="{% trans 'Bitte einen Titel angeben.' %}"
      data-wi-title-too-long="{% trans 'Der Titel darf höchstens 200 Zeichen enthalten.' %}"
      data-wi-reminder-after-due="{% trans 'Die Erinnerung muss vor oder am Fälligkeitstag liegen.' %}"
+     data-wi-time-without-date="{% trans 'Eine Uhrzeit ist nur zusammen mit einem Fälligkeitsdatum möglich. Bitte ein Datum angeben oder die Uhrzeit leeren.' %}"
      class="max-w-2xl mx-auto">
 
     {% url "core:workitem_inbox" as back_url %}

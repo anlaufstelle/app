@@ -40,7 +40,7 @@ Mutantenbaum hat keine ``.env`` und damit keinen ``ENCRYPTION_KEYS``.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, time, timedelta
 
 import pytest
 from django.db.models.query import QuerySet
@@ -112,6 +112,7 @@ class TestSerializeWorkitemFullDict:
             **entity_details(facility, "workitem", "Beschreibungstext fuer den Vollmutations-Pin."),
             completed_at=completed_at,
             due_date=due_date,
+            due_time=time(15, 14),
             remind_at=remind_at,
             recurrence=WorkItem.Recurrence.WEEKLY,
         )
@@ -131,6 +132,7 @@ class TestSerializeWorkitemFullDict:
             "updated_at": work_item.updated_at.isoformat(),
             "completed_at": completed_at.isoformat(),
             "due_date": due_date.isoformat(),
+            "due_time": "15:14",
             "remind_at": remind_at.isoformat(),
             "recurrence": WorkItem.Recurrence.WEEKLY,
         }

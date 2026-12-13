@@ -741,7 +741,7 @@
      * client-generierter pk, Idempotenz-Key gegen Doppel-Anlage bei
      * Verbindungsabbruch nach dem Server-Write (F-09/#1109, #1329).
      * `formData` traegt die WorkItemForm-Felder flach (item_type, title,
-     * priority, due_date, remind_at, recurrence, assigned_to);
+     * priority, due_date, due_time, remind_at, recurrence, assigned_to);
      * `kind: "workitem"` in `data` waehlt beim Replay den
      * /workitems/new/-Track.
      */

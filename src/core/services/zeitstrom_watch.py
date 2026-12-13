@@ -143,6 +143,7 @@ _WORKITEM_VALUES = (
     "status",
     "priority",
     "due_date",
+    "due_time",
     "remind_at",
     "recurrence",
     "is_deleted",
@@ -521,7 +522,7 @@ def _focus_box_projection(facility, *, total_open_count=None):
     rows = list(
         _with_hold(eligible, workitem_hold_condition(facility))
         .values(*_WORKITEM_VALUES, "legal_hold")
-        .order_by("due_date_bucket", "due_date", "priority_order", "-created_at")[:8]
+        .order_by("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")[:8]
     )
     groups = {"overdue": [], "today": [], "priority": [], "in_progress": []}
     for row in rows:

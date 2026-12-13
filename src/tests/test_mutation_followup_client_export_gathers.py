@@ -1450,6 +1450,7 @@ class TestGatherWorkItems:
             "updated_at",
             "completed_at",
             "due_date",
+            "due_time",
             "remind_at",
             "recurrence",
             "is_deleted",

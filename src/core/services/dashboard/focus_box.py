@@ -82,8 +82,9 @@ def _ordered_open_workitems(facility, today):
                 output_field=IntegerField(),
             ),
         )
-        # Fälligkeit zuerst (überfällig oben), dann Priorität, dann Erstellzeit.
-        .order_by("due_date_bucket", "due_date", "priority_order", "-created_at")
+        # Fälligkeit zuerst (überfällig oben, am selben Tag ganztägige vor
+        # Uhrzeiten, Refs #3179), dann Priorität, dann Erstellzeit.
+        .order_by("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")
     )
 
 
@@ -97,7 +98,7 @@ def dashboard_my_reminders(facility, user):
         workitems_for_read(facility)
         .filter(assigned_to=user, status__in=_OPEN_STATUSES, remind_at__lte=last_day)
         .select_related("client")
-        .order_by("remind_at", "due_date", "-created_at", "pk")[:5]
+        .order_by("remind_at", "due_date", WorkItem.due_time_order(), "-created_at", "pk")[:5]
     )
 
 

@@ -108,6 +108,15 @@ class WorkItem(DynamicDataEncryptionMixin, SoftDeletableModel):
         db_index=True,
         verbose_name=_("Zu erledigen bis"),
     )
+    # Wall-clock time of the facility without a time zone, like ``due_date``
+    # (Refs #3179). Empty means the task is due for the whole day. Overdue
+    # status, due filters and reminders stay day-based.
+    due_time = models.TimeField(
+        null=True,
+        blank=True,
+        verbose_name=_("Uhrzeit"),
+        help_text=_("Optional. Ohne Uhrzeit gilt die Aufgabe für den ganzen Tag."),
+    )
     remind_at = models.DateField(
         null=True,
         blank=True,
@@ -176,7 +185,18 @@ class WorkItem(DynamicDataEncryptionMixin, SoftDeletableModel):
                 condition=models.Q(idempotency_key__isnull=False),
                 name="workitem_idem_key_per_user_uniq",
             ),
+            # Refs #3179: a time of day only exists together with a due date.
+            # Removing the date while a time is set is refused, never cleared.
+            models.CheckConstraint(
+                condition=models.Q(due_time__isnull=True) | models.Q(due_date__isnull=False),
+                name="workitem_due_time_requires_due_date",
+            ),
         ]
+
+    @staticmethod
+    def due_time_order():
+        """Order within a due day: all-day tasks first, then by time (Refs #3179)."""
+        return models.F("due_time").asc(nulls_first=True)
 
     def save(self, *args, **kwargs):
         from core.services.dynamic_protection import dynamic_data_write

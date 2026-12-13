@@ -501,6 +501,7 @@
                     title: task.title || "",
                     priority: task.priority || "normal",
                     due_date: dueDate,
+                    due_time: task.due_time?.slice(0, 5) || "",
                     remind_at: remindAt,
                     recurrence: task.recurrence || "none",
                     assigned_to: task.assigned_to_pk || "",

@@ -37,6 +37,7 @@ from core.services.facility import resolve_facility_display_name
 from core.services.file_vault import safe_decrypt
 from core.services.system.export import restricted_url_fetcher
 from core.utils.formatting import isoformat_or_none as _isoformat
+from core.utils.formatting import minute_time_or_none
 
 
 def _username(user):
@@ -815,6 +816,7 @@ def _gather_workitems(client):
             "updated_at": wi.updated_at.isoformat(),
             "completed_at": _isoformat(wi.completed_at),
             "due_date": _isoformat(wi.due_date),
+            "due_time": minute_time_or_none(wi.due_time),
             "remind_at": _isoformat(wi.remind_at),
             "recurrence": wi.get_recurrence_display(),
             **_soft_delete_meta(wi),

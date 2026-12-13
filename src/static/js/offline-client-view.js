@@ -27,6 +27,7 @@
         "title",
         "priority",
         "due_date",
+        "due_time",
         "remind_at",
         "recurrence",
         "assigned_to_pk",
@@ -367,7 +368,9 @@
                                 item_type_label: this._workItemLabels.itemType[wi.item_type] || "",
                                 priority_label: this._workItemLabels.priority[wi.priority] || "",
                                 assigned_to_name: this._assignedName(wi.assigned_to_pk, cached.assignableUsers || []),
-                                due_date_fmt: this.formatDate(wi.due_date),
+                                due_date_fmt: window.offlineFormFields.formatDue(
+                                    this._dateOnly(wi.due_date), wi.due_time, (this.$root || this.$el)?.dataset?.dueTimeLabel
+                                ),
                             });
                         });
                     }
@@ -923,6 +926,7 @@
                     title: wi.title || "",
                     priority: wi.priority || "normal",
                     due_date: this._dateOnly(wi.due_date),
+                    due_time: (wi.due_time || "").slice(0, 5),
                     remind_at: this._dateOnly(wi.remind_at),
                     recurrence: wi.recurrence || "none",
                     assigned_to: wi.assigned_to_pk || "",

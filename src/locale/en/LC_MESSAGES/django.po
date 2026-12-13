@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 01:03+0100\n"
+"POT-Creation-Date: 2026-12-13 01:06+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19370,3 +19370,15 @@ msgstr "A legal hold prevented this change from being saved. Your draft stays on
 #: src/templates/core/clients/offline_detail.html:17
 msgid "Aufbewahrungssperre (Legal Hold). Ihre Eingabe ist nur im geöffneten Formular sichtbar. Nach Aufhebung der Sperre können Sie weiterarbeiten."
 msgstr "A legal hold is in effect. Your input is only visible while this form is open. You can continue once the hold has been lifted."
+
+msgid "Optional. Ohne Uhrzeit gilt die Aufgabe für den ganzen Tag."
+msgstr "Optional. Without a time, the task applies to the whole day."
+
+msgid "Eine Uhrzeit ist nur zusammen mit einem Fälligkeitsdatum möglich. Bitte ein Datum angeben oder die Uhrzeit leeren."
+msgstr "A time is only possible together with a due date. Please enter a date or clear the time."
+
+#: src/core/utils/dates.py:94 src/templates/core/clients/offline_detail.html:24
+#: src/templates/core/workitems/offline_workitem_list.html:25
+#, python-brace-format
+msgid "{time} Uhr"
+msgstr "{time}"

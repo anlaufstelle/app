@@ -799,6 +799,7 @@ Die Liste aktualisiert sich ohne Seitenneuladung.
    - **Titel:** Kurze, prägnante Beschreibung
    - **Dokumentationstyp und Standardfeld:** Details stehen im konfigurierten Zusatzfeld; der mitgelieferte Typ verschlüsselt dieses Feld.
    - **Priorität:** Normal, Wichtig oder Dringend
+   - **Zu erledigen bis** und **Uhrzeit:** Frist der Aufgabe (optional). Die Uhrzeit, etwa „15:14“, ist nur zusammen mit einem Datum möglich; ohne Uhrzeit gilt die Aufgabe für den ganzen Tag.
    - **Zugewiesen an:** Eine bestimmte Person aus Ihrer Einrichtung (optional – leer lassen, wenn die Aufgabe für alle gilt)
    - **Person:** Falls die Aufgabe eine bestimmte Person betrifft (optional)
 3. Klicken Sie auf **Speichern**.
@@ -837,11 +838,14 @@ Aufgaben kennen zwei unterschiedliche Zeit-Felder:
 | Feld | Bedeutung |
 |---|---|
 | **Zu erledigen bis** | Fälligkeitstermin — wann die Aufgabe spätestens erledigt sein muss |
+| **Uhrzeit** | Optionale Uhrzeit zur Frist, als Ortszeit der Einrichtung. Sie steht in Liste und Detailansicht neben der Frist, etwa „Heute · 15:14 Uhr“ |
 | **Wiedervorlage am** | Datum, ab dessen Vortag die Aufgabe beim Öffnen der Inbox/Liste hervorgehoben wird — üblicherweise vor der Frist |
 
 **Beispiel:** **Zu erledigen bis** ist der 15.04., **Wiedervorlage am** setzen Sie auf den 10.04. Am 09.04. erscheint das gelbe Badge „Morgen fällig“, ab 10.04. das orange Badge „Heute fällig“ bis zum Abschluss. Es gibt keine E-Mail, Push-Nachricht oder Hintergrundbenachrichtigung.
 
 Beide Felder sind optional. Sie können eine Aufgabe auch nur mit Frist oder nur mit Erinnerung anlegen.
+
+Die Uhrzeit ändert nur die Reihenfolge innerhalb eines Tages: Aufgaben ohne Uhrzeit stehen zuerst, danach die mit Uhrzeit aufsteigend, online wie offline. Überfällig wird eine Aufgabe weiterhin erst am Tag nach der Frist, auch wenn ihre Uhrzeit schon vorbei ist; Fälligkeitsfilter, Erinnerungen und Zähler rechnen ebenfalls tageweise. Wer das Datum einer Aufgabe mit Uhrzeit entfernen will, leert auch die Uhrzeit; sonst meldet das Formular einen Fehler am Feld „Uhrzeit“.
 
 ### Wiederkehrende Fristen
 

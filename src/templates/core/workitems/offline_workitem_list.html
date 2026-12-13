@@ -22,6 +22,7 @@
      data-result-none-label="{% trans 'Keine Aufgabe gefunden.' %}"
      data-result-one-label="{% trans '1 Aufgabe gefunden.' %}"
      data-result-count-label="{% trans '{count} Aufgaben gefunden.' %}"
+     data-due-time-label="{% trans '{time} Uhr' %}"
      data-status-saved-label="{% trans 'Offline gespeichert – wird beim nächsten Online-Kontakt synchronisiert.' %}">
     {# Stays in the tree while the list re-renders, so filter results and queued status changes are announced. #}
     <p class="sr-only" role="status" aria-live="polite" aria-atomic="true" x-text="announcement" data-testid="offline-workitem-announcer"></p>

@@ -1,0 +1,29 @@
+{
+    "_comment": "Shared by src/tests/test_workitem_due_time.py and tests/js/offline-workitem-due-time.test.mjs: one task set, one expected inbox order online and offline. day = offset from today, time = due time or null.",
+    "tasks": [
+        {"title": "no-due-urgent", "day": null, "time": null, "priority": "urgent"},
+        {"title": "tomorrow-23:59", "day": 1, "time": "23:59", "priority": "normal"},
+        {"title": "today-09:01", "day": 0, "time": "09:01", "priority": "normal"},
+        {"title": "overdue-14:00", "day": -2, "time": "14:00", "priority": "normal"},
+        {"title": "tomorrow-07:00-urgent", "day": 1, "time": "07:00", "priority": "urgent"},
+        {"title": "today-10:00-urgent", "day": 0, "time": "10:00", "priority": "urgent"},
+        {"title": "today-none", "day": 0, "time": null, "priority": "normal"},
+        {"title": "today-09:00", "day": 0, "time": "09:00", "priority": "normal"},
+        {"title": "tomorrow-none", "day": 1, "time": null, "priority": "normal"},
+        {"title": "overdue-none", "day": -2, "time": null, "priority": "normal"},
+        {"title": "today-07:45", "day": 0, "time": "07:45", "priority": "normal"}
+    ],
+    "expected": [
+        "overdue-none",
+        "overdue-14:00",
+        "today-none",
+        "today-07:45",
+        "today-09:00",
+        "today-09:01",
+        "today-10:00-urgent",
+        "tomorrow-none",
+        "tomorrow-07:00-urgent",
+        "tomorrow-23:59",
+        "no-due-urgent"
+    ]
+}
