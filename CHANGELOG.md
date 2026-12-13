@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Kontakte in der Fallakte** (#3206) — Die Kontaktzeile zeigt die sichtbare Dauer und die Zuordnungen. Episode, Wirkungsziel und Meilenstein lassen sich zusammen auswählen und speichern.
 - **Episoden als Karten** (#3205) — Die Fallakte zeigt Titel, Zustand, Zeitraum und die sichtbaren Kontakte jeder Episode. Kontakte lassen sich direkt in der aufgeklappten Karte zuordnen und lösen.
 - **Wirkungsziele als Karten** (#3204) — Jedes Ziel zeigt Haken, Zustand und Kurzsumme wie „1 von 2 Meilensteinen · 3 Kontakte“; Meilensteine klappen einzeln auf, mit Budget, Kontakten, „Bearbeiten“ und „Löschen“. Formulare öffnen erst auf Klick und haben „Abbrechen“, zugeordnete Kontakte lassen sich mit „Lösen“ vom Ziel trennen.
 - **Fallakte in einer Spalte** (#3203) — Kontakte, Episoden und Wirkungsziele stehen untereinander, je mit Klapp-Knopf, Anzahl und Kurzsumme; darüber stehen die Karten „Falldaten“ und „Zeitbudget“, das die Stufe der Fallliste nennt. „Legal Hold verwalten“ steht jetzt im Menü „Weitere Aktionen“, bei aktivem Hold als „Verwalten“ im Hinweis.

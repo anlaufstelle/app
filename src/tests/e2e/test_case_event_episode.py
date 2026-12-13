@@ -75,7 +75,9 @@ def test_episode_card_actions_keep_open_and_update_lists(browser, _staff_storage
         add = card.get_by_role("button", name="+ Kontakt zuordnen", exact=True)
         expect(add).to_have_count(0)
         contacts = page.locator("#case-event-list")
-        contacts.get_by_role("combobox", name="Nicht zugeordnetes Ereignis zuordnen").select_option(value=contact_id)
+        contacts.get_by_role("combobox", name="Nicht zugeordneten Kontakt der Person hinzufügen").select_option(
+            value=contact_id
+        )
         contacts.get_by_role("button", name="Zuordnen", exact=True).click()
         expect(add).to_be_visible()
         expect(toggle).to_have_attribute("aria-expanded", "true")
@@ -100,16 +102,19 @@ def test_episode_card_actions_keep_open_and_update_lists(browser, _staff_storage
         expect(toggle).to_be_focused()
         expect(episode_link).to_be_visible()
         expect(add).to_have_count(0)
-        expect(contacts.get_by_text("Folgephase", exact=True)).to_be_visible()
+        expect(contacts.get_by_text("Episode Folgephase", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
-        contacts.get_by_role("button", name="Entfernen", exact=True).click()
+        contacts.get_by_label("Aktionen für diesen Kontakt", exact=True).click()
+        contacts.get_by_role("button", name="Aus dem Fall entfernen", exact=True).click()
         expect(contacts.locator(f'a[href="/events/{contact_id}/"]')).to_have_count(0)
         expect(toggle).to_contain_text("0 Kontakte · 0 Min. erfasst")
         expect(toggle).to_have_attribute("aria-expanded", "true")
         expect(contacts).to_be_focused()
 
-        contacts.get_by_role("combobox", name="Nicht zugeordnetes Ereignis zuordnen").select_option(value=contact_id)
+        contacts.get_by_role("combobox", name="Nicht zugeordneten Kontakt der Person hinzufügen").select_option(
+            value=contact_id
+        )
         contacts.get_by_role("button", name="Zuordnen", exact=True).click()
         expect(add).to_be_visible()
         _activate(add, mode)
@@ -121,7 +126,7 @@ def test_episode_card_actions_keep_open_and_update_lists(browser, _staff_storage
         expect(toggle).to_contain_text("0 Kontakte · 0 Min. erfasst")
         expect(toggle).to_have_attribute("aria-expanded", "true")
         expect(episode_link).to_have_count(0)
-        expect(contacts.get_by_text("Folgephase", exact=True)).to_have_count(0)
+        expect(contacts.get_by_text("Episode Folgephase", exact=True)).to_have_count(0)
         expect(contacts.locator(f'a[href="/events/{contact_id}/"]')).to_be_visible()
 
         _activate(card.get_by_role("button", name="Abschließen", exact=True), mode)

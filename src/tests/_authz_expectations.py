@@ -643,6 +643,13 @@ EXPECTATIONS = (
         idor=(("pk", "foreign_case_closed.pk"),),
     ),
     E(
+        "core:case_contact_link",
+        "facility-write",
+        post=STAFF_PLUS,
+        url_kwargs=(("case_pk", "case_open.pk"),),
+        idor=(("case_pk", "foreign_case.pk"),),
+    ),
+    E(
         "core:case_assign_event",
         "facility-write",
         post=STAFF_PLUS,

@@ -1,0 +1,51 @@
+{% load i18n %}
+<form method="post" action="{% url 'core:case_contact_link' case.pk %}"
+      x-data="contactAssignment" class="rounded-lg border border-subtle bg-canvas p-3 space-y-3"
+      data-testid="case-contact-links">
+    {% csrf_token %}
+    <input type="hidden" name="event_id" value="{{ editing_contact.pk }}">
+    <div class="grid gap-3 md:grid-cols-3">
+        {% if "episodes" in features %}
+        <label class="min-w-0 text-[12px] font-semibold text-ink-soft">
+            {% trans "Episode" %}
+            <select name="episode_id" class="mt-1 w-full min-h-11 md:min-h-[34px] rounded-md border border-ink-muted bg-surface px-2.5 text-[13px] font-normal text-ink">
+                <option value="">{% trans "Keine Episode" %}</option>
+                {% for episode in episodes %}
+                <option value="{{ episode.pk }}"{% if editing_contact.episode_id == episode.pk or not editing_contact.show_episode and suggested_episode_id == episode.pk %} selected{% endif %}>{{ episode.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        {% if "goals" in features %}
+        <label class="min-w-0 text-[12px] font-semibold text-ink-soft">
+            {% trans "Wirkungsziel" %}
+            <select name="goal_id" @change="changeGoal" class="mt-1 w-full min-h-11 md:min-h-[34px] rounded-md border border-ink-muted bg-surface px-2.5 text-[13px] font-normal text-ink">
+                <option value="">{% trans "Kein Wirkungsziel" %}</option>
+                {% for goal in goals %}
+                <option value="{{ goal.pk }}"{% if editing_contact.goal_id == goal.pk %} selected{% endif %}>{{ goal.title }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label class="min-w-0 text-[12px] font-semibold text-ink-soft">
+            {% trans "Meilenstein" %}
+            <select name="milestone_id" class="mt-1 w-full min-h-11 md:min-h-[34px] rounded-md border border-ink-muted bg-surface px-2.5 text-[13px] font-normal text-ink">
+                <option value="">{% trans "Ohne Meilenstein" %}</option>
+                {% for goal in goals %}
+                    {% if goal.milestones.all %}
+                    <optgroup label="{{ goal.title }}">
+                        {% for step in goal.milestones.all %}
+                        <option data-goal="{{ goal.pk }}" value="{{ step.pk }}"{% if editing_contact.milestone_id == step.pk %} selected{% endif %}>{{ step.title }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    {% endif %}
+                {% endfor %}
+            </select>
+        </label>
+        {% endif %}
+    </div>
+    <div class="flex flex-wrap gap-2">
+        <button type="submit" class="btn-primary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Speichern" %}</button>
+        <a href="{% url 'core:case_detail' case.pk %}#case-contact-{{ editing_contact.pk }}" @click.prevent="cancelEditor"
+           class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Abbrechen" %}</a>
+    </div>
+</form>

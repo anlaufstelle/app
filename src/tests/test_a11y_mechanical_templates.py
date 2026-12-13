@@ -147,7 +147,11 @@ def test_case_controls_have_accessible_names_and_errors() -> None:
         for name in ("goals_section", "_goal_card", "_milestone_row", "goal_contacts", "time_budget_fields")
     )
     episode = _source("core/cases/episode_form.html")
-    assert "aria-label=\"{% trans 'Nicht zugeordnetes Ereignis zuordnen' %}\"" in event_list
+    # The visible label now supplies the accessible name of the contact selector.
+    assert '<label for="case-add-contact"' in event_list
+    assert "Nicht zugeordneten Kontakt der Person hinzufügen" in event_list
+    assert '<select id="case-add-contact" name="event_id"' in event_list
+    assert "Aktionen für diesen Kontakt" in event_list
     # The milestone toggle is named by its visible title and no longer carries a fixed aria-label.
     # Refs #3204: fields are named by wrapping labels; the controls without visible text name
     # themselves: goal check, budget group, "Lösen", milestone check and the title hint.

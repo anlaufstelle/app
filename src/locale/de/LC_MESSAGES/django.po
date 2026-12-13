@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 02:09+0100\n"
+"POT-Creation-Date: 2026-12-13 02:11+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -11508,9 +11508,6 @@ msgstr "Diese Uhrzeit gibt es am Tag der Zeitumstellung nicht — die Uhr spring
 msgid "Diese Person wurde mit %(pseudonym)s zusammengeführt – die Aufbewahrungssperre gehört auf die Zielperson."
 msgstr "Diese Person wurde mit %(pseudonym)s zusammengeführt – die Aufbewahrungssperre gehört auf die Zielperson."
 
-msgid "Nicht zugeordnetes Ereignis zuordnen"
-msgstr "Nicht zugeordnetes Ereignis zuordnen"
-
 msgid "Vorherige Seite"
 msgstr "Vorherige Seite"
 
@@ -19564,3 +19561,32 @@ msgstr "Min."
 #, python-format
 msgid "%(minutes)s Min. erfasst"
 msgstr "%(minutes)s Min. erfasst"
+
+#: templates/core/cases/partials/event_list.html:42
+msgid "Aktionen für diesen Kontakt"
+msgstr "Aktionen für diesen Kontakt"
+
+#: templates/core/cases/partials/event_list.html:72
+msgid "Aus dem Fall entfernen"
+msgstr "Aus dem Fall entfernen"
+
+#: templates/core/cases/partials/_contact_links.html:23
+msgid "Kein Wirkungsziel"
+msgstr "Kein Wirkungsziel"
+
+#: templates/core/cases/partials/_contact_links.html:12
+msgid "Keine Episode"
+msgstr "Keine Episode"
+
+#: templates/core/cases/partials/event_list.html:93
+msgid "Nicht zugeordneten Kontakt der Person hinzufügen"
+msgstr "Nicht zugeordneten Kontakt der Person hinzufügen"
+
+#: templates/core/cases/partials/event_list.html:18
+msgid "ohne Dauer"
+msgstr "ohne Dauer"
+
+#: templates/core/cases/partials/event_list.html:51
+msgctxt "case contact"
+msgid "Zuordnung ändern"
+msgstr "Zuordnung ändern"

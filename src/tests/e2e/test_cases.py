@@ -452,17 +452,23 @@ class TestHTMXCaseEvents:
         select.wait_for(state="visible", timeout=5000)
         assert select.locator("option").count() >= 1
 
+        selected_id = select.input_value()
+        assert selected_id
         url_before = page.url
-        container.locator("button:has-text('Zuordnen')").click()
+        container.get_by_role("button", name="Zuordnen", exact=True).click()
         # HTMX-Swap: nach erfolgreicher Zuordnung taucht ein Event-Card mit
         # Remove-Form innerhalb des Containers auf.
-        page.locator("#case-event-list form[action*='/remove-event/']").first.wait_for(state="visible", timeout=5000)
+        row = container.locator(f"#case-contact-{selected_id}")
+        row.get_by_label("Aktionen für diesen Kontakt", exact=True).click()
+        remove = row.get_by_role("button", name="Aus dem Fall entfernen", exact=True)
+        remove.wait_for(state="visible", timeout=5000)
         assert page.url == url_before, "HTMX-Assign darf nicht zu Voll-Navigation führen."
 
-        # ENT-CASE-09: X-Button klicken → Event landet wieder im Select.
-        remove_form = page.locator("#case-event-list form[action*='/remove-event/']").first
-        remove_form.locator("button[type='submit']").click()
-        page.locator("#case-event-list select[name='event_id']").wait_for(state="visible", timeout=5000)
+        # ENT-CASE-09: removing a contact returns it to the selector.
+        remove.click()
+        row.wait_for(state="detached", timeout=5000)
+        select.wait_for(state="visible", timeout=5000)
+        select.locator(f"option[value='{selected_id}']").wait_for(state="attached", timeout=5000)
         assert page.url == url_before, "HTMX-Remove darf nicht zu Voll-Navigation führen."
 
 

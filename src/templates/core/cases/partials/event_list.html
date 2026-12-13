@@ -1,67 +1,103 @@
 {% load i18n %}
 
 {% if events %}
-<div class="space-y-2">
+<div class="min-w-0 divide-y divide-subtle-soft rounded-[10px] border border-subtle-soft bg-surface">
+    {% url "core:case_detail" case.pk as detail_url %}
     {% for event in events %}
-    <div class="flex items-center justify-between bg-surface border border-subtle rounded-[10px] p-3">
-        <a href="{% url 'core:event_detail' event.pk %}" class="flex-1 hover:text-accent">
-            <div class="flex flex-wrap items-center gap-3">
-                <span class="text-sm text-ink-muted font-mono">{{ event.occurred_at|date:"DATETIME_FORMAT" }}</span>
-                <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent-light text-accent">
-                    {{ event.document_type.name }}
-                </span>
-                {% if "episodes" in features and event.episode_id and not event.episode.is_deleted %}
-                <span class="text-sm text-ink-muted">{{ event.episode.title }}</span>
-                {% endif %}
-                {% if "goals" in features and event.goal_id %}
-                <span class="text-sm text-ink-muted">{{ event.goal.title }}{% if event.milestone_id %} · {{ event.milestone.title }}{% endif %}</span>
+    <div id="case-contact-{{ event.pk }}" class="min-w-0" {% if can_change_case_events %}x-data="caseContact"{% endif %}>
+        <div class="flex items-center gap-1 py-1.5 pl-3.5 pr-1.5">
+            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-0.5">
+                <a href="{% url 'core:event_detail' event.pk %}" class="inline-flex min-w-0 min-h-11 md:min-h-9 flex-auto flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] hover:underline">
+                    <span class="font-mono text-ink-soft">{{ event.occurred_at|date:"DATETIME_FORMAT" }}</span>
+                    <span class="min-w-0 break-words rounded bg-accent-light px-2 py-0.5 font-medium text-accent">{{ event.document_type.name }}</span>
+                    {% if event.has_duration_field %}
+                    <span class="text-ink-muted">
+                        {% if event.duration_minutes != None %}
+                        {% blocktranslate with minutes=event.duration_minutes|floatformat:"-1" %}{{ minutes }} Min.{% endblocktranslate %}
+                        {% else %}
+                        {% trans "ohne Dauer" %}
+                        {% endif %}
+                    </span>
+                    {% endif %}
+                </a>
+                {% if event.show_episode or event.show_goal %}
+                <div class="flex min-w-0 flex-wrap gap-1.5 text-[12px] text-ink-soft">
+                    {% if event.show_episode %}
+                    <span class="min-w-0 break-words rounded-full bg-canvas px-2 py-0.5">{% trans "Episode" %} {{ event.episode.title }}</span>
+                    {% endif %}
+                    {% if event.show_goal %}
+                    <span class="min-w-0 break-words rounded-full bg-canvas px-2 py-0.5">{% trans "Ziel" %} {{ event.goal.title }}{% if event.milestone_id %} › {{ event.milestone.title }}{% endif %}</span>
+                    {% endif %}
+                </div>
+                {% elif can_link_contacts %}
+                <a href="{{ detail_url }}?edit_contact={{ event.pk }}#contact-editor-{{ event.pk }}"
+                   hx-get="{{ detail_url }}?edit_contact={{ event.pk }}" hx-target="#contact-editor-{{ event.pk }}"
+                   x-show="!editing" data-assign-contact
+                   class="inline-flex min-h-11 md:min-h-8 items-center rounded-md px-2 text-[12px] font-semibold text-accent hover:underline">{% trans "Zuordnen" %}</a>
                 {% endif %}
             </div>
-        </a>
-        {% if can_change_case_events %}
-        {% if "goals" in features and event.goal_id %}
-        <form method="post" action="{% url 'core:goal_contact_link' case.pk %}">
-            {% csrf_token %}
-            <input type="hidden" name="event_id" value="{{ event.pk }}">
-            <button type="submit" class="min-h-11 px-2 text-sm text-ink-muted hover:text-ink">{% trans "Vom Wirkungsziel lösen" %}</button>
-        </form>
-        {% endif %}
-        <form method="post"
-              action="{% url 'core:case_remove_event' case.pk event.pk %}"
-              hx-post="{% url 'core:case_remove_event' case.pk event.pk %}"
-              hx-target="#case-event-list"
-              hx-swap="innerHTML">
-            {% csrf_token %}
-            <button type="submit" class="ml-2 text-xs text-red-600 hover:text-red-800" title="{% trans 'Entfernen' %}">
-                <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-            </button>
-        </form>
+            {% if can_change_case_events %}
+            <details class="relative shrink-0" name="case-contact-actions" @click.outside="closeMenu" @keydown.escape.window="closeWithFocus">
+                <summary class="flex size-11 md:size-8 cursor-pointer list-none items-center justify-center rounded-md text-ink-soft hover:bg-canvas [&::-webkit-details-marker]:hidden"
+                         aria-label="{% trans 'Aktionen für diesen Kontakt' %}">
+                    <svg aria-hidden="true" class="size-5" viewBox="0 0 24 24" fill="currentColor">
+                        <circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/>
+                    </svg>
+                </summary>
+                <div class="absolute right-12 md:right-9 top-0 z-20 w-60 max-w-[calc(100vw-7rem)] rounded-lg border border-subtle bg-surface p-1 text-[13px] text-ink shadow-lg">
+                    {% if can_link_contacts %}
+                    <a href="{{ detail_url }}?edit_contact={{ event.pk }}#contact-editor-{{ event.pk }}"
+                       hx-get="{{ detail_url }}?edit_contact={{ event.pk }}" hx-target="#contact-editor-{{ event.pk }}"
+                       class="flex min-h-11 md:min-h-9 items-center rounded-md px-3 hover:bg-canvas">{% trans "Zuordnung ändern" context "case contact" %}</a>
+                    {% if event.show_episode %}
+                    <form method="post" action="{% url 'core:episode_contact_link' case.pk %}"
+                          hx-post="{% url 'core:episode_contact_link' case.pk %}" hx-target="#episodes-section" hx-swap="outerHTML">
+                        {% csrf_token %}
+                        <input type="hidden" name="event_id" value="{{ event.pk }}">
+                        <button type="submit" class="min-h-11 md:min-h-9 w-full rounded-md px-3 text-left hover:bg-canvas">{% trans "Von der Episode lösen" %}</button>
+                    </form>
+                    {% endif %}
+                    {% if event.show_goal %}
+                    <form method="post" action="{% url 'core:goal_contact_link' case.pk %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="event_id" value="{{ event.pk }}">
+                        <button type="submit" class="min-h-11 md:min-h-9 w-full rounded-md px-3 text-left hover:bg-canvas">{% trans "Vom Wirkungsziel lösen" %}</button>
+                    </form>
+                    {% endif %}
+                    <hr class="my-1 border-subtle">
+                    {% endif %}
+                    <form method="post" action="{% url 'core:case_remove_event' case.pk event.pk %}"
+                          hx-post="{% url 'core:case_remove_event' case.pk event.pk %}" hx-target="#case-event-list" hx-swap="innerHTML">
+                        {% csrf_token %}
+                        <button type="submit" class="min-h-11 md:min-h-9 w-full rounded-md px-3 text-left text-red-700 hover:bg-canvas">{% trans "Aus dem Fall entfernen" %}</button>
+                    </form>
+                </div>
+            </details>
+            {% endif %}
+        </div>
+        {% if can_link_contacts %}
+        <div id="contact-editor-{{ event.pk }}" data-contact-editor @htmx:after-settle.camel="editorLoaded" class="mx-3 mb-3 empty:hidden">{% if editing_contact.pk == event.pk %}{% include "core/cases/partials/_contact_links.html" %}{% endif %}</div>
         {% endif %}
     </div>
     {% endfor %}
 </div>
 {% else %}
-<p class="text-sm text-ink-muted py-2">{% trans "Keine Kontakte zugeordnet." %}</p>
+<p class="text-[13px] text-ink-muted py-4">{% trans "Keine Kontakte zugeordnet." %}</p>
 {% endif %}
 
 {% if unassigned_events %}
-<div class="mt-4 pt-4 border-t border-subtle">
-    <form method="post"
-          action="{% url 'core:case_assign_event' case.pk %}"
-          hx-post="{% url 'core:case_assign_event' case.pk %}"
-          hx-target="#case-event-list"
-          hx-swap="innerHTML"
-          class="flex items-center gap-2">
-        {% csrf_token %}
-        <select name="event_id" aria-label="{% trans 'Nicht zugeordnetes Ereignis zuordnen' %}"
-                class="flex-1 border border-subtle rounded-[10px] px-3 py-2 text-sm">
+<form method="post" action="{% url 'core:case_assign_event' case.pk %}"
+      hx-post="{% url 'core:case_assign_event' case.pk %}" hx-target="#case-event-list" hx-swap="innerHTML"
+      class="mt-4 min-w-0">
+    {% csrf_token %}
+    <label for="case-add-contact" class="block mb-1 text-[12px] font-semibold text-ink-soft">{% trans "Nicht zugeordneten Kontakt der Person hinzufügen" %}</label>
+    <div class="flex flex-wrap items-center gap-2">
+        <select id="case-add-contact" name="event_id" class="min-w-0 max-w-full flex-auto min-h-11 md:min-h-[34px] rounded-md border border-ink-muted bg-surface px-2.5 text-[13px] text-ink">
             {% for event in unassigned_events %}
             <option value="{{ event.pk }}">{{ event.occurred_at|date:"DATETIME_FORMAT" }} – {{ event.document_type.name }}</option>
             {% endfor %}
         </select>
-        <button type="submit" class="inline-flex items-center px-3 py-2 bg-accent text-white text-sm rounded-md hover:bg-accent">
-            {% trans "Zuordnen" %}
-        </button>
-    </form>
-</div>
+        <button type="submit" class="btn-primary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Zuordnen" %}</button>
+    </div>
+</form>
 {% endif %}

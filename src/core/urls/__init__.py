@@ -47,6 +47,7 @@ from core.views.case_goals import (
 from core.views.cases import (
     CaseAssignEventView,
     CaseCloseView,
+    CaseContactLinkView,
     CaseCreateView,
     CaseDetailView,
     CaseFieldsPartialView,
@@ -309,6 +310,7 @@ urlpatterns = [
     path("cases/<uuid:pk>/reopen/", CaseReopenView.as_view(), name="case_reopen"),
     path("cases/<uuid:pk>/assign-event/", CaseAssignEventView.as_view(), name="case_assign_event"),
     path("cases/<uuid:pk>/remove-event/<uuid:event_pk>/", CaseRemoveEventView.as_view(), name="case_remove_event"),
+    path("cases/<uuid:case_pk>/contacts/links/", CaseContactLinkView.as_view(), name="case_contact_link"),
     # Episodes (nested under cases)
     path("cases/<uuid:case_pk>/episodes/contacts/", EpisodeContactLinkView.as_view(), name="episode_contact_link"),
     path("cases/<uuid:case_pk>/episodes/new/", EpisodeCreateView.as_view(), name="episode_create"),

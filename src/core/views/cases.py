@@ -13,7 +13,7 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
@@ -21,7 +21,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.forms.cases import CaseForm, DynamicCaseDataForm
-from core.models import Case, DocumentType, Event
+from core.models import Case, DocumentType, Episode, Event, Milestone, OutcomeGoal
 from core.retention.legal_holds import (
     active_hold_case_ids,
     case_has_active_hold,
@@ -47,9 +47,15 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.episodes import episode_cards_context
+from core.services.case.episodes import episode_cards_context, set_event_episode
+from core.services.case.goals import set_event_goal
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE
-from core.services.case.time_budget import case_contact_time, case_time_budgets
+from core.services.case.time_budget import (
+    case_contact_time,
+    case_time_budgets,
+    contact_duration,
+    visible_duration_slugs,
+)
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
@@ -209,6 +215,14 @@ def _get_case_event_context(case, facility, user):
         .select_related("document_type", "created_by", "goal", "milestone", "episode")
         .order_by("-occurred_at")
     )
+    features = user.facility_features
+    duration_fields = visible_duration_slugs(case.facility_id, user)
+    for event in events:
+        slug = duration_fields.get(event.document_type_id)
+        event.has_duration_field = bool(slug)
+        event.duration_minutes = contact_duration(event.data_json, slug)
+        event.show_episode = "episodes" in features and event.episode_id is not None and not event.episode.is_deleted
+        event.show_goal = "goals" in features and event.goal_id is not None
     active_legal_hold = case_has_active_hold(case)
     can_change_case_events = not active_legal_hold and assignable_cases(facility, user).filter(pk=case.pk).exists()
     unassigned_events = []
@@ -235,6 +249,7 @@ def _get_case_event_context(case, facility, user):
         "events": events,
         "unassigned_events": unassigned_events,
         "can_change_case_events": can_change_case_events,
+        "can_link_contacts": can_change_case_events and ("episodes" in features or "goals" in features),
         # Refs #3203: the sum in the contact head, from the same visible contacts.
         "contact_time": case_contact_time(case, user) if "time_budget" in user.facility_features else None,
     }
@@ -545,12 +560,18 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
 
         features = request.user.facility_features
         events = _get_case_event_context(case, facility, request.user)
+        edit_id = request.GET.get("edit_contact")
+        editing = None
+        if edit_id is not None:
+            editing = next((event for event in events["events"] if str(event.pk) == edit_id), None)
+            if editing is None or not events["can_link_contacts"]:
+                raise Http404
         episodes = (
             episode_cards_context(
                 case,
                 request.user,
                 events["events"],
-                request.GET.get("episode_contact"),
+                edit_id or request.GET.get("episode_contact"),
                 include_candidates=events["can_change_case_events"],
             )
             if "episodes" in features
@@ -565,6 +586,7 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
         context = {
             "case": case,
             **episodes,
+            "editing_contact": editing,
             "time_budget": contact_time if contact_time is not None and contact_time.planned is not None else None,
             **goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
@@ -574,6 +596,8 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
             # Refs #3169: the condition of the "Legal Hold verwalten" link.
             "show_legal_hold_entry": legal_hold_entry_visible(request.user, facility, "Case", case.pk),
         }
+        if editing is not None and request.headers.get("HX-Request") == "true":
+            return render(request, "core/cases/partials/_contact_links.html", context)
         # M2 P8 (Refs #1058, E18): Sektion „Zusatzfelder" — gemeinsames
         # Read-only-Partial mit dem Personen-Detail. Die Aufbereitung
         # (entschluesseln, Labels, ``[Eingeschraenkt]``, Sensitivity-Gate auf
@@ -688,6 +712,62 @@ class CaseReopenView(LeadOrAdminRequiredMixin, CasesRequiredMixin, View):
             return redirect("core:case_detail", pk=case.pk)
         messages.success(request, _("Fall wurde wiedereröffnet."))
         return redirect("core:case_detail", pk=case.pk)
+
+
+@method_decorator(
+    ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True),
+    name="post",
+)
+class CaseContactLinkView(StaffRequiredMixin, CasesRequiredMixin, View):
+    """Apply the submitted links together, including both audit records."""
+
+    def post(self, request, case_pk):
+        case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
+        features = request.user.facility_features
+        data = request.POST
+        change_episode = "episode_id" in data
+        change_goal = "goal_id" in data
+        if (change_episode and "episodes" not in features) or (change_goal and "goals" not in features):
+            raise Http404
+        if "milestone_id" in data and not change_goal:
+            raise Http404
+        event_id = data.get("event_id")
+        if not event_id:
+            messages.error(request, _("Kein Ereignis ausgewählt."))
+            return redirect("core:case_detail", pk=case.pk)
+        if not change_episode and not change_goal:
+            raise Http404
+
+        episode_id = data.get("episode_id")
+        goal_id = data.get("goal_id")
+        milestone_id = data.get("milestone_id")
+        try:
+            contact = get_visible_event_or_404(request.user, request.current_facility, event_id)
+            if contact.case_id != case.pk:
+                raise Http404
+            episode = get_object_or_404(Episode, pk=episode_id, case=case, is_deleted=False) if episode_id else None
+            goal = get_object_or_404(OutcomeGoal, pk=goal_id, case=case) if goal_id else None
+            milestone = get_object_or_404(Milestone, pk=milestone_id, goal=goal) if milestone_id else None
+        except ValidationError:
+            raise Http404 from None
+
+        # Omitted fields leave a disabled module's existing link untouched.
+        # An empty selection explicitly removes a link.
+        try:
+            with transaction.atomic():
+                if change_episode:
+                    set_event_episode(case, contact, request.user, episode=episode)
+                if change_goal:
+                    set_event_goal(case, contact, request.user, goal=goal, milestone=milestone)
+        except EventNotOnExpectedCaseError:
+            raise Http404 from None
+        except ValidationError as exc:
+            if request.headers.get("HX-Request") == "true":
+                return case_goals_abgelehnt(exc)
+            messages.error(request, exc.messages[0] if exc.messages else str(exc))
+        else:
+            messages.success(request, _("Kontakt wurde zugeordnet."))
+        return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-event-list")
 
 
 @method_decorator(

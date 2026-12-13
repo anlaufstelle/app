@@ -323,6 +323,64 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
+    // Each case contact owns its editor. Native, named disclosures also work without scripts.
+    Alpine.data("caseContact", () => ({
+        // Declare the row locally so Alpine does not share it through the enclosing section.
+        row: null,
+        editing: false,
+        init() {
+            this.row = this.$root;
+            this.editing = Boolean(this.row.querySelector("[data-contact-editor] form"));
+        },
+        closeMenu() {
+            this.row.querySelector("details").open = false;
+        },
+        closeWithFocus() {
+            const menu = this.row.querySelector("details");
+            if (!menu.open) return;
+            menu.open = false;
+            menu.querySelector("summary").focus();
+        },
+        editorLoaded() {
+            this.closeMenu();
+            this.editing = true;
+            this.$nextTick(() => this.row.querySelector("[data-contact-editor] select")?.focus());
+        },
+        cancelEditor() {
+            this.row.querySelector("[data-contact-editor]").replaceChildren();
+            this.editing = false;
+            this.$nextTick(() => {
+                const trigger = this.row.querySelector("[data-assign-contact]") || this.row.querySelector("summary");
+                trigger.focus();
+            });
+        },
+    }));
+
+    // Keep the original options out of the reactive state. The browser submits only the current goal's steps.
+    Alpine.data("contactAssignment", () => {
+        let options;
+        function filter(form, selected) {
+            const goal = form.querySelector("[name=goal_id]");
+            const steps = form.querySelector("[name=milestone_id]");
+            const matches = options.filter(option => option.dataset.goal === goal.value);
+            steps.replaceChildren(steps.options[0], ...matches);
+            steps.value = matches.some(option => option.value === selected) ? selected : "";
+            steps.disabled = !matches.length;
+            steps.closest("label").hidden = !matches.length;
+        }
+        return {
+            init() {
+                const steps = this.$root.querySelector("[name=milestone_id]");
+                if (!steps) return;
+                options = Array.from(steps.querySelectorAll("option[data-goal]"));
+                filter(this.$root, steps.value);
+            },
+            changeGoal() {
+                filter(this.$root, "");
+            },
+        };
+    });
+
     /** Goal cards: panels, title check, open panels and drafts across successful HTMX swaps. */
     Alpine.data("goalsSection", () => ({
         onClick(event) {

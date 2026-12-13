@@ -43,7 +43,7 @@ def test_case_contact_links_to_milestone_and_can_be_unlinked(staff_page, base_ur
     milestone.press("Tab")
     expect(button).to_be_focused()
     page.keyboard.press("Enter")
-    expect(contact_list.get_by_text("Beratung · Erstgespräch")).to_be_visible()
+    expect(contact_list.get_by_text("Ziel Beratung › Erstgespräch", exact=True)).to_be_visible()
     # The milestone row starts closed; its contacts show once it is open.
     open_milestone(page, "Beratung", "Erstgespräch")
     goal_link = page.locator(f'#goals-section a[href="/events/{contact_id}/"]')
@@ -51,6 +51,7 @@ def test_case_contact_links_to_milestone_and_can_be_unlinked(staff_page, base_ur
     expect(goal_link.locator("..")).to_contain_text("28 Min.")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
+    contact_list.get_by_label("Aktionen für diesen Kontakt", exact=True).click()
     contact_list.get_by_role("button", name="Vom Wirkungsziel lösen").click()
     expect(goal_link).to_have_count(0)
     expect(contact_list.locator(f'a[href="/events/{contact_id}/"]')).to_be_visible()
@@ -61,6 +62,7 @@ def test_case_contact_links_to_milestone_and_can_be_unlinked(staff_page, base_ur
     button.click()
     open_milestone(page, "Beratung", "Erstgespräch")
     expect(goal_link).to_be_visible()
-    contact_list.get_by_title("Entfernen").click()
+    contact_list.get_by_label("Aktionen für diesen Kontakt", exact=True).click()
+    contact_list.get_by_role("button", name="Aus dem Fall entfernen").click()
     expect(goal_link).to_have_count(0)
     expect(contact_list.locator(f'a[href="/events/{contact_id}/"]')).to_have_count(0)

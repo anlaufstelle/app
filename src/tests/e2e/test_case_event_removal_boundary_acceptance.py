@@ -75,7 +75,7 @@ def _post_remove(context, page, base_url: str, seed: dict):
 
 
 def _remove_button(page):
-    return page.locator("#case-event-list").get_by_role("button", name="Entfernen")
+    return page.locator("#case-event-list").get_by_role("button", name="Aus dem Fall entfernen", exact=True)
 
 
 class TestClosedCase:
@@ -90,6 +90,7 @@ class TestClosedCase:
             errors = track_console_errors(page)
             page.goto(case_url, wait_until="domcontentloaded")
             expect(page.locator("#case-event-list a[href*='/events/']")).to_have_count(1)
+            expect(page.locator("#case-event-list details")).to_have_count(0)
             expect(_remove_button(page)).to_have_count(0)
 
             response = _post_remove(staff, page, base_url, seed)
@@ -107,6 +108,7 @@ class TestClosedCase:
                 expect(lead_page.locator("#case-overflow-desktop button", has_text="Wiedereröffnen")).to_have_count(0)
 
             page.goto(case_url, wait_until="domcontentloaded")
+            page.locator("#case-event-list").get_by_label("Aktionen für diesen Kontakt", exact=True).click()
             expect(_remove_button(page)).to_have_count(1)
             _remove_button(page).click()
             expect(page.locator("#case-event-list")).to_contain_text("Keine Kontakte zugeordnet.")
@@ -134,6 +136,7 @@ class TestRestrictedCaseType:
             page.set_default_timeout(20000)
             page.goto(case_url, wait_until="domcontentloaded")
             assert re.search(r"/cases/[0-9a-f-]+/$", page.url)
+            page.locator("#case-event-list").get_by_label("Aktionen für diesen Kontakt", exact=True).click()
             expect(_remove_button(page)).to_have_count(1)
             _remove_button(page).click()
             expect(page.locator("#case-event-list")).to_contain_text("Keine Kontakte zugeordnet.")
