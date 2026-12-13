@@ -6,15 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Die Fallakte bündelt Kontakte, Episoden und Wirkungsziele und bleibt nach dem Schließen lesbar. Fachkräfte können online und offline eine Uhrzeit für Aufgaben angeben, die Anwendungsbetreuung legt den Mitschauen-Schutz und die verfügbaren Aufbewahrungssperren je Einrichtung fest, und die Artikelstatistik wertet auch Zahlenfelder aus.
+
 ### Erforderliche Betreiber-Aktionen
 
 - **PostgreSQL-Image aktualisieren** (#3244) — Beim Update von 0.99.13 nach dem Backup die neue Compose-Datei mit PostgreSQL 18.7 auf Alpine 3.25 übernehmen und in [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte) `backend_updates=(db)` setzen. Meldet PostgreSQL nach dem Wechsel der ICU-Version eine abweichende Version für `de_natural`, die Kollationsversion gemäß [Ops-Runbook § 3.6](docs/ops-runbook.md#36-listenindizes-und-persönliche-ansichten) aktualisieren.
-- **Zeitgrenze für Anfragen** (#3034) — Compose-Datei dieses Stands übernehmen und eine eigene Zeile `GUNICORN_TIMEOUT` in der `.env` entfernen, damit 120 Sekunden gelten. Wer den Wert für größere Schutzänderungen angehoben hatte, setzt dafür jetzt `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS`. Die neue Startwarnung `core.W006` erscheint auch mit den Vorgabewerten (Ops-Runbook § 5.4).
+- **Zeitgrenze für Anfragen** (#3034) — Compose-Datei dieses Stands übernehmen und einen eigens festgeschriebenen alten Standardwert `GUNICORN_TIMEOUT` aus der `.env` entfernen, damit 120 Sekunden gelten. Bewusst gesetzte Upload-Zeitlimits können bestehen bleiben. Wer den Wert für größere Schutzänderungen angehoben hatte, setzt dafür jetzt `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS`. Die neue Startwarnung `core.W006` erscheint auch mit den Vorgabewerten ([Ops-Runbook § 5.4](docs/ops-runbook.md#54-gunicorn-timeout)).
+- **Veraltete Zeitstrom- und Übergabelinks umstellen** (#3232) — Externe Links und Lesezeichen mit Zeitstrom-Filtern auf `/` auf `/timeline/` umstellen. Alte Übergabelinks `/?view=uebergabe` und `/timeline/?view=uebergabe` durch `/handover/` ersetzen. Die alten Ziele liefern 404.
+- **Bereits ausgegebene Datenschutzvorlagen ersetzen** (#3232, falls betroffen) — Wer eine frühere Fassung der Vorlagen zum Zeitbudget verteilt hat, sollte sie durch die aktuelle Fassung ersetzen.
+- **Eigene Wiederherstellung anpassen** (#3098, falls betroffen) — Bei selbst gepflegten Wiederherstellungsabläufen die Schutzrevisionen vor der Datenbankumschaltung nach dem aktuellen Runbook anheben oder das mitgelieferte Skript verwenden. [Ops-Runbook § 2.3](docs/ops-runbook.md#23-vollstaendiger-rollback-db-restore)
 
 ### Security
 
 - **Anmeldung bei archivierten Einrichtungen** (#3254) — App und Verwaltungszugang zeigen dieselbe Fehlermeldung wie bei einem falschen Passwort. Ein allgemeiner Hinweis nennt die Systemverwaltung als Anlaufstelle.
-- **Fremdimages** (#3244) — Das neue PostgreSQL-Image enthält Korrekturen für BusyBox, OpenSSL und libxml2. Bis 15.01.2027 gelten Ausnahmen für BusyBox in Caddy, ClamAV und Redis sowie für [CVE-2026-116591](https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8) in Caddy. Der betroffene Zstd-Lesepfad war in den geprüften Caddy-Binärdateien nicht nachweisbar.
+- **Sicherheitskorrekturen in Fremdimages** (#3244) — Das neue PostgreSQL-Image enthält Korrekturen für BusyBox, OpenSSL und libxml2. Bis 15.01.2027 gelten Ausnahmen für BusyBox in Caddy, ClamAV und Redis sowie für [CVE-2026-116591](https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8) in Caddy. Der betroffene Zstd-Lesepfad war in den geprüften Caddy-Binärdateien nicht nachweisbar.
 - **Dateityp in der Dateiübersicht auswählen** (#2973) — Statt eines Freitextfelds, dessen Eingabe in Adresszeile und Zugriffsprotokoll stand, wählen Sie den Dateityp unter **Dateien** jetzt aus einer festen Liste.
 - **Anmeldung und Wiederherstellung** (#3232) — Gesperrte, unbekannte und andere Konten samt Systemkonto erhalten dieselbe Anmeldeantwort, auch beim richtigen Passwort in der Sperre, mit Hinweis auf Sperre und Entsperrwege; Passwort-Hash, Offline-Salt und Sitzungen bleiben unverändert. Reset- und Entsperr-Mails haben je Konto 15 Minuten Abkühlzeit im Cache, solange der vorige Link funktioniert.
 
@@ -28,21 +33,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- **Handbuch zur Fallakte** (#3207) — Neue Abbildungen und Anleitungen auf Deutsch und Englisch zeigen, wie Sie Kontakte zuordnen und woran Sie schreibgeschützte Fälle erkennen.
-- **Kontakte in der Fallakte** (#3206) — Die Kontaktzeile zeigt die sichtbare Dauer und die Zuordnungen. Episode, Wirkungsziel und Meilenstein lassen sich zusammen auswählen und speichern.
-- **Episoden als Karten** (#3205) — Die Fallakte zeigt Titel, Zustand, Zeitraum und die sichtbaren Kontakte jeder Episode. Kontakte lassen sich direkt in der aufgeklappten Karte zuordnen und lösen.
-- **Wirkungsziele als Karten** (#3204) — Jedes Ziel zeigt Haken, Zustand und Kurzsumme wie „1 von 2 Meilensteinen · 3 Kontakte“; Meilensteine klappen einzeln auf, mit Budget, Kontakten, „Bearbeiten“ und „Löschen“. Formulare öffnen erst auf Klick und haben „Abbrechen“, zugeordnete Kontakte lassen sich mit „Lösen“ vom Ziel trennen.
-- **Fallakte in einer Spalte** (#3203) — Kontakte, Episoden und Wirkungsziele stehen untereinander, je mit Klapp-Knopf, Anzahl und Kurzsumme; darüber stehen die Karten „Falldaten“ und „Zeitbudget“, das die Stufe der Fallliste nennt. „Legal Hold verwalten“ steht jetzt im Menü „Weitere Aktionen“, bei aktivem Hold als „Verwalten“ im Hinweis.
-- **Geschlossener Fall schreibgeschützt** (#3202) — Falldaten, Ziele, Meilensteine, Episoden und Dateien eines geschlossenen Falls ändern sich erst nach dem Wiedereröffnen, auch beim Zusammenführen von Personen; die Fallakte blendet sie aus. Kontakte, Aufgaben, Löschen und Legal Hold bleiben.
+- **Fallakte in einer Spalte** (#3203) — Falldaten und Zeitbudget mit Ampelstufe stehen über den einzeln aufklappbaren Bereichen für Kontakte, Episoden und Wirkungsziele. „Legal Hold verwalten“ steht im Menü „Weitere Aktionen“, bei aktiver Sperre als „Verwalten“ im Hinweis.
+- **Episoden und Wirkungsziele als Karten** (#3204, #3205) — Die Karten zeigen Zustand, Kurzsummen und zugeordnete Kontakte. Episoden zeigen ihren Zeitraum und Wirkungsziele den Erreicht-Status sowie einzeln aufklappbare Meilensteine mit Budget und Kontakten.
+- **Kontakte in der Fallakte** (#3206) — Die Kontaktzeile zeigt die sichtbare Dauer und die Zuordnungen. Episode, Wirkungsziel und Meilenstein lassen sich zusammen auswählen und speichern. In den Karten lassen sich Zuordnungen auch einzeln lösen.
+- **Geschlossener Fall schreibgeschützt** (#3202) — Für Berechtigte bleiben Falldaten, Ziele, Meilensteine, Episoden, Anhänge und Kontaktzuordnungen lesbar. Die Fallakte verbirgt die zugehörigen Änderungsaktionen bis zum Wiedereröffnen. Eigenständige Kontakte und Aufgaben der Person sowie berechtigte Lösch- und Aufbewahrungsvorgänge bleiben möglich.
+- **Handbuch zur Fallakte** (#3207) — Abbildungen und Anleitungen auf Deutsch und Englisch zeigen die neue Fallakte, Kontaktzuordnungen und den Schreibschutz.
 - **Datenimport ohne Modul Personen** (#2788) — Ist das Modul „Personen“ ausgeschaltet, zeigt „Neuer Import“ jetzt einen Hinweis statt eines Formulars, das jede Datei ablehnt.
-- **Schnellvorlagen, alte Links und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen auch vorbelegten Titel, Art, Priorität und Kontaktstufe; v0.99.13 lädt solche Pakete nicht. Alte Links auf `/` mit Zeitstrom-Filtern oder `?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche sagt durchgängig „Facility ban“.
+- **Schnellvorlagen und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen auch vorbelegten Titel, Art, Priorität und Kontaktstufe; v0.99.13 lädt solche Pakete nicht. Die englische Oberfläche sagt durchgängig „Facility ban“.
 
 ### Fixed
 
 - **Systemlisten für ein Systemkonto mit Einrichtung** (#3249) — Ein Systemkonto mit zugeordneter Einrichtung bekommt die Systemlisten unter `/system/` wieder statt „nicht gefunden“. Spalten, Filter und deren Audit-Einträge bleiben ohne Einrichtung.
-- **Aufbewahrungssperren** (#3169) — Neue Sperren benötigen eine Freigabe, bestehende bleiben verwaltbar. Geschützte Einträge sind auch offline und bei geerbter Sperre markiert, gesperrte Aktionen entfallen und abgelehnte Entwürfe bleiben auf dem Gerät.
+- **Aufbewahrungssperren** (#3169) — Die Anwendungsbetreuung legt je Einrichtung fest, für welche Arten von Datensätzen neue Sperren zulässig sind. Bestehende Sperren bleiben verwaltbar. Geschützte Einträge sind auch offline und bei geerbter Sperre markiert, gesperrte Aktionen entfallen und abgelehnte Entwürfe bleiben auf dem Gerät.
 - **Anmeldung und Passwortwechsel** (#3232) — Das Formular sendet pro Versuch eine Anfrage und zeigt die Fehlermeldung im selben Fenster. Mit JavaScript und WebCrypto bittet die Anmeldung nach Erreichen des Limits um eine kurze Wartezeit.
-- **Uploads mit mehreren Dateien** (#3034) — Eine Anfrage darf standardmäßig 120 statt 30 Sekunden dauern, sodass Uploads mit mehreren Dateien seltener mit einem Serverfehler enden; beim Start warnt die Anwendung, wenn alle Virenscans eines vollen Dateifelds nicht hineinpassen. Das Zeitbudget für Schutzänderungen wächst nicht mit.
+- **Uploads mit mehreren Dateien** (#3034) — Bei mehreren Virenscans steht Uploads mehr Zeit zur Verfügung. Beim Start warnt die Anwendung, wenn die Scans eines vollen Dateifelds im ungünstigsten Fall nicht in das Anfragelimit passen.
 - **Zeitraum in der Freigabe-Übersicht** (#3250) — Blättern, Sortieren, Suchen und das Menü „Ansichten“ (auch Umbenennen, Kopieren, Standard) behalten den gewählten Zeitraum; die Reiter des Statistik-Bereichs fallen nicht mehr auf den Standardzeitraum zurück.
 - **Legal Hold aufheben, ZIP und BMP hochladen** (#2973) — **Aufheben** bleibt erreichbar, wenn die Spalte „Ablauf“ ausgeblendet ist. Passende ZIP- und BMP-Dateien werden nicht mehr abgewiesen, nur weil der Browser einen zweiten Typnamen meldet.
 - **Offline-Navigation wie online** (#2983) — Offline stehen „Übergabe“, die Einrichtung im Kopf der Seitenleiste sowie am Telefon Rücklink und Überschrift in der Kopfzeile an derselben Stelle wie online. Der Erstellen-Knopf am Telefon trägt für Screenreader denselben Namen wie online. Der aktive Eintrag der Desktop-Seitenleiste hat online und offline dieselbe Akzentfarbe.
@@ -51,7 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Docs
 
 - **Wartungsmodus: Ausweg bei offener 2FA-Einrichtung oder Passwortwechsel** (#3037) — Betriebs- und Admin-Handbuch nennen, dass 2FA-Einrichtung, Passkey-Registrierung und erzwungener Passwortwechsel während der Wartung gesperrt bleiben, und wie ein betroffenes Systemkonto herauskommt: Flag-Datei entfernen oder die Betriebs-IP in `MAINTENANCE_ALLOW_IPS` freigeben, die dann den Ausschalter erreicht.
-- **Datenschutzvorlagen zum Zeitbudget** (#3232) — Beschäftigten-Information, Verarbeitungsverzeichnis, VVT-Ansicht und DSFA sagen jetzt, dass berechtigte Rollen Dauer und erfassende Person je Kontakt in der Ereignisliste sehen und die Anwendung eine Leistungs- oder Verhaltenskontrolle technisch nicht verhindert. Wer eine frühere Fassung ausgegeben hat, sollte sie ersetzen.
+- **Datenschutzvorlagen zum Zeitbudget** (#3232) — Beschäftigten-Information, Verarbeitungsverzeichnis, VVT-Ansicht und DSFA sagen jetzt, dass berechtigte Rollen Dauer und erfassende Person je Kontakt in der Ereignisliste sehen und die Anwendung eine Leistungs- oder Verhaltenskontrolle technisch nicht verhindert.
 
 ## [0.99.13] - 2026-12-08
 
