@@ -33,18 +33,21 @@ parallelisieren.
 
 from __future__ import annotations
 
+import json
 import time
 import uuid
 from contextlib import suppress
+from functools import partial
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SHELL_TIMEOUT_SECONDS, focus_losses, run_child, watch_focus_loss
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
+from ._offline_parity import record_evidence
 
 pytestmark = pytest.mark.e2e
 
@@ -114,6 +117,30 @@ def _server_workitem_count(e2e_env, title):
     )
 
 
+def _server_contact_values(e2e_env, note):
+    return json.loads(
+        _shell(
+            e2e_env,
+            "import json; from core.models import Event;"
+            f" rows = Event.objects.filter(data_json__notiz={note!r});"
+            " print(json.dumps(list(rows.values_list("
+            "'client_id', 'document_type_id', 'data_json__dauer', 'is_anonymous'"
+            ")), default=str))",
+        )[-1]
+    )
+
+
+def _server_workitem_values(e2e_env, title):
+    return json.loads(
+        _shell(
+            e2e_env,
+            "import json; from core.models import WorkItem;"
+            f" rows = WorkItem.objects.filter(title={title!r}, is_deleted=False);"
+            " print(json.dumps(list(rows.values_list('priority', 'client_id')), default=str))",
+        )[-1]
+    )
+
+
 def _server_workitem_titles(e2e_env, client_pk):
     return _shell(
         e2e_env,
@@ -154,7 +181,7 @@ def _android_context(browser, **extra):
     """
     return browser.new_context(
         locale="de-DE",
-        viewport={"width": 412, "height": 915},
+        viewport=extra.pop("viewport", {"width": 412, "height": 915}),
         device_scale_factor=2.625,
         is_mobile=True,
         has_touch=True,
@@ -598,24 +625,121 @@ class TestMidSessionCaptureRoundtrip:
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
             context.close()
 
-    def test_timed_out_native_post_shows_notice_on_server_page_and_syncs_once(self, browser, base_url, e2e_env):
-        """Refs #2730: the GET recovers after the native POST times out into the queue."""
-        title = f"Android-Recovered-Task {uuid.uuid4().hex[:8]}"
-        context = _android_context(browser)
+    @pytest.mark.parametrize("kind", ["contact", "task"])
+    def test_open_contact_and_task_keep_values_and_focus_across_loss_and_return(self, browser, base_url, e2e_env, kind):
+        marker = f"Netzwechsel {kind} {uuid.uuid4().hex[:8]}"
+        context = _android_context(browser, viewport={"width": 390, "height": 844})
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        try:
+            _do_real_login(page, base_url)
+            if kind == "contact":
+                client_pk = _seed_client(e2e_env)
+                path = f"/events/new/?client={client_pk}"
+                field = "textarea[name='notiz']"
+                submit = "#event-submit-btn"
+                read_saved = partial(_server_contact_values, e2e_env, marker)
+            else:
+                path = "/workitems/new/"
+                field = "input[name='title']"
+                submit = "button.btn-primary[type=submit]"
+                read_saved = partial(_server_workitem_values, e2e_env, marker)
+
+            page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
+            _wait_for_active_service_worker(page)
+            if kind == "contact":
+                doc_type = page.select_option("select[name='document_type']", label="Kontakt")[0]
+                expect(page.locator("#dynamic-fields [data-loaded-document-type]")).to_have_attribute(
+                    "data-loaded-document-type", doc_type
+                )
+                expect(page.locator("input[name='client']")).to_have_value(client_pk)
+                page.locator("input[name='dauer']").fill("23")
+                added_values = {
+                    "input[name='dauer']": "23",
+                    "input[name='client']": client_pk,
+                    "select[name='document_type']": doc_type,
+                }
+                expected_saved = [[client_pk, doc_type, 23, False]]
+            else:
+                page.select_option("select[name='priority']", "important")
+                added_values = {"select[name='priority']": "important"}
+                expected_saved = [["important", None]]
+
+            page.locator(field).fill(marker)
+            expected_values = {field: marker, **added_values}
+            expect(page.locator(field)).to_be_focused()
+            watch_focus_loss(page, field)
+
+            # The unsent draft stays open while the signal drops and returns.
+            for change_connection, online in ((_go_offline, False), (_go_online, True), (_go_offline, False)):
+                change_connection(page)
+                assert page.evaluate("navigator.onLine") is online
+                for selector, value in expected_values.items():
+                    expect(page.locator(selector)).to_have_value(value)
+                expect(page.locator(field)).to_be_focused()
+                assert focus_losses(page) == []
+
+            page.locator(submit).click()
+            _expect_live_capture_saved(page, path)
+            assert read_saved() == []
+            for selector, value in expected_values.items():
+                expect(page.locator(selector)).to_have_value(value)
+
+            # Saving intentionally ends editing and moves focus to the next action.
+            again_selector = "[data-live-offline-again]"
+            expect(page.locator(again_selector)).to_be_focused()
+            watch_focus_loss(page, again_selector)
+            page.context.set_offline(False)
+            sync = _dispatch_online_and_await_sync(page)
+            assert not sync.get("error") and not sync["timedOut"], sync
+            assert sync["queue"] == [], sync
+            assert _raw_new_record_count(page) == 0
+            assert read_saved() == expected_saved
+            expect(page.locator(again_selector)).to_be_focused()
+            assert focus_losses(page) == []
+            for selector, value in expected_values.items():
+                expect(page.locator(selector)).to_have_value(value)
+
+            _go_offline(page)
+            page.context.set_offline(False)
+            sync = _dispatch_online_and_await_sync(page)
+            assert not sync.get("error") and not sync["timedOut"], sync
+            assert sync["queue"] == [], sync
+            assert _raw_new_record_count(page) == 0
+            assert read_saved() == expected_saved
+            expect(page.locator(again_selector)).to_be_focused()
+            assert focus_losses(page) == []
+        finally:
+            with suppress(Exception):
+                page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+            context.close()
+
+    @pytest.mark.parametrize("width", [390, 1280])
+    def test_timed_out_native_post_shows_notice_on_server_page_and_syncs_once(self, browser, base_url, e2e_env, width):
+        """Refs #2730 and #2989: the GET recovers after the native POST times out into the queue."""
+        title = f"Offline-Recovered-Task {uuid.uuid4().hex[:8]}"
+        if width == 390:
+            context = _android_context(browser, viewport={"width": width, "height": 844})
+        else:
+            context = browser.new_context(locale="de-DE", viewport={"width": width, "height": 900})
         page = context.new_page()
         page.set_default_timeout(30000)
         held_posts = []
         replay_keys = []
         queue_messages = []
         form_url = f"{base_url}/workitems/new/"
+        server_available = False
 
         def delay_first_post(route):
             request = route.request
             if request.method != "POST":
                 route.fallback()
             elif request.headers.get("x-offline-replay"):
-                replay_keys.append(request.headers.get("x-idempotency-key"))
-                route.fallback()
+                if server_available:
+                    replay_keys.append(request.headers.get("x-idempotency-key"))
+                    route.fallback()
+                else:
+                    route.abort("connectionrefused")
             else:
                 # Leave only the first network POST unanswered. The real worker's
                 # write timeout must enqueue it; the redirect GET can reach Django.
@@ -634,6 +758,10 @@ class TestMidSessionCaptureRoundtrip:
             })""")
             context.route(form_url, delay_first_post)
             page.fill("input[name='title']", title)
+            page.select_option("select[name='priority']", "important")
+            assert page.evaluate("navigator.onLine")
+            assert _raw_queue_count(page) == 0
+            assert _server_workitem_values(e2e_env, title) == []
             started = time.monotonic()
             with page.expect_navigation(wait_until="domcontentloaded") as navigation:
                 page.click("button.btn-primary[type=submit]", no_wait_after=True)
@@ -651,20 +779,37 @@ class TestMidSessionCaptureRoundtrip:
             expect(notice).to_be_visible()
             expect(notice).to_contain_text("lokal verschlüsselt")
             expect(notice).to_contain_text("werden bei Verbindung automatisch gesendet")
+            assert page.evaluate("navigator.onLine")
+            queue_before_recovery = _raw_queue_count(page)
+            assert queue_before_recovery == 1
+            assert _server_workitem_values(e2e_env, title) == []
+            record_evidence(
+                page,
+                f"server-outage-notice-{width}",
+                {"online": True, "notice": notice.inner_text(), "queue": queue_before_recovery, "server_rows": 0},
+            )
 
+            server_available = True
             sync = _dispatch_online_and_await_sync(page)
             assert not sync.get("error"), sync
             assert not sync["timedOut"], sync
             assert sync["queue"] == [], sync
-            count_script = (
-                "from core.models import WorkItem;"
-                f" print(WorkItem.objects.filter(title='{title}', is_deleted=False).count())"
-            )
-            assert _shell(e2e_env, count_script)[-1] == "1"
-            assert replay_keys == [held_posts[0].request.headers["x-idempotency-key"]], replay_keys
+            expected_replays = [held_posts[0].request.headers["x-idempotency-key"]]
+            assert replay_keys == expected_replays
+            assert _server_workitem_values(e2e_env, title) == [["important", None]]
+            assert _raw_queue_count(page) == 0
+
             page.reload(wait_until="domcontentloaded")
             expect(page.get_by_test_id("offline-navigation-notice")).to_have_count(0)
-            assert _shell(e2e_env, count_script)[-1] == "1"
+            _go_offline(page)
+            assert not page.evaluate("navigator.onLine")
+            page.context.set_offline(False)
+            sync = _dispatch_online_and_await_sync(page)
+            assert not sync.get("error") and not sync["timedOut"], sync
+            assert sync["queue"] == [], sync
+            assert _raw_queue_count(page) == 0
+            assert replay_keys == expected_replays
+            assert _server_workitem_values(e2e_env, title) == [["important", None]]
         finally:
             for route in held_posts:
                 with suppress(Exception):

@@ -201,7 +201,7 @@ def test_legacy_offline_contact_replays_without_a_device_timezone_conversion(bro
 
 class TestOfflineDoubleHour:
     @pytest.mark.parametrize("fold", ["0", "1"])
-    def test_ambiguous_hour_requires_a_choice_and_stores_either_fold(self, browser, base_url, fold):
+    def test_ambiguous_hour_requires_a_choice_and_stores_either_fold(self, browser, base_url, e2e_env, fold):
         context = browser.new_context(locale="de-DE")
         page = context.new_page()
         page.set_default_timeout(30000)
@@ -226,6 +226,28 @@ class TestOfflineDoubleHour:
             page.get_by_test_id("offline-event-create-save").click()
             expect(page.get_by_test_id("offline-event-create-saved")).to_be_visible()
             assert _unsynced_event_count(page) == count_before + 1
+
+            queued = page.evaluate(
+                """async () => (await window.offlineStore.listModifiedEvents())
+                    .find(row => row.localStatus === 'new')?.data"""
+            )
+            assert queued
+            replay_key = queued["idempotencyKey"]
+            assert queued["occurredAt"] == AMBIGUOUS_WALL_CLOCK
+            assert queued["occurredAtFold"] == fold
+
+            context.set_offline(False)
+            page.goto(f"{base_url}/", wait_until="domcontentloaded")
+            berlin = ZoneInfo("Europe/Berlin")
+            wall_time = datetime.fromisoformat(AMBIGUOUS_WALL_CLOCK)
+            utc = wall_time.replace(tzinfo=berlin, fold=int(fold)).astimezone(UTC)
+            script = (
+                "from datetime import datetime; from core.models import Event; "
+                f"events = Event.objects.filter(idempotency_key={replay_key!r}); "
+                f"print(events.count(), events.filter(occurred_at=datetime.fromisoformat({utc.isoformat()!r})).count())"
+            )
+            _wait_until(lambda: _shell(e2e_env, script)[-1] == "1 1", desc="gewählte Stunde einmal in UTC gespeichert")
+            _wait_until(lambda: _unsynced_event_count(page) == count_before, desc="Offline-Eintrag bestätigt")
         finally:
             _purge_offline(page)
             context.close()

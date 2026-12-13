@@ -62,7 +62,9 @@ def context_options(width: int, language: str = "de") -> dict:
 
 
 @contextmanager
-def parity_context(browser, base_url, e2e_env, *, width: int, role: str = "staff", language: str = "de"):
+def parity_context(
+    browser, base_url, e2e_env, *, width: int, role: str = "staff", language: str = "de", timezone_id: str | None = None
+):
     """Yield a signed-in page whose service worker controls it and whose facility snapshot is stored.
 
     The sign-in goes through the real form: only then is the offline key derived, without which
@@ -73,7 +75,7 @@ def parity_context(browser, base_url, e2e_env, *, width: int, role: str = "staff
     username = USERNAMES[role]
     previous = set_language(e2e_env, username, language)
     try:
-        context = browser.new_context(**context_options(width, language))
+        context = browser.new_context(**context_options(width, language), timezone_id=timezone_id)
         try:
             # The worker script carries texts in the language of the request (core.views.pwa). Without
             # the cookie the first registration on the sign-in page gets German texts, the English

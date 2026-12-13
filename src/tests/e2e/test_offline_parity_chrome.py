@@ -31,6 +31,8 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import expect
 
+from ._axe import AXE_SCRIPT_PATH, run_axe
+from ._helpers import wait_until
 from ._offline_parity import (
     BOX_TOLERANCE_PX,
     create_person,
@@ -436,6 +438,67 @@ def test_comparison_reports_a_lost_active_marking():
 
 def test_comparison_reports_an_active_entry_colour_difference_at_phone_width():
     assert _look_problems(_synthetic_problems(width=390, colour=ACCENT))
+
+
+def _body_colours(page):
+    return page.locator("body").evaluate("""element => {
+        const style = getComputedStyle(element);
+        return [style.backgroundColor, style.color];
+    }""")
+
+
+def _shell_colours_and_contrast(page, base_url, colour_scheme):
+    page.emulate_media(color_scheme=colour_scheme)
+    violations = run_axe(page, base_url).violations
+    contrast_targets = sorted(
+        ", ".join(map(str, node["target"]))
+        for violation in violations
+        if violation["rule"] == "color-contrast"
+        for node in violation["nodes"]
+    )
+    light_background = page.locator("body").evaluate("""element => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 1;
+        const sample = canvas.getContext("2d");
+        sample.fillStyle = getComputedStyle(element).backgroundColor;
+        sample.fillRect(0, 0, 1, 1);
+        const [red, green, blue, alpha] = sample.getImageData(0, 0, 1, 1).data;
+        return alpha === 255 && Math.min(red, green, blue) >= 200;
+    }""")
+    return {"colours": _body_colours(page), "contrast": contrast_targets, "light_background": light_background}
+
+
+@pytest.mark.parametrize("width", WIDTHS)
+def test_dark_system_setting_keeps_shell_readable(browser, base_url, e2e_env, width):
+    """K4.11: the online and offline application keep their light palette and contrast."""
+    with parity_context(browser, base_url, e2e_env, width=width) as page:
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
+        expect_offline_shell(page, False)
+        online_light = _shell_colours_and_contrast(page, base_url, "light")
+        online_dark = _shell_colours_and_contrast(page, base_url, "dark")
+        assert wait_until(
+            page,
+            lambda: page.evaluate("async url => Boolean(await caches.match(url))", f"{base_url}{AXE_SCRIPT_PATH}"),
+        ), "The same-origin axe asset must be cached before switching offline."
+
+        go_cold_offline(page, base_url, "/timeline/")
+        expect_offline_shell(page)
+        offline_light = _shell_colours_and_contrast(page, base_url, "light")
+        offline_dark = _shell_colours_and_contrast(page, base_url, "dark")
+        record_evidence(page, f"system-dark-shell-{width}", {"online": online_dark, "offline": offline_dark})
+
+        for light, dark in ((online_light, online_dark), (offline_light, offline_dark)):
+            assert light["light_background"], light["colours"]
+            assert dark["light_background"], dark["colours"]
+            assert dark["colours"] == light["colours"]
+            assert set(dark["contrast"]) <= set(light["contrast"])
+
+        page.goto(f"{base_url}/offline/", wait_until="domcontentloaded")
+        offline_notice_dark = _body_colours(page)
+        page.emulate_media(color_scheme="light")
+        offline_notice_light = _body_colours(page)
+        assert offline_notice_dark[0] != offline_notice_light[0]
+        assert offline_notice_dark[1] != offline_notice_light[1]
 
 
 # --- Dedicated browser checks for navigation ---------------------------------------------------------
