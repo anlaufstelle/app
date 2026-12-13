@@ -30,6 +30,7 @@ from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.facility import ensure_settings_for_facility
 from core.services.field_filters import field_filter_controls
+from core.services.field_measures import measure_fields
 from core.services.knowledge import (
     EDITORIAL_STATUSES,
     KnowledgeConflictError,
@@ -164,7 +165,13 @@ class KnowledgeStatisticView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, Temp
             str(document_type.pk): document_type_label(document_type)
             for document_type in knowledge_types(self.facility).order_by("name", "pk")
         }
-        form = KnowledgeStatisticForm(self.request.GET, categories=categories, document_types=document_types)
+        fields = {field.slug: field for field in measure_fields(knowledge_types(self.facility), self.request.user)}
+        form = KnowledgeStatisticForm(
+            self.request.GET,
+            categories=categories,
+            document_types=document_types,
+            measures={slug: field.name for slug, field in fields.items()},
+        )
         context.update(
             form=form,
             statistic=None,
@@ -183,8 +190,16 @@ class KnowledgeStatisticView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, Temp
             document_types=document_types,
             category=form.cleaned_data["category"],
             document_type=form.cleaned_data["document_type"],
+            measure=fields.get(form.cleaned_data["measure"]),
         )
-        return {**context, "statistic": statistic, "date_from": statistic["date_from"], "date_to": date_to}
+        return {
+            **context,
+            "statistic": statistic,
+            # The time series shows the sum of a chosen measure, else the number of articles.
+            "series": statistic["measure"] or statistic,
+            "date_from": statistic["date_from"],
+            "date_to": date_to,
+        }
 
 
 def _rendered(article, revision, user):

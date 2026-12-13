@@ -39,7 +39,9 @@
     <div class="flex flex-wrap gap-2">
         <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:rectification_create' client.pk %}">{% trans "Berichtigung beantragen (Art. 16)" %}</a>
         <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:client_delete_request' client.pk %}">{% trans "Löschung beantragen (Art. 17)" %}</a>
+        {% if show_legal_hold_entry %}
         <a class="btn-secondary inline-flex items-center min-h-[44px] px-3" href="{% url 'core:client_legal_hold' client.pk %}">{% trans "Legal Hold verwalten" %}</a>
+        {% endif %}
     </div>
 </section>
 

@@ -22,7 +22,7 @@ from core.services.case import cases_with_live_client
 from core.services.compliance import user_can_see_document_type, user_can_see_field
 from core.services.dynamic_data import _display_entry
 from core.services.events.feed import events_for_feed_read, last_contact_time
-from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
+from core.services.extended_list_tables import EXTENDED_LISTS, list_facility, table_layout
 from core.services.json_keys import ObjectKey
 
 LIST_ROUTES = {
@@ -364,7 +364,7 @@ def record_link_layout(layout=None):
 
 
 def column_configuration(request, kind, *, editor=False):
-    facility, user = request.current_facility, request.user
+    facility, user = list_facility(request, kind), request.user
     preference = _preference(facility, user, kind).first()
     from core.services.saved_list_filters import read_saved_filter, view_column_configuration
 
@@ -598,7 +598,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
     if not config["customized"]:
         result.update(ordering_context(request, kind, page_rows=page_rows))
         return result
-    facility, user = request.current_facility, request.user
+    facility, user = list_facility(request, kind), request.user
     _access(facility, user, kind)
     originals = list(page_rows)
     fresh = column_catalogue(facility, user, kind)

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{{ revision.title }} – Anlaufstelle{% endblock %}
 
@@ -14,7 +14,7 @@
         </div>
         {% if article.archived_at %}
         <div class="flex flex-wrap gap-2">
-            {% if user.is_facility_admin and article and request.current_facility.settings.legal_hold_article_enabled %}
+            {% if user.is_facility_admin and article and request.current_facility|legal_hold_enabled:"KnowledgeArticle" %}
             <a href="{% url 'core:knowledge_hold' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Hold setzen" %}</a>
             {% endif %}
             <a href="{% url 'core:knowledge_history' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Versionshistorie" %}</a>
@@ -23,7 +23,7 @@
         </div>
         {% elif user.is_lead_or_admin %}
         <div class="flex flex-wrap gap-2">
-            {% if user.is_facility_admin and article and request.current_facility.settings.legal_hold_article_enabled %}
+            {% if user.is_facility_admin and article and request.current_facility|legal_hold_enabled:"KnowledgeArticle" %}
             <a href="{% url 'core:knowledge_hold' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Hold setzen" %}</a>
             {% endif %}
             <a href="{% url 'core:knowledge_edit' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Bearbeiten" %}</a>

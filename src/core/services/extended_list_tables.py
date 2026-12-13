@@ -540,6 +540,17 @@ EXTENDED_LISTS = {
 }
 
 
+def list_facility(request, kind):
+    """Return the facility a list's settings and filters are scoped to.
+
+    A system list belongs to the role, not to a facility: its settings are
+    stored without one, whichever facility the system account is assigned to.
+    Every other list stays with the facility of the request.
+    """
+    spec = EXTENDED_LISTS.get(kind)
+    return None if spec and spec.is_system else request.current_facility
+
+
 def table_layout(kind, layout=None):
     spec = EXTENDED_LISTS[kind]
     layout = layout if isinstance(layout, dict) else {}

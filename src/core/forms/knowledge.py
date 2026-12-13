@@ -48,9 +48,14 @@ class KnowledgeStatisticForm(TailwindFormMixin, forms.Form):
     date_to = forms.DateField(label=_("Bis"), widget=AppDateInput, required=False)
     category = forms.ChoiceField(label=_("Kategorie"), required=False)
     document_type = forms.ChoiceField(label=_("Dokumentationstyp"), required=False)
+    measure = forms.ChoiceField(label=_("Kennzahl"), required=False)
 
-    def __init__(self, data, *, categories, document_types):
+    def __init__(self, data, *, categories, document_types, measures=None):
         super().__init__(data)
+        cast(forms.ChoiceField, self.fields["measure"]).choices = [
+            ("", _("Anzahl Artikel")),
+            *(measures or {}).items(),
+        ]
         cast(forms.ChoiceField, self.fields["category"]).choices = [("", _("Alle Kategorien")), *categories.items()]
         cast(forms.ChoiceField, self.fields["document_type"]).choices = [
             ("", _("Alle Dokumentationstypen")),

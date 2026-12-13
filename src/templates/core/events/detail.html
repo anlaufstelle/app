@@ -4,7 +4,7 @@
 {% block title %}{{ event.document_type.name }} – {{ event.occurred_at|date:"DATETIME_FORMAT" }} – Anlaufstelle{% endblock %}
 
 {% block content %}
-{% if request.user.is_lead_or_admin %}
+{% if show_legal_hold_entry %}
 <a href="{% url 'core:event_legal_hold' event.pk %}" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Legal Hold verwalten" %}</a>
 {% endif %}
 

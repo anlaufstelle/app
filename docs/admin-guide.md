@@ -509,7 +509,7 @@ Ohne gesetzten Pfad sowie bei einer fehlenden, nicht regulären, leeren, zu gro�
 
 ### 2.1 Erstinstallation: Super-Admin anlegen (Bootstrap)
 
-**Vor jeder anderen Konfiguration** — als letzter Schritt von `./scripts/initial-setup.sh` — wird ein **Super-Admin** (`role=super_admin`, „Systemadministration") angelegt. Diese Rolle ist der einzige facility-übergreifende Account und betreibt die Installation. Sie wird **nicht** über das normale Admin-UI angelegt, sondern über einen dedizierten interaktiven Befehl ohne Default-Passwort:
+**Vor jeder anderen Konfiguration** — als letzter Schritt von `./scripts/initial-setup.sh` — wird ein **Super-Admin** (`role=super_admin`, „Systemadministration") angelegt. Diese Rolle ist der einzige facility-übergreifende Account und betreibt die Installation. Sie wird regulär **nicht** über das normale Admin-UI angelegt (auch wenn der Django-Admin einem Systemkonto erlaubt, diese Rolle zu vergeben), sondern über einen dedizierten interaktiven Befehl ohne Default-Passwort:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec web \
@@ -805,13 +805,15 @@ Anlaufstelle kennt fünf Rollen — vier facility-gebunden, eine facility-überg
 
 | Rolle | Bezeichnung | Scope | Berechtigungen |
 |---|---|---|---|
-| `super_admin` | Systemadministration | facility-übergreifend (`/system/`) | Bootstrap, Einrichtungen anlegen, Pre-Auth-AuditLogs, Backup-Einsicht. Wird über `manage.py create_super_admin` angelegt — **nicht** über das Admin-UI. Jeder Aufruf einer `/system/`-View erzeugt einen `SYSTEM_VIEW`-AuditLog-Eintrag. |
+| `super_admin` | Systemadministration | facility-übergreifend (`/system/`) | Bootstrap, Einrichtungen anlegen, Pre-Auth-AuditLogs, Backup-Einsicht. Wird regulär über `manage.py create_super_admin` angelegt, nicht über das Admin-UI. Jeder Aufruf einer `/system/`-View erzeugt einen `SYSTEM_VIEW`-AuditLog-Eintrag. |
 | `facility_admin` | Anwendungsbetreuung | eine Einrichtung | Vollzugriff in der eigenen Einrichtung: Benutzerverwaltung, Typ-/Sensitivitätskonfiguration, Audit-Log (`/audit/`), DSGVO-Paket. Kann **nicht** in andere Einrichtungen schauen. |
 | `lead` | Leitung | eine Einrichtung | Auswertungen, Löschanträge genehmigen, alle Fälle der Einrichtung einsehen, Datenexport |
 | `staff` | Fachkraft | eine Einrichtung | Kontakte, Fälle, Dokumentation erfassen und bearbeiten |
 | `assistant` | Assistenz | eine Einrichtung | Eingeschränkte Erfassung; Personen beider Kontaktstufen einsehen, Zusatzfelder nur bei wirksamer Sensibilität „Normal“; keine erhöhten Standard-Notizen der Person |
 
 > **Trennung System ↔ Anwendung:** `super_admin` betreut Hosting und Bootstrap, `facility_admin` betreut Konfiguration und Nutzer **innerhalb** einer Einrichtung. Diese Trennung ist DSGVO-relevant: Der Super-Admin sieht keine fachlichen Inhalte einer Einrichtung, ohne dass dies im AuditLog (`SYSTEM_VIEW`) auftaucht. Architektur-Entscheidung: [ADR-018](adr/018-rollenmodell-superadmin.md).
+
+> **Systemkonto und Einrichtung:** Ein Systemkonto (`super_admin`) braucht keine Einrichtung und wird auch ohne angelegt. Ist ihm dennoch eine Einrichtung zugeordnet, etwa über den Django-Admin, bleiben die Systemlisten unter `/system/` für dieses Konto erreichbar: Für sie zählt die Rolle, nicht die Einrichtung. Spalten und gespeicherte Filter dieser Listen bleiben ohne Einrichtung gespeichert, und die Anwendungsbetreuung bekommt die Systemlisten weiterhin nicht.
 
 ### 2.5 Dokumentationstypen konfigurieren
 
@@ -2329,7 +2331,7 @@ schützen auch deren Ereignisse. Die Systemadministration kann Holds in
 `/system/legal-holds/` aufheben. Eine Vorschlagskarte bleibt ein zusätzlicher
 Bedienweg; ein gesonderter Vorschlags-Cron ist nicht nötig.
 
-Unter **Verwaltung → Einstellungen → Legal Holds** legen Sie fest, für welche Arten neue Holds gesetzt werden dürfen: Personen, Fälle, Ereignisse und Aktivitäten sind ab Werk erlaubt, Wissensartikel nicht. Bestehende Holds bleiben beim Ausschalten wirksam. Wissensartikel sperrt die Anwendungsbetreuung mit **Legal Hold setzen** am Artikel; die Redaktion des Wissensbereichs führt die aktiven Artikel-Holds unter **Legal Holds**. Eine Übersicht aller Holds der Einrichtung, auch abgelaufener und aufgehobener, steht unter **Datenschutz → Legal Holds**.
+Unter **Verwaltung → Einstellungen → Legal Holds** legen Sie fest, für welche Arten neue Holds gesetzt werden dürfen: Personen, Fälle, Ereignisse und Aktivitäten sind ab Werk erlaubt, Wissensartikel nicht. Bestehende Holds bleiben beim Ausschalten wirksam. Ohne Freigabe entfallen **Legal Hold verwalten** in Personen-, Fall- und Ereignisakte und unter **Datenschutz → Betroffenenrechte**, **Hold setzen** an den Löschvorschlägen und **Legal Hold setzen** am Artikel; ein direkter Setzversuch wird abgewiesen. Eine Akte mit aktivem eigenem Hold behält **Legal Hold verwalten**, damit Leitung und Anwendungsbetreuung den Hold einsehen und aufheben können. Wissensartikel sperrt die Anwendungsbetreuung mit **Legal Hold setzen** am Artikel; die Redaktion des Wissensbereichs führt die aktiven Artikel-Holds unter **Legal Holds**. Eine Übersicht aller Holds der Einrichtung, auch abgelaufener und aufgehobener, steht unter **Datenschutz → Legal Holds**.
 
 Geschützte Akten zeigen unter der Überschrift **Aufbewahrungssperre (Legal Hold)** und **Schreibgeschützt**. Leseberechtigte können die gesicherten Inhalte weiter einsehen. Ein aktiver Hold sperrt Änderungen und Löschungen an den geschützten Akten, ihren betroffenen Zuordnungen und Dateifassungen. Neue Kontakte zu einer gesperrten Person bleiben erlaubt, **Kontakt dokumentieren** bleibt in der Personenakte sichtbar; ein gesperrter Fall nimmt keine neuen Kontakte auf. Gesperrte Formulare weisen schon beim Öffnen ab und führen mit der Meldung zur Aufbewahrungssperre zur Akte zurück. Die Fallaktivität, an der die Fristen qualifizierter Ereignisse hängen, wird während eines Holds weiter fortgeschrieben. Entwürfe, die ein Offline-Gerät vor der Synchronisierung erfasst, werden beim Abgleich abgewiesen, wenn ihre Änderung inzwischen gesperrt ist.
 

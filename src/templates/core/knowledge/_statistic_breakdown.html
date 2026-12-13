@@ -1,18 +1,29 @@
-{% load i18n %}
+{% load core_tags i18n %}
+{# A row is (label, count) or, with a measure, (label, count, with_value, sum, average). #}
+<div class="min-w-0 overflow-x-auto">
 <table class="w-full rounded-[10px] border border-subtle bg-surface text-left text-[13px] text-ink">
     <caption class="mb-2 text-left text-base font-semibold">{{ heading }}</caption>
     <thead class="border-b border-subtle">
         <tr>
             <th scope="col" class="px-3 py-2">{{ label }}</th>
             <th scope="col" class="px-3 py-2 text-right">{% trans "Anzahl" %}</th>
+            {% if measured %}
+            <th scope="col" class="px-3 py-2 text-right">{% trans "Summe" %}</th>
+            <th scope="col" class="px-3 py-2 text-right"><span aria-hidden="true">Ø</span><span class="sr-only">{% trans "Durchschnitt" %}</span></th>
+            {% endif %}
         </tr>
     </thead>
     <tbody class="divide-y divide-subtle">
-        {% for label, count in rows %}
+        {% for row in rows %}
         <tr>
-            <th scope="row" class="break-words px-3 py-2 font-medium">{{ label }}</th>
-            <td class="px-3 py-2 text-right font-mono">{{ count }}</td>
+            <th scope="row" class="break-words px-3 py-2 font-medium">{{ row.0 }}</th>
+            <td class="px-3 py-2 text-right font-mono">{% if measured %}{{ row.1|measure_number }}{% else %}{{ row.1 }}{% endif %}</td>
+            {% if measured %}
+            <td class="px-3 py-2 text-right font-mono">{{ row.3|measure_number }}</td>
+            <td class="px-3 py-2 text-right font-mono">{{ row.4|measure_number }}</td>
+            {% endif %}
         </tr>
         {% endfor %}
     </tbody>
 </table>
+</div>

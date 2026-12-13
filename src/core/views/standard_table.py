@@ -10,7 +10,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
-from core.services.extended_list_tables import EXTENDED_LISTS
+from core.services.extended_list_tables import EXTENDED_LISTS, list_facility
 from core.services.list_columns import CREATOR_COLUMN, LEGACY_CREATOR_LISTS, column_configuration, list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering
 from core.services.saved_list_filters import (
@@ -27,6 +27,9 @@ class StandardTableMixin(FilteredPaginatedListMixin):
     table_kind: str
     table_search_paths: tuple[str, ...] = ()
     table_has_search = False
+    # Request parameters a list does not evaluate itself but must hand on through
+    # its paging, sorting, search and filter links. Empty for every list by default.
+    table_carry_params: tuple[str, ...] = ()
 
     @cached_property
     def table_spec(self):
@@ -88,6 +91,9 @@ class StandardTableMixin(FilteredPaginatedListMixin):
         control_values = {key: value for key, value in dict(filters).items() if value and key != "q"}
         active = {**control_values, **({"q": q} if q else {})}
         params = preserve_ordering(request, preserve_saved_selection(request, active))
+        # Carried after the saved-selection step and kept out of ``active``: they must
+        # neither count as a filter nor make a saved view look changed.
+        params = {**params, **{key: request.GET[key] for key in self.table_carry_params if request.GET.get(key)}}
         request.list_ordering_params = params
         controls = []
         chips = []
@@ -95,7 +101,7 @@ class StandardTableMixin(FilteredPaginatedListMixin):
             choices = (
                 None
                 if field.date
-                else [(str(value), label) for value, label in field.options(request.current_facility, request.user)]
+                else [(str(value), label) for value, label in field.options(list_facility(request, kind), request.user)]
             )
             selected = str(control_values.get(key, ""))
             controls.append(

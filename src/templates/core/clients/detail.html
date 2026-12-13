@@ -11,7 +11,7 @@
 <a href="{% url 'core:client_stage_downgrade' client.pk %}" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Herabstufung beantragen" %}</a>
 {% endif %}
 
-{% if request.user.is_lead_or_admin %}
+{% if show_legal_hold_entry %}
 <a href="{% url 'core:client_legal_hold' client.pk %}" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Legal Hold verwalten" %}</a>
 {% endif %}
 

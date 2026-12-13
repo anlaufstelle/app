@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% if article %}{% trans "Artikel bearbeiten" %}{% else %}{% trans "Artikel anlegen" %}{% endif %} – Anlaufstelle{% endblock %}
 
@@ -17,7 +17,7 @@
             {% if article.published_revision %}
             <a href="{% url 'core:knowledge_detail' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Veröffentlichte Fassung" %}</a>
             {% endif %}
-            {% if user.is_facility_admin and article and request.current_facility.settings.legal_hold_article_enabled %}
+            {% if user.is_facility_admin and article and request.current_facility|legal_hold_enabled:"KnowledgeArticle" %}
             <a href="{% url 'core:knowledge_hold' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Legal Hold setzen" %}</a>
             {% endif %}
             <a href="{% url 'core:knowledge_history' article.pk %}" class="btn-secondary inline-flex min-h-[44px] items-center px-3.5">{% trans "Versionshistorie" %}</a>

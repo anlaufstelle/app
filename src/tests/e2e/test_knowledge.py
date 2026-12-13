@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 from tests.e2e._date_helpers import fill_date
-from tests.e2e._helpers import enter_sudo_mode
+from tests.e2e._helpers import django_shell, enter_sudo_mode
 
 pytestmark = pytest.mark.e2e
 
@@ -39,6 +39,65 @@ def test_article_statistic_filters_and_date_validation(base_url, lead_page):
     expect(lead_page.get_by_test_id("article-statistic-total")).to_have_text("0")
     trend = lead_page.get_by_role("table", name="Artikel im Zeitverlauf")
     expect(trend.get_by_role("rowheader")).to_have_text(["02.01.2000", "03.01.2000"])
+    assert lead_page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
+
+
+@pytest.fixture
+def measured_articles(e2e_env):
+    suffix = uuid4().hex[:8]
+    django_shell(
+        e2e_env,
+        f"""
+from core.models import DocumentType, DocumentTypeField, Facility, FieldTemplate, User
+from core.services.knowledge import save_article
+from core.services.knowledge_schema import assign_knowledge_core_fields
+
+facility = Facility.objects.get(name="Hauptstelle")
+lead = User.objects.filter(facility=facility, role=User.Role.LEAD).order_by("username").first()
+article_type = DocumentType.objects.create(facility=facility, entity_type="knowledge", name="Aufwandstyp {suffix}")
+assign_knowledge_core_fields(article_type)
+field = FieldTemplate.objects.create(
+    facility=facility, name="Erstellungsdauer {suffix}", field_type="number", is_filterable=True
+)
+DocumentTypeField.objects.create(document_type=article_type, field_template=field, sort_order=3)
+for minutes in ("30", "12"):
+    values = {{"artikel-titel": "Aufwand", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Text"}}
+    values[field.slug] = minutes
+    save_article(facility, lead, values, document_type=article_type, publish=True)
+""",
+    )
+    yield suffix
+    django_shell(
+        e2e_env,
+        f"""
+from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticle
+
+KnowledgeArticle.objects.filter(document_type__name="Aufwandstyp {suffix}").delete()
+fields = FieldTemplate.objects.filter(name="Erstellungsdauer {suffix}")
+DocumentTypeField.objects.filter(field_template__in=fields).delete()
+fields.delete()
+DocumentType.objects.filter(name="Aufwandstyp {suffix}").delete()
+""",
+    )
+
+
+def test_article_statistic_sums_a_chosen_number_field(lead_page, base_url, measured_articles):
+    lead_page.set_viewport_size({"width": 390, "height": 844})
+    lead_page.goto(f"{base_url}/knowledge/statistic/")
+    lead_page.get_by_label("Dokumentationstyp", exact=True).select_option(label=f"Aufwandstyp {measured_articles}")
+    lead_page.get_by_label("Kennzahl", exact=True).select_option(label=f"Erstellungsdauer {measured_articles}")
+    lead_page.get_by_role("button", name="Anwenden").press("Enter")
+
+    expect(lead_page).to_have_url(re.compile(r"measure="))
+    expect(lead_page.get_by_test_id("article-statistic-measure-sum")).to_have_text("42")
+    expect(lead_page.get_by_test_id("article-statistic-measure-average")).to_have_text("21")
+    expect(lead_page.get_by_test_id("article-statistic-measure-with-value")).to_have_text("2 von 2")
+    expect(lead_page.get_by_role("table", name="Summe im Zeitverlauf")).to_be_visible()
+    author_table = lead_page.get_by_role("table", name="Nach Autor/in")
+    expect(author_table.get_by_role("columnheader")).to_have_text(["Autor/in", "Anzahl", "Summe", "ØDurchschnitt"])
+    expect(author_table.get_by_role("columnheader", name="Durchschnitt", exact=True)).to_be_visible()
+    expect(author_table.get_by_role("columnheader", name="Ø")).to_have_count(0)
+    expect(author_table.get_by_role("row").nth(1).get_by_role("cell").nth(1)).to_have_text("42")
     assert lead_page.evaluate("document.documentElement.scrollWidth === document.documentElement.clientWidth")
 
 

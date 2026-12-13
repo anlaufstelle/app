@@ -19,10 +19,12 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.saved_list_filters import SavedListFilterForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
+from core.services.extended_list_tables import list_facility
 from core.services.saved_list_filters import (
     DASHBOARD_PIN_ACTIONS,
     DASHBOARD_PINNABLE_KINDS,
     SavedFilterConflictError,
+    carried_params,
     decode_definition,
     list_url,
     make_definition,
@@ -36,6 +38,7 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
     saved_filter_name,
     saved_filter_preview,
+    with_query,
 )
 from core.utils.ratelimit import ratelimit
 
@@ -62,7 +65,7 @@ class SavedFilterView(LoginRequiredMixin, View):
         return response
 
     def _context(self, request, list_kind, pk=None):
-        facility, user = request.current_facility, request.user
+        facility, user = list_facility(request, list_kind), request.user
         personal_filters(facility, user, list_kind)
         saved = read_saved_filter(facility, user, list_kind, pk) if pk else None
         current_filters = resolve_list_filter_state(list_kind, request.GET, facility, user)
@@ -72,7 +75,12 @@ class SavedFilterView(LoginRequiredMixin, View):
         for key in ("saved", "adjust_saved", "saved_revision"):
             if request.GET.get(key):
                 current_params[key] = request.GET[key]
-        back_url = list_url(list_kind, current_params)
+        carry = carried_params(request, list_kind)
+        # Carried names only travel back to the list; a definition is built from the rest.
+        definition_params = request.GET.copy()
+        for key in carry:
+            definition_params.pop(key)
+        back_url = list_url(list_kind, current_params, carry=carry)
         is_view = saved.is_view if saved else request.GET.get("definition_kind") == "view"
         context = {
             "list_kind": list_kind,
@@ -83,7 +91,8 @@ class SavedFilterView(LoginRequiredMixin, View):
             "saved_name": saved_filter_name(saved) if saved else "",
             "back_url": back_url,
             "back_link": {"url": back_url, "label": _("Zurück zur Liste")},
-            "return_query": urlencode(current_params, doseq=True),
+            "return_query": urlencode({**current_params, **carry}, doseq=True),
+            "carry_query": urlencode(carry, doseq=True),
             "valid": True,
         }
         if self.mode == "manage":
@@ -99,7 +108,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                     config = column_configuration(request, list_kind, editor=True)
                     context["definition"] = make_view_definition(
                         list_kind,
-                        request.GET,
+                        definition_params,
                         facility,
                         user,
                         config["column_keys"],
@@ -107,7 +116,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                         layout=config["layout"],
                     )
                 else:
-                    context["definition"] = make_definition(list_kind, request.GET, facility, user)
+                    context["definition"] = make_definition(list_kind, definition_params, facility, user)
                 context["state"], context["valid"] = restore_definition(
                     context["definition"], list_kind, facility, user
                 )
@@ -148,10 +157,16 @@ class SavedFilterView(LoginRequiredMixin, View):
                 else ""
             )
         context["adjust_url"] = list_url(
-            list_kind, restored, saved=saved.pk if saved else None, revision=saved.revision if saved else None
+            list_kind,
+            restored,
+            saved=saved.pk if saved else None,
+            revision=saved.revision if saved else None,
+            carry=carry,
         )
         if is_view and saved and self.mode == "detail" and context["valid"]:
-            context["adjust_url"] = reverse("core:saved_filter_load", kwargs={"list_kind": list_kind, "pk": saved.pk})
+            context["adjust_url"] = with_query(
+                reverse("core:saved_filter_load", kwargs={"list_kind": list_kind, "pk": saved.pk}), carry
+            )
         context["form"] = SavedListFilterForm(
             initial={
                 "name": context["saved_name"],
@@ -162,17 +177,30 @@ class SavedFilterView(LoginRequiredMixin, View):
 
     def get(self, request, list_kind, pk=None):
         if self.mode == "load":
-            facility, user = request.current_facility, request.user
+            facility, user = list_facility(request, list_kind), request.user
             saved = read_saved_filter(facility, user, list_kind, pk)
             state, valid = restore_saved_definition(saved, list_kind, facility, user)
             if not valid:
-                return redirect("core:saved_filter_detail", list_kind=list_kind, pk=pk)
+                return redirect(
+                    with_query(
+                        reverse("core:saved_filter_detail", kwargs={"list_kind": list_kind, "pk": pk}),
+                        carried_params(request, list_kind),
+                    )
+                )
             if saved.is_view:
                 state["sort"] = decode_definition(saved)["sort"]
                 drafts = request.session.get("list_view_columns", {})
                 drafts.pop(list_kind, None)
                 request.session["list_view_columns"] = drafts
-            return redirect(list_url(list_kind, state, saved=saved.pk, revision=saved.revision))
+            return redirect(
+                list_url(
+                    list_kind,
+                    state,
+                    saved=saved.pk,
+                    revision=saved.revision,
+                    carry=carried_params(request, list_kind),
+                )
+            )
         if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
             return response
         return render(request, "core/saved_filters/page.html", self._context(request, list_kind, pk))
@@ -182,6 +210,7 @@ class SavedFilterView(LoginRequiredMixin, View):
         if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
             return response
         context = self._context(request, list_kind, pk)
+        carry = carried_params(request, list_kind)
         operation = request.POST.get("operation")
         allowed = {
             "create": ("create",),
@@ -216,6 +245,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                         "adjust_saved": str(pk),
                         "saved_revision": str(saved.revision),
                     },
+                    carry=carry,
                 )
             )
         form = SavedListFilterForm(request.POST)
@@ -228,7 +258,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                 if operation in ("create", "overwrite") and not context["valid"]:
                     raise ValidationError(context.get("error", _("Dieser Filter muss angepasst werden.")))
                 result = mutate_saved_filter(
-                    request.current_facility,
+                    list_facility(request, list_kind),
                     request.user,
                     list_kind,
                     operation,
@@ -242,6 +272,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                     AuditLog.Action.SETTINGS_CHANGE,
                     target_type="saved_list_filter",
                     target_id=str(result.pk or pk),
+                    facility=list_facility(request, list_kind),
                     detail={"list": list_kind, "operation": operation},
                 )
                 if operation in DASHBOARD_PIN_ACTIONS:
@@ -267,15 +298,21 @@ class SavedFilterView(LoginRequiredMixin, View):
                 messages.success(request, message)
                 if operation == "delete":
                     if result.is_default:
-                        return redirect(list_url(list_kind))
-                    state = resolve_list_filter_state(list_kind, request.GET, request.current_facility, request.user)
+                        return redirect(list_url(list_kind, carry=carry))
+                    state = resolve_list_filter_state(
+                        list_kind, request.GET, list_facility(request, list_kind), request.user
+                    )
                     if request.GET.get("sort"):
                         state["sort"] = request.GET["sort"]
-                    return redirect(list_url(list_kind, state))
+                    return redirect(list_url(list_kind, state, carry=carry))
                 if operation in ("rename", "copy", "set_default", "unset_default", "set_pin", "unset_pin"):
-                    return redirect("core:saved_filter_detail", list_kind=list_kind, pk=result.pk)
+                    return redirect(
+                        with_query(
+                            reverse("core:saved_filter_detail", kwargs={"list_kind": list_kind, "pk": result.pk}), carry
+                        )
+                    )
                 state, _valid = restore_definition(
-                    decode_definition(result), list_kind, request.current_facility, request.user
+                    decode_definition(result), list_kind, list_facility(request, list_kind), request.user
                 )
                 definition = decode_definition(result)
                 if result.is_view:
@@ -283,7 +320,7 @@ class SavedFilterView(LoginRequiredMixin, View):
                     drafts = request.session.get("list_view_columns", {})
                     drafts.pop(list_kind, None)
                     request.session["list_view_columns"] = drafts
-                return redirect(list_url(list_kind, state, saved=result.pk, revision=result.revision))
+                return redirect(list_url(list_kind, state, saved=result.pk, revision=result.revision, carry=carry))
             except SavedFilterConflictError:
                 context["conflict"] = True
                 form.add_error(

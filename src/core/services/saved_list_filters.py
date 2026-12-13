@@ -15,9 +15,10 @@ from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from core import nav
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
 from core.modules import LIST_KIND_MODULES
-from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
+from core.services.extended_list_tables import EXTENDED_LISTS, list_facility, table_layout
 from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 from core.services.list_columns import IDENTIFIER_COLUMN, RECORD_LINK_LISTS, record_link_layout
@@ -28,6 +29,20 @@ DASHBOARD_PIN_ACTIONS = ("pin_dashboard", "unpin_dashboard")
 # The start page shows the oldest pins first; the rest stays reachable through
 # the saved-view management pages linked below the list.
 DASHBOARD_PINNED_VIEWS_LIMIT = 10
+
+
+# Request parameters a list does not evaluate itself but hands on through the links and pages
+# of the views menu. Empty for every list not named here. They are never part of a stored
+# definition and never count in the comparison with a saved view.
+CARRIED_PARAMS: dict[str, tuple[str, ...]] = {"report_releases": nav.section("statistik").carry}
+
+
+def carried_params(request, kind):
+    return {key: request.GET[key] for key in CARRIED_PARAMS.get(kind, ()) if request.GET.get(key)}
+
+
+def with_query(url, params):
+    return url + ("&" if "?" in url else "?") + urlencode(params, doseq=True) if params else url
 
 
 class SavedFilterConflictError(Exception):
@@ -425,7 +440,7 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
         return saved
 
 
-def list_url(kind, filters=None, *, saved=None, revision=None):
+def list_url(kind, filters=None, *, saved=None, revision=None, carry=None):
     from core.services.list_columns import LIST_ROUTES
 
     url = reverse("core:" + LIST_ROUTES[kind])
@@ -434,6 +449,7 @@ def list_url(kind, filters=None, *, saved=None, revision=None):
         params.update(saved=str(saved), saved_revision=str(revision))
     if not params:
         params["no_default"] = "1"
+    params.update(carry or {})
     return url + ("?" + urlencode(params, doseq=True) if params else "")
 
 
@@ -442,7 +458,7 @@ def saved_filter_guard(request, kind, *, load_default=False):
     identifier = request.GET.get("saved") or request.GET.get("adjust_saved")
     if not identifier:
         if load_default and not request.GET:
-            request.personal_saved_filters = list(personal_filters(request.current_facility, request.user, kind))
+            request.personal_saved_filters = list(personal_filters(list_facility(request, kind), request.user, kind))
             saved = next((item for item in request.personal_saved_filters if item.is_default), None)
             if saved:
                 destination = reverse("core:saved_filter_load", kwargs={"list_kind": kind, "pk": saved.pk})
@@ -450,11 +466,11 @@ def saved_filter_guard(request, kind, *, load_default=False):
                     return HttpResponse(headers={"HX-Redirect": destination, "Cache-Control": "private, no-store"})
                 return HttpResponseRedirect(destination)
         return None
-    saved = read_saved_filter(request.current_facility, request.user, kind, identifier)
+    saved = read_saved_filter(list_facility(request, kind), request.user, kind, identifier)
     changed = saved.is_view and request.GET.get("saved_revision", str(saved.revision)) != str(saved.revision)
     invalid = (
         bool(request.GET.get("saved"))
-        and not restore_saved_definition(saved, kind, request.current_facility, request.user)[1]
+        and not restore_saved_definition(saved, kind, list_facility(request, kind), request.user)[1]
     )
     stale_draft = False
     if saved.is_view and not changed and not invalid:
@@ -471,7 +487,10 @@ def saved_filter_guard(request, kind, *, load_default=False):
                     request,
                     _("Der Spaltenentwurf ist nicht mehr verfügbar. Laden Sie die gespeicherte Ansicht erneut."),
                 )
-        destination = reverse("core:saved_filter_detail", kwargs={"list_kind": kind, "pk": saved.pk})
+        destination = with_query(
+            reverse("core:saved_filter_detail", kwargs={"list_kind": kind, "pk": saved.pk}),
+            carried_params(request, kind),
+        )
         if request.headers.get("HX-Request") == "true":
             return HttpResponse(headers={"HX-Redirect": destination, "Cache-Control": "private, no-store"})
         return HttpResponseRedirect(destination)
@@ -479,7 +498,7 @@ def saved_filter_guard(request, kind, *, load_default=False):
 
 
 def saved_filter_context(request, kind, filters, *, configuration=None):
-    facility, user = request.current_facility, request.user
+    facility, user = list_facility(request, kind), request.user
     selected = None
     selection_key = "adjust_saved" if request.GET.get("adjust_saved") else "saved"
     if request.GET.get(selection_key):
@@ -517,9 +536,11 @@ def saved_filter_context(request, kind, filters, *, configuration=None):
     except ValidationError:
         dirty = True
     dirty = dirty or bool(selected and filters.get("q"))
+    carry = carried_params(request, kind)
     params = preserve_saved_selection(request, period_url_params(filters))
     if request.GET.get("sort"):
         params["sort"] = request.GET["sort"]
+    params.update(carry)
     query = urlencode(params, doseq=True)
     create_url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}) + ("?" + query if query else "")
     revision = request.GET.get("saved_revision", str(selected.revision) if selected else "")
@@ -548,7 +569,8 @@ def saved_filter_context(request, kind, filters, *, configuration=None):
         "create_url": create_url,
         "selection_key": selection_key,
         "manage_url": reverse("core:saved_filter_manage", kwargs={"list_kind": kind}) + ("?" + query if query else ""),
-        "reset_url": list_url(kind, {"no_default": "1"}),
+        "reset_url": list_url(kind, {"no_default": "1"}, carry=carry),
+        "load_query": with_query("", carry),
     }
     if kind in EXTENDED_LISTS and configuration is not None:
         by_id = {str(item.pk): item for item in personal if not item.is_view}
@@ -556,7 +578,7 @@ def saved_filter_context(request, kind, filters, *, configuration=None):
             {
                 "id": item.pk,
                 "name": saved_filter_name(item),
-                "url": reverse("core:saved_filter_load", kwargs={"list_kind": kind, "pk": item.pk}),
+                "url": with_query(reverse("core:saved_filter_load", kwargs={"list_kind": kind, "pk": item.pk}), carry),
             }
             for identifier in configuration["layout"]["pinned_filters"]
             if (item := by_id.get(identifier)) is not None and restore_saved_definition(item, kind, facility, user)[1]
@@ -738,11 +760,11 @@ def view_column_configuration(request, kind):
     identifier = request.GET.get("saved") or request.GET.get("adjust_saved")
     if not identifier:
         return None
-    saved = read_saved_filter(request.current_facility, request.user, kind, identifier)
+    saved = read_saved_filter(list_facility(request, kind), request.user, kind, identifier)
     if not saved.is_view:
         return None
     definition = decode_definition(saved)
-    valid = restore_saved_definition(saved, kind, request.current_facility, request.user)[1]
+    valid = restore_saved_definition(saved, kind, list_facility(request, kind), request.user)[1]
     if not valid and not request.GET.get("adjust_saved"):
         return None
     draft = _view_draft(request, kind, saved)
@@ -751,7 +773,7 @@ def view_column_configuration(request, kind):
     columns = (
         definition["columns"]
         if valid
-        else repair_view_columns(definition, kind, request.current_facility, request.user)
+        else repair_view_columns(definition, kind, list_facility(request, kind), request.user)
     )
     result = {
         "columns": columns,
@@ -810,7 +832,7 @@ def _view_draft(request, kind, saved):
     identity = [str(saved.facility_id), str(saved.pk), str(saved.revision)]
     if draft.get("identity") != identity:
         return None
-    definition = make_view_definition(kind, {}, request.current_facility, request.user, draft.get("columns"))
+    definition = make_view_definition(kind, {}, list_facility(request, kind), request.user, draft.get("columns"))
     if draft.get("schema") != _schema_fingerprint(definition):
         raise ValidationError(_("Der Spaltenentwurf muss neu geladen werden."))
     if kind in EXTENDED_LISTS and "layout" in draft and draft["layout"] != table_layout(kind, draft["layout"]):
@@ -824,7 +846,7 @@ def set_view_columns(request, kind, columns, revision, *, linked_columns=None, l
     from core.services.list_columns import hidden_budget_columns, preserve_hidden_budget_columns
 
     saved = read_saved_filter(
-        request.current_facility, request.user, kind, request.GET.get("saved") or request.GET.get("adjust_saved")
+        list_facility(request, kind), request.user, kind, request.GET.get("saved") or request.GET.get("adjust_saved")
     )
     if not saved.is_view or saved.revision != revision:
         raise SavedFilterConflictError
@@ -832,7 +854,7 @@ def set_view_columns(request, kind, columns, revision, *, linked_columns=None, l
         previous = view_column_configuration(request, kind) or {}
         columns = preserve_hidden_budget_columns(columns, previous.get("columns", []), hidden)
     definition = make_view_definition(
-        kind, {}, request.current_facility, request.user, columns, linked_columns=linked_columns, layout=layout
+        kind, {}, list_facility(request, kind), request.user, columns, linked_columns=linked_columns, layout=layout
     )
     drafts = request.session.get("list_view_columns", {})
     drafts[kind] = {

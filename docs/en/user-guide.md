@@ -475,6 +475,10 @@ In the details of a saved filter with conditions, **Pin filter** adds it as a bu
 
 The Editorial **Article statistics** do not count articles under an active legal hold, just as the overview and Editorial hide them. Once the hold is released, they count again; the same evaluation can therefore show different figures before and after.
 
+Under **Key figure** you choose a number field of the article types instead of **Number of articles**, for example a creation time in minutes. The choice offers the number fields with the **Offer as a field filter** tick, each field once; a new field appears by itself, and whoever removes the tick takes the field out of the statistic and the list filters at the same time. The page then shows the sum, the average and the number of articles with a value, in the breakdowns additionally the sum and average per row, and in the time series the sum per period. The value comes from the currently published version, while the day, the category and thereby the row stay those of the first publication; a later correction of the value therefore also changes past periods, whereas a change of category does not move the row. The average only covers articles with a value: an article without a value, or with a value that is not a number, counts as "no value" and not as 0, whereas an entered 0 is a value. If the measure does not fit the chosen document type, the page shows "0 of N" articles with a value. The page converts no units; the unit is part of the field's name. It rounds values to one decimal place; if the result is a whole number, it appears without a decimal place.
+
+The **By author** breakdown is always on the page, also for the number of articles, and names the person who created the article. Deleted accounts and accounts that do not belong to the facility appear together as "—". Like the whole page, it is reserved for managers and application support.
+
 ## 3. Documenting a Contact (Creating an Event)
 
 An **event** is a single documented contact -- for example, a counseling session, a syringe exchange, or an anonymous visit.
@@ -1455,6 +1459,8 @@ can lift it there; both actions are audited. Person/case holds protect related
 events and audit rows of protected targets. System administration can lift
 holds at `/system/legal-holds/`.
 
+**Manage legal hold** only appears while the facility allows new holds for that kind of record (**Management > Settings > Legal holds**). When that is turned off, a record shows the entry only while it carries an active hold itself: you can view and lift that hold there, but you cannot set a new one. The same applies under **Privacy > Data subject rights** and to **Set hold** on deletion proposals.
+
 While a legal hold is active, the person, case, event or task page shows **Legal hold · Read-only** below its heading. The reason for the hold is not shown there. Reading and **Manage legal hold** remain available. Editing, deleting and changes to related episodes, goals, tasks, links and files are blocked; the corresponding buttons are missing. If you open a blocked form from a saved address, you return to the record, which shows “An active legal hold protects this record.” You can still record new contacts for a person under hold, and **Document contact** stays in the person record. A case under hold accepts no new contacts. During a hold, new entries count as case activity as usual. Changes recorded offline for records that have since been put on hold are rejected during synchronization; they remain under **Unsynced changes** for review.
 
 The nightly run proposes expired events with additional details; two different eligible people
@@ -1489,5 +1495,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 49d3e9c2966749e2bfda057ee2a2fe2b3f0a6e81 -->
+<!-- source-hash: 0bdf5e0aef66cd2365b133fa37373efe5532c57d -->
 <!-- translation-date: 2026-12-11 -->

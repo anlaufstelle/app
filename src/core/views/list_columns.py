@@ -19,7 +19,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.list_columns import ListColumnsForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
-from core.services.extended_list_tables import EXTENDED_LISTS, table_layout
+from core.services.extended_list_tables import EXTENDED_LISTS, list_facility, table_layout
 from core.services.list_columns import (
     CREATOR_ONLY_LISTS,
     DEFAULT_KEYS,
@@ -71,11 +71,13 @@ class ListColumnsView(LoginRequiredMixin, View):
         if list_kind in EXTENDED_LISTS:
             quick_choices = [(key, control.label) for key, control in EXTENDED_LISTS[list_kind].filters.items()]
             if not config["active_view"]:
-                pins = personal_filters(request.current_facility, request.user, list_kind).filter(is_view=False)
+                pins = personal_filters(list_facility(request, list_kind), request.user, list_kind).filter(
+                    is_view=False
+                )
                 pin_choices = [
                     (str(pin.pk), saved_filter_name(pin))
                     for pin in pins
-                    if restore_saved_definition(pin, list_kind, request.current_facility, request.user)[1]
+                    if restore_saved_definition(pin, list_kind, list_facility(request, list_kind), request.user)[1]
                 ]
         hidden = hidden_budget_columns(list_kind, request.user)
         return ListColumnsForm(
@@ -241,7 +243,7 @@ class ListColumnsView(LoginRequiredMixin, View):
                     return redirect(self._context(request, list_kind)["back_url"])
                 if operation in ("save", "reset"):
                     save_columns(
-                        request.current_facility,
+                        list_facility(request, list_kind),
                         request.user,
                         list_kind,
                         columns,
@@ -256,6 +258,7 @@ class ListColumnsView(LoginRequiredMixin, View):
                     log_audit_event(
                         request,
                         AuditLog.Action.SETTINGS_CHANGE,
+                        facility=list_facility(request, list_kind),
                         detail={"list": list_kind, "operation": "list_columns_" + operation, "count": len(columns)},
                     )
                     messages.success(

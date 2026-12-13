@@ -27,6 +27,7 @@ from core.retention.legal_holds import (
     case_has_active_hold,
     get_active_hold_target_ids,
     has_active_hold,
+    legal_hold_entry_visible,
 )
 from core.services.attachments import (
     build_attachment_context,
@@ -549,6 +550,8 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
             "pending_deletion_request": get_pending_case_deletion_request(case),
             **events,
+            # Refs #3169: the condition of the "Legal Hold verwalten" link.
+            "show_legal_hold_entry": legal_hold_entry_visible(request.user, facility, "Case", case.pk),
         }
         # M2 P8 (Refs #1058, E18): Sektion „Zusatzfelder" — gemeinsames
         # Read-only-Partial mit dem Personen-Detail. Die Aufbereitung

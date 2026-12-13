@@ -82,6 +82,24 @@ def aria_field(field):
 
 
 @register.filter
+def legal_hold_enabled(facility, target_type):
+    """Release of new legal holds for ``target_type`` in ``facility`` (Refs #3169).
+
+    ``{% if request.current_facility|legal_hold_enabled:"Event" %}`` — the
+    template side of :func:`core.retention.legal_holds.legal_hold_enabled`, so
+    templates do not read the settings fields themselves. Without a facility no
+    hold may be set.
+    """
+    # Imported lazily like the other filters here; a module-level import cycles
+    # back into ``core.retention.legal_holds`` while it is still loading.
+    from core.retention.legal_holds import legal_hold_enabled as release_of_new_holds
+
+    if facility is None:
+        return False
+    return release_of_new_holds(facility, target_type)
+
+
+@register.filter
 def get_item(container, key):
     """Dict-Lookup via Key im Template (z.B. ``existing_attachments|get_item:slug``).
 
@@ -337,3 +355,11 @@ def entity_dynamic_details(record, user):
     from core.services.dynamic_data import build_dynamic_data_context
 
     return build_dynamic_data_context(record.document_type, record.data_json, user)
+
+
+@register.filter
+def measure_number(value):
+    """A figure of the measure view (sum, average, count): whole, else one decimal, grouped; none as a dash."""
+    from core.services.field_measures import format_measure_value
+
+    return format_measure_value(value)

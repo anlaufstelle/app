@@ -1,8 +1,12 @@
 """Installation-wide system area for super_admin (Refs #867 / #904).
 
 Operates outside the per-Facility scope: ``request.current_facility`` is
-``None`` for super_admin sessions and MUST NOT be used as filter. The
-underlying :class:`~core.models.AuditLog` queries cross all facilities —
+``None`` for a super_admin without a facility, but a super_admin may be
+assigned to one. It MUST NOT be used as filter here. The system lists take
+their list settings and saved filters from
+:func:`core.services.extended_list_tables.list_facility`, which is ``None``
+for them whichever facility the account has. The underlying
+:class:`~core.models.AuditLog` queries cross all facilities —
 RLS-bypass runs through the ``app.is_super_admin`` Postgres-Setting set
 by :class:`core.middleware.facility_scope.FacilityScopeMiddleware` (see
 Migration 0085).

@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- **Kennzahl in der Artikelstatistik** (#3032) — Die Artikelstatistik summiert und mittelt jedes als Feldfilter angebotene Zahlenfeld der Artikeltypen, etwa eine Erstellungsdauer in Minuten, und zeigt die Aufschlüsselung „Nach Autor/in“. Der Wert kommt aus der veröffentlichten Fassung, Tag und Kategorie bleiben die der Erstveröffentlichung.
 - **Kettenbruch im Audit-Log anerkennen** (#3035) — Die Systemverwaltung sieht unter Systembereich → Kettenprüfung die Brüche einer Audit-Kette und kann einen erklärten Bruch nach erneuter Passwortabfrage mit Begründung anerkennen. Die Anerkennung gilt bis zum Ablauf der regulären Aufbewahrungsfrist; jeder weitere Bruch hält die Prüfung rot.
 - **Suche im Dateinamen** (#2973) — Unter **Dateien** lassen sich Anhänge nach ihrem Originalnamen suchen: innerhalb einer Person, eines Falls oder eines Ereignisses mit einem Namensteil, sonst mit dem vollständigen Namen. Die Suche zeigt nur sichtbare Dateien, und der Begriff erscheint weder in der Adresszeile noch im Audit-Log.
 - **Mitschauen-Schutz je Einrichtung** (#3098) — Die Anwendungsbetreuung kann den Schutz für alle Konten der Einrichtung ausschalten; auf Seiten mit von der eigenen Sitzung bestätigtem Stand entfallen dann „Verlassen“, Kürzel, Sichtschutz und Profil-Abschnitt. Nach jeder Änderung auf dem Gerät zeigen offene Seiten den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen.
@@ -30,8 +31,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Systemlisten für ein Systemkonto mit Einrichtung** (#3249) — Ein Systemkonto mit zugeordneter Einrichtung bekommt die Systemlisten unter `/system/` wieder statt „nicht gefunden“. Spalten, Filter und deren Audit-Einträge bleiben ohne Einrichtung.
+- **Legal-Hold-Einstiege folgen der Freigabe** (#3169) — Ohne Freigabe neuer Holds für eine Art von Akte fehlen „Legal Hold verwalten“ in Akten und Betroffenenrechten sowie „Hold setzen“ an Löschvorschlägen. Trägt eine Akte selbst einen aktiven Hold, bleibt „Legal Hold verwalten“ zum Einsehen und Aufheben erhalten.
 - **Anmeldung und Passwortwechsel** (#3232) — Das Formular sendet pro Versuch eine Anfrage und zeigt die Fehlermeldung im selben Fenster. Mit JavaScript und WebCrypto bittet die Anmeldung nach Erreichen des Limits um eine kurze Wartezeit.
 - **Uploads mit mehreren Dateien** (#3034) — Eine Anfrage darf standardmäßig 120 statt 30 Sekunden dauern, sodass Uploads mit mehreren Dateien seltener mit einem Serverfehler enden; beim Start warnt die Anwendung, wenn alle Virenscans eines vollen Dateifelds nicht hineinpassen. Das Zeitbudget für Schutzänderungen wächst nicht mit.
+- **Zeitraum in der Freigabe-Übersicht** (#3250) — Blättern, Sortieren, Suchen und das Menü „Ansichten“ (auch Umbenennen, Kopieren, Standard) behalten den gewählten Zeitraum; die Reiter des Statistik-Bereichs fallen nicht mehr auf den Standardzeitraum zurück.
 - **Legal Hold aufheben, ZIP und BMP hochladen** (#2973) — **Aufheben** bleibt erreichbar, wenn die Spalte „Ablauf“ ausgeblendet ist. Passende ZIP- und BMP-Dateien werden nicht mehr abgewiesen, nur weil der Browser einen zweiten Typnamen meldet.
 
 ### Docs

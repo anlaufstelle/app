@@ -508,7 +508,7 @@ When a path is unset, or a file is missing, not regular, empty, oversized, unrea
 
 ### 2.1 Initial Installation: Create a Super-Admin (Bootstrap)
 
-**Before any other configuration** -- as the final step of `./scripts/initial-setup.sh` -- create a **super-admin** (`role=super_admin`, "System administration"). This role is the only facility-spanning account and operates the installation. It is **not** created through the normal admin UI but through a dedicated interactive command with no default password:
+**Before any other configuration** -- as the final step of `./scripts/initial-setup.sh` -- create a **super-admin** (`role=super_admin`, "System administration"). This role is the only facility-spanning account and operates the installation. It is regularly **not** created through the normal admin UI (even though the Django admin lets a system account assign this role) but through a dedicated interactive command with no default password:
 
 ```bash
 docker compose -f docker-compose.prod.yml exec web \
@@ -803,13 +803,15 @@ Anlaufstelle has five roles -- four facility-bound, one facility-spanning:
 
 | Role | Title | Scope | Permissions |
 |---|---|---|---|
-| `super_admin` | System administration | facility-spanning (`/system/`) | Bootstrap, create facilities, pre-auth audit logs, backup access. Created via `manage.py create_super_admin` -- **not** through the admin UI. Every `/system/` view access generates a `SYSTEM_VIEW` AuditLog entry. |
+| `super_admin` | System administration | facility-spanning (`/system/`) | Bootstrap, create facilities, pre-auth audit logs, backup access. Regularly created via `manage.py create_super_admin`, not through the admin UI. Every `/system/` view access generates a `SYSTEM_VIEW` AuditLog entry. |
 | `facility_admin` | Application support | one facility | Full access within their own facility: user management, type/sensitivity configuration, audit log (`/audit/`), GDPR package. **Cannot** view other facilities. |
 | `lead` | Manager | one facility | Reports, approve deletion requests, view all cases in the facility, data export |
 | `staff` | Social worker | one facility | Record and edit contacts, cases, and documentation |
 | `assistant` | Assistant | one facility | Limited data entry; view people at either contact stage, additional fields only at effective sensitivity "Normal"; no elevated standard person notes |
 
 > **System ↔ application separation:** `super_admin` manages hosting and bootstrap; `facility_admin` manages configuration and users **within** a facility. This separation is GDPR-relevant: the super-admin cannot view the substantive content of a facility without this being logged in the AuditLog (`SYSTEM_VIEW`). Architecture decision: [ADR-018](../adr/018-rollenmodell-superadmin.md).
+
+> **System account and facility:** A system account (`super_admin`) does not need a facility and is created without one. If a facility is nevertheless assigned to it, for example through the Django admin, the system lists under `/system/` stay available to that account: for them the role counts, not the facility. Columns and saved filters of these lists remain stored without a facility, and application support still does not get the system lists.
 
 ### 2.5 Configure Document Types
 
@@ -2322,7 +2324,7 @@ Person/case holds also protect their events. System administration can lift hold
 at `/system/legal-holds/`. Proposal cards remain an additional path; no separate
 proposal cron is required.
 
-Under **Management > Settings > Legal holds** you decide for which kinds new holds may be set: people, cases, events and activities are allowed by default, knowledge base articles are not. Existing holds stay in effect when a switch is turned off. Application support puts a hold on a knowledge article with **Set legal hold** on the article; the knowledge **Editorial** page lists active article holds under **Legal holds**. An overview of all holds of the facility, including expired and lifted ones, is under **Privacy > Legal holds**.
+Under **Management > Settings > Legal holds** you decide for which kinds new holds may be set: people, cases, events and activities are allowed by default, knowledge base articles are not. Existing holds stay in effect when a switch is turned off. Without the release, **Manage legal hold** disappears from person, case and event records and from **Privacy > Data subject rights**, as do **Set hold** on deletion proposals and **Set legal hold** on articles; a direct attempt to set a hold is refused. A record with an active hold of its own keeps **Manage legal hold**, so managers and application support can view and lift that hold. Application support puts a hold on a knowledge article with **Set legal hold** on the article; the knowledge **Editorial** page lists active article holds under **Legal holds**. An overview of all holds of the facility, including expired and lifted ones, is under **Privacy > Legal holds**.
 
 Protected records show **Legal hold** and **Read-only** below the heading. People with read access can still see the protected content. An active hold blocks changes to and deletion of protected records, affected links and file versions. New contacts for a person under hold remain allowed, and **Document contact** stays visible in the person record; a case under hold accepts no new contacts. Blocked forms already refuse when they open and lead back to the record with the legal hold message. Case activity, which anchors the retention periods of qualified events, keeps being updated during a hold. Synchronization rejects any draft change that became blocked before the offline device reconnected.
 
@@ -2840,5 +2842,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 338ff61bcc166462eb10526fcce09e8cb7aa3ca2 -->
+<!-- source-hash: b83f5b4333507c5de02cfa828cb881f8726d2393 -->
 <!-- translation-date: 2026-12-11 -->

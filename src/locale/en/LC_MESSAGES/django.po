@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-12 18:45+0100\n"
+"POT-Creation-Date: 2026-12-13 00:57+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19333,3 +19333,32 @@ msgid "Kette intakt: %(rows)s Zeile geprüft."
 msgid_plural "Kette intakt: %(rows)s Zeilen geprüft."
 msgstr[0] "Chain intact: %(rows)s row checked."
 msgstr[1] "Chain intact: %(rows)s rows checked."
+
+#: src/templates/core/knowledge/statistic.html:37
+#, python-format
+msgid "%(count)s von %(total)s"
+msgstr "%(count)s of %(total)s"
+
+#: src/core/forms/knowledge.py:56
+msgid "Anzahl Artikel"
+msgstr "Number of articles"
+
+#: src/templates/core/knowledge/statistic.html:36
+msgid "Artikel mit Wert"
+msgstr "Articles with a value"
+
+#: src/templates/core/knowledge/statistic.html:59
+msgid "Autor/in"
+msgstr "Author"
+
+#: src/templates/core/knowledge/statistic.html:32
+msgid "Durchschnitt"
+msgstr "Average"
+
+#: src/templates/core/knowledge/statistic.html:58
+msgid "Nach Autor/in"
+msgstr "By author"
+
+#: src/templates/core/knowledge/statistic.html:74
+msgid "Summe im Zeitverlauf"
+msgstr "Sum over time"

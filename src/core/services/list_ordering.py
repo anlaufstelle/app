@@ -15,7 +15,7 @@ from core.services.audit import log_audit_event
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dynamic_data import option_label_map
 from core.services.events.feed import last_contact_time
-from core.services.extended_list_tables import EXTENDED_LISTS
+from core.services.extended_list_tables import EXTENDED_LISTS, list_facility
 from core.services.field_filters import _TypedFieldValue
 from core.services.json_keys import ObjectKey, ObjectKeyText
 from core.services.list_columns import (
@@ -191,7 +191,7 @@ def apply_list_ordering(qs, request, kind):
     if not value:
         request.list_sort = ""
         return qs
-    catalogue = column_catalogue(request.current_facility, request.user, kind)
+    catalogue = column_catalogue(list_facility(request, kind), request.user, kind)
     column = catalogue.get(value.removeprefix("-"))
     request.list_sort = value if column is not None and sortable(column) else ""
     if not request.list_sort:
@@ -202,7 +202,7 @@ def apply_list_ordering(qs, request, kind):
         return qs.order_by(
             ordering.desc(nulls_last=True) if value.startswith("-") else ordering.asc(nulls_last=True), "pk"
         )
-    facility, user = request.current_facility, request.user
+    facility, user = list_facility(request, kind), request.user
     prefix = "" if column["source"] == "own" else column["source"] + "__"
     condition = _source_condition(facility, user, column, prefix)
     if column["kind"] == "field":
@@ -271,7 +271,7 @@ def preserve_ordering(request, params):
 def ordering_context(request, kind, columns=None, *, page_rows=None):
     """Decorate displayed columns without querying the catalogue on default lists."""
     if columns is None and kind in EXTENDED_LISTS:
-        columns = list(column_catalogue(request.current_facility, request.user, kind).values())
+        columns = list(column_catalogue(list_facility(request, kind), request.user, kind).values())
     if columns is None:
         labels = {f"own:base:{key}": label for key, label in BASE_FIELDS[ENTITY[kind]]}
         labels.update({IDENTIFIER_COLUMN: _("ID"), "client:base:pseudonym": _("Person"), "case:base:title": _("Fall")})

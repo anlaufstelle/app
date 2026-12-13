@@ -41,6 +41,7 @@ from core.services.dashboard import (
     k_threshold_warning,
 )
 from core.services.dashboard.release_log import RELEASE_PAGE_SIZE, release_queryset
+from core.services.saved_list_filters import CARRIED_PARAMS
 from core.services.system import export_events_csv
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
@@ -631,6 +632,8 @@ class ReportReleaseLogView(LeadOrAdminRequiredMixin, StandardTableMixin, View):
     template_name = "core/statistics/report_releases.html"
     table_kind = "report_releases"
     page_size = RELEASE_PAGE_SIZE
+    # The list ignores the period but hands it on, as the tab row does (same whitelist).
+    table_carry_params = CARRIED_PARAMS["report_releases"]
     search_fields = ["target_type", "detail__backend", "detail__format", "detail__recipient", "detail__purpose"]
 
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_FREQUENT, method="GET", block=True))

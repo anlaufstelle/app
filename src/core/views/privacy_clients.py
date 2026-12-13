@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from core.models import AuditLog, Client
+from core.retention.legal_holds import legal_hold_entry_visible
 from core.services.audit import log_audit_event
 from core.services.dashboard.search import MIN_QUERY_LENGTH
 from core.services.scoping import get_scoped_object
@@ -45,5 +46,8 @@ class PrivacyClientDetailView(LeadOrAdminRequiredMixin, View):
                 "client": person,
                 "back_link": object_back_link("core:privacy_clients", _("Betroffenenrechte")),
                 "restriction_reasons": Client.RestrictionReason.choices,
+                "show_legal_hold_entry": legal_hold_entry_visible(
+                    request.user, request.current_facility, "Client", person.pk
+                ),
             },
         )

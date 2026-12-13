@@ -142,6 +142,8 @@
   "test_offline_login_bootstrap.py": 45.945,
   "test_offline_min_modules_load.py": 3.824,
   "test_offline_multidevice.py": 11.39,
+  "test_offline_parity_chrome.py": 324.956,
+  "test_offline_parity_dossier.py": 201.4,
   "test_offline_revocation_journey.py": 14.716,
   "test_offline_revocation_pending_notice.py": 8.236,
   "test_offline_store.py": 123.193,

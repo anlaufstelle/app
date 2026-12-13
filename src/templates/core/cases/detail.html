@@ -4,7 +4,7 @@
 {% block title %}{{ case.title }} – Anlaufstelle{% endblock %}
 
 {% block content %}
-{% if request.user.is_lead_or_admin %}
+{% if show_legal_hold_entry %}
 <a href="{% url 'core:case_legal_hold' case.pk %}" class="px-4 py-2 rounded-md text-sm font-medium border border-subtle text-ink-soft hover:bg-canvas">{% trans "Legal Hold verwalten" %}</a>
 {% endif %}
 

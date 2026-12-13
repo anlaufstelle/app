@@ -463,12 +463,35 @@ def _reopen_approved_hold_proposals(proposals):
 
 
 def legal_hold_enabled(facility, target_type, *, settings=None):
+    """Whether the facility allows new holds for ``target_type`` (Refs #3169).
+
+    The single rule for the release of new holds: views, templates (filter
+    ``legal_hold_enabled`` in ``core_tags``) and :func:`create_hold_for_target`
+    ask this function. It reads the existing ``legal_hold_*_enabled`` setting of
+    the target type; an unknown target type is never released, a facility
+    without a settings row gets the model default. Existing holds stay in force
+    regardless of the release.
+    """
     field = LEGAL_HOLD_SETTINGS.get(target_type)
     if field is None:
         return False
     if settings is None:
         settings = getattr(facility, "settings", None)
     return getattr(settings, field, Settings._meta.get_field(field).default)
+
+
+def legal_hold_entry_visible(user, facility, target_type, target_id):
+    """Whether a record offers its "Legal Hold verwalten" entry (Refs #3169).
+
+    Only lead and admin roles manage holds of person, case and event records.
+    The entry follows the release of :func:`legal_hold_enabled`; without it, it
+    stays only while the record itself carries an active hold, as the route to
+    view and dismiss that hold. An inherited hold (for example the person's hold
+    on an event page) does not keep the entry of the other record.
+    """
+    if not user.is_lead_or_admin:
+        return False
+    return legal_hold_enabled(facility, target_type) or has_active_hold(facility, target_type, target_id)
 
 
 def create_hold_for_target(

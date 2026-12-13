@@ -25,7 +25,7 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
 from core.forms.tally import TallyDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold, has_active_hold
+from core.retention.legal_holds import event_has_active_hold, has_active_hold, legal_hold_entry_visible
 from core.services.attachments import (
     quota_backstop_audit_boundary,
     stage_uploads,
@@ -1237,6 +1237,9 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
             active_legal_hold
             and event.client_id is not None
             and has_active_hold(event.facility_id, "Client", event.client_id)
+        )
+        context["show_legal_hold_entry"] = legal_hold_entry_visible(
+            request.user, request.current_facility, "Event", event.pk
         )
         return render(request, "core/events/detail.html", context)
 

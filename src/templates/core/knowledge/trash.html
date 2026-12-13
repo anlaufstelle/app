@@ -48,7 +48,7 @@
                                 <input type="hidden" name="deleted_at" value="{{ article.deleted_at|date:'c' }}">
                                 <button type="submit" class="min-h-[44px] text-sm font-medium text-accent hover:underline">{% trans "Wiederherstellen" %}</button>
                             </form>
-                            {% if request.current_facility.settings.legal_hold_article_enabled %}
+                            {% if request.current_facility|legal_hold_enabled:"KnowledgeArticle" %}
                             <a href="{% url 'core:knowledge_hold' article.pk %}" class="inline-flex min-h-[44px] items-center text-sm font-medium text-accent hover:underline">{% trans "Legal Hold setzen" %}</a>
                             {% endif %}
                             <a href="{% url 'core:knowledge_purge' article.pk %}" class="inline-flex min-h-[44px] items-center text-sm font-medium text-red-700 hover:underline">{% trans "Endgültig löschen" %}</a>

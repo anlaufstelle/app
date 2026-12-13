@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load core_tags i18n nav_tags %}
 
 {% block title %}{% trans "Artikelstatistik" %} – Anlaufstelle{% endblock %}
 
@@ -22,6 +22,25 @@
 </form>
 
 {% if statistic %}
+{% if statistic.measure %}
+<div class="mb-2 grid gap-4 sm:grid-cols-3">
+    <div class="rounded-[10px] border border-subtle bg-surface p-5">
+        <h2 class="text-sm font-semibold text-ink-soft">{% trans "Summe" %}</h2>
+        <p class="mt-1 font-mono text-[32px] font-bold leading-none text-ink" data-testid="article-statistic-measure-sum">{{ statistic.measure.sum|measure_number }}</p>
+    </div>
+    <div class="rounded-[10px] border border-subtle bg-surface p-5">
+        <h2 class="text-sm font-semibold text-ink-soft">{% trans "Durchschnitt" %}</h2>
+        <p class="mt-1 font-mono text-[32px] font-bold leading-none text-ink" data-testid="article-statistic-measure-average">{{ statistic.measure.average|measure_number }}</p>
+    </div>
+    <div class="rounded-[10px] border border-subtle bg-surface p-5">
+        <h2 class="text-sm font-semibold text-ink-soft">{% trans "Artikel mit Wert" %}</h2>
+        <p class="mt-1 font-mono text-[32px] font-bold leading-none text-ink" data-testid="article-statistic-measure-with-value">{% blocktranslate with count=statistic.measure.with_value|measure_number total=statistic.total|measure_number %}{{ count }} von {{ total }}{% endblocktranslate %}</p>
+    </div>
+</div>
+<p class="mb-5 text-[13px] text-ink-muted">
+    {% blocktranslate with start=date_from|date:"SHORT_DATE_FORMAT" end=date_to|date:"SHORT_DATE_FORMAT" %}Erstveröffentlichungen vom {{ start }} bis {{ end }}{% endblocktranslate %}
+</p>
+{% else %}
 <div class="mb-5 rounded-[10px] border border-subtle bg-surface p-5">
     <h2 class="text-sm font-semibold text-ink-soft">{% trans "Gesamtartikel" %}</h2>
     <p class="mt-1 font-mono text-[32px] font-bold leading-none text-ink" data-testid="article-statistic-total">{{ statistic.total }}</p>
@@ -29,29 +48,38 @@
         {% blocktranslate with start=date_from|date:"SHORT_DATE_FORMAT" end=date_to|date:"SHORT_DATE_FORMAT" %}Erstveröffentlichungen vom {{ start }} bis {{ end }}{% endblocktranslate %}
     </p>
 </div>
+{% endif %}
 {% if statistic.total %}
 <div class="mb-5 grid gap-4 md:grid-cols-2">
     {% trans "Nach Kategorie" as category_heading %}
     {% trans "Kategorie" as category_label %}
-    {% include "core/knowledge/_statistic_breakdown.html" with heading=category_heading label=category_label rows=statistic.by_category only %}
     {% trans "Nach Dokumentationstyp" as type_heading %}
     {% trans "Dokumentationstyp" as type_label %}
+    {% trans "Nach Autor/in" as author_heading %}
+    {% trans "Autor/in" as author_label %}
+    {% if statistic.measure %}
+    {% include "core/knowledge/_statistic_breakdown.html" with heading=category_heading label=category_label rows=statistic.measure.by_category measured=True only %}
+    {% include "core/knowledge/_statistic_breakdown.html" with heading=type_heading label=type_label rows=statistic.measure.by_document_type measured=True only %}
+    {% else %}
+    {% include "core/knowledge/_statistic_breakdown.html" with heading=category_heading label=category_label rows=statistic.by_category only %}
     {% include "core/knowledge/_statistic_breakdown.html" with heading=type_heading label=type_label rows=statistic.by_document_type only %}
+    {% endif %}
+    {% include "core/knowledge/_statistic_breakdown.html" with heading=author_heading label=author_label rows=statistic.by_author measured=statistic.measure only %}
 </div>
 {% else %}
 <p class="mb-5 text-sm text-ink-muted">{% trans "In dieser Auswahl wurden keine Artikel erstmals veröffentlicht. Ändern Sie den Zeitraum oder die Filter." %}</p>
 {% endif %}
 
 <table class="w-full table-fixed rounded-[10px] border border-subtle bg-surface text-left text-[13px] text-ink">
-    <caption class="mb-2 text-left text-base font-semibold">{% trans "Artikel im Zeitverlauf" %}</caption>
+    <caption class="mb-2 text-left text-base font-semibold">{% if statistic.measure %}{% trans "Summe im Zeitverlauf" %}{% else %}{% trans "Artikel im Zeitverlauf" %}{% endif %}</caption>
     <thead class="border-b border-subtle">
         <tr>
             <th scope="col" class="w-[42%] px-3 py-2 sm:w-1/4">{% trans "Zeitraum" %}</th>
-            <th scope="col" class="px-3 py-2 text-right">{% trans "Anzahl" %}</th>
+            <th scope="col" class="px-3 py-2 text-right">{% if statistic.measure %}{% trans "Summe" %}{% else %}{% trans "Anzahl" %}{% endif %}</th>
         </tr>
     </thead>
     <tbody class="divide-y divide-subtle">
-        {% for start, count in statistic.trend %}
+        {% for start, count in series.trend %}
         <tr>
             <th scope="row" class="px-3 py-2 font-medium">
                 {% if statistic.interval == "year" %}
@@ -67,8 +95,8 @@
             <td class="px-3 py-2">
                 <div class="flex items-center gap-3">
                     <meter aria-hidden="true" class="h-3 min-w-0 flex-1 [&::-moz-meter-bar]:bg-accent [&::-webkit-meter-optimum-value]:bg-accent"
-                           max="{{ statistic.trend_max|stringformat:'d' }}" value="{{ count|stringformat:'d' }}"></meter>
-                    <span class="min-w-[4ch] text-right font-mono">{{ count }}</span>
+                           max="{{ series.trend_max|stringformat:'f' }}" value="{{ count|stringformat:'f' }}"></meter>
+                    <span class="min-w-[4ch] text-right font-mono">{% if statistic.measure %}{{ count|measure_number }}{% else %}{{ count }}{% endif %}</span>
                 </div>
             </td>
         </tr>

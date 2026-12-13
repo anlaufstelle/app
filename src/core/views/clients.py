@@ -27,7 +27,7 @@ from core.forms.clients import (
 )
 from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
-from core.retention.legal_holds import client_has_active_hold, has_active_hold
+from core.retention.legal_holds import client_has_active_hold, has_active_hold, legal_hold_entry_visible
 from core.services.attachments import (
     build_attachment_context,
     finalize_staged_files,
@@ -353,6 +353,7 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
             "client": client,
             "events": events,
             **_client_hold_context(client, request.user),
+            "show_legal_hold_entry": legal_hold_entry_visible(request.user, facility, "Client", client.pk),
             "workitems": workitems,
             "active_bans": active_bans,
             "history_deferred": pending_history_count(client),

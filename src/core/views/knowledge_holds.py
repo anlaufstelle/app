@@ -16,7 +16,7 @@ from django.views.generic import ListView
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.legal_holds import ArticleHoldForm, HoldDismissalForm
 from core.models import AuditLog, KnowledgeArticle
-from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hold
+from core.retention.legal_holds import create_hold_for_target, dismiss_legal_hold, legal_hold_enabled
 from core.services.audit import audit_retention_decision
 from core.services.knowledge_holds import ARTICLE_HOLD, article_holds, held_field_values
 from core.utils.ratelimit import ratelimit
@@ -58,7 +58,7 @@ class KnowledgeHoldView(FacilityAdminRequiredMixin, KnowledgeScopeMixin, View):
     def _render(self, article, *, hold=None, form=None, status=200):
         context = {"article_id": article.pk, "hold": hold}
         if hold is None:
-            if not self.facility_settings.legal_hold_article_enabled:
+            if not legal_hold_enabled(self.facility, ARTICLE_HOLD, settings=self.facility_settings):
                 return HttpResponseNotFound()
             context["form"] = form if form is not None else ArticleHoldForm()
         else:

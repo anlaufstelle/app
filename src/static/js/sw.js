@@ -226,7 +226,8 @@ importScripts("/static/js/url-patterns.js");
 // it is unclear whose stored state applies.
 // Refs #3098: v95 forgets a confirmed state once the button had to show again.
 // Refs #3098: v96 withdraws every confirmation on any change on the device.
-const CACHE_NAME = "anlaufstelle-v96";
+// Refs #3250: v97 also precaches the updated views-menu partial.
+const CACHE_NAME = "anlaufstelle-v97";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

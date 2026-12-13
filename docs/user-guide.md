@@ -473,6 +473,10 @@ Einen gespeicherten Filter mit Bedingungen holen Sie in seinen Details mit **Fil
 
 Die **Artikelstatistik** der Redaktion zählt Artikel mit aktiver Aufbewahrungssperre nicht mit, so wie Übersicht und Redaktion sie ausblenden. Nach Aufhebung der Sperre zählen sie wieder; dieselbe Auswertung kann deshalb vorher und nachher verschiedene Zahlen zeigen.
 
+Unter **Kennzahl** wählen Sie statt der **Anzahl Artikel** ein Zahlenfeld der Artikeltypen, etwa eine Erstellungsdauer in Minuten. Zur Wahl stehen die Zahlenfelder mit dem Haken **Als Feldfilter anbieten**, jedes Feld einmal; ein neues Feld erscheint von selbst, und wer den Haken entfernt, nimmt das Feld aus Statistik und Listenfiltern zugleich. Die Seite zeigt dann Summe, Durchschnitt und die Zahl der Artikel mit Wert, in den Aufschlüsselungen zusätzlich Summe und Durchschnitt je Zeile und im Zeitverlauf die Summe je Zeitraum. Der Wert stammt aus der aktuell veröffentlichten Fassung, die Zuordnung zu Tag, Kategorie und damit zur Zeile bleibt die der Erstveröffentlichung; eine spätere Korrektur des Werts ändert deshalb auch zurückliegende Zeiträume, ein Wechsel der Kategorie verschiebt die Zeile nicht. Der Durchschnitt rechnet nur über Artikel mit Wert: Ein Artikel ohne Wert oder mit einem Wert, der keine Zahl ist, zählt als „ohne Wert“ und nicht als 0, eine eingetragene 0 ist dagegen ein Wert. Passt die Kennzahl nicht zum gewählten Dokumentationstyp, zeigt die Seite „0 von N“ Artikeln mit Wert. Die Seite rechnet keine Einheiten um; die Einheit steht im Namen des Felds. Werte zeigt sie auf eine Nachkommastelle gerundet; ist das Ergebnis ganzzahlig, steht es ohne Nachkommastelle da.
+
+Die Aufschlüsselung **Nach Autor/in** steht immer auf der Seite, auch bei der Anzahl Artikel, und nennt die Person, die den Artikel angelegt hat. Gelöschte Konten und Konten, die nicht zur Einrichtung gehören, erscheinen zusammen als „—“. Wie die ganze Seite ist sie Leitung und Anwendungsbetreuung vorbehalten.
+
 ## 3. Kontakt dokumentieren (Event erstellen)
 
 Ein **Event** ist ein einzelner dokumentierter Kontakt – z. B. ein Beratungsgespräch, eine Spritzentauschausgabe oder ein anonymer Besuch.
@@ -1460,6 +1464,8 @@ ein und setzen die Sperre. Dort lässt sie sich auch aufheben; beide Aktionen
 werden protokolliert. Ein Personen-/Fall-Hold schützt auch zugehörige
 Ereignisse und die Audit-Zeilen zu geschützten Zielen. Die Systemadministration
 kann Holds in `/system/legal-holds/` aufheben.
+
+**Legal Hold verwalten** erscheint nur, wenn die Einrichtung neue Holds für diese Art von Akte erlaubt (**Verwaltung → Einstellungen → Legal Holds**). Ist das ausgeschaltet, zeigt eine Akte den Einstieg nur, solange sie selbst unter einem aktiven Hold steht: Dort lässt sich der Hold einsehen und aufheben, ein neuer lässt sich nicht setzen. Dasselbe gilt unter **Datenschutz → Betroffenenrechte** und für **Hold setzen** an den Löschvorschlägen.
 
 Solange ein Legal Hold aktiv ist, steht unter der Überschrift der Personen-, Fall-, Ereignis- oder Aufgabenseite **Aufbewahrungssperre (Legal Hold) · Schreibgeschützt**. Der Grund des Holds erscheint dort nicht. Lesen und **Legal Hold verwalten** bleiben möglich. Bearbeiten, Löschen und Änderungen an zugehörigen Episoden, Zielen, Aufgaben, Zuordnungen und Dateien sind gesperrt; die entsprechenden Knöpfe fehlen. Öffnen Sie ein gesperrtes Formular über eine gespeicherte Adresse, kehren Sie zur Akte zurück, und dort steht „Für diesen Datensatz besteht eine aktive Aufbewahrungssperre.“ Neue Kontakte zu einer gesperrten Person können Sie weiter anlegen, **Kontakt dokumentieren** bleibt in der Personenakte. Ein gesperrter Fall nimmt keine neuen Kontakte auf. Neue Einträge zählen während eines Holds wie sonst als Fallaktivität. Offline erfasste Änderungen an Datensätzen, die inzwischen gesperrt sind, weist der Abgleich ab; sie bleiben unter **Nicht übertragene Änderungen** zur Prüfung erhalten.
 
