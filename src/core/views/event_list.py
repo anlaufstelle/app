@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.views import View
 
 from core.modules import module_enabled
+from core.retention.legal_holds import active_hold_event_ids
 from core.services.day_window import list_day_window
 from core.services.events.list_filters import (
     event_list_active_filters,
@@ -70,6 +71,8 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 **list_column_context(request, "events", events, configuration=column_config),
                 **saved_filter_context(request, "events", filters, configuration=column_config),
                 "events": events,
+                # Refs #3169: effective legal holds of the page, fixed number of queries.
+                "active_legal_hold_event_ids": active_hold_event_ids(facility, events.object_list),
                 "event_list_time_only": not request.list_sort,
                 "day_groups": (
                     [{"events": events.object_list}]

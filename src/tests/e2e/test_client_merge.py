@@ -25,6 +25,7 @@ import re
 import uuid
 
 import pytest
+from playwright.sync_api import expect
 
 from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
 from ._helpers import python_bin as _python
@@ -315,24 +316,22 @@ class TestTrashAndUndo:
         admin.wait_for_load_state("domcontentloaded")
         assert admin.locator(f"tr:has-text('{quelle}')").count() == 0
 
-    def test_legal_hold_names_the_blocked_unmerge_action(self, authenticated_page, base_url, e2e_env):
+    def test_legal_hold_hides_the_unmerge_action(self, authenticated_page, base_url, e2e_env):
+        # Refs #3169: undoing the merge is refused while the kept person is held,
+        # so the trash no longer offers it; immediate erasure of the tombstone
+        # stays. The refused direct request is covered by the unit tests.
         quelle, quelle_pk = _seed_client(e2e_env, stage="identified", prefix="Hold-Quelle")
         _ziel, ziel_pk = _seed_client(e2e_env, stage="identified", prefix="Hold-Ziel")
         _seed_merge(e2e_env, quelle_pk, ziel_pk)
         _seed_client_hold(e2e_env, ziel_pk)
 
         admin = authenticated_page
-        admin.goto(f"{base_url}/clients/trash/")
+        admin.goto(f"{base_url}/clients/trash/?q={quelle}")
         admin.wait_for_load_state("domcontentloaded")
-        zeile = admin.locator(f"tr:has-text('{quelle}')").first
-        zeile.wait_for(state="visible", timeout=30000)
-        admin.once("dialog", lambda dialog: dialog.accept())
-        zeile.locator("[data-testid='client-unmerge-btn']").click()
-        admin.wait_for_url(re.compile(r"/clients/trash/$"))
-
-        meldung = admin.locator("[role='status']").filter(has_text="Aufheben der Zusammenführung nicht möglich")
-        assert meldung.first.is_visible()
-        assert zeile.locator("[data-testid='client-unmerge-btn']").count() == 1
+        zeile = admin.locator("tr").filter(has_text=quelle)
+        expect(zeile).to_have_count(1)
+        expect(zeile.get_by_test_id("client-unmerge-btn")).to_have_count(0)
+        expect(zeile.get_by_test_id("client-anonymize-now-btn")).to_be_visible()
 
 
 class TestSimilarHintOnTheCreateForm:

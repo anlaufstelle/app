@@ -21,7 +21,7 @@ from core.services.review_counts import PendingReviewCounts
 from core.services.system import can_filter_active_bans, get_active_bans
 from core.services.zeitstrom_filters import is_retired_home_query
 from core.utils.ratelimit import ratelimit
-from core.views.zeitstrom import OperationalDashboardView
+from core.views.zeitstrom import OperationalDashboardView, shown_record_holds
 
 
 class RoleDashboardView(LoginRequiredMixin, TemplateView):
@@ -65,6 +65,7 @@ class RoleDashboardView(LoginRequiredMixin, TemplateView):
             context.update(lead_dashboard_context(user, facility, pending=pending))
         context.update(dashboard_widget_context(widgets, self.request))
         if facility is not None:
+            context.update(shown_record_holds(facility, context))
             context["active_bans"] = get_active_bans(facility, user=user)
             context["can_filter_active_bans"] = can_filter_active_bans(facility, user)
         return context

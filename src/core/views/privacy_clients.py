@@ -7,7 +7,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 
 from core.models import AuditLog, Client
-from core.retention.legal_holds import legal_hold_entry_visible
+from core.retention.legal_holds import active_hold_client_ids, client_has_active_hold, legal_hold_entry_visible
 from core.services.audit import log_audit_event
 from core.services.dashboard.search import MIN_QUERY_LENGTH
 from core.services.scoping import get_scoped_object
@@ -27,10 +27,17 @@ class PrivacyClientsView(LeadOrAdminRequiredMixin, PaginatedListMixin, View):
             results = (
                 _retained_clients(request.current_facility).filter(pseudonym__ilike=query).order_by("pseudonym", "pk")
             )
+        page = self.paginate(results, request)
         return render(
             request,
             "core/hubs/privacy_clients.html",
-            {"q": query, "page": self.paginate(results, request), "pagination_params": urlencode({"q": query})},
+            {
+                "q": query,
+                "page": page,
+                "pagination_params": urlencode({"q": query}),
+                # Refs #3169: effective holds of the page, fixed number of queries.
+                "active_legal_hold_client_ids": active_hold_client_ids(request.current_facility, page),
+            },
         )
 
 
@@ -46,6 +53,7 @@ class PrivacyClientDetailView(LeadOrAdminRequiredMixin, View):
                 "client": person,
                 "back_link": object_back_link("core:privacy_clients", _("Betroffenenrechte")),
                 "restriction_reasons": Client.RestrictionReason.choices,
+                "active_legal_hold": client_has_active_hold(person),
                 "show_legal_hold_entry": legal_hold_entry_visible(
                     request.user, request.current_facility, "Client", person.pk
                 ),

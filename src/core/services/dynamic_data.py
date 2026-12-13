@@ -835,9 +835,38 @@ def build_dynamic_data_context(
     if document_type is None or not user_can_see_document_type(user, document_type):
         return {"dynamic_document_type": None, "dynamic_fields": [], "dynamic_orphan_fields": []}
     blocks = build_dynamic_fields_display(document_type, data_json, user, owner=owner, grouped=True)
+    fields = [field for block in blocks for field in block["fields"]]
+    orphan_fields = build_orphan_fields_display(document_type, data_json, user, owner=owner)
     return {
         "dynamic_document_type": document_type,
-        "dynamic_fields": [field for block in blocks for field in block["fields"]],
+        "dynamic_fields": fields,
         "dynamic_field_blocks": blocks,
-        "dynamic_orphan_fields": build_orphan_fields_display(document_type, data_json, user, owner=owner),
+        "dynamic_orphan_fields": orphan_fields,
+        "attachment_legal_hold": _files_under_hold(owner, [*fields, *orphan_fields]),
+        "attachment_legal_hold_ids": shown_file_chains_under_prior_version_hold(owner, [*fields, *orphan_fields]),
     }
+
+
+def _files_under_hold(owner, fields) -> bool:
+    """Whether the shown file chains of *owner* are protected (Refs #3169).
+
+    The rule of the purge service, :func:`~core.retention.legal_holds.owner_has_active_hold`,
+    read once per owner and only when a file is shown.
+    """
+    if owner is None or not any(field.get("is_file") for field in fields):
+        return False
+    from core.retention.legal_holds import owner_has_active_hold
+
+    return owner_has_active_hold(owner)
+
+
+def shown_file_chains_under_prior_version_hold(owner, fields) -> set[str]:
+    """Shown file chains a protected prior version of another record covers (Refs #3169).
+
+    The second half of the purge service rule: after an undone merge a prior
+    version can belong to the other person, and its hold refuses the purge.
+    """
+    from core.retention.legal_holds import held_prior_version_chain_ids
+
+    shown = [entry.get("attachment_id") for field in fields if field.get("is_file") for entry in field["entries"]]
+    return held_prior_version_chain_ids(owner, shown)

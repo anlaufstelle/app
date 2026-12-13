@@ -122,8 +122,8 @@ def test_active_legal_hold_is_visible_on_the_case_in_both_languages(authenticate
     page = authenticated_page
     url = f"{base_url}/cases/{case_pk}/"
     _case_rows(page, base_url, title)
-    badge = page.locator("#case-table").get_by_text("Legal Hold", exact=True).filter(visible=True)
-    expect(badge).to_be_visible()
+    badge = page.locator("#case-table").get_by_test_id("legal-hold-status").filter(visible=True)
+    expect(badge).to_have_text("Aufbewahrungssperre (Legal Hold) · Schreibgeschützt")
     page.goto(url + "?lang=de")
     hint = page.get_by_test_id("legal-hold-status")
     expect(hint).to_be_visible()
@@ -131,7 +131,7 @@ def test_active_legal_hold_is_visible_on_the_case_in_both_languages(authenticate
     expect(hint.get_by_text("Schreibgeschützt", exact=True)).to_be_visible()
     page.set_viewport_size({"width": 390, "height": 844})
     _case_rows(page, base_url, title)
-    expect(badge).to_be_visible()
+    expect(badge).to_have_text("Aufbewahrungssperre (Legal Hold) · Schreibgeschützt")
     page.goto(url + "?lang=en")
     expect(hint).to_be_visible()
     expect(hint.get_by_text("Legal hold", exact=True)).to_be_visible()
@@ -345,25 +345,22 @@ class TestTrashAndRestore:
 class TestLegalHoldBlocksTheFinalPurge:
     """P4: eine Aufbewahrungssperre hält auch die manuelle Tilgung an."""
 
-    def test_hold_rejects_anonymize_now_and_keeps_the_case_restorable(
-        self, staff_page, authenticated_page, base_url, e2e_env
-    ):
+    def test_hold_hides_the_trash_actions_and_keeps_the_case(self, staff_page, authenticated_page, base_url, e2e_env):
+        # Refs #3169: immediate erasure and restore are refused under the hold,
+        # so the row shows the read-only status instead; the refused direct
+        # requests are covered by the unit tests.
         _pseudonym, titel, case_pk = _seed_case(e2e_env, stage="identified", prefix="Hold")
         _delete_via_ui(staff_page, base_url, case_pk)
         staff_page.wait_for_url(re.compile(r"/cases/$"))
         _seed_case_hold(e2e_env, case_pk)
 
         admin = authenticated_page
-        admin.goto(f"{base_url}/cases/trash/")
+        admin.goto(f"{base_url}/cases/trash/?q={titel}")
         admin.wait_for_load_state("domcontentloaded")
-        zeile = admin.locator(f"tr:has-text('{titel}')").first
-        zeile.wait_for(state="visible", timeout=30000)
-        admin.once("dialog", lambda dialog: dialog.accept())
-        zeile.locator("[data-testid='case-anonymize-now-btn']").click()
-        admin.wait_for_url(re.compile(r"/cases/trash/$"))
-
-        assert admin.locator("text=Aufbewahrungssperre").first.is_visible()
-        # Nichts getilgt: Titel und Wiederherstellen-Knopf stehen weiter.
-        zeile = admin.locator(f"tr:has-text('{titel}')").first
-        assert zeile.is_visible()
-        assert zeile.locator("[data-testid='case-restore-btn']").count() == 1
+        zeile = admin.locator("tr").filter(has_text=titel)
+        expect(zeile).to_have_count(1)
+        expect(zeile.get_by_test_id("legal-hold-status")).to_have_text(
+            "Aufbewahrungssperre (Legal Hold) · Schreibgeschützt"
+        )
+        expect(zeile.get_by_test_id("case-anonymize-now-btn")).to_have_count(0)
+        expect(zeile.get_by_test_id("case-restore-btn")).to_have_count(0)

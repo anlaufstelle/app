@@ -12,6 +12,7 @@
                 <span class="min-w-0 break-words">
                     <span class="block font-semibold">{{ item.title }}</span>
                     {% if item.client %}<span class="block text-[12px] text-ink-soft">{{ item.client.pseudonym }}</span>{% endif %}
+                    {% if item.pk in active_legal_hold_workitem_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
                 </span>
                 <time class="shrink-0 text-[12px] text-ink-soft" datetime="{{ item.remind_at|date:'Y-m-d' }}">{{ item.remind_at|date:"SHORT_DATE_FORMAT" }}</time>
             </a>

@@ -35,6 +35,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.models import Case
+from core.retention.legal_holds import active_hold_case_ids
 from core.services.case import (
     anonymize_case_now,
     case_requires_four_eyes,
@@ -289,4 +290,11 @@ class CaseTrashView(FacilityAdminRequiredMixin, CasesRequiredMixin, StandardTabl
         if columns["show_creator"]:
             cases = cases.select_related("created_by")
         page = self.paginate(self.table_queryset(cases), request)
-        return render(request, "core/cases/trash.html", {**columns, **self.table_context(page), "cases": page})
+        context = {
+            **columns,
+            **self.table_context(page),
+            "cases": page,
+            # Refs #3169: restore and immediate erasure refuse an effective hold.
+            "active_legal_hold_case_ids": active_hold_case_ids(request.current_facility, page),
+        }
+        return render(request, "core/cases/trash.html", context)

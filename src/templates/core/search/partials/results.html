@@ -26,7 +26,7 @@ Aufgaben sind eine eigene Etappe (#1842).
             <a href="{% url 'core:client_detail' client.pk %}" data-testid="search-result-client" class="block px-4 py-3 min-h-[44px] hover:bg-canvas">
                 <div class="flex items-center justify-between">
                     <span class="text-sm font-medium text-accent">{{ client.pseudonym }}{% if client.field_search_match %}<br>{% include "components/_field_search_match.html" only %}{% endif %}</span>
-                    {% include "components/_client_badge.html" with client=client %}
+                    <span class="flex flex-wrap items-center justify-end gap-2">{% if client.pk in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}{% include "components/_client_badge.html" with client=client %}</span>
                 </div>
             </a>
             {% endfor %}
@@ -45,7 +45,7 @@ Aufgaben sind eine eigene Etappe (#1842).
                 <a href="{% url 'core:client_detail' client.pk %}" data-testid="search-result-similar" class="block px-4 py-3 min-h-[44px] hover:bg-canvas">
                     <div class="flex items-center justify-between">
                         <span class="text-sm font-medium text-accent">{{ client.pseudonym }}</span>
-                        {% include "components/_client_badge.html" with client=client %}
+                        <span class="flex flex-wrap items-center justify-end gap-2">{% if client.pk in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}{% include "components/_client_badge.html" with client=client %}</span>
                     </div>
                 </a>
                 {% endfor %}

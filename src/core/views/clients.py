@@ -27,7 +27,13 @@ from core.forms.clients import (
 )
 from core.models import AuditLog, Client, DocumentType, Event, RectificationRequest, WorkItem
 from core.models import Case as CaseModel
-from core.retention.legal_holds import client_has_active_hold, has_active_hold, legal_hold_entry_visible
+from core.retention.legal_holds import (
+    active_hold_client_ids,
+    client_has_active_hold,
+    has_active_hold,
+    legal_hold_entry_visible,
+    page_hold_context,
+)
 from core.services.attachments import (
     build_attachment_context,
     finalize_staged_files,
@@ -251,6 +257,8 @@ class ClientListView(
             "pending_merge_client_ids": pending_merge_client_ids(facility, clients),
             # One query for the page, same visibility as the Zeitstrom banner.
             "banned_client_ids": ban_ids,
+            # Refs #3169: effective legal holds of the page, fixed number of queries.
+            "active_legal_hold_client_ids": active_hold_client_ids(facility, clients),
             "q": self.get_search_term(request),
             "selected_stage": request.GET.get("stage"),
             "selected_age": request.GET.get("age"),
@@ -373,6 +381,8 @@ class ClientDetailView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View
             "open_rectification_count": RectificationRequest.objects.for_facility(facility)
             .filter(target_client=client, status=RectificationRequest.Status.PENDING)
             .count(),
+            # Refs #3169: each contact, task and case row carries its own effective hold.
+            **page_hold_context(facility, events=events, workitems=workitems, cases=open_cases),
         }
         # M2 P7 (Refs #1058, E18): Sektion „Zusatzfelder". Die Aufbereitung
         # (entschluesseln, Labels, ``[Eingeschraenkt]``, Sensitivity-Gate auf

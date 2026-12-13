@@ -6,7 +6,7 @@
         {% for item in recently_edited %}
         <li>
             <a href="{{ item.url }}" class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 rounded-md px-2 py-2 text-[13px] hover:bg-canvas focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
-                <span class="min-w-0 break-words"><span class="font-medium text-accent">{{ item.label }}</span> <span class="text-ink-muted">· {{ item.kind }}</span></span>
+                <span class="min-w-0 break-words"><span class="font-medium text-accent">{{ item.label }}</span> <span class="text-ink-muted">· {{ item.kind }}</span>{% if item.legal_hold %} {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}</span>
                 <time class="text-ink-muted" datetime="{{ item.edited_at|date:'c' }}">{{ item.edited_at|date:"SHORT_DATETIME_FORMAT" }}</time>
             </a>
         </li>

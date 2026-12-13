@@ -24,6 +24,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.models import Client, DeletionRequest, KnowledgeArticle
+from core.retention.legal_holds import active_hold_client_ids, case_has_active_hold, event_has_active_hold
 from core.services.case import approve_case_deletion, cases_with_live_client, reject_case_deletion
 from core.services.client import (
     approve_client_deletion,
@@ -36,6 +37,7 @@ from core.services.compliance import get_visible_event_or_404
 from core.services.deletion import (
     annotate_deletion_targets,
     eligible_deletion_confirmers,
+    held_deletion_request_ids,
     withdraw_blocked_message,
     withdraw_deletion_request,
 )
@@ -107,6 +109,8 @@ class DeletionRequestListView(DeletionRequestListAccessMixin, StandardTableMixin
             **self.table_context(page, filters),
             "list_sort_all_sizes": True,
             "request_status": status,
+            # Refs #3169: requests whose approval a legal hold refuses, one query per target type.
+            "active_legal_hold_request_ids": held_deletion_request_ids(facility, requests),
             "pending_requests": requests if status == DeletionRequest.Status.PENDING else [],
             "approved_requests": requests if status == DeletionRequest.Status.APPROVED else [],
             "rejected_requests": requests if status == DeletionRequest.Status.REJECTED else [],
@@ -168,6 +172,10 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             if client is None:
                 dr.target_url = ""
             context["client"] = client
+            # Refs #3169: approval is refused under an effective hold, rejection stays open.
+            context["active_legal_hold"] = client is not None and bool(
+                active_hold_client_ids(request.current_facility, [client])
+            )
             if dr.stage_downgrade:
                 return render(request, "core/clients/stage_downgrade_review.html", context)
             if dr.merge_into_id is not None:
@@ -180,6 +188,11 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
                 )
                 if merge_target is None:
                     dr.merge_target_url = ""
+                elif client is not None:
+                    # Merging is refused while either person is held.
+                    context["active_legal_hold"] = bool(
+                        active_hold_client_ids(request.current_facility, [client, merge_target])
+                    )
                 from core.views.client_merge import merge_facts
 
                 # Inventory requires two readable person records and case access.
@@ -213,7 +226,13 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             )
             if case is None:
                 dr.target_url = ""
-            context.update({"case": case, "may_see_case": case is not None})
+            context.update(
+                {
+                    "case": case,
+                    "may_see_case": case is not None,
+                    "active_legal_hold": case is not None and case_has_active_hold(case),
+                }
+            )
             return render(request, "core/cases/deletion_review.html", context)
 
         if dr.target_type == DeletionRequest.TargetType.ARTICLE:
@@ -225,6 +244,8 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
             )
             if article is not None:
                 context["article_review_version"] = article_review_version(article, dr.pk)
+            # Refs #3169: approval moves the article to the trash, which a hold refuses.
+            context["active_legal_hold"] = bool(held_deletion_request_ids(request.current_facility, [dr]))
             return render(request, "core/knowledge/deletion_review.html", context)
 
         event = None
@@ -239,6 +260,9 @@ class DeletionRequestReviewView(DeletionConfirmerRequiredMixin, View):
         if event is None:
             dr.target_url = ""
         context["event"] = event
+        context["active_legal_hold"] = event is not None and event_has_active_hold(
+            event, client_id=event.client_id, case_id=event.case_id
+        )
         return render(request, "core/events/deletion_review.html", context)
 
     def post(self, request, pk):

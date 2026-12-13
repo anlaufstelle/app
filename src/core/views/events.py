@@ -25,7 +25,12 @@ from core.constants import RATELIMIT_MUTATION
 from core.forms.events import DynamicEventDataForm, EventMetaForm
 from core.forms.tally import TallyDataForm
 from core.models import Client, DocumentType, Event
-from core.retention.legal_holds import event_has_active_hold, has_active_hold, legal_hold_entry_visible
+from core.retention.legal_holds import (
+    event_has_active_hold,
+    has_active_hold,
+    legal_hold_entry_visible,
+    owner_has_active_hold,
+)
 from core.services.attachments import (
     quota_backstop_audit_boundary,
     stage_uploads,
@@ -43,6 +48,7 @@ from core.services.dashboard import (
     get_templates_for_document_type,
     list_templates_for_user,
 )
+from core.services.dynamic_data import shown_file_chains_under_prior_version_hold
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events import (
     TALLY_IDEMPOTENCY_SCOPE,
@@ -1233,6 +1239,14 @@ class EventDetailView(AssistantOrAboveRequiredMixin, View):
         active_legal_hold = event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id)
         context = build_event_detail_context(event, request.user, active_legal_hold=active_legal_hold)
         context["active_legal_hold"] = active_legal_hold
+        # Refs #3169: the file chains follow the owner rule of the purge service, which also
+        # covers a held contact of the same person while this contact itself is not held.
+        context["attachment_legal_hold"] = any(field.get("is_file") for field in context["fields_display"]) and (
+            owner_has_active_hold(event)
+        )
+        context["attachment_legal_hold_ids"] = shown_file_chains_under_prior_version_hold(
+            event, context["fields_display"]
+        )
         context["active_client_hold"] = (
             active_legal_hold
             and event.client_id is not None
@@ -1543,10 +1557,16 @@ class EventDeleteView(StaffRequiredMixin, View):
         return super().dispatch(request, *args, **kwargs)
 
     def get(self, request, pk):
+        event = self.event
+        # Refs #3169: a direct deletion is refused under a hold, so its form
+        # refuses on opening; a four-eyes deletion request stays possible.
+        qualified = event.client is not None and event.client.contact_stage == Client.ContactStage.QUALIFIED
+        if not qualified and event_has_active_hold(event, client_id=event.client_id, case_id=event.case_id):
+            return refuse_held_form(request, "core:event_detail", pk=event.pk)
         return render(
             request,
             "core/events/delete_confirm.html",
-            {"event": self.event, "back_link": _event_back_link(self.event)},
+            {"event": event, "back_link": _event_back_link(event)},
         )
 
     def post(self, request, pk):

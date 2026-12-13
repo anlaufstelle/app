@@ -23,16 +23,17 @@
             </tr>
         </thead>
             <tbody>
+                {# Refs #3169: every row is an article under an active hold; the first column carries the status. #}
                 {% for hold in object_list %}
                 <tr>
                     {% table_record hold.target_url hold.target_id as row_link %}
                 {% for column in list_columns.columns %}
                 {% if column.base == "target_id" %}
-                <td data-label="{% trans 'Artikel-ID' %}" class="[overflow-wrap:anywhere]">{% table_value row_link column.linked %}{{ hold.target_id }}{% endtable_value %}</td>
+                <td data-label="{% trans 'Artikel-ID' %}" class="[overflow-wrap:anywhere]">{% table_value row_link column.linked %}{{ hold.target_id }}{% endtable_value %}{% if forloop.first %} {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}</td>
                 {% elif column.base == "created_at" %}
-                <td data-label="{% trans 'Gesetzt am' %}">{% table_value row_link column.linked %}{{ hold.created_at|date:"DATETIME_FORMAT" }}{% endtable_value %}</td>
+                <td data-label="{% trans 'Gesetzt am' %}">{% table_value row_link column.linked %}{{ hold.created_at|date:"DATETIME_FORMAT" }}{% endtable_value %}{% if forloop.first %} {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}</td>
                 {% elif column.base == "review_on" %}
-                <td data-label="{% trans 'Wiedervorlage' %}">{% table_value row_link column.linked %}{{ hold.review_on|date:"DATE_FORMAT" }}{% endtable_value %}</td>
+                <td data-label="{% trans 'Wiedervorlage' %}">{% table_value row_link column.linked %}{{ hold.review_on|date:"DATE_FORMAT" }}{% endtable_value %}{% if forloop.first %} {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}</td>
                 {% endif %}
                 {% endfor %}
                 {% include "components/_standard_table_open.html" %}

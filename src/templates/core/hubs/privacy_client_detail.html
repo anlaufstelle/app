@@ -7,6 +7,7 @@
 {% back_link %}
 <h1 class="text-[22px] font-bold text-ink mb-4">{{ client.pseudonym }}</h1>
 {% subnav "datenschutz" %}
+{% include "core/partials/_legal_hold_status.html" %}
 
 <section class="card p-4 mb-4">
     <h2 class="text-[15px] font-semibold text-ink mb-2">{% trans "Auskunft und Datenübertragbarkeit" %}</h2>
@@ -17,7 +18,8 @@
 </section>
 
 {% if client.is_deleted %}
-{% if user.is_facility_admin %}
+{# Refs #3169: restore and immediate erasure refuse an effective hold. #}
+{% if user.is_facility_admin and not active_legal_hold %}
 <section class="card p-4">
     <h2 class="text-[15px] font-semibold text-ink mb-2">{% trans "Papierkorb" %}</h2>
     {% if not client.merged_into_id %}

@@ -55,6 +55,9 @@
                               title="{% trans 'Inhalt unwiderruflich entfernt' %}">
                             {% blocktrans with datum=case.anonymized_at|date:"DATE_FORMAT" %}Endgültig anonymisiert am {{ datum }}{% endblocktrans %}
                         </span>
+                        {% elif case.pk in active_legal_hold_case_ids %}
+                        {# Refs #3169: restore and immediate erasure refuse an effective hold. #}
+                        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
                         {% else %}
                         <form method="post" action="{% url 'core:case_restore' pk=case.pk %}" class="inline">
                             {% csrf_token %}

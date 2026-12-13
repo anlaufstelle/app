@@ -26,6 +26,7 @@ from django.views.generic import TemplateView
 from core import nav
 from core.constants import RATELIMIT_MUTATION
 from core.models import DocumentType, TimeFilter
+from core.retention.legal_holds import page_hold_context
 from core.services.case import build_handover_summary
 from core.services.case.handover_note import (
     HandoverNoteConflictError,
@@ -148,6 +149,32 @@ class HandoverSummaries:
         if key not in self._built:
             self._built[key] = build_handover_summary(self._facility, target_date, time_filter, self._user)
         return self._built[key]
+
+
+def shown_record_holds(facility, context):
+    """Effective legal holds of every record the page shows (Refs #3169).
+
+    Feed rows, start page widgets and the focus box share one set per kind,
+    so the page pays one read per kind whatever the number of rows. House ban
+    cards are events and follow the event rule.
+    """
+    feed = context.get("feed_items") or ()
+    focus = context.get("focus_box") or {}
+
+    def feed_objects(kind):
+        return [item["object"] for item in feed if item["type"] == kind]
+
+    return page_hold_context(
+        facility,
+        events=[*feed_objects("event"), *feed_objects("ban"), *(context.get("critical_events") or ())],
+        activities=feed_objects("activity"),
+        workitems=[
+            *feed_objects("workitem"),
+            *(context.get("my_tasks") or ()),
+            *(context.get("my_reminders") or ()),
+            *(item for group in focus.get("groups", ()) for item in group["items"]),
+        ],
+    )
 
 
 def _feed_context(facility, user, state, *, limit=None):
@@ -377,6 +404,7 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
             state,
             tally_summary=context["tally_summary"],
         )
+        context.update(shown_record_holds(facility, context))
         return context
 
     @staticmethod
@@ -498,6 +526,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         if "feed" in widgets:
             context.update(_feed_context(facility, user, state, limit=5))
         if refresh:
+            context.update(shown_record_holds(facility, context))
             return context
 
         if "tally" in widgets and context["tally_summary"] is not None:
@@ -528,6 +557,7 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
             selected_filter=state.time_filter,
         )
         context.update(self._ban_context(widgets, layout_revision, self._ban_revision(layout_revision)))
+        context.update(shown_record_holds(facility, context))
         return context
 
 
@@ -988,6 +1018,7 @@ class ZeitstromFeedPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
             )
             context.update(_ban_details_context(facility, self.request.user, state, active_bans))
             context["kpi_oob"] = context["kpis"] is not None
+        context.update(shown_record_holds(facility, context))
         return context
 
 
@@ -1120,6 +1151,7 @@ class ZeitstromFocusBoxPartialView(
         with _consistent_watch_render():
             state = resolve_zeitstrom_state(request.GET, request.current_facility)
             context = {"focus_box": build_focus_box(request.current_facility)}
+            context.update(shown_record_holds(request.current_facility, context))
             return self.render_watch_followup(request, self.template_name, context, state)
 
 

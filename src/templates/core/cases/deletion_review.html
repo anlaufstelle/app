@@ -8,6 +8,8 @@
     {# Refs #1802: die Genehmigungsseite braucht einen Ausweg neben den Formular-Schaltflächen. #}
     {% back_link %}
     <h1 class="text-[22px] font-bold text-ink mb-6">{% trans "Fall-Löschantrag prüfen" %}</h1>
+    {# Refs #3169: approval is refused under an effective hold; rejection stays open. #}
+    {% include "core/partials/_legal_hold_status.html" %}
 
     {# Antrag-Info #}
     <div class="card p-4 mb-4">
@@ -77,9 +79,11 @@
     <form method="post" class="flex flex-wrap items-center gap-3">
         {% csrf_token %}
         {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        {% if not active_legal_hold %}
         <button type="submit" name="action" value="approve" class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700">
             {% trans "Genehmigen" %}
         </button>
+        {% endif %}
         <button type="submit" name="action" value="reject" class="px-4 py-2 border border-subtle text-sm font-medium rounded-md hover:bg-canvas">
             {% trans "Ablehnen" %}
         </button>

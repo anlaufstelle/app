@@ -43,6 +43,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.models import Client, Event
+from core.retention.legal_holds import active_hold_client_ids
 from core.services.case import cases_with_live_client
 from core.services.client import (
     create_or_get_client_merge_request,
@@ -176,10 +177,15 @@ class ClientMergeView(StaffRequiredMixin, ClientsRequiredMixin, HTMXPartialMixin
                     and source.contact_stage == Client.ContactStage.QUALIFIED,
                     "confirmers": confirmers,
                     "no_eligible_confirmer": not direct and not confirmers,
+                    # Refs #3169: merging and the merge request are refused while either person is held.
+                    "active_legal_hold": bool(active_hold_client_ids(request.current_facility, [source, target])),
                 }
             )
         elif pending is None:
             context["results"] = self._search(request, source, q)
+            context["active_legal_hold_client_ids"] = active_hold_client_ids(
+                request.current_facility, context["results"]
+            )
 
         return self.render_htmx_or_full(context)
 

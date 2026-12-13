@@ -12,6 +12,7 @@
         <span class="flex items-center gap-2 flex-wrap min-w-0">
             <span class="text-sm font-medium text-ink truncate">{{ candidate.pseudonym }}</span>
             {% include "components/_client_badge.html" with client=candidate %}
+            {% if candidate.pk in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
             <span class="text-[12px] text-ink-muted">{% blocktrans with datum=candidate.created_at|date:"DATE_FORMAT" %}angelegt am {{ datum }}{% endblocktrans %}</span>
         </span>
         <a href="{% url 'core:client_merge' pk=client.pk %}?target={{ candidate.pk }}"

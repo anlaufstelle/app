@@ -1,8 +1,14 @@
 {% load i18n %}
+{% comment %}The one legal hold status (Refs #3123, #3169): views pass the effective hold, direct or inherited, from the service; the status never names the reason or the record the hold comes from. ``compact`` is the inline form for list rows.{% endcomment %}
 {% if active_legal_hold %}
+{% if compact %}
+<span class="inline-flex items-center rounded border border-subtle bg-canvas px-1.5 py-0.5 text-[12px] font-semibold text-ink" data-testid="legal-hold-status">{% trans "Aufbewahrungssperre (Legal Hold)" %} · {% trans "Schreibgeschützt" %}</span>
+{% else %}
 <p class="my-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md border border-subtle bg-canvas px-3 py-2 text-sm text-ink"
    role="status" data-testid="legal-hold-status">
     <strong>{% trans "Aufbewahrungssperre (Legal Hold)" %}</strong>
+    <span aria-hidden="true">·</span>
     <span class="text-ink-soft">{% trans "Schreibgeschützt" %}</span>
 </p>
+{% endif %}
 {% endif %}

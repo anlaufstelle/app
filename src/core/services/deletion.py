@@ -320,3 +320,29 @@ def annotate_deletion_targets(requests, facility, user) -> None:
         occurred = date_format(timezone.localtime(target.occurred_at), "DATE_FORMAT")
         dr.target_label = f"{target.document_type.name} — {occurred}"
         dr.target_url = "" if target.is_deleted else reverse("core:event_detail", args=[target.pk])
+
+
+def held_deletion_request_ids(facility, requests) -> set:
+    """Requests whose approval an active legal hold refuses (Refs #3169).
+
+    The approving services check the target under the hold rule of its type
+    (person, case, event or article); a merge checks both people. Rejection is
+    not affected. One query per target type for the whole page.
+    """
+    from core.retention.legal_holds import active_hold_targets
+    from core.services.knowledge_holds import held_article_ids
+
+    requests = list(requests)
+    targets = {}
+    for dr in requests:
+        if dr.target_type in (TARGET_CLIENT, TARGET_CASE, TARGET_EVENT):
+            targets[dr.pk] = {(dr.target_type, dr.target_id)}
+            if dr.merge_into_id is not None:
+                targets[dr.pk].add((TARGET_CLIENT, dr.merge_into_id))
+    held_targets = active_hold_targets(facility, set().union(*targets.values())) if targets else set()
+    held = {pk for pk, pairs in targets.items() if pairs & held_targets}
+    article_requests = [dr for dr in requests if dr.target_type == DeletionRequest.TargetType.ARTICLE]
+    if article_requests:
+        held_articles = held_article_ids(facility, [dr.target_id for dr in article_requests])
+        held |= {dr.pk for dr in article_requests if dr.target_id in held_articles}
+    return held

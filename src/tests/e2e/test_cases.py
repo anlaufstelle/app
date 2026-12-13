@@ -691,7 +691,7 @@ def test_linked_person_hold_disables_case_actions_on_desktop_and_mobile(staff_pa
         staff_page.set_viewport_size({"width": 1280, "height": 850})
         expect(status).to_be_visible()
         staff_page.goto(f"{base_url}/cases/?q={title}", wait_until="domcontentloaded")
-        expect(staff_page.get_by_text("Legal Hold", exact=True).filter(visible=True)).to_be_visible()
+        expect(status.filter(visible=True)).to_have_text("Aufbewahrungssperre (Legal Hold) · Schreibgeschützt")
         staff_page.goto(f"{detail}edit/", wait_until="domcontentloaded")
         expect(staff_page).to_have_url(detail)
     finally:

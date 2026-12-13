@@ -8,6 +8,8 @@ from core.models import Event, LegalHold, Milestone, OutcomeGoal, PersonalListCo
 
 pytestmark = pytest.mark.django_db
 
+MARKER = b'data-testid="legal-hold-status"'
+
 
 @pytest.mark.parametrize(
     ("target_type", "target_fixture", "route", "record_fixture", "role"),
@@ -160,7 +162,7 @@ def test_case_list_marks_effective_holds(
     target = case_open if target_type == "Case" else case_event
     client.force_login(staff_user)
     url = reverse("core:case_list")
-    assert b">Legal Hold</span>" not in client.get(url).content
+    assert MARKER not in client.get(url).content
 
     hold = LegalHold.objects.create(
         facility=facility,
@@ -172,9 +174,10 @@ def test_case_list_marks_effective_holds(
     )
     response = client.get(url, HTTP_HX_REQUEST="true")
     assert response.status_code == 200
-    assert b">Legal Hold</span>" in response.content
+    assert MARKER in response.content
+    assert "Aufbewahrungssperre (Legal Hold) · Schreibgeschützt".encode() in response.content
     assert b"Private reason X7" not in response.content
     assert b"Legal Hold verwalten" not in response.content
 
     LegalHold.objects.filter(pk=hold.pk).update(expires_at=timezone.localdate() - timedelta(days=1))
-    assert b">Legal Hold</span>" not in client.get(url).content
+    assert MARKER not in client.get(url).content

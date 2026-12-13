@@ -125,7 +125,7 @@ def test_event_feed_uses_one_joined_and_one_grouped_query(facility, staff_user, 
 @pytest.mark.parametrize("extra_rows", [4, 24])
 def test_client_list_query_count_is_bounded_per_page(client, facility, staff_user, client_identified, extra_rows):
     # Five rows and one full page (DEFAULT_PAGE_SIZE = 25) must stay within the
-    # same budget: the cost is fixed per request, not per row (27 at both sizes).
+    # same budget: the cost is fixed per request, not per row (28 at both sizes).
     Client.objects.bulk_create(
         [Client(facility=facility, pseudonym=f"Budget-{index}", created_by=staff_user) for index in range(extra_rows)]
     )
@@ -137,6 +137,7 @@ def test_client_list_query_count_is_bounded_per_page(client, facility, staff_use
     # (active_ban_client_ids). Refs #2857/#2861 add three fixed reads for
     # the two type catalogs and ban-switch availability. Refs #2904/#2911 add
     # one read each for personal columns and saved filters, independent of rows.
+    # Refs #3169 adds one read for the effective legal holds of the page.
     with CaptureQueriesContext(connection) as captured:
         response = client.get(reverse("core:client_list"))
 
@@ -145,4 +146,4 @@ def test_client_list_query_count_is_bounded_per_page(client, facility, staff_use
     for model in (PersonalListColumns, SavedListFilter):
         count = sum(f'FROM "{model._meta.db_table}"' in query["sql"] for query in captured.captured_queries)
         assert count == 1, model._meta.db_table
-    _assert_query_budget(captured, 27)
+    _assert_query_budget(captured, 28)

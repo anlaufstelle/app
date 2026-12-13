@@ -9,6 +9,7 @@
         <span data-feed-column="person" class="feed-row-person">{{ activity.feed_person }}</span>
         <span data-feed-column="details" class="feed-row-details">
             <span data-testid="feed-kind-badge" class="feed-kind-badge bg-activity-soft text-activity-deep">{% trans "Aktivität" %}</span>
+            {% if activity.pk in active_legal_hold_activity_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
             {{ activity|activity_summary }}
         </span>
         <span data-feed-column="by" class="feed-row-by">

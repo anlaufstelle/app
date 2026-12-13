@@ -47,6 +47,8 @@
                             {% else %}
                             <a href="{% url 'core:client_detail' pk=client.merged_into.pk %}" class="text-accent hover:underline">{{ client.merged_into.pseudonym }}</a>
                             {% endif %}
+                            {# Refs #3169: a hold on the kept person is why the undo is missing. #}
+                            {% if client.merged_into_id in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
                         </span>
                         {% endif %}
                     </td>
@@ -59,7 +61,14 @@
                 {% endif %}
                 {% endfor %}
                     <td class="sm:text-right sm:whitespace-nowrap">
+                        {# Refs #3169: the services refuse every action below under an effective hold. #}
+                        {% if client.pk in active_legal_hold_client_ids %}
+                        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+                        {% else %}
                         {% if client.merged_into_id %}
+                        {% if client.merged_into_id in active_legal_hold_client_ids %}
+                        {# Undoing the merge is refused while the kept person is held. #}
+                        {% else %}
                         {% comment %}Kein „Wiederherstellen" fuer Tombstones —
                         der Service weist es ab (Restore ohne Rueckwanderung
                         waere Duplikat + Datenverlust); der konsistente
@@ -71,6 +80,8 @@
                                 {% trans "Zusammenführung aufheben" %}
                             </button>
                         </form>
+                        <span class="text-subtle mx-1">·</span>
+                        {% endif %}
                         {% elif not client.anonymized_at %}
                         {# Refs #2085: Nach der endgueltigen Anonymisierung gibt es keinen #}
                         {# Rueckweg mehr — der Service weist ihn ab. Eine Aktion anzubieten, #}
@@ -82,11 +93,11 @@
                                 {% trans "Wiederherstellen" %}
                             </button>
                         </form>
+                        <span class="text-subtle mx-1">·</span>
                         {% endif %}
                         {# Refs #1737 (B): Ausweg aus einer Lösch-Blockade ohne Datenresurrektion #}
                         {# und ohne Warten auf die Papierkorb-Frist. Bestätigung via #}
                         {# data-confirm (confirm-action.js, CSP-konform). #}
-                        <span class="text-subtle mx-1">·</span>
                         <form method="post" action="{% url 'core:client_anonymize' pk=client.pk %}" class="inline"
                               data-confirm="{% blocktrans with pseudonym=client.pseudonym %}„{{ pseudonym }}“ jetzt endgültig anonymisieren? Pseudonym, Notizen, Zusatzfelder und Fall-/Ereignisinhalte dieser Person werden unwiderruflich entfernt; der Datensatz bleibt nur noch als anonymes Statistik-Aggregat bestehen. Eine Wiederherstellung ist danach nicht mehr möglich. Frühere Fassungen der Ereignis-Dokumentation folgen regulär mit dem nächtlichen Aufbewahrungslauf; was eine Aufbewahrungssperre oder eine gleichzeitige Bearbeitung zurückhält, holt ein späterer Lauf nach.{% endblocktrans %}">
                             {% csrf_token %}
@@ -94,6 +105,7 @@
                                 {% trans "Jetzt endgültig anonymisieren" %}
                             </button>
                         </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}

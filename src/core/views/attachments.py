@@ -17,9 +17,13 @@ from django.views import View
 from django.views.decorators.debug import sensitive_post_parameters
 
 from core.constants import RATELIMIT_FREQUENT, RATELIMIT_MUTATION
-from core.models import AuditLog, Client, DocumentType, FieldTemplate, LegalHold
+from core.models import AuditLog, Client, DocumentType, FieldTemplate
 from core.models.attachment import Attachment
-from core.retention.legal_holds import active_legal_holds, exclude_clients_with_active_holds, owner_has_active_hold
+from core.retention.legal_holds import (
+    active_hold_attachment_ids,
+    held_prior_version_attachment_ids,
+    owner_has_active_hold,
+)
 from core.services.attachments import (
     AttachmentPurgeBlockedError,
     attachment_download_url,
@@ -75,33 +79,6 @@ def _owner_client_id(owner):
     if isinstance(owner, Client):
         return owner.pk
     return getattr(owner, "client_id", None)
-
-
-def _held_attachments(facility, attachments):
-    """Resolve the attachment owner protections for a visible page in bulk."""
-    client_ids = {_owner_client_id(item.owner) for item in attachments} - {None}
-    clients = Client.objects.for_facility(facility).filter(pk__in=client_ids)
-    held_clients = set(
-        clients.exclude(pk__in=exclude_clients_with_active_holds(clients, facility)).values_list("pk", flat=True)
-    )
-    dependencies = {}
-    for item in attachments:
-        targets = set()
-        if item.event_id:
-            targets.add(("Event", item.event_id))
-            if item.event.case_id:
-                targets.add(("Case", item.event.case_id))
-        if item.case_id:
-            targets.add(("Case", item.case_id))
-        dependencies[item.pk] = targets
-    target_ids = {pk for targets in dependencies.values() for _, pk in targets}
-    holds = active_legal_holds(LegalHold.objects.for_facility(facility).filter(target_id__in=target_ids))
-    held_targets = set(holds.values_list("target_type", "target_id"))
-    return {
-        item.pk
-        for item in attachments
-        if _owner_client_id(item.owner) in held_clients or dependencies[item.pk] & held_targets
-    }
 
 
 # MIME types that may be rendered inline in the browser without XSS risk
@@ -368,8 +345,11 @@ class AttachmentOverviewMixin:
         return queryset.filter(condition(raw_value))
 
     def build_rows(self, request, page):
+        facility = request.current_facility
         user = request.user
-        held = _held_attachments(request.current_facility, page) if page and user.is_lead_or_admin else set()
+        # Refs #3169: every reader sees the protection; the purge link needs it too.
+        # The purge service also refuses a chain a prior version of another record protects.
+        held = active_hold_attachment_ids(facility, page) | held_prior_version_attachment_ids(facility, page)
         return [self._build_row(user, attachment, hold_blocked=attachment.pk in held) for attachment in page]
 
     def _build_row(self, user, attachment, *, hold_blocked=False):
@@ -926,7 +906,10 @@ class AttachmentPurgeView(LeadOrAdminRequiredMixin, FileVaultRequiredMixin, View
                 # Der Blocker wird auf der Bestaetigungsseite ANGEZEIGT, nicht
                 # erst beim Absenden: wer eine Datei unter Legal Hold loeschen
                 # will, soll den Grund sehen, bevor er den roten Knopf sucht.
-                "hold_blocked": owner_has_active_hold(owner),
+                # Refs #3169: the full rule of the purge service, a protected
+                # prior version of another record included.
+                "hold_blocked": owner_has_active_hold(owner)
+                or bool(held_prior_version_attachment_ids(owner.facility_id, [attachment])),
                 # Refs #2045: derselbe Vertrag wie beim Legal Hold — der
                 # Blocker steht auf der Bestaetigungsseite, nicht erst im
                 # POST. Wer eine Datei unter Art.-18-Einschraenkung loeschen

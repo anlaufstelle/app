@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
 from django.views import View
 
-from core.retention.legal_holds import has_active_hold
+from core.retention.legal_holds import active_hold_workitem_ids, has_active_hold
 from core.services.case import (
     DEFAULT_ASSIGNED_SCOPE,
     InvalidAssignedFilterError,
@@ -84,6 +84,11 @@ class WorkItemInboxView(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, H
         context.update(workitem_card_context(request, configuration))
         context.update(saved_filter_context(request, LIST_KIND, filters, configuration=configuration))
         context["saved_oob"] = self.is_htmx()
+        # Refs #3169: effective legal holds of the shown tasks, fixed number of queries.
+        shown = ("open_items", "in_progress_items", "done_items_preview", "done_items_extra", "done_full_items")
+        context["active_legal_hold_workitem_ids"] = active_hold_workitem_ids(
+            request.current_facility, [item for key in shown for item in context.get(key) or ()]
+        )
         return self.render_htmx_or_full(context)
 
 

@@ -7,6 +7,7 @@ from django.shortcuts import render
 from django.utils.decorators import method_decorator
 from django.views import View
 
+from core.retention.legal_holds import page_hold_context
 from core.services.dashboard import (
     MIN_QUERY_LENGTH,
     client_search_queryset,
@@ -115,6 +116,8 @@ class SearchView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPartialM
             "show_client_group": result_type != "event" and bool(counts["clients"] or similar_clients),
             "show_event_group": result_type != "person" and bool(counts["events"]),
             "pagination_params": urlencode({k: v for k, v in (("q", q), ("type", result_type)) if v}),
+            # Refs #3169: effective legal holds of the shown people and contacts, one read per kind.
+            **page_hold_context(facility, clients=[*clients, *similar_clients], events=events),
         }
 
 
@@ -152,5 +155,6 @@ class GlobalSearchPartialView(AssistantOrAboveRequiredMixin, View):
                 "clients": clients,
                 "events": events,
                 "similar_clients": similar_clients,
+                **page_hold_context(facility, clients=[*clients, *similar_clients], events=events),
             },
         )

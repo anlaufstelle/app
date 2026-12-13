@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from django.views import View
 from django.views.decorators.vary import vary_on_headers
 
+from core.retention.legal_holds import active_hold_activity_ids
 from core.services.activity_list import activity_list
 from core.services.dashboard.activity import activity_target_prefetch
 from core.services.day_window import list_day_window
@@ -107,6 +108,8 @@ class ActivityListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPa
                 "active_filters": active_filters,
                 "active_filter_count": len(active_filters),
                 "page": page,
+                # Refs #3169: effective legal holds of the page, fixed number of queries.
+                "active_legal_hold_activity_ids": active_hold_activity_ids(request.current_facility, page),
                 "pagination_params": urlencode(page_params),
                 "partial": self.is_htmx(),
             }

@@ -52,6 +52,8 @@
                         {% endif %}
                         {% endtable_value %}
                     {% endif %}
+                    {# Refs #3169: shown in the first column, which every layout keeps. #}
+                    {% if forloop.first and activity.pk in active_legal_hold_activity_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
                 </td>
                 {% endfor %}
                 <td data-label="{% trans 'Aktionen' %}"{% if show_description %}{% if row_link.has_link or not row_link.url %} class="max-sm:hidden"{% endif %}{% endif %}>

@@ -228,8 +228,8 @@ def test_query_count_is_constant_for_page_size(staff_user, sample_event, django_
         # Page contents/metadata and day counts preserve the default output (#2605/#2659).
         # Ban eligibility, column preference and saved choices add one fixed read each (#2824/#2904/#2911).
         # Preview fields of all types on the page load in one query instead of a group and a field
-        # query per type (#3136).
-        with django_assert_num_queries(14) as captured:
+        # query per type (#3136). The effective legal holds of the page take one read (#3169).
+        with django_assert_num_queries(15) as captured:
             response = EventListView.as_view(page_size=page_size)(request)
             assert response.status_code == 200
         assert sum('FROM "core_savedlistfilter"' in query["sql"] for query in captured) == 1

@@ -6,6 +6,9 @@ Objekt-Zusammenfassung wird per ``object_summary_include`` eingeschleust
 events/partials/_deletion_event_summary.html); Titel und Ruecklink bleiben
 in den Seiten-Templates.{% endcomment %}
 
+{# Refs #3169: approval is refused under an effective hold; rejection stays open. #}
+{% include "core/partials/_legal_hold_status.html" %}
+
 {# Antrag-Info #}
 <div class="card p-4 mb-4">
     <dl class="space-y-2 text-sm">
@@ -37,9 +40,11 @@ in den Seiten-Templates.{% endcomment %}
     {% csrf_token %}
     {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
     {% if article_review_version %}<input type="hidden" name="article_review_version" value="{{ article_review_version }}">{% endif %}
+    {% if not active_legal_hold %}
     <button type="submit" name="action" value="approve" class="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-md hover:bg-red-700">
         {% trans "Genehmigen" %}
     </button>
+    {% endif %}
     <button type="submit" name="action" value="reject" class="px-4 py-2 border border-subtle text-sm font-medium rounded-md hover:bg-canvas">
         {% trans "Ablehnen" %}
     </button>

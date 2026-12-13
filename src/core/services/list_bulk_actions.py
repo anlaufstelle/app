@@ -16,6 +16,7 @@ from django.utils.translation import gettext as _
 
 from core.constants import WORKITEM_BULK_MAX_IDS
 from core.models import Case, Client, DeletionRequest, Event, KnowledgeArticle, User
+from core.retention.legal_holds import ActiveLegalHoldError, active_hold_case_ids, active_hold_event_ids
 from core.services.case import (
     approve_case_deletion,
     cases_with_live_client,
@@ -28,7 +29,7 @@ from core.services.case.deletion import _lock_person_and_case_then_request
 from core.services.case.state_contract import lock_case_for_status_change
 from core.services.client import approve_client_deletion, create_or_get_client_deletion_request, reject_client_deletion
 from core.services.client.main import _lock_client_then_deletion_request
-from core.services.deletion import annotate_deletion_targets
+from core.services.deletion import annotate_deletion_targets, held_deletion_request_ids
 from core.services.dynamic_protection import lock_dynamic_protection_gate
 from core.services.events import (
     approve_deletion,
@@ -232,7 +233,24 @@ def _completion_message(obj, action):
     }[action]
 
 
-def _refusal(user, obj, action):
+def _held_ids(request, kind, action, objects):
+    """Objects whose action the service refuses under an effective legal hold (Refs #3169).
+
+    Every case action is a status or assignment write; a contact is refused
+    only where it is deleted directly, a deletion request only on approval.
+    Requests and their rejection stay possible. One query per page.
+    """
+    facility, objects = request.current_facility, [obj for obj in objects if obj is not None]
+    if kind == "cases":
+        return active_hold_case_ids(facility, objects)
+    if kind == "events" and action == "delete":
+        return active_hold_event_ids(facility, [obj for obj in objects if not _requires_request(obj)])
+    if kind == "deletion_requests" and action == "approve":
+        return held_deletion_request_ids(facility, objects)
+    return set()
+
+
+def _refusal(user, obj, action, held=frozenset()):
     if obj is None:
         return _("Eintrag nicht verfügbar.")
     if isinstance(obj, KnowledgeArticle):
@@ -253,6 +271,8 @@ def _refusal(user, obj, action):
             return _("Dieser Antrag ist nicht mehr offen.")
         if obj.merge_into_id or obj.stage_downgrade:
             return _("Zusammenführungen und Herabstufungen bitte einzeln prüfen.")
+    if obj.pk in held:
+        return ActiveLegalHoldError().messages[0]
     return ""
 
 
@@ -261,10 +281,11 @@ def prepare_bulk_action(request, list_kind, action, raw_ids, *, return_to=""):
     _authorize(request, list_kind, action)
     ids = _ids(raw_ids)
     objects = _objects(request, list_kind, ids)
+    held = _held_ids(request, list_kind, action, objects.values())
     rows, versions = [], {}
     for identifier in ids:
         obj = objects.get(identifier)
-        refusal = _refusal(request.user, obj, action)
+        refusal = _refusal(request.user, obj, action, held)
         rows.append(
             {
                 "object_id": str(identifier),

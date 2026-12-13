@@ -22,6 +22,7 @@
             <a href="{% url 'core:privacy_client_detail' person.pk %}" class="block p-3 text-accent font-semibold hover:bg-canvas">
                 {{ person.pseudonym }}
                 {% if person.is_deleted %}<span class="text-sm font-normal text-ink-muted">({% trans "Papierkorb" %})</span>{% endif %}
+                {% if person.pk in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
             </a>
         </li>
         {% empty %}

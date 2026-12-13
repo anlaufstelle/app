@@ -10,6 +10,7 @@ from django.db.models.functions import Cast
 from django.urls import reverse
 
 from core.models import Activity, AuditLog, Case, Client, Event, EventHistory
+from core.retention.legal_holds import active_hold_targets
 from core.services.case.cases import cases_with_live_client
 from core.services.events.feed import events_for_feed_read
 
@@ -94,12 +95,15 @@ def dashboard_recently_edited(facility, user):
         for model, ids in ids_by_model.items()
         for pk, label in targets[model].filter(pk__in=ids).order_by().values_list("pk", _LABEL_FIELDS[model])
     }
+    # Refs #3169: the effective legal hold of each shown record, one read per type.
+    held = active_hold_targets(facility, {(model.__name__, pk) for model, pk in labels})
     return [
         {
             "kind": model._meta.verbose_name,
             "label": labels[model, pk],
             "url": reverse(f"core:{model._meta.model_name}_detail", args=[pk]),
             "edited_at": edits[model, pk],
+            "legal_hold": (model.__name__, pk) in held,
         }
         for model, pk in newest
         if (model, pk) in labels

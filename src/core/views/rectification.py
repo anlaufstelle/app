@@ -27,6 +27,7 @@ from django.views import View
 from core.constants import RATELIMIT_MUTATION
 from core.forms.rectification import RectificationRequestForm
 from core.models import Client, RectificationRequest
+from core.retention.legal_holds import active_hold_client_ids, client_has_active_hold
 from core.services.client.rectification import (
     approve_rectification,
     decode_rectification_text,
@@ -138,27 +139,33 @@ class RectificationListView(LeadOrAdminRequiredMixin, View):
         )
         # Zu Listen evaluieren, damit das Template ``|length`` ohne zusaetzliche
         # COUNT-Queries nutzen kann (Muster ``DeletionRequestListView``, #640).
+        groups = {
+            # Offene Antraege widerrufener Personen sind kein pruefbarer
+            # Vorgang mehr (siehe ``RectificationReviewView._pending``) —
+            # entschiedene bleiben als historischer Nachweis gelistet.
+            "pending_requests": self._with_field_labels(
+                all_requests.filter(
+                    status=RectificationRequest.Status.PENDING,
+                    target_client__is_deleted=False,
+                    target_client__is_active=True,
+                ),
+                request.user,
+            ),
+            "approved_requests": self._with_field_labels(
+                all_requests.filter(status=RectificationRequest.Status.APPROVED), request.user
+            ),
+            "rejected_requests": self._with_field_labels(
+                all_requests.filter(status=RectificationRequest.Status.REJECTED), request.user
+            ),
+        }
+        people = {rr.target_client for requests in groups.values() for rr in requests}
         return render(
             request,
             "core/rectification/list.html",
             {
-                # Offene Antraege widerrufener Personen sind kein pruefbarer
-                # Vorgang mehr (siehe ``RectificationReviewView._pending``) —
-                # entschiedene bleiben als historischer Nachweis gelistet.
-                "pending_requests": self._with_field_labels(
-                    all_requests.filter(
-                        status=RectificationRequest.Status.PENDING,
-                        target_client__is_deleted=False,
-                        target_client__is_active=True,
-                    ),
-                    request.user,
-                ),
-                "approved_requests": self._with_field_labels(
-                    all_requests.filter(status=RectificationRequest.Status.APPROVED), request.user
-                ),
-                "rejected_requests": self._with_field_labels(
-                    all_requests.filter(status=RectificationRequest.Status.REJECTED), request.user
-                ),
+                **groups,
+                # Refs #3169: effective legal holds of the listed people, fixed number of queries.
+                "active_legal_hold_client_ids": active_hold_client_ids(request.current_facility, people),
             },
         )
 
@@ -266,4 +273,6 @@ class RectificationReviewView(LeadOrAdminRequiredMixin, View):
             "new_value_display": _display_value(decode_rectification_value(rr.new_value)) if visible else restricted,
             "reason_text": decode_rectification_text(rr.reason),
             "is_own_request": rr.requested_by_id == request.user.pk,
+            # Refs #3169: approving applies the value to the person, which a hold refuses.
+            "active_legal_hold": client_has_active_hold(rr.target_client),
         }

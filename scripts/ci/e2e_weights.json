@@ -217,6 +217,7 @@
     "fallback": {
       "seconds_per_test": 2.7805,
       "test_counts": {
+        "test_legal_hold_trash_and_person.py": 1,
         "test_system_audit_chain.py": 3
       }
     }

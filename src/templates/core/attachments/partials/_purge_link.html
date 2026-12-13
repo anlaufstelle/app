@@ -19,7 +19,10 @@ andere Rolle mit 403, ein sichtbarer Link wäre eine Einladung ins Leere. Das
 reversible „Entfernen" im Bearbeiten-Formular bleibt davon unberührt und steht
 weiterhin jeder bearbeitenden Rolle offen.
 {% endcomment %}
-{% if user.is_lead_or_admin %}
+{% comment %}Refs #3169: under the owner rule of the purge service (``attachment_legal_hold``) the chain, prior versions included, shows the status instead; so does a chain a protected prior version of another record covers (``attachment_legal_hold_ids``).{% endcomment %}
+{% if attachment_legal_hold or entry.attachment_id in attachment_legal_hold_ids %}
+{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+{% elif user.is_lead_or_admin %}
 <a href="{% url 'core:attachment_delete' entry.attachment_id %}"
    data-testid="owner-attachment-purge-link"
    class="text-[12px] text-red-600 hover:text-red-700 hover:underline"

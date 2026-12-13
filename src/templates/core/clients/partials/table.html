@@ -104,6 +104,7 @@ steht.{% endcomment %}
                                 {% trans "Eingeschränkt" %}
                             </span>
                             {% endif %}
+                            {% if client.pk in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
                         </div>
                         {% url 'core:client_detail' client.pk as detail_url %}
                         {% include "components/_list_id.html" with pk=client.pk url=detail_url label=client.pseudonym testid="client-detail-link" only %}

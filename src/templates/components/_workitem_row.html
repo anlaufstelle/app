@@ -24,6 +24,8 @@
         <span class="inline-flex items-center px-1.5 py-px rounded-full text-[12px] leading-tight font-semibold bg-yellow-100 text-yellow-700">{% trans "Wichtig" %}</span>
         {% endif %}
         <span class="inline-flex items-center px-1.5 py-px rounded-full text-[12px] leading-tight font-semibold bg-canvas border border-subtle text-ink-muted">{{ wi.get_item_type_display }}</span>
+        {# Refs #3169: the page passes the effective holds of the tasks it shows. #}
+        {% if wi.pk in active_legal_hold_workitem_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
     </div>
 </a>
 {% else %}
@@ -45,6 +47,7 @@ kann.
     {% table_record detail_url wi.title as row_link %}
     <div class="flex flex-wrap items-center gap-x-3 gap-y-1 mb-2">
         {% if selectable %}
+        {# Refs #3169: every task bulk action is refused for a held person; the row is not selectable then. #}
         <label class="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0">
             <input type="checkbox"
                 name="workitem_ids"
@@ -52,6 +55,7 @@ kann.
                 aria-label="{% trans 'Auswählen' %}"
                 class="h-4 w-4 rounded border-subtle text-accent"
                 {% if forbidden_ids and wi.pk|stringformat:'s' in forbidden_ids %}checked{% endif %}
+                {% if wi.pk in active_legal_hold_workitem_ids %}disabled title="{% trans 'Für diesen Datensatz besteht eine aktive Aufbewahrungssperre.' %}"{% endif %}
                 @change="onToggleItem">
         </label>
         {% endif %}
@@ -73,7 +77,10 @@ kann.
     {# Status-Buttons. Refs #1419: expected_updated_at gehoert in jeden Status-POST — es ist das Optimistic-Lock-Token des Offline-Payloads (der SW friert den Button-Body beim Queueing ein); online wertet der Server es bewusst nicht aus (Status-LWW bleibt). #}
     <div class="flex flex-wrap md:flex-nowrap items-center gap-2">
         {% include "components/_table_record_open.html" %}
-        {% if wi.status == "open" %}
+        {# Refs #3169: the status service refuses a held person; no status buttons then. #}
+        {% if wi.pk in active_legal_hold_workitem_ids %}
+        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+        {% elif wi.status == "open" %}
         {# Refs #1146: Tabellenaktionen mit der Einzelansicht (#1130/#1147) vereinheitlicht — „Übernehmen" (in_progress), direkter „Als erledigt markieren"-Pfad und „Als nicht relevant schließen" statt „Verwerfen". Die abschließenden Aktionen (erledigt/verworfen) fragen vor dem Statuswechsel per hx-confirm nach (HTMX-Buttons, wie bei Goals/Retention). #}
         <button hx-post="{{ status_url }}"
                 hx-vals='{"status": "in_progress", "expected_updated_at": "{{ wi.updated_at.isoformat }}"}'
@@ -118,7 +125,8 @@ kann.
                 class="min-h-[44px] min-w-[44px] md:min-h-0 md:min-w-0 px-3 py-1 text-[12px] font-semibold rounded-md bg-canvas text-ink-muted hover:bg-canvas">
             {% trans "Zurücksetzen" %}
         </button>
-        {% elif wi.status == "done" %}
+        {% endif %}
+        {% if wi.status == "done" %}
         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-green-100 text-green-700">{% trans "Erledigt" %}</span>
         {% if wi.completed_at %}
         <span class="text-[12px] text-ink-muted font-mono">{{ wi.completed_at|date:"DATETIME_FORMAT" }}</span>

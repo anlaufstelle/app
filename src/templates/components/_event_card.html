@@ -12,6 +12,8 @@
             {% if show_client %}{% if event.is_anonymous %}<span class="text-ink-muted italic">{% trans "Anonym" %}</span>{% elif event.client %}{{ event.client.pseudonym }}{% endif %}{% endif %}
         </span>
         <span data-feed-column="details" class="feed-row-details">
+            {# Refs #3169: the event list marks next to its id link instead. #}
+            {% if not id_detail_link and event.pk in active_legal_hold_event_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
             {% if show_case and event.case and not event.case.is_deleted %}<span>{% trans "Fall" %}: {{ event.case.title }} · </span>{% endif %}
             {% for pf in event.preview_fields %}<span>{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}</span>{% endfor %}
         </span>

@@ -41,7 +41,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                     {% if case.field_search_match %}{% include "components/_field_search_match.html" only %}{% endif %}
                     {% url 'core:case_detail' case.pk as detail_url %}
                     {% include "components/_list_id.html" with pk=case.pk url=detail_url label=case.title testid="case-detail-id-link" only %}
-                    {% include "core/cases/partials/_legal_hold_badge.html" %}
+                    {% if case.pk in active_legal_hold_case_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
                     {# Refs #1818: laufender Vier-Augen-Löschantrag. #}
                     {% if case.pk in pending_deletion_case_ids %}
                     <span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-semibold bg-amber-100 text-amber-800 align-middle"
@@ -92,7 +92,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
         </div>
         {% if case.field_search_match %}{% include "components/_field_search_match.html" only %}{% endif %}
         <div class="mt-1 text-[12px] text-ink-muted">
-            {% include "core/cases/partials/_legal_hold_badge.html" %}
+            {% if case.pk in active_legal_hold_case_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
             {% if case.client %}{{ case.client.pseudonym }} · {% endif %}
             <span class="font-mono">{{ case.created_at|date:"DATE_FORMAT" }}</span>
         </div>

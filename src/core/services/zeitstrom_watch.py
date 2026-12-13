@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from django.db.models import BooleanField, IntegerField, Q, Value, When
 from django.db.models import Case as DBCase
-from django.db.models import IntegerField, Q, Value, When
 from django.db.models.functions import Coalesce
 from django.utils.crypto import constant_time_compare, salted_hmac
 
@@ -50,6 +50,17 @@ class ZeitstromWatchSnapshot:
 
 def _json(value) -> str:
     return json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
+def _with_hold(queryset, condition):
+    """Annotate the effective legal hold of each row (Refs #3169).
+
+    The card shows the hold status, so a change of the effective hold alone
+    must move the validator; the annotation rides on the projection read.
+    """
+    # A missing person or case can make SQL IN return NULL instead of
+    # FALSE when the first unrelated hold appears. Both mean no visible hold.
+    return queryset.annotate(legal_hold=Coalesce(condition, False, output_field=BooleanField()))
 
 
 def build_zeitstrom_page_scope(user, facility) -> str:
@@ -258,6 +269,7 @@ def _workitem_projection(row):
 def _feed_projection(facility, user, state: ZeitstromState):
     """Mirror the capped feed and its complete hourly tally groups."""
 
+    from core.retention.legal_holds import event_hold_condition, workitem_hold_condition
     from core.services.events.feed import (
         activities_for_feed_read,
         build_tally_feed_groups,
@@ -270,6 +282,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
     start_dt, end_dt = get_time_range(state.target_date, state.time_filter)
     include_all = state.feed_type == ""
     items: list[dict] = []
+    activities_by_id: dict = {}
 
     if state.feed_type == "events" or include_all:
         events = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
@@ -278,8 +291,8 @@ def _feed_projection(facility, user, state: ZeitstromState):
         if state.doc_type_id:
             events = events.filter(document_type_id=state.doc_type_id)
         rows = list(
-            events.exclude(created_via=Event.CreatedVia.TALLY)
-            .values(*_EVENT_VALUES)
+            _with_hold(events.exclude(created_via=Event.CreatedVia.TALLY), event_hold_condition(facility))
+            .values(*_EVENT_VALUES, "legal_hold")
             .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
         )
         groups = build_tally_feed_groups(facility, start_dt, end_dt, user, state.doc_type_id)
@@ -300,6 +313,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
             .prefetch_related(activity_target_prefetch())
             .order_by("-occurred_at")[:FEED_MAX_PER_TYPE]
         )
+        activities_by_id = {activity.id: activity for activity in activity_rows}
         rows = [
             {
                 "id": activity.id,
@@ -316,15 +330,15 @@ def _feed_projection(facility, user, state: ZeitstromState):
                 "target_type__model": activity.target_type.model,
                 "target_id": activity.target_id,
             }
-            for activity in activity_rows
+            for activity in activities_by_id.values()
         ]
         items.extend({"type": "activity", "time": row["occurred_at"], "row": row} for row in rows)
 
     if state.feed_type == "workitems" or include_all:
         rows = (
-            workitems_for_read(facility)
+            _with_hold(workitems_for_read(facility), workitem_hold_condition(facility))
             .filter(created_at__gte=start_dt, created_at__lte=end_dt)
-            .values(*_WORKITEM_VALUES)
+            .values(*_WORKITEM_VALUES, "legal_hold")
             .order_by("-created_at")[:FEED_MAX_PER_TYPE]
         )
         items.extend({"type": "workitem", "time": row["created_at"], "row": row} for row in rows)
@@ -334,12 +348,13 @@ def _feed_projection(facility, user, state: ZeitstromState):
         if include_all:
             bans = bans.exclude(created_via=Event.CreatedVia.TALLY)
         rows = (
-            bans.filter(
+            _with_hold(bans, event_hold_condition(facility))
+            .filter(
                 document_type__system_type="ban",
                 occurred_at__gte=start_dt,
                 occurred_at__lte=end_dt,
             )
-            .values(*_EVENT_VALUES)
+            .values(*_EVENT_VALUES, "legal_hold")
             .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
         )
         items.extend(
@@ -350,6 +365,9 @@ def _feed_projection(facility, user, state: ZeitstromState):
     event_rows = [item["row"] for item in items if item["type"] == "event"]
     field_configs = _visible_field_configs(event_rows, user)
 
+    held_activities = _held_activities(
+        facility, [activities_by_id[item["row"]["id"]] for item in items if item["type"] == "activity"]
+    )
     projection = []
     for item in items:
         row = item["row"]
@@ -373,8 +391,27 @@ def _feed_projection(facility, user, state: ZeitstromState):
             )
         else:
             value = _workitem_projection(row)
+        if item["type"] == "activity":
+            # The card carries the legal hold status (Refs #3169): a change of the
+            # effective hold alone moves this validator.
+            value = (*value, row["id"] in held_activities)
+        elif item["type"] != "tally_group":
+            value = (*value, row["legal_hold"])
         projection.append((item["type"], value))
     return tuple(projection)
+
+
+def _held_activities(facility, activities):
+    """Effective legal holds of the shown activities, read once (Refs #3169).
+
+    The rule of the rendered activity card (``active_hold_activity_ids``); no
+    read without an activity row.
+    """
+    if not activities:
+        return set()
+    from core.retention.legal_holds import active_hold_activity_ids
+
+    return active_hold_activity_ids(facility, activities)
 
 
 def _tally_counts_projection(facility, user, state: ZeitstromState, *, summary=None):
@@ -456,6 +493,8 @@ def _focus_box_projection(facility, *, total_open_count=None):
     # Local import keeps this module's dependency surface projection-focused.
     from django.utils import timezone
 
+    from core.retention.legal_holds import workitem_hold_condition
+
     today = timezone.localdate()
     open_statuses = [WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS]
     base = workitems_for_read(facility).filter(status__in=open_statuses)
@@ -480,7 +519,9 @@ def _focus_box_projection(facility, *, total_open_count=None):
         ),
     )
     rows = list(
-        eligible.values(*_WORKITEM_VALUES).order_by("due_date_bucket", "due_date", "priority_order", "-created_at")[:8]
+        _with_hold(eligible, workitem_hold_condition(facility))
+        .values(*_WORKITEM_VALUES, "legal_hold")
+        .order_by("due_date_bucket", "due_date", "priority_order", "-created_at")[:8]
     )
     groups = {"overdue": [], "today": [], "priority": [], "in_progress": []}
     for row in rows:
@@ -492,7 +533,8 @@ def _focus_box_projection(facility, *, total_open_count=None):
             key = "priority"
         else:
             key = "in_progress"
-        groups[key].append(_workitem_projection(row))
+        # Each task carries its legal hold status (Refs #3169).
+        groups[key].append((*_workitem_projection(row), row["legal_hold"]))
     ordered = tuple((key, tuple(groups[key])) for key in ("overdue", "today", "priority", "in_progress") if groups[key])
     return (today, ordered, len(rows), total_open, total_open > len(rows))
 

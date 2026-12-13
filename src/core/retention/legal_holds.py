@@ -7,6 +7,7 @@ gegen Loeschung; orthogonal zu Vorschlaegen und Enforcement).
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -935,9 +936,270 @@ def exclude_cases_with_active_holds(queryset, facility):
 
 def active_hold_case_ids(facility, cases):
     """Return the effective holds for cases already paginated for the list."""
-    page_cases = Case.objects.for_facility(facility).filter(pk__in=[case.pk for case in cases])
+    return _effective_case_holds(facility, [case.pk for case in cases])
+
+
+def _effective_case_holds(facility, case_ids):
+    """Cases among *case_ids* under an effective hold, the rule of :func:`case_has_active_hold`."""
+    page_cases = Case.objects.for_facility(facility).filter(pk__in=list(case_ids))
     without_hold = exclude_cases_with_active_holds(page_cases, facility)
     return set(page_cases.exclude(pk__in=without_hold).values_list("pk", flat=True))
+
+
+def _held_targets(facility, targets):
+    """Return the ``(target_type, target_id)`` pairs among *targets* under an active hold, in one query."""
+    target_ids = {target_id for _target_type, target_id in targets if target_id is not None}
+    if not target_ids:
+        return set()
+    holds = active_legal_holds(LegalHold.objects.filter(facility=facility, target_id__in=target_ids))
+    return set(holds.values_list("target_type", "target_id")) & set(targets)
+
+
+def _held_by_targets(facility, targets_by_row):
+    held = _held_targets(facility, set().union(*targets_by_row.values()))
+    return {pk for pk, targets in targets_by_row.items() if targets & held}
+
+
+def _effective_client_holds(facility, client_ids):
+    """People among *client_ids* under an effective hold, in one query.
+
+    The three branches of :func:`exclude_clients_with_active_holds` (the
+    person, one of its events, one of its cases), as subqueries on the one
+    active predicate, so a list page pays a single read.
+    """
+    client_ids = {client_id for client_id in client_ids if client_id is not None}
+    if not client_ids:
+        return set()
+    holds = LegalHold.objects.filter(facility=facility)
+    people = Client.objects.for_facility(facility).filter(pk__in=client_ids)
+    held = people.filter(
+        Q(pk__in=_active_hold_ids(holds, "Client"))
+        | Q(events__pk__in=_active_hold_ids(holds, "Event"))
+        | Q(cases__pk__in=_active_hold_ids(holds, "Case"))
+    )
+    return set(held.values_list("pk", flat=True).distinct())
+
+
+def active_hold_client_ids(facility, clients):
+    """Return the effective holds for people already paginated for a list.
+
+    The same set as :func:`client_has_active_hold` (a hold on the person, one
+    of its cases or one of its events), with a fixed number of queries per page.
+    """
+    return _effective_client_holds(facility, [client.pk for client in clients])
+
+
+def active_hold_event_ids(facility, events):
+    """Return the effective holds for events of a list page.
+
+    The same rule as :func:`event_has_active_hold`: a hold on the event, its
+    case or its person.
+    """
+    return _effective_event_holds(facility, [event.pk for event in events])
+
+
+def _effective_event_holds(facility, event_ids):
+    """Events among *event_ids* under an effective hold, in one query; rows may carry only their key."""
+    event_ids = list(event_ids)
+    if not event_ids:
+        return set()
+    held = Event.objects.filter(facility=facility, pk__in=event_ids).filter(event_hold_condition(facility))
+    return set(held.values_list("pk", flat=True))
+
+
+def event_hold_condition(facility):
+    """The effective event hold as a condition on event rows (Refs #3169).
+
+    The rule of :func:`event_has_active_hold`: a hold on the event, its case or
+    its person, each scoped to *facility*. Pages filter on it; read paths that
+    already query the rows annotate it instead of adding a read.
+    """
+    holds = LegalHold.objects.filter(facility=facility)
+    return (
+        Q(pk__in=_active_hold_ids(holds, "Event"))
+        | Q(case_id__in=_active_hold_ids(holds, "Case"))
+        | Q(client_id__in=_active_hold_ids(holds, "Client"))
+    )
+
+
+def workitem_hold_condition(facility):
+    """The person hold of a task as a condition on task rows (Refs #3169).
+
+    Tasks hang at the person; their services check the person hold only
+    (:func:`assert_linked_clients_unheld`).
+    """
+    return Q(client_id__in=_active_hold_ids(LegalHold.objects.filter(facility=facility), "Client"))
+
+
+def active_hold_targets(facility, targets):
+    """Return the ``(target_type, target_id)`` pairs among *targets* under an effective hold.
+
+    For pages that know only the type and key of what they show (requests,
+    recent edits). Person, case and event follow :func:`client_has_active_hold`,
+    :func:`case_has_active_hold` and :func:`event_has_active_hold`, with one
+    query per type instead of one per row.
+    """
+    rules = {"Client": _effective_client_holds, "Case": _effective_case_holds, "Event": _effective_event_holds}
+    wanted = {}
+    for target_type, target_id in targets:
+        if target_id is not None:
+            wanted.setdefault(target_type, set()).add(target_id)
+    return {
+        (target_type, target_id)
+        for target_type, ids in wanted.items()
+        for target_id in rules[target_type](facility, ids)
+    }
+
+
+def active_hold_workitem_ids(facility, workitems):
+    """Return the tasks of a list page whose person is held.
+
+    Tasks hang at the person; their services check the person hold only
+    (:func:`assert_linked_clients_unheld`).
+    """
+    pks = [item.pk for item in workitems]
+    if not pks:
+        return set()
+    held = WorkItem.objects.filter(facility=facility, pk__in=pks).filter(workitem_hold_condition(facility))
+    return set(held.values_list("pk", flat=True))
+
+
+def active_hold_attachment_ids(facility, attachments):
+    """Return the attachments of a list page whose owner is protected.
+
+    The same rule as :func:`owner_has_active_hold`: the person branch of the
+    owner, the event and the case of an event owner, the case of a case owner.
+    """
+    attachments = list(attachments)
+
+    def owner_client_id(item):
+        owner = item.owner
+        return owner.pk if isinstance(owner, Client) else getattr(owner, "client_id", None)
+
+    held_clients = _effective_client_holds(facility, {owner_client_id(item) for item in attachments})
+    targets = {}
+    for item in attachments:
+        pairs = set()
+        if item.event_id:
+            pairs |= {("Event", item.event_id), ("Case", item.event.case_id)}
+        if item.case_id:
+            pairs.add(("Case", item.case_id))
+        targets[item.pk] = pairs
+    held = _held_by_targets(facility, targets)
+    return held | {item.pk for item in attachments if owner_client_id(item) in held_clients}
+
+
+def held_prior_version_attachment_ids(facility, attachments):
+    """Return the shown chain heads whose purge a prior version of another record refuses.
+
+    The purge service also checks the owner of every version that points into
+    the chain from another record (``_lock_foreign_attachment_owners`` in
+    :mod:`core.services.attachments.crud`): after an undone merge such a
+    version can belong to the other person. Those owners follow the owner rule
+    of :func:`active_hold_attachment_ids`. One read for the references of the
+    page, scoped to the facility on both sides, plus the hold reads only when
+    a foreign reference exists. The result names only the shown chain, never
+    the other record.
+    """
+    from core.models import Attachment  # noqa: PLC0415 - keep the module import graph flat
+
+    heads = {}
+    for item in attachments:
+        heads.setdefault((item.owner_type, item.owner_id, item.entry_id), set()).add(item.pk)
+    if not heads:
+        return set()
+    facility_id = getattr(facility, "pk", facility)
+    references = Attachment.objects.filter(
+        facility_id=facility_id,
+        superseded_by__facility_id=facility_id,
+        superseded_by__entry_id__in={entry_id for _type, _id, entry_id in heads},
+    ).select_related("superseded_by", "client", "case", "event")
+    foreign = {}
+    for reference in references:
+        chain = reference.superseded_by
+        key = (chain.owner_type, chain.owner_id, chain.entry_id)
+        if key in heads and (reference.owner_type, reference.owner_id) != key[:2]:
+            foreign[reference.pk] = (reference, key)
+    if not foreign:
+        return set()
+    held = active_hold_attachment_ids(facility_id, [reference for reference, _key in foreign.values()])
+    return {pk for reference_pk in held for pk in heads[foreign[reference_pk][1]]}
+
+
+def held_prior_version_chain_ids(owner, attachment_ids):
+    """Keys of the shown chain heads of *owner* under :func:`held_prior_version_attachment_ids`.
+
+    For record views that render file entries by their string key; one read
+    for the shown heads of this owner and facility, none without a shown file.
+    """
+    attachment_ids = {str(pk) for pk in attachment_ids if pk}
+    if owner is None or not attachment_ids:
+        return set()
+    heads = owner.attachments.filter(facility_id=owner.facility_id, pk__in=attachment_ids).only(
+        "pk", "entry_id", "event_id", "client_id", "case_id"
+    )
+    return {str(pk) for pk in held_prior_version_attachment_ids(owner.facility_id, heads)}
+
+
+def active_hold_activity_ids(facility, activities):
+    """Return the activities of a list page under an effective hold.
+
+    The rule of the retention run (``_lock_activity_and_recheck_hold`` in
+    :mod:`core.retention.enforcement`): the activity's own hold, or the hold of
+    its target, that is an event with its case and person, a case with its
+    person, a task or a person through the person.
+    """
+    activities = list(activities)
+    models = {
+        type_id: ContentType.objects.get_for_id(type_id).model_class()
+        for type_id in {activity.target_type_id for activity in activities}
+    }
+    wanted = {}
+    for activity in activities:
+        wanted.setdefault(models[activity.target_type_id], set()).add(activity.target_id)
+    links = {}
+    for model, fields in ((Event, ("client_id", "case_id")), (Case, ("client_id",)), (WorkItem, ("client_id",))):
+        if wanted.get(model):
+            for pk, *values in model.objects.filter(facility=facility, pk__in=wanted[model]).values_list("pk", *fields):
+                links[model, pk] = values
+    targets = {}
+    for activity in activities:
+        model = models[activity.target_type_id]
+        pairs = {("Activity", activity.pk)}
+        if model is Client:
+            pairs.add(("Client", activity.target_id))
+        elif model is Event:
+            client_id, case_id = links.get((Event, activity.target_id), (None, None))
+            pairs |= {("Event", activity.target_id), ("Client", client_id), ("Case", case_id)}
+        elif model is Case:
+            (client_id,) = links.get((Case, activity.target_id), (None,))
+            pairs |= {("Case", activity.target_id), ("Client", client_id)}
+        elif model is WorkItem:
+            (client_id,) = links.get((WorkItem, activity.target_id), (None,))
+            pairs.add(("Client", client_id))
+        targets[activity.pk] = pairs
+    return _held_by_targets(facility, targets)
+
+
+def page_hold_context(facility, *, clients=(), cases=(), events=(), workitems=(), activities=()):
+    """Template keys for the effective holds of everything one page shows (Refs #3169).
+
+    Each kind follows its single-record rule through the page functions above,
+    with one read per kind that has rows, whatever the number of rows. The keys
+    are the ones list rows and the compact status read.
+    """
+    kinds = {
+        "active_legal_hold_client_ids": (active_hold_client_ids, clients),
+        "active_legal_hold_case_ids": (active_hold_case_ids, cases),
+        "active_legal_hold_event_ids": (active_hold_event_ids, events),
+        "active_legal_hold_workitem_ids": (active_hold_workitem_ids, workitems),
+        "active_legal_hold_activity_ids": (active_hold_activity_ids, activities),
+    }
+    context = {}
+    for key, (page_function, rows) in kinds.items():
+        rows = list(rows)
+        context[key] = page_function(facility, rows) if rows else set()
+    return context
 
 
 def case_has_active_hold(case):

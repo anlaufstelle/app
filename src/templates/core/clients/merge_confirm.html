@@ -120,6 +120,13 @@
     {% endif %}
     {% endif %}
 
+    {% if active_legal_hold %}
+    {# Refs #3169: the service refuses the merge and the merge request while either person is held. #}
+    {% include "core/partials/_legal_hold_status.html" %}
+    <a href="{% url 'core:client_detail' pk=client.pk %}" class="inline-flex min-h-[44px] items-center px-4 py-2 border border-subtle text-sm font-medium rounded-md hover:bg-canvas">
+        {% trans "Abbrechen" %}
+    </a>
+    {% else %}
     <form method="post" action="{% url 'core:client_merge' pk=client.pk %}" class="space-y-4">
         {% csrf_token %}
         <input type="hidden" name="target" value="{{ target.pk }}">
@@ -155,6 +162,7 @@
         </div>
         {% endif %}
     </form>
+    {% endif %}
 
     {% else %}
     {# ------------------------------------------------------------------ #}

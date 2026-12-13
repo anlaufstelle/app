@@ -19,9 +19,14 @@ def articles_without_hold(facility):
     return KnowledgeArticle.objects.for_facility(facility).exclude(pk__in=article_holds(facility).values("target_id"))
 
 
+def held_article_ids(facility, article_ids):
+    """Articles among *article_ids* under an active hold, in one query; the rule of the writers below."""
+    return set(article_holds(facility).filter(target_id__in=list(article_ids)).values_list("target_id", flat=True))
+
+
 def assert_article_unheld(article):
     # Call after acquiring the article lock. A hold can be created while a writer waits.
-    if article_holds(article.facility_id).filter(target_id=article.pk).exists():
+    if held_article_ids(article.facility_id, [article.pk]):
         raise ValidationError(_("Für diesen Artikel besteht eine aktive Aufbewahrungssperre."))
 
 

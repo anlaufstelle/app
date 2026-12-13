@@ -21,6 +21,7 @@ from django.views import View
 
 from core.constants import RATELIMIT_MUTATION
 from core.models import Client
+from core.retention.legal_holds import active_hold_client_ids
 from core.services.client import (
     anonymize_client_now,
     create_or_get_client_deletion_request,
@@ -243,8 +244,12 @@ class ClientTrashView(FacilityAdminRequiredMixin, ClientsRequiredMixin, Standard
         counts = pending_history_counts(facility.pk, page)
         for person in page:
             person.history_deferred = counts[person.pk]
+        # Refs #3169: the kept person of a merge counts too, because undoing the
+        # merge is refused while either person is held.
+        merge_targets = [person.merged_into for person in page if person.merged_into_id]
+        held = active_hold_client_ids(facility, [*page, *merge_targets])
         return render(
             request,
             "core/clients/trash.html",
-            {**columns, **self.table_context(page), "clients": page},
+            {**columns, **self.table_context(page), "clients": page, "active_legal_hold_client_ids": held},
         )
