@@ -534,6 +534,28 @@ def _validate_merge(source, target, *, ignore_request=None):
         )
 
 
+def _refuse_moving_closed_cases(cases) -> None:
+    """Refuse the whole merge or undo when a live closed case would move (Refs #3202).
+
+    A closed case is read-only until it is reopened; handing it to another
+    person is a change to it. ``cases`` are exactly the rows the caller is
+    about to move. Their rows are locked in PK order after both persons (the
+    order of the case write contract), and the check runs after the legal
+    hold, so a hold keeps its own message. Cases in the trash or anonymised
+    follow the lifecycle of their person and move as before.
+    """
+    from core.services.case.state_contract import CASE_CLOSED_MESSAGE
+
+    statuses = list(
+        cases.filter(is_deleted=False, anonymized_at__isnull=True)
+        .select_for_update()
+        .order_by("pk")
+        .values_list("status", flat=True)
+    )
+    if any(status != Case.Status.OPEN for status in statuses):
+        raise ValidationError(CASE_CLOSED_MESSAGE, code="case_closed")
+
+
 def _assert_event_case_consistency(*clients):
     """Invariante ``Event.client == Event.case.client`` (``services/events/crud.py``).
 
@@ -645,6 +667,7 @@ def _execute_merge(source, target, user, *, deletion_request=None):
     ``CLIENT_MERGED``-``detail`` — ``unmerge_client`` liest es von dort.
     """
     _validate_merge(source, target, ignore_request=deletion_request)
+    _refuse_moving_closed_cases(Case.objects.filter(client=source))
 
     # Banner-Wirkung VOR der Wanderung messen (Muster ``anonymize_client``,
     # Refs #1917): danach findet ``client_has_ban_banner_entries`` die
@@ -869,6 +892,8 @@ def unmerge_client(source, user):
     adopted_slugs = inventory.get("adopted_slugs", [])
     document_type_adopted = inventory.get("document_type_adopted", False)
     target_stage_before = inventory.get("target_stage_before")
+    if moved_cases:
+        _refuse_moving_closed_cases(Case.objects.filter(pk__in=moved_cases, client=target))
 
     if document_type_adopted:
         # The target had no type before the merge, so undoing it empties its

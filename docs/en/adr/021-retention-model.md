@@ -54,6 +54,10 @@ from 2026-10-06 is superseded:
 
 For backups predating #2177, the [archived v0.99.11 guide](https://github.com/anlaufstelle/app/blob/v0.99.11/docs/en/admin-guide.md) records the one-off repair in an isolated instance with a compatible maintenance version.
 
+## Addendum 2026-12-10: A legal hold also blocks editing (Refs #3202)
+
+Clarifies the "legal hold as a freeze marker" point of the decision: an active hold does not only stop soft deletion and anonymization, it makes the held record read-only (since #3123, `assert_record_unheld` in [`legal_holds.py`](../../../src/core/retention/legal_holds.py) and `_locked_case` in [`state_contract.py`](../../../src/core/services/case/state_contract.py)). The rationale, the scope and how it relates to the read-only closed case are in [ADR-056](../../adr/056-schreibschutz-von-akten.md) (German).
+
 ## Evidence
 
 [Retention services](../../../src/core/retention/),
@@ -63,5 +67,5 @@ For backups predating #2177, the [archived v0.99.11 guide](https://github.com/an
 
 <!-- translation-source: docs/adr/021-retention-modell.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-06 -->
-<!-- source-hash: 422addf00dcd5f39c3a3bbeec95e7548a6e088a6 -->
+<!-- translation-date: 2026-12-10 -->
+<!-- source-hash: 851e62284c8012fd3fd351cf11f4e4f9563533c1 -->

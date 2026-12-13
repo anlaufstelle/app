@@ -3,11 +3,13 @@
 Ablauf wie in zwei Browser-Tabs: Tab A rendert das Bearbeiten-Formular
 eines Falls, Tab B schließt den Fall (bzw. eröffnet ihn wieder), Tab A
 ändert danach Titel oder Beschreibung und speichert. Status und
-Schließdatum gehören nicht zu den Feldern des Formulars — ein paralleler
-Statuswechsel darf die Eingabe aus Tab A deshalb weder verwerfen noch als
-Konflikt ablehnen, und der parallele Status muss erhalten bleiben. Eine
-parallele Änderung eines Formularfelds bleibt dagegen ein echter Konflikt
-mit derselben Meldung wie bisher und darf nichts still überschreiben.
+Schließdatum gehören nicht zu den Feldern des Formulars — ein paralleles
+Wiedereröffnen darf die Eingabe aus Tab A deshalb weder verwerfen noch als
+Konflikt ablehnen, und der parallele Status muss erhalten bleiben. Ein
+paralleles Schließen lehnt das Speichern seit #3202 ab (der geschlossene Fall
+ist schreibgeschützt); die Eingabe bleibt im erneut gezeigten Formular. Eine
+parallele Änderung eines Formularfelds bleibt ein echter Konflikt mit
+derselben Meldung wie bisher und darf nichts still überschreiben.
 
 Die Tests posten die versteckten Felder genau so, wie das gerenderte
 Formular sie trägt (HTML-Parser statt fest verdrahteter Feldnamen) — sie
@@ -36,6 +38,7 @@ from core.services.case import (
 from tests._standard_text import record_text, set_record_text
 
 CONFLICT_TEXT = "zwischenzeitlich bearbeitet"
+CLOSED_TEXT = "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
 
 
 class _HiddenInputs(HTMLParser):
@@ -115,7 +118,10 @@ def described_case(case_open):
 
 @pytest.mark.django_db
 class TestParallelStatusChangeKeepsCaseEdit:
-    def test_title_edit_survives_parallel_close(self, client, staff_user, lead_user, described_case):
+    def test_title_edit_after_parallel_close_is_refused_and_kept_in_the_form(
+        self, client, staff_user, lead_user, described_case
+    ):
+        """Refs #3202: the closed case is read-only; the input stays in the redisplayed form."""
         client.force_login(staff_user)
         hidden = _render_edit_form(client, described_case)
         snapshot = Case.objects.get(pk=described_case.pk)
@@ -127,34 +133,38 @@ class TestParallelStatusChangeKeepsCaseEdit:
             _form_payload(snapshot, hidden, title="Titel aus Tab A"),
         )
 
-        assert response.status_code == 302
-        assert response.url == reverse("core:case_detail", kwargs={"pk": described_case.pk}), (
-            "Speichern muss wie im Normalfall zur Fallansicht weiterleiten"
-        )
+        assert response.status_code == 200
+        assert not response.has_header("Location")
+        assert CLOSED_TEXT in response.content.decode()
+        assert response.context["form"]["title"].value() == "Titel aus Tab A", "Eingabe aus Tab A bleibt im Formular"
         described_case.refresh_from_db()
-        assert described_case.title == "Titel aus Tab A", "Eingabe aus Tab A darf nicht verloren gehen"
+        assert described_case.title == snapshot.title
         assert described_case.status == Case.Status.CLOSED, "Parallel gesetzter Status muss erhalten bleiben"
-        assert described_case.closed_at is not None
         assert record_text(described_case) == record_text(snapshot)
 
-    def test_description_edit_survives_parallel_reopen(self, client, staff_user, lead_user, case_closed):
+    def test_description_edit_survives_parallel_reopen(self, client, staff_user, lead_user, described_case):
+        """The form refused after a parallel close saves once the case is reopened in another tab."""
         client.force_login(staff_user)
-        hidden = _render_edit_form(client, case_closed)
-        snapshot = Case.objects.get(pk=case_closed.pk)
+        hidden = _render_edit_form(client, described_case)
+        snapshot = Case.objects.get(pk=described_case.pk)
+        _close_in_other_tab(lead_user, described_case)
+        url = reverse("core:case_update", kwargs={"pk": described_case.pk})
+        refused = client.post(url, _form_payload(snapshot, hidden, description="Neuer Text aus Tab A."))
+        assert refused.status_code == 200
+        assert CLOSED_TEXT in refused.content.decode()
+        parser = _HiddenInputs()
+        parser.feed(refused.content.decode())
 
-        _reopen_in_other_tab(lead_user, case_closed)
+        _reopen_in_other_tab(lead_user, described_case)
 
-        response = client.post(
-            reverse("core:case_update", kwargs={"pk": case_closed.pk}),
-            _form_payload(snapshot, hidden, description="Neuer Text aus Tab A."),
-        )
+        response = client.post(url, _form_payload(snapshot, parser.values, description="Neuer Text aus Tab A."))
 
         assert response.status_code == 302
-        assert response.url == reverse("core:case_detail", kwargs={"pk": case_closed.pk})
-        case_closed.refresh_from_db()
-        assert record_text(case_closed) == "Neuer Text aus Tab A."
-        assert case_closed.status == Case.Status.OPEN
-        assert case_closed.closed_at is None
+        assert response.url == reverse("core:case_detail", kwargs={"pk": described_case.pk})
+        described_case.refresh_from_db()
+        assert record_text(described_case) == "Neuer Text aus Tab A."
+        assert described_case.status == Case.Status.OPEN
+        assert described_case.closed_at is None
 
     def test_edit_survives_close_and_reopen(self, client, staff_user, lead_user, described_case):
         client.force_login(staff_user)
@@ -200,13 +210,15 @@ class TestParallelFormFieldChangeStaysCaseConflict:
         assert described_case.title == "Titel aus Tab B", "Paralleler Titel darf nicht still überschrieben werden"
         assert record_text(described_case) == record_text(snapshot), "Konflikt darf nichts teilweise schreiben"
 
-    def test_close_plus_title_change_is_conflict(self, client, staff_user, lead_user, described_case):
+    def test_status_change_plus_title_change_is_conflict(self, client, staff_user, lead_user, described_case):
+        # Refs #3202: a closed case refuses every edit, so tab B edits the title before closing and reopening.
         client.force_login(staff_user)
         hidden = _render_edit_form(client, described_case)
         snapshot = Case.objects.get(pk=described_case.pk)
 
-        _close_in_other_tab(lead_user, described_case)
         update_case(Case.objects.get(pk=described_case.pk), staff_user, title="Titel aus Tab B")
+        _close_in_other_tab(lead_user, described_case)
+        _reopen_in_other_tab(lead_user, described_case)
 
         response = client.post(
             reverse("core:case_update", kwargs={"pk": described_case.pk}),
@@ -218,7 +230,7 @@ class TestParallelFormFieldChangeStaysCaseConflict:
         assert response.context["has_edit_conflict"]
         described_case.refresh_from_db()
         assert described_case.title == "Titel aus Tab B"
-        assert described_case.status == Case.Status.CLOSED
+        assert described_case.status == Case.Status.OPEN
 
     def test_manipulated_form_state_does_not_rescue(self, client, staff_user, lead_user, described_case):
         client.force_login(staff_user)
@@ -227,6 +239,7 @@ class TestParallelFormFieldChangeStaysCaseConflict:
         hidden["expected_form_state"] = "0" * 64
 
         _close_in_other_tab(lead_user, described_case)
+        _reopen_in_other_tab(lead_user, described_case)
 
         response = client.post(
             reverse("core:case_update", kwargs={"pk": described_case.pk}),
@@ -274,7 +287,12 @@ class TestCaseFormStateService:
 
         assert case_form_state_token(case_open) != _form_state_token_from_values(case_open.pk, {})
 
-    @pytest.mark.parametrize("change", [close_case, "reopen"])
+    @staticmethod
+    def _close_and_reopen(case, user):
+        close_case(case, user)
+        reopen_case(Case.objects.get(pk=case.pk), user)
+
+    @pytest.mark.parametrize("change", ["close_and_reopen", "reopen"])
     def test_service_applies_edit_when_only_status_changed(self, staff_user, case_open, change):
         from core.services.case.cases import case_form_state_token
 
@@ -282,6 +300,8 @@ class TestCaseFormStateService:
             close_case(Case.objects.get(pk=case_open.pk), staff_user)
             case_open.refresh_from_db()
             change = reopen_case
+        else:
+            change = self._close_and_reopen
         stale_version = case_open.updated_at.isoformat()
         state = case_form_state_token(case_open)
         change(Case.objects.get(pk=case_open.pk), staff_user)
@@ -298,10 +318,27 @@ class TestCaseFormStateService:
         assert case_open.title == "Neu"
         assert case_open.status == expected_status
 
+    def test_service_refuses_edit_after_parallel_close_despite_matching_state(self, staff_user, case_open):
+        """Refs #3202: the fingerprint rescues an edit only on an open case."""
+        from core.services.case.cases import case_form_state_token
+
+        stale_version = case_open.updated_at.isoformat()
+        state = case_form_state_token(case_open)
+        close_case(Case.objects.get(pk=case_open.pk), staff_user)
+
+        with pytest.raises(ValidationError) as excinfo:
+            update_case(
+                case_open, staff_user, expected_updated_at=stale_version, expected_form_state=state, title="Neu"
+            )
+        assert excinfo.value.messages == [CLOSED_TEXT]
+        assert excinfo.value.code == "case_closed"
+        case_open.refresh_from_db()
+        assert case_open.title == "Offener Fall"
+
     @pytest.mark.parametrize("state", [None, "", "falscher-fingerabdruck", 42])
     def test_service_without_matching_state_keeps_conflict(self, staff_user, case_open, state):
         stale_version = case_open.updated_at.isoformat()
-        close_case(Case.objects.get(pk=case_open.pk), staff_user)
+        self._close_and_reopen(Case.objects.get(pk=case_open.pk), staff_user)
 
         with pytest.raises(ValidationError) as excinfo:
             update_case(
@@ -317,7 +354,7 @@ class TestCaseFormStateService:
 
     def test_default_contract_unchanged_without_form_state(self, staff_user, case_open):
         stale_version = case_open.updated_at.isoformat()
-        close_case(Case.objects.get(pk=case_open.pk), staff_user)
+        self._close_and_reopen(Case.objects.get(pk=case_open.pk), staff_user)
 
         with pytest.raises(ValidationError) as excinfo:
             update_case(case_open, staff_user, expected_updated_at=stale_version, title="Neu")
@@ -479,14 +516,15 @@ class TestFormStateRescueOnlyForLiveCases:
         assert excinfo.value.messages == [str(CASE_WRITE_REDACTED_MESSAGE)]
         assert Case._base_manager.get(pk=case_open.pk).title == redacted_title
 
-    def test_close_only_is_still_rescued(self, staff_user, lead_user, case_open):
-        """Gegenprobe: ohne Papierkorb greift die Rettung wie zugesagt."""
+    def test_close_and_reopen_is_still_rescued(self, staff_user, lead_user, case_open):
+        """Gegenprobe: ohne Papierkorb greift die Rettung wie zugesagt (am wieder offenen Fall, Refs #3202)."""
         from core.services.case.cases import case_form_state_token
 
         loaded = Case.objects.get(pk=case_open.pk)
         stale_version = loaded.updated_at.isoformat()
         state = case_form_state_token(loaded)
         close_case(Case.objects.get(pk=case_open.pk), lead_user)
+        reopen_case(Case.objects.get(pk=case_open.pk), lead_user)
 
         update_case(
             loaded,
@@ -498,7 +536,7 @@ class TestFormStateRescueOnlyForLiveCases:
 
         stored = Case.objects.get(pk=case_open.pk)
         assert stored.title == "Neuer Inhalt"
-        assert stored.status == Case.Status.CLOSED
+        assert stored.status == Case.Status.OPEN
 
     def test_form_post_after_close_then_trash_is_rejected(self, client, monkeypatch, staff_user, lead_user, case_open):
         """Oberflächenweg: Schließen und Papierkorb committen zwischen dem

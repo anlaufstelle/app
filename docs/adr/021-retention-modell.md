@@ -107,6 +107,10 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
 
 Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung zu v0.99.11](https://github.com/anlaufstelle/app/blob/v0.99.11/docs/admin-guide.md) die einmalige Reparatur in einer isolierten Instanz mit kompatiblem Wartungsstand.
 
+## Nachtrag 2026-12-10: Legal Hold sperrt auch das Bearbeiten (Refs #3202)
+
+Präzisiert den Punkt „Legal-Hold als Einfrier-Marker“ der Decision: Ein aktiver Hold hält nicht nur Soft-Delete und Anonymisierung auf, sondern macht die gehaltene Akte schreibgeschützt (seit #3123, `assert_record_unheld` in [`legal_holds.py`](../../src/core/retention/legal_holds.py) und `_locked_case` in [`state_contract.py`](../../src/core/services/case/state_contract.py)). Begründung, Reichweite und das Verhältnis zum schreibgeschützten geschlossenen Fall stehen in [ADR-056](056-schreibschutz-von-akten.md).
+
 ## References
 
 - [`src/core/retention/`](../../src/core/retention/) — Submodule (`anonymization`, `audit_pruning`, `enforcement`, `eventhistory`, `legal_holds`, `proposals`, `strategies`)
@@ -118,4 +122,5 @@ Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung 
 - [ADR-023](023-k-anonymization-statistik.md) — k-Anonymisierung fuer externe Statistik
 - [ADR-044](044-fall-loeschpfad.md) — Fall-Löschpfad und Fall-Papierkorb
 - [ADR-050](050-eventhistory-retention.md) — EventHistory-Retention
+- [ADR-056](056-schreibschutz-von-akten.md) — Schreibschutz von Akten
 - Issue #744 — Retention-Refactor

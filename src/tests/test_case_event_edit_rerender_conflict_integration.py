@@ -27,7 +27,7 @@ import pytest
 from django.urls import reverse
 
 from core.models import Case, Event
-from core.services.case import assign_event_to_case, close_case, remove_event_from_case, update_case
+from core.services.case import assign_event_to_case, close_case, remove_event_from_case, reopen_case, update_case
 from core.services.case.cases import case_form_state_token
 from core.services.events import update_event
 from core.services.events.crud import event_form_state_token
@@ -150,14 +150,16 @@ class TestCaseEditRerenderThenSubmit:
         assert described_case.title == "Titel aus Tab B", "Parallele Änderung darf nicht still überschrieben werden"
         assert record_text(described_case) == record_text(snapshot), "Konflikt darf nichts teilweise schreiben"
 
-    def test_parallel_close_is_saved_across_rerender(self, client, staff_user, lead_user, described_case):
+    def test_parallel_status_change_is_saved_across_rerender(self, client, staff_user, lead_user, described_case):
         client.force_login(staff_user)
         url = _case_url(described_case)
         hidden = _load_form(client, url)
         snapshot = Case.objects.get(pk=described_case.pk)
 
-        # Tab B schließt den Fall — Status gehört nicht zum Formular.
+        # Tab B schließt den Fall und eröffnet ihn wieder — Status gehört nicht zum Formular.
+        # Am geschlossenen Fall lehnt der Dienst jede Bearbeitung ab (Refs #3202).
         close_case(Case.objects.get(pk=described_case.pk), lead_user)
+        reopen_case(Case.objects.get(pk=described_case.pk), lead_user)
         assert Case.objects.get(pk=described_case.pk).updated_at.isoformat() != hidden["expected_updated_at"]
 
         invalid = client.post(url, _case_payload(snapshot, hidden, title=""))
@@ -169,8 +171,8 @@ class TestCaseEditRerenderThenSubmit:
         assert response.url == reverse("core:case_detail", kwargs={"pk": described_case.pk})
         described_case.refresh_from_db()
         assert described_case.title == "Titel aus Tab A", "Eingabe aus Tab A muss gespeichert werden"
-        assert described_case.status == Case.Status.CLOSED, "Parallel gesetzter Status muss erhalten bleiben"
-        assert described_case.closed_at is not None
+        assert described_case.status == Case.Status.OPEN, "Parallel gesetzter Status muss erhalten bleiben"
+        assert described_case.closed_at is None
         assert record_text(described_case) == record_text(snapshot)
 
     def test_empty_token_stays_empty_on_rerender(self, client, staff_user, described_case):

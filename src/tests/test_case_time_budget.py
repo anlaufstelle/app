@@ -245,6 +245,7 @@ class TestTimeBudgetModuleSwitch:
 
 
 CLOSED_BUDGET_MESSAGE = "Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden."
+CLOSED_CASE_MESSAGE = "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
 
 
 @pytest.mark.django_db
@@ -265,14 +266,17 @@ class TestClosedCaseLocksTheBudget:
         case_closed.refresh_from_db()
         assert case_closed.time_budget_minutes == 90
 
-    def test_service_keeps_other_fields_editable_on_a_closed_case(self, lead_user, time_budget_on, case_closed):
+    def test_service_refuses_other_fields_on_a_closed_case(self, lead_user, time_budget_on, case_closed):
+        # Refs #3202: the whole case file is read-only; an unchanged budget names the closed case, not the budget.
         case_closed.time_budget_minutes = 90
         case_closed.save(update_fields=["time_budget_minutes"])
 
-        update_case(case_closed, lead_user, title="Nachgetragen", time_budget_minutes=90)
+        with pytest.raises(ValidationError) as exc:
+            update_case(case_closed, lead_user, title="Nachgetragen", time_budget_minutes=90)
 
+        assert exc.value.messages == [CLOSED_CASE_MESSAGE]
         case_closed.refresh_from_db()
-        assert (case_closed.title, case_closed.time_budget_minutes) == ("Nachgetragen", 90)
+        assert (case_closed.title, case_closed.time_budget_minutes) == ("Geschlossener Fall", 90)
 
     def test_reopened_case_accepts_a_budget_again(self, lead_user, time_budget_on, case_closed):
         reopen_case(case_closed, lead_user)
@@ -289,9 +293,10 @@ class TestClosedCaseLocksTheBudget:
         assert case_open.time_budget_minutes == 30
 
     def test_edit_form_of_a_closed_case_shows_the_lock(self, client, lead_user, time_budget_on, case_closed, case_open):
+        # Refs #3202: the form no longer opens on a closed case; its redisplay after a refused save keeps the lock.
         client.force_login(lead_user)
 
-        closed = client.get(reverse("core:case_update", args=[case_closed.pk]))
+        closed = client.post(reverse("core:case_update", args=[case_closed.pk]), _edit_post(case_closed, title="Neu"))
         opened = client.get(reverse("core:case_update", args=[case_open.pk]))
 
         html = closed.content.decode()
@@ -301,19 +306,18 @@ class TestClosedCaseLocksTheBudget:
         assert CLOSED_BUDGET_MESSAGE in html
         assert CLOSED_BUDGET_MESSAGE not in opened.content.decode()
 
-    def test_closed_case_form_without_budget_inputs_saves_the_title(
-        self, client, lead_user, time_budget_on, case_closed
-    ):
-        # Disabled inputs are not submitted by the browser.
+    def test_closed_case_form_without_budget_inputs_is_refused(self, client, lead_user, time_budget_on, case_closed):
+        # Disabled inputs are not submitted by the browser; the closed case refuses the title too (Refs #3202).
         case_closed.time_budget_minutes = 90
         case_closed.save(update_fields=["time_budget_minutes"])
         client.force_login(lead_user)
 
         response = client.post(reverse("core:case_update", args=[case_closed.pk]), _edit_post(case_closed, title="Neu"))
 
-        assert response.status_code == 302
+        assert response.status_code == 200
+        assert CLOSED_CASE_MESSAGE in response.content.decode()
         case_closed.refresh_from_db()
-        assert (case_closed.title, case_closed.time_budget_minutes) == ("Neu", 90)
+        assert (case_closed.title, case_closed.time_budget_minutes) == ("Geschlossener Fall", 90)
 
     def test_forged_budget_on_a_closed_case_is_rejected(self, client, lead_user, time_budget_on, case_closed):
         case_closed.time_budget_minutes = 90

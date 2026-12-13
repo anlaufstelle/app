@@ -705,6 +705,56 @@ def test_linked_person_hold_disables_case_actions_on_desktop_and_mobile(staff_pa
         expect(staff_page.get_by_test_id("case-actions-desktop").get_by_test_id(key)).to_be_visible()
 
 
+def test_closed_case_hides_write_actions_and_keeps_reopen(lead_page, base_url, e2e_env):
+    """Refs #3202: a closed case file is read-only; reopening brings every action back."""
+    marker = uuid.uuid4().hex[:8]
+    script = (
+        "from django.utils import timezone; "
+        "from core.models import Case, Client, Episode, User; "
+        "from core.models.outcome import Milestone, OutcomeGoal; "
+        "u = User.objects.get(username='miriam'); "
+        "c = Client.objects.create(facility=u.facility, contact_stage='identified', "
+        f"pseudonym='RO-{marker}', created_by=u); "
+        f"k = Case.objects.create(facility=u.facility, client=c, title='RO-Fall-{marker}', created_by=u, lead_user=u); "
+        "g = OutcomeGoal.objects.create(case=k, title='RO-Ziel', created_by=u); "
+        "Milestone.objects.create(goal=g, title='RO-Meilenstein'); "
+        "Episode.objects.create(case=k, title='RO-Episode', started_at=timezone.localdate(), created_by=u); "
+        "print('case=' + str(k.pk))"
+    )
+    ids = dict(line.partition("=")[::2] for line in django_shell(e2e_env, script) if "=" in line)
+    detail = f"{base_url}/cases/{ids['case']}/"
+    page = lead_page
+    bar = page.get_by_test_id("case-actions-desktop")
+    goal_form = page.locator("#goals-section form[hx-post$='/goals/new/']")
+    page.goto(detail, wait_until="domcontentloaded")
+    for key in ("case-action-contact", "case-action-edit", "case-action-task"):
+        expect(bar.get_by_test_id(key)).to_be_visible()
+    expect(goal_form).to_have_count(1)
+
+    open_desktop_overflow(page, "case").locator("button:has-text('Schließen')").click()
+    page.wait_for_url(detail)
+
+    expect(bar.get_by_test_id("case-action-contact")).to_have_count(0)
+    expect(bar.get_by_test_id("case-action-edit")).to_have_count(0)
+    expect(bar.get_by_test_id("case-action-task")).to_be_visible()
+    expect(goal_form).to_have_count(0)
+    expect(page.get_by_text("RO-Meilenstein · offen")).to_be_visible()
+    expect(page.locator("#case-episodes").get_by_role("link", name="Bearbeiten")).to_have_count(0)
+    overflow = open_desktop_overflow(page, "case")
+    expect(overflow.get_by_test_id("case-delete-request-btn")).to_be_visible()
+
+    page.goto(f"{detail}edit/", wait_until="domcontentloaded")
+    expect(page).to_have_url(detail)
+    refusal = "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
+    expect(page.get_by_text(refusal)).to_be_visible()
+
+    open_desktop_overflow(page, "case").locator("button:has-text('Wiedereröffnen')").click()
+    page.wait_for_url(detail)
+    for key in ("case-action-contact", "case-action-edit"):
+        expect(bar.get_by_test_id(key)).to_be_visible()
+    expect(goal_form).to_have_count(1)
+
+
 def test_case_time_budget_module_planned_used_and_remaining(staff_page, authenticated_page, base_url, e2e_env):
     """Refs #2800, #2807: switch on, set the budget, add a contact with duration, switch off and on."""
     marker = uuid.uuid4().hex[:8]

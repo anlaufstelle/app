@@ -157,13 +157,18 @@ def parse_uuid_list(raw_values) -> list[uuid.UUID]:
     return [uuid.UUID(str(value)) for value in raw_values]
 
 
-def refuse_held_form(request, url_name, **kwargs):
-    """Refuse a form under legal hold when it opens, not only on saving (Refs #3123).
+def refuse_read_only_form(request, message, url_name, **kwargs):
+    """Refuse a form of a read-only record when it opens, not only on saving (Refs #3123, #3202).
 
     The services still decide under the row lock; this only spares the input
-    that the save would refuse. The message names the hold, never its reason.
+    that the save would refuse.
     """
+    messages.error(request, message)
+    return redirect(url_name, **kwargs)
+
+
+def refuse_held_form(request, url_name, **kwargs):
+    """Refuse a form under legal hold; the message names the hold, never its reason (Refs #3123)."""
     from core.retention.legal_holds import ActiveLegalHoldError
 
-    messages.error(request, ActiveLegalHoldError().messages[0])
-    return redirect(url_name, **kwargs)
+    return refuse_read_only_form(request, ActiveLegalHoldError().messages[0], url_name, **kwargs)

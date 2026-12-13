@@ -310,12 +310,6 @@ def maximal_pii_graph(facility, admin_user, lead_user):
     )
     create_milestone(goal, admin_user, title="RESIDUEPROBE-Meilenstein")
 
-    # 3d) Fall schliessen — schreibt eine Activity mit Target = **Case** und dem
-    #     Falltitel im ``summary``. ``_redact_activities`` filterte bis #1751
-    #     nur Client-/Event-/WorkItem-Targets, sodass genau diese Zeile die
-    #     Anonymisierung ueberlebte (Refs #1751, Punkt 2).
-    close_case(case, admin_user)
-
     # 4) DocumentType + unverschluesseltes NORMAL-Textfeld, verknuepft wie
     #    conftest.doc_type_contact. NORMAL + unverschluesselt ist Pflicht,
     #    damit ``compute_event_search_text`` den Wert in ``search_text``
@@ -386,6 +380,13 @@ def maximal_pii_graph(facility, admin_user, lead_user):
         case,
         admin_user,
     )
+
+    # 3d) Fall schliessen — schreibt eine Activity mit Target = **Case** und dem
+    #     Falltitel im ``summary``. ``_redact_activities`` filterte bis #1751
+    #     nur Client-/Event-/WorkItem-Targets, sodass genau diese Zeile die
+    #     Anonymisierung ueberlebte (Refs #1751, Punkt 2). Erst nach dem
+    #     falleigenen Anhang: ein geschlossener Fall ist schreibgeschuetzt (Refs #3202).
+    close_case(case, admin_user)
 
     # 5c) Loeschvorschlag zum Event (core_retentionproposal.details). Ueber den
     #     echten Builder, damit das Pseudonym so im JSON landet wie im Betrieb

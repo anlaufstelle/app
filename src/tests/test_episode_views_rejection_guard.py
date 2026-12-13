@@ -120,6 +120,16 @@ def _abgesagt(response, htmx, meldung, ziel):
         assert _meldungen(response) == [str(meldung)]
 
 
+def _erneut_angezeigt(response, htmx, meldung):
+    """Closed case (Refs #3202): the form is shown again with the reason; HTMX answers 409 without a swap."""
+    if htmx:
+        _abgesagt(response, htmx, meldung, None)
+    else:
+        assert response.status_code == 200
+        assert response.context["form"].non_field_errors() == [str(meldung)]
+        assert _meldungen(response) == []
+
+
 class TestEingeschraenktePerson:
     @pytest.mark.parametrize("htmx", MODI)
     @pytest.mark.parametrize("aufruf", VIEWS)
@@ -162,7 +172,7 @@ class TestFallNachDerVorpruefungGeschlossen:
 
         response = _post(antwortender_client, _anlegen, case_open, episode, htmx)
 
-        _abgesagt(response, htmx, _NUR_OFFENE, reverse("core:case_detail", kwargs={"pk": case_open.pk}))
+        _erneut_angezeigt(response, htmx, _NUR_OFFENE)
         assert _episodenbestand(case_open.pk) == vorher
 
 
@@ -220,7 +230,7 @@ class TestFallNachDerAbsageWiederGeoeffnet:
 
         response = _post(antwortender_client, _anlegen, case_open, None, htmx)
 
-        _abgesagt(response, htmx, _NUR_OFFENE, reverse("core:case_detail", kwargs={"pk": case_open.pk}))
+        _erneut_angezeigt(response, htmx, _NUR_OFFENE)
         assert _episodenbestand(case_open.pk) == vorher
         assert len(geworfen) == 1
         assert Case.objects.get(pk=case_open.pk).status == Case.Status.OPEN

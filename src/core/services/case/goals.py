@@ -14,7 +14,8 @@ from core.modules import active_modules, ensure_module_enabled
 from core.services.audit import audit_event
 from core.services.audit.diff import changed_fields_vs_db
 from core.services.case.state_contract import (
-    assert_time_budget_editable,
+    CASE_CLOSED_MESSAGE,
+    TIME_BUDGET_CLOSED_MESSAGE,
     lock_case_for_write,
     lock_goal_for_status_change,
     lock_goal_for_write,
@@ -102,6 +103,22 @@ def _budget_change(model, facility_id, value):
     return {"time_budget_minutes": model._meta.get_field("time_budget_minutes").clean(value, None)}
 
 
+def _closed_message(model, pk, budget):
+    """The refusal on a closed case; a refused budget change keeps its own message (Refs #2799, #3202).
+
+    Runs under the case lock: every budget write takes that lock first, so the
+    stored budget read here is the one the refused write would have changed.
+    """
+
+    def message(_locked_case):
+        if "time_budget_minutes" not in budget:
+            return CASE_CLOSED_MESSAGE
+        stored = model.objects.filter(pk=pk).values_list("time_budget_minutes", flat=True).first() if pk else None
+        return TIME_BUDGET_CLOSED_MESSAGE if budget["time_budget_minutes"] != stored else CASE_CLOSED_MESSAGE
+
+    return message
+
+
 def milestone_form_state_token(milestone, *, facility_id=None):
     return sign_form_state(
         milestone,
@@ -140,9 +157,7 @@ def create_goal(case, user, title, description="", *, time_budget_minutes=_BUDGE
     _assert_actor_facility(user, case.facility_id)
     ensure_module_enabled(case.facility_id, "goals")
     budget = _budget_change(OutcomeGoal, case.facility_id, time_budget_minutes)
-    locked_case = lock_case_for_write(case)
-    if budget.get("time_budget_minutes") is not None:
-        assert_time_budget_editable(locked_case)
+    locked_case = lock_case_for_write(case, closed_message=_closed_message(OutcomeGoal, None, budget))
     title = _validated_title(title)
     goal = OutcomeGoal(
         case=locked_case,
@@ -188,9 +203,7 @@ def update_goal(goal, user, title=None, description=None, *, time_budget_minutes
     facility_id = OutcomeGoal.objects.filter(pk=goal.pk).values_list("case__facility_id", flat=True).first()
     _assert_actor_facility(user, facility_id)
     fields = _budget_change(OutcomeGoal, facility_id, time_budget_minutes)
-    locked = lock_goal_for_write(goal)
-    if fields.get("time_budget_minutes", locked.time_budget_minutes) != locked.time_budget_minutes:
-        assert_time_budget_editable(locked.case)
+    lock_goal_for_write(goal, closed_message=_closed_message(OutcomeGoal, goal.pk, fields))
     if title is not None:
         fields["title"] = _validated_title(title)
     if description is not None:
@@ -341,9 +354,7 @@ def create_milestone(goal, user, title, sort_order=0, *, time_budget_minutes=_BU
     _assert_actor_facility(user, facility_id)
     ensure_module_enabled(facility_id, "goals")
     budget = _budget_change(Milestone, facility_id, time_budget_minutes)
-    locked_goal = lock_goal_for_write(goal)
-    if budget.get("time_budget_minutes") is not None:
-        assert_time_budget_editable(locked_goal.case)
+    locked_goal = lock_goal_for_write(goal, closed_message=_closed_message(Milestone, None, budget))
     title = _validated_title(title)
     milestone = Milestone(
         goal=locked_goal,
@@ -360,7 +371,7 @@ def update_milestone(milestone, user, *, title, basis_token, time_budget_minutes
     facility_id = Milestone.objects.filter(pk=milestone.pk).values_list("goal__case__facility_id", flat=True).first()
     _assert_actor_facility(user, facility_id)
     budget = _budget_change(Milestone, facility_id, time_budget_minutes)
-    locked = lock_milestone_for_write(milestone)
+    locked = lock_milestone_for_write(milestone, closed_message=_closed_message(Milestone, milestone.pk, budget))
     require_form_state(
         basis_token,
         locked,
@@ -370,8 +381,6 @@ def update_milestone(milestone, user, *, title, basis_token, time_budget_minutes
     )
     fields = {"title": _validated_title(title), **budget}
     changed = [field for field, value in fields.items() if getattr(locked, field) != value]
-    if "time_budget_minutes" in changed:
-        assert_time_budget_editable(locked.goal.case)
     if changed:
         for field in changed:
             setattr(locked, field, fields[field])

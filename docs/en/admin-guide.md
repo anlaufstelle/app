@@ -1092,6 +1092,8 @@ If only the **assignment** of a field template to a document type is removed (**
 
 To finally **remove** orphaned values (data minimisation, once they are no longer needed), use the maintenance command **`purge_orphan_field_data`**. It removes, from clients, cases and events, exactly those `data_json` keys whose slug no longer belongs to the current field assignment of their type; assigned values (including encrypted ones) are left untouched, and records without a document type are only counted. `--dry-run` shows the effect without writing. Like the other maintenance commands (e.g. `reencrypt_fields`, § 2.9), it must run with the **admin DB role** and otherwise aborts with a clear message (Row Level Security). Execution: see `docs/ops-runbook.md` § 3.5.
 
+**Protected records stay unchanged.** The legal hold applies first: a held record keeps its values, episodes through the hold of their case, tasks through the hold of their person. After that, closed cases and the episodes of closed cases stay unchanged, including in the trash; once a case is reopened, the command cleans it again. Contacts of a closed case and all other unprotected records are still cleaned. For each record type, the output lists, next to cleaned records, removed keys and skipped orphaned file markers, the counters “N durch Aufbewahrungssperre geschützt” (protected by a legal hold) and “N durch geschlossenen Fall geschützt” (protected by a closed case). Only records with orphaned keys to remove are counted; a held record of a closed case counts only under the legal hold, and the second counter only concerns cases and episodes. `--dry-run` counts the same way.
+
 **Changing the type of a used field template:** Once the field slug occurs in stored client, case or event data (including trash), an event history snapshot or a quick template, only a compatible change between **Text** and **Textarea** is allowed. Multiline or unreadable textarea values cannot be narrowed to single-line text. This also applies to encrypted values, file markers and stored empty values. Other type changes are rejected without changing existing values. Deactivate the old template and create a new one instead. Without such usage, the field type remains editable; package updates keep their stricter rule that field types are immutable.
 
 **Activation and report keys:** Each document type may have at most one active field template for the same report key. Reactivating a replaced template is rejected on conflict; the message names the document type and competing template. Administrative bulk activation also checks all selected templates, including conflicts within the selection, before activating any of them. Deactivation and conflict-free reactivation remain available.
@@ -2842,5 +2844,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: b83f5b4333507c5de02cfa828cb881f8726d2393 -->
+<!-- source-hash: b72a1305a74df4729409930c30988b11b5b18e9c -->
 <!-- translation-date: 2026-12-11 -->

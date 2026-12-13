@@ -1,7 +1,7 @@
 """Case, Episode, OutcomeGoal, Milestone seeding + Event→Case assignment."""
 
 import random
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
 
 from django.db import transaction
@@ -85,14 +85,22 @@ def seed_time_budget_demo(facility: Facility, user: User, client: Client) -> Non
             )
 
 
-def seed_cases(facility: Facility, users: list[User], clients: list[Client], cfg: dict) -> int:
-    """Create cases until the configured total is reached. Returns newly created count."""
+def seed_cases(
+    facility: Facility, users: list[User], clients: list[Client], cfg: dict
+) -> tuple[int, dict[UUID, datetime]]:
+    """Create open cases until the configured total is reached.
+
+    Returns the number of new cases and, for those the seed closes, their
+    closing time. A closed case file is read-only (Refs #3202), so the seed
+    fills every case first and closes it last (:func:`close_seeded_cases`).
+    The random draws are the same as before, the demo data stay unchanged.
+    """
     count = cfg["cases"]
     if count == 0:
-        return 0
+        return 0, {}
     existing = Case.objects.filter(facility=facility).count()
     if existing >= count:
-        return 0
+        return 0, {}
 
     qualified_clients = [c for c in clients if c.contact_stage == Client.ContactStage.QUALIFIED]
     if not qualified_clients:
@@ -100,32 +108,47 @@ def seed_cases(facility: Facility, users: list[User], clients: list[Client], cfg
 
     document_type, field = standard_field(facility, "case")
     to_create = []
+    closures: dict[UUID, datetime] = {}
     for i in range(count - existing):
         client = qualified_clients[i % len(qualified_clients)]
         title = CASE_TITLES[i % len(CASE_TITLES)]
-        status = Case.Status.OPEN if random.random() < 0.7 else Case.Status.CLOSED
-        closed_at = timezone.now() - timedelta(days=random.randint(1, 60)) if status == Case.Status.CLOSED else None
-        to_create.append(
-            Case(
-                facility=facility,
-                client=client,
-                title=f"{title} ({facility.name})" if count > len(CASE_TITLES) else title,
-                document_type=document_type,
-                data_json={field.slug: CASE_DESCRIPTIONS.get(title, f"Case work: {title}")},
-                status=status,
-                closed_at=closed_at,
-                created_by=random.choice(users),
-                lead_user=random.choice(users),
-            )
+        closes = random.random() >= 0.7
+        closed_at = timezone.now() - timedelta(days=random.randint(1, 60)) if closes else None
+        case = Case(
+            facility=facility,
+            client=client,
+            title=f"{title} ({facility.name})" if count > len(CASE_TITLES) else title,
+            document_type=document_type,
+            data_json={field.slug: CASE_DESCRIPTIONS.get(title, f"Case work: {title}")},
+            status=Case.Status.OPEN,
+            created_by=random.choice(users),
+            lead_user=random.choice(users),
         )
+        if closed_at is not None:
+            closures[case.pk] = closed_at
+        to_create.append(case)
 
     if to_create:
         Case.objects.bulk_create(to_create, batch_size=1000)
-    return len(to_create)
+    return len(to_create), closures
+
+
+def close_seeded_cases(closures: dict[UUID, datetime]) -> int:
+    """Close the seeded cases after their content is in place (Refs #3202). Returns the closed count."""
+    rows = list(Case.objects.filter(pk__in=list(closures), status=Case.Status.OPEN))
+    for case in rows:
+        case.status = Case.Status.CLOSED
+        case.closed_at = closures[case.pk]
+    if rows:
+        Case.objects.bulk_update(rows, ["status", "closed_at"], batch_size=1000)
+    return len(rows)
 
 
 def seed_episodes(facility: Facility, users: list[User], cases: list[Case], cfg: dict) -> int:
-    """Create a fixed number of episodes, randomly attached to open cases."""
+    """Create a fixed number of episodes, randomly attached to open cases.
+
+    The caller leaves out the cases it closes later (:func:`close_seeded_cases`).
+    """
     count = cfg.get("episodes", 0)
     if count == 0:
         return 0

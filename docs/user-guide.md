@@ -731,7 +731,7 @@ Ist das Duplikat bereits entstanden:
 Was dabei passiert:
 
 - **Ereignisse, Fälle, Aufgaben und die Merkliste wandern vollständig** zur Ziel-Akte. Bei den Zusatzangaben behält das Ziel seine Werte; Angaben der Quelle füllen nur leere Felder. Die Kontaktstufe steigt auf die höhere der beiden — nie umgekehrt.
-- Die aufgelöste Akte verschwindet aus Liste, Suche und Auswahlfeldern und liegt mit dem Vermerk „zusammengeführt in …" im **Papierkorb**. Bis zum Ablauf der Papierkorb-Frist kann die Anwendungsbetreuung dort **Zusammenführung aufheben** — die gewanderten Einträge kehren zurück; seit der Zusammenführung neu erfasste bleiben beim Ziel. Danach wird die leere Hülle wie jede gelöschte Person endgültig anonymisiert; der Verweis auf das Ziel bleibt. Liegt auf einer der beiden Akten eine **Aufbewahrungssperre** (Legal Hold), ist das Aufheben so lange nicht möglich — die Anwendungsbetreuung erhält dann eine entsprechende Meldung. Ebenfalls abgewiesen wird das Aufheben, wenn die behaltene Person vor der Zusammenführung keinen Dokumentationstyp hatte und Werte in Zusatzfeldern trägt, die die Zusammenführung nicht befüllt hat (auch seither erstmals befüllte): Diese Felder zuerst leeren, dann erneut aufheben — die Meldung sagt das.
+- Die aufgelöste Akte verschwindet aus Liste, Suche und Auswahlfeldern und liegt mit dem Vermerk „zusammengeführt in …" im **Papierkorb**. Bis zum Ablauf der Papierkorb-Frist kann die Anwendungsbetreuung dort **Zusammenführung aufheben** — die gewanderten Einträge kehren zurück; seit der Zusammenführung neu erfasste bleiben beim Ziel. Danach wird die leere Hülle wie jede gelöschte Person endgültig anonymisiert; der Verweis auf das Ziel bleibt. Liegt auf einer der beiden Akten eine **Aufbewahrungssperre** (Legal Hold), ist das Aufheben so lange nicht möglich — die Anwendungsbetreuung erhält dann eine entsprechende Meldung. Ebenfalls abgewiesen wird das Aufheben, wenn die behaltene Person vor der Zusammenführung keinen Dokumentationstyp hatte und Werte in Zusatzfeldern trägt, die die Zusammenführung nicht befüllt hat (auch seither erstmals befüllte): Diese Felder zuerst leeren, dann erneut aufheben — die Meldung sagt das. Ein geschlossener Fall ist schreibgeschützt: Würde er beim Zusammenführen, beim Bestätigen des Antrags oder beim Aufheben die Person wechseln, wird der Vorgang mit dem Hinweis „Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.“ abgewiesen; Leitung oder Anwendungsbetreuung öffnen den Fall dafür zuerst wieder.
 - In einer **Datenauskunft nach Art. 15 DSGVO** weist die Ziel-Akte im Abschnitt „Zusammenführungen" aus, welche Akte wann in sie überführt wurde; die Auskunft über die aufgelöste Akte nennt umgekehrt „Zusammengeführt in". Das Zugriffsprotokoll der aufgelösten Akte bleibt an deren Datensatz — eine Auskunft über die volle Historie beider Vorgänger beantworten Sie mit **beiden** Auskünften.
 
 > **Offline:** Auf Geräten zwischengespeicherte Daten der aufgelösten Akte werden beim nächsten Abgleich verworfen. Wurde zu ihr **offline bereits ein Ereignis erfasst**, aber noch nicht übertragen, wird es nicht automatisch auf die Ziel-Akte umgebucht — es landet wie bei einer Löschung in der **Konfliktliste** (Dead-Letter) zur Nachbearbeitung, damit nichts still im Namen der erfassenden Person umgeschrieben wird.
@@ -1252,7 +1252,7 @@ Ein Fall bündelt thematisch zusammengehörige Kontakte. Das Fallmanagement ist 
 
 > **Zugriff:** Fallmanagement steht **Fachkräften**, **Leitungen** und **Administratoren** zur Verfügung. Assistenzen haben keinen Zugriff.
 
-**Zeitbudget.** Das Zeitbudget steht nur zur Verfügung, wenn die Anwendungsbetreuung unter **Verwaltung → Einstellungen → Module** das Modul **Zeitbudget** (unter **Fälle**) eingeschaltet hat; ab Werk ist es aus. Dann hinterlegen Sie beim Anlegen oder Bearbeiten eines Falls ein Soll in Stunden und Minuten, mindestens eine Minute und höchstens 10.000 Stunden. Die Fallakte zeigt Soll, Ist und Rest in Stunden und Minuten, etwa „1 Std. 15 Min.“; ein überschrittenes Budget steht als Rest mit Minuszeichen da. Sie nennt außerdem die Zahl der Kontakte ohne Dauerangabe. Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf; Fachkraft und Leitung können deshalb verschiedene Werte sehen. Ein Kontakt, dessen Dauerfeld Ihre Rolle nicht sehen darf, zählt als Kontakt ohne Dauer. Bei einem geschlossenen Fall sind die Budgetfelder gesperrt, der Grund steht am Feld; öffnen Sie den Fall wieder, um das Budget zu ändern.
+**Zeitbudget.** Das Zeitbudget steht nur zur Verfügung, wenn die Anwendungsbetreuung unter **Verwaltung → Einstellungen → Module** das Modul **Zeitbudget** (unter **Fälle**) eingeschaltet hat; ab Werk ist es aus. Dann hinterlegen Sie beim Anlegen oder Bearbeiten eines Falls ein Soll in Stunden und Minuten, mindestens eine Minute und höchstens 10.000 Stunden. Die Fallakte zeigt Soll, Ist und Rest in Stunden und Minuten, etwa „1 Std. 15 Min.“; ein überschrittenes Budget steht als Rest mit Minuszeichen da. Sie nennt außerdem die Zahl der Kontakte ohne Dauerangabe. Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf; Fachkraft und Leitung können deshalb verschiedene Werte sehen. Ein Kontakt, dessen Dauerfeld Ihre Rolle nicht sehen darf, zählt als Kontakt ohne Dauer. Ein geschlossener Fall ist schreibgeschützt, auch sein Budget; öffnen Sie den Fall wieder, um das Budget zu ändern.
 
 Budgets lassen sich in offenen Fällen ohne Aufbewahrungssperre ändern.
 
@@ -1299,7 +1299,7 @@ Die Detailseite eines Falls (`/cases/<id>/`) gliedert sich in drei Bereiche:
 - Link zur zugehörigen Person
 - Fallverantwortlicher, Erstellt am, Erstellt von
 - Typgebundene Zusatzfelder einschließlich der Standardbeschreibung, soweit sichtbar
-- Buttons: **Bearbeiten**, **Schließen** bzw. **Wiedereröffnen**
+- Buttons: **Bearbeiten**, **Schließen** bzw. **Wiedereröffnen**; am geschlossenen Fall entfallen **Kontakt dokumentieren** und **Bearbeiten**, das Menü bietet **Wiedereröffnen** (Leitung und Administration) und **Löschen**
 
 **Linke Spalte – Kontakte:**
 - Alle dem Fall zugeordneten Kontakte (Events), chronologisch sortiert
@@ -1320,6 +1320,8 @@ Hat sich eine Episode seit dem Öffnen ihres Bearbeitungsformulars geändert, wi
 3. Ändern Sie Titel, Fallverantwortung, Dokumentationstyp oder dessen Zusatzfelder. Die zugeordnete Person bleibt fest.
 4. Klicken Sie auf **Speichern**.
 
+Bearbeiten lässt sich nur ein offener Fall. Wurde der Fall inzwischen geschlossen, öffnet sich das Formular nicht; beim Speichern erscheint der Hinweis „Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.“ und Ihre Eingaben bleiben im Formular stehen.
+
 ### Fall schließen und wiedereröffnen
 
 Wenn die Arbeit an einem Fall abgeschlossen ist, kann der Fall geschlossen werden.
@@ -1333,6 +1335,8 @@ Ein geschlossener Fall kann jederzeit wieder geöffnet werden:
 2. Klicken Sie auf **Wiedereröffnen**.
 
 > **Wichtig:** Fälle schließen und wiedereröffnen können nur **Leitungen** und **Administratoren**.
+
+**Ein geschlossener Fall ist schreibgeschützt**, auch ohne Aufbewahrungssperre. Falldaten und Fallverantwortung, Wirkungsziele mit ihrem Erreicht-Status, Meilensteine, Episoden, Zeitbudget und die Zuordnung von Kontakten lassen sich erst nach dem Wiedereröffnen ändern. Erreicht-Status und Meilenstein-Haken stehen als Text da. Möglich bleiben Wiedereröffnen, Löschen bzw. Löschantrag, **Legal Hold verwalten** und **Aufgabe erstellen**. Die Kontakte selbst bleiben bearbeitbar, denn sie dokumentieren die Person. Auch die Sammelaktion **Fallverantwortliche Fachkraft ändern** in der Fallliste weist geschlossene Fälle als nicht änderbar aus.
 
 ### Fall löschen
 
@@ -1388,7 +1392,7 @@ Eine **Episode** ist eine abgrenzbare Phase innerhalb eines Falls. Wenn z. B. ei
    - **Ende:** Enddatum (optional – leer lassen, wenn die Episode noch läuft).
 3. Klicken Sie auf **Speichern**.
 
-> **Hinweis:** Episoden können nur für **offene** Fälle erstellt werden.
+> **Hinweis:** Episoden können nur für **offene** Fälle erstellt, bearbeitet und abgeschlossen werden.
 
 **Episode bearbeiten:** Klicken Sie bei der Episode auf **Bearbeiten**, um Titel, typgebundene Zusatzfelder, Beginn oder Ende anzupassen.
 
@@ -1415,6 +1419,8 @@ Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Wirkungsziel
 **Wirkungsziele** dokumentieren, was die Arbeit am Fall erreichen soll – z. B. „Stabile Wohnsituation" oder „Anbindung an Suchtberatung". Jedes Ziel kann in konkrete **Meilensteine** untergliedert werden.
 
 Titel von Wirkungszielen und Meilensteinen dürfen höchstens **200 Zeichen** enthalten. Das gilt auch beim Bearbeiten eines Zieltitels.
+
+Wirkungsziele und Meilensteine lassen sich nur in **offenen** Fällen anlegen, bearbeiten, umschalten oder löschen. Am geschlossenen Fall zeigt die Fallakte Status und Meilensteine als Text.
 
 Wählen Sie bei einem Wirkungsziel einen Kontakt aus dem Fall und bei Bedarf einen Meilenstein. **Kontakt zuordnen** speichert die Auswahl. Beim Ziel oder Meilenstein sehen Sie Datum, Typ und verfügbare Dauer. In der Kontaktliste entfernen Sie den Bezug mit **Vom Wirkungsziel lösen**.
 

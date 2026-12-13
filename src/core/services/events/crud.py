@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Client, DocumentType, Event, EventHistory, FieldTemplate, Settings
+from core.models import Activity, AuditLog, Case, Client, DocumentType, Event, EventHistory, FieldTemplate, Settings
 from core.models.event import BILLABLE_HISTORY_KEY, is_ban_person_violation
 from core.modules import active_modules, module_enabled
 from core.services.attachments import crud as attachments_crud
@@ -264,12 +264,16 @@ def create_event(
             redacted_message=CASE_WRITE_REDACTED_MESSAGE,
             gone_message=CASE_WRITE_GONE_MESSAGE,
             check_hold=False,
+            # A closed case is refused below with the field-bound message of the
+            # assignment rules (Refs #3202), so the form shows it at the case field.
+            allow_closed=True,
         )
-        # Refs #2533: recheck OPEN and role/type visibility on the locked row,
-        # using the same whitelist as the form, picker and redisplay.
-        from core.services.events.case_assignment import CaseAssignmentError, assignable_cases
+        # Refs #2533: recheck role/type visibility and OPEN on the locked row,
+        # using the same whitelist as the form, picker and redisplay. Refs
+        # #3202: access here, the closed case after the legal hold below.
+        from core.services.events.case_assignment import CaseAssignmentError, accessible_cases
 
-        if not assignable_cases(facility, user).filter(pk=case.pk).exists():
+        if not accessible_cases(facility, user).filter(pk=case.pk).exists():
             raise CaseAssignmentError({"case": _("Der Fall ist nicht mehr verfügbar oder nicht zugänglich.")})
     if user is not None and not user_can_see_document_type(user, document_type):
         raise PermissionDenied(_("Diese Dokumentation darf von Ihrer Rolle nicht erstellt werden."))
@@ -279,6 +283,8 @@ def create_event(
         from core.retention.legal_holds import assert_record_unheld
 
         assert_record_unheld(case)
+        if case.status != Case.Status.OPEN:
+            raise CaseAssignmentError({"case": _("Der Fall ist nicht mehr verfügbar oder nicht zugänglich.")})
 
     # The person rule comes from the stored type row. A type instance loaded
     # before this transaction can carry an old system type or stage; the

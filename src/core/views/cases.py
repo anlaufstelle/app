@@ -48,6 +48,7 @@ from core.services.case import (
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
 from core.services.case.episodes import episode_contact_context
+from core.services.case.state_contract import CASE_CLOSED_MESSAGE
 from core.services.case.time_budget import case_time_budget, case_time_budgets
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
@@ -84,7 +85,7 @@ from core.views._edit_errors import (
 from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
-from core.views.case_goals import goals_context
+from core.views.case_goals import case_is_read_only, goals_context
 from core.views.mixins import (
     CasesRequiredMixin,
     FilteredPaginatedListMixin,
@@ -221,6 +222,7 @@ def _get_case_event_context(case, facility, user):
         )
     return {
         "active_legal_hold": active_legal_hold,
+        "case_read_only": case_is_read_only(case, active_legal_hold=active_legal_hold),
         # Refs #3123: a direct person hold also blocks new tasks for the person.
         "active_client_hold": active_legal_hold
         and case.client_id is not None
@@ -618,6 +620,10 @@ class CaseUpdateView(StaffRequiredMixin, CasesRequiredMixin, OwnerUpdateView):
 
     def processing_restricted(self, case):
         return case.client.processing_restricted
+
+    def read_only_message(self, case):
+        # Refs #3202: the service refuses every edit of a closed case; the form says so on opening.
+        return CASE_CLOSED_MESSAGE if case.status != Case.Status.OPEN else None
 
     def version_context(self, form, current_form):
         form.form_state_token = current_form.form_state_token

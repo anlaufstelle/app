@@ -62,7 +62,7 @@ Field values are stored as JSONB in PostgreSQL, keyed by stable `FieldTemplate.s
 
 ### Cases and Outcome Goals
 
-Not every contact is part of a case. Most interactions at a drop-in center are one-off visits. But when work with a person becomes sustained -- a counseling process, a housing referral spanning months -- a [case](glossary.md) can be opened to group related events. Cases contain [episodes](glossary.md) (distinct phases such as a crisis period or a referral process) and may track [outcome goals](glossary.md) and milestones to measure impact beyond simple activity counts.
+Not every contact is part of a case. Most interactions at a drop-in center are one-off visits. But when work with a person becomes sustained -- a counseling process, a housing referral spanning months -- a [case](glossary.md) can be opened to group related events. Cases contain [episodes](glossary.md) (distinct phases such as a crisis period or a referral process) and may track [outcome goals](glossary.md) and milestones to measure impact beyond simple activity counts. A closed case is read-only, even without a legal hold: case data, goals, milestones, episodes, time budget and contact assignments change only after a manager or application support reopens it. Deletion, legal holds and retention periods still apply, and the contacts themselves stay editable because they document the person ([ADR-056](../adr/056-schreibschutz-von-akten.md)).
 
 Facilities transfer document types, field templates, time windows and
 quick templates as a configuration package. Application support
@@ -418,5 +418,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 21d7e475085a16ddca2d1809710bdcfd96eb402b -->
+<!-- source-hash: ba9abcd6b1c4a9008d897f6df0df7539bb9280cb -->
 <!-- translation-date: 2026-12-10 -->

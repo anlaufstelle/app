@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 01:10+0100\n"
+"POT-Creation-Date: 2026-12-13 01:57+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19378,3 +19378,7 @@ msgstr "A time is only possible together with a due date. Please enter a date or
 #, python-brace-format
 msgid "{time} Uhr"
 msgstr "{time}"
+
+#: src/core/services/case/state_contract.py
+msgid "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
+msgstr "The case is closed. Changes are only possible after reopening it."

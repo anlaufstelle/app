@@ -239,7 +239,7 @@ def create_episode(case, user, *, title, started_at=None, ended_at=None, documen
     des Falls. Die Instanz des Aufrufers stammt aus einem Lesevorgang vor der
     Sperre; angelegt wird deshalb an der FRISCH gesperrten Fallzeile.
 
-    Ist der Fall dort nicht (mehr) offen, lehnt der Dienst mit
+    Ist der Fall dort nicht (mehr) offen, lehnt der Zustandsvertrag mit
     :data:`EPISODE_CASE_NOT_OPEN_MESSAGE` als ``ValidationError`` ab — am
     gesperrten Stand, vor der Modell-Methode. Die Absage traegt ihre Ursache
     so selbst: der Aufrufer muss sie nicht nachtraeglich aus einem erneuten,
@@ -252,9 +252,7 @@ def create_episode(case, user, *, title, started_at=None, ended_at=None, documen
     _assert_actor_facility(user, case.facility_id)
     lock_dynamic_protection(case.facility_id)
     ensure_module_enabled(case.facility_id, "episodes")
-    locked_case = lock_case_for_write(case)
-    if locked_case.status != locked_case.Status.OPEN:
-        raise ValidationError(EPISODE_CASE_NOT_OPEN_MESSAGE)
+    locked_case = lock_case_for_write(case, closed_message=EPISODE_CASE_NOT_OPEN_MESSAGE)
     started_at = started_at or timezone.localdate()
     validate_episode_dates(started_at, ended_at)
     document_type = resolve_entity_document_type(

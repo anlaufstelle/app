@@ -944,7 +944,7 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
     Cleanup bei Fehlern) und ``file_fields`` bleibt die ADD-Quelle. Mit
     ``staged_by_key`` wird ``file_fields`` nicht mehr gelesen.
     """
-    from core.retention.legal_holds import assert_attachment_owner_unheld
+    from core.services.case.state_contract import assert_attachment_owner_writable
 
     own_staging = staged_by_key is None
     staged_all: list = []
@@ -973,7 +973,8 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
             # genommen hat, wird hier nur bestaetigt und nicht aufgehalten.
             lock_batch_attachment_rows(owner, entry_ids, user=user, field_templates=new_row_templates)
             if entry_ids or new_row_templates:
-                assert_attachment_owner_unheld(owner)
+                # Refs #3202: deleted or redacted, then the hold, then the closed case.
+                assert_attachment_owner_writable(owner)
             original_data = dict(owner.data_json or {})
             for slug, ft, current_entries, attachments_by_pk in file_field_states:
                 current_entries = _apply_remove(slug, current_entries, attachments_by_pk, request_post, owner, user)
@@ -987,7 +988,7 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
             if owner.data_json != original_data:
                 if not entry_ids and not new_row_templates:
                     lock_owner_rows_in_facility_order(owner)
-                    assert_attachment_owner_unheld(owner)
+                    assert_attachment_owner_writable(owner)
                 owner.save(update_fields=["data_json"])
 
             # Refs #1956: Zwischen Staging und Anwendung kann die Markerlage

@@ -318,11 +318,13 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
         # Batch-Einstieg die Stufe fuer den ganzen Vorgang bereits genommen,
         # findet diese Abfrage die Zeilen gehalten vor und wartet nicht; eine
         # Behauptung des Aufrufers, sie sei erfolgt, liesse sich nicht pruefen.
-        from core.retention.legal_holds import assert_attachment_owner_unheld
         from core.services.attachments.crud import lock_owner_rows_in_facility_order
+        from core.services.case.state_contract import assert_attachment_owner_writable
 
         lock_owner_rows_in_facility_order(owner)
-        assert_attachment_owner_unheld(owner)
+        # Refs #3202: on the locked, fresh rows: deleted or redacted, then the
+        # legal hold, then the closed case (no new file, no new version).
+        assert_attachment_owner_writable(owner)
         # SPERR-REIHENFOLGE (Refs #2178): (1) Attachment-Zeile, (2) Advisory-Lock
         # der Einrichtung (Kontingent = Audit-Hashkette, ein einziger Key).
         # Dieselbe Reihenfolge haelt ``soft_delete_attachment_chain`` ein (erst

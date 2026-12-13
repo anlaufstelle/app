@@ -23,6 +23,7 @@ from core.retention.legal_holds import case_has_active_hold
 from core.services.case import cases_with_live_client, update_episode
 from core.services.case.cases import EventNotOnExpectedCaseError
 from core.services.case.episodes import close_episode, create_episode, set_event_episode
+from core.services.case.state_contract import CASE_CLOSED_MESSAGE
 from core.services.compliance import get_visible_event_or_404
 from core.services.dashboard.quick_templates import (
     apply_template,
@@ -37,7 +38,7 @@ from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import EpisodesRequiredMixin, PaginatedListMixin, StaffRequiredMixin, htmx_absage
-from core.views.utils import object_back_link, refuse_held_form
+from core.views.utils import object_back_link, refuse_held_form, refuse_read_only_form
 
 
 def _episode_context(case, form, *, is_edit: bool, episode=None) -> dict:
@@ -84,6 +85,16 @@ def _abgesagt(request, case, meldung):
 
 def _meldung(exc):
     return exc.messages[0] if exc.messages else str(exc)
+
+
+def _closed_case_form(request, exc):
+    """Whether a normal form submit meets the closed case (Refs #3202).
+
+    Such a refusal shows the form again with the input and the reason; an
+    HTMX submit and every other refusal keep :func:`_abgesagt`.
+    """
+    codes = {getattr(error, "code", None) for error in getattr(exc, "error_list", [])}
+    return "case_closed" in codes and request.headers.get("HX-Request") != "true"
 
 
 class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, PaginatedListMixin, View):
@@ -166,11 +177,12 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
 
     def get(self, request, case_pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
+        # The legal hold comes before the closed case (Refs #3202).
+        if case_has_active_hold(case):
+            return refuse_held_form(request, "core:case_detail", pk=case.pk)
         if case.status != Case.Status.OPEN:
             messages.error(request, _("Episoden können nur für offene Fälle erstellt werden."))
             return redirect("core:case_detail", pk=case.pk)
-        if case_has_active_hold(case):
-            return refuse_held_form(request, "core:case_detail", pk=case.pk)
 
         facility = request.current_facility
         entity = DocumentType.EntityType.EPISODE
@@ -193,10 +205,7 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     @method_decorator(ratelimit(key="user", rate=RATELIMIT_MUTATION, method="POST", block=True))
     def post(self, request, case_pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
-        if case.status != Case.Status.OPEN:
-            messages.error(request, _("Episoden können nur für offene Fälle erstellt werden."))
-            return redirect("core:case_detail", pk=case.pk)
-
+        # The service refuses a closed case on the locked row (Refs #3202).
         form = EpisodeForm(request.POST, facility=request.current_facility, user=request.user)
         if form.is_valid():
             try:
@@ -215,6 +224,9 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                     return self._render(request, case, form)
                 if hasattr(exc, "error_dict"):
                     add_dynamic_service_errors(form, exc)
+                    return self._render(request, case, form)
+                if _closed_case_form(request, exc):
+                    form.add_error(None, exc)
                     return self._render(request, case, form)
                 # The service rejected the freshly locked state; do not recheck the case here.
                 return _abgesagt(request, case, _meldung(exc))
@@ -235,6 +247,9 @@ class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
         episode = get_object_or_404(Episode, pk=pk, case=case)
         if case_has_active_hold(case):
             return refuse_held_form(request, "core:case_detail", pk=case.pk)
+        if case.status != Case.Status.OPEN:
+            # Refs #3202: the closed case file is read-only; the service refuses the save.
+            return refuse_read_only_form(request, CASE_CLOSED_MESSAGE, "core:case_detail", pk=case.pk)
         form = EpisodeForm(instance=episode, facility=request.current_facility, user=request.user)
         context = _episode_context(case, form, is_edit=True, episode=episode)
         return render(request, "core/cases/episode_form.html", context)
@@ -271,6 +286,10 @@ class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                     return render(request, "core/cases/episode_form.html", context)
                 if hasattr(exc, "error_dict"):
                     add_dynamic_service_errors(form, exc)
+                    context = _episode_context(case, form, is_edit=True, episode=episode)
+                    return render(request, "core/cases/episode_form.html", context)
+                if _closed_case_form(request, exc):
+                    form.add_error(None, exc)
                     context = _episode_context(case, form, is_edit=True, episode=episode)
                     return render(request, "core/cases/episode_form.html", context)
                 # The service rejected the freshly locked state; do not recheck the case here.

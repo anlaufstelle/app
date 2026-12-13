@@ -32,8 +32,15 @@ def test_case_assignment_rejects_unassignable_case(case_open, sample_event, staf
         )
         Case.objects.filter(pk=case_open.pk).update(document_type=case_type)
     # The caller's stale instance must not bypass the locked row's boundary.
-    with pytest.raises(ValidationError, match="Der Fall ist nicht mehr verfügbar oder nicht zugänglich"):
+    refusal = (
+        # Refs #3202: the closed case answers with the read-only message.
+        "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
+        if boundary == "closed"
+        else "Der Fall ist nicht mehr verfügbar oder nicht zugänglich."
+    )
+    with pytest.raises(ValidationError) as refused:
         assign_event_to_case(case_open, sample_event, staff_user)
+    assert refused.value.messages == [refusal]
     sample_event.refresh_from_db()
     assert sample_event.case_id is None
 

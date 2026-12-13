@@ -35,6 +35,14 @@ from core.utils.ratelimit import ratelimit
 from core.views.mixins import GoalsRequiredMixin, StaffRequiredMixin, htmx_absage
 
 
+def case_is_read_only(case, *, active_legal_hold):
+    """One template switch for "show the case file read-only": legal hold or closed case (Refs #3202).
+
+    The services refuse the writes either way; the case file only hides what they refuse.
+    """
+    return active_legal_hold or case.status != case.Status.OPEN
+
+
 def goals_context(case, user, *, active_legal_hold=None):
     if active_legal_hold is None:
         active_legal_hold = case_has_active_hold(case)
@@ -42,13 +50,14 @@ def goals_context(case, user, *, active_legal_hold=None):
     context = goal_contact_context(case, user, show_time_budget=show_budget)
     if active_legal_hold:
         context["can_change_goal_contacts"] = False
-    if show_budget and case.status == case.Status.OPEN and not active_legal_hold:
+    read_only = case_is_read_only(case, active_legal_hold=active_legal_hold)
+    if show_budget and not read_only:
         context["new_time_budget_form"] = TimeBudgetForm()
         for goal in context["goals"]:
             goal.time_budget_form = TimeBudgetForm(minutes=goal.time_budget_minutes)
             for milestone in goal.milestones.all():
                 milestone.time_budget_form = TimeBudgetForm(minutes=milestone.time_budget_minutes)
-    return {"case": case, "active_legal_hold": active_legal_hold, **context}
+    return {"case": case, "active_legal_hold": active_legal_hold, "case_read_only": read_only, **context}
 
 
 def _budget_fields(request):

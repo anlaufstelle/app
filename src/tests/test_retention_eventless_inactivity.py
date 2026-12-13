@@ -178,7 +178,6 @@ def test_attachment_purge_restarts_inactivity_period(
             facility=facility,
             client=idle_person,
             title="Closed case",
-            status=Case.Status.CLOSED,
             created_by=lead_user,
             document_type=doc,
         )
@@ -186,6 +185,10 @@ def test_attachment_purge_restarts_inactivity_period(
         owner.document_type = doc
         owner.save(update_fields=["document_type", "data_json"])
     attachment = _attach(facility, owner, field, lead_user, "retention.pdf")
+    if owner_kind == DocumentType.EntityType.CASE:
+        # The file comes first: a closed case file takes no new file (Refs #3202).
+        Case.objects.filter(pk=owner.pk).update(status=Case.Status.CLOSED, closed_at=timezone.now())
+        owner.refresh_from_db()
     Attachment.objects.filter(pk=attachment.pk).update(created_at=old, deleted_at=old if removed else None)
     if removed:
         owner.data_json = {}

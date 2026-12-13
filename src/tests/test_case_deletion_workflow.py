@@ -436,8 +436,9 @@ class TestTrashExpiryRedaction:
         assert case_event.client_id == trashed_case.client_id
 
     def test_attachments_and_markers_are_gone(
-        self, facility, settings_obj, trashed_case, authz_case_attachment, django_capture_on_commit_callbacks
+        self, facility, settings_obj, authz_case_attachment, trashed_case, django_capture_on_commit_callbacks
     ):
+        # The file is attached while the case is live; the trash then takes no new file.
         from core.services.file_vault import get_attachment_path
 
         path = get_attachment_path(authz_case_attachment)
@@ -456,7 +457,7 @@ class TestTrashExpiryRedaction:
         # Invariante I-M1 (ADR-039 §7): kein Marker ohne Zeile.
         assert "__files__" not in str(trashed_case.data_json)
 
-    def test_audit_failure_preserves_case_attachment(self, trashed_case, authz_case_attachment, monkeypatch):
+    def test_audit_failure_preserves_case_attachment(self, authz_case_attachment, trashed_case, monkeypatch):
         from core.services.case.deletion import anonymize_case
         from core.services.file_vault import get_attachment_path
 

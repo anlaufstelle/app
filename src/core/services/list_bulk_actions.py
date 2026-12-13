@@ -16,7 +16,12 @@ from django.utils.translation import gettext as _
 
 from core.constants import WORKITEM_BULK_MAX_IDS
 from core.models import Case, Client, DeletionRequest, Event, KnowledgeArticle, User
-from core.retention.legal_holds import ActiveLegalHoldError, active_hold_case_ids, active_hold_event_ids
+from core.retention.legal_holds import (
+    ActiveLegalHoldError,
+    active_hold_case_ids,
+    active_hold_event_ids,
+    case_has_active_hold,
+)
 from core.services.case import (
     approve_case_deletion,
     cases_with_live_client,
@@ -26,7 +31,7 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.deletion import _lock_person_and_case_then_request
-from core.services.case.state_contract import lock_case_for_status_change
+from core.services.case.state_contract import CASE_CLOSED_MESSAGE, lock_case_for_status_change
 from core.services.client import approve_client_deletion, create_or_get_client_deletion_request, reject_client_deletion
 from core.services.client.main import _lock_client_then_deletion_request
 from core.services.deletion import annotate_deletion_targets, held_deletion_request_ids
@@ -250,7 +255,7 @@ def _held_ids(request, kind, action, objects):
     return set()
 
 
-def _refusal(user, obj, action, held=frozenset()):
+def _refusal(user, obj, action, held=None):
     if obj is None:
         return _("Eintrag nicht verfügbar.")
     if isinstance(obj, KnowledgeArticle):
@@ -260,6 +265,11 @@ def _refusal(user, obj, action, held=frozenset()):
             return _("Der Artikel ist bereits archiviert.")
         if action == "reactivate" and not obj.archived_at:
             return _("Der Artikel ist bereits aktiv.")
+    if isinstance(obj, Case) and action == "assign" and obj.status != Case.Status.OPEN:
+        # The preview already knows the effective holds. During execution,
+        # a direct read keeps the hold refusal first on the current row.
+        held_case = obj.pk in held if held is not None else case_has_active_hold(obj)
+        return ActiveLegalHoldError().messages[0] if held_case else CASE_CLOSED_MESSAGE
     if isinstance(obj, Event) and not user.is_lead_or_admin and obj.created_by_id != user.pk:
         return _("Sie dürfen nur eigene Kontakte löschen.")
     if isinstance(obj, DeletionRequest):
@@ -271,7 +281,7 @@ def _refusal(user, obj, action, held=frozenset()):
             return _("Dieser Antrag ist nicht mehr offen.")
         if obj.merge_into_id or obj.stage_downgrade:
             return _("Zusammenführungen und Herabstufungen bitte einzeln prüfen.")
-    if obj.pk in held:
+    if held is not None and obj.pk in held:
         return ActiveLegalHoldError().messages[0]
     return ""
 

@@ -30,11 +30,18 @@ def linked_case(case_open, sample_event, facility, request):
     return case_open
 
 
+UNAVAILABLE = "Der Fall ist nicht mehr verfügbar oder nicht zugänglich."
+# Refs #3202: a closed case answers with the read-only message once the role may reach it.
+CLOSED = "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
+_REFUSAL = {"closed": CLOSED, "high": UNAVAILABLE}
+
+
 @pytest.mark.parametrize("linked_case", ["closed", "high"], indirect=True)
 @pytest.mark.parametrize("path", ["service", "view", "reassign"])
 def test_removal_rejects_unassignable_case(
-    linked_case, sample_event, staff_user, client, facility, client_identified, path
+    linked_case, sample_event, staff_user, client, facility, client_identified, path, request
 ):
+    refusal = _REFUSAL[request.node.callspec.params["linked_case"]]
     if path == "view":
         client.force_login(staff_user)
         response = client.post(
@@ -42,9 +49,9 @@ def test_removal_rejects_unassignable_case(
             HTTP_HX_REQUEST="true",
         )
         assert response.status_code == 409
-        assert "Der Fall ist nicht mehr verfügbar oder nicht zugänglich." in response.content.decode()
+        assert refusal in response.content.decode()
     else:
-        with pytest.raises(ValidationError, match="Der Fall ist nicht mehr verfügbar oder nicht zugänglich"):
+        with pytest.raises(ValidationError, match=refusal):
             if path == "reassign":
                 target = Case.objects.create(
                     facility=facility, client=client_identified, created_by=staff_user, title="Target case"
@@ -60,11 +67,16 @@ def test_removal_rejects_unassignable_case(
 
 
 @pytest.mark.parametrize("linked_case", ["closed"], indirect=True)
-@pytest.mark.parametrize("actor", ["lead_user", "admin_user", "assistant_user"])
-def test_removal_rejects_closed_case_for_every_role(linked_case, sample_event, request, actor):
+@pytest.mark.parametrize(
+    ("actor", "refusal"),
+    # The assistant may not link contacts at all and learns nothing about the case's status.
+    [("lead_user", CLOSED), ("admin_user", CLOSED), ("assistant_user", UNAVAILABLE)],
+)
+def test_removal_rejects_closed_case_for_every_role(linked_case, sample_event, request, actor, refusal):
     user = request.getfixturevalue(actor)
-    with pytest.raises(ValidationError, match="Der Fall ist nicht mehr verfügbar oder nicht zugänglich"):
+    with pytest.raises(ValidationError) as refused:
         remove_event_from_case(sample_event, user)
+    assert refused.value.messages == [refusal]
     sample_event.refresh_from_db()
     assert sample_event.case_id == linked_case.pk
     assert not AuditLog.objects.filter(action=AuditLog.Action.CASE_EVENT_REMOVED).exists()

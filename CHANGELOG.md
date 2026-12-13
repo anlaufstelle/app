@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Geschlossener Fall schreibgeschützt** (#3202) — Falldaten, Ziele, Meilensteine, Episoden und Dateien eines geschlossenen Falls ändern sich erst nach dem Wiedereröffnen, auch beim Zusammenführen von Personen; die Fallakte blendet sie aus. Kontakte, Aufgaben, Löschen und Legal Hold bleiben.
 - **Datenimport ohne Modul Personen** (#2788) — Ist das Modul „Personen“ ausgeschaltet, zeigt „Neuer Import“ jetzt einen Hinweis statt eines Formulars, das jede Datei ablehnt.
 - **Schnellvorlagen, alte Links und englische Hausverbote** (#3232) — Pakete und Typkopien übernehmen auch vorbelegten Titel, Art, Priorität und Kontaktstufe; v0.99.13 lädt solche Pakete nicht. Alte Links auf `/` mit Zeitstrom-Filtern oder `?view=uebergabe` antworten mit 404; Lesezeichen auf `/timeline/` oder `/handover/` umstellen. Die englische Oberfläche sagt durchgängig „Facility ban“.
 

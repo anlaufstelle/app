@@ -18,6 +18,7 @@ from core.seed.attachments import attach_files_to_client_and_case, attach_files_
 from core.seed.cases import (
     DEMO_TIME_BUDGETS,
     assign_events_to_cases,
+    close_seeded_cases,
     seed_cases,
     seed_episodes,
     seed_goals,
@@ -186,7 +187,7 @@ class Command(BaseCommand):
                 seed_clients_small(facility, users)
                 seed_events_small(facility)
                 clients = list(Client.objects.filter(facility=facility))
-                seed_cases(facility, users, clients, facility_cfg)
+                _created_cases, closures = seed_cases(facility, users, clients, facility_cfg)
                 seed_work_items(facility, users, clients, facility_cfg)
             else:
                 clients = seed_clients_bulk(facility, users, facility_cfg)
@@ -200,7 +201,7 @@ class Command(BaseCommand):
                         f"  {created_events - created_tally} Events + {created_tally} Strichliste "
                         f"für {facility.name} erstellt."
                     )
-                created_cases = seed_cases(facility, users, clients, facility_cfg)
+                created_cases, closures = seed_cases(facility, users, clients, facility_cfg)
                 if created_cases:
                     self.stdout.write(f"  {created_cases} Cases für {facility.name} erstellt.")
                 created_work_items = seed_work_items(facility, users, clients, facility_cfg)
@@ -234,7 +235,9 @@ class Command(BaseCommand):
             if time_budget_demo:
                 case_rows = case_rows.exclude(title__in=DEMO_TIME_BUDGETS)
             cases = list(case_rows)
-            created_episodes = seed_episodes(facility, users, cases, facility_cfg)
+            # Cases the seed closes below get no episode, as before (Refs #3202).
+            episode_cases = [case for case in cases if case.pk not in closures]
+            created_episodes = seed_episodes(facility, users, episode_cases, facility_cfg)
             if created_episodes:
                 self.stdout.write(f"  {created_episodes} Episoden für {facility.name} erstellt.")
             goals_created, milestones_created = seed_goals(facility, users, cases, facility_cfg)
@@ -248,6 +251,9 @@ class Command(BaseCommand):
                 self.stdout.write(f"  {assigned_events} Events Cases zugeordnet ({facility.name}).")
             if time_budget_demo and clients:
                 seed_time_budget_demo(facility, users[0], clients[0])
+            # A closed case file is read-only (Refs #3202): close only after
+            # episodes, goals, contact links and attachments are in place.
+            close_seeded_cases(closures)
 
             created_activities = seed_activities(facility, users, facility_cfg)
             if created_activities:

@@ -26,6 +26,8 @@ from ._helpers import django_shell, track_console_errors
 pytestmark = pytest.mark.e2e
 
 REFUSAL = "Der Fall ist nicht mehr verfügbar oder nicht zugänglich."
+# A closed case the role may reach answers with the read-only message (Refs #3202).
+CLOSED = "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
 
 
 def _seed(e2e_env, state: str) -> dict:
@@ -92,7 +94,7 @@ class TestClosedCase:
 
             response = _post_remove(staff, page, base_url, seed)
             assert response.status == 409
-            assert REFUSAL in response.text()
+            assert CLOSED in response.text()
             assert _linked_case(e2e_env, seed["event"]) == seed["case"], "the link must survive the refused request"
 
             with browser.new_context(storage_state=_lead_storage_state, locale="de-DE") as lead:

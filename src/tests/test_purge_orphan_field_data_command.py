@@ -232,3 +232,79 @@ class TestPurgeOrphanFieldData:
         event.refresh_from_db()
         assert case.data_json == {"anlass": "Miete"}
         assert event.data_json == {"dauer": 15}
+
+
+@pytest.mark.django_db
+class TestClosedCaseKeepsItsFields:
+    """A closed case file is read-only (Refs #3202): its orphan keys and those of its episodes stay.
+
+    Contacts of the closed case are no part of the read-only case file and are
+    cleaned as before; reopening the case lets the purge clean it again.
+    """
+
+    def _orphans(self, facility, case_event, episode):
+        from core.models import DocumentType, Episode, Event
+
+        rows = {"case": (Case, case_event.case_id), "episode": (Episode, episode.pk), "event": (Event, case_event.pk)}
+        for kind, (model, pk) in rows.items():
+            doc_type = DocumentType.objects.create(
+                facility=facility,
+                name=f"Typ ohne Felder {kind}",
+                entity_type=getattr(DocumentType.EntityType, kind.upper()),
+            )
+            model.objects.filter(pk=pk).update(document_type=doc_type, data_json={"orphan": "Rest"})
+        return rows
+
+    @staticmethod
+    def _data(rows):
+        return {kind: model.objects.get(pk=pk).data_json for kind, (model, pk) in rows.items()}
+
+    @pytest.mark.parametrize("dry_run", [False, True])
+    def test_closed_case_and_its_episode_keep_their_orphans(
+        self, facility, staff_user, lead_user, case_event, episode, dry_run
+    ):
+        from core.services.case import close_case
+
+        rows = self._orphans(facility, case_event, episode)
+        close_case(Case.objects.get(pk=case_event.case_id), lead_user)
+        # ``last_activity_at`` follows the cleaned contact (activity signal, a derived column).
+        columns = [f.attname for f in Case._meta.concrete_fields if f.attname != "last_activity_at"]
+        case_row = Case.objects.filter(pk=case_event.case_id).values(*columns).get()
+
+        out = StringIO()
+        call_command("purge_orphan_field_data", *(["--dry-run"] if dry_run else []), stdout=out)
+
+        expected_event = {"orphan": "Rest"} if dry_run else {}
+        assert self._data(rows) == {"case": {"orphan": "Rest"}, "episode": {"orphan": "Rest"}, "event": expected_event}
+        assert Case.objects.filter(pk=case_event.case_id).values(*columns).get() == case_row
+        assert "Fälle: 0/1 bereinigt" in out.getvalue()
+        assert out.getvalue().count("1 durch geschlossenen Fall geschützt") == 2
+
+    def test_reopened_case_is_cleaned_again(self, facility, staff_user, lead_user, case_event, episode):
+        from core.services.case import close_case, reopen_case
+
+        rows = self._orphans(facility, case_event, episode)
+        close_case(Case.objects.get(pk=case_event.case_id), lead_user)
+        reopen_case(Case.objects.get(pk=case_event.case_id), lead_user)
+
+        call_command("purge_orphan_field_data", stdout=StringIO())
+
+        assert self._data(rows) == {"case": {}, "episode": {}, "event": {}}
+
+    def test_hold_is_counted_before_the_closed_case(
+        self, facility, staff_user, lead_user, admin_user, case_event, episode
+    ):
+        from core.models import LegalHold
+        from core.services.case import close_case
+
+        rows = self._orphans(facility, case_event, episode)
+        close_case(Case.objects.get(pk=case_event.case_id), lead_user)
+        LegalHold.objects.create(
+            facility=facility, target_type="Case", target_id=case_event.case_id, reason="Sichern", created_by=admin_user
+        )
+
+        out = StringIO()
+        call_command("purge_orphan_field_data", stdout=out)
+
+        assert self._data(rows)["case"] == {"orphan": "Rest"}
+        assert "1 durch Aufbewahrungssperre geschützt, 0 durch geschlossenen Fall geschützt" in out.getvalue()

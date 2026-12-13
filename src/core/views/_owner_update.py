@@ -28,7 +28,8 @@ from core.views._edit_errors import (
     refresh_edit_visibility,
 )
 from core.views._owner_dynamic_fields import _file_field_slugs, _lock_invisible_document_type, _values_at_risk
-from core.views.utils import refuse_held_form
+from core.views.mixins import htmx_absage
+from core.views.utils import refuse_held_form, refuse_read_only_form
 
 
 class OwnerUpdateView(View):
@@ -38,6 +39,9 @@ class OwnerUpdateView(View):
             assert_record_unheld(owner)
         except ActiveLegalHoldError:
             return refuse_held_form(request, self.detail_url_name, pk=owner.pk)
+        read_only = self.read_only_message(owner)
+        if read_only is not None:
+            return refuse_read_only_form(request, read_only, self.detail_url_name, pk=owner.pk)
         form = self.owner_form(request, owner)
         type_locked = _lock_invisible_document_type(request, owner, form)
         doc_type = (
@@ -79,6 +83,10 @@ class OwnerUpdateView(View):
 
     def update_options(self, request, owner):
         return {"expected_updated_at": request.POST.get("expected_updated_at") or None}
+
+    def read_only_message(self, owner):
+        """Why the form must not open although no legal hold applies, or ``None``."""
+        return None
 
     def unavailable_redirect(self, owner):
         return None
@@ -205,6 +213,9 @@ class OwnerUpdateView(View):
     def rejected_edit(self, request, owner, form, data_form, restricted, old_data, error):
         response = self.unavailable_redirect(owner)
         if response is None and request.headers.get("HX-Request"):
+            if any(getattr(item, "code", None) == "case_closed" for item in getattr(error, "error_list", [])):
+                # Refs #3202: the read-only refusal swaps nothing; the form stays as it was.
+                return htmx_absage("; ".join(error.messages))
             response = redirect(self.update_url_name, pk=owner.pk)
         if response is not None:
             safe_messages = add_dynamic_service_errors(data_form, error, restricted)

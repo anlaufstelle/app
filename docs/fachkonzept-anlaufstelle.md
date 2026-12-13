@@ -693,6 +693,8 @@ Ein WorkItem ist ein operativer Eintrag: ein Hinweis oder eine Aufgabe. WorkItem
 
 Ein Fall ist eine Klammer um zusammenhängende Arbeit mit einer Person. Er hat einen Anfang und (optional) ein Ende, eine zuständige Person und einen Status.
 
+Ein geschlossener Fall ist schreibgeschützt, auch ohne Aufbewahrungssperre: Falldaten, Zuständigkeit, Wirkungsziele, Meilensteine, Episoden, Zeitbudget und Kontaktzuordnungen ändern sich erst nach dem Wiedereröffnen durch Leitung oder Anwendungsbetreuung. Löschen, Legal Hold und Aufbewahrungsfristen gelten weiter; die Kontakte selbst bleiben bearbeitbar, weil sie die Person dokumentieren ([ADR-056](adr/056-schreibschutz-von-akten.md)).
+
 #### Episode — Die Episode
 
 Eine Episode ist eine Phase innerhalb eines Falls. Sie bildet einen abgrenzbaren Abschnitt der Zusammenarbeit ab — z.B. eine Krisenphase, einen Vermittlungsprozess, eine stationäre Aufnahme.

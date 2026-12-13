@@ -27,8 +27,21 @@ Person nach Art. 18 eingeschraenkt      ``PROCESSING_RESTRICTED_MESSAGE``
 Person im Papierkorb/anonymisiert       ``CLIENT_WRITE_REVOKED_MESSAGE``
 Fall im Papierkorb/anonymisiert         ``STATUS_CHANGE_REDACTED_MESSAGE``
 Zeile weg oder Fall umgehaengt          ``STATUS_CHANGE_GONE_MESSAGE``
+Legal Hold auf Fall, Person, Kontakt    ``ActiveLegalHoldError``
+Fall geschlossen                        ``CASE_CLOSED_MESSAGE``
 sonst                                   die gesperrte, frische Zeile
 ======================================  ===================================
+
+**Ein geschlossener Fall ist schreibgeschuetzt** (Refs #3202, ADR-056): Die
+Pruefung steht in :func:`_locked_case` nach dem Legal Hold, damit unter einem
+Hold dessen Meldung gewinnt. Ausgenommen sind nur der Statuswechsel des Falls
+selbst (:func:`lock_case_for_status_change`, also Schliessen und
+Wiedereroeffnen, auch als Sammelaktion) und ``create_event``, das die
+Absage feldbezogen am Feld ``case`` meldet. Erreicht-Status und
+Meilenstein-Haken sind Inhalt der Akte: :func:`lock_goal_for_status_change`
+und :func:`lock_milestone_for_status_change` erben die Ausnahme nicht.
+Loeschen, Wiederherstellen und Tilgung laufen ueber ``_lock_case_chain`` und
+bleiben moeglich.
 
 **Sperrreihenfolge** ist die kanonische aus ADR-050 D5.5 und Refs #2268:
 Personenzeile zuerst — und zwar ueber den gemeinsamen, PK-geordneten Helfer
@@ -48,8 +61,9 @@ Restriktions-Schnittstelle fuer Berichtigung und Loeschworkflow) — dann faellt
 die erste Stufe weg und der Fall
 wuerde ohne vorangehende Personensperre genommen. Keine der fuenf
 Statusfunktionen wird heute aus einem dieser Kontexte gerufen (Produktivcode:
-nur die vier Views). Wer das aendert, muss die Personensperre hier
-ausdruecklich nachziehen, sonst geht die Ordnung still verloren.
+die Views und die Sammelaktionen der Fallliste). Wer das aendert, muss die
+Personensperre hier ausdruecklich nachziehen, sonst geht die Ordnung still
+verloren.
 
 **Derselbe Vertrag fuer die uebrigen Schreibvorgaenge an der Akte** (Refs
 #2329): Anlage und Bearbeitung eines Wirkungsziels
@@ -113,6 +127,59 @@ EVENT_WRITE_REDACTED_MESSAGE = _(
 #: gewechselt oder haengt inzwischen an einem anderen Fall.
 EVENT_WRITE_GONE_MESSAGE = _("Dieses Ereignis hat sich inzwischen geändert — bitte die Seite neu laden.")
 
+#: Der Fall ist geschlossen (Refs #3202). Eine Meldung fuer jeden abgelehnten
+#: Schreibvorgang an der Akte; sie nennt den Weg zurueck.
+CASE_CLOSED_MESSAGE = _("Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.")
+#: Die aeltere, genauere Absage, wenn der abgelehnte Vorgang ein Zeitbudget
+#: eines Ziels oder Meilensteins aendern wollte (Refs #2799).
+TIME_BUDGET_CLOSED_MESSAGE = _("Änderungen am Zeitbudget sind nur bei offenen Fällen möglich.")
+
+
+def assert_case_open(case, message=CASE_CLOSED_MESSAGE) -> None:
+    """Refuse a write to a closed case; ``case`` is the freshly locked row (Refs #3202).
+
+    For writes that lock the case without :func:`_locked_case`, such as the
+    contact links: the caller checks the deleted state and the legal hold
+    first, so the refusals keep the order of the contract.
+    """
+    if case.status != Case.Status.OPEN:
+        raise ValidationError(message, code="case_closed")
+
+
+def assert_attachment_owner_writable(owner) -> None:
+    """Refuse a file change the owner's current state does not allow (Refs #3202).
+
+    Called after :func:`~core.services.attachments.crud.lock_owner_rows_in_facility_order`
+    has locked the person and the owner row. Adding, replacing or removing a
+    file of a case changes its case file, so a case owner passes the contract
+    of this module on the fresh rows of its facility, not on the instance the
+    caller read earlier: a missing row, a revoked person or a case in the
+    trash or redacted is refused first, then the legal hold, then the closed
+    case. The hold is the attachment hold (``assert_attachment_owner_unheld``)
+    for every owner. Files of persons and contacts keep their rules;
+    destroying a file (``purge_attachment_chain``) is lifecycle and stays
+    possible.
+    """
+    from core.retention.legal_holds import assert_attachment_owner_unheld
+
+    locked = None
+    if isinstance(owner, Case):
+        client_id = _present(
+            Case.objects.filter(pk=owner.pk, facility_id=owner.facility_id).values_list("client_id", flat=True).first(),
+            CASE_WRITE_GONE_MESSAGE,
+        )
+        _raise_if_clients_revoked([client_id], owner.facility_id)
+        locked = _present(
+            Case.objects.filter(pk=owner.pk, client_id=client_id, facility_id=owner.facility_id)
+            .only("pk", "status", "is_deleted", "anonymized_at")
+            .first(),
+            CASE_WRITE_GONE_MESSAGE,
+        )
+        _assert_case_not_redacted(locked, CASE_WRITE_REDACTED_MESSAGE)
+    assert_attachment_owner_unheld(owner)
+    if locked is not None:
+        assert_case_open(locked)
+
 
 def _present(row, message=STATUS_CHANGE_GONE_MESSAGE):
     """Die Zeile — oder die Absage, wenn sie waehrend der Sperrwartezeit ging.
@@ -146,6 +213,12 @@ def _raise_if_clients_revoked(client_ids, facility_id) -> None:
         raise ValidationError(CLIENT_WRITE_REVOKED_MESSAGE)
 
 
+def _assert_case_not_redacted(case, message) -> None:
+    """Refuse a case in the trash or redacted; ``case`` is the locked, fresh row."""
+    if case.is_deleted or case.anonymized_at is not None:
+        raise ValidationError(message)
+
+
 def _locked_case(
     case_pk,
     client_id,
@@ -154,12 +227,20 @@ def _locked_case(
     redacted_message=STATUS_CHANGE_REDACTED_MESSAGE,
     gone_message=STATUS_CHANGE_GONE_MESSAGE,
     check_hold=True,
+    allow_closed=False,
+    closed_message=CASE_CLOSED_MESSAGE,
 ) -> Case:
     """Sperrt Person -> Fall und liefert die frische, gepruefte Fallzeile.
 
     ``facility_id`` scopt beide Abfragen auf die Einrichtung des Falls — die
     Einrichtung ist unveraenderlich, der Filter also gratis, und er haelt die
     Zugriffe innerhalb der Mandantengrenze (Muster ``_lock_case_chain``).
+
+    ``allow_closed`` laesst einen geschlossenen Fall durch; nur der
+    Statuswechsel und ``create_event`` setzen es (Moduldocstring).
+    ``closed_message`` ist die Meldung fuer den geschlossenen Fall oder eine
+    Funktion, die sie aus der gesperrten Zeile bestimmt — so behalten die
+    Budget- und Episodenpfade ihre genaueren Meldungen.
     """
     from core.services.client.main import CLIENT_WRITE_REVOKED_MESSAGE
     from core.services.client.restriction import assert_processing_allowed
@@ -184,12 +265,14 @@ def _locked_case(
         Case.objects.filter(pk=case_pk, client_id=client_id, facility_id=facility_id).select_for_update().first(),
         gone_message,
     )
-    if locked.is_deleted or locked.anonymized_at is not None:
-        raise ValidationError(redacted_message)
+    _assert_case_not_redacted(locked, redacted_message)
     if check_hold:
         from core.retention.legal_holds import assert_record_unheld
 
         assert_record_unheld(locked)
+    if not allow_closed and locked.status != Case.Status.OPEN:
+        message = closed_message(locked) if callable(closed_message) else closed_message
+        raise ValidationError(message, code="case_closed")
     return locked
 
 
@@ -205,11 +288,15 @@ def lock_case_for_status_change(case) -> Case:
     client_id, facility_id = _present(
         Case.objects.filter(pk=case.pk, facility_id=case.facility_id).values_list("client_id", "facility_id").first()
     )
-    return _locked_case(case.pk, client_id, facility_id)
+    return _locked_case(case.pk, client_id, facility_id, allow_closed=True)
 
 
 def lock_goal_for_status_change(goal) -> OutcomeGoal:
-    """Das Wirkungsziel fuer einen Statuswechsel — Person -> Fall -> Ziel."""
+    """Das Wirkungsziel fuer einen Statuswechsel — Person -> Fall -> Ziel.
+
+    Anders als beim Fall ist der Erreicht-Status Inhalt der Akte: am
+    geschlossenen Fall abgelehnt (Refs #3202).
+    """
     case_pk, client_id, facility_id = _present(
         OutcomeGoal.objects.filter(pk=goal.pk).values_list("case_id", "case__client_id", "case__facility_id").first()
     )
@@ -223,7 +310,8 @@ def lock_milestone_for_status_change(milestone) -> Milestone:
     Die Zielzeile wird mitgesperrt, obwohl der Statuswechsel sie nicht
     schreibt: sie ist die Stufe zwischen Fall und Meilenstein, und eine
     uebersprungene Stufe ist die naechste Reihenfolge, die niemand mit den
-    uebrigen vergleicht.
+    uebrigen vergleicht. Wie beim Ziel gilt der Schreibschutz des
+    geschlossenen Falls (Refs #3202).
     """
     goal_pk, case_pk, client_id, facility_id = _present(
         Milestone.objects.filter(pk=milestone.pk)
@@ -235,21 +323,13 @@ def lock_milestone_for_status_change(milestone) -> Milestone:
     return _present(Milestone.objects.filter(pk=milestone.pk, goal_id=goal_pk).select_for_update().first())
 
 
-def assert_time_budget_editable(case: Case) -> None:
-    """Check the case already locked by the content write path."""
-    from core.retention.legal_holds import assert_record_unheld
-
-    if case.status != Case.Status.OPEN:
-        raise ValidationError(_("Änderungen am Zeitbudget sind nur bei offenen Fällen möglich."))
-    assert_record_unheld(case)
-
-
-def lock_case_for_write(case) -> Case:
+def lock_case_for_write(case, *, closed_message=CASE_CLOSED_MESSAGE) -> Case:
     """Der Fall fuer einen inhaltlichen Schreibvorgang an seiner Akte (Refs #2329).
 
     Derselbe Vertrag wie :func:`lock_case_for_status_change` — Person -> Fall,
     frisch, gesperrt, geprueft —, nur mit den Meldungen fuer Vorgaenge, die
-    keinen Status wechseln (etwa das Anlegen eines Wirkungsziels).
+    keinen Status wechseln (etwa das Anlegen eines Wirkungsziels), und ohne
+    dessen Ausnahme fuer den geschlossenen Fall (Refs #3202).
     """
     client_id, facility_id = _present(
         Case.objects.filter(pk=case.pk, facility_id=case.facility_id).values_list("client_id", "facility_id").first(),
@@ -261,10 +341,11 @@ def lock_case_for_write(case) -> Case:
         facility_id,
         redacted_message=CASE_WRITE_REDACTED_MESSAGE,
         gone_message=CASE_WRITE_GONE_MESSAGE,
+        closed_message=closed_message,
     )
 
 
-def lock_goal_for_write(goal) -> OutcomeGoal:
+def lock_goal_for_write(goal, *, closed_message=CASE_CLOSED_MESSAGE) -> OutcomeGoal:
     """Das Wirkungsziel fuer eine Bearbeitung seiner Freitexte — Person -> Fall -> Ziel.
 
     Die Freitexte eines Ziels ersetzt die Tilgung (``redact_case_goals``);
@@ -281,6 +362,7 @@ def lock_goal_for_write(goal) -> OutcomeGoal:
         facility_id,
         redacted_message=CASE_WRITE_REDACTED_MESSAGE,
         gone_message=CASE_WRITE_GONE_MESSAGE,
+        closed_message=closed_message,
     )
     return _present(
         OutcomeGoal.objects.filter(pk=goal.pk, case_id=case_pk).select_for_update().first(),
@@ -383,7 +465,7 @@ def lock_event_for_case_link(event, target_case=None) -> tuple[Event, Case | Non
     return locked_event, target, cases.get(previous_case_id)
 
 
-def lock_milestone_for_write(milestone) -> Milestone:
+def lock_milestone_for_write(milestone, *, closed_message=CASE_CLOSED_MESSAGE) -> Milestone:
     """Der Meilenstein fuer seine Loeschung — Person -> Fall -> Ziel -> Meilenstein (Refs #2358).
 
     Derselbe Vertrag und dieselbe Sperrfolge wie
@@ -408,6 +490,7 @@ def lock_milestone_for_write(milestone) -> Milestone:
         facility_id,
         redacted_message=CASE_WRITE_REDACTED_MESSAGE,
         gone_message=CASE_WRITE_GONE_MESSAGE,
+        closed_message=closed_message,
     )
     _present(
         OutcomeGoal.objects.filter(pk=goal_pk, case_id=case_pk).select_for_update().only("pk").first(),

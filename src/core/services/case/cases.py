@@ -15,6 +15,7 @@ from core.models import Activity, AuditLog, Case, DocumentType, Event, Settings
 from core.modules import active_modules
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
+    CASE_CLOSED_MESSAGE,
     EVENT_WRITE_GONE_MESSAGE,
     _raise_if_clients_revoked,
     lock_case_for_status_change,
@@ -205,8 +206,9 @@ def create_case(
 # Spalten, die das Bearbeiten-Formular zeigt oder mitschickt (Refs #2359) —
 # ``attname``-Form, damit Instanz und ``values()`` dieselben Werte liefern.
 # ``status``/``closed_at`` stehen bewusst NICHT darin: sie aendern nur
-# :func:`close_case`/:func:`reopen_case`, und ein paralleler Statuswechsel ist
-# kein Konflikt mit dem Formular.
+# :func:`close_case`/:func:`reopen_case`, und ein paralleles Wiedereroeffnen ist
+# kein Konflikt mit dem Formular. Ein paralleles Schliessen lehnt seit #3202
+# der Zustandsvertrag ab, bevor der Fingerabdruck zaehlt.
 CASE_FORM_STATE_FIELDS = (
     "title",
     "time_budget_minutes",
@@ -253,6 +255,21 @@ def _case_form_state_unchanged(case, expected_form_state):
     return constant_time_compare(_case_form_state_token_from_values(case.pk, current), expected_form_state)
 
 
+def _closed_case_message(case, fields):
+    """The refusal on a closed case; a refused budget change keeps its own message (Refs #2799, #3202)."""
+
+    def message(locked):
+        if "time_budget_minutes" not in fields or not _time_budget_enabled(case.facility_id):
+            return CASE_CLOSED_MESSAGE
+        try:
+            requested = Case._meta.get_field("time_budget_minutes").clean(fields["time_budget_minutes"], case)
+        except ValidationError:
+            return CASE_CLOSED_MESSAGE
+        return CLOSED_CASE_BUDGET_LOCKED if requested != locked.time_budget_minutes else CASE_CLOSED_MESSAGE
+
+    return message
+
+
 @transaction.atomic
 def update_case(case, user, *, expected_updated_at=None, expected_form_state=None, **fields):
     """Update mutable fields on a case (title, lead_user,
@@ -272,12 +289,15 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
     Konflikt. Ohne Fingerabdruck (Default) gilt der Versionsvertrag
     unveraendert.
 
-    Die Rettung gilt nur fuer eine lebende Akte: VOR der Versionspruefung
-    laeuft der Zustandsvertrag (:func:`~core.services.case.state_contract.lock_case_for_write`)
-    auf der frisch gesperrten Zeile. Eine Akte im Papierkorb, eine getilgte
-    Akte oder die Akte einer Person im Papierkorb lehnt er mit seiner Meldung
-    ab — der Papierkorb aendert keine Formularspalte, nach „schliessen, dann
-    in den Papierkorb" passte der Fingerabdruck sonst weiterhin.
+    Die Rettung gilt nur fuer eine lebende, offene Akte: VOR der
+    Versionspruefung laeuft der Zustandsvertrag
+    (:func:`~core.services.case.state_contract.lock_case_for_write`) auf der
+    frisch gesperrten Zeile. Eine Akte im Papierkorb, eine getilgte Akte, die
+    Akte einer Person im Papierkorb und seit #3202 ein geschlossener Fall
+    lehnt er mit seiner Meldung ab — der Papierkorb aendert keine
+    Formularspalte, nach „schliessen, dann in den Papierkorb" passte der
+    Fingerabdruck sonst weiterhin. Gerettet wird damit nur noch eine Eingabe
+    nach parallelem Wiedereroeffnen.
 
     Ursprungs-Pinning (Refs #1786): ``client`` ist **kein** Update-Feld mehr.
     Die Personenzuordnung eines Falls entsteht beim Anlegen und ist danach
@@ -305,7 +325,7 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
     # Papierkorb gelegt wurde (der Papierkorb hebt ``updated_at`` nicht an und
     # aendert keine Formularspalte).
     lock_dynamic_protection(case.facility_id)
-    locked = lock_case_for_write(case)
+    locked = lock_case_for_write(case, closed_message=_closed_case_message(case, fields))
     try:
         check_version_conflict(case, expected_updated_at)
     except ValidationError as exc:
@@ -326,9 +346,6 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
         fields["time_budget_minutes"] = Case._meta.get_field("time_budget_minutes").clean(
             fields["time_budget_minutes"], case
         )
-        # #2799: the closed case file locks the budget; ``locked`` is the fresh row under lock.
-        if locked.status == Case.Status.CLOSED and fields["time_budget_minutes"] != locked.time_budget_minutes:
-            raise ValidationError(CLOSED_CASE_BUDGET_LOCKED, code="closed_case_budget_locked")
 
     # M2 P5 (Refs #1058): Dynamikdaten gegen den *effektiven* Typ pruefen —
     # also gegen den neu uebergebenen, sonst gegen den bestehenden. Wird nur
@@ -524,23 +541,28 @@ def assign_event_to_case(case, event, user):
     # Vertrag selbst, direkt nach den Personensperren.
     locked, target, previous = lock_event_for_case_link(event, case)
     # Refs #2533: apply the creation boundary to the freshly locked case.
-    from core.services.events.case_assignment import assert_case_assignable
+    # Refs #3202: access first, then the legal hold, then the closed case —
+    # the order of the write contract; the deleted state is refused above.
+    from core.retention.legal_holds import assert_record_unheld
+    from core.services.case.state_contract import assert_case_open
+    from core.services.events.case_assignment import assert_case_accessible
 
     if user is not None and not user_can_see_event(user, locked):
         raise ValidationError(_("Ereignis ist für diese Rolle nicht sichtbar."))
-    assert_case_assignable(target, user)
+    assert_case_accessible(target, user)
     if previous is not None and previous.pk != target.pk:
-        assert_case_assignable(previous, user)
+        assert_case_accessible(previous, user)
     previous_case_id = locked.case_id
-    if previous_case_id == target.pk:
+    if previous_case_id == target.pk and target.status == Case.Status.OPEN:
         event.refresh_from_db()
         return event
-    from core.retention.legal_holds import assert_record_unheld
-
     assert_record_unheld(locked)
     assert_record_unheld(target)
     if previous is not None:
         assert_record_unheld(previous)
+    assert_case_open(target)
+    if previous is not None:
+        assert_case_open(previous)
     # Nur die Zuordnung (und ihr Zeitstempel): die uebrigen Spalten gehoeren
     # der Bearbeitung und der Tilgung, nicht der Zuordnung.
     _save_event_case_link(locked, target)
@@ -578,8 +600,9 @@ def lock_case_contact_for_link(case, event, user, *, feature):
     from core.modules import module_enabled
     from core.retention.legal_holds import assert_record_unheld
     from core.services.case.goals import _assert_actor_facility
+    from core.services.case.state_contract import assert_case_open
     from core.services.compliance import user_can_see_event
-    from core.services.events.case_assignment import assert_case_assignable
+    from core.services.events.case_assignment import assert_case_accessible
 
     _assert_actor_facility(user, case.facility_id)
     if event.facility_id != case.facility_id:
@@ -589,9 +612,11 @@ def lock_case_contact_for_link(case, event, user, *, feature):
         raise EventNotOnExpectedCaseError(EVENT_WRITE_GONE_MESSAGE)
     if not user_can_see_event(user, locked) or not module_enabled(current_case.facility, feature):
         raise ValidationError(EVENT_WRITE_GONE_MESSAGE)
-    assert_case_assignable(current_case, user)
+    # Access, legal hold, closed case: the order of the write contract (Refs #3202).
+    assert_case_accessible(current_case, user)
     assert_record_unheld(current_case)
     assert_record_unheld(locked)
+    assert_case_open(current_case)
     return locked, current_case
 
 
@@ -631,13 +656,15 @@ def remove_event_from_case(event, user, *, expected_case=None):
     if previous_case is None:
         event.refresh_from_db()
         return event
-    from core.services.events.case_assignment import assert_case_assignable
-
-    assert_case_assignable(previous_case, user)
     from core.retention.legal_holds import assert_record_unheld
+    from core.services.case.state_contract import assert_case_open
+    from core.services.events.case_assignment import assert_case_accessible
 
+    # Access, legal hold, closed case: the order of the write contract (Refs #3202).
+    assert_case_accessible(previous_case, user)
     assert_record_unheld(locked)
     assert_record_unheld(previous_case)
+    assert_case_open(previous_case)
     _save_event_case_link(locked, None)
     audit_event(
         AuditLog.Action.CASE_EVENT_REMOVED,

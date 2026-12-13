@@ -90,6 +90,20 @@ def _lock_current_record(entity):
     return records.select_for_update(of=("self",)).first()
 
 
+def _closed_case(entity) -> bool:
+    """Whether ``entity`` is a closed case or an episode of one (Refs #3202).
+
+    A closed case file is read-only until it is reopened: its extra fields and
+    those of its episodes keep even their orphan keys. Read on the row locked
+    above; contacts and tasks are no part of the read-only case file.
+    """
+    if isinstance(entity, Case):
+        return entity.status != Case.Status.OPEN
+    if isinstance(entity, Episode):
+        return Case.objects.filter(pk=entity.case_id).values_list("status", flat=True).first() != Case.Status.OPEN
+    return False
+
+
 def _assert_unheld(entity):
     if isinstance(entity, Episode):
         assert_record_unheld(entity.case)
@@ -136,15 +150,15 @@ class Command(BaseCommand):
         verb = "Würde bereinigen" if dry_run else "Bereinigt"
         parts = [
             f"{label}: {cleaned}/{checked} bereinigt, {keys} Key(s) entfernt, {files} Datei-Waise(n) übersprungen, "
-            f"{held} durch Aufbewahrungssperre geschützt"
-            for label, (checked, cleaned, keys, files, held) in results.items()
+            f"{held} durch Aufbewahrungssperre geschützt, {closed} durch geschlossenen Fall geschützt"
+            for label, (checked, cleaned, keys, files, held, closed) in results.items()
         ]
         self.stdout.write(self.style.SUCCESS(f"{verb} — " + "; ".join(parts) + "."))
 
     def _purge_model(self, model, dry_run: bool):
         """Iteriere ``model`` und bereinige verwaiste Keys.
 
-        Rueckgabe ``(checked, cleaned, keys_removed, files_skipped, held)``.
+        Rueckgabe ``(checked, cleaned, keys_removed, files_skipped, held, closed)``.
         ``model.objects`` deckt auch soft-geloeschte Zeilen ab
         (``FacilityScopedManager``/``EventManager`` filtern ``is_deleted`` nicht)
         — anders als reencrypt_fields (Event: ``is_deleted=False`` als bekannte
@@ -152,9 +166,10 @@ class Command(BaseCommand):
         Reste im Papierkorb ueberdauern. ``files_skipped`` zaehlt verwaiste
         FILE-Marker, die bewusst NICHT geloescht werden (Refs #1725, s. Modul-
         Docstring) — auch bei Datensaetzen, bei denen sonst nichts zu bereinigen
-        ist.
+        ist. ``closed`` zaehlt Faelle und Episoden geschlossener Faelle, die
+        schreibgeschuetzt bleiben (Refs #3202); ein Hold geht vor.
         """
-        checked = cleaned = keys_removed = files_skipped = held = 0
+        checked = cleaned = keys_removed = files_skipped = held = closed = 0
         for entity in model.objects.iterator(chunk_size=500):
             checked += 1
             _, removed, skipped_files = _purge_entity_data_json(entity)
@@ -177,6 +192,9 @@ class Command(BaseCommand):
                 except ActiveLegalHoldError:
                     held += 1
                     continue
+                if _closed_case(entity):
+                    closed += 1
+                    continue
                 cleaned += 1
                 keys_removed += len(removed)
                 if not dry_run:
@@ -185,4 +203,4 @@ class Command(BaseCommand):
                     if hasattr(entity, "updated_at"):
                         fields.append("updated_at")
                     entity.save(update_fields=fields)
-        return checked, cleaned, keys_removed, files_skipped, held
+        return checked, cleaned, keys_removed, files_skipped, held, closed

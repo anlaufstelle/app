@@ -286,7 +286,8 @@ def attach_files_to_client_and_case(facility: Facility, users: list[User]) -> in
             created += 1
 
     if not Attachment.objects.filter(facility=facility, case__isnull=False).exists():
-        case = _first_unheld_owner(Case.objects.filter(facility=facility, is_deleted=False))
+        # A closed case file is read-only (Refs #3202); the live AuthZ audit calls this after the seed closed cases.
+        case = _first_unheld_owner(Case.objects.filter(facility=facility, is_deleted=False, status=Case.Status.OPEN))
         if case is not None:
             case.document_type = _owner_doc_type(
                 facility, CASE_DOC_TYPE_NAME, DocumentType.EntityType.CASE, field_template

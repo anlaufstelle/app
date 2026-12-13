@@ -733,7 +733,7 @@ If the duplicate already exists:
 What happens:
 
 - **Events, cases, tasks and the recent-visits list move completely** to the target record. For the additional details, the target keeps its values; values from the source only fill empty fields. The contact stage rises to the higher of the two -- never the other way around.
-- The dissolved record disappears from list, search and selection fields and sits in the **trash** with the note "merged into ...". Until the trash period expires, the application support can use **Revert merge** there -- the moved entries return; entries newly documented since the merge stay with the target. After that, the empty shell is anonymized for good like any deleted person; the reference to the target remains. If a **legal hold** covers either record, reverting is not possible while it lasts -- the application support gets a corresponding message. Reverting is also refused if the kept person had no document type before the merge and holds values in extra fields the merge did not fill (including fields first filled since): empty those fields first, then revert again -- the message says so.
+- The dissolved record disappears from list, search and selection fields and sits in the **trash** with the note "merged into ...". Until the trash period expires, the application support can use **Revert merge** there -- the moved entries return; entries newly documented since the merge stay with the target. After that, the empty shell is anonymized for good like any deleted person; the reference to the target remains. If a **legal hold** covers either record, reverting is not possible while it lasts -- the application support gets a corresponding message. Reverting is also refused if the kept person had no document type before the merge and holds values in extra fields the merge did not fill (including fields first filled since): empty those fields first, then revert again -- the message says so. A closed case is read-only: if merging, approving the request or reverting would move it to the other person, the action is refused with the message "The case is closed. Changes are only possible after reopening it."; the lead or the application support reopens the case first.
 - In an **Art. 15 GDPR access record**, the target record states in its "Merges" section which record was merged into it and when; the access record of the dissolved record conversely states "Merged into". The access log of the dissolved record stays with its own dataset -- a request covering the full history of both predecessors is answered with **both** access records.
 
 > **Offline:** Data of the dissolved record cached on devices is discarded at the next sync. If an event for it was **already documented offline** but not yet transmitted, it is not silently rebooked to the target record -- as with a deletion, it goes to the **conflict list** (dead letter) for follow-up, so that nothing is rewritten in the documenting person's name without their knowledge.
@@ -1249,7 +1249,7 @@ A case groups related contacts. Case management stays enabled unless application
 
 > **Access:** Case management is available to **social workers**, **managers**, and **application support**. Assistants do not have access.
 
-**Time budget.** The time budget is only available if application support has turned on the **Time budget** module (below **Cases**) under **Management → Settings → Modules**; it is off by default. You then set a planned budget in hours and minutes when creating or editing a case, from one minute up to 10,000 hours. The case record shows planned, used and remaining time in hours and minutes, for example “1 h 15 min”; an exceeded budget shows the remaining time with a minus sign. It also shows how many contacts have no duration. Used and remaining time are based on the contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. For a closed case the budget fields are locked and the reason is shown at the field; reopen the case to change the budget.
+**Time budget.** The time budget is only available if application support has turned on the **Time budget** module (below **Cases**) under **Management → Settings → Modules**; it is off by default. You then set a planned budget in hours and minutes when creating or editing a case, from one minute up to 10,000 hours. The case record shows planned, used and remaining time in hours and minutes, for example “1 h 15 min”; an exceeded budget shows the remaining time with a minus sign. It also shows how many contacts have no duration. Used and remaining time are based on the contacts your role may see; social workers and managers can therefore see different figures. A contact whose duration field your role may not see counts as a contact without duration. A closed case is read-only, including its budget; reopen the case to change the budget.
 
 Budgets are editable in open cases without a legal hold.
 
@@ -1295,7 +1295,7 @@ The detail page of a case (`/cases/<id>/`) is divided into three sections:
 - Link to the associated person
 - Case owner, created on, created by
 - Type-bound additional fields, including the standard description when visible
-- Buttons: **Edit**, **Close** or **Reopen**
+- Buttons: **Edit**, **Close** or **Reopen**; a closed case has no **Document contact** and no **Edit**, its menu offers **Reopen** (managers and application support) and **Delete**
 
 **Left column -- Contacts:**
 - All contacts (events) assigned to the case, sorted chronologically
@@ -1316,6 +1316,8 @@ If an episode has changed since its edit form was opened, saving is refused. A m
 3. Change the title, case owner, document type or its additional fields. The assigned person stays fixed.
 4. Click **Save**.
 
+Only an open case can be edited. If the case has been closed in the meantime, the form does not open; on saving, the notice “The case is closed. Changes are only possible after reopening it.” appears and your input stays in the form.
+
 ### Closing and Reopening a Case
 
 When work on a case is finished, the case can be closed.
@@ -1329,6 +1331,8 @@ A closed case can be reopened at any time:
 2. Click **Reopen**.
 
 > **Important:** Only **managers** and **application support** can close and reopen cases.
+
+**A closed case is read-only**, even without a legal hold. Case data and case owner, outcome goals with their achieved status, milestones, episodes, the time budget and the assignment of contacts can only be changed after reopening. Achieved status and milestone check marks are shown as text. Reopening, deleting or the deletion request, **Manage legal hold** and **Create task** remain available. The contacts themselves stay editable, because they document the person. The case list action **Change responsible caseworker** also marks closed cases as not changeable.
 
 ### Deleting a Case
 
@@ -1384,7 +1388,7 @@ An **episode** is a distinct phase within a case. For example, if a person enter
    - **End:** End date (optional -- leave blank if the episode is still ongoing).
 3. Click **Save**.
 
-> **Note:** Episodes can only be created for **open** cases.
+> **Note:** Episodes can only be created, edited and closed in **open** cases.
 
 **Editing an episode:** Click **Edit** next to the episode to adjust the title, type-bound additional fields, start, or end date.
 
@@ -1410,6 +1414,8 @@ This section appears in the case record when your facility has enabled **Outcome
 **Outcome goals** document what the work on a case should achieve -- e.g., "Stable housing situation" or "Connection to addiction counseling". Each goal can be broken down into specific **milestones**.
 
 Outcome goal and milestone titles may contain at most **200 characters**. This also applies when editing a goal title.
+
+Outcome goals and milestones can only be created, edited, toggled or deleted in **open** cases. For a closed case the case record shows status and milestones as text.
 
 Choose a contact from the case at an outcome goal and select a milestone if needed. **Link contact** saves your selection. The goal or milestone shows the date, type and available duration. Use **Unlink from outcome goal** in the contact list to remove the link.
 
@@ -1505,5 +1511,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: a13a87dc3a2a330933d63737b89b63169af32e20 -->
+<!-- source-hash: ecf4f483b78f752d35cd0e02c02cd58ffa6f3994 -->
 <!-- translation-date: 2026-12-12 -->

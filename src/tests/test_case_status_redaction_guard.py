@@ -156,7 +156,8 @@ class TestFallstatusUeberschreibtParalleleInhalteNicht:
 
     def test_reopen_case_ueberschreibt_den_parallel_geaenderten_titel_nicht(self, case_closed, staff_user):
         alte_instanz = _zweite_instanz(case_closed)
-        update_case(case_closed, staff_user, title="Parallel vergebener Titel")
+        # Refs #3202: update_case refuses a closed case; the column write stands for any parallel change.
+        Case.objects.filter(pk=case_closed.pk).update(title="Parallel vergebener Titel")
 
         reopen_case(alte_instanz, staff_user)
 

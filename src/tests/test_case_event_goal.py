@@ -109,8 +109,10 @@ def test_closed_case_rejects_goal_assignment_from_a_stale_form(contact, case_ope
     goal = create_goal(case_open, staff_user, "Beratung")
     close_case(Case.objects.get(pk=case_open.pk), staff_user)
 
-    with pytest.raises(ValidationError, match="Fall ist nicht mehr verfügbar"):
+    with pytest.raises(ValidationError) as refused:
         set_event_goal(case_open, contact, staff_user, goal=goal)
+    # Refs #3202: the read-only message of the closed case.
+    assert refused.value.messages == ["Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."]
 
     contact.refresh_from_db()
     assert contact.goal_id is None

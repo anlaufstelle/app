@@ -156,16 +156,11 @@ def test_case_state_blocks_budget_changes_at_all_levels(
 
     client.force_login(staff_user)
     response = client.get(reverse("core:case_update", args=[case_open.pk]))
-    if blocker == "closed":
-        # A closed case still displays its budget with disabled controls (Refs #3144).
-        assert response.status_code == 200
-        fields = response.context["form"].fields
-        assert fields["time_budget_hours"].widget.attrs["disabled"] is True
-        assert fields["time_budget_remainder"].widget.attrs["disabled"] is True
-    else:
-        # A hold sends the user back to the read-only case (Refs #3139).
-        assert response.status_code == 302
-        assert response["Location"] == reverse("core:case_detail", args=[case_open.pk])
+    # A hold (Refs #3139) and a closed case (Refs #3202) send the user back to the read-only case.
+    # The disabled budget controls of a closed case show in the redisplay after a refused save
+    # (``test_case_time_budget.py``).
+    assert response.status_code == 302
+    assert response["Location"] == reverse("core:case_detail", args=[case_open.pk])
     detail = client.get(reverse("core:case_detail", args=[case_open.pk]))
     assert "new_time_budget_form" not in detail.context
 
