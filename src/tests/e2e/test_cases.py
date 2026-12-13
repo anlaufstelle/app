@@ -307,13 +307,10 @@ class TestEpisodes:
         page.locator("#main-content button[type='submit']").click()
         page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/"))
 
-        # "Abschließen"-Button klicken
-        page.locator("button:has-text('Abschließen')").click()
-        page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/"))
-        page.wait_for_load_state("domcontentloaded")
-
-        # Episode zeigt "abgeschlossen"
-        assert page.locator("text=abgeschlossen").first.is_visible()
+        toggle = page.get_by_role("button", name=re.compile(re.escape(episode_title)))
+        toggle.click()
+        page.get_by_role("button", name="Abschließen", exact=True).click()
+        expect(toggle).to_contain_text("abgeschlossen")
 
 
 class TestGoalsAndMilestones:

@@ -4,14 +4,9 @@ Region "Episoden" of the case file (Refs #3203). Head: collapse button, heading
 with count and running episodes (``_episodes_tally.html``), "Neue Episode"
 (only while the case is writable). Body: ``episode_list.html``.
 
-Interface for the package that replaces the body: context ``case``,
-``episodes`` (with ``contacts`` and, with the module time_budget,
-``contact_minutes``), ``episodes_running``, ``events``,
-``episode_selected_contact``, ``suggested_episode_id``,
-``can_change_case_events``, ``case_read_only``. ids ``#case-episodes`` (named
-region, anchor of the contact selection), ``#case-episodes-body``,
-``#case-episodes-tally``, ``#case-episodes-heading``. Episode actions reload
-the page, so the head needs no out-of-band swap.
+Episode actions swap ``#episodes-section`` in the body and update the status
+and tally out of band. ``#case-episodes`` is also the anchor of the plain
+POST redirect when JavaScript is unavailable.
 {% endcomment %}
 <section id="case-episodes" class="min-w-0" aria-labelledby="case-episodes-heading" x-data="collapsibleGroup" data-testid="case-region-episodes">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-[34px] mb-2">
@@ -27,6 +22,7 @@ the page, so the head needs no out-of-band swap.
         </a>
         {% endif %}
     </div>
+    <p id="episodes-status" role="status" class="sr-only">{{ episodes_status }}</p>
     <div id="case-episodes-body" x-show="open">
         {% include "core/cases/partials/episode_list.html" %}
     </div>

@@ -22,7 +22,7 @@ from core.models.episode import Episode
 from core.retention.legal_holds import case_has_active_hold
 from core.services.case import cases_with_live_client, update_episode
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.episodes import close_episode, create_episode, set_event_episode
+from core.services.case.episodes import close_episode, create_episode, episode_cards_context, set_event_episode
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE
 from core.services.compliance import get_visible_event_or_404
 from core.services.dashboard.quick_templates import (
@@ -37,6 +37,7 @@ from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
+from core.views.cases import _get_case_event_context
 from core.views.mixins import EpisodesRequiredMixin, PaginatedListMixin, StaffRequiredMixin, htmx_absage
 from core.views.utils import object_back_link, refuse_held_form, refuse_read_only_form
 
@@ -97,6 +98,23 @@ def _closed_case_form(request, exc):
     return "case_closed" in codes and request.headers.get("HX-Request") != "true"
 
 
+def _render_episode_action(request, case, status, *, refresh_contacts=False):
+    events = _get_case_event_context(case, request.current_facility, request.user)
+    return render(
+        request,
+        "core/cases/partials/_episodes_swap.html",
+        {
+            "case": case,
+            **events,
+            **episode_cards_context(
+                case, request.user, events["events"], include_candidates=events["can_change_case_events"]
+            ),
+            "episodes_status": status,
+            "refresh_contacts": refresh_contacts,
+        },
+    )
+
+
 class EpisodeTemplateCaseView(StaffRequiredMixin, EpisodesRequiredMixin, PaginatedListMixin, View):
     """Pick an open case for an episode template from the dashboard."""
 
@@ -136,8 +154,12 @@ class EpisodeContactLinkView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     def post(self, request, case_pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         event_id = request.POST.get("event_id")
+        htmx = request.headers.get("HX-Request") == "true"
         if not event_id:
-            messages.error(request, _("Kein Ereignis ausgewählt."))
+            message = _("Kein Ereignis ausgewählt.")
+            if htmx:
+                return htmx_absage(message)
+            messages.error(request, message)
             return redirect("core:case_detail", pk=case.pk)
 
         episode_id = request.POST.get("episode_id")
@@ -153,12 +175,16 @@ class EpisodeContactLinkView(StaffRequiredMixin, EpisodesRequiredMixin, View):
         except EventNotOnExpectedCaseError:
             raise Http404 from None
         except ValidationError as exc:
+            if htmx:
+                return htmx_absage(_meldung(exc))
             messages.error(request, _meldung(exc))
         else:
-            messages.success(
-                request,
-                _("Kontakt wurde zugeordnet.") if episode is not None else _("Kontakt wurde von der Episode gelöst."),
+            message = (
+                _("Kontakt wurde zugeordnet.") if episode is not None else _("Kontakt wurde von der Episode gelöst.")
             )
+            if htmx:
+                return _render_episode_action(request, case, message, refresh_contacts=True)
+            messages.success(request, message)
         return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-episodes")
 
 
@@ -314,5 +340,8 @@ class EpisodeCloseView(StaffRequiredMixin, EpisodesRequiredMixin, View):
             close_episode(episode, request.user)
         except ValidationError as exc:
             return _abgesagt(request, case, _meldung(exc))
-        messages.success(request, _("Episode wurde abgeschlossen."))
+        status = _("Episode wurde abgeschlossen.")
+        if request.headers.get("HX-Request") == "true":
+            return _render_episode_action(request, case, status)
+        messages.success(request, status)
         return redirect("core:case_detail", pk=case.pk)

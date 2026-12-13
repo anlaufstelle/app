@@ -282,16 +282,51 @@ document.addEventListener("alpine:init", () => {
         }
     }
 
+    function handleDisclosure(root, event) {
+        const cancel = event.target.closest("[data-disclosure-cancel]");
+        if (cancel && root.contains(cancel)) {
+            cancelDisclosure(cancel.dataset.disclosureCancel);
+            return;
+        }
+        const button = event.target.closest("[data-disclosure]");
+        if (button && root.contains(button)) toggleDisclosure(button);
+    }
+
+    Alpine.data("episodeSection", () => ({
+        onClick(event) {
+            handleDisclosure(this.$el, event);
+        },
+        preserveCardsInFragment(event) {
+            const { target, fragment } = event.detail;
+            if (target !== this.$el || !fragment) return;
+            for (const body of this.$el.querySelectorAll("[data-episode-body]:not([hidden])")) {
+                const nextBody = fragment.getElementById(body.id);
+                if (!nextBody) continue;
+                nextBody.hidden = false;
+                fragment.querySelector(`[aria-controls="${body.id}"]`)?.setAttribute("aria-expanded", "true");
+            }
+        },
+        preserveOpenCards(event) {
+            const detail = event.detail;
+            if (detail.target !== this.$el || !detail.shouldSwap || detail.isError) return;
+            const openCards = Array.from(this.$el.querySelectorAll("[data-episode-body]:not([hidden])"), (body) => body.id);
+            const focusId = detail.requestConfig?.elt?.closest("form")?.dataset.focusAfter;
+            const restore = (settled) => {
+                if (settled.detail.xhr !== detail.xhr) return;
+                document.removeEventListener("htmx:afterSettle", restore);
+                const fresh = document.getElementById("episodes-section");
+                if (!fresh) return;
+                for (const id of openCards) setPanel(id, true);
+                (document.getElementById(focusId) || fresh).focus();
+            };
+            document.addEventListener("htmx:afterSettle", restore);
+        },
+    }));
+
     /** Goal cards: panels, title check, open panels and drafts across successful HTMX swaps. */
     Alpine.data("goalsSection", () => ({
         onClick(event) {
-            const cancel = event.target.closest("[data-disclosure-cancel]");
-            if (cancel && this.$el.contains(cancel)) {
-                cancelDisclosure(cancel.dataset.disclosureCancel);
-                return;
-            }
-            const button = event.target.closest("[data-disclosure]");
-            if (button && this.$el.contains(button)) toggleDisclosure(button);
+            handleDisclosure(this.$el, event);
         },
         // A title of blanks fails in the browser, at the field, like an empty one.
         checkTitle(event) {

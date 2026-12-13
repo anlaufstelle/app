@@ -95,21 +95,32 @@ def test_detail_group_mouse_keyboard_and_independent_visibility(authenticated_pa
     errors = track_console_errors(page)
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(base_url + grouped_detail["url"], wait_until="domcontentloaded")
+    detail = page
+    if grouped_detail["kind"] == "episode":
+        # Refs #3205: open the episode card before testing its own detail groups.
+        episode_id = grouped_detail["record"]
+        toggle = page.locator(f"#episode-{episode_id}-toggle")
+        detail = page.locator(f"#episode-{episode_id}-body")
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(detail).to_be_hidden()
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(detail).to_be_visible()
     if grouped_detail["kind"] == "case":
         # Refs #3203: the case file shows its groups as rows of the card "Falldaten",
         # a collapsible row with its own toggle button instead of <details>.
-        group = page.locator(f'section[data-field-group="{grouped_detail["collapsible"]}"]')
+        group = detail.locator(f'section[data-field-group="{grouped_detail["collapsible"]}"]')
         summary = group.get_by_role("button", name="Klappbare Details")
     else:
-        group = page.locator(f'details[data-field-group="{grouped_detail["collapsible"]}"]')
+        group = detail.locator(f'details[data-field-group="{grouped_detail["collapsible"]}"]')
         summary = group.locator("summary")
     value = group.get_by_text("Einklappbarer Vergleichswert", exact=True)
-    fixed = page.locator(f'section[data-field-group="{grouped_detail["fixed"]}"]')
+    fixed = detail.locator(f'section[data-field-group="{grouped_detail["fixed"]}"]')
     expect(value).to_be_visible()
     expect(fixed.get_by_text("Stets sichtbarer Vergleichswert", exact=True)).to_be_visible()
     summary.click()
     expect(value).to_be_hidden()
-    expect(page.get_by_text("Freier Vergleichswert", exact=True)).to_be_visible()
+    expect(detail.get_by_text("Freier Vergleichswert", exact=True)).to_be_visible()
     expect(fixed.get_by_text("Stets sichtbarer Vergleichswert", exact=True)).to_be_visible()
     summary.press("Enter")
     expect(value).to_be_visible()

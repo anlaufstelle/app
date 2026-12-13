@@ -1,0 +1,95 @@
+{% load core_tags i18n %}
+{% with eid=episode.pk|stringformat:"s" %}
+<div id="episode-{{ episode.pk }}" class="card">
+    <h3 class="px-3 py-1">
+        <button type="button" id="episode-{{ episode.pk }}-toggle" data-disclosure aria-expanded="false"
+                aria-controls="episode-{{ episode.pk }}-body"
+                class="group flex w-full items-center gap-2 min-h-11 md:min-h-[34px] py-1.5 text-left">
+            <span class="min-w-0 flex-1">
+                <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span class="text-sm font-semibold text-ink break-words">{{ episode.title }}</span>
+                    {% if episode.ended_at %}
+                    <span class="rounded-full px-2 py-0.5 text-xs font-medium bg-canvas text-ink-soft">{% trans "abgeschlossen" %}</span>
+                    {% else %}
+                    <span class="rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 text-green-700">{% trans "aktiv" %}</span>
+                    {% endif %}
+                </span>
+                <span class="block mt-0.5 text-[12px] font-normal text-ink-muted">
+                    {{ episode.started_at|date:"DATE_FORMAT" }} –
+                    {% if episode.ended_at %}{{ episode.ended_at|date:"DATE_FORMAT" }}{% else %}{% trans "laufend" %}{% endif %}
+                    · {{ episode.contact_count }}
+                    {% if "time_budget" in user.facility_features %}
+                    · {% blocktranslate with minutes=episode.contact_minutes|floatformat:"-1" %}{{ minutes }} Min. erfasst{% endblocktranslate %}
+                    {% endif %}
+                </span>
+            </span>
+            <svg aria-hidden="true" class="w-4 h-4 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+        </button>
+    </h3>
+    <div id="episode-{{ episode.pk }}-body" hidden data-episode-body class="grid gap-3 border-t border-subtle-soft px-3.5 py-3">
+        {% entity_dynamic_details episode request.user %}
+        {% if episode.contacts %}
+        <h4 id="episode-{{ episode.pk }}-contacts-heading" class="text-[12px] font-semibold text-ink-soft">{% trans "Kontakte" %}</h4>
+        <ul class="grid gap-1" aria-labelledby="episode-{{ episode.pk }}-contacts-heading">
+            {% for contact in episode.contacts %}
+            <li class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <a class="inline-flex min-h-11 md:min-h-[34px] flex-wrap items-center gap-x-2 gap-y-0.5 text-accent hover:underline" href="{% url 'core:event_detail' contact.pk %}">
+                    <span class="font-mono">{{ contact.occurred_at|date:"DATETIME_FORMAT" }}</span> · {{ contact.document_type.name }}
+                    {% if contact.duration_minutes != None %}
+                    · {% blocktranslate with minutes=contact.duration_minutes|floatformat:"-1" %}{{ minutes }} Min.{% endblocktranslate %}
+                    {% endif %}
+                </a>
+                {% if can_change_case_events %}
+                <form method="post" action="{% url 'core:episode_contact_link' case.pk %}"
+                      hx-post="{% url 'core:episode_contact_link' case.pk %}" hx-target="#episodes-section" hx-swap="outerHTML"
+                      data-focus-after="episode-{{ episode.pk }}-toggle">
+                    {% csrf_token %}
+                    <input type="hidden" name="event_id" value="{{ contact.pk }}">
+                    <button type="submit" aria-label="{% trans 'Von der Episode lösen' %}" title="{% trans 'Von der Episode lösen' %}"
+                            class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Lösen" %}</button>
+                </form>
+                {% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% endif %}
+        {% if not case_read_only %}
+        <div class="flex flex-wrap items-center justify-end gap-2">
+            {% if episode.candidate_contacts %}
+            <button type="button" data-disclosure aria-expanded="false" aria-controls="episode-{{ episode.pk }}-assign"
+                    class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] me-auto px-3">{% trans "+ Kontakt zuordnen" %}</button>
+            {% endif %}
+            {% if not episode.ended_at %}
+            <form method="post" action="{% url 'core:episode_close' case_pk=case.pk pk=episode.pk %}"
+                  hx-post="{% url 'core:episode_close' case_pk=case.pk pk=episode.pk %}" hx-target="#episodes-section" hx-swap="outerHTML"
+                  data-focus-after="episode-{{ episode.pk }}-toggle">
+                {% csrf_token %}
+                <button type="submit" class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Abschließen" %}</button>
+            </form>
+            {% endif %}
+            <a href="{% url 'core:episode_update' case_pk=case.pk pk=episode.pk %}"
+               class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Bearbeiten" %}</a>
+        </div>
+        {% if episode.candidate_contacts %}
+        <form id="episode-{{ episode.pk }}-assign" hidden data-focus-first data-focus-after="episode-{{ episode.pk }}-toggle"
+              method="post" action="{% url 'core:episode_contact_link' case.pk %}"
+              hx-post="{% url 'core:episode_contact_link' case.pk %}" hx-target="#episodes-section" hx-swap="outerHTML"
+              class="grid gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="episode_id" value="{{ episode.pk }}">
+            <label class="grid gap-1 text-[12px] font-semibold text-ink-soft">
+                {% trans "Kontakt" %}
+                <select required name="event_id" class="w-full min-h-11 md:min-h-[34px] rounded-md border border-subtle bg-surface px-2.5 text-sm">
+                    <option value="">{% trans "Kontakt auswählen" %}</option>
+                    {% for contact in episode.candidate_contacts %}
+                    <option value="{{ contact.pk }}">{{ contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ contact.document_type.name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            {% include "core/cases/partials/_goal_form_buttons.html" with submit_label=_("Zuordnen") panel_id="episode-"|add:eid|add:"-assign" %}
+        </form>
+        {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endwith %}

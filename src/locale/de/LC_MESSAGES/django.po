@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 02:05+0100\n"
+"POT-Creation-Date: 2026-12-13 02:09+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -18474,9 +18474,6 @@ msgstr "Kontakt wurde vom Wirkungsziel gelöst."
 msgid "Kontakt wurde zugeordnet."
 msgstr "Kontakt wurde zugeordnet."
 
-msgid "Kontakt zuordnen"
-msgstr "Kontakt zuordnen"
-
 msgid "Ohne Meilenstein"
 msgstr "Ohne Meilenstein"
 
@@ -18518,14 +18515,6 @@ msgstr "Zeitauswertung"
 
 msgid "Die Episode gehört nicht zu diesem Fall."
 msgstr "Die Episode gehört nicht zu diesem Fall."
-
-msgid "Episode auswählen"
-msgstr "Episode auswählen"
-
-#: src/templates/core/cases/partials/episode_list.html:79
-#, python-format
-msgid "Erfasste Kontaktzeit %(minutes)s Min."
-msgstr "Erfasste Kontaktzeit %(minutes)s Min."
 
 msgid "Kontakt einer Episode zugeordnet"
 msgstr "Kontakt einer Episode zugeordnet"
@@ -19571,3 +19560,7 @@ msgstr "Std."
 
 msgid "Min."
 msgstr "Min."
+
+#, python-format
+msgid "%(minutes)s Min. erfasst"
+msgstr "%(minutes)s Min. erfasst"

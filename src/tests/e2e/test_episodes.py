@@ -62,7 +62,8 @@ class TestEpisodeEdit:
         original_title = f"E2E-Epi-{uuid.uuid4().hex[:6]}"
         _create_episode(page, base_url, original_title, "2026-01-10")
 
-        # Edit-Link der frisch erzeugten Episode klicken.
+        # Die Karte ist zunächst zugeklappt.
+        page.get_by_role("button", name=re.compile(re.escape(original_title))).click()
         edit_link = page.locator("a[href*='/episodes/'][href$='/edit/']:has-text('Bearbeiten')").first
         edit_link.wait_for(state="visible", timeout=5000)
         edit_link.click()

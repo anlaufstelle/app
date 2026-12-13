@@ -126,4 +126,4 @@ def test_episode_duration_excludes_hidden_contacts_and_follows_time_budget_switc
     settings_obj.save(update_fields=["feature_time_budget"])
     response = client.get(url)
     assert response.context["episodes"][0].contact_minutes == 28
-    assert "Erfasste Kontaktzeit 28 Min." in response.content.decode()
+    assert "1 Kontakt · 28 Min. erfasst" in " ".join(response.content.decode().split())

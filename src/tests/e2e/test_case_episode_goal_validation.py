@@ -130,6 +130,7 @@ class TestEpisodeDates:
         self._create(page, base_url, case_pk, f"Zukunft-{marker}", _iso(7))
         page.wait_for_url(re.compile(r"/cases/[0-9a-f-]{36}/$"), timeout=10000)
         expect(page.get_by_text(f"Zukunft-{marker}", exact=True).first).to_be_visible()
+        page.get_by_role("button", name=re.compile(f"Zukunft-{marker}")).click()
         # The seeded case has exactly this one episode, so exactly one close form exists.
         page.locator("form[action*='/close/'] button[type='submit']").click()
         page.wait_for_load_state("domcontentloaded")

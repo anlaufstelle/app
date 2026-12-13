@@ -47,7 +47,7 @@ from core.services.case import (
     update_case,
 )
 from core.services.case.cases import EventNotOnExpectedCaseError
-from core.services.case.episodes import episode_contact_context
+from core.services.case.episodes import episode_cards_context
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE
 from core.services.case.time_budget import case_contact_time, case_time_budgets
 from core.services.client import resolve_writable_client
@@ -238,6 +238,17 @@ def _get_case_event_context(case, facility, user):
         # Refs #3203: the sum in the contact head, from the same visible contacts.
         "contact_time": case_contact_time(case, user) if "time_budget" in user.facility_features else None,
     }
+
+
+def _render_case_contacts(request, case, facility):
+    user = request.user
+    context = {"case": case, **_get_case_event_context(case, facility, user)}
+    if "episodes" in user.facility_features and request.headers.get("HX-Request") == "true":
+        context.update(
+            episode_cards_context(case, user, context["events"], include_candidates=context["can_change_case_events"])
+        )
+        context["episode_cards_oob"] = True
+    return render(request, CONTACTS_SWAP_TEMPLATE, context)
 
 
 class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedListMixin, HTMXPartialMixin, View):
@@ -535,12 +546,12 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
         features = request.user.facility_features
         events = _get_case_event_context(case, facility, request.user)
         episodes = (
-            episode_contact_context(
+            episode_cards_context(
                 case,
                 request.user,
                 events["events"],
                 request.GET.get("episode_contact"),
-                show_duration="time_budget" in features,
+                include_candidates=events["can_change_case_events"],
             )
             if "episodes" in features
             else {}
@@ -554,8 +565,6 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
         context = {
             "case": case,
             **episodes,
-            # Refs #3203: the head of the episodes region counts the running ones.
-            "episodes_running": sum(1 for episode in episodes.get("episodes", ()) if episode.ended_at is None),
             "time_budget": contact_time if contact_time is not None and contact_time.planned is not None else None,
             **goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
@@ -706,8 +715,7 @@ class CaseAssignEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             # htmx laesst die Liste stehen, der Fehler-Toast zeigt den Grund.
             return case_goals_abgelehnt(exc)
 
-        context = {"case": case, **_get_case_event_context(case, facility, request.user)}
-        return render(request, CONTACTS_SWAP_TEMPLATE, context)
+        return _render_case_contacts(request, case, facility)
 
 
 @method_decorator(
@@ -728,8 +736,10 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
         if event.case_id != case.pk:
             raise Http404
         features = request.user.facility_features
+        htmx = request.headers.get("HX-Request") == "true"
+        # Episode cards now update with the contacts. Goals still reload the full case.
         reload_case = ("goals" in features and event.goal_id is not None) or (
-            "episodes" in features and event.episode_id is not None
+            not htmx and "episodes" in features and event.episode_id is not None
         )
         try:
             remove_event_from_case(event, request.user, expected_case=case)
@@ -743,12 +753,11 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             return case_goals_abgelehnt(exc)
 
         if reload_case:
-            if request.headers.get("HX-Request") == "true":
+            if htmx:
                 return HttpResponse(headers={"HX-Refresh": "true"})
             return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-event-list")
 
-        context = {"case": case, **_get_case_event_context(case, facility, request.user)}
-        return render(request, CONTACTS_SWAP_TEMPLATE, context)
+        return _render_case_contacts(request, case, facility)
 
 
 class CaseFieldsPartialView(StaffRequiredMixin, CasesRequiredMixin, View):

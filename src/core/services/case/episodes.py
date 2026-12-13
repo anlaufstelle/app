@@ -7,6 +7,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 
 from core.models import AuditLog, DocumentType, Episode
 from core.modules import ensure_module_enabled
@@ -61,6 +62,29 @@ def episode_contact_context(case, user, events, selected_contact_id, *, show_dur
         "episode_selected_contact": selected_contact,
         "suggested_episode_id": suggested_episode_id,
     }
+
+
+def episode_cards_context(case, user, events, selected_contact_id=None, *, include_candidates=False):
+    """Prepare episode cards from the same role-filtered contacts as the case timeline."""
+    from core.services.case.time_budget import contact_duration, visible_duration_slugs
+
+    show_total = "time_budget" in user.facility_features
+    context = episode_contact_context(case, user, events, selected_contact_id, show_duration=show_total)
+    episodes = context["episodes"]
+    context["episodes_running"] = sum(episode.ended_at is None for episode in episodes)
+    durations = (
+        visible_duration_slugs(case.facility_id, user) if not show_total and any(ep.contacts for ep in episodes) else {}
+    )
+    for episode in episodes:
+        count = len(episode.contacts)
+        episode.contact_count = ngettext("%(count)s Kontakt", "%(count)s Kontakte", count) % {"count": count}
+        if not show_total:
+            for contact in episode.contacts:
+                contact.duration_minutes = contact_duration(contact.data_json, durations.get(contact.document_type_id))
+        episode.candidate_contacts = (
+            [contact for contact in events if contact.episode_id != episode.pk] if include_candidates else []
+        )
+    return context
 
 
 @transaction.atomic

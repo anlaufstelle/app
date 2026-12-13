@@ -1,0 +1,9 @@
+{# Refs #3205: refresh the cards, region tally and visible status after an episode action. #}
+{% include "core/cases/partials/episode_list.html" %}
+{% include "core/cases/partials/_episodes_tally.html" with region_oob=True %}
+<p id="episodes-status" role="status" class="sr-only" hx-swap-oob="innerHTML">{{ episodes_status }}</p>
+{% if refresh_contacts %}
+<div id="case-event-list" hx-swap-oob="innerHTML">
+    {% include "core/cases/partials/event_list.html" %}
+</div>
+{% endif %}
