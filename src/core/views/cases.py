@@ -49,7 +49,7 @@ from core.services.case import (
 from core.services.case.cases import EventNotOnExpectedCaseError
 from core.services.case.episodes import episode_contact_context
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE
-from core.services.case.time_budget import case_time_budget, case_time_budgets
+from core.services.case.time_budget import case_contact_time, case_time_budgets
 from core.services.client import resolve_writable_client
 from core.services.compliance import get_visible_event_or_404, user_can_see_document_type
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
@@ -191,6 +191,11 @@ def _rerender_data_form(
     return data_form
 
 
+# Refs #3203: the contact list after an HTMX action, with the region head's count
+# and sum as an out-of-band swap so the head matches the list again.
+CONTACTS_SWAP_TEMPLATE = "core/cases/partials/_contacts_swap.html"
+
+
 def _get_case_event_context(case, facility, user):
     """Return events and unassigned events for a case (shared by detail/assign/remove views).
 
@@ -230,6 +235,8 @@ def _get_case_event_context(case, facility, user):
         "events": events,
         "unassigned_events": unassigned_events,
         "can_change_case_events": can_change_case_events,
+        # Refs #3203: the sum in the contact head, from the same visible contacts.
+        "contact_time": case_contact_time(case, user) if "time_budget" in user.facility_features else None,
     }
 
 
@@ -543,10 +550,13 @@ class CaseDetailView(StaffRequiredMixin, CasesRequiredMixin, View):
             if "goals" in features
             else {}
         )
+        contact_time = events["contact_time"]
         context = {
             "case": case,
             **episodes,
-            "time_budget": case_time_budget(case, request.user) if "time_budget" in features else None,
+            # Refs #3203: the head of the episodes region counts the running ones.
+            "episodes_running": sum(1 for episode in episodes.get("episodes", ()) if episode.ended_at is None),
+            "time_budget": contact_time if contact_time is not None and contact_time.planned is not None else None,
             **goals,
             # Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz selbst —
             # sonst wäre der Wartezustand nur in der entscheidenden Rolle sichtbar.
@@ -697,7 +707,7 @@ class CaseAssignEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             return case_goals_abgelehnt(exc)
 
         context = {"case": case, **_get_case_event_context(case, facility, request.user)}
-        return render(request, "core/cases/partials/event_list.html", context)
+        return render(request, CONTACTS_SWAP_TEMPLATE, context)
 
 
 @method_decorator(
@@ -738,7 +748,7 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-event-list")
 
         context = {"case": case, **_get_case_event_context(case, facility, request.user)}
-        return render(request, "core/cases/partials/event_list.html", context)
+        return render(request, CONTACTS_SWAP_TEMPLATE, context)
 
 
 class CaseFieldsPartialView(StaffRequiredMixin, CasesRequiredMixin, View):

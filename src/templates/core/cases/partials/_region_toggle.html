@@ -1,0 +1,12 @@
+{% comment %}
+Collapse button of a case file region (Refs #3203). Parameters: ``key``
+(``contacts``, ``episodes`` or ``goals``; controls ``#case-<key>-body``) and
+``label`` (accessible name). Needs an enclosing ``x-data="collapsibleGroup"``;
+the region is open on load and the state is not stored.
+{% endcomment %}
+<button type="button" @click="toggle"
+        aria-expanded="true" :aria-expanded="ariaExpanded" aria-controls="case-{{ key }}-body"
+        aria-label="{{ label }}"
+        class="-ml-2 inline-grid place-items-center size-11 md:size-8 shrink-0 rounded-md text-ink-soft hover:bg-canvas">
+    <svg aria-hidden="true" class="w-4 h-4 transition-transform" :class="closedTurnClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+</button>

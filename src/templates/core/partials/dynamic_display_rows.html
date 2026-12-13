@@ -1,0 +1,67 @@
+{% load i18n %}
+{% comment %}
+Rows of the card "Falldaten" in the case file (Refs #3203). Included only from
+``dynamic_data_display.html`` with ``dynamic_display="rows"``; same context keys
+as that partial. One row "Zusatzfelder" with the type name, one row per field
+group in the configured order, then the orphaned fields. Collapsible groups get
+their own button (``collapsibleGroup``, open on load) instead of ``<details>``,
+so label and values can stand side by side. The wrapper keeps the test id
+``dynamic-data-section`` of the former card.
+{% endcomment %}
+{% if dynamic_document_type %}
+{% with label_class="basis-[150px] shrink-0 grow-0 text-[12px] leading-[18px] font-bold uppercase tracking-wider text-ink-muted" row_class="flex flex-wrap gap-x-4 gap-y-2 px-4 py-3.5 border-t border-subtle-soft" values_class="min-w-0 flex-[1_1_300px]" grid_class="grid grid-cols-[repeat(auto-fill,minmax(clamp(150px,22%,200px),1fr))] gap-x-4 gap-y-3" %}
+{% with first_block=dynamic_field_blocks.0 %}
+<div data-testid="dynamic-data-section">
+<div class="{{ row_class }}">
+    <h2 class="{{ label_class }}">{% trans "Zusatzfelder" %} <span class="block font-normal normal-case tracking-normal">{{ dynamic_document_type.name }}</span></h2>
+    <div class="{{ values_class }}">
+        {% if not dynamic_fields %}
+        <p class="text-[13px] text-ink-muted">{% trans "Keine Angaben erfasst." %}</p>
+        {% elif not dynamic_field_blocks %}
+        {% include "core/partials/dynamic_display_fields.html" with fields=dynamic_fields field_list_class=grid_class %}
+        {% elif not first_block.group %}
+        {% include "core/partials/dynamic_display_fields.html" with fields=first_block.fields field_list_class=grid_class %}
+        {% endif %}
+    </div>
+</div>
+{% for block in dynamic_field_blocks %}
+{% if forloop.first and not block.group %}
+{% elif block.group.is_collapsible %}
+<section class="{{ row_class }}" data-field-group="{{ block.group.pk }}" x-data="collapsibleGroup">
+    <h3 class="{{ label_class }}">
+        <button type="button" @click="toggle"
+                aria-expanded="true" :aria-expanded="ariaExpanded" aria-controls="case-field-group-{{ block.group.pk }}"
+                class="inline-flex items-center gap-1.5 min-h-11 md:min-h-0 text-left uppercase tracking-wider font-bold text-ink-muted hover:text-ink-soft">
+            <svg aria-hidden="true" class="w-3 h-3 shrink-0 transition-transform" :class="closedTurnClass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            {{ block.group.name }}
+        </button>
+    </h3>
+    <div id="case-field-group-{{ block.group.pk }}" class="{{ values_class }}" x-show="open">
+        {% include "core/partials/dynamic_display_fields.html" with fields=block.fields field_list_class=grid_class %}
+    </div>
+</section>
+{% elif block.group %}
+<section class="{{ row_class }}" data-field-group="{{ block.group.pk }}">
+    <h3 class="{{ label_class }}">{{ block.group.name }}</h3>
+    <div class="{{ values_class }}">
+        {% include "core/partials/dynamic_display_fields.html" with fields=block.fields field_list_class=grid_class %}
+    </div>
+</section>
+{% else %}
+<div class="{{ row_class }}">
+    <span class="{{ label_class }}" aria-hidden="true"></span>
+    <div class="{{ values_class }}">
+        {% include "core/partials/dynamic_display_fields.html" with fields=block.fields field_list_class=grid_class %}
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{% endwith %}
+{% if dynamic_orphan_fields %}
+<div class="px-4 pb-3.5 border-t border-subtle-soft">
+    {% include "core/partials/dynamic_display_orphans.html" %}
+</div>
+{% endif %}
+</div>
+{% endwith %}
+{% endif %}

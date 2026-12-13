@@ -8,7 +8,9 @@
    role="status" data-testid="legal-hold-status">
     <strong>{% trans "Aufbewahrungssperre (Legal Hold)" %}</strong>
     <span aria-hidden="true">·</span>
-    <span class="text-ink-soft">{% trans "Schreibgeschützt" %}</span>
+    <span class="text-ink-soft">{% trans "Schreibgeschützt" %}</span>{% if legal_hold_manage_url %}
+    {# Refs #3203: only the case file passes the route, under its entry condition. #}
+    <a href="{{ legal_hold_manage_url }}" class="ml-3 inline-flex items-center min-h-11 md:min-h-0 text-[13px] font-semibold text-accent hover:underline">{% trans "Verwalten" %}</a>{% endif %}
 </p>
 {% endif %}
 {% endif %}

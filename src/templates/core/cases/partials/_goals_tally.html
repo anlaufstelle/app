@@ -1,0 +1,5 @@
+{% load i18n %}
+{# Refs #3203: number of goals and of the reached ones. #}
+{% trans "Wirkungsziele" as region_heading %}
+{% blocktranslate asvar region_summary with reached=goals_reached|default:0 total=goals|length %}{{ reached }} von {{ total }} erreicht{% endblocktranslate %}
+{% include "core/cases/partials/_region_tally.html" with key="goals" heading_id="goals-section-heading" heading=region_heading count=goals|length summary=region_summary oob=region_oob %}

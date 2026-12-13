@@ -1,0 +1,23 @@
+{% load i18n %}
+{% comment %}
+Region "Wirkungsziele" of the case file (Refs #3203). Head: collapse button,
+heading with count and reached goals (``_goals_tally.html``). Body:
+``goals_section.html``.
+
+Interface for the package that replaces the body: context of
+``goals_context`` (``case``, ``goals``, ``goals_reached``, ``case_read_only``,
+``active_legal_hold``, budget forms). ids ``#case-goals``,
+``#case-goals-body``, ``#case-goals-tally``, ``#goals-section-heading`` (in
+the head), ``#goals-section`` (HTMX target, ``role="region"``, named by the
+heading). Goal actions answer with ``_goals_swap.html`` so the head follows.
+{% endcomment %}
+<section id="case-goals" class="min-w-0" x-data="collapsibleGroup" data-testid="case-region-goals">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-[34px] mb-2">
+        {% trans "Wirkungsziele ein- oder ausklappen" as toggle_label %}
+        {% include "core/cases/partials/_region_toggle.html" with key="goals" label=toggle_label %}
+        {% include "core/cases/partials/_goals_tally.html" %}
+    </div>
+    <div id="case-goals-body" x-show="open">
+        {% include "core/cases/partials/goals_section.html" %}
+    </div>
+</section>

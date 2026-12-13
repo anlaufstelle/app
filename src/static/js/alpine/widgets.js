@@ -210,6 +210,11 @@ document.addEventListener("alpine:init", () => {
         get rotateClass() {
             return this.open ? "rotate-180" : "";
         },
+        // Refs #3203: chevron pointing down while open and right while closed;
+        // no turn in the open start state, so nothing moves on page load.
+        get closedTurnClass() {
+            return this.open ? "" : "-rotate-90";
+        },
     }));
 
     /** History-Entry-Detail-Toggle (events/detail.html unten). */

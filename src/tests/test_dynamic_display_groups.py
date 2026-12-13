@@ -97,11 +97,21 @@ def test_detail_views_render_configured_groups(client, admin_user, grouped_recor
     assert response.status_code == 200
     html = response.content.decode()
     groups = GroupParser(html).groups
+    # Refs #3203: the case file shows its groups as rows of the card "Falldaten";
+    # a collapsible row has its own toggle, open on load, instead of <details open>.
     assert [(tag, attrs["data-field-group"]) for tag, attrs in groups] == [
-        ("details", str(collapsible.pk)),
+        ("section" if kind == "case" else "details", str(collapsible.pk)),
         ("section", str(fixed.pk)),
     ]
-    assert "open" in groups[0][1]
+    if kind == "case":
+        assert groups[0][1]["x-data"] == "collapsibleGroup"
+        assert (
+            f'aria-expanded="true" :aria-expanded="ariaExpanded" aria-controls="case-field-group-{collapsible.pk}"'
+            in html
+        )
+        assert f'id="case-field-group-{collapsible.pk}"' in html
+    else:
+        assert "open" in groups[0][1]
     assert "Klappbare Details" in html and "Feste Details" in html
     assert "Leere Gruppe" not in html
     ordered_values = [

@@ -43,6 +43,11 @@ def case_is_read_only(case, *, active_legal_hold):
     return active_legal_hold or case.status != case.Status.OPEN
 
 
+# Refs #3203: the goals region after an HTMX action, with the region head's count
+# and "reached" summary as an out-of-band swap.
+GOALS_SWAP_TEMPLATE = "core/cases/partials/_goals_swap.html"
+
+
 def goals_context(case, user, *, active_legal_hold=None):
     if active_legal_hold is None:
         active_legal_hold = case_has_active_hold(case)
@@ -57,7 +62,13 @@ def goals_context(case, user, *, active_legal_hold=None):
             goal.time_budget_form = TimeBudgetForm(minutes=goal.time_budget_minutes)
             for milestone in goal.milestones.all():
                 milestone.time_budget_form = TimeBudgetForm(minutes=milestone.time_budget_minutes)
-    return {"case": case, "active_legal_hold": active_legal_hold, "case_read_only": read_only, **context}
+    return {
+        "case": case,
+        "active_legal_hold": active_legal_hold,
+        "case_read_only": read_only,
+        "goals_reached": sum(1 for goal in context["goals"] if goal.is_achieved),
+        **context,
+    }
 
 
 def _budget_fields(request):
@@ -96,7 +107,7 @@ class GoalCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         except ValidationError as exc:
             # Refs #2329: restricted, deleted or purged case.
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
 
 
 class GoalContactLinkView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -148,7 +159,7 @@ class GoalUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         except ValidationError as exc:
             # Refs #2329: same rejection path as GoalCreateView.
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
 
 
 class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -168,7 +179,7 @@ class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
                 unachieve_goal(goal, request.user)
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
 
 
 class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -186,7 +197,7 @@ class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
                 # Refs #2358: Absage des Zustandsvertrags wie bei
                 # ``MilestoneToggleView`` — 409 statt HTTP 500.
                 return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
 
 
 class MilestoneUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -204,7 +215,7 @@ class MilestoneUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
             )
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
 
 
 class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -218,7 +229,7 @@ class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
             toggle_milestone(milestone, request.user)
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
 
 
 class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -233,4 +244,4 @@ class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
         except ValidationError as exc:
             # Refs #2358, Spiegel von ``MilestoneCreateView``.
             return _abgelehnt(exc)
-        return render(request, "core/cases/partials/goals_section.html", goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))

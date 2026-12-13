@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -93,8 +94,12 @@ def test_held_case_renders_readable_sections_without_mutation_actions(
     content = client.get(url).content.decode()
     assert content.index(f"{case_open.title}</h1>") < content.index('data-testid="legal-hold-status"')
     assert all(path not in content for path in paths), [path for path in paths if path in content]
-    for label in (episode.title, goal.title, milestone.title, "Legal Hold verwalten"):
+    for label in (episode.title, goal.title, milestone.title):
         assert label in content
+    # Refs #3203: under an active hold the route sits as "Verwalten" in the hold notice.
+    hold_url = reverse("core:case_legal_hold", args=[case_open.pk])
+    assert re.search(rf'href="{re.escape(hold_url)}"[^>]*>Verwalten</a>', content)
+    assert "Legal Hold verwalten" not in content
     assert reverse("core:event_detail", args=[case_event.pk]) in content
     assert f"{reverse('core:attachment_list')}?case={case_open.pk}" in content
     LegalHold.objects.filter(pk=hold.pk).update(dismissed_at=timezone.now())

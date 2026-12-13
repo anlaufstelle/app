@@ -36,6 +36,10 @@ Schreibschutz (Refs #3123, #3202): ``case_read_only`` (Legal Hold oder
 geschlossener Fall) blendet „Kontakt dokumentieren“ und „Bearbeiten“ aus.
 Das Menü hängt nur am Legal Hold: am geschlossenen Fall bleibt es mit
 „Wiedereröffnen“ und „Löschen“ stehen.
+
+Legal Hold (Refs #3203, #3169): „Legal Hold verwalten“ steht im Menü, solange
+kein Hold aktiv ist; die Bedingung ist ``show_legal_hold_entry`` aus der View,
+unverändert. Bei aktivem Hold steht „Verwalten“ im Hinweis (``_header.html``).
 {% endcomment %}
 {% url 'core:event_create' as event_create_url %}
 {% url 'core:workitem_create' as workitem_create_url %}
@@ -81,6 +85,14 @@ Das Menü hängt nur am Legal Hold: am geschlossenen Fall bleibt es mit
             </button>
         </form>
         {% endif %}
+        {% endif %}
+        {# Refs #3203: the legal hold entry moved here from above the back link; condition from #3169. #}
+        {% if show_legal_hold_entry %}
+        <a href="{% url 'core:case_legal_hold' case.pk %}" class="flex items-center w-full min-h-[44px] px-4 py-2 text-[13px] text-ink-soft hover:bg-canvas">
+            {% trans "Legal Hold verwalten" %}
+        </a>
+        {% endif %}
+        {% if user.is_lead_or_admin or show_legal_hold_entry %}
         <div class="border-t border-subtle my-1"></div>
         {% endif %}
         {% include "core/cases/partials/delete_request_action.html" with action_class="flex items-center min-h-[44px] px-4 py-2 text-[13px] text-ink hover:bg-canvas" %}

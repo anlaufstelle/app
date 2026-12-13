@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 01:57+0100\n"
+"POT-Creation-Date: 2026-12-13 02:01+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19475,3 +19475,34 @@ msgstr "{time} Uhr"
 #: src/core/services/case/state_contract.py
 msgid "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
 msgstr "Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich."
+
+#: src/templates/core/cases/partials/_case_data.html
+msgid "Falldaten"
+msgstr "Falldaten"
+
+#: src/templates/core/cases/partials/_contacts_region.html
+msgid "Kontakte ein- oder ausklappen"
+msgstr "Kontakte ein- oder ausklappen"
+
+#: src/templates/core/cases/partials/_episodes_region.html
+msgid "Episoden ein- oder ausklappen"
+msgstr "Episoden ein- oder ausklappen"
+
+#: src/templates/core/cases/partials/_goals_region.html
+msgid "Wirkungsziele ein- oder ausklappen"
+msgstr "Wirkungsziele ein- oder ausklappen"
+
+#: src/templates/core/cases/partials/_contacts_tally.html
+#, python-format
+msgid "%(duration)s erfasst"
+msgstr "%(duration)s erfasst"
+
+#: src/templates/core/cases/partials/_episodes_tally.html
+#, python-format
+msgid "%(running)s aktiv"
+msgstr "%(running)s aktiv"
+
+#: src/templates/core/cases/partials/_goals_tally.html
+#, python-format
+msgid "%(reached)s von %(total)s erreicht"
+msgstr "%(reached)s von %(total)s erreicht"

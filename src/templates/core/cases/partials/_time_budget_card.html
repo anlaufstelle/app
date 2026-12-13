@@ -1,0 +1,45 @@
+{% load core_tags i18n l10n %}
+{% comment %}
+Card "Zeitbudget" of the case file (Refs #3203). Context: ``time_budget``
+(``CaseTimeBudget`` or ``None``; the card needs the module and a plan). The
+level comes from ``CaseTimeBudget.level`` with the words of the case list
+(``budget_state.html``) and stands as text, not only as the colour of the bar.
+Test id: ``case-time-budget``.
+{% endcomment %}
+{% if time_budget %}
+<section class="card mb-6" aria-labelledby="case-time-budget-heading" data-testid="case-time-budget">
+    <div class="flex flex-wrap gap-x-4 gap-y-2 px-4 py-3.5">
+        <h2 id="case-time-budget-heading" class="basis-[150px] shrink-0 grow-0 text-[12px] leading-[18px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zeitbudget" %}</h2>
+        <div class="min-w-0 flex-[1_1_300px] space-y-2">
+            {% if time_budget.has_duration_field %}
+            <p>
+                {% if time_budget.level == "over" %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-red-100 text-red-900" data-budget-level="over">{% trans "Überschritten" %}</span>
+                {% elif time_budget.level == "near" %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-amber-100 text-amber-900" data-budget-level="near">{% trans "Fast aufgebraucht" %}</span>
+                {% else %}
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[12px] font-semibold bg-accent-light text-accent" data-budget-level="under">{% trans "Budget verfügbar" %}</span>
+                {% endif %}
+            </p>
+            {% endif %}
+            <dl class="grid grid-cols-[repeat(auto-fill,minmax(clamp(150px,22%,200px),1fr))] gap-x-4 gap-y-3 [&_dt]:text-[12px] [&_dt]:text-ink-muted [&_dd]:mt-px [&_dd]:text-[15px] [&_dd]:font-semibold [&_dd]:text-ink [&_dd]:tabular-nums">
+                <div><dt>{% trans "Soll" %}</dt><dd>{{ time_budget.planned|budget_duration }}</dd></div>
+                {% if time_budget.has_duration_field %}
+                <div><dt>{% trans "Ist" %}</dt><dd>{{ time_budget.used|budget_duration }}</dd></div>
+                <div><dt>{% trans "Davon abrechenbar" %}</dt><dd>{{ time_budget.billable|budget_duration }}</dd></div>
+                <div><dt>{% trans "Rest" %}</dt><dd>{{ time_budget.remaining|budget_duration }}</dd></div>
+                {% endif %}
+            </dl>
+            {% if time_budget.has_duration_field %}
+            <progress class="block w-full h-2 {% if time_budget.level == 'over' %}accent-ban{% elif time_budget.level == 'near' %}accent-amber-600{% else %}accent-accent{% endif %}" value="{{ time_budget.progress|unlocalize }}" max="{{ time_budget.planned|unlocalize }}" aria-label="{% trans 'Verbrauchtes Zeitbudget' %}"></progress>
+            {% if time_budget.remaining < 0 %}<p class="text-[13px] text-ink">{% trans "Das Zeitbudget ist überschritten." %}</p>{% endif %}
+            {% if time_budget.missing %}<p class="text-[13px] text-ink-soft">{% blocktranslate count count=time_budget.missing %}{{ count }} Kontakt ohne Dauer{% plural %}{{ count }} Kontakte ohne Dauer{% endblocktranslate %}</p>{% endif %}
+            {# #2799: the same sentence for every role, so it says nothing about hidden contacts. #}
+            <p class="text-[12px] text-ink-muted">{% trans "Ist und Rest beruhen auf den Kontakten, die Ihre Rolle sehen darf." %}</p>
+            {% else %}
+            <p class="text-[13px] text-ink-muted">{% trans "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar." %}</p>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}

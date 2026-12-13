@@ -1,0 +1,30 @@
+{% load i18n %}
+{% comment %}
+Region "Kontakte" of the case file (Refs #3203). Head: collapse button, heading
+with count and recorded time (``_contacts_tally.html``), link to the files of
+the case. Body: ``#case-event-list`` with ``event_list.html``.
+
+Interface for the package that replaces the body: context ``case``, ``events``,
+``unassigned_events``, ``can_change_case_events``, ``contact_time``,
+``features``. ids ``#case-contacts``, ``#case-contacts-body``,
+``#case-contacts-tally``, ``#case-events-heading``, ``#case-event-list`` (HTMX
+target, ``role="region"``, named by the heading). Contact actions answer with
+``_contacts_swap.html`` so the head follows the list.
+{% endcomment %}
+<section id="case-contacts" class="min-w-0" x-data="collapsibleGroup" data-testid="case-region-contacts">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-[34px] mb-2">
+        {% trans "Kontakte ein- oder ausklappen" as toggle_label %}
+        {% include "core/cases/partials/_region_toggle.html" with key="contacts" label=toggle_label %}
+        {% include "core/cases/partials/_contacts_tally.html" %}
+        <span class="flex-1" aria-hidden="true"></span>
+        {# §6.5 Kontextregel (Refs #1813 T4): Owner-Filter der Datei-Übersicht; Fall-Detail ist STAFF_PLUS, kein zusätzliches Gate nötig. #}
+        <a href="{% url 'core:attachment_list' %}?case={{ case.pk }}" class="inline-flex items-center min-h-11 md:min-h-[34px] text-[12px] text-accent hover:underline font-semibold whitespace-nowrap" data-testid="case-attachments-link">
+            {% trans "Alle Dateien dieses Falls" %}
+        </a>
+    </div>
+    <div id="case-contacts-body" x-show="open">
+        <div id="case-event-list" aria-live="polite" role="region" aria-labelledby="case-events-heading">
+            {% include "core/cases/partials/event_list.html" %}
+        </div>
+    </div>
+</section>

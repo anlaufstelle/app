@@ -1,0 +1,11 @@
+{% comment %}
+Heading, count and short summary in the head of a case file region (Refs #3203).
+Parameters: ``key`` (gives ``#case-<key>-tally``), ``heading_id``, ``heading``,
+``count``, ``summary`` (optional) and ``oob`` (render for an out-of-band swap
+after an HTMX action in the region).
+{% endcomment %}
+<div id="case-{{ key }}-tally" class="flex flex-wrap items-baseline gap-x-2"{% if oob %} hx-swap-oob="true"{% endif %}>
+    <h2 id="{{ heading_id }}" class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{{ heading }}</h2>
+    <span class="text-[12px] font-bold text-ink-muted">{{ count }}</span>
+    {% if summary %}<span class="text-[12px] text-ink-muted">· {{ summary }}</span>{% endif %}
+</div>

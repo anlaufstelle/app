@@ -42,9 +42,18 @@ Entscheid 2026-09-18); eine rohe Python-Liste (``multi_select`` ohne
 ``options_json``) wird kommagetrennt und escaped ausgegeben statt als
 ``repr()``; alles andere bleibt unveraendert. Eine gespeicherte 0 ist ein
 echter Wert und bleibt stehen (kein Leerfall).
+Refs #3203: Darstellungsparameter ``dynamic_display``. Ohne ihn rendert das
+Partial byte-gleich wie zuvor (Personenakte, Episoden- und Aufgabenzeilen,
+Test ``test_shared_partial_renders_byte_equal_without_the_parameter``). Mit
+``dynamic_display="rows"`` (nur Fallakte) liefert
+``dynamic_display_rows.html`` die Zeilen der Karte „Falldaten“: Zeile
+„Zusatzfelder“ mit dem Typnamen, eine Zeile je Feldgruppe (aufklappbare
+Gruppen mit eigenem Knopf), dann die verwaisten Felder. Der Waisenblock steht
+in ``dynamic_display_orphans.html``; die Zeile mit seinem ``include`` endet
+absichtlich mit vier Leerzeichen vor ``endif``, damit die Ausgabe gleich bleibt.
 {% endcomment %}
 
-{% if dynamic_document_type %}
+{% if dynamic_display == "rows" %}{% include "core/partials/dynamic_display_rows.html" %}{% elif dynamic_document_type %}
 <div class="bg-surface border border-subtle rounded-[10px] px-4 py-3.5 mb-5" data-testid="dynamic-data-section">
     <h2 class="text-[12px] font-bold text-ink-muted uppercase tracking-wider mb-2">
         {% trans "Zusatzfelder" %} <span class="font-normal normal-case tracking-normal">({{ dynamic_document_type.name }})</span>
@@ -57,32 +66,6 @@ echter Wert und bleibt stehen (kein Leerfall).
 
     {% if dynamic_orphan_fields %}
     {# Refs #1725(a): verwaiste Felder — Slug nicht mehr am Typ, Wert bleibt gespeichert. #}
-    <div class="mt-3 bg-amber-50 border border-amber-200 rounded-[10px] px-3 py-2.5" data-testid="dynamic-orphan-section">
-        <h3 class="text-[12px] font-bold text-amber-800 uppercase tracking-wider mb-1">{% trans "Nicht mehr zugeordnete Felder" %}</h3>
-        <p class="text-[12px] text-amber-800 mb-2">{% trans "Diese Felder sind dem Dokumentationstyp nicht mehr zugeordnet; die gespeicherten Werte bleiben erhalten." %}</p>
-        <dl class="space-y-2.5">
-            {% for field in dynamic_orphan_fields %}
-            <div>
-                <dt class="text-[12px] text-amber-800">{{ field.label }}</dt>
-                {% if field.is_file %}
-                <dd class="text-[13px] text-ink-soft">
-                    <ul class="space-y-1" data-testid="dynamic-orphan-attachment-list">
-                        {% for entry in field.entries %}
-                        <li class="flex flex-wrap items-center gap-2" data-attachment-id="{{ entry.attachment_id }}">
-                            <a href="{{ entry.download_url }}" class="text-accent hover:text-accent hover:underline">{{ entry.original_filename }}</a>
-                            <span class="text-[12px] text-ink-muted">({{ entry.file_size_display }})</span>
-                            {% include "core/attachments/partials/_purge_link.html" %}
-                        </li>
-                        {% endfor %}
-                    </ul>
-                </dd>
-                {% else %}
-                <dd class="text-[13px] {% if field.restricted %}text-ink-muted italic{% else %}text-ink-soft{% endif %} {% if field.is_sensitive %}font-semibold{% endif %} whitespace-pre-wrap">{{ field.value|display_dynamic_value }}</dd>
-                {% endif %}
-            </div>
-            {% endfor %}
-        </dl>
-    </div>
-    {% endif %}
+    {% include "core/partials/dynamic_display_orphans.html" %}    {% endif %}
 </div>
 {% endif %}

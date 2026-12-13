@@ -89,6 +89,11 @@ def contact_duration(data: dict, slug: str | None) -> int | float | None:
 def case_time_budget(case: Case, user) -> CaseTimeBudget | None:
     if case.time_budget_minutes is None:
         return None
+    return case_contact_time(case, user)
+
+
+def case_contact_time(case: Case, user) -> CaseTimeBudget:
+    """Measure the case's visible contacts, also without a plan (the case file's contact head)."""
     slugs = visible_duration_slugs(case.facility_id, user)
     rows = (
         Event.objects.visible_to(user)

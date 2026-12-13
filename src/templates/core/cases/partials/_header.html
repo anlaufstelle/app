@@ -1,0 +1,77 @@
+{% load core_tags i18n nav_tags %}
+{% comment %}
+Head of the case file (Refs #3203): back link, title, legal hold notice,
+status pills, deletion badge, actions (``_actions.html`` desktop and mobile)
+and the deletion banner.
+
+Context: ``case``, ``active_legal_hold``, ``active_client_hold``,
+``case_read_only``, ``show_legal_hold_entry``, ``pending_deletion_request``,
+``features``, ``user``. Test ids: ``case-actions-desktop``,
+``case-actions-mobile``, ``case-deletion-pending-badge``,
+``case-deletion-pending-banner``, ``case-deletion-pending-link``.
+{% endcomment %}
+{# Rücklink-Konvention (§7.3, Refs #1813 T4, #1802): Ziel und Label kommen aus core.nav. #}
+{% back_link %}
+
+{# Header #}
+<div class="mb-5">
+    <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div class="min-w-0">
+            <h1 class="text-[26px] font-bold text-ink mb-2 break-words">{{ case.title }}</h1>
+            {# Refs #3203: "Verwalten" in the hold notice under the condition of #3169 (``show_legal_hold_entry``). #}
+            {% if show_legal_hold_entry %}
+            {% url 'core:case_legal_hold' case.pk as legal_hold_manage_url %}
+            {% include "core/partials/_legal_hold_status.html" with legal_hold_manage_url=legal_hold_manage_url %}
+            {% else %}
+            {% include "core/partials/_legal_hold_status.html" %}
+            {% endif %}
+            <div class="flex items-center gap-2 flex-wrap">
+                {% include "core/cases/partials/status_badge.html" with case=case %}
+                {# Kontext-Badge (Konzept #1802 §3.5): die Person des Falls, verlinkt. #}
+                {% if case.client %}
+                {% url 'core:client_detail' case.client.pk as client_url %}
+                {% include "components/_context_link.html" with url=client_url label=case.client.pseudonym %}
+                {% endif %}
+                {# Refs #1818: laufender Vier-Augen-Löschantrag am Datensatz. #}
+                {% if pending_deletion_request %}
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-amber-100 text-amber-800 border border-amber-200"
+                      data-testid="case-deletion-pending-badge">{% trans "Löschung beantragt" %}</span>
+                {% endif %}
+            </div>
+        </div>
+        {# Refs #1859 (B3): ``ml-auto`` haelt die Leiste auch dann rechtsbuendig, #}
+        {# wenn sie neben einem langen Fall-Titel als eigene Zeile umbricht —     #}
+        {# sonst sitzt der ⋮ links und sein ``right-0``-Panel ragt aus dem Bild.  #}
+        <div class="flex gap-2 ml-auto">
+            {# --- Desktop-Aktionen (md+) --- #}
+            <div class="hidden md:flex md:gap-2" data-testid="case-actions-desktop">
+                {% include "core/cases/partials/_actions.html" with variant="desktop" %}
+            </div>
+            {# --- Mobile-Aktionen (< md) --- #}
+            <div class="flex flex-wrap justify-end gap-2 md:hidden" data-testid="case-actions-mobile">
+                {% include "core/cases/partials/_actions.html" with variant="mobile" %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{# Löschantrag-Banner (Refs #1818, Muster Personenakte #1736 A): der #}
+{# Wartezustand gehört an den betroffenen Datensatz, nicht nur in die #}
+{# entscheidende Rolle. #}
+{% if pending_deletion_request %}
+<div class="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-[10px] text-[13px] text-amber-800"
+     role="status"
+     data-testid="case-deletion-pending-banner">
+    <svg aria-hidden="true" class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+    <span class="font-semibold">{% trans "Löschung beantragt" %}</span>
+    <span>
+        {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=pending_deletion_request.requested_by.display_name|default:pending_deletion_request.requested_by.username|default:"–" %}am {{ datum }} durch {{ person }} — wartet auf Bestätigung durch eine zweite berechtigte Person (Vier-Augen-Prinzip).{% endblocktrans %}
+    </span>
+    {# Rückkanal wie in der Personenakte: wer die Liste sehen darf, kommt von hier hin. #}
+    {% if user.can_access_deletion_requests %}
+    <a href="{% url 'core:deletion_request_list' %}" class="font-semibold underline hover:no-underline" data-testid="case-deletion-pending-link">
+        {% trans "Zu den Löschanträgen" %}
+    </a>
+    {% endif %}
+</div>
+{% endif %}

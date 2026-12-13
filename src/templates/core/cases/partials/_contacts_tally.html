@@ -1,0 +1,5 @@
+{% load core_tags i18n %}
+{# Refs #3203: count of the visible contacts; the recorded time only with the module time_budget and a duration field. #}
+{% trans "Kontakte" as region_heading %}
+{% if contact_time.has_duration_field %}{% blocktranslate asvar region_summary with duration=contact_time.used|budget_duration %}{{ duration }} erfasst{% endblocktranslate %}{% endif %}
+{% include "core/cases/partials/_region_tally.html" with key="contacts" heading_id="case-events-heading" heading=region_heading count=events|length summary=region_summary oob=region_oob %}

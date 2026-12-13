@@ -1,16 +1,8 @@
 {% load core_tags %}
 {% load i18n %}
 
-<section id="case-episodes" aria-labelledby="case-episodes-heading">
-    <h2 id="case-episodes-heading" class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Episoden" %}</h2>
-
-    {% if not case_read_only %}
-    <a href="{% url 'core:episode_create' case_pk=case.pk %}"
-       class="inline-flex items-center px-3 py-1.5 mb-3 text-sm bg-accent text-white rounded-md hover:bg-accent">
-        {% trans "Neue Episode" %}
-    </a>
-    {% endif %}
-
+{# Body of the region "Episoden"; head and "Neue Episode" stand in _episodes_region.html (Refs #3203). #}
+<div>
     {% if episodes %}
     {% if can_change_case_events and events %}
     {% if episode_selected_contact %}
@@ -119,4 +111,4 @@
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Noch keine Episoden vorhanden." %}</p>
     {% endif %}
-</section>
+</div>

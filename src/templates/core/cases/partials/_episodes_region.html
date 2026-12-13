@@ -1,0 +1,33 @@
+{% load i18n %}
+{% comment %}
+Region "Episoden" of the case file (Refs #3203). Head: collapse button, heading
+with count and running episodes (``_episodes_tally.html``), "Neue Episode"
+(only while the case is writable). Body: ``episode_list.html``.
+
+Interface for the package that replaces the body: context ``case``,
+``episodes`` (with ``contacts`` and, with the module time_budget,
+``contact_minutes``), ``episodes_running``, ``events``,
+``episode_selected_contact``, ``suggested_episode_id``,
+``can_change_case_events``, ``case_read_only``. ids ``#case-episodes`` (named
+region, anchor of the contact selection), ``#case-episodes-body``,
+``#case-episodes-tally``, ``#case-episodes-heading``. Episode actions reload
+the page, so the head needs no out-of-band swap.
+{% endcomment %}
+<section id="case-episodes" class="min-w-0" aria-labelledby="case-episodes-heading" x-data="collapsibleGroup" data-testid="case-region-episodes">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-[34px] mb-2">
+        {% trans "Episoden ein- oder ausklappen" as toggle_label %}
+        {% include "core/cases/partials/_region_toggle.html" with key="episodes" label=toggle_label %}
+        {% include "core/cases/partials/_episodes_tally.html" %}
+        <span class="flex-1" aria-hidden="true"></span>
+        {% if not case_read_only %}
+        <a href="{% url 'core:episode_create' case_pk=case.pk %}"
+           class="btn-secondary inline-flex items-center gap-1.5 min-h-11 md:min-h-[34px] px-3">
+            <svg aria-hidden="true" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            {% trans "Neue Episode" %}
+        </a>
+        {% endif %}
+    </div>
+    <div id="case-episodes-body" x-show="open">
+        {% include "core/cases/partials/episode_list.html" %}
+    </div>
+</section>

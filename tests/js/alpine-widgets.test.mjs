@@ -35,3 +35,19 @@ describe.each(["expandableCard", "expandableActivityCard"])("%s", (name) => {
         expect(root.hasAttribute("data-zeitstrom-expanded")).toBe(false);
     });
 });
+
+describe("collapsibleGroup", () => {
+    it("turns the chevron only while the group is closed", () => {
+        const component = factories.collapsibleGroup();
+        component.$el = document.createElement("section");
+        component.init();
+
+        expect(component.open).toBe(true);
+        expect(component.closedTurnClass).toBe("");
+        component.toggle();
+        expect(component.ariaExpanded).toBe("false");
+        expect(component.closedTurnClass).toBe("-rotate-90");
+        component.toggle();
+        expect(component.closedTurnClass).toBe("");
+    });
+});

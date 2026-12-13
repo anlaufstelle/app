@@ -230,7 +230,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3169: v98 carries the protection status into the offline views.
 // Refs #3179: v99 carries the optional due time into the offline task views.
 // Refs #2982, #2983, #2985: refresh the offline navigation and time display.
-const CACHE_NAME = "anlaufstelle-v100";
+// Refs #3203: v101 refreshes the shared legal hold status template.
+const CACHE_NAME = "anlaufstelle-v101";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate

@@ -95,8 +95,14 @@ def test_detail_group_mouse_keyboard_and_independent_visibility(authenticated_pa
     errors = track_console_errors(page)
     page.set_viewport_size({"width": width, "height": 900})
     page.goto(base_url + grouped_detail["url"], wait_until="domcontentloaded")
-    group = page.locator(f'details[data-field-group="{grouped_detail["collapsible"]}"]')
-    summary = group.locator("summary")
+    if grouped_detail["kind"] == "case":
+        # Refs #3203: the case file shows its groups as rows of the card "Falldaten",
+        # a collapsible row with its own toggle button instead of <details>.
+        group = page.locator(f'section[data-field-group="{grouped_detail["collapsible"]}"]')
+        summary = group.get_by_role("button", name="Klappbare Details")
+    else:
+        group = page.locator(f'details[data-field-group="{grouped_detail["collapsible"]}"]')
+        summary = group.locator("summary")
     value = group.get_by_text("Einklappbarer Vergleichswert", exact=True)
     fixed = page.locator(f'section[data-field-group="{grouped_detail["fixed"]}"]')
     expect(value).to_be_visible()

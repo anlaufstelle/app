@@ -2,8 +2,7 @@
 
 <div id="goals-section" aria-live="polite" role="region" aria-labelledby="goals-section-heading" tabindex="-1"
      {% if not case_read_only %}x-data="goalsSection" @htmx:before-swap.camel="preserveDrafts"{% endif %}>
-    <h2 id="goals-section-heading" class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-3">{% trans "Wirkungsziele" %}</h2>
-
+    {# The heading #goals-section-heading stands in the region head, _goals_region.html (Refs #3203). #}
     {% if not case_read_only %}<p id="goal-title-limit" class="text-sm text-ink-muted mb-3">{% trans "Titel dürfen höchstens 200 Zeichen enthalten." %}</p>{% endif %}
 
     {% if goal_budgets_exceed_case_plan %}

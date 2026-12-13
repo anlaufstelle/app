@@ -1,0 +1,5 @@
+{% load i18n %}
+{# Refs #3203: number of episodes and of the running ones (no end date). #}
+{% trans "Episoden" as region_heading %}
+{% blocktranslate asvar region_summary with running=episodes_running|default:0 %}{{ running }} aktiv{% endblocktranslate %}
+{% include "core/cases/partials/_region_tally.html" with key="episodes" heading_id="case-episodes-heading" heading=region_heading count=episodes|length summary=region_summary oob=region_oob %}

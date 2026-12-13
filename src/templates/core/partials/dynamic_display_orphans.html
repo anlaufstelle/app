@@ -1,0 +1,26 @@
+{% load i18n core_tags %}<div class="mt-3 bg-amber-50 border border-amber-200 rounded-[10px] px-3 py-2.5" data-testid="dynamic-orphan-section">
+        <h3 class="text-[12px] font-bold text-amber-800 uppercase tracking-wider mb-1">{% trans "Nicht mehr zugeordnete Felder" %}</h3>
+        <p class="text-[12px] text-amber-800 mb-2">{% trans "Diese Felder sind dem Dokumentationstyp nicht mehr zugeordnet; die gespeicherten Werte bleiben erhalten." %}</p>
+        <dl class="space-y-2.5">
+            {% for field in dynamic_orphan_fields %}
+            <div>
+                <dt class="text-[12px] text-amber-800">{{ field.label }}</dt>
+                {% if field.is_file %}
+                <dd class="text-[13px] text-ink-soft">
+                    <ul class="space-y-1" data-testid="dynamic-orphan-attachment-list">
+                        {% for entry in field.entries %}
+                        <li class="flex flex-wrap items-center gap-2" data-attachment-id="{{ entry.attachment_id }}">
+                            <a href="{{ entry.download_url }}" class="text-accent hover:text-accent hover:underline">{{ entry.original_filename }}</a>
+                            <span class="text-[12px] text-ink-muted">({{ entry.file_size_display }})</span>
+                            {% include "core/attachments/partials/_purge_link.html" %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </dd>
+                {% else %}
+                <dd class="text-[13px] {% if field.restricted %}text-ink-muted italic{% else %}text-ink-soft{% endif %} {% if field.is_sensitive %}font-semibold{% endif %} whitespace-pre-wrap">{{ field.value|display_dynamic_value }}</dd>
+                {% endif %}
+            </div>
+            {% endfor %}
+        </dl>
+    </div>

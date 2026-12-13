@@ -1,6 +1,6 @@
 {% load i18n core_tags %}
 
-    <dl class="space-y-2.5">
+    <dl class="{{ field_list_class|default:'space-y-2.5' }}">
         {% for field in fields %}
         <div>
             <dt class="text-[12px] text-ink-muted">{{ field.label }}</dt>
