@@ -29,8 +29,8 @@ Terminal beenden; fremde Server werden vom Target nicht beendet.
 ### Zeitstrom — das digitale Dienstbuch
 ![Zeitstrom](screenshots/zeitstrom.webp)
 
-### Kontakte — Filter, Trefferzahl und Tagesgruppen
-![Kontakte](screenshots/kontakte.webp)
+### Ereignisse — Filter, Trefferzahl und Tagesgruppen
+![Ereignisse](screenshots/kontakte.webp)
 
 ### Ereignis erfassen
 ![Ereignis erfassen](screenshots/ereignis-anlegen.webp)
@@ -92,7 +92,7 @@ Paket Beratungsstelle (Zweigstelle Nord).
 ### Datenschutz — Betroffenenrechte, Fristen und Nachweise
 ![Datenschutz-Bereich](screenshots/datenschutz-uebersicht.webp)
 
-### Verwaltung — Formulare, Felder, Datenübernahme
+### Verwaltung — Einstellungen, Zugänge, Formulare, Berichte, Pakete und Datenübernahme
 ![Verwaltungs-Bereich](screenshots/verwaltung-uebersicht.webp)
 
 ## Zugang
@@ -102,9 +102,9 @@ Paket Beratungsstelle (Zweigstelle Nord).
 
 ## Mobil
 
-| Zeitstrom (Mobil) | Kontakte (Mobil) |
+| Zeitstrom (Mobil) | Ereignisse (Mobil) |
 |:---:|:---:|
-| ![Zeitstrom mobil](screenshots/zeitstrom-mobil.webp) | ![Kontakte mobil](screenshots/kontakte-mobil.webp) |
+| ![Zeitstrom mobil](screenshots/zeitstrom-mobil.webp) | ![Ereignisse mobil](screenshots/kontakte-mobil.webp) |
 
 | Übergabe (Mobil) | Arbeitszentrale (Mobil) |
 |:---:|:---:|

@@ -488,6 +488,8 @@ reflects a different state than the current `media:` volume. On a pure
 image rollback without a DB change, `media:` typically remains
 valid — then no media restore is needed.
 
+**Note on the audit chain:** If `verify_audit_chain` reports a break at an existing row after the restore, and the restore explains it, the system administration reviews and acknowledges it. The acknowledgement reaches the external anchor only with the next green check run (nightly at 03:30 or by hand), and it does not last forever; for the procedure, its limits and breaks that cannot be acknowledged see [Acknowledging a chain break](admin-guide.md#acknowledging-a-chain-break-3035) in the Admin Guide.
+
 ---
 
 ## 3. Cron Jobs
@@ -1580,7 +1582,7 @@ docker compose --env-file .env logs --tail=100 cron
 
 This file list applies whenever creating or recreating `cron`, including updates and key rotation (§ 1.2). It connects only `cron` to the additional `cron-egress` network. This network allows general egress, **not an allowlist limited to the webhook address**; `cron` receives the entire `.env` and uses the admin database role. The webhook itself accepts only HTTPS targets with a public IP, connects to the validated IP and does not follow redirects. The overlay gives no egress to `maintenance`; use the command above inside the `cron` container to verify delivery.
 
-A failed (red) `detect_breaches` run reporting `Breach webhook delivery failed` means at least one of its own deliveries failed; the failure status and run marker account only for delivery attempts of this invocation, including when scans overlap. All detected findings are recorded before the command exits with an error. A green run without a finding or pending delivery attempt proves no reachability: trigger a test finding in a test instance and match its `audit_id` at the receiver.
+A failed (red) `detect_breaches` run reporting `Breach webhook delivery failed` means at least one of its own deliveries failed; the failure status and run marker account only for delivery attempts of this invocation, including when scans overlap. All detected findings are recorded before the command exits with an error. A green run without a finding or pending delivery attempt proves no reachability: trigger a test finding in a test instance and match its `audit_id` at the receiver. In your own installation, you as the operator also check that the host firewall lets `cron` reach the webhook target and that the first scheduled run (hourly at minute 30) ends without an error according to the `cron` log.
 
 Successful deliveries as well as rejected URLs, HTTP protocol errors and network errors including timeouts each append their own audit row (`detail.category=breach_webhook_delivery`, `result=failed` or `delivered`, targeting the finding row). On failure, the audit row and warning contain the exception class and a fixed reason code (`scheme`, `hostname`, `address`, `unresolvable`, `not_global` or `transport`), no URL or exception message; `detail.run_id` associates the delivery row with its invocation. System-wide finding rows are also retained on these failures. The next scan retries failed deliveries within 24 hours of the finding, even if the pattern has subsided. This creates no second finding row; retries stop after successful delivery. After that window expires the old finding is no longer delivered; an ongoing detected pattern can create a new finding. Without a webhook URL there is no delivery or retry.
 
@@ -1787,6 +1789,8 @@ sudo bash /opt/anlaufstelle/scripts/ops/restore-drill.sh --dev     # force the d
 | 5 | `auditlog_immutable` trigger exists AND blocks a raw UPDATE. If both the audit target in the manifest and the actual count in `core_auditlog` are 0, the check is `NICHT PRUEFBAR`: this demonstrates neither a broken trigger nor that the trigger works. The drill remains `OFFEN`, exits with code 1, and does not run step 7. |
 | 6 | `--prod` only: verify the media archive matching the selected database backup via HMAC, probe-extract it into a host temporary directory in one pass, and compare the Tar listing produced during extraction with the extracted result; output `Medien: N Dateien, M Bytes, HMAC ok`. The target needs roughly twice the archive size free beforehand; `TMPDIR=/path/with/space` redirects the step to another filesystem. A missing matching archive is a valid database-only case reported as `INFO` only when the authenticated manifest contains no media hash. The trap cleans up the temporary directory and throwaway database. |
 | 7 | **On full success (all steps including 3b and 6):** `mark_restore_verified` in the web container → compliance marker |
+
+**Break in the chain check:** Nothing is acknowledged in the throwaway database. If the check of the running installation shows the same explained break, the system administration reviews and acknowledges it there ([Acknowledging a chain break](admin-guide.md#acknowledging-a-chain-break-3035)).
 
 Output: one `OK`, `FAIL`, `SKIP`, or `NICHT PRUEFBAR` entry per step. Exit codes: **0** = every mandatory step ran and is green; **1** = at least one `FAIL` or `NICHT PRUEFBAR`; **2** = every executed step is green but at least one mandatory step was skipped (closing line `DRILL MIT LUECKEN … kein vollstaendiger Nachweis`); such a run writes **no** compliance proof — the script uses the same code for usage errors (unknown option, invalid timestamp). Only exit code 0 is a complete proof, so the `exit != 0` alert rule also covers a missing anchor check (Refs #2316). On `FAIL`, check backup integrity immediately — a failed trigger check (step 5) is critical, because AuditLog immutability then no longer applies after a restore.
 
@@ -3589,4 +3593,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-12 -->
-<!-- source-hash: 5af64d029775d17236364e5ed304482d75c50ccd -->
+<!-- source-hash: 7bda7252ea6a4f52a5e831d6aec26e81b1654747 -->

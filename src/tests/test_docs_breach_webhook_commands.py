@@ -48,3 +48,27 @@ def test_webhook_scheduler_guidance_matches_the_stack(document, section):
     else:
         # A running sidecar already schedules the scan; adding a host job duplicates it.
         assert ("weglassen" if document.startswith("docs/ops") else "omit") in guidance
+
+
+@pytest.mark.parametrize(
+    ("document", "heading", "terms"),
+    [
+        (
+            "docs/ops-runbook.md",
+            "#### Webhook-Ausgang einschalten und Zustellung prüfen",
+            ("Firewall des Hosts", "erste planmäßige Lauf", "Minute {minute}"),
+        ),
+        (
+            "docs/en/ops-runbook.md",
+            "#### Enable webhook egress and verify delivery",
+            ("host firewall", "first scheduled run", "minute {minute}"),
+        ),
+    ],
+)
+def test_webhook_section_leaves_firewall_and_first_scheduled_run_to_the_operator(document, heading, terms):
+    minute = re.search(
+        r"^(\d+) \* \* \* \* python manage\.py detect_breaches$", (ROOT / "deploy/crontab").read_text(), re.M
+    ).group(1)
+    subsection = _section(document, "6.5b").split(heading, 1)[1].split("\n#### ", 1)[0]
+    for term in terms:
+        assert term.format(minute=minute) in subsection, (document, term)

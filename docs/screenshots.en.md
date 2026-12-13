@@ -29,8 +29,8 @@ the target does not terminate other servers.
 ### Timeline — the digital logbook
 ![Timeline](screenshots/zeitstrom-en.webp)
 
-### Contacts — filters, result count and day groups
-![Contacts](screenshots/kontakte-en.webp)
+### Events — filters, result count and day groups
+![Events](screenshots/kontakte-en.webp)
 
 ### Log an event
 ![Log an event](screenshots/ereignis-anlegen-en.webp)
@@ -92,7 +92,7 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 ### Privacy — data-subject rights, deadlines and records
 ![Privacy area](screenshots/datenschutz-uebersicht-en.webp)
 
-### Administration — forms, fields, data import
+### Administration — settings, access, forms, reports, packages and data import
 ![Administration area](screenshots/verwaltung-uebersicht-en.webp)
 
 ## Access
@@ -102,9 +102,9 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 
 ## Mobile
 
-| Timeline (mobile) | Contacts (mobile) |
+| Timeline (mobile) | Events (mobile) |
 |:---:|:---:|
-| ![Timeline mobile](screenshots/zeitstrom-mobil-en.webp) | ![Contacts mobile](screenshots/kontakte-mobil-en.webp) |
+| ![Timeline mobile](screenshots/zeitstrom-mobil-en.webp) | ![Events mobile](screenshots/kontakte-mobil-en.webp) |
 
 | Handover (mobile) | Work hub (mobile) |
 |:---:|:---:|
@@ -112,5 +112,5 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 
 <!-- translation-source: docs/screenshots.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-11-13 -->
-<!-- source-hash: 4d4d4079702cd18b940713f3334d79030f28a546 -->
+<!-- translation-date: 2026-12-10 -->
+<!-- source-hash: c10a39648819de6e2bc817a2af21120800fc84f5 -->
