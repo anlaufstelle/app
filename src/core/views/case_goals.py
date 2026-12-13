@@ -11,6 +11,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
 from django.views import View
 
 from core.constants import RATELIMIT_FREQUENT
@@ -31,6 +32,7 @@ from core.services.case.cases import EventNotOnExpectedCaseError
 from core.services.case.goals import goal_contact_context, set_event_goal, update_milestone
 from core.services.compliance import get_visible_event_or_404
 from core.services.scoping import get_scoped_object
+from core.templatetags.core_tags import budget_duration
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import GoalsRequiredMixin, StaffRequiredMixin, htmx_absage
 
@@ -48,13 +50,59 @@ def case_is_read_only(case, *, active_legal_hold):
 GOALS_SWAP_TEMPLATE = "core/cases/partials/_goals_swap.html"
 
 
-def goals_context(case, user, *, active_legal_hold=None):
+def _budget_short(budget):
+    """Used time, or used of planned time; nothing without the module or a duration field (Refs #3204)."""
+    if budget is None or not budget.has_duration_field:
+        return None
+    if budget.planned is None:
+        return budget_duration(budget.used)
+    return _("%(used)s von %(planned)s") % {
+        "used": budget_duration(budget.used),
+        "planned": budget_duration(budget.planned),
+    }
+
+
+def _contact_count(count):
+    return ngettext("%(count)s Kontakt", "%(count)s Kontakte", count) % {"count": count}
+
+
+def _summaries(goals, candidates):
+    """Summary of each goal card and short info of each milestone row, with real plurals (Refs #3204)."""
+    for goal in goals:
+        milestones = list(goal.milestones.all())
+        contacts = getattr(goal, "contacts", [])
+        parts = []
+        if milestones:
+            done = sum(1 for milestone in milestones if milestone.is_completed)
+            parts.append(
+                ngettext(
+                    "%(done)s von %(total)s Meilenstein",
+                    "%(done)s von %(total)s Meilensteinen",
+                    len(milestones),
+                )
+                % {"done": done, "total": len(milestones)}
+            )
+        total = len(contacts) + sum(len(getattr(milestone, "contacts", [])) for milestone in milestones)
+        if total:
+            parts.append(_contact_count(total))
+        parts.append(_budget_short(getattr(goal, "time_budget", None)))
+        goal.summary = " · ".join(part for part in parts if part)
+        for milestone in milestones:
+            count = len(getattr(milestone, "contacts", []))
+            info = [_contact_count(count) if count else None, _budget_short(getattr(milestone, "time_budget", None))]
+            milestone.summary = " · ".join(part for part in info if part)
+        # Refs #3204: the contact choice offers only contacts not yet on this goal, in service order.
+        goal.candidate_contacts = [contact for contact in candidates if contact.goal_id != goal.pk]
+
+
+def goals_context(case, user, *, active_legal_hold=None, status=""):
     if active_legal_hold is None:
         active_legal_hold = case_has_active_hold(case)
     show_budget = "time_budget" in user.facility_features
     context = goal_contact_context(case, user, show_time_budget=show_budget)
     if active_legal_hold:
         context["can_change_goal_contacts"] = False
+    _summaries(context["goals"], context.get("goal_candidate_contacts", []))
     read_only = case_is_read_only(case, active_legal_hold=active_legal_hold)
     if show_budget and not read_only:
         context["new_time_budget_form"] = TimeBudgetForm()
@@ -67,6 +115,8 @@ def goals_context(case, user, *, active_legal_hold=None):
         "active_legal_hold": active_legal_hold,
         "case_read_only": read_only,
         "goals_reached": sum(1 for goal in context["goals"] if goal.is_achieved),
+        # Refs #3204: what the last goal action changed, for the status region of the region head.
+        "goals_status": status,
         **context,
     }
 
@@ -78,6 +128,16 @@ def _budget_fields(request):
     if not form.is_valid():
         raise ValidationError([message for errors in form.errors.values() for message in errors])
     return {"time_budget_minutes": form.budget_minutes()}
+
+
+def _goal_status(pk, message):
+    title = OutcomeGoal.objects.filter(pk=pk).values_list("title", flat=True).first()
+    return message % {"title": title}
+
+
+def _milestone_status(pk, message):
+    title = Milestone.objects.filter(pk=pk).values_list("title", flat=True).first()
+    return message % {"title": title}
 
 
 def _abgelehnt(exc):
@@ -103,11 +163,12 @@ class GoalCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         title = request.POST.get("title", "").strip()
         try:
-            create_goal(case=case, user=request.user, title=title, **_budget_fields(request))
+            goal = create_goal(case=case, user=request.user, title=title, **_budget_fields(request))
         except ValidationError as exc:
             # Refs #2329: restricted, deleted or purged case.
             return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        status = _goal_status(goal.pk, _("Wirkungsziel „%(title)s“ angelegt."))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))
 
 
 class GoalContactLinkView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -159,7 +220,8 @@ class GoalUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         except ValidationError as exc:
             # Refs #2329: same rejection path as GoalCreateView.
             return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        status = _goal_status(goal.pk, _("Wirkungsziel „%(title)s“ gespeichert."))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))
 
 
 class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -179,7 +241,13 @@ class GoalToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
                 unachieve_goal(goal, request.user)
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        message = (
+            _("Wirkungsziel „%(title)s“ erreicht.")
+            if action == "achieve"
+            else _("Wirkungsziel „%(title)s“ ist wieder offen.")
+        )
+        status = _goal_status(goal.pk, message)
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))
 
 
 class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -190,14 +258,13 @@ class MilestoneCreateView(StaffRequiredMixin, GoalsRequiredMixin, View):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         goal = get_object_or_404(OutcomeGoal, pk=goal_pk, case=case)
         title = request.POST.get("title", "").strip()
-        if title:
-            try:
-                create_milestone(goal=goal, user=request.user, title=title, **_budget_fields(request))
-            except ValidationError as exc:
-                # Refs #2358: Absage des Zustandsvertrags wie bei
-                # ``MilestoneToggleView`` — 409 statt HTTP 500.
-                return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        try:
+            milestone = create_milestone(goal=goal, user=request.user, title=title, **_budget_fields(request))
+        except ValidationError as exc:
+            # Refs #2358: Keep the HTMX form in place on an invalid submission.
+            return _abgelehnt(exc)
+        status = _milestone_status(milestone.pk, _("Meilenstein „%(title)s“ angelegt."))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))
 
 
 class MilestoneUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -215,7 +282,8 @@ class MilestoneUpdateView(StaffRequiredMixin, GoalsRequiredMixin, View):
             )
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        status = _milestone_status(milestone.pk, _("Meilenstein „%(title)s“ gespeichert."))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))
 
 
 class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -229,7 +297,12 @@ class MilestoneToggleView(StaffRequiredMixin, GoalsRequiredMixin, View):
             toggle_milestone(milestone, request.user)
         except ValidationError as exc:
             return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        completed = Milestone.objects.filter(pk=milestone.pk).values_list("is_completed", flat=True).first()
+        message = (
+            _("Meilenstein „%(title)s“ erledigt.") if completed else _("Meilenstein „%(title)s“ ist wieder offen.")
+        )
+        status = _milestone_status(milestone.pk, message)
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))
 
 
 class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
@@ -239,9 +312,10 @@ class MilestoneDeleteView(StaffRequiredMixin, GoalsRequiredMixin, View):
     def post(self, request, case_pk, pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         milestone = get_object_or_404(Milestone, pk=pk, goal__case=case)
+        status = _milestone_status(milestone.pk, _("Meilenstein „%(title)s“ gelöscht."))
         try:
             delete_milestone(milestone, request.user)
         except ValidationError as exc:
             # Refs #2358, Spiegel von ``MilestoneCreateView``.
             return _abgelehnt(exc)
-        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user))
+        return render(request, GOALS_SWAP_TEMPLATE, goals_context(case, request.user, status=status))

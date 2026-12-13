@@ -1,0 +1,6 @@
+{% load i18n %}
+{# Refs #3204: submit and "Abbrechen" of a goal panel; "Abbrechen" closes panel_id and returns the focus. #}
+<div class="flex flex-wrap items-center gap-2">
+    <button type="submit" class="btn-primary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{{ submit_label }}</button>
+    <button type="button" data-disclosure-cancel="{{ panel_id }}" class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Abbrechen" %}</button>
+</div>

@@ -15,10 +15,11 @@ from django.template.loader import render_to_string
 from playwright.sync_api import expect
 
 from ._axe import format_violations, run_axe, serious_or_critical
+from ._goal_cards import add_milestone
 from ._helpers import SEED_PASSWORD
 from ._helpers import do_real_login as _do_real_login
 from .test_config_ui import FORM_SUBMIT, _delete_doctype
-from .test_goals_htmx import _create_case, _create_goal_in_case, _goal_card_locator
+from .test_goals_htmx import _create_case, _create_goal_in_case
 from .test_mfa_setup_flow import _cleanup_totp, _ensure_no_totp, _generate_totp_code
 from .test_offline_detail_touch_targets import (
     _cache_bundle,
@@ -47,23 +48,18 @@ class TestCaseDetailNames:
         _create_goal_in_case(page, goal)
         titles = [f"A11Y-MS-{i}-{uuid.uuid4().hex[:4]}" for i in range(2)]
         for title in titles:
-            card = _goal_card_locator(page, goal)
-            card.locator("input[placeholder='Neuer Meilenstein']").first.fill(title)
-            card.locator(
-                "form[hx-post*='/milestones/'][hx-post$='/']:has(input[placeholder='Neuer Meilenstein'])"
-            ).first.locator("button[type='submit']").click()
-            page.locator(f"#goals-section :text-is('{title}')").first.wait_for(state="visible", timeout=5000)
+            add_milestone(page, goal, title)
 
         expect(page.get_by_role("region", name="Kontakte", exact=True)).to_have_count(1)
         expect(page.get_by_role("region", name="Wirkungsziele", exact=True)).to_have_count(1)
-        # Every toggle is its own button, named by the visible milestone title first.
+        # Every toggle is its own button, named by the visible milestone title first (Refs #3204: "<Titel> – …").
         for title in titles:
             expect(
-                page.get_by_role("button", name=re.compile(rf"^{re.escape(title)} Meilenstein umschalten$"))
+                page.get_by_role("button", name=re.compile(rf"^{re.escape(title)} – Meilenstein umschalten$"))
             ).to_have_count(1)
         expect(page.get_by_role("button", name="Meilenstein umschalten", exact=True)).to_have_count(0)
 
-        page.get_by_role("button", name=re.compile(rf"^{re.escape(titles[0])} Meilenstein umschalten$")).click()
+        page.get_by_role("button", name=re.compile(rf"^{re.escape(titles[0])} – Meilenstein umschalten$")).click()
         page.locator(f"#goals-section span.line-through:has-text('{titles[0]}')").wait_for(
             state="visible", timeout=5000
         )
@@ -74,7 +70,7 @@ class TestCaseDetailNames:
         assert page.evaluate("() => !!document.activeElement && !!document.activeElement.closest('#goals-section')")
         # A finished milestone is still named by its title.
         expect(
-            page.get_by_role("button", name=re.compile(rf"^{re.escape(titles[0])} Meilenstein umschalten$"))
+            page.get_by_role("button", name=re.compile(rf"^{re.escape(titles[0])} – Meilenstein umschalten$"))
         ).to_have_count(1)
         _assert_axe_clean(page, base_url)
 

@@ -6,7 +6,7 @@
 * Title limit separately per operation (create goal, edit goal, create milestone):
   200 characters are stored exactly, 201 characters (maxlength removed from the DOM)
   give a message without a server error, keep the input and write nothing.
-* Several goals: "Ziel erreicht" leaves the other drafts and editors in place.
+* Several goals: the goal check leaves the other drafts and editors in place.
 * Real HTMX/Alpine CSP initialisation: no CSP violations in the console.
 """
 
@@ -20,6 +20,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import expect_date_value, fill_date
+from ._goal_cards import goal_card, goal_check, open_goal_editor, open_goal_form, open_milestone_form
 from ._helpers import django_shell, track_console_errors
 
 pytestmark = pytest.mark.e2e
@@ -150,7 +151,7 @@ class TestGoalLimitsAndDrafts:
 
     @staticmethod
     def _card(page, title):
-        return page.locator("#goals-section > div > div").filter(has=page.locator(f"h3:has-text('{title}')"))
+        return goal_card(page, title)
 
     @pytest.mark.parametrize("length", [200, 201], ids=["200-chars", "201-chars"])
     @pytest.mark.parametrize("operation", ["goal-create", "goal-edit", "milestone-create"])
@@ -159,42 +160,46 @@ class TestGoalLimitsAndDrafts:
 
         A fresh case and a fresh page per case, so the visible message can only come from
         this operation; the other areas keep their input and nothing is written on 201.
+        Refs #3204: the forms open on click, so each one is opened first.
         """
         page = staff_page
         errors = track_console_errors(page)
         marker = case_scene["marker"]
         page.goto(f"{base_url}/cases/{case_scene['case']}/", wait_until="domcontentloaded")
-        section = self._section(page)
         goal_title = f"FALL-Ziel-1-{marker}"
         title = ("T" + marker) * 40
         title = (title + "x" * length)[:length]
         assert len(title) == length
 
-        add_goal = section.locator("input[name='title'][placeholder='Neues Wirkungsziel']")
-        goal_card = self._card(page, goal_title)
-        milestone_draft = goal_card.locator("input[placeholder='Neuer Meilenstein']")
+        add_goal = page.locator("#goal-new-form input[name='title']")
+        card = self._card(page, goal_title)
+        milestone_draft = card.locator("form[id$='-milestone-form'] input[name='title']")
+        editor_form = card.locator("form[id^='goal-'][id$='-edit']")
         message = page.get_by_text("Der Titel darf höchstens 200 Zeichen enthalten.")
 
         if operation == "goal-create":
+            open_milestone_form(page, goal_title)
+            milestone_draft.fill("Meilenstein-Entwurf")
+            open_goal_form(page)
             add_goal.evaluate("e => e.removeAttribute('maxlength')")
             add_goal.fill(title)
-            milestone_draft.fill("Meilenstein-Entwurf")
-            trigger = section.get_by_role("button", name="Hinzufügen")
+            trigger = page.locator("#goal-new-form").get_by_role("button", name="Hinzufügen")
             url_part = "/goals/new/"
         elif operation == "goal-edit":
-            goal_card.locator("[data-goal-edit-trigger]").click()
-            editor = goal_card.locator("form[hx-post$='/edit/'] input[name='title']")
-            expect(editor).to_be_visible()
+            open_goal_form(page)
+            add_goal.fill("Neues-Ziel-Entwurf")
+            editor = open_goal_editor(page, goal_title).locator("input[name='title']")
             editor.evaluate("e => e.removeAttribute('maxlength')")
             editor.fill(title)
-            add_goal.fill("Neues-Ziel-Entwurf")
-            trigger = goal_card.locator("form[hx-post$='/edit/'] button[type='submit']")
+            trigger = editor_form.get_by_role("button", name="Speichern")
             url_part = f"/goals/{case_scene['goal1']}/edit/"
         else:
+            open_goal_form(page)
+            add_goal.fill("Neues-Ziel-Entwurf")
+            open_milestone_form(page, goal_title)
             milestone_draft.evaluate("e => e.removeAttribute('maxlength')")
             milestone_draft.fill(title)
-            add_goal.fill("Neues-Ziel-Entwurf")
-            trigger = milestone_draft.locator("xpath=ancestor::form[1]").locator("button[type='submit']")
+            trigger = card.locator("form[id$='-milestone-form']").get_by_role("button", name="Hinzufügen")
             url_part = "/milestones/new/"
 
         with page.expect_response(lambda r: r.request.method == "POST" and url_part in r.url) as response_info:
@@ -204,10 +209,10 @@ class TestGoalLimitsAndDrafts:
 
         if length == 200:
             if operation == "goal-create":
-                expect(self._section(page).locator("h3", has_text=title[:40])).to_be_visible(timeout=10000)
+                expect(self._card(page, title)).to_be_visible(timeout=10000)
                 stored = _db(e2e_env, f"OutcomeGoal.objects.filter(title='{title}').count()")
             elif operation == "goal-edit":
-                expect(self._section(page).locator("h3", has_text=title[:40])).to_be_visible(timeout=10000)
+                expect(self._card(page, title)).to_be_visible(timeout=10000)
                 stored = _db(
                     e2e_env, f"OutcomeGoal.objects.filter(pk='{case_scene['goal1']}', title='{title}').count()"
                 )
@@ -221,29 +226,21 @@ class TestGoalLimitsAndDrafts:
             assert page.get_by_text("Server Error").count() == 0
             if operation == "goal-create":
                 assert _db(e2e_env, f"OutcomeGoal.objects.filter(title='{title}').count()") == "0"
-                expect(
-                    self._section(page).locator("input[name='title'][placeholder='Neues Wirkungsziel']")
-                ).to_have_value(title)
-                expect(self._card(page, goal_title).locator("input[placeholder='Neuer Meilenstein']")).to_have_value(
-                    "Meilenstein-Entwurf"
-                )
+                expect(add_goal).to_be_visible()
+                expect(add_goal).to_have_value(title)
+                expect(milestone_draft).to_have_value("Meilenstein-Entwurf")
             elif operation == "goal-edit":
                 assert _db(e2e_env, f"OutcomeGoal.objects.get(pk='{case_scene['goal1']}').title") == goal_title
-                edit_input = self._card(page, goal_title).locator("form[hx-post$='/edit/'] input[name='title']")
+                edit_input = editor_form.locator("input[name='title']")
                 expect(edit_input).to_be_visible()
                 expect(edit_input).to_have_value(title)
-                expect(
-                    self._section(page).locator("input[name='title'][placeholder='Neues Wirkungsziel']")
-                ).to_have_value("Neues-Ziel-Entwurf")
+                expect(add_goal).to_have_value("Neues-Ziel-Entwurf")
             else:
                 assert _db(e2e_env, f"Milestone.objects.filter(title='{title}').count()") == "0"
-                expect(self._card(page, goal_title).locator("input[placeholder='Neuer Meilenstein']")).to_have_value(
-                    title
-                )
+                expect(milestone_draft).to_be_visible()
+                expect(milestone_draft).to_have_value(title)
                 # The goal area is untouched: its draft stays and no goal was created from the milestone.
-                expect(
-                    self._section(page).locator("input[name='title'][placeholder='Neues Wirkungsziel']")
-                ).to_have_value("Neues-Ziel-Entwurf")
+                expect(add_goal).to_have_value("Neues-Ziel-Entwurf")
                 assert _db(e2e_env, f"OutcomeGoal.objects.filter(title__startswith='T{marker}').count()") == "0"
         assert _csp_errors(errors) == [], errors
 
@@ -256,35 +253,24 @@ class TestGoalLimitsAndDrafts:
         titles = [f"FALL-Ziel-{n}-{marker}" for n in (1, 2, 3)]
         page.goto(f"{base_url}/cases/{case_scene['case']}/", wait_until="domcontentloaded")
 
-        # Editor of goal 1 open with a changed title; new milestone draft at goal 2.
-        card1 = self._card(page, titles[0])
-        card1.locator("[data-goal-edit-trigger]").click()
-        edit_input = card1.locator("form[hx-post$='/edit/'] input[name='title']")
-        expect(edit_input).to_be_visible()
+        # Editor of goal 1 open with a changed title; new milestone draft at goal 2; new goal draft.
+        edit_input = open_goal_editor(page, titles[0]).locator("input[name='title']")
         edit_input.fill(titles[0] + " NEU")
-        card2 = self._card(page, titles[1])
-        card2.locator("input[placeholder='Neuer Meilenstein']").fill("Meilenstein-Entwurf")
-        page.locator("#goals-section input[placeholder='Neues Wirkungsziel']").fill("Neues-Ziel-Entwurf")
+        open_milestone_form(page, titles[1]).locator("input[name='title']").fill("Meilenstein-Entwurf")
+        open_goal_form(page).locator("input[name='title']").fill("Neues-Ziel-Entwurf")
 
         # Achieve goal 3: drafts and the open editor survive the swap.
-        self._card(page, titles[2]).get_by_role("button", name="Ziel erreicht").click()
-        expect(self._card(page, titles[2]).get_by_role("button", name="Nicht erreicht")).to_be_visible(timeout=10000)
+        goal_check(page, titles[2]).click()
+        expect(goal_check(page, titles[2])).to_have_attribute("aria-pressed", "true", timeout=10000)
         assert _db(e2e_env, f"OutcomeGoal.objects.get(pk='{case_scene['goal3']}').is_achieved") == "True"
         card1 = self._card(page, titles[0])
-        expect(card1.locator("form[hx-post$='/edit/'] input[name='title']")).to_have_value(titles[0] + " NEU")
-        expect(card1.locator("form[hx-post$='/edit/']")).to_be_visible()
-        expect(self._card(page, titles[1]).locator("input[placeholder='Neuer Meilenstein']")).to_have_value(
+        editor = card1.locator("form[id^='goal-'][id$='-edit']")
+        expect(editor).to_be_visible()
+        expect(editor.locator("input[name='title']")).to_have_value(titles[0] + " NEU")
+        expect(self._card(page, titles[1]).locator("form[id$='-milestone-form'] input[name='title']")).to_have_value(
             "Meilenstein-Entwurf"
         )
-        expect(page.locator("#goals-section input[placeholder='Neues Wirkungsziel']")).to_have_value(
-            "Neues-Ziel-Entwurf"
-        )
-        # Focus stays on the action that was used (now „Nicht erreicht“) inside the section.
-        page.wait_for_function(
-            """() => {
-                const a = document.activeElement;
-                return !!a && !!a.closest('#goals-section') &&
-                    ['Nicht erreicht', 'Ziel erreicht'].includes(a.textContent.trim());
-            }"""
-        )
+        expect(page.locator("#goal-new-form input[name='title']")).to_have_value("Neues-Ziel-Entwurf")
+        # Focus stays on the action that was used: the check button of goal 3.
+        expect(goal_check(page, titles[2])).to_be_focused()
         assert _csp_errors(errors) == [], errors

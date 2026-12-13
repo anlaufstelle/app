@@ -1,12 +1,21 @@
 {% load i18n core_tags %}
-
+{# Refs #3204: contacts of a goal or milestone with "Lösen" over core:goal_contact_link while the case is writable. #}
 {% if contacts %}
-<ul class="mt-2 space-y-1 text-sm text-ink-muted">
+<ul class="divide-y divide-subtle-soft">
     {% for contact in contacts %}
-    <li>
-        <a href="{% url 'core:event_detail' contact.pk %}" class="underline hover:text-ink">{{ contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ contact.document_type.name }}</a>
-        {% if contact.duration_minutes is not None %}
-        · {{ contact.duration_minutes|budget_duration }}
+    <li class="flex flex-wrap items-center gap-x-2 py-0.5">
+        <a id="goal-contact-{{ contact.pk }}" href="{% url 'core:event_detail' contact.pk %}"
+           class="inline-flex items-center min-h-11 md:min-h-8 font-mono text-[12px] text-ink-soft underline-offset-2 hover:underline">{{ contact.occurred_at|date:"DATETIME_FORMAT" }}</a>
+        <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-accent-light text-accent">{{ contact.document_type.name }}</span>
+        {% if contact.duration_minutes is not None %}<span class="text-[12px] text-ink-muted">{{ contact.duration_minutes|budget_duration }}</span>{% endif %}
+        {% if can_change_goal_contacts and not case_read_only %}
+        <span class="flex-1" aria-hidden="true"></span>
+        <form method="post" action="{% url 'core:goal_contact_link' case.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="event_id" value="{{ contact.pk }}">
+            <button type="submit" aria-label="{% trans 'Vom Wirkungsziel lösen' %}" title="{% trans 'Vom Wirkungsziel lösen' %}" aria-describedby="goal-contact-{{ contact.pk }}"
+                    class="inline-flex items-center min-h-11 md:min-h-8 px-2 text-[12px] text-ink-muted hover:text-ink hover:underline">{% trans "Lösen" %}</button>
+        </form>
         {% endif %}
     </li>
     {% endfor %}

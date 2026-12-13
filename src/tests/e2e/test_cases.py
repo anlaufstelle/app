@@ -7,6 +7,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
+from ._goal_cards import add_milestone, create_goal, goal_card, milestone_row
 from ._helpers import django_shell, set_facility_module
 from ._selectors import open_desktop_overflow
 
@@ -334,15 +335,13 @@ class TestGoalsAndMilestones:
         page = staff_page
         self._create_case_and_navigate(page, base_url)
 
-        # Inline-Formular: Wirkungsziel-Titel eingeben
+        # Formular erst auf Klick: „Neues Wirkungsziel“ öffnet es (Refs #3204).
         goal_title = f"E2E-Ziel-{uuid.uuid4().hex[:6]}"
-        goals_section = page.locator("#goals-section")
-        goals_section.locator("input[name='title']").last.fill(goal_title)
-        goals_section.locator("button:has-text('Hinzufügen')").click()
+        create_goal(page, goal_title)
 
-        # HTMX-Aktualisierung abwarten
-        page.locator(f"text={goal_title}").wait_for(state="visible", timeout=5000)
-        assert page.locator(f"text={goal_title}").is_visible()
+        # HTMX-Aktualisierung abwarten; die Statusansage nennt den Titel auch,
+        # darum über die Karte suchen.
+        expect(goal_card(page, goal_title)).to_be_visible(timeout=5000)
 
         # Ziel ist als "offen" markiert
         assert page.locator("#goals-section >> text=offen").first.is_visible()
@@ -354,22 +353,15 @@ class TestGoalsAndMilestones:
 
         # Erst ein Ziel erstellen
         goal_title = f"E2E-MsGoal-{uuid.uuid4().hex[:6]}"
-        goals_section = page.locator("#goals-section")
-        goals_section.locator("input[name='title']").last.fill(goal_title)
-        goals_section.locator("button:has-text('Hinzufügen')").click()
-        page.locator(f"text={goal_title}").wait_for(state="visible", timeout=5000)
+        create_goal(page, goal_title)
 
-        # Meilenstein-Formular innerhalb des Ziels ausfüllen
+        # „+ Meilenstein“ öffnet das Formular in der Karte des Ziels.
         milestone_title = f"E2E-MS-{uuid.uuid4().hex[:6]}"
-        # Das Meilenstein-Input ist innerhalb des Ziel-Blocks (placeholder: "Neuer Meilenstein")
-        ms_input = page.locator("input[placeholder='Neuer Meilenstein']")
-        ms_input.first.fill(milestone_title)
-        # "+"-Button klicken (neben dem Input)
-        ms_input.first.locator("xpath=..").locator("button").click()
+        add_milestone(page, goal_title, milestone_title)
 
-        # HTMX-Aktualisierung abwarten
-        page.locator(f"text={milestone_title}").wait_for(state="visible", timeout=5000)
-        assert page.locator(f"text={milestone_title}").is_visible()
+        # HTMX-Aktualisierung abwarten; die Statusansage nennt den Titel auch,
+        # darum über die Zeile suchen.
+        expect(milestone_row(page, goal_title, milestone_title)).to_be_visible(timeout=5000)
 
     def test_toggle_milestone(self, staff_page, base_url):
         """Meilenstein als erledigt/unerledigt markieren (HTMX-Toggle)."""
@@ -378,24 +370,18 @@ class TestGoalsAndMilestones:
 
         # Ziel erstellen
         goal_title = f"E2E-Toggle-{uuid.uuid4().hex[:6]}"
-        goals_section = page.locator("#goals-section")
-        goals_section.locator("input[name='title']").last.fill(goal_title)
-        goals_section.locator("button:has-text('Hinzufügen')").click()
-        page.locator(f"text={goal_title}").wait_for(state="visible", timeout=5000)
+        create_goal(page, goal_title)
 
         # Meilenstein erstellen
         milestone_title = f"E2E-ToggleMS-{uuid.uuid4().hex[:6]}"
-        ms_input = page.locator("input[placeholder='Neuer Meilenstein']")
-        ms_input.first.fill(milestone_title)
-        ms_input.first.locator("xpath=..").locator("button").click()
-        page.locator(f"text={milestone_title}").wait_for(state="visible", timeout=5000)
+        add_milestone(page, goal_title, milestone_title)
 
         # Meilenstein ist unchecked (kein line-through)
         ms_span = page.locator(f"span:has-text('{milestone_title}')").first
         assert "line-through" not in (ms_span.get_attribute("class") or "")
 
-        # Toggle: auf den Meilenstein-Button klicken (SVG-Kreis + Text)
-        ms_button = page.locator(f"button:has-text('{milestone_title}')").first
+        # Toggle: der Haken-Knopf der Zeile, benannt mit dem Titel (Refs #3204).
+        ms_button = page.get_by_role("button", name=f"{milestone_title} – Meilenstein umschalten")
         ms_button.click()
 
         # HTMX-Aktualisierung abwarten — der Meilenstein sollte jetzt line-through haben
@@ -726,10 +712,12 @@ def test_closed_case_hides_write_actions_and_keeps_reopen(lead_page, base_url, e
     page = lead_page
     bar = page.get_by_test_id("case-actions-desktop")
     goal_form = page.locator("#goals-section form[hx-post$='/goals/new/']")
+    new_goal = page.locator("#goal-new-trigger")
     page.goto(detail, wait_until="domcontentloaded")
     for key in ("case-action-contact", "case-action-edit", "case-action-task"):
         expect(bar.get_by_test_id(key)).to_be_visible()
     expect(goal_form).to_have_count(1)
+    expect(new_goal).to_be_visible()
 
     open_desktop_overflow(page, "case").locator("button:has-text('Schließen')").click()
     page.wait_for_url(detail)
@@ -738,6 +726,7 @@ def test_closed_case_hides_write_actions_and_keeps_reopen(lead_page, base_url, e
     expect(bar.get_by_test_id("case-action-edit")).to_have_count(0)
     expect(bar.get_by_test_id("case-action-task")).to_be_visible()
     expect(goal_form).to_have_count(0)
+    expect(new_goal).to_have_count(0)
     expect(page.get_by_text("RO-Meilenstein · offen")).to_be_visible()
     expect(page.locator("#case-episodes").get_by_role("link", name="Bearbeiten")).to_have_count(0)
     overflow = open_desktop_overflow(page, "case")

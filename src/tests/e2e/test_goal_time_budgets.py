@@ -1,6 +1,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from ._goal_cards import goal_card, open_goal_form, open_milestone, open_milestone_form
 from ._helpers import wait_until_htmx_bound
 from .test_offline_create_shell_journeys import _shell
 
@@ -29,19 +30,21 @@ def test_goal_and_milestone_time_rolls_up_to_case(staff_page, base_url, e2e_env)
         page.set_viewport_size({"width": 390, "height": 844})
         page.goto(f"{base_url}/cases/{case_id}/", wait_until="domcontentloaded")
         goals = page.locator("#goals-section")
-        goal_create = goals.locator('form[hx-post$="/goals/new/"]')
+        # Refs #3204: the forms open on click.
+        goal_create = open_goal_form(page)
         goal_create.locator("input[name=title]").fill("Beratung")
         goal_create.locator("input[name=time_budget_hours]").fill("1")
         goal_create.get_by_role("button", name="Hinzufügen").click()
-        expect(goals.get_by_role("heading", name="Beratung")).to_be_visible()
-        milestone_create = goals.locator('form[hx-post$="/milestones/new/"]')
+        expect(goal_card(page, "Beratung")).to_be_visible()
+        milestone_create = open_milestone_form(page, "Beratung")
         milestone_create.locator("input[name=title]").fill("Folgephase")
         milestone_create.locator("input[name=time_budget_remainder]").fill("45")
-        milestone_create.get_by_role("button", name="+", exact=True).click()
-        expect(goals.get_by_role("button", name="Folgephase Meilenstein umschalten")).to_be_visible()
+        milestone_create.get_by_role("button", name="Hinzufügen").click()
+        expect(goals.get_by_role("button", name="Folgephase – Meilenstein umschalten")).to_be_visible()
 
-        goals.get_by_text("Meilenstein bearbeiten").click()
-        milestone_edit = goals.locator("details form")
+        row = open_milestone(page, "Beratung", "Folgephase")
+        row.get_by_role("button", name="Bearbeiten").click()
+        milestone_edit = row.locator("form[id$='-edit']")
         milestone_edit.locator("input[name=time_budget_remainder]").fill("50")
         wait_until_htmx_bound(page, milestone_edit)
         with page.expect_response(
@@ -51,9 +54,12 @@ def test_goal_and_milestone_time_rolls_up_to_case(staff_page, base_url, e2e_env)
         assert edit.value.status == 200
         expect(goals.get_by_test_id("goal-time-budget").nth(1)).to_contain_text("50 Min.")
 
-        goals.locator("select[name=event_id]").select_option(value=contact_id)
-        goals.locator("select[name=milestone_id]").select_option(index=1)
-        goals.get_by_role("button", name="Kontakt zuordnen").click()
+        card = goal_card(page, "Beratung")
+        card.get_by_role("button", name="+ Kontakt zuordnen").click()
+        link = card.locator("form[id$='-contact-form']")
+        link.locator("select[name=event_id]").select_option(value=contact_id)
+        link.locator("select[name=milestone_id]").select_option(index=1)
+        link.get_by_role("button", name="Zuordnen").click()
         expect(goals.get_by_test_id("goal-time-budget")).to_have_count(2)
         expect(goals.get_by_test_id("goal-time-budget").filter(has_text="28 Min.")).to_have_count(2)
         expect(page.get_by_test_id("case-time-budget")).to_contain_text("28 Min.")

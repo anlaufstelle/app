@@ -1,0 +1,70 @@
+{% load i18n %}
+{# Refs #3204: row of one milestone inside a goal card; closed on page load. Needs goal, gid, milestone. #}
+{% with mid=milestone.pk|stringformat:"s" %}
+<li id="milestone-{{ milestone.pk }}" class="border-t border-subtle-soft">
+    <div class="flex items-center gap-1">
+        {% if case_read_only %}
+        <span class="grid place-items-center size-11 md:size-8 shrink-0 -ml-2">
+            {% include "core/cases/partials/_goal_check_symbol.html" with done=milestone.is_completed size="size-[18px]" %}
+        </span>
+        {% else %}
+        <form method="post" hx-post="{% url 'core:milestone_toggle' case_pk=case.pk pk=milestone.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+              data-focus-after="milestone-{{ milestone.pk }}-check" class="shrink-0 -ml-2">
+            {% csrf_token %}
+            {# Visible title first in the name (label in name, Refs #2627); the action text follows. #}
+            <button type="submit" id="milestone-{{ milestone.pk }}-check" aria-pressed="{% if milestone.is_completed %}true{% else %}false{% endif %}"
+                    title="{% trans 'Meilenstein umschalten' %}" class="grid place-items-center size-11 md:size-8 rounded-full hover:bg-canvas">
+                {% include "core/cases/partials/_goal_check_symbol.html" with done=milestone.is_completed size="size-[18px]" %}
+                <span class="sr-only">{% blocktranslate with title=milestone.title %}{{ title }} – Meilenstein umschalten{% endblocktranslate %}</span>
+            </button>
+        </form>
+        {% endif %}
+        <button type="button" id="milestone-{{ milestone.pk }}-toggle" data-disclosure aria-expanded="false" aria-controls="milestone-{{ milestone.pk }}-body"
+                class="group flex flex-1 min-w-0 items-center gap-2 min-h-11 md:min-h-8 py-1 text-left">
+            {% if case_read_only %}
+            <span data-milestone-title class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }} · {% if milestone.is_completed %}{% trans "abgeschlossen" %}{% else %}{% trans "offen" %}{% endif %}</span>
+            {% else %}
+            <span data-milestone-title class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }}</span>
+            {% endif %}
+            {% if milestone.summary %}<span class="shrink-0 text-[12px] text-ink-muted">{{ milestone.summary }}</span>{% endif %}
+            <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+    </div>
+    <div id="milestone-{{ milestone.pk }}-body" hidden class="mb-2.5 grid gap-2.5 rounded-lg bg-canvas px-3 py-2.5">
+        {% if milestone.time_budget %}
+        {% include "core/cases/partials/goal_time_budget.html" with budget=milestone.time_budget only %}
+        {% endif %}
+        {% include "core/cases/partials/goal_contacts.html" with contacts=milestone.contacts %}
+        {% if not case_read_only %}
+        <div id="milestone-{{ milestone.pk }}-actions" class="flex flex-wrap items-center justify-end gap-x-4">
+            <button type="button" id="milestone-{{ milestone.pk }}-delete-trigger" data-disclosure aria-expanded="false" aria-controls="milestone-{{ milestone.pk }}-delete"
+                    class="inline-flex items-center min-h-11 md:min-h-[34px] text-[13px] font-medium text-red-700 hover:underline">{% trans "Löschen" %}</button>
+            <button type="button" id="milestone-{{ milestone.pk }}-edit-trigger" data-disclosure aria-expanded="false" aria-controls="milestone-{{ milestone.pk }}-edit"
+                    class="inline-flex items-center min-h-11 md:min-h-[34px] text-[13px] font-medium text-accent hover:underline">{% trans "Bearbeiten" %}</button>
+        </div>
+        <div id="milestone-{{ milestone.pk }}-delete" hidden data-focus-first data-replaces="milestone-{{ milestone.pk }}-actions" data-group="goal-{{ goal.pk }}"
+             class="flex flex-wrap items-center justify-end gap-2">
+            <p class="text-[13px] text-ink">{% trans "Meilenstein wirklich löschen?" %}</p>
+            <form method="post" hx-post="{% url 'core:milestone_delete' case_pk=case.pk pk=milestone.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+                  data-focus-after="goal-{{ goal.pk }}-toggle">
+                {% csrf_token %}
+                <button type="submit" class="inline-flex items-center min-h-11 md:min-h-[34px] rounded-md bg-red-700 px-3 text-[13px] font-semibold text-white hover:bg-red-800">{% trans "Löschen" %}</button>
+            </form>
+            <button type="button" data-disclosure-cancel="milestone-{{ milestone.pk }}-delete" class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Abbrechen" %}</button>
+        </div>
+        <form id="milestone-{{ milestone.pk }}-edit" hidden data-focus-first data-replaces="milestone-{{ milestone.pk }}-actions" data-group="goal-{{ goal.pk }}"
+              data-focus-after="milestone-{{ milestone.pk }}-edit-trigger"
+              method="post" hx-post="{% url 'core:milestone_update' case.pk milestone.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+              class="grid gap-3">
+            {% csrf_token %}
+            <input type="hidden" name="expected_form_state" value="{{ milestone.form_state }}">
+            {% include "core/cases/partials/_goal_title_field.html" with field_id="milestone-"|add:mid label=_("Titel") placeholder="" value=milestone.title %}
+            {% if milestone.time_budget_form %}
+            {% include "core/cases/partials/time_budget_fields.html" with budget_form=milestone.time_budget_form only %}
+            {% endif %}
+            {% include "core/cases/partials/_goal_form_buttons.html" with submit_label=_("Speichern") panel_id="milestone-"|add:mid|add:"-edit" %}
+        </form>
+        {% endif %}
+    </div>
+</li>
+{% endwith %}

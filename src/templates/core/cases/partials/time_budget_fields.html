@@ -1,6 +1,15 @@
 {% load i18n %}
-<fieldset class="grid w-full max-w-xs grid-cols-2 gap-2">
-    <legend class="text-sm text-ink-muted">{% trans "Zeitbudget" %}</legend>
-    <label class="block min-w-0 text-sm">{{ budget_form.time_budget_hours.label }}{{ budget_form.time_budget_hours }}</label>
-    <label class="block min-w-0 text-sm">{{ budget_form.time_budget_remainder.label }}{{ budget_form.time_budget_remainder }}</label>
-</fieldset>
+{# Refs #3204: hours and minutes of a goal or milestone budget in one row, units beside the fields. #}
+<div role="group" aria-label="{% trans 'Zeitbudget' %}" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <span aria-hidden="true" class="text-[12px] font-semibold text-ink-soft">{% trans "Zeitbudget" %}</span>
+    <label class="inline-flex items-center gap-1.5 text-[13px] text-ink-soft">
+        <span class="sr-only">{{ budget_form.time_budget_hours.label }}</span>
+        <span class="w-16 [&_input]:min-h-11 md:[&_input]:min-h-[34px]">{{ budget_form.time_budget_hours }}</span>
+        <span aria-hidden="true">{% trans "Std." %}</span>
+    </label>
+    <label class="inline-flex items-center gap-1.5 text-[13px] text-ink-soft">
+        <span class="sr-only">{{ budget_form.time_budget_remainder.label }}</span>
+        <span class="w-16 [&_input]:min-h-11 md:[&_input]:min-h-[34px]">{{ budget_form.time_budget_remainder }}</span>
+        <span aria-hidden="true">{% trans "Min." %}</span>
+    </label>
+</div>

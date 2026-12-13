@@ -1,0 +1,10 @@
+{% load i18n %}
+{# Refs #3204: title field of a goal or milestone form with the length hint at the field. #}
+<div class="grid gap-1">
+    <label class="grid gap-1 text-[12px] font-semibold text-ink-soft">{{ label }}
+        <input type="text" name="title" maxlength="200" required value="{{ value }}"{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+               aria-describedby="{{ field_id }}-title-hint"
+               class="w-full min-h-11 md:min-h-[34px] rounded-md border border-subtle bg-surface px-2.5 py-1.5 text-[13px] font-normal text-ink">
+    </label>
+    <p id="{{ field_id }}-title-hint" class="text-[12px] text-ink-muted">{% trans "Titel dürfen höchstens 200 Zeichen enthalten." %}</p>
+</div>

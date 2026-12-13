@@ -141,11 +141,24 @@ def test_event_create_document_type_and_case_errors_are_real_lists(error_id: str
 
 def test_case_controls_have_accessible_names_and_errors() -> None:
     event_list = _source("core/cases/partials/event_list.html")
-    goals = _source("core/cases/partials/goals_section.html")
+    # Refs #3204: the goal controls sit in the card, row and contact partials of the goals section.
+    goals = "".join(
+        _source(f"core/cases/partials/{name}.html")
+        for name in ("goals_section", "_goal_card", "_milestone_row", "goal_contacts", "time_budget_fields")
+    )
     episode = _source("core/cases/episode_form.html")
     assert "aria-label=\"{% trans 'Nicht zugeordnetes Ereignis zuordnen' %}\"" in event_list
     # The milestone toggle is named by its visible title and no longer carries a fixed aria-label.
-    assert goals.count("aria-label=") >= 6
+    # Refs #3204: fields are named by wrapping labels; the controls without visible text name
+    # themselves: goal check, budget group, "Lösen", milestone check and the title hint.
+    for named in (
+        'aria-label="{{ check_name }}"',
+        "aria-label=\"{% trans 'Zeitbudget' %}\"",
+        "aria-label=\"{% trans 'Vom Wirkungsziel lösen' %}\"",
+        "{% blocktranslate with title=milestone.title %}{{ title }} – Meilenstein umschalten{% endblocktranslate %}",
+    ):
+        assert named in goals, named
+    assert 'aria-describedby="{{ field_id }}-title-hint"' in _source("core/cases/partials/_goal_title_field.html")
     assert '{% include "components/_form_field.html" with field=field %}' in episode
 
 

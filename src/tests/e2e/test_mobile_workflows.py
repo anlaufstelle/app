@@ -215,23 +215,26 @@ class TestMobileStreetworkCaseUpdate:
     """Refs Matrix SMK-A-MOBI-02 (reduzierter Scope — siehe Modul-Docstring)."""
 
     def test_goal_toggle_via_tap_persists(self, mobile_authenticated_page, base_url, open_case_with_goal):
-        """Tapping the goal toggle changes the state and persists it."""
+        """Tapping the goal check changes the state and persists it (Refs #3204: state in aria-pressed)."""
         page = mobile_authenticated_page
         toggle = _goal_toggle(page, base_url, open_case_with_goal)
         goal_card = page.locator("#goals-section .card", has=toggle)
         expect(goal_card.get_by_text("offen", exact=True)).to_be_visible()
-        expect(toggle).to_have_text("Ziel erreicht")
+        expect(toggle).to_have_attribute("aria-pressed", "false")
+        name = toggle.get_attribute("aria-label")
+        assert name.endswith(" – Ziel erreicht")
 
         toggle.tap()
 
         # The HTMX swap replaces the goals section; the new state is rendered ...
         expect(goal_card.get_by_text("erreicht", exact=True)).to_be_visible()
-        expect(toggle).to_have_text("Nicht erreicht")
+        expect(toggle).to_have_attribute("aria-pressed", "true")
+        expect(toggle).to_have_attribute("aria-label", name)
 
         # ... and survives a reload, i.e. it was persisted.
         page.reload(wait_until="domcontentloaded")
         expect(goal_card.get_by_text("erreicht", exact=True)).to_be_visible()
-        expect(toggle).to_have_text("Nicht erreicht")
+        expect(toggle).to_have_attribute("aria-pressed", "true")
 
     def test_goal_toggle_touch_target(self, mobile_authenticated_page, base_url, open_case_with_goal):
         """The toggle is a touch target of at least 44 px (the matrix case asks for it)."""

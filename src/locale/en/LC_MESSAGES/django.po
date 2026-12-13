@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 02:01+0100\n"
+"POT-Creation-Date: 2026-12-13 02:05+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6131,10 +6131,6 @@ msgstr "Toggle milestone"
 #: src/templates/core/cases/partials/goals_section.html:119
 msgid "Meilenstein wirklich löschen?"
 msgstr "Really delete this milestone?"
-
-#: src/templates/core/cases/partials/goals_section.html:122
-msgid "Meilenstein löschen"
-msgstr "Delete Milestone"
 
 #: src/templates/core/cases/partials/goals_section.html:140
 msgid "Neuer Meilenstein"
@@ -18404,9 +18400,6 @@ msgstr "The outcome goal budgets exceed the case's time budget."
 msgid "Meilenstein aktualisiert"
 msgstr "Milestone updated"
 
-msgid "Meilenstein bearbeiten"
-msgstr "Edit milestone"
-
 msgid "Abrechenbar"
 msgstr "Billable"
 
@@ -19413,3 +19406,75 @@ msgstr "%(running)s active"
 #, python-format
 msgid "%(reached)s von %(total)s erreicht"
 msgstr "%(reached)s of %(total)s reached"
+
+#, python-format
+msgid "%(used)s von %(planned)s"
+msgstr "%(used)s of %(planned)s"
+
+#, python-format
+msgid "%(done)s von %(total)s Meilenstein"
+msgid_plural "%(done)s von %(total)s Meilensteinen"
+msgstr[0] "%(done)s of %(total)s milestone"
+msgstr[1] "%(done)s of %(total)s milestones"
+
+#, python-format
+msgid "Wirkungsziel „%(title)s“ angelegt."
+msgstr "Outcome goal “%(title)s” added."
+
+#, python-format
+msgid "Wirkungsziel „%(title)s“ gespeichert."
+msgstr "Outcome goal “%(title)s” saved."
+
+#, python-format
+msgid "Wirkungsziel „%(title)s“ erreicht."
+msgstr "Outcome goal “%(title)s” achieved."
+
+#, python-format
+msgid "Wirkungsziel „%(title)s“ ist wieder offen."
+msgstr "Outcome goal “%(title)s” is open again."
+
+#, python-format
+msgid "Meilenstein „%(title)s“ angelegt."
+msgstr "Milestone “%(title)s” added."
+
+#, python-format
+msgid "Meilenstein „%(title)s“ gespeichert."
+msgstr "Milestone “%(title)s” saved."
+
+#, python-format
+msgid "Meilenstein „%(title)s“ erledigt."
+msgstr "Milestone “%(title)s” done."
+
+#, python-format
+msgid "Meilenstein „%(title)s“ ist wieder offen."
+msgstr "Milestone “%(title)s” is open again."
+
+#, python-format
+msgid "Meilenstein „%(title)s“ gelöscht."
+msgstr "Milestone “%(title)s” deleted."
+
+#, python-format
+msgid "%(title)s – Ziel erreicht"
+msgstr "%(title)s – goal achieved"
+
+msgid "Kontakte ohne Meilenstein"
+msgstr "Contacts without a milestone"
+
+msgid "+ Meilenstein"
+msgstr "+ Milestone"
+
+msgid "+ Kontakt zuordnen"
+msgstr "+ Link contact"
+
+#, python-format
+msgid "%(title)s – Meilenstein umschalten"
+msgstr "%(title)s – toggle milestone"
+
+msgid "Lösen"
+msgstr "Unlink"
+
+msgid "Std."
+msgstr "h"
+
+msgid "Min."
+msgstr "min"

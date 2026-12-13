@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Wirkungsziele als Karten** (#3204) — Jedes Ziel zeigt Haken, Zustand und Kurzsumme wie „1 von 2 Meilensteinen · 3 Kontakte“; Meilensteine klappen einzeln auf, mit Budget, Kontakten, „Bearbeiten“ und „Löschen“. Formulare öffnen erst auf Klick und haben „Abbrechen“, zugeordnete Kontakte lassen sich mit „Lösen“ vom Ziel trennen.
 - **Fallakte in einer Spalte** (#3203) — Kontakte, Episoden und Wirkungsziele stehen untereinander, je mit Klapp-Knopf, Anzahl und Kurzsumme; darüber stehen die Karten „Falldaten“ und „Zeitbudget“, das die Stufe der Fallliste nennt. „Legal Hold verwalten“ steht jetzt im Menü „Weitere Aktionen“, bei aktivem Hold als „Verwalten“ im Hinweis.
 - **Geschlossener Fall schreibgeschützt** (#3202) — Falldaten, Ziele, Meilensteine, Episoden und Dateien eines geschlossenen Falls ändern sich erst nach dem Wiedereröffnen, auch beim Zusammenführen von Personen; die Fallakte blendet sie aus. Kontakte, Aufgaben, Löschen und Legal Hold bleiben.
 - **Datenimport ohne Modul Personen** (#2788) — Ist das Modul „Personen“ ausgeschaltet, zeigt „Neuer Import“ jetzt einen Hinweis statt eines Formulars, das jede Datei ablehnt.

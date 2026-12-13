@@ -1,259 +1,49 @@
 {% load i18n %}
+{% comment %}
+Body of the region "Wirkungsziele" (Refs #3204): warning box, form "Neues
+Wirkungsziel" and one card per goal. HTMX target of every goal action
+(outerHTML); the region head with "Neues Wirkungsziel" and the status region
+stand outside, in _goals_region.html.
 
+Opening and closing: a button with data-disclosure opens or closes the element
+named by its aria-controls (hidden attribute) and keeps aria-expanded in step;
+data-disclosure-cancel="<id>" closes that element and returns the focus to its
+button. data-focus-first moves the focus into the first field on opening,
+data-replaces hides the named element while the panel is open and data-group
+keeps one panel of a goal open. After a successful swap goalsSection keeps the
+open panels and unsaved drafts and focuses data-focus-after of the sent form.
+{% endcomment %}
 <div id="goals-section" aria-live="polite" role="region" aria-labelledby="goals-section-heading" tabindex="-1"
-     {% if not case_read_only %}x-data="goalsSection" @htmx:before-swap.camel="preserveDrafts"{% endif %}>
+     class="grid gap-2.5" x-data="goalsSection" @click="onClick" @input="checkTitle"
+     data-empty-title-message="{% trans 'Der Titel darf nicht leer sein.' %}"{% if not case_read_only %} @htmx:before-swap.camel="preserveDrafts"{% endif %}>
     {# The heading #goals-section-heading stands in the region head, _goals_region.html (Refs #3203). #}
-    {% if not case_read_only %}<p id="goal-title-limit" class="text-sm text-ink-muted mb-3">{% trans "Titel dürfen höchstens 200 Zeichen enthalten." %}</p>{% endif %}
-
     {% if goal_budgets_exceed_case_plan %}
-    <p class="mb-3 text-sm text-ink">{% trans "Die Budgets der Wirkungsziele überschreiten das Zeitbudget des Falls." %}</p>
+    <p role="status" class="flex items-start gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-[10px] text-[13px] text-amber-800">
+        <svg aria-hidden="true" class="w-4 h-4 mt-px shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span>{% trans "Die Budgets der Wirkungsziele überschreiten das Zeitbudget des Falls." %}</span>
+    </p>
     {% endif %}
+
+    {% if not case_read_only %}
+    <form id="goal-new-form" hidden data-focus-first data-focus-after="goal-new-trigger"
+          method="post" hx-post="{% url 'core:goal_create' case_pk=case.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+          class="card p-3.5 grid gap-3">
+        {% csrf_token %}
+        {% include "core/cases/partials/_goal_title_field.html" with field_id="goal-new" label=_("Titel") placeholder=_("Neues Wirkungsziel") value="" %}
+        {% if new_time_budget_form %}
+        {% include "core/cases/partials/time_budget_fields.html" with budget_form=new_time_budget_form only %}
+        {% endif %}
+        {% include "core/cases/partials/_goal_form_buttons.html" with submit_label=_("Hinzufügen") panel_id="goal-new-form" %}
+    </form>
+    {% endif %}
+
     {% if goals %}
-    <div class="space-y-3">
+    <div class="grid gap-2.5">
         {% for goal in goals %}
-        <div class="card p-4"{% if not case_read_only %} x-data="goalsSection"{% endif %}>
-            <div class="flex items-start justify-between">
-                <div class="flex-1 min-w-0"{% if not case_read_only %} x-show="isViewing"{% endif %}>
-                    <div class="flex items-center">
-                        <h3 class="font-medium text-ink">{{ goal.title }}</h3>
-                        {% if not case_read_only %}
-                        <button type="button" @click="toggleEdit" data-goal-edit-trigger
-                                class="ml-2 text-ink-muted hover:text-ink-muted" title="{% trans 'Bearbeiten' %}" aria-label="{% trans 'Bearbeiten' %}">
-                            <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                            </svg>
-                        </button>
-                        {% endif %}
-                    </div>
-                    {% if goal.description %}
-                    <p class="text-sm text-ink-muted mt-1 whitespace-pre-wrap">{{ goal.description }}</p>
-                    {% endif %}
-                </div>
-                {# Inline edit form #}
-                {% if not case_read_only %}
-                <div class="flex-1 min-w-0" x-show="editing" x-cloak>
-                    <form method="post"
-                          hx-post="{% url 'core:goal_update' case_pk=case.pk pk=goal.pk %}"
-                          hx-target="#goals-section"
-                          hx-swap="outerHTML"
-                          class="space-y-2">
-                        {% csrf_token %}
-                        {# required: Leereingabe-Validierung beim Inline-Edit (Refs #1016, C6). #}
-                        <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" value="{{ goal.title }}" required
-                               aria-label="{% trans 'Titel' %}"
-                               class="w-full text-sm font-medium border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent"
-                               placeholder="{% trans 'Titel' %}">
-                        <textarea name="description" rows="2"
-                                  aria-label="{% trans 'Beschreibung (optional)' %}"
-                                  class="w-full text-sm border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent"
-                                  placeholder="{% trans 'Beschreibung (optional)' %}">{{ goal.description }}</textarea>
-                        {% if goal.time_budget_form %}
-                        {% include "core/cases/partials/time_budget_fields.html" with budget_form=goal.time_budget_form only %}
-                        {% endif %}
-                        <div class="flex flex-wrap items-center gap-2">
-                            <button type="submit" class="text-sm bg-accent text-white px-3 py-1 rounded hover:bg-accent">
-                                {% trans "Speichern" %}
-                            </button>
-                            <button type="button" @click="cancelEdit" class="text-sm text-ink-muted hover:text-ink-soft">
-                                {% trans "Abbrechen" %}
-                            </button>
-                        </div>
-                    </form>
-                </div>
-                {% endif %}
-                <div class="flex items-center space-x-1 ml-2">
-                    {% if goal.is_achieved %}
-                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-green-100 text-green-700">
-                        {% trans "erreicht" %}
-                    </span>
-                    {% else %}
-                    <span class="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full bg-yellow-100 text-yellow-700">
-                        {% trans "offen" %}
-                    </span>
-                    {% endif %}
-                </div>
-            </div>
-
-            {# Toggle achievement #}
-            {% if not case_read_only %}
-            <div class="mt-2">
-                {% if goal.is_achieved %}
-                <form method="post"
-                      hx-post="{% url 'core:goal_toggle' case_pk=case.pk pk=goal.pk %}"
-                      hx-target="#goals-section"
-                      hx-swap="outerHTML">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="unachieve">
-                    <button type="submit" class="inline-flex items-center min-h-[44px] text-sm text-ink-muted hover:text-ink-soft">
-                        {% trans "Nicht erreicht" %}
-                    </button>
-                </form>
-                {% else %}
-                <form method="post"
-                      hx-post="{% url 'core:goal_toggle' case_pk=case.pk pk=goal.pk %}"
-                      hx-target="#goals-section"
-                      hx-swap="outerHTML">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="achieve">
-                    <button type="submit" class="inline-flex items-center min-h-[44px] text-sm text-green-700 hover:text-green-900">
-                        {% trans "Ziel erreicht" %}
-                    </button>
-                </form>
-                {% endif %}
-            </div>
-            {% endif %}
-
-            {% include "core/cases/partials/goal_time_budget.html" with budget=goal.time_budget only %}
-            {% if goal.milestone_budgets_exceed_plan %}
-            <p class="mt-1 text-sm text-ink">{% trans "Die Budgets der Meilensteine überschreiten das Zeitbudget des Wirkungsziels." %}</p>
-            {% endif %}
-            {% include "core/cases/partials/goal_contacts.html" with contacts=goal.contacts only %}
-
-            {# Milestones checklist #}
-            {% if goal.milestones.all %}
-            <div class="mt-3 border-t border-subtle pt-3">
-                <ul class="space-y-1">
-                    {% for milestone in goal.milestones.all %}
-                    <li>
-                        <div class="flex items-center justify-between group">
-                        {% if case_read_only %}
-                        <span class="text-sm text-ink-soft">{{ milestone.title }} · {% if milestone.is_completed %}{% trans "abgeschlossen" %}{% else %}{% trans "offen" %}{% endif %}</span>
-                        {% else %}
-                        <form method="post"
-                              hx-post="{% url 'core:milestone_toggle' case_pk=case.pk pk=milestone.pk %}"
-                              hx-target="#goals-section"
-                              hx-swap="outerHTML"
-                              class="flex items-center flex-1 min-w-0">
-                            {% csrf_token %}
-                            <button type="submit" class="flex items-center text-sm">
-                                {% if milestone.is_completed %}
-                                <svg aria-hidden="true" class="w-4 h-4 text-green-500 mr-2 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
-                                </svg>
-                                <span class="text-ink-muted line-through">{{ milestone.title }}</span>
-                                {% else %}
-                                <svg aria-hidden="true" class="w-4 h-4 text-ink-muted mr-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10" stroke-width="2" />
-                                </svg>
-                                <span class="text-ink-soft">{{ milestone.title }}</span>
-                                {% endif %}
-                                {# Visible title first, so the accessible name contains it (WCAG 2.5.3); the action text is appended. #}
-                                <span class="sr-only">{% trans 'Meilenstein umschalten' %}</span>
-                            </button>
-                        </form>
-                        {# hx-confirm: Bestätigung vor dem Löschen (Refs #1016, C6). #}
-                        <form method="post"
-                              hx-post="{% url 'core:milestone_delete' case_pk=case.pk pk=milestone.pk %}"
-                              hx-target="#goals-section"
-                              hx-swap="outerHTML"
-                              hx-confirm="{% trans 'Meilenstein wirklich löschen?' %}"
-                              class="opacity-0 group-hover:opacity-100 transition-opacity ml-2">
-                            {% csrf_token %}
-                            <button type="submit" class="text-xs text-red-400 hover:text-red-600" title="{% trans 'Meilenstein löschen' %}" aria-label="{% trans 'Meilenstein löschen' %}">
-                                &times;
-                            </button>
-                        </form>
-                        {% endif %}
-                        </div>
-                        {% include "core/cases/partials/goal_time_budget.html" with budget=milestone.time_budget only %}
-                        {% if not case_read_only %}
-                        <details class="mt-1">
-                            <summary class="w-fit cursor-pointer py-1 text-sm text-accent">{% trans "Meilenstein bearbeiten" %}</summary>
-                            <form method="post" hx-post="{% url 'core:milestone_update' case.pk milestone.pk %}"
-                                  hx-target="#goals-section" hx-swap="outerHTML" class="space-y-2">
-                                {% csrf_token %}
-                                <input type="hidden" name="expected_form_state" value="{{ milestone.form_state }}">
-                                <label class="block text-sm">{% trans "Titel" %}
-                                    <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" value="{{ milestone.title }}" required
-                                           class="block w-full rounded-md border border-subtle px-3 py-2">
-                                </label>
-                                {% if milestone.time_budget_form %}
-                                {% include "core/cases/partials/time_budget_fields.html" with budget_form=milestone.time_budget_form only %}
-                                {% endif %}
-                                <button type="submit" class="min-h-11 btn-secondary">{% trans "Speichern" %}</button>
-                            </form>
-                        </details>
-                        {% endif %}
-                        {% include "core/cases/partials/goal_contacts.html" with contacts=milestone.contacts only %}
-                    </li>
-                    {% endfor %}
-                </ul>
-            </div>
-            {% endif %}
-
-            {% if can_change_goal_contacts %}
-            <form method="post" action="{% url 'core:goal_contact_link' case.pk %}" class="mt-3 flex flex-wrap items-end gap-2">
-                {% csrf_token %}
-                <input type="hidden" name="goal_id" value="{{ goal.pk }}">
-                <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                    {% trans "Kontakt" %}
-                    <select name="event_id" required class="w-full min-h-11 border border-subtle rounded-[10px] px-3 py-2 text-sm">
-                        <option value="">{% trans "Kontakt auswählen" %}</option>
-                        {% for contact in goal_candidate_contacts %}
-                        <option value="{{ contact.pk }}">{{ contact.occurred_at|date:"DATETIME_FORMAT" }} · {{ contact.document_type.name }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
-                {% if goal.milestones.all %}
-                <label class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-                    {% trans "Meilenstein" %}
-                    <select name="milestone_id" class="w-full min-h-11 border border-subtle rounded-[10px] px-3 py-2 text-sm">
-                        <option value="">{% trans "Ohne Meilenstein" %}</option>
-                        {% for milestone in goal.milestones.all %}
-                        <option value="{{ milestone.pk }}">{{ milestone.title }}</option>
-                        {% endfor %}
-                    </select>
-                </label>
-                {% endif %}
-                <button type="submit" class="min-h-11 px-3 py-2 btn-secondary">{% trans "Kontakt zuordnen" %}</button>
-            </form>
-            {% endif %}
-
-            {# Add milestone form #}
-            {% if not case_read_only %}
-            <div class="mt-2">
-                <form method="post"
-                      hx-post="{% url 'core:milestone_create' case_pk=case.pk goal_pk=goal.pk %}"
-                      hx-target="#goals-section"
-                      hx-swap="outerHTML"
-                      class="flex flex-wrap items-center gap-2">
-                    {% csrf_token %}
-                    <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" placeholder="{% trans 'Neuer Meilenstein' %}" required
-                           aria-label="{% trans 'Neuer Meilenstein' %}"
-                           class="flex-1 text-sm border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent">
-                    {% if new_time_budget_form %}
-                    {% include "core/cases/partials/time_budget_fields.html" with budget_form=new_time_budget_form only %}
-                    {% endif %}
-                    <button type="submit" class="text-sm text-accent hover:text-accent font-medium">+</button>
-                </form>
-            </div>
-            {% endif %}
-        </div>
+        {% include "core/cases/partials/_goal_card.html" %}
         {% endfor %}
     </div>
     {% else %}
     <p class="text-sm text-ink-muted">{% trans "Noch keine Wirkungsziele vorhanden." %}</p>
-    {% endif %}
-
-    {# Add goal form #}
-    {% if not case_read_only %}
-    <div class="mt-3">
-        <form method="post"
-              hx-post="{% url 'core:goal_create' case_pk=case.pk %}"
-              hx-target="#goals-section"
-              hx-swap="outerHTML"
-              class="flex flex-wrap items-center gap-2">
-            {% csrf_token %}
-            <input type="text" name="title" maxlength="200" aria-describedby="goal-title-limit" placeholder="{% trans 'Neues Wirkungsziel' %}" required
-                   aria-label="{% trans 'Neues Wirkungsziel' %}"
-                   class="flex-1 text-sm border border-subtle rounded px-2 py-1 focus:outline-hidden focus:ring-1 focus:ring-accent">
-            {% if new_time_budget_form %}
-            {% include "core/cases/partials/time_budget_fields.html" with budget_form=new_time_budget_form only %}
-            {% endif %}
-            <button type="submit" class="text-sm bg-accent text-white px-3 py-1 rounded hover:bg-accent">
-                {% trans "Hinzufügen" %}
-            </button>
-        </form>
-    </div>
     {% endif %}
 </div>

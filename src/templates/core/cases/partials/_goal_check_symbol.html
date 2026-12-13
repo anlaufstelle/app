@@ -1,0 +1,4 @@
+{# Refs #3204: round check symbol of a goal or milestone; done: filled with a tick. Parameters: done, size. #}
+<svg aria-hidden="true" class="{{ size }} shrink-0 {% if done %}text-accent{% else %}text-ink-muted{% endif %}" viewBox="0 0 24 24" fill="none">
+    {% if done %}<circle cx="12" cy="12" r="11" fill="currentColor"/><path d="M7 12.5l3.2 3.2L17 9" stroke="white" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>{% else %}<circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/>{% endif %}
+</svg>

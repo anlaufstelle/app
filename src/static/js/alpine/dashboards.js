@@ -220,9 +220,83 @@ document.addEventListener("alpine:init", () => {
         },
     }));
 
-    /** Goal editors and short-lived drafts across successful HTMX swaps. */
+    // Refs #3204: panels of the goal cards. A button with data-disclosure opens or
+    // closes the element named by its aria-controls (hidden attribute) and every
+    // button naming that element follows in aria-expanded. data-replaces hides the
+    // named element while the panel is open, data-group keeps one panel of a goal
+    // open, data-focus-first moves the focus into the first field on opening.
+    const disclosureButtons = (id) => Array.from(document.querySelectorAll(`[data-disclosure][aria-controls="${id}"]`));
+
+    function setPanel(id, open) {
+        const panel = document.getElementById(id);
+        if (!panel) return null;
+        if (open && panel.dataset.group) {
+            document.querySelectorAll(`[data-group="${panel.dataset.group}"]`).forEach((other) => {
+                if (other !== panel && !other.hidden) setPanel(other.id, false);
+            });
+        }
+        panel.hidden = !open;
+        const replaced = panel.dataset.replaces ? document.getElementById(panel.dataset.replaces) : null;
+        if (replaced) replaced.hidden = open;
+        disclosureButtons(id).forEach((button) => button.setAttribute("aria-expanded", open ? "true" : "false"));
+        return panel;
+    }
+
+    function focusFirstField(panel) {
+        if (!panel || panel.dataset.focusFirst === undefined) return;
+        const field = panel.querySelector('input:not([type="hidden"]), select, textarea, button');
+        if (field) field.focus();
+    }
+
+    function toggleDisclosure(button) {
+        const id = button.getAttribute("aria-controls");
+        const panel = document.getElementById(id);
+        if (!panel) return;
+        const open = panel.hidden;
+        setPanel(id, open);
+        if (open) focusFirstField(panel);
+    }
+
+    // "Abbrechen": close, drop the entries and give the focus back to the opening button.
+    function cancelDisclosure(id) {
+        const panel = setPanel(id, false);
+        if (!panel) return;
+        const form = panel.tagName === "FORM" ? panel : panel.querySelector("form");
+        if (form) {
+            form.reset();
+            const state = form.elements.namedItem("expected_form_state");
+            // Assigning a hidden input's value also changes its default value.
+            if (state?.dataset.serverFormState !== undefined) {
+                state.value = state.dataset.serverFormState;
+                delete state.dataset.serverFormState;
+            }
+            form.querySelectorAll('input[name="title"]').forEach((field) => field.setCustomValidity(""));
+        }
+        const trigger = disclosureButtons(id)[0];
+        if (trigger) trigger.focus();
+    }
+
+    function validateTitle(field, emptyTitleMessage) {
+        if (field instanceof HTMLInputElement && field.name === "title" && field.required) {
+            field.setCustomValidity(field.value && !field.value.trim() ? emptyTitleMessage : "");
+        }
+    }
+
+    /** Goal cards: panels, title check, open panels and drafts across successful HTMX swaps. */
     Alpine.data("goalsSection", () => ({
-        editing: false,
+        onClick(event) {
+            const cancel = event.target.closest("[data-disclosure-cancel]");
+            if (cancel && this.$el.contains(cancel)) {
+                cancelDisclosure(cancel.dataset.disclosureCancel);
+                return;
+            }
+            const button = event.target.closest("[data-disclosure]");
+            if (button && this.$el.contains(button)) toggleDisclosure(button);
+        },
+        // A title of blanks fails in the browser, at the field, like an empty one.
+        checkTitle(event) {
+            validateTitle(event.target, this.$el.dataset.emptyTitleMessage);
+        },
         preserveDrafts(event) {
             const detail = event.detail;
             if (detail.target !== this.$el || this.$el.id !== "goals-section") return;
@@ -231,61 +305,84 @@ document.addEventListener("alpine:init", () => {
                 return;
             }
             if (!detail.shouldSwap) return;
+            const root = this.$el;
             const submitted = detail.requestConfig?.elt?.closest("form");
-            const action = submitted?.getAttribute("hx-post");
-            const drafts = Array.from(this.$el.querySelectorAll("form[hx-post]"))
+            const focusId = submitted?.dataset.focusAfter;
+            // Every panel keeps its state; the form panel that was sent closes.
+            const panels = new Map();
+            for (const button of document.querySelectorAll("[data-disclosure][aria-controls]")) {
+                const id = button.getAttribute("aria-controls");
+                const panel = document.getElementById(id);
+                if (!panel || panels.has(id) || !root.contains(panel)) continue;
+                const sent = submitted && panel.dataset.focusFirst !== undefined && panel.contains(submitted);
+                panels.set(id, !panel.hidden && !sent);
+            }
+            const drafts = Array.from(root.querySelectorAll("form[id][data-focus-first]"))
                 .filter((form) => form !== submitted)
                 .map((form) => ({
-                    action: form.getAttribute("hx-post"),
-                    detailsOpen: form.closest("details")?.open,
+                    id: form.id,
                     formState: form.elements.namedItem("expected_form_state")?.value,
-                    values: Array.from(form.querySelectorAll('input[type="text"], input[type="number"], input:not([type]), textarea'))
-                        .filter((field) => field.value !== field.defaultValue)
+                    values: Array.from(form.querySelectorAll('input[type="text"], input[type="number"], input:not([type]), textarea, select'))
+                        .filter((field) => {
+                            const initial = field instanceof HTMLSelectElement
+                                ? (field.querySelector("option[selected]") ?? field.options[0])?.value
+                                : field.defaultValue;
+                            return field.value !== initial;
+                        })
                         .map((field) => ({ name: field.name, value: field.value })),
-                    editing: form.querySelector("textarea") && form.closest('[x-data="goalsSection"].card')
-                        ? Alpine.$data(form.closest('[x-data="goalsSection"].card')).editing : false,
                 }));
             // Keep drafts in this callback only until this response has settled.
-            // Alpine has initialized the replacement cards by afterSettle.
             const restore = (settled) => {
                 if (settled.detail.xhr !== detail.xhr) return;
                 document.removeEventListener("htmx:afterSettle", restore);
-                const root = document.getElementById("goals-section");
-                if (!root) return;
-                const forms = Array.from(root.querySelectorAll("form[hx-post]"));
+                const fresh = document.getElementById("goals-section");
+                if (!fresh) return;
+                // An open editor or confirmation can share an action bar with a closed panel.
+                for (const [id, open] of panels) {
+                    if (!open) setPanel(id, false);
+                }
+                for (const [id, open] of panels) {
+                    if (open) setPanel(id, true);
+                }
                 for (const draft of drafts) {
-                    const form = forms.find((item) => item.getAttribute("hx-post") === draft.action);
-                    if (!form) continue;
+                    const form = document.getElementById(draft.id);
+                    if (!form || !fresh.contains(form) || !draft.values.length) continue;
                     for (const value of draft.values) {
                         const field = form.elements.namedItem(value.name);
-                        if (field) field.value = value.value;
+                        if (!field) continue;
+                        if (
+                            field instanceof HTMLSelectElement &&
+                            !Array.from(field.options).some((option) => option.value === value.value)
+                        ) continue;
+                        field.value = value.value;
+                        validateTitle(field, fresh.dataset.emptyTitleMessage);
                     }
-                    const details = form.closest("details");
-                    if (details && draft.detailsOpen) {
-                        details.open = true;
-                        const state = form.elements.namedItem("expected_form_state");
-                        if (state && draft.formState && draft.values.length) state.value = draft.formState;
+                    // A started edit keeps the state it was opened on, so a change by others is noticed.
+                    const state = form.elements.namedItem("expected_form_state");
+                    if (state && draft.formState) {
+                        state.dataset.serverFormState = state.value;
+                        state.value = draft.formState;
                     }
-                    const card = form.closest('[x-data="goalsSection"].card');
-                    if (card && draft.editing) Alpine.$data(card).editing = true;
                 }
-                const form = forms.find((item) => item.getAttribute("hx-post") === action);
-                const card = form?.closest('[x-data="goalsSection"].card');
-                const editTrigger = form?.querySelector("textarea") && card && !Alpine.$data(card).editing
-                    ? card.querySelector("[data-goal-edit-trigger]") : null;
-                const summary = form?.closest("details")?.querySelector("summary");
-                (editTrigger || summary || form?.querySelector('button[type="submit"], button:not([type])') || root).focus();
+                const target = (focusId && document.getElementById(focusId)) || fresh;
+                target.focus();
             };
             document.addEventListener("htmx:afterSettle", restore);
         },
-        toggleEdit() {
-            this.editing = !this.editing;
-        },
-        cancelEdit() {
-            this.editing = false;
-        },
-        get isViewing() {
-            return !this.editing;
+    }));
+
+    /** "Neues Wirkungsziel" in the region head: opens a closed region first, then the form. */
+    Alpine.data("goalCreateTrigger", () => ({
+        start() {
+            const id = this.$el.getAttribute("aria-controls");
+            const regionElement = this.$el.closest('[x-data="collapsibleGroup"]');
+            const region = regionElement ? Alpine.$data(regionElement) : null;
+            if (region && !region.open) {
+                region.open = true;
+                this.$nextTick(() => focusFirstField(setPanel(id, true)));
+                return;
+            }
+            toggleDisclosure(this.$el);
         },
     }));
 });

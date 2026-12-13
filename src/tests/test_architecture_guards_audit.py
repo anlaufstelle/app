@@ -511,7 +511,8 @@ class TestE2ESelectorStabilityGuard:
         # ``.first.click()`` (Milestone-Toggle + Goal-Toggle + Submit innerhalb
         # einer Schleife). Counter zieht den Ist-Stand nach; Stabilisierung
         # auf data-testid läuft separat.
-        "test_goals_htmx.py": 5,
+        # #3204: Zielkarten-Helfer (``_goal_cards.py``) ersetzen vier davon.
+        "test_goals_htmx.py": 1,
         "test_handover.py": 1,
         "test_i18n_locale.py": 2,
         # 1b52bea7 (#1787): Wegwerf-Seed-Umbau entfernte 4 Vorkommen;

@@ -20,6 +20,8 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
+from ._goal_cards import create_goal, goal_card, open_milestone_form
+
 pytestmark = pytest.mark.e2e
 
 _CLIENT_DETAIL_RE = re.compile(r"/clients/([0-9a-f-]+)/$")
@@ -45,23 +47,21 @@ def _person_mit_fall_ziel_und_meilenstein(page, base_url):
     case_url = page.url
 
     goal = f"E2E-Art18-Ziel-{kennung}"
-    section = page.locator("#goals-section")
-    section.locator("input[name='title']").last.fill(goal)
-    section.locator("button:has-text('Hinzufügen')").click()
-    expect(page.locator(f"#goals-section h3:text-is('{goal}')")).to_be_visible(timeout=5000)
+    create_goal(page, goal)
 
     meilenstein = f"E2E-Art18-MS-{kennung}"
-    _meilenstein_absenden(page, meilenstein)
+    _meilenstein_absenden(page, meilenstein, goal)
     expect(page.locator(f"#goals-section :text-is('{meilenstein}')").first).to_be_visible(timeout=5000)
     return client_url, case_url, goal, meilenstein
 
 
-def _meilenstein_absenden(page, titel):
-    form = page.locator("form[hx-post*='/milestones/'][hx-post$='/']:has(input[placeholder='Neuer Meilenstein'])").first
+def _meilenstein_absenden(page, titel, goal):
     # Ein vorheriger Swap muss abgeschlossen sein, sonst ist das neue Formular
     # noch nicht von htmx verarbeitet und sendet nativ.
     page.wait_for_function("() => !document.querySelector('.htmx-swapping, .htmx-settling, .htmx-request')")
-    form.locator("input[placeholder='Neuer Meilenstein']").fill(titel)
+    # Refs #3204: das Formular öffnet erst „+ Meilenstein“.
+    form = open_milestone_form(page, goal)
+    form.locator("input[name='title']").fill(titel)
     with page.expect_response(lambda r: "/milestones/new/" in r.url) as info:
         form.locator("button[type='submit']").click()
     return info.value
@@ -82,7 +82,7 @@ class TestMeilensteinBeiEinschraenkung:
         page.goto(case_url, wait_until="domcontentloaded")
         url_vorher = page.url
         abgelehnt = f"E2E-Art18-abgelehnt-{uuid.uuid4().hex[:6]}"
-        response = _meilenstein_absenden(page, abgelehnt)
+        response = _meilenstein_absenden(page, abgelehnt, goal)
 
         assert response.status == 409, response.status
         assert response.headers.get("hx-reswap") == "none"
@@ -90,9 +90,12 @@ class TestMeilensteinBeiEinschraenkung:
         # Der Kasten ist nicht durch den Meldungstext ersetzt worden.
         section = page.locator("#goals-section")
         expect(section).to_be_visible(timeout=5000)
-        expect(page.locator(f"#goals-section h3:text-is('{goal}')")).to_be_visible()
+        expect(goal_card(page, goal)).to_be_visible()
         expect(page.locator(f"#goals-section :text-is('{meilenstein}')").first).to_be_visible()
-        expect(section.locator("input[placeholder='Neuer Meilenstein']").first).to_be_visible()
+        # Refs #3204: das Formular bleibt offen, die Eingabe bleibt erhalten.
+        expect(goal_card(page, goal).locator("form[id$='-milestone-form'] input[name='title']")).to_have_value(
+            abgelehnt
+        )
         assert _MELDUNG_ANFANG not in section.inner_text()
         assert page.locator(f"#goals-section :text-is('{abgelehnt}')").count() == 0
         assert page.url == url_vorher
@@ -112,10 +115,10 @@ class TestMeilensteinBeiEinschraenkung:
         _client_url, _case_url, goal, meilenstein = _person_mit_fall_ziel_und_meilenstein(page, base_url)
 
         zweiter = f"E2E-Art18-frei-{uuid.uuid4().hex[:6]}"
-        response = _meilenstein_absenden(page, zweiter)
+        response = _meilenstein_absenden(page, zweiter, goal)
 
         assert response.status == 200, response.status
         expect(page.locator(f"#goals-section :text-is('{zweiter}')").first).to_be_visible(timeout=5000)
         expect(page.locator(f"#goals-section :text-is('{meilenstein}')").first).to_be_visible()
-        expect(page.locator(f"#goals-section h3:text-is('{goal}')")).to_be_visible()
+        expect(goal_card(page, goal)).to_be_visible()
         assert page.locator("#htmx-error-toast").count() == 0

@@ -10,13 +10,27 @@ Interface for the package that replaces the body: context of
 ``#case-goals-body``, ``#case-goals-tally``, ``#goals-section-heading`` (in
 the head), ``#goals-section`` (HTMX target, ``role="region"``, named by the
 heading). Goal actions answer with ``_goals_swap.html`` so the head follows.
+"Neues Wirkungsziel" (``#goal-new-trigger``) and the status region
+``#goals-status`` stand in the head, outside the HTMX target (Refs #3204).
 {% endcomment %}
 <section id="case-goals" class="min-w-0" x-data="collapsibleGroup" data-testid="case-region-goals">
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-h-[34px] mb-2">
         {% trans "Wirkungsziele ein- oder ausklappen" as toggle_label %}
         {% include "core/cases/partials/_region_toggle.html" with key="goals" label=toggle_label %}
         {% include "core/cases/partials/_goals_tally.html" %}
+        <span class="flex-1" aria-hidden="true"></span>
+        {% if not case_read_only %}
+        {# Refs #3204: opens a closed region first, then the form; the focus lands in "Titel". #}
+        <button type="button" id="goal-new-trigger" x-data="goalCreateTrigger" @click="start" data-disclosure
+                aria-expanded="false" aria-controls="goal-new-form"
+                class="btn-secondary inline-flex items-center gap-1.5 min-h-11 md:min-h-[34px] px-3">
+            <svg aria-hidden="true" class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            {% trans "Neues Wirkungsziel" %}
+        </button>
+        {% endif %}
     </div>
+    {# Refs #3204: says what the last goal action changed; goal actions fill it out of band. #}
+    <p id="goals-status" role="status" class="sr-only">{{ goals_status }}</p>
     <div id="case-goals-body" x-show="open">
         {% include "core/cases/partials/goals_section.html" %}
     </div>

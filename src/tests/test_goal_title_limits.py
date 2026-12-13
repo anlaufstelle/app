@@ -54,11 +54,21 @@ def test_view_title_limit_preserves_section(client, staff_user, case_open, outco
         assert list(Milestone.objects.values()) == milestones
     else:
         assert response.status_code == 200
-        title_inputs = re.findall(r'<input\b[^>]*\bname="title"[^>]*>', response.content.decode())
+        content = response.content.decode()
+        title_inputs = re.findall(r'<input\b[^>]*\bname="title"[^>]*>', content)
         assert len(title_inputs) == {"create": 5, "update": 3, "milestone": 4}[operation]
+        assert all('maxlength="200"' in field for field in title_inputs)
+        # Refs #3204: every title field names its own hint.
+        hint_ids = [re.search(r'aria-describedby="([^"]+)"', field).group(1) for field in title_inputs]
+        assert len(set(hint_ids)) == len(title_inputs)
         assert all(
-            'maxlength="200"' in field and 'aria-describedby="goal-title-limit"' in field for field in title_inputs
+            _hint_text(content, hint_id) == "Titel dürfen höchstens 200 Zeichen enthalten." for hint_id in hint_ids
         )
+
+
+def _hint_text(content, hint_id):
+    found = re.search(rf'<p id="{re.escape(hint_id)}"[^>]*>([^<]*)</p>', content)
+    return found.group(1).strip() if found else None
 
 
 def test_title_limit_is_explained_at_the_fields(client, staff_user, case_open):
@@ -67,8 +77,12 @@ def test_title_limit_is_explained_at_the_fields(client, staff_user, case_open):
         reverse("core:goal_create", kwargs={"case_pk": case_open.pk}), {"title": "Goal"}, HTTP_HX_REQUEST="true"
     )
     content = response.content.decode()
-    assert "Titel dürfen höchstens 200 Zeichen enthalten." in content
-    assert content.count('aria-describedby="goal-title-limit"') == 3
+    # Refs #3204: the hint stands at each of the three title fields (new goal, goal edit,
+    # new milestone) instead of once above the region.
+    hint_ids = re.findall(r'<input\b[^>]*\bname="title"[^>]*\baria-describedby="([^"]+)"', content)
+    assert len(hint_ids) == 3
+    assert content.count("Titel dürfen höchstens 200 Zeichen enthalten.") == 3
+    assert all(_hint_text(content, hint_id) == "Titel dürfen höchstens 200 Zeichen enthalten." for hint_id in hint_ids)
 
 
 @pytest.mark.parametrize("title", ["", "   "])

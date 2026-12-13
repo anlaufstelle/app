@@ -4,7 +4,8 @@ Refs Master #922.
 
 - ENT-GOAL-02 — Goal bearbeiten via HTMX-Inline-Form.
 - ENT-GOAL-03 — Goal-Toggle (offen ↔ erreicht) via HTMX, Idempotenz.
-- ENT-GOAL-06 — Meilenstein löschen via HTMX (Hard-Delete, kein Reload).
+- ENT-GOAL-06 — Meilenstein löschen via HTMX (Hard-Delete, kein Reload);
+  die Rückfrage steht in der Zeile (Refs #3204).
 
 Alle Aktionen targetieren ``#goals-section`` per ``outerHTML``-Swap.
 Die Tests verifizieren die UI-Reaktion (neuer Status sichtbar, alter
@@ -19,7 +20,15 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import wait_until
+from ._goal_cards import (
+    add_milestone,
+    create_goal,
+    goal_card,
+    goal_check,
+    milestone_row,
+    open_goal_editor,
+    open_milestone,
+)
 
 pytestmark = pytest.mark.e2e
 
@@ -46,16 +55,13 @@ def _create_case(page, base_url) -> str:
 
 
 def _create_goal_in_case(page, title: str) -> None:
-    """Trägt ein neues Goal über das Inline-Form in ``#goals-section`` ein."""
-    section = page.locator("#goals-section")
-    section.locator("input[name='title']").last.fill(title)
-    section.locator("button:has-text('Hinzufügen')").click()
-    page.locator(f"#goals-section :text-is('{title}')").first.wait_for(state="visible", timeout=5000)
+    """Trägt ein neues Goal über „Neues Wirkungsziel“ ein (Formular erst auf Klick, Refs #3204)."""
+    create_goal(page, title)
 
 
 def _goal_card_locator(page, title: str):
     """Container der Goal-Card mit dem gegebenen Title."""
-    return page.locator("#goals-section > div > div").filter(has=page.locator(f"h3:has-text('{title}')"))
+    return goal_card(page, title)
 
 
 class TestGoalEditViaHTMX:
@@ -68,29 +74,25 @@ class TestGoalEditViaHTMX:
         original = f"E2E-Goal-{uuid.uuid4().hex[:6]}"
         _create_goal_in_case(page, original)
 
-        # Edit-Toggle (Stift-Button) öffnen — Alpine schaltet das Form ein.
-        card_heading = page.locator(f"#goals-section h3:has-text('{original}')").first
-        edit_button = card_heading.locator("xpath=following-sibling::button[1]")
-        edit_button.click()
+        # „Bearbeiten“ in der Fußleiste der Karte ersetzt den Kopf durch das Formular (Refs #3204).
+        edit_form = open_goal_editor(page, original)
 
         new_title = original + "-edit"
         url_before = page.url
-        # Im jetzt aufgeklappten Edit-Form das Titel-Input befüllen und speichern.
-        edit_form = page.locator("#goals-section form[hx-post*='/goals/'][hx-post$='/edit/']").first
-        edit_form.wait_for(state="visible", timeout=5000)
         edit_form.locator("input[name='title']").fill(new_title)
         edit_form.locator("textarea[name='description']").fill("Beschreibung E2E")
-        edit_form.locator("button:has-text('Speichern')").click()
+        edit_form.get_by_role("button", name="Speichern").click()
 
         # HTMX-Swap: neuer Titel sichtbar als exakter Text (nicht Substring).
-        page.locator(f"#goals-section h3:text-is('{new_title}')").wait_for(state="visible", timeout=5000)
+        expect(goal_card(page, new_title)).to_be_visible(timeout=5000)
         # Der alte Titel darf NICHT als exakter Text-Match mehr in der Sektion stehen.
-        assert page.locator(f"#goals-section h3:text-is('{original}')").count() == 0
+        expect(goal_card(page, original)).to_have_count(0)
+        expect(goal_card(page, new_title).locator("[data-goal-description]")).to_have_text("Beschreibung E2E")
         assert page.url == url_before, "Goal-Edit darf nicht zu Voll-Navigation führen."
 
         # Auch nach Reload muss die Änderung persistent sein.
         page.goto(case_url, wait_until="domcontentloaded")
-        assert page.locator(f"#goals-section h3:text-is('{new_title}')").first.is_visible()
+        expect(goal_card(page, new_title)).to_be_visible()
 
 
 class TestGoalToggleViaHTMX:
@@ -108,19 +110,21 @@ class TestGoalToggleViaHTMX:
         assert card.locator(":text-is('offen')").is_visible()
 
         url_before = page.url
-        # „Als erreicht markieren" — der einzige Toggle-Button bei offenem Goal.
-        toggle = card.locator("form[hx-post$='/toggle/'] button[type='submit']").first
+        # Der Haken-Knopf trägt einen festen Namen und den Zustand in aria-pressed (Refs #3204).
+        toggle = goal_check(page, title)
+        expect(toggle).to_have_accessible_name(f"{title} – Ziel erreicht")
+        expect(toggle).to_have_attribute("aria-pressed", "false")
         toggle.click()
 
         # Nach HTMX-Swap zeigt die Card „erreicht".
-        page.locator(f"#goals-section h3:has-text('{title}')").first.wait_for(state="visible", timeout=5000)
         card_after = _goal_card_locator(page, title)
         card_after.locator(":text-is('erreicht')").wait_for(state="visible", timeout=5000)
+        expect(goal_check(page, title)).to_have_attribute("aria-pressed", "true")
+        expect(goal_check(page, title)).to_have_accessible_name(f"{title} – Ziel erreicht")
         assert page.url == url_before
 
-        # Zurücktoggeln: „Nicht erreicht" → wieder „offen".
-        toggle_back = card_after.locator("form[hx-post$='/toggle/'] button[type='submit']").first
-        toggle_back.click()
+        # Zurücktoggeln: derselbe Knopf → wieder „offen".
+        goal_check(page, title).click()
         card_final = _goal_card_locator(page, title)
         card_final.locator(":text-is('offen')").wait_for(state="visible", timeout=5000)
 
@@ -151,43 +155,31 @@ class TestMultipleGoalsAndMilestonesInDetail:
             ms_titles[gt] = []
             for i in range(2):
                 ms_t = f"{gt}-MS-{i}-{uuid.uuid4().hex[:4]}"
-                # Pro Goal-Card hat es einen eigenen „Neuer Meilenstein"-Input.
-                card = _goal_card_locator(page, gt)
-                ms_input = card.locator("input[placeholder='Neuer Meilenstein']").first
-                ms_input.fill(ms_t)
-                form = card.locator(
-                    "form[hx-post*='/milestones/'][hx-post$='/']:has(input[placeholder='Neuer Meilenstein'])"
-                ).first
-                form.locator("button[type='submit']").first.click()
-                page.locator(f"#goals-section :text-is('{ms_t}')").first.wait_for(state="visible", timeout=5000)
+                # Pro Goal-Card öffnet „+ Meilenstein“ ein eigenes Formular.
+                add_milestone(page, gt, ms_t)
                 ms_titles[gt].append(ms_t)
 
         # Bei Goal „Wohnung" (erstes): ersten Meilenstein toggeln.
         wohnung = goal_titles[0]
         _goal_card_locator(page, wohnung)
         first_ms = ms_titles[wohnung][0]
-        ms_li = page.locator(f"#goals-section li:has(:text-is('{first_ms}'))").first
-        ms_li.locator("form[hx-post*='/toggle/'] button[type='submit']").first.click()
+        ms_li = milestone_row(page, wohnung, first_ms)
+        ms_li.get_by_role("button", name=f"{first_ms} – Meilenstein umschalten").click()
         page.locator(f"#goals-section span.line-through:has-text('{first_ms}')").wait_for(state="visible", timeout=5000)
 
         # Bei Goal „Job" (zweites): Goal selbst auf „erreicht" toggeln.
         job = goal_titles[1]
-        job_card = _goal_card_locator(page, job)
-        job_card.locator("form[hx-post$='/toggle/'] button[type='submit']").first.click()
-        page.locator(f"#goals-section h3:text-is('{job}')").wait_for(state="visible", timeout=5000)
+        goal_check(page, job).click()
+        expect(goal_check(page, job)).to_have_attribute("aria-pressed", "true")
         # Erreicht-Badge in der Job-Card.
         _goal_card_locator(page, job).locator(":text-is('erreicht')").wait_for(state="visible", timeout=5000)
 
         # Reload → States persistieren.
         page.goto(case_url, wait_until="domcontentloaded")
         for gt in goal_titles:
-            assert page.locator(f"#goals-section h3:text-is('{gt}')").first.is_visible(), (
-                f"Goal {gt!r} nach Reload nicht sichtbar."
-            )
+            assert goal_card(page, gt).is_visible(), f"Goal {gt!r} nach Reload nicht sichtbar."
             for ms_t in ms_titles[gt]:
-                assert page.locator(f"#goals-section :text-is('{ms_t}')").first.is_visible(), (
-                    f"Meilenstein {ms_t!r} nach Reload nicht sichtbar."
-                )
+                assert milestone_row(page, gt, ms_t).is_visible(), f"Meilenstein {ms_t!r} nach Reload nicht sichtbar."
         # Erledigter Meilenstein bleibt durchgestrichen.
         assert page.locator(f"#goals-section span.line-through:has-text('{ms_titles[wohnung][0]}')").is_visible()
         # „Job"-Goal bleibt auf erreicht.
@@ -206,24 +198,19 @@ class TestMilestoneDeleteViaHTMX:
 
         # Meilenstein erstellen.
         ms_title = f"E2E-MS-{uuid.uuid4().hex[:6]}"
-        ms_input = page.locator("input[placeholder='Neuer Meilenstein']").first
-        ms_input.fill(ms_title)
-        # Der Submit-Button steht im selben Form wie das Input.
-        ms_form = page.locator(
-            "form[hx-post*='/milestones/'][hx-post$='/']:has(input[placeholder='Neuer Meilenstein'])"
-        ).first
-        ms_form.locator("button[type='submit']").first.click()
-        page.locator(f"#goals-section :text-is('{ms_title}')").first.wait_for(state="visible", timeout=5000)
+        add_milestone(page, goal_title, ms_title)
 
         url_before = page.url
-        # Löschen-Button (×) ist nur on-hover sichtbar (CSS opacity-0 group-hover:opacity-100);
-        # mit Playwright reicht hover, force=True wäre auch möglich.
-        ms_li = page.locator(f"#goals-section li:has(:text-is('{ms_title}'))").first
-        ms_li.hover()
-        delete_form = ms_li.locator("form[hx-post*='/delete/']")
-        # C6 (#1016): hx-confirm zeigt einen Bestätigungsdialog — akzeptieren, damit gelöscht wird.
-        page.once("dialog", lambda dialog: dialog.accept())
-        delete_form.locator("button[type='submit']").click()
+        # Refs #3204: „Löschen“ steht sichtbar in der aufgeklappten Zeile und fragt in der Zeile nach;
+        # das zweite „Löschen“ ist der POST, ein Browser-Dialog erscheint nicht.
+        dialogs: list[str] = []
+        page.on("dialog", lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+        ms_li = open_milestone(page, goal_title, ms_title)
+        ms_li.locator("button[id$='-delete-trigger']").click()
+        question = ms_li.locator("[id$='-delete']")
+        expect(question).to_contain_text("Meilenstein wirklich löschen?")
+        expect(question.get_by_role("button", name="Löschen")).to_be_focused()
+        question.get_by_role("button", name="Löschen").click()
 
         # Nach HTMX-Swap muss der Meilenstein-Title komplett aus der Sektion verschwunden sein.
         page.wait_for_function(
@@ -232,39 +219,31 @@ class TestMilestoneDeleteViaHTMX:
             timeout=5000,
         )
         assert page.url == url_before, "Milestone-Delete darf nicht zu Voll-Navigation führen."
+        assert dialogs == []
 
         # Persistenz: Reload zeigt Meilenstein nicht mehr.
         page.reload(wait_until="domcontentloaded")
         assert page.locator(f"#goals-section :text-is('{ms_title}')").count() == 0
 
     def test_milestone_delete_cancel_keeps_entry(self, staff_page, base_url):
-        """C6 (#1016): hx-confirm abbrechen → Meilenstein bleibt erhalten."""
+        """Refs #3204: „Abbrechen“ in der Rückfrage → Meilenstein bleibt, Fokus zurück auf „Löschen“."""
         page = staff_page
         _create_case(page, base_url)
-        _create_goal_in_case(page, f"E2E-Goal-MsC-{uuid.uuid4().hex[:6]}")
+        goal_title = f"E2E-Goal-MsC-{uuid.uuid4().hex[:6]}"
+        _create_goal_in_case(page, goal_title)
 
         ms_title = f"E2E-MSC-{uuid.uuid4().hex[:6]}"
-        add_form = page.locator(
-            "form[hx-post*='/milestones/'][hx-post$='/']:has(input[placeholder='Neuer Meilenstein'])"
-        ).first
-        add_form.locator("input[placeholder='Neuer Meilenstein']").fill(ms_title)
-        add_form.locator("button[type='submit']").click()
-        page.locator(f"#goals-section :text-is('{ms_title}')").first.wait_for(state="visible", timeout=5000)
+        add_milestone(page, goal_title, ms_title)
 
-        ms_li = page.locator(f"#goals-section li:has(:text-is('{ms_title}'))").first
-        ms_li.hover()
-        # Dialog ABWEISEN → kein Delete, Meilenstein bleibt.
-        # Refs #1855: Statt einer festen Pause auf das ERSCHEINEN des Dialogs
-        # warten. ``hx-confirm`` ruft ein synchrones ``window.confirm``; wird es
-        # abgewiesen, sendet htmx nie einen Request — sobald der Dialog gesehen
-        # wurde, steht der Abbruch-Zweig fest. Die auto-wartende Assertion
-        # pollt danach auf dem unveraenderten Zustand.
-        gesehen: list[str] = []
-        page.once("dialog", lambda dialog: (gesehen.append(dialog.message), dialog.dismiss()))
-        ms_li.locator("form[hx-post*='/delete/'] button[type='submit']").click()
-        assert wait_until(page, lambda: bool(gesehen), timeout_ms=10000, interval_ms=50), (
-            "Loesch-Bestaetigung ist nicht erschienen"
-        )
+        ms_li = open_milestone(page, goal_title, ms_title)
+        trigger = ms_li.locator("button[id$='-delete-trigger']")
+        trigger.click()
+        question = ms_li.locator("[id$='-delete']")
+        expect(question).to_be_visible()
+        question.get_by_role("button", name="Abbrechen").click()
+        expect(question).to_be_hidden()
+        expect(trigger).to_be_focused()
+        expect(trigger).to_have_attribute("aria-expanded", "false")
         expect(page.locator(f"#goals-section :text-is('{ms_title}')")).to_have_count(1, timeout=5000)
 
 
@@ -278,16 +257,12 @@ class TestGoalInlineEditValidation:
         _create_goal_in_case(page, title)
 
         # Edit-Form aufklappen.
-        page.locator(f"#goals-section h3:has-text('{title}')").first.locator(
-            "xpath=following-sibling::button[1]"
-        ).click()
-        edit_form = page.locator("#goals-section form[hx-post*='/goals/'][hx-post$='/edit/']").first
-        edit_form.wait_for(state="visible", timeout=5000)
+        edit_form = open_goal_editor(page, title)
 
         title_input = edit_form.locator("input[name='title']")
         assert title_input.get_attribute("required") is not None
         title_input.fill("")
-        edit_form.locator("button:has-text('Speichern')").click()
+        edit_form.get_by_role("button", name="Speichern").click()
 
         # required blockt den Submit client-seitig → Form bleibt invalid + offen (kein Swap).
         # Refs #1855: Die Constraint-Validierung des Browsers laeuft synchron im
@@ -298,4 +273,4 @@ class TestGoalInlineEditValidation:
         assert edit_form.evaluate("f => !f.checkValidity()")
         # Nach Reload (View-Modus): leerer Titel wurde NICHT gespeichert, Original bleibt.
         page.reload(wait_until="domcontentloaded")
-        assert page.locator(f"#goals-section h3:text-is('{title}')").first.is_visible()
+        expect(goal_card(page, title)).to_be_visible()

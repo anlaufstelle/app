@@ -1,3 +1,5 @@
 {# Refs #3203: response of the goal actions — the region for #goals-section and the region head out of band. #}
 {% include "core/cases/partials/goals_section.html" %}
 {% include "core/cases/partials/_goals_tally.html" with region_oob=True %}
+{# Refs #3204: innerHTML keeps the status node, so the new text is announced. #}
+<p id="goals-status" role="status" class="sr-only" hx-swap-oob="innerHTML">{{ goals_status }}</p>

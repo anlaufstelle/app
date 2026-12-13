@@ -106,11 +106,13 @@ def test_goal_action_updates_the_head_and_keeps_regions_and_focus(staff_page, ba
     contacts_toggle.click()
     expect(contacts_toggle).to_have_attribute("aria-expanded", "false")
 
-    goal_card = page.locator("#goals-section .card", has_text="FR-Ziel-0")
-    goal_card.get_by_role("button", name="Ziel erreicht").click()
+    # Refs #3204: the goal check keeps its name and carries the state in aria-pressed.
+    check = page.get_by_role("button", name="FR-Ziel-0 – Ziel erreicht")
+    check.click()
 
     expect(tally).to_contain_text("1 von 2 erreicht")
-    expect(page.locator("#goals-section").get_by_role("button", name="Nicht erreicht")).to_have_count(1)
+    expect(page.locator("#goals-section button[aria-pressed='true'][id^='goal-']")).to_have_count(1)
+    expect(page.get_by_role("button", name="FR-Ziel-0 – Ziel erreicht")).to_have_attribute("aria-pressed", "true")
     expect(goals_toggle).to_have_attribute("aria-expanded", "true")
     expect(page.locator("#case-goals-body")).to_be_visible()
     expect(contacts_toggle).to_have_attribute("aria-expanded", "false")

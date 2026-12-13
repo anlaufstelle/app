@@ -16,6 +16,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import expect_date_value, fill_date
+from ._goal_cards import goal_check
 from ._helpers import django_shell, enter_sudo_mode
 from ._selectors import save_button
 
@@ -253,11 +254,20 @@ def _end_date() -> str:
 
 
 class TestGoalAchievedTwoTabs:
-    """Pressing "Ziel erreicht" or "Nicht erreicht" twice in two tabs stays idempotent."""
+    """Pressing the goal check twice in two tabs stays idempotent.
+
+    Refs #3204: the check keeps its name; the state it shows is in aria-pressed and
+    the action it sends is the explicit one of the rendered state.
+    """
 
     @staticmethod
-    def _card(page, title):
-        return page.locator("#goals-section > div > div").filter(has=page.locator(f"h3:has-text('{title}')"))
+    def _press(page, title, shown):
+        check = goal_check(page, title)
+        expect(check).to_have_attribute("aria-pressed", shown)
+        check.click()
+        expect(goal_check(page, title)).to_have_attribute(
+            "aria-pressed", "false" if shown == "true" else "true", timeout=10000
+        )
 
     def test_double_achieve_and_unachieve_keep_status(
         self, staff_page, browser, base_url, e2e_env, _staff_storage_state
@@ -272,8 +282,7 @@ class TestGoalAchievedTwoTabs:
             page_b.goto(case_url, wait_until="domcontentloaded")
 
             # Both tabs show the open goal; A achieves, then stale B achieves again.
-            self._card(page_a, title).get_by_role("button", name="Ziel erreicht").click()
-            expect(self._card(page_a, title).get_by_role("button", name="Nicht erreicht")).to_be_visible(timeout=10000)
+            self._press(page_a, title, "false")
             # Move the achievement date into the past, so a rewrite by the stale second achieve is visible.
             first_date = (date.today() - timedelta(days=3)).isoformat()
             django_shell(
@@ -282,8 +291,7 @@ class TestGoalAchievedTwoTabs:
                 f"OutcomeGoal.objects.filter(pk='{ids['goal']}').update(achieved_at=date.today() - timedelta(days=3)); "
                 "print('ok')",
             )
-            self._card(page_b, title).get_by_role("button", name="Ziel erreicht").click()
-            expect(self._card(page_b, title).get_by_role("button", name="Nicht erreicht")).to_be_visible(timeout=10000)
+            self._press(page_b, title, "false")
             assert _db(e2e_env, f"OutcomeGoal.objects.get(pk='{ids['goal']}').is_achieved") == "True"
             assert _db(e2e_env, f"OutcomeGoal.objects.get(pk='{ids['goal']}').achieved_at") == first_date
             assert page_b.locator("h1").count() >= 1, "no error page"
@@ -291,20 +299,15 @@ class TestGoalAchievedTwoTabs:
             # Both tabs now show 'achieved'; A takes it back, stale B takes it back again.
             page_a.goto(case_url, wait_until="domcontentloaded")
             page_b.goto(case_url, wait_until="domcontentloaded")
-            self._card(page_a, title).get_by_role("button", name="Nicht erreicht").click()
-            expect(self._card(page_a, title).get_by_role("button", name="Ziel erreicht")).to_be_visible(timeout=10000)
-            self._card(page_b, title).get_by_role("button", name="Nicht erreicht").click()
-            expect(self._card(page_b, title).get_by_role("button", name="Ziel erreicht")).to_be_visible(timeout=10000)
+            self._press(page_a, title, "true")
+            self._press(page_b, title, "true")
             assert _db(e2e_env, f"OutcomeGoal.objects.get(pk='{ids['goal']}').is_achieved") == "False"
 
             # An old 'achieve' button works again after the deliberate take-back.
             page_b.reload(wait_until="domcontentloaded")
-            self._card(page_a, title).get_by_role("button", name="Ziel erreicht").click()
-            expect(self._card(page_a, title).get_by_role("button", name="Nicht erreicht")).to_be_visible(timeout=10000)
-            self._card(page_a, title).get_by_role("button", name="Nicht erreicht").click()
-            expect(self._card(page_a, title).get_by_role("button", name="Ziel erreicht")).to_be_visible(timeout=10000)
-            self._card(page_b, title).get_by_role("button", name="Ziel erreicht").click()
-            expect(self._card(page_b, title).get_by_role("button", name="Nicht erreicht")).to_be_visible(timeout=10000)
+            self._press(page_a, title, "false")
+            self._press(page_a, title, "true")
+            self._press(page_b, title, "false")
             assert _db(e2e_env, f"OutcomeGoal.objects.get(pk='{ids['goal']}').is_achieved") == "True"
         finally:
             context_b.close()

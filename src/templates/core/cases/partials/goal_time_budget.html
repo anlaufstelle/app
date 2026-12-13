@@ -1,19 +1,20 @@
 {% load i18n l10n core_tags %}
+{# Refs #3204: planned, used, billable and remaining time of a goal or milestone; bar only with a plan. #}
 {% if budget %}
-<div class="mt-2 space-y-1 text-sm" data-testid="goal-time-budget">
-    <dl class="flex flex-wrap gap-x-4 gap-y-1">
-        <div><dt class="text-ink-muted">{% trans "Soll" %}</dt><dd>{% if budget.planned is not None %}{{ budget.planned|budget_duration }}{% else %}–{% endif %}</dd></div>
+<div class="grid gap-1.5" data-testid="goal-time-budget">
+    <dl class="grid grid-cols-[repeat(auto-fit,minmax(104px,1fr))] gap-x-4 gap-y-2 [&_dt]:text-[12px] [&_dt]:text-ink-muted [&_dd]:text-[13px] [&_dd]:font-semibold [&_dd]:text-ink [&_dd]:tabular-nums">
+        <div><dt>{% trans "Soll" %}</dt><dd>{% if budget.planned is not None %}{{ budget.planned|budget_duration }}{% else %}–{% endif %}</dd></div>
         {% if budget.has_duration_field %}
-        <div><dt class="text-ink-muted">{% trans "Ist" %}</dt><dd>{{ budget.used|budget_duration }}</dd></div>
-        <div><dt class="text-ink-muted">{% trans "Davon abrechenbar" %}</dt><dd>{{ budget.billable|budget_duration }}</dd></div>
-        <div><dt class="text-ink-muted">{% trans "Rest" %}</dt><dd>{% if budget.remaining is not None %}{{ budget.remaining|budget_duration }}{% else %}–{% endif %}</dd></div>
+        <div><dt>{% trans "Ist" %}</dt><dd>{{ budget.used|budget_duration }}</dd></div>
+        <div><dt>{% trans "Davon abrechenbar" %}</dt><dd>{{ budget.billable|budget_duration }}</dd></div>
+        <div><dt>{% trans "Rest" %}</dt><dd>{% if budget.remaining is not None %}{{ budget.remaining|budget_duration }}{% else %}–{% endif %}</dd></div>
         {% endif %}
     </dl>
     {% if budget.has_duration_field and budget.planned is not None %}
-    <progress class="w-full accent-accent" value="{{ budget.progress|unlocalize }}" max="{{ budget.planned|unlocalize }}" aria-label="{% trans 'Verbrauchtes Zeitbudget' %}"></progress>
-    {% if budget.remaining < 0 %}<p>{% trans "Das Zeitbudget ist überschritten." %}</p>{% endif %}
+    <progress class="w-full h-1.5 {% if budget.remaining < 0 %}accent-ban{% else %}accent-accent{% endif %}" value="{{ budget.progress|unlocalize }}" max="{{ budget.planned|unlocalize }}" aria-label="{% trans 'Verbrauchtes Zeitbudget' %}"></progress>
+    {% if budget.remaining < 0 %}<p class="text-[12px] text-ink">{% trans "Das Zeitbudget ist überschritten." %}</p>{% endif %}
     {% endif %}
-    {% if not budget.has_duration_field %}<p class="text-ink-muted">{% trans "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar." %}</p>{% endif %}
-    {% if budget.missing %}<p class="text-ink-muted">{% blocktranslate count count=budget.missing %}{{ count }} Kontakt ohne Dauer{% plural %}{{ count }} Kontakte ohne Dauer{% endblocktranslate %}</p>{% endif %}
+    {% if not budget.has_duration_field %}<p class="text-[12px] text-ink-muted">{% trans "Für die sichtbaren Kontakttypen ist kein Zeitdauerfeld verfügbar." %}</p>{% endif %}
+    {% if budget.missing %}<p class="text-[12px] text-ink-muted">{% blocktranslate count count=budget.missing %}{{ count }} Kontakt ohne Dauer{% plural %}{{ count }} Kontakte ohne Dauer{% endblocktranslate %}</p>{% endif %}
 </div>
 {% endif %}

@@ -1,6 +1,7 @@
 import pytest
 from playwright.sync_api import expect
 
+from ._goal_cards import open_milestone
 from .test_offline_create_shell_journeys import _shell
 
 pytestmark = pytest.mark.e2e
@@ -27,9 +28,14 @@ def test_case_contact_links_to_milestone_and_can_be_unlinked(staff_page, base_ur
     goals = page.locator("#goals-section")
     goal_picker = goals.get_by_role("combobox", name="Kontakt", exact=True)
     milestone = goals.get_by_role("combobox", name="Meilenstein", exact=True)
-    button = goals.get_by_role("button", name="Kontakt zuordnen", exact=True)
+    button = goals.get_by_role("button", name="Zuordnen", exact=True)
     contact_list = page.locator("#case-event-list")
 
+    # Refs #3204: "+ Kontakt zuordnen" opens the form and puts the focus into "Kontakt".
+    opener = goals.get_by_role("button", name="+ Kontakt zuordnen")
+    opener.focus()
+    page.keyboard.press("Enter")
+    expect(goal_picker).to_be_focused()
     goal_picker.select_option(value=contact_id)
     goal_picker.press("Tab")
     expect(milestone).to_be_focused()
@@ -38,6 +44,8 @@ def test_case_contact_links_to_milestone_and_can_be_unlinked(staff_page, base_ur
     expect(button).to_be_focused()
     page.keyboard.press("Enter")
     expect(contact_list.get_by_text("Beratung · Erstgespräch")).to_be_visible()
+    # The milestone row starts closed; its contacts show once it is open.
+    open_milestone(page, "Beratung", "Erstgespräch")
     goal_link = page.locator(f'#goals-section a[href="/events/{contact_id}/"]')
     expect(goal_link).to_be_visible()
     expect(goal_link.locator("..")).to_contain_text("28 Min.")
@@ -47,9 +55,11 @@ def test_case_contact_links_to_milestone_and_can_be_unlinked(staff_page, base_ur
     expect(goal_link).to_have_count(0)
     expect(contact_list.locator(f'a[href="/events/{contact_id}/"]')).to_be_visible()
 
+    opener.click()
     goal_picker.select_option(value=contact_id)
     milestone.select_option(value=milestone_id)
     button.click()
+    open_milestone(page, "Beratung", "Erstgespräch")
     expect(goal_link).to_be_visible()
     contact_list.get_by_title("Entfernen").click()
     expect(goal_link).to_have_count(0)
