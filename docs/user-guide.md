@@ -1292,22 +1292,14 @@ Sie werden zur Detailseite des neuen Falls weitergeleitet.
 
 ### Fall-Detailseite
 
-Die Detailseite eines Falls (`/cases/<id>/`) gliedert sich in drei Bereiche:
+Die [Fallakte](screenshots/fallakte.webp) unter `/cases/<id>/` zeigt alle Bereiche untereinander. Auf dem Smartphone ist die Reihenfolge dieselbe wie am Computer.
 
-**Kopfbereich:**
-- Titel und Status-Badge (Offen / Geschlossen)
-- Link zur zugehörigen Person
-- Fallverantwortlicher, Erstellt am, Erstellt von
-- Typgebundene Zusatzfelder einschließlich der Standardbeschreibung, soweit sichtbar
-- Buttons: **Bearbeiten**, **Schließen** bzw. **Wiedereröffnen**; am geschlossenen Fall entfallen **Kontakt dokumentieren** und **Bearbeiten**, das Menü bietet **Wiedereröffnen** (Leitung und Administration) und **Löschen**
+- **Kopf** mit Titel, Status und Link zur Person. Bei einem offenen Fall ohne Sperre wählen Sie hier **Kontakt dokumentieren** oder **Bearbeiten**. Unter **Weitere Aktionen** (⋮) finden Sie je nach Berechtigung und Fallzustand die Schritte zum Schließen, Wiedereröffnen oder Löschen.
+- **Stammdaten** mit der fallverantwortlichen Person, den Angaben zur Erstellung und bei geschlossenen Fällen dem Abschlussdatum. Darunter stehen die für Sie sichtbaren Zusatzfelder des Dokumentationstyps.
+- **Zeitbudget**, wenn das Modul aktiv und ein Soll hinterlegt ist. Die Karte zeigt **Soll**, **Ist**, **Davon abrechenbar** und **Rest**. Bei weniger als 80 Prozent Verbrauch steht dort **Budget verfügbar**, ab 80 bis einschließlich 100 Prozent **Fast aufgebraucht** und darüber **Überschritten**. Ist für Ihre Rolle kein Feld für die Dauer verfügbar, sehen Sie das Soll und einen Hinweis.
+- **Kontakte**, **Episoden** und **Wirkungsziele**. Mit dem Pfeil neben der Überschrift klappen Sie jeden Bereich einzeln auf und zu. Die Zusammenfassung bleibt sichtbar. Episoden und Ziele erscheinen nur bei eingeschaltetem Modul. **Alle Dateien dieses Falls** öffnet die gefilterte Dateiübersicht.
 
-**Linke Spalte – Kontakte:**
-- Alle dem Fall zugeordneten Kontakte (Events), chronologisch sortiert
-- Möglichkeit, weitere Kontakte der Person zuzuordnen oder bestehende zu entfernen
-
-**Rechte Spalte – Episoden und Wirkungsziele:**
-- Liste der Episoden (Phasen innerhalb des Falls)
-- Liste der Wirkungsziele mit Meilensteinen
+Die Kontaktzahlen und die erfassten Zeiten beruhen auf den Kontakten, die Sie sehen dürfen. Bei einem laufenden Löschantrag sehen Sie im Kopf **Löschung beantragt** und einen Hinweis. Wenn das Menü verfügbar ist, steht dort **Löschantrag läuft**.
 
 ### Konflikt beim Bearbeiten einer Episode
 
@@ -1320,23 +1312,20 @@ Hat sich eine Episode seit dem Öffnen ihres Bearbeitungsformulars geändert, wi
 3. Ändern Sie Titel, Fallverantwortung, Dokumentationstyp oder dessen Zusatzfelder. Die zugeordnete Person bleibt fest.
 4. Klicken Sie auf **Speichern**.
 
-Bearbeiten lässt sich nur ein offener Fall. Wurde der Fall inzwischen geschlossen, öffnet sich das Formular nicht; beim Speichern erscheint der Hinweis „Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.“ und Ihre Eingaben bleiben im Formular stehen.
+Bearbeiten lässt sich nur ein offener Fall ohne Aufbewahrungssperre. Wurde der Fall inzwischen geschlossen, öffnet sich das Formular nicht; beim Speichern erscheint der Hinweis „Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.“ und Ihre Eingaben bleiben im Formular stehen.
 
 ### Fall schließen und wiedereröffnen
 
-Wenn die Arbeit an einem Fall abgeschlossen ist, kann der Fall geschlossen werden.
+Leitung und Anwendungsbetreuung können einen Fall schließen und wiedereröffnen, sofern keine Aufbewahrungssperre besteht.
 
-1. Öffnen Sie die Fall-Detailseite.
-2. Klicken Sie auf **Schließen**. Der Fall wird mit dem aktuellen Zeitstempel als geschlossen markiert.
+1. Öffnen Sie in der Fallakte **Weitere Aktionen** (⋮).
+2. Wählen Sie **Schließen**. Der Fall erhält das aktuelle Abschlussdatum. Um später weiterzuarbeiten, wählen Sie im selben Menü **Wiedereröffnen**.
 
-Ein geschlossener Fall kann jederzeit wieder geöffnet werden:
+**Ein geschlossener Fall ist schreibgeschützt**, auch ohne Aufbewahrungssperre. Falldaten, Fallverantwortung, Budget, Episoden, Ziele, Meilensteine und Kontaktzuordnungen lassen sich erst nach dem Wiedereröffnen ändern. Die Akte zeigt den Stand der Ziele und Meilensteine als Text. Die Sammelaktion **Fallverantwortliche Fachkraft ändern** in der Fallliste weist geschlossene Fälle als nicht änderbar aus.
 
-1. Öffnen Sie den geschlossenen Fall.
-2. Klicken Sie auf **Wiedereröffnen**.
+Die Kontakte selbst gehören zur Person. Soweit Ihre Rechte und die Sperren es zulassen, können Sie die Kontakte weiterhin bearbeiten, eine **Aufgabe erstellen** oder den Fall löschen beziehungsweise einen Löschantrag stellen. Aufgaben setzen das Aufgabenmodul voraus.
 
-> **Wichtig:** Fälle schließen und wiedereröffnen können nur **Leitungen** und **Administratoren**.
-
-**Ein geschlossener Fall ist schreibgeschützt**, auch ohne Aufbewahrungssperre. Falldaten und Fallverantwortung, Wirkungsziele mit ihrem Erreicht-Status, Meilensteine, Episoden, Zeitbudget und die Zuordnung von Kontakten lassen sich erst nach dem Wiedereröffnen ändern. Erreicht-Status und Meilenstein-Haken stehen als Text da. Möglich bleiben Wiedereröffnen, Löschen bzw. Löschantrag, **Legal Hold verwalten** und **Aufgabe erstellen**. Die Kontakte selbst bleiben bearbeitbar, denn sie dokumentieren die Person. Auch die Sammelaktion **Fallverantwortliche Fachkraft ändern** in der Fallliste weist geschlossene Fälle als nicht änderbar aus.
+Bei einer Aufbewahrungssperre bleibt die Akte auch dann schreibgeschützt, wenn der Fall offen ist. Das Menü **Weitere Aktionen** entfällt. Wer die Sperre verwalten darf, findet **Verwalten** im Sperrhinweis. Ohne aktive Sperre steht **Legal Hold verwalten** für Berechtigte im Menü.
 
 ### Fall löschen
 
@@ -1362,89 +1351,46 @@ Was dabei passiert:
 
 ### Kontakte zuordnen und entfernen
 
-Zuordnen und Lösen sind nur bei **offenen Fällen mit einem für Ihre Rolle sichtbaren Falltyp** möglich; für beide Richtungen gilt dieselbe Grenze. Geschlossene Fälle lehnen das Lösen für alle Rollen ab. Eine Fehlzuordnung in einem geschlossenen Fall kann erst korrigiert werden, nachdem die Leitung oder Anwendungsbetreuung den Fall wieder geöffnet hat.
+Unter **Kontakte** sehen Sie die neuesten Einträge zuerst. Datum, Typ und Dauer führen zur Kontaktseite. Ist das Dauerfeld für Sie sichtbar, steht dort die Zahl der Minuten oder **ohne Dauer**. Das gilt auch bei ausgeschaltetem Zeitbudget. Vorhandene Zuordnungen stehen direkt am Kontakt.
 
-Auf der Fall-Detailseite sehen Sie unterhalb der zugeordneten Kontakte eine Liste der **nicht zugeordneten Kontakte** der Person. So ordnen Sie einen Kontakt zu:
+Ändern können Sie die Zuordnung in einem offenen Fall ohne Aufbewahrungssperre, wenn Sie den Falltyp und den Kontakt sehen dürfen.
 
-1. Klicken Sie bei dem gewünschten Kontakt auf die Zuordnen-Schaltfläche.
-2. Der Kontakt wird sofort in die Fallliste verschoben (ohne Seitenneuladen).
+1. Gehört der Kontakt noch zu keinem Fall, wählen Sie ihn unter **Nicht zugeordneten Kontakt der Person hinzufügen** aus. Mit **Zuordnen** nehmen Sie ihn in die Fallakte auf.
+2. Wählen Sie in der Kontaktzeile **Zuordnen**. Gibt es bereits eine Zuordnung, öffnen Sie **Aktionen für diesen Kontakt** (⋮) und wählen **Zuordnung ändern**.
+3. Wählen Sie eine **Episode** und bei Bedarf ein **Wirkungsziel**. Hat der Kontakt noch keine Episode, schlägt die Akte eine zum Kontaktdatum passende Episode vor, sofern eine vorhanden ist. Prüfen Sie die Vorauswahl. Sie können auch **Keine Episode** oder **Kein Wirkungsziel** wählen.
+4. Hat das Ziel Meilensteine, wählen Sie einen **Meilenstein** oder **Ohne Meilenstein**. Bei einem Zielwechsel wird die Meilensteinauswahl zurückgesetzt.
+5. Mit **Speichern** übernehmen Sie die Auswahl gemeinsam. **Abbrechen** verwirft die Eingaben.
 
-Um einen Kontakt wieder aus dem Fall zu entfernen:
+Sie sehen nur die Auswahl für die eingeschalteten Module. Sind Episoden und Wirkungsziele ausgeschaltet, entfällt das Zuordnen in der Zeile.
 
-1. Klicken Sie beim zugeordneten Kontakt auf **Entfernen**.
-2. Der Kontakt wird aus dem Fall gelöst und erscheint wieder in der Liste der nicht zugeordneten Kontakte.
+**Einzelne Verbindung lösen.** Wählen Sie im Kontaktmenü **Von der Episode lösen** oder **Vom Wirkungsziel lösen**. Beim Lösen vom Ziel entfällt auch der Meilenstein. Die jeweils andere Verbindung und die Zugehörigkeit zum Fall bleiben bestehen.
 
-> **Hinweis:** Das Zuordnen und Entfernen ändert nur die Fall-Zugehörigkeit. Der Kontakt selbst bleibt unverändert erhalten.
+**Aus dem Fall entfernen** löst ohne Rückfrage die Verbindung zum Fall und damit auch zu Episode, Ziel und Meilenstein. Der Kontakt bleibt bei der Person und ist wieder zur Zuordnung verfügbar.
 
 ### Episoden
 
-Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Episoden** aktiviert hat.
+Mit Episoden gliedern Sie einen Fall in Phasen. Änderungen sind in einem offenen Fall ohne Aufbewahrungssperre möglich. Die zugeklappte Karte zeigt Titel, Zeitraum und Status. Wählen Sie den Titel, um die zugehörigen Kontakte und Aktionen einzublenden. Bei aktivem Zeitbudget zeigt die Karte die erfassten Minuten der zugeordneten Kontakte.
 
-Eine **Episode** ist eine abgrenzbare Phase innerhalb eines Falls. Wenn z. B. eine Person dreimal im Jahr in eine Krisensituation gerät, können diese als drei separate Episoden innerhalb desselben Falls dokumentiert werden.
+- **Neue Episode** öffnet das Formular. Geben Sie Titel und Beginn an. Ergänzen Sie bei Bedarf ein Ende sowie die Zusatzfelder des Dokumentationstyps. Beim mitgelieferten Typ ist das Standardfeld verschlüsselt. Wählen Sie **Episode erstellen**.
+- **Bearbeiten** öffnet die Angaben zur Episode. Das Ende darf auf den Beginn fallen oder später liegen. Liegt es davor, bleiben Ihre Eingaben zur Korrektur stehen.
+- **Abschließen** setzt das Ende auf heute. Liegt der Beginn in der Zukunft, korrigieren Sie über **Bearbeiten** den Beginn oder tragen Sie ein passendes Ende ein. Ohne Enddatum ist die Episode **aktiv**, mit Enddatum **abgeschlossen**.
 
-**Neue Episode erstellen:**
-
-1. Klicken Sie auf der Fall-Detailseite (rechte Spalte) auf **Neue Episode**.
-2. Füllen Sie das Formular aus:
-   - **Titel** (Pflichtfeld): Bezeichnung der Phase (z. B. „Krisenepisode März 2026").
-   - **Beginn** (Pflichtfeld): Startdatum der Episode.
-   - **Dokumentationstyp und Standardfeld:** Details stehen im konfigurierten Zusatzfeld; der mitgelieferte Typ verschlüsselt dieses Feld.
-   - **Ende:** Enddatum (optional – leer lassen, wenn die Episode noch läuft).
-3. Klicken Sie auf **Speichern**.
-
-> **Hinweis:** Episoden können nur für **offene** Fälle erstellt, bearbeitet und abgeschlossen werden.
-
-**Episode bearbeiten:** Klicken Sie bei der Episode auf **Bearbeiten**, um Titel, typgebundene Zusatzfelder, Beginn oder Ende anzupassen.
-
-Wählen Sie im Bereich **Episoden** der Fallakte unter **Kontakt
-auswählen** einen Kontakt des Falls und klicken Sie auf **Episode
-auswählen**. Die Fallakte schlägt eine Episode zum Kontaktdatum vor. Sie
-können eine andere Episode desselben Falls wählen. **Kontakt zuordnen**
-speichert die Zuordnung, **Von der Episode lösen** hebt sie wieder auf.
-Bei aktivem Zeitbudget zeigt die Episode die Minuten der zugeordneten
-Kontakte.
-
-**Episode abschließen:** Klicken Sie auf **Abschließen**. Das Enddatum wird automatisch auf das heutige Datum gesetzt. Liegt der Beginn in der Zukunft, wird der Abschluss mit einer Meldung abgewiesen; bearbeiten Sie die Episode, um den Beginn zu korrigieren oder ein passendes Ende einzutragen.
-
-Das Ende darf nicht vor dem Beginn liegen; derselbe Tag ist erlaubt. Eine entsprechende Fehlermeldung am Enddatum erhält Ihre Eingaben beim Erstellen und Bearbeiten.
-
-Jede Episode zeigt ihren Status:
-- **aktiv** (grün) – noch kein Enddatum
-- **abgeschlossen** (grau) – Enddatum gesetzt
+Gibt es passende Kontakte im Fall, erscheint in der aufgeklappten Karte **+ Kontakt zuordnen**. Wählen Sie dort einen Kontakt aus. Bestätigen Sie mit **Zuordnen**. **Lösen** entfernt die Verbindung zur Episode. Möchten Sie zugleich ein Ziel oder einen Meilenstein wählen, nutzen Sie die [Kontaktzeile](#kontakte-zuordnen-und-entfernen).
 
 ### Wirkungsziele und Meilensteine
 
-Dieser Abschnitt erscheint in der Fallakte, wenn Ihre Einrichtung **Wirkungsziele** aktiviert hat.
+Ein Wirkungsziel beschreibt, was die Arbeit am Fall erreichen soll. Meilensteine halten einzelne Schritte fest. In einem offenen Fall ohne Aufbewahrungssperre können Sie die Einträge ändern. Für die Titel gelten jeweils höchstens **200 Zeichen**.
 
-**Wirkungsziele** dokumentieren, was die Arbeit am Fall erreichen soll – z. B. „Stabile Wohnsituation" oder „Anbindung an Suchtberatung". Jedes Ziel kann in konkrete **Meilensteine** untergliedert werden.
+1. Wählen Sie **Neues Wirkungsziel**. Geben Sie den Titel ein und wählen Sie **Hinzufügen**.
+2. Ist die Zielkarte zugeklappt, öffnen Sie sie über ihren Titel. Mit **Bearbeiten** ändern Sie Titel und Beschreibung. Bestätigen Sie mit **Speichern**.
+3. Wählen Sie **+ Meilenstein**, geben Sie einen Titel ein und wählen Sie **Hinzufügen**.
+4. Öffnen Sie den Meilenstein über seinen Titel. Wählen Sie **Bearbeiten** oder **Löschen**. Bestätigen Sie die Frage **Meilenstein wirklich löschen?** direkt in der Zeile mit **Löschen** oder wählen Sie **Abbrechen**.
 
-Titel von Wirkungszielen und Meilensteinen dürfen höchstens **200 Zeichen** enthalten. Das gilt auch beim Bearbeiten eines Zieltitels.
+Mit dem Haken neben dem Titel markieren Sie ein Ziel als erreicht oder einen Meilenstein als abgeschlossen. Drücken Sie erneut darauf, um die Markierung zurückzunehmen. Über den Titel können Sie die Karte ein- und ausklappen, ohne den Stand zu ändern.
 
-Wirkungsziele und Meilensteine lassen sich nur in **offenen** Fällen anlegen, bearbeiten, umschalten oder löschen. Am geschlossenen Fall zeigt die Fallakte Status und Meilensteine als Text.
+**Kontakt zum Ziel hinzufügen.** Sind weitere Kontakte verfügbar, erscheint in der Zielkarte **+ Kontakt zuordnen**. Öffnen Sie die Auswahl und wählen Sie einen Kontakt und gegebenenfalls einen Meilenstein. Bestätigen Sie mit **Zuordnen**. Zum Ändern der Verbindung nutzen Sie das Menü in der [Kontaktzeile](#kontakte-zuordnen-und-entfernen).
 
-Wählen Sie bei einem Wirkungsziel einen Kontakt aus dem Fall und bei Bedarf einen Meilenstein. **Kontakt zuordnen** speichert die Auswahl. Beim Ziel oder Meilenstein sehen Sie Datum, Typ und verfügbare Dauer. In der Kontaktliste entfernen Sie den Bezug mit **Vom Wirkungsziel lösen**.
-
-**Neues Wirkungsziel erstellen:**
-
-1. Auf der Fall-Detailseite (rechte Spalte, Bereich „Wirkungsziele") geben Sie den Titel in das Textfeld ein.
-2. Klicken Sie auf **Hinzufügen**.
-3. Das Ziel erscheint sofort in der Liste (ohne Seitenneuladen).
-
-**Wirkungsziel bearbeiten:** Klicken Sie auf das Bearbeiten-Symbol neben dem Zieltitel. Es öffnet sich ein Inline-Formular, in dem Sie Titel und Beschreibung anpassen können.
-
-**Ziel als erreicht markieren:** Klicken Sie auf **Ziel erreicht**. Das Ziel wird mit dem heutigen Datum als erreicht markiert und erhält ein grünes Badge. Falls ein Ziel fälschlicherweise als erreicht markiert wurde, können Sie dies mit **Nicht erreicht** rückgängig machen.
-
-**Meilensteine hinzufügen:**
-
-1. Unterhalb eines Wirkungsziels geben Sie den Meilenstein-Titel in das Textfeld ein.
-2. Klicken Sie auf **+**.
-3. Der Meilenstein erscheint als Checklisten-Eintrag.
-
-**Zeitbudget an Ziel und Meilenstein:** Wenn das Modul **Zeitbudget** aktiv ist, geben Sie beim Anlegen oder Bearbeiten Stunden und Minuten ein. Mit **Meilenstein bearbeiten** ändern Sie Titel und Budget. Ziel und Meilenstein zeigen Soll, Ist und Rest wie die Fallakte in Stunden und Minuten. Das Ist am Ziel zählt die Kontakte am Ziel und an seinen Meilensteinen. Der Fall zählt auch Kontakte ohne Ziel. Bei zu hohen Teilbudgets zeigt die Akte einen Hinweis. Für das Budget gelten dieselben Grenzen wie beim Fall: mindestens eine Minute und höchstens 10.000 Stunden.
-
-**Meilenstein abhaken:** Klicken Sie auf den Kreis neben dem Meilenstein. Abgehakte Meilensteine werden durchgestrichen dargestellt. Erneutes Klicken hebt die Markierung wieder auf.
-
-**Meilenstein löschen:** Fahren Sie mit der Maus über den Meilenstein und klicken Sie auf das **×**-Symbol.
+**Zeitbudget an Ziel und Meilenstein.** Bei aktivem Zeitbudget können Sie beim Anlegen und Bearbeiten Stunden und Minuten eintragen. Das Soll kann zwischen einer Minute und 10.000 Stunden liegen. Die Karten zeigen Soll, Ist und Rest. Das Ist am Ziel umfasst die Kontakte des Ziels und seiner Meilensteine. Das Ist am Fall umfasst auch Kontakte ohne Ziel. Die Akte weist darauf hin, wenn die Teilbudgets zusammen den übergeordneten Plan übersteigen.
 
 > **Beispiel:** Wirkungsziel „Stabile Wohnsituation" mit den Meilensteinen:
 > - Erstberatung Wohnhilfe abgeschlossen

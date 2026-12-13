@@ -53,7 +53,7 @@ Paket Beratungsstelle (Zweigstelle Nord).
 ## Fallarbeit
 
 ### Fallakte mit Episoden und Zielen
-![Fallakte](screenshots/fallakte.webp)
+![Offener Fall mit 85 von 100 verbrauchten Minuten, fünf Kontakten, einer Episode und einem Wirkungsziel mit Meilenstein](screenshots/fallakte.webp)
 
 ### Schichtübergabe
 ![Übergabe](screenshots/uebergabe.webp)

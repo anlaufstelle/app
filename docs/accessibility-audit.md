@@ -345,6 +345,29 @@ Für folgende Kriterien reicht weder die automatisierte Prüfung noch das Quellt
 
 **Grenzen der Pipeline (bewusst):** axe prüft kein Screenreader-Verhalten — die Beurteilung der Ansagen ist dem Handtest (§ 3) vorbehalten. Farbkontrast auf Bildern ist ausgenommen (kein Text-/Bedienelement-Kontrast); der CSP-Build der Anwendung arbeitet ohne Inline-Expressions, was für die Barrierefreiheit keine Einschränkung darstellt, aber die Auszeichnungsmuster (String-Getter statt Inline-Ausdrücke) bestimmt.
 
+## 5 Fallakte
+
+Die folgenden Prüfungen betreffen die einspaltige [Fallakte](user-guide.md#fall-detailseite) aus Ticket 3207 #3207. Die Pfade beginnen unter `src/tests/`. Die Ergebnisse beziehen sich auf die jeweils aufgeführten Bedienelemente.
+
+| Bereich | Automatische Prüfung | Test |
+|---|---|---|
+| Bereichsnamen | Die drei Schaltflächen heißen „Kontakte ein- oder ausklappen“, „Episoden ein- oder ausklappen“ und „Wirkungsziele ein- oder ausklappen“. Das Attribut `aria-expanded` kennzeichnet den Ausgangszustand. | `test_case_file_frame.py::test_regions_and_cards_follow_the_modules` |
+| Tastatur und Größe | Am Computer und bei 390 px schließen und öffnen Eingabe- und Leertaste den Episodenbereich. Der Fokus bleibt am Auslöser. Bei 390 px misst der Test mindestens 44 × 44 CSS-Pixel an allen drei Klappknöpfen und mindestens 44 Pixel Höhe an ausgewählten Aktionen im Bereichskopf. | `e2e/test_case_file_frame.py::test_regions_stand_in_one_column_and_collapse_by_keyboard` |
+| Kontaktmenü | „Aktionen für diesen Kontakt“ per Maus, Tastatur und Touch öffnen. Escape schließt das Menü und stellt den Fokus auf den Auslöser zurück. Geprüft sind auch der Wechsel zwischen zwei Zeilen, das Zuordnen und Lösen sowie das Entfernen. Bei 390 px misst der Test an den bedienten Zielen mindestens 44 × 44 CSS-Pixel und am Auslöser und den Auswahlrahmen mindestens 3:1 Kontrast. | `e2e/test_case_contact_actions.py::test_contact_actions_in_case_file` |
+| Episodenkarte | Der Titel öffnet die Karte. `aria-controls` verweist auf den zugehörigen Inhalt. `aria-expanded` folgt dem Zustand. Die Karte bleibt nach der Kontaktzuordnung geöffnet. Der Ablauf wird per Maus, Tastatur und Touch geprüft. | `e2e/test_case_event_episode.py::test_episode_card_actions_keep_open_and_update_lists` |
+| Wirkungsziel | Der Name des Hakens enthält den Zieltitel und „Ziel erreicht“. Beim Umschalten bleibt der Name erhalten. `aria-pressed` wechselt und der Fokus bleibt beim Haken. | `e2e/test_case_goal_cards.py::test_goal_actions_work_by_keyboard` |
+| Meilenstein | Der Haken trägt den Titel und „Meilenstein umschalten“. Der Test prüft den Zustand, das Öffnen, Bearbeiten und Löschen mit Bestätigung in der Zeile. | `e2e/test_case_goal_cards.py::test_milestone_actions_work_by_keyboard` |
+| Touch auf Zielkarten | Der Test prüft die Bedienung bei 390 px Breite. Er misst die Höhe der ausgewählten Ziele und bei den Symbolschaltflächen auch die Breite gegen 44 CSS-Pixel. | `e2e/test_case_goal_cards.py::test_goal_actions_work_by_touch_at_390_px` |
+| Kontrast | Der Test berechnet mindestens 3:1 zum Hintergrund für die geprüften Haken, den Zielpfeil, ausgewählte Aktionen und Feldrahmen. | `e2e/test_case_goal_cards.py::test_goal_controls_keep_3_to_1_against_their_background` |
+| Seitenprüfung | Der axe-Lauf vergleicht die geladene Fallakte mit den hinterlegten Befunden. Die geöffnete Kontaktzuordnung wird im eigenen Touch-Test geprüft. | `e2e/test_accessibility.py::TestAxeDetailseiten::test_case_detail` |
+
+### Von Hand zu prüfen
+
+1. Mit NVDA oder VoiceOver **Weitere Aktionen**, die drei Klappknöpfe und zwei Kontaktmenüs ansteuern. Ansage von Name und Zustand, Wechsel beim Aufklappen und Fokusrückgabe nach Escape protokollieren.
+2. **Kontakte** und **Wirkungsziele** per Tastatur zu- und aufklappen. Bei Ziel und Meilenstein die Ansage von Titel, Zustand und Wechsel nach jedem Druck prüfen. Die Löschrückfrage abbrechen.
+3. Auf einem Smartphone Kopfmenü und Episodenkarte bedienen. Noch nicht vermessene Ziele auf 44 × 44 CSS-Pixel prüfen. Kontrast von Bedienelementen und Fokusmarkierungen gegen 3:1 prüfen. Gerät, Browser, Hilfsmittel und Beobachtung festhalten.
+4. Mit einem geschlossenen Fall und einem Fall unter Aufbewahrungssperre wiederholen. Prüfen, ob die Zuordnungen lesbar bleiben und gesperrte Bearbeitungsaktionen fehlen.
+
 ---
 
 *Dieses Dokument entstand aus dem automatisierten Gate-Lauf (axe-Erstlauf 2026-09-05, Gate-Einführung), dem Vorlagen-Audit 2026-09-06, den Korrekturrunden mechanisch (B2) und Semantik/JS (B2') sowie dem axe-Endstand 2026-09-06 auf main. Änderungen an Befunden gehören in diese Quellen, nicht in die Fließtext-Fassung.*

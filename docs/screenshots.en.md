@@ -53,7 +53,7 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 ## Case work
 
 ### Case file with episodes and goals
-![Case file](screenshots/fallakte-en.webp)
+![Open case with 85 of 100 minutes used, five contacts, one episode and an outcome goal with a milestone](screenshots/fallakte-en.webp)
 
 ### Shift handover
 ![Handover](screenshots/uebergabe-en.webp)
@@ -112,5 +112,5 @@ accompaniment from the counselling-service package (Zweigstelle Nord).
 
 <!-- translation-source: docs/screenshots.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-10 -->
-<!-- source-hash: c10a39648819de6e2bc817a2af21120800fc84f5 -->
+<!-- translation-date: 2026-12-12 -->
+<!-- source-hash: 4d018d1b0b0975be6f61ef01ead36edb3f71da59 -->

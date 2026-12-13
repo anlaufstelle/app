@@ -1288,22 +1288,14 @@ You will be redirected to the detail page of the new case.
 
 ### Case Detail Page
 
-The detail page of a case (`/cases/<id>/`) is divided into three sections:
+The [case file](../screenshots/fallakte-en.webp) at `/cases/<id>/` uses one column. The sections appear in the same order on a phone and on a computer.
 
-**Header:**
-- Title and status badge (Open / Closed)
-- Link to the associated person
-- Case owner, created on, created by
-- Type-bound additional fields, including the standard description when visible
-- Buttons: **Edit**, **Close** or **Reopen**; a closed case has no **Document contact** and no **Edit**, its menu offers **Reopen** (managers and application support) and **Delete**
+- The header shows the title, status and a link to the person. For an open case without a legal hold, use **Document contact** or **Edit**. Depending on your permissions and the case status, **More actions** (⋮) lets you close, reopen or delete the case.
+- **Master data** shows who is responsible, who created the case and when, and the closing date for closed cases. The additional fields you can view for this document type appear below.
+- **Time budget** appears if the module is active and the case has a planned budget. The card shows **Planned**, **Used**, **Of which billable** and **Remaining**. It shows **Budget available** below 80% usage, **Nearly used** from 80% through 100% and **Exceeded** above 100%. If your role has no visible duration field, you see the planned time and a notice.
+- **Contacts**, **Episodes** and **Outcome goals**. Use the arrow next to a heading to expand or collapse that section. Its summary stays visible. Episodes and goals appear when their modules are enabled. **All files for this case** opens the filtered file list.
 
-**Left column -- Contacts:**
-- All contacts (events) assigned to the case, sorted chronologically
-- Option to assign additional contacts from the person or remove existing ones
-
-**Right column -- Episodes and Outcome Goals:**
-- List of episodes (phases within the case)
-- List of outcome goals with milestones
+Contact counts and recorded times reflect the contacts you may view. A pending deletion request adds **Deletion requested** and a notice to the header. When available, the menu shows **Deletion request pending**.
 
 ### Conflict when editing an episode
 
@@ -1316,23 +1308,20 @@ If an episode has changed since its edit form was opened, saving is refused. A m
 3. Change the title, case owner, document type or its additional fields. The assigned person stays fixed.
 4. Click **Save**.
 
-Only an open case can be edited. If the case has been closed in the meantime, the form does not open; on saving, the notice “The case is closed. Changes are only possible after reopening it.” appears and your input stays in the form.
+You can edit an open case if there is no legal hold. If the case has been closed in the meantime, the form does not open; on saving, the notice “The case is closed. Changes are only possible after reopening it.” appears and your input stays in the form.
 
 ### Closing and Reopening a Case
 
-When work on a case is finished, the case can be closed.
+Managers and application support can close and reopen cases when there is no legal hold.
 
-1. Open the case detail page.
-2. Click **Close**. The case is marked as closed with the current timestamp.
+1. Open **More actions** (⋮) in the case file.
+2. Select **Close**. The case receives the current closing date. To resume work later, select **Reopen** from the same menu.
 
-A closed case can be reopened at any time:
+**A closed case is read-only**, even without a legal hold. Reopen it before changing case data, the case owner, the budget, episodes, goals, milestones or contact assignments. The case file shows goal and milestone status as text. The **Change responsible caseworker** bulk action in the case list also identifies closed cases as read-only.
 
-1. Open the closed case.
-2. Click **Reopen**.
+Contacts belong to the person. Where your permissions and any holds allow, you can still edit the contacts, select **Create task**, delete the case or request deletion. Tasks require the tasks module.
 
-> **Important:** Only **managers** and **application support** can close and reopen cases.
-
-**A closed case is read-only**, even without a legal hold. Case data and case owner, outcome goals with their achieved status, milestones, episodes, the time budget and the assignment of contacts can only be changed after reopening. Achieved status and milestone check marks are shown as text. Reopening, deleting or the deletion request, **Manage legal hold** and **Create task** remain available. The contacts themselves stay editable, because they document the person. The case list action **Change responsible caseworker** also marks closed cases as not changeable.
+A legal hold keeps the case file read-only even when the case is open. The **More actions** menu is hidden. If you have permission to manage the hold, select **Manage** in the notice. With no active hold, authorized users can select **Manage legal hold** from the menu.
 
 ### Deleting a Case
 
@@ -1358,88 +1347,46 @@ What happens:
 
 ### Assigning and Removing Contacts
 
-Assigning and removing contacts are only possible for **open cases whose case type is visible to your role**; both directions use the same boundary. Removal from closed cases is rejected for every role. To correct an incorrect assignment in a closed case, a team lead or application support must first reopen the case.
+**Contacts** lists the newest entries first. Select the date, type or duration to open a contact. If you can see the duration field, the row shows the minutes or **no duration**. This works even when the time budget is off. Existing assignments appear next to the contact.
 
-On the case detail page, below the assigned contacts, you see a list of the person's **unassigned contacts**. To assign a contact:
+You can change assignments in an open case without a legal hold if you can see the case type and the contact.
 
-1. Click the assign button next to the desired contact.
-2. The contact is immediately moved to the case list (without a page reload).
+1. If the contact has no case yet, select it under **Add an unassigned contact for this person**. Choose **Assign** to add it to the case file.
+2. Select **Assign** in the contact row. For an existing assignment, open **Actions for this contact** (⋮) and select **Change assignment**.
+3. Choose an **Episode** and, if needed, an **Outcome goal**. If the contact has no episode yet, the case file suggests one that matches the contact date when available. Check the selection. You can also choose **No episode** or **No outcome goal**.
+4. If the goal has milestones, select a **Milestone** or **Without a milestone**. Changing the goal resets the milestone selection.
+5. Select **Save** to apply the choices together. **Cancel** discards your entries.
 
-To remove a contact from the case:
+Only the controls for enabled modules appear. With both episodes and outcome goals disabled, the row has no **Assign** action.
 
-1. Click **Remove** next to the assigned contact.
-2. The contact is detached from the case and reappears in the list of unassigned contacts.
+**Remove an individual link.** Select **Unlink from the episode** or **Unlink from the outcome goal** in the contact menu. Removing the goal link also removes the milestone link. The other link and the case assignment remain in place.
 
-> **Note:** Assigning and removing only changes the case association. The contact itself remains unchanged.
+**Remove from case** immediately removes the case, episode, goal and milestone links without asking for confirmation. The contact stays with the person and is available for reassignment.
 
 ### Episodes
 
-This section appears in the case record when your facility has enabled **Episodes**.
+Episodes divide a case into phases. You can make changes in an open case without a legal hold. A collapsed card shows the title, dates and status. Select the title to see the linked contacts and actions. With the time budget enabled, the card shows the minutes recorded for linked contacts.
 
-An **episode** is a distinct phase within a case. For example, if a person enters a crisis situation three times a year, these can be documented as three separate episodes within the same case.
+- **New Episode** opens the form. Enter a title and start date. You can add an end date and complete the document type's additional fields. The supplied type encrypts its standard field. Select **Create Episode**.
+- **Edit** opens the episode details. The end date may be the same as the start date or later. If it is earlier, the form keeps your entries for correction.
+- **Complete** sets the end date to today. If the start date is in the future, use **Edit** to correct it or enter a suitable end date. An episode is **active** without an end date and **closed** with one.
 
-**Creating a new episode:**
-
-1. On the case detail page (right column), click **New Episode**.
-2. Fill in the form:
-   - **Title** (required): A label for the phase (e.g., "Crisis episode March 2026").
-   - **Start** (required): The start date of the episode.
-   - **Document type and standard field:** Enter details in the configured additional field; the shipped type encrypts this field.
-   - **End:** End date (optional -- leave blank if the episode is still ongoing).
-3. Click **Save**.
-
-> **Note:** Episodes can only be created, edited and closed in **open** cases.
-
-**Editing an episode:** Click **Edit** next to the episode to adjust the title, type-bound additional fields, start, or end date.
-
-In the **Episodes** section of the case record, choose a contact of the
-case under **Select contact** and click **Select episode**. The case
-suggests an episode for the contact date. You can choose another episode
-in the same case. **Link contact** saves the link, **Unlink from the
-episode** removes it again. With **Time budget** enabled, the episode
-shows the minutes from its linked contacts.
-
-**Completing an episode:** Click **Complete**. The end date is automatically set to today's date. If the start is in the future, completion is rejected with a message; edit the episode to correct the start or enter a suitable end date.
-
-The end must not precede the start; the same day is allowed. A corresponding error at the end date retains your inputs when creating or editing.
-
-Each episode shows its status:
-- **active** (green) -- no end date yet
-- **completed** (gray) -- end date set
+If the case has eligible contacts, the expanded card shows **+ Link contact**. Use it to select a contact. Confirm with **Assign**. **Unlink** removes the episode link. To select a goal or milestone at the same time, use the [contact row](#assigning-and-removing-contacts).
 
 ### Outcome Goals and Milestones
 
-This section appears in the case record when your facility has enabled **Outcome goals**.
+An outcome goal describes what you want to achieve in a case. Milestones record individual steps. You can change these entries in an open case without a legal hold. Each title can contain up to **200 characters**.
 
-**Outcome goals** document what the work on a case should achieve -- e.g., "Stable housing situation" or "Connection to addiction counseling". Each goal can be broken down into specific **milestones**.
+1. Select **New Outcome Goal**. Enter the title and select **Add**.
+2. If the goal card is collapsed, select its title to expand it. Use **Edit** to change the title and description. Confirm with **Save**.
+3. Select **+ Milestone**, enter a title and select **Add**.
+4. Select the milestone title to expand it. Choose **Edit** or **Delete**. At the prompt **Really delete this milestone?** in the row, select **Delete** to confirm or **Cancel**.
 
-Outcome goal and milestone titles may contain at most **200 characters**. This also applies when editing a goal title.
+The check button next to a title marks the goal as achieved or the milestone as complete. Press it again to reverse the change. Select the title to expand or collapse the card without changing its status.
 
-Outcome goals and milestones can only be created, edited, toggled or deleted in **open** cases. For a closed case the case record shows status and milestones as text.
+**Link a contact to the goal.** If more contacts are available, the goal card shows **+ Link contact**. Open the list and choose a contact and, if needed, a milestone. Confirm with **Assign**. To change the link, use the menu in the [contact row](#assigning-and-removing-contacts).
 
-Choose a contact from the case at an outcome goal and select a milestone if needed. **Link contact** saves your selection. The goal or milestone shows the date, type and available duration. Use **Unlink from outcome goal** in the contact list to remove the link.
-
-**Creating a new outcome goal:**
-
-1. On the case detail page (right column, "Outcome Goals" section), enter the title in the text field.
-2. Click **Add**.
-3. The goal appears immediately in the list (without a page reload).
-
-**Editing an outcome goal:** Click the edit icon next to the goal title. An inline form opens where you can adjust the title and description.
-
-**Marking a goal as achieved:** Click **Goal Achieved**. The goal is marked as achieved with today's date and receives a green badge. If a goal was marked as achieved by mistake, you can undo this with **Not Achieved**.
-
-**Adding milestones:**
-
-1. Below an outcome goal, enter the milestone title in the text field.
-2. Click **+**.
-3. The milestone appears as a checklist entry.
-
-**Time budgets for goals and milestones:** With **Time budget** enabled, enter hours and minutes when creating or editing a goal or milestone. Use **Edit milestone** to change its title and budget. Goals and milestones show planned, used and remaining time in hours and minutes, like the case record. A goal includes time from contacts linked to it and to its milestones. The case also includes contacts without a goal. The case record warns when the sum of the child budgets exceeds the parent budget. The same limits apply as for a case: at least one minute and at most 10,000 hours.
-
-**Checking off a milestone:** Click the circle next to the milestone. Checked milestones are shown with a strikethrough. Clicking again removes the checkmark.
-
-**Deleting a milestone:** Hover over the milestone and click the **x** icon.
+**Time budgets for goals and milestones.** With time budgets enabled, enter hours and minutes when creating or editing an entry. Planned time can range from one minute to 10,000 hours. The cards show planned, used and remaining time. Time used for a goal includes contacts linked to that goal or its milestones. Time used for the case also includes contacts without a goal. A notice appears if the individual budgets add up to more than the overall plan.
 
 > **Example:** Outcome goal "Stable housing situation" with milestones:
 > - Initial housing assistance consultation completed
@@ -1511,5 +1458,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: ecf4f483b78f752d35cd0e02c02cd58ffa6f3994 -->
+<!-- source-hash: d5fff469cda287fbb9d40079677c21e7e290b9e4 -->
 <!-- translation-date: 2026-12-12 -->
