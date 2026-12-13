@@ -204,9 +204,24 @@ class StaffUser(AuthenticatedUser):
     def workitem_inbox(self):
         self._get_authenticated("/workitems/", name="/workitems/")
 
+    @task
+    def navigation_badges(self):
+        self._get_authenticated(
+            "/partials/navigation/badges/", name="/partials/navigation/badges/", content_type="text/html"
+        )
+
     @task(2)
     def search(self):
         self._get_authenticated("/search/?q=Kontakt", name="/search?q=Kontakt")
+
+    @task
+    def global_search_dropdown(self):
+        self._get_authenticated(
+            "/partials/search/global/?q=Kontakt",
+            name="/partials/search/global/",
+            headers={"HX-Request": "true"},
+            content_type="text/html",
+        )
 
     @task
     def autocomplete(self):

@@ -140,6 +140,31 @@ def test_lead_user_measures_the_statistics_dashboard() -> None:
     assert client.requests == [("/statistics/?zeitraum=letzte30", {"catch_response": True, "name": "/statistics"})]
 
 
+@pytest.mark.parametrize(
+    "method,path,name,request_options",
+    [
+        ("navigation_badges", "/partials/navigation/badges/", "/partials/navigation/badges/", {}),
+        (
+            "global_search_dropdown",
+            "/partials/search/global/?q=Kontakt",
+            "/partials/search/global/",
+            {"headers": {"HX-Request": "true"}},
+        ),
+    ],
+)
+def test_staff_user_measures_authenticated_html_partials(method, path, name, request_options) -> None:
+    response = FakeResponse("", url=f"http://testserver{path}", headers={"Content-Type": "text/html; charset=utf-8"})
+    client = FakeClient(FakeResponse(""), authenticated_response=response)
+    user = object.__new__(locustfile.StaffUser)
+    user.client = client
+    user.host = "http://testserver"
+
+    getattr(locustfile.StaffUser, method)(user)
+
+    assert client.requests == [(path, {"catch_response": True, "name": name, **request_options})]
+    assert response.failure_messages == []
+
+
 def test_authenticated_request_marks_login_redirect_as_failure() -> None:
     response = FakeResponse("login", url="http://testserver/login/")
     client = FakeClient(FakeResponse(""), authenticated_response=response)
