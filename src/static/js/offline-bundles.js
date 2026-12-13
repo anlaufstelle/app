@@ -1068,6 +1068,8 @@
             features: bundle.features || null,
             navigation: bundle.navigation || null,
             user_pk: bundle.user_pk || "",
+            // Refs #2983: the facility line of the offline sidebar head.
+            facility_name: bundle.facility_name || "",
             // #1912: Tally-Metadaten + bestaetigte Counts bleiben im selben
             // AES-GCM-Umschlag wie der Facility-Katalog. Keine zweite oder
             // Klartext-Ablage.
@@ -1145,6 +1147,7 @@
             features: envelope.features || null,
             navigation: envelope.navigation || null,
             userPk: envelope.user_pk || "",
+            facilityName: envelope.facility_name || "",
             tally: envelope.tally || null,
             generatedAt: envelope.generatedAt,
             expiresAt: envelope.expiresAt,

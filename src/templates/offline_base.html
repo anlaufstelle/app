@@ -62,6 +62,7 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     <script src="{% static 'js/htmx.min.js' %}" defer></script>
     {# Alpine-Komponenten VOR alpine-csp.min.js (alpine:init-Registrierung), Reihenfolge 1:1 wie base.html. Refs #669, #911. #}
     <script src="{% static 'js/alpine/base-layout.js' %}" defer></script>
+    <script src="{% static 'js/mobile-page-header.js' %}" defer></script>
     <script src="{% static 'js/alpine/widgets.js' %}" defer></script>
     <script src="{% static 'js/alpine/auth.js' %}" defer></script>
     <script src="{% static 'js/alpine/forms.js' %}" defer></script>
@@ -117,6 +118,8 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
                 {% endblock %}
             </div>
         </div>
+        {# Same slot as in base.html: mobile-page-header.js moves the return link and heading here below 768 px. #}
+        <div id="mobile-page-orientation" class="hidden"></div>
         {# Offline-Banner und Sync-Indikator — 1:1 aus base.html (Refs #1495), aber #}
         {# ohne den Rollen-Gate um den Personenlisten-Link: die Shell kennt die #}
         {# Rolle nicht und darf sie nicht kennen. Der Link bleibt trotzdem #}
@@ -184,7 +187,7 @@ WAS BEWUSST NICHT HIER STEHT — und warum es trotzdem funktioniert:
     {% include "partials/_navigation_desktop.html" with offline_shell=True %}
 
     <main id="main-content" class="md:ml-60 pb-20 md:pb-0 min-h-screen overflow-x-hidden">
-        <div class="max-w-[1140px] mx-auto px-4 py-5 md:px-8 md:py-7">
+        <div class="max-w-[1140px] mx-auto px-4 py-5 md:px-8 md:py-7" data-page-content>
             {# Refs #811 (C-44): stabile Live-Region fuer clientseitige Meldungen. #}
             {# Bleibt LEER: serverseitige Flash-Messages sind Sitzungszustand und #}
             {# haetten in einem Cache-Eintrag nichts verloren. #}

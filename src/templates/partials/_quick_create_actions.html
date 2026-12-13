@@ -1,8 +1,8 @@
-{% load i18n %}
+{% load i18n nav_tags %}
 <div class="quick-create-actions" data-quick-create-actions @click="recordAction" @auxclick="recordAction">
     {% for action, description in quick_create_actions %}
     <div class="quick-create-row" data-quick-create-row{% if offline_shell %} hidden data-offline-create-key="{{ action.key }}"{% endif %}>
-        <a {% if offline_shell %}data-offline-create-url="{% url action.url_name %}"{% else %}href="{% url action.url_name %}"{% endif %} class="quick-create-action" data-quick-create-action="{{ action.key }}" data-quick-label="{{ action.label }}" data-testid="{{ variant }}-create-{{ action.key }}">
+        <a {% if offline_shell %}data-offline-create-url="{% url action.url_name %}"{% else %}href="{% url action.url_name %}"{% endif %} class="quick-create-action" data-quick-create-action="{{ action.key }}" data-quick-label="{{ action.label }}" data-quick-create-name="{% quick_create_name action description %}" data-testid="{{ variant }}-create-{{ action.key }}">
             {% include "partials/_quick_create_icon.html" with action_key=action.key only %}
             <span><strong>{{ action.label }}</strong><small>{{ description }}</small></span>
         </a>

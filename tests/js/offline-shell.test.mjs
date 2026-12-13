@@ -50,6 +50,7 @@ function renderLinkAttributes(item) {
 
 const navItems = [
     { key: "zeitstrom", href: "/timeline/", label: "Timeline" },
+    { key: "handover", href: "/handover/", label: "Handover" },
     { key: "clients", href: "/clients/", label: "People" },
     { key: "workitems", href: "/workitems/", label: "Tasks" },
     { key: "cases", href: "/cases/", label: "Cases" },
@@ -57,6 +58,7 @@ const navItems = [
 ];
 
 const markup = `
+    <div data-offline-facility-name>&nbsp;</div>
     <nav data-testid="offline-nav-desktop">
         ${navItems.map(item => `<a ${renderLinkAttributes(item)}>${item.label}</a>`).join("\n        ")}
     </nav>
@@ -104,6 +106,46 @@ describe("the shared offline frame", () => {
         expect(selector("nav-key", "cases").getAttribute("href")).toBe("/cases/");
         expect(selector("nav-key", "statistics").getAttribute("href")).toBe("/statistics/");
         expect(document.querySelector('[href="undefined"]')).toBeNull();
+    });
+
+    it("offers the handover like every other server destination, only where the snapshot lists it", async () => {
+        window.offlineStore = { getOfflineFacility: async () => ({
+            navigation: { links: ["clients", "handover"] },
+        }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(selector("nav-key", "handover").hidden).toBe(false));
+        expect(selector("nav-key", "handover").getAttribute("href")).toBe("/handover/");
+        expect(selector("nav-key", "handover").getAttribute("aria-describedby")).toBe("offline-server-navigation");
+        expect(selector("nav-key", "handover").hasAttribute("aria-current")).toBe(false);
+
+        window.offlineStore = { getOfflineFacility: async () => ({ navigation: { links: ["clients", "cases"] } }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(selector("nav-key", "cases").hidden).toBe(false));
+        expect(selector("nav-key", "handover").hidden).toBe(true);
+        expect(selector("nav-key", "handover").hasAttribute("href")).toBe(false);
+    });
+
+    it("names the facility in the sidebar head from the snapshot and keeps the line otherwise", async () => {
+        const line = () => document.querySelector("[data-offline-facility-name]");
+        window.offlineStore = { getOfflineFacility: async () => ({
+            facilityName: "Kontaktladen Nord", navigation: { links: ["clients", "cases"] },
+        }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(line().textContent).toBe("Kontaktladen Nord"));
+
+        window.offlineStore = { getOfflineFacility: async () => ({ navigation: { links: ["clients", "statistics"] } }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(selector("nav-key", "statistics").hidden).toBe(false));
+        expect(line().textContent).toBe("\u00a0");
+
+        window.offlineStore = { getOfflineFacility: async () => ({
+            facilityName: "Kontaktladen Nord", navigation: { links: ["clients", "cases"] },
+        }) };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(line().textContent).toBe("Kontaktladen Nord"));
+        window.crypto_session = { hasSessionKey: () => false };
+        window.dispatchEvent(new Event("pageshow"));
+        await vi.waitFor(() => expect(line().textContent).toBe("\u00a0"));
     });
 
     it("keeps an entry without an address hidden even when the snapshot lists it", async () => {

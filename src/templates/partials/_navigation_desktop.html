@@ -8,7 +8,8 @@
         </div>
         <div class="min-w-0 flex-1">
             <div class="text-sm font-bold text-ink leading-tight truncate">{% if offline_shell %}Anlaufstelle{% else %}{{ current_facility.organization.name|default:"Anlaufstelle" }}{% endif %}</div>
-            {% if not offline_shell and current_facility %}<div class="text-[12px] text-ink-muted mt-0.5 truncate">{{ current_facility.name }}</div>{% endif %}
+            {# Offline the line keeps its place; offline-shell.js names the facility from the local snapshot. #}
+            {% if offline_shell %}<div class="text-[12px] text-ink-muted mt-0.5 truncate" data-offline-facility-name>&nbsp;</div>{% elif current_facility %}<div class="text-[12px] text-ink-muted mt-0.5 truncate">{{ current_facility.name }}</div>{% endif %}
         </div>
     </a>
     <div class="flex-1 min-h-0 overflow-y-auto">

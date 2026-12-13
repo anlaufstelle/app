@@ -161,7 +161,7 @@ def _active_keys(items, context) -> set[str]:
 def _rendered(items, context, *, mobile: bool = False, carry: str = "") -> list[RenderedItem]:
     offline_shell = context.get("offline_shell", False)
     visible = (
-        tuple(item for item in items if not item.external and item is not nav.HANDOVER)
+        tuple(item for item in items if not item.external)
         if offline_shell
         else nav.visible_items(items, _user(context))
     )
@@ -245,6 +245,16 @@ def nav_quick_create(context, variant):
     if variant == "zeitstrom":
         return [entry for entry in reversed(actions) if entry[0].key in {"client", "workitem"}]
     return actions
+
+
+@register.simple_tag
+def quick_create_name(action: nav.NavItem, description) -> str:
+    """The accessible name of a create action: one text for its menu row and the direct button.
+
+    Online ``quick-create.js`` copies it from the row that moves to the front; the
+    precached offline shell renders it on its direct buttons (Refs #2983).
+    """
+    return f"{action.label}: {description}"
 
 
 @register.inclusion_tag("partials/_subnav.html", takes_context=True)

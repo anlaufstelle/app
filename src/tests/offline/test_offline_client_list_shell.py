@@ -91,6 +91,7 @@ class TestOfflineClientListShellSI4:
         assert ':class="c.stageClass"' in body
         assert 'x-text="c.stageLabel"' in body
         assert 'x-text="c.lastContactLabel"' in body
+        assert 'x-text="c.lastContactDateLabel"' in body
 
     def test_empty_state_message(self, body):
         assert "Keine lokalen Personen" in body

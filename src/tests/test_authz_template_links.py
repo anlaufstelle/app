@@ -152,7 +152,7 @@ _PRECACHED_SHELL_PAGES = (
 def _offline_shell_nav_targets():
     from core import nav
 
-    rendered = (item for item in nav.all_items() if not item.external and item is not nav.HANDOVER)
+    rendered = (item for item in nav.all_items() if not item.external)
     created = (item for item, _description in nav.QUICK_CREATE)
     return tuple(dict.fromkeys(item.url_name for item in (*rendered, *created) if item.url_name))
 

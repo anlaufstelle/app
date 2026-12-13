@@ -81,6 +81,10 @@
                 link.classList.toggle("text-ink-muted", !active);
             }
         }
+        // The facility line of the sidebar head keeps its height without a usable snapshot.
+        for (const line of document.querySelectorAll("[data-offline-facility-name]")) {
+            line.textContent = facility?.facilityName || "\u00a0";
+        }
         for (const divider of document.querySelectorAll("[data-offline-nav-divider]")) {
             divider.hidden = !links.has(divider.dataset.offlineNavDivider);
         }

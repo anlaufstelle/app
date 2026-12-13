@@ -58,6 +58,7 @@ SHELL_URL_NAMES = (
 REQUIRED_SCRIPTS = (
     "js/htmx.min.js",
     "js/alpine/base-layout.js",
+    "js/mobile-page-header.js",
     "js/alpine-csp.min.js",
     "js/csrf.js",
     "js/csrf-utils.js",

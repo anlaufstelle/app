@@ -91,7 +91,7 @@
                     const top = ordered[0].link;
                     primary.href = top.href;
                     primary.dataset.quickCreateAction = top.dataset.quickCreateAction;
-                    primary.setAttribute("aria-label", `${top.querySelector("strong").textContent}: ${top.querySelector("small").textContent}`);
+                    primary.setAttribute("aria-label", top.dataset.quickCreateName);
                     primary.querySelector("svg").replaceWith(top.querySelector("svg").cloneNode(true));
                     primary.querySelector("span").textContent = top.dataset.quickLabel;
                 }

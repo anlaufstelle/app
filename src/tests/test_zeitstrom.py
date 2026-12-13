@@ -426,7 +426,7 @@ class TestZeitstromUebergabeMode:
         assert b'id="zeitstrom-live-watch"' in handover.content
         assert handover.context["zeitstrom_filter_state"]["view"] == "uebergabe"
         bundle = client.get(reverse("core:offline_facility_bundle")).json()
-        assert "handover" not in bundle["navigation"]["links"]
+        assert "handover" in bundle["navigation"]["links"]
 
     def test_anonymous_operation_hides_old_people_from_handover(
         self, client, staff_user, settings_obj, client_identified

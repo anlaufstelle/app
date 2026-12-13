@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 01:06+0100\n"
+"POT-Creation-Date: 2026-12-13 01:10+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -15473,10 +15473,6 @@ msgstr "Permanently delete filter"
 #: src/templates/core/zeitstrom/partials/bans_slot.html:35
 msgid "Gültige Hausverbote in der Ereignisliste anzeigen"
 msgstr "Show active facility bans in the Events list"
-
-#: src/templates/partials/_navigation_mobile.html:22
-msgid "Ereignis erstellen"
-msgstr "Create an event"
 
 #: src/templates/partials/_navigation_mobile.html:26
 msgid "Weitere Aktionen erstellen"

@@ -229,7 +229,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3250: v97 also precaches the updated views-menu partial.
 // Refs #3169: v98 carries the protection status into the offline views.
 // Refs #3179: v99 carries the optional due time into the offline task views.
-const CACHE_NAME = "anlaufstelle-v99";
+// Refs #2982, #2983, #2985: refresh the offline navigation and time display.
+const CACHE_NAME = "anlaufstelle-v100";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -398,6 +399,7 @@ const APP_SHELL = [
     "/static/js/offline-client-list.js",
     "/static/js/offline-shell.js",
     "/static/js/contextual-back-link.js",
+    "/static/js/mobile-page-header.js",
     // Refs #1543 (#1499): Die pk-losen Tab-Shells (offline_workitem_list.html
     // /offline_zeitstrom.html) rendern ueber offline-workitem-list.js bzw.
     // offline-zeitstrom.js; die Module werden NUR von ihren Templates geladen

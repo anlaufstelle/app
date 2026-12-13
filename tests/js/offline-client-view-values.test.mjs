@@ -90,7 +90,9 @@ it.each(["de", "en"])("formats offline date/time displays in app language %s wit
         { slug: "time", label: "Time", value_fmt: "13:45:17" },
         { slug: "text", label: "Text", value_fmt: "2026-10-14" },
     ]);
-    expect(component.data.events[0].occurred_at_fmt).toBe(display + " 13:45");
+    // Refs #2985: the chronicle reads like the online dossier (DATETIME_FORMAT), field values keep the input format.
+    expect(component.data.events[0].occurred_at_fmt).toBe(
+        language === "de" ? "14. Oktober 2026 13:45" : "Oct. 14, 2026, 1:45 p.m.");
     expect(window.offlineFormFields.formatDate("2026-10-14")).toBe(display);
     expect(window.offlineFormFields.formatTs(new Date(2026, 9, 14, 13, 45))).toBe(display + " 13:45");
     expect(values).toEqual(before.events[0].data_fields);

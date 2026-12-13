@@ -27,7 +27,7 @@ class _NavEntryParser(HTMLParser):
 
 
 def _expected_urls() -> dict[str, str]:
-    items = (item for item in nav.all_items() if not item.external and item is not nav.HANDOVER)
+    items = (item for item in nav.all_items() if not item.external)
     return {item.key: reverse(item.url_name) if item.url_name else item.url for item in items}
 
 

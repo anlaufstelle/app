@@ -105,13 +105,18 @@
         return (c && (c.contactStageDisplay || c.contactStage)) || "";
     }
 
-    // Letzter Kontakt als Datum/Zeit (de-DE) oder "–" bei fehlendem Kontakt.
+    // Letzter Kontakt als Datum/Zeit oder "–" bei fehlendem Kontakt.
     // Spiegel von table.html (`{% if last_contact %}…{% else %}–`). ``null``
     // (kein Kontakt) und ein unparsbarer Wert fallen beide auf den En-Dash.
+    // Refs #2985: same text as online, DATETIME_FORMAT in the table column and
+    // DATE_FORMAT on the phone card (offline-form-fields.js).
     function lastContactLabel(c) {
         var value = c && c.lastContact;
-        // Refs #1828: gemeinsamer Formatter (offline-form-fields.js).
-        return window.offlineFormFields.formatTs(value) || "–";
+        return window.offlineFormFields.formatDateTimeText(value) || "–";
+    }
+
+    function lastContactDateLabel(c) {
+        return window.offlineFormFields.formatDateText(c && c.lastContact);
     }
 
     function shortId(pk) {
@@ -149,6 +154,7 @@
             stageClass: stageClass(c.contactStage || ""),
             stageLabel: labels.stage.get(c.contactStage) || stageLabel(c),
             lastContactLabel: lastContactLabel(c),
+            lastContactDateLabel: lastContactDateLabel(c),
         };
     }
 

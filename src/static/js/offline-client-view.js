@@ -315,7 +315,8 @@
                             return Object.assign({}, ev, {
                                 // Alpine treats an undefined dotted x-bind as a present disabled attribute.
                                 active_legal_hold: Boolean(ev.active_legal_hold),
-                                occurred_at_fmt: this.formatTs(ev.occurred_at),
+                                // Refs #2985: the chronicle reads like the online dossier (DATETIME_FORMAT).
+                                occurred_at_fmt: window.offlineFormFields.formatDateTimeText(ev.occurred_at),
                                 data_fields_pairs: readSlugs.map((slug) => this.displayField(slug, fields[slug], metadata.get(slug))),
                                 has_data_fields: readSlugs.length > 0,
                                 is_unsynced: isUnsynced,

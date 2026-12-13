@@ -249,3 +249,78 @@ describe("Own field slug values", () => {
         expect(desc.fileNote).toBeNull();
     });
 });
+
+// Refs #2982, #2985: the dossier chronicle and the person list read a point in
+// time as the online pages render it with Django's DATETIME_FORMAT and
+// DATE_FORMAT ("j. F Y H:i" / "j. F Y" in German, "N j, Y, P" / "N j, Y" in
+// English), in the application time zone and not the device's. The expected
+// strings are Django's output for the same instants (Europe/Berlin).
+describe("formatDateTimeText/formatDateText follow the online display formats", () => {
+    const CASES = [
+        ["2026-12-10T08:07:00Z", "10. Dezember 2026 09:07", "Dec. 10, 2026, 9:07 a.m.", "10. Dezember 2026", "Dec. 10, 2026"],
+        ["2026-12-09T23:00:00Z", "10. Dezember 2026 00:00", "Dec. 10, 2026, midnight", "10. Dezember 2026", "Dec. 10, 2026"],
+        ["2026-12-10T11:00:00Z", "10. Dezember 2026 12:00", "Dec. 10, 2026, noon", "10. Dezember 2026", "Dec. 10, 2026"],
+        ["2026-12-10T14:00:00Z", "10. Dezember 2026 15:00", "Dec. 10, 2026, 3 p.m.", "10. Dezember 2026", "Dec. 10, 2026"],
+        ["2026-12-10T11:30:00Z", "10. Dezember 2026 12:30", "Dec. 10, 2026, 12:30 p.m.", "10. Dezember 2026", "Dec. 10, 2026"],
+        ["2026-09-03T22:05:00Z", "4. September 2026 00:05", "Sept. 4, 2026, 12:05 a.m.", "4. September 2026", "Sept. 4, 2026"],
+        ["2026-03-01T12:00:00Z", "1. März 2026 13:00", "March 1, 2026, 1 p.m.", "1. März 2026", "March 1, 2026"],
+        ["2026-05-15T03:59:00Z", "15. Mai 2026 05:59", "May 15, 2026, 5:59 a.m.", "15. Mai 2026", "May 15, 2026"],
+        ["2026-06-30T10:00:00Z", "30. Juni 2026 12:00", "June 30, 2026, noon", "30. Juni 2026", "June 30, 2026"],
+        ["2026-07-04T17:45:00Z", "4. Juli 2026 19:45", "July 4, 2026, 7:45 p.m.", "4. Juli 2026", "July 4, 2026"],
+        ["2026-01-31T23:15:00Z", "1. Februar 2026 00:15", "Feb. 1, 2026, 12:15 a.m.", "1. Februar 2026", "Feb. 1, 2026"],
+        ["2026-02-02T09:00:00Z", "2. Februar 2026 10:00", "Feb. 2, 2026, 10 a.m.", "2. Februar 2026", "Feb. 2, 2026"],
+        ["2026-04-11T13:01:00Z", "11. April 2026 15:01", "April 11, 2026, 3:01 p.m.", "11. April 2026", "April 11, 2026"],
+        ["2026-08-05T22:04:59Z", "6. August 2026 00:04", "Aug. 6, 2026, 12:04 a.m.", "6. August 2026", "Aug. 6, 2026"],
+        ["2026-10-14T11:45:00Z", "14. Oktober 2026 13:45", "Oct. 14, 2026, 1:45 p.m.", "14. Oktober 2026", "Oct. 14, 2026"],
+        ["2026-11-30T12:00:00Z", "30. November 2026 13:00", "Nov. 30, 2026, 1 p.m.", "30. November 2026", "Nov. 30, 2026"],
+    ];
+
+    afterEach(() => {
+        document.documentElement.lang = "";
+    });
+
+    it.each(CASES)("%s reads like the online page in German and English", (instant, de, en, deDate, enDate) => {
+        document.body.dataset.appTimezone = "Europe/Berlin";
+        document.documentElement.lang = "de";
+        expect(helpers.formatDateTimeText(instant)).toBe(de);
+        expect(helpers.formatDateText(instant)).toBe(deDate);
+        document.documentElement.lang = "en";
+        expect(helpers.formatDateTimeText(instant)).toBe(en);
+        expect(helpers.formatDateText(instant)).toBe(enDate);
+    });
+
+    it("uses the application time zone, not the device's, on both sides of midnight", () => {
+        document.documentElement.lang = "de";
+        document.body.dataset.appTimezone = "Europe/Berlin";
+        expect(helpers.formatDateTimeText("2026-12-09T22:59:00Z")).toBe("9. Dezember 2026 23:59");
+        expect(helpers.formatDateTimeText("2026-12-09T23:00:00Z")).toBe("10. Dezember 2026 00:00");
+        document.body.dataset.appTimezone = "America/Los_Angeles";
+        expect(helpers.formatDateTimeText("2026-12-09T23:00:00Z")).toBe("9. Dezember 2026 15:00");
+    });
+
+    it("keeps a queued wall clock value and a calendar date as they are", () => {
+        document.documentElement.lang = "en";
+        document.body.dataset.appTimezone = "America/Los_Angeles";
+        expect(helpers.formatDateTimeText("2026-12-10T00:00")).toBe("Dec. 10, 2026, midnight");
+        expect(helpers.formatDateTimeText("2026-12-10T12:00:30")).toBe("Dec. 10, 2026, noon");
+        expect(helpers.formatDateText("2026-12-10")).toBe("Dec. 10, 2026");
+    });
+
+    it("treats the hours around midnight and noon by Django's rules", () => {
+        document.documentElement.lang = "en";
+        document.body.dataset.appTimezone = "UTC";
+        expect(helpers.formatDateTimeText("2026-12-10T00:01:00Z")).toBe("Dec. 10, 2026, 12:01 a.m.");
+        expect(helpers.formatDateTimeText("2026-12-10T11:59:00Z")).toBe("Dec. 10, 2026, 11:59 a.m.");
+        expect(helpers.formatDateTimeText("2026-12-10T12:01:00Z")).toBe("Dec. 10, 2026, 12:01 p.m.");
+        expect(helpers.formatDateTimeText("2026-12-10T23:59:00Z")).toBe("Dec. 10, 2026, 11:59 p.m.");
+        expect(helpers.formatDateTimeText("2026-12-10T01:00:00Z")).toBe("Dec. 10, 2026, 1 a.m.");
+        expect(helpers.formatDateTimeText("2026-12-10T13:00:00Z")).toBe("Dec. 10, 2026, 1 p.m.");
+    });
+
+    it("returns an empty text for missing or unreadable values", () => {
+        for (const value of ["", null, undefined, "garbage"]) {
+            expect(helpers.formatDateTimeText(value)).toBe("");
+            expect(helpers.formatDateText(value)).toBe("");
+        }
+    });
+});

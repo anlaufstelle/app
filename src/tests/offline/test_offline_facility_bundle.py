@@ -112,6 +112,7 @@ class TestBuildFacilityOfflineBundleService:
         assert set(bundle.keys()) == {
             "schema_version",
             "user_pk",
+            "facility_name",
             "navigation",
             "generated_at",
             "ttl",

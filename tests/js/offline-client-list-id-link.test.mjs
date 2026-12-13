@@ -15,7 +15,7 @@ beforeAll(async () => {
 
 async function loadRows(rows) {
     window.crypto_session = { hasSessionKey: () => true };
-    window.offlineFormFields = { formatTs: () => "" };
+    window.offlineFormFields = { formatTs: () => "", formatDateTimeText: () => "", formatDateText: () => "" };
     window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => rows) };
     const component = factories.offlineClientList();
     component.$el = document.createElement("div");
@@ -26,7 +26,7 @@ async function loadRows(rows) {
 async function listAt(url, rows, key = true) {
     window.history.replaceState(null, "", url);
     window.crypto_session = { hasSessionKey: () => key };
-    window.offlineFormFields = { formatTs: () => "" };
+    window.offlineFormFields = { formatTs: () => "", formatDateTimeText: () => "", formatDateText: () => "" };
     window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => rows) };
     const component = factories.offlineClientList();
     component.$el = document.createElement("div");
@@ -41,6 +41,26 @@ describe("offline person list ID link", () => {
         expect(row.idShort).toBe("0f8fad5b…");
         expect(row.idLabel).toBe("0f8fad5b · Pseudonym A");
         expect(row.href).toBe("/clients/0f8fad5b-d9cb-469f-a165-70867728950e/");
+    });
+
+    it("labels the last contact with the shared online formats, table and phone card (Refs #2985)", async () => {
+        window.crypto_session = { hasSessionKey: () => true };
+        window.offlineFormFields = {
+            formatTs: () => "numeric",
+            formatDateTimeText: value => (value ? `datetime ${value}` : ""),
+            formatDateText: value => (value ? `date ${value}` : ""),
+        };
+        window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => [
+            { pk: "1", pseudonym: "A", lastContact: "2026-10-13T11:00:00Z" },
+            { pk: "2", pseudonym: "B", lastContact: null },
+        ]) };
+        const component = factories.offlineClientList();
+        component.$el = document.createElement("div");
+        await component.load();
+        const [seen, never] = component.clients;
+        expect([seen.lastContactLabel, seen.lastContactDateLabel]).toEqual(
+            ["datetime 2026-10-13T11:00:00Z", "date 2026-10-13T11:00:00Z"]);
+        expect([never.lastContactLabel, never.lastContactDateLabel]).toEqual(["–", ""]);
     });
 
     it("keeps a short ID unchanged", async () => {
@@ -125,7 +145,7 @@ describe("offline person list result count", () => {
     it("reads its labels from the list root, not from the element showing the count", async () => {
         window.history.replaceState(null, "", "/clients/");
         window.crypto_session = { hasSessionKey: () => true };
-        window.offlineFormFields = { formatTs: () => "" };
+        window.offlineFormFields = { formatTs: () => "", formatDateTimeText: () => "", formatDateText: () => "" };
         window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => [
             { pk: "1", pseudonym: "A" }, { pk: "2", pseudonym: "B" }, { pk: "3", pseudonym: "C", isActive: false },
         ]) };

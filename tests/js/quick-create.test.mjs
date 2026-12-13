@@ -30,7 +30,8 @@ function mount({ user = "user-a", facility = "facility-a", kinds = DEFAULT_ORDER
         <div data-quick-create-actions>
             ${kinds.map((kind) => `
                 <div data-quick-create-row>
-                    <a href="/${kind}/new/" data-quick-create-action="${kind}" data-quick-label="${LABELS[kind]}">
+                    <a href="/${kind}/new/" data-quick-create-action="${kind}" data-quick-label="${LABELS[kind]}"
+                        data-quick-create-name="${LABELS[kind]}: ${kind} anlegen">
                         <svg aria-hidden="true"></svg>
                         <span><strong>${LABELS[kind]}</strong><small>Formular öffnen</small></span>
                     </a>
@@ -168,6 +169,8 @@ describe("personal quick-action ordering", () => {
         expect(order(mobile)[0]).toBe("case");
         expect(pinButton(mobile, "case").getAttribute("aria-pressed")).toBe("true");
         expect(mobile.root.querySelector("[data-quick-create-primary]").dataset.quickCreateAction).toBe("case");
+        // Refs #2983: the direct button takes the shared name of its row, as the offline shell renders it.
+        expect(mobile.root.querySelector("[data-quick-create-primary]").getAttribute("aria-label")).toBe("Fall: case anlegen");
         mode(mobile, "fixed");
         expect(desktop.root.querySelector("select").value).toBe("fixed");
     });
@@ -215,6 +218,7 @@ describe("quick-action preference scope and resilience", () => {
         expect(order(fixture)).toEqual(["event"]);
         expect(fixture.root.querySelectorAll("[data-quick-create-pin]")).toHaveLength(1);
         expect(fixture.root.querySelector("[data-quick-create-primary]").dataset.quickCreateAction).toBe("event");
+        expect(fixture.root.querySelector("[data-quick-create-primary]").getAttribute("aria-label")).toBe("Ereignis: event anlegen");
     });
 
     it.each(["{broken", "null", "42", '"unexpected"'])

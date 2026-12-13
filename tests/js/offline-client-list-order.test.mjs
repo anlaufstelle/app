@@ -12,6 +12,7 @@ const factories = {};
 
 beforeAll(async () => {
     window.Alpine = { data: vi.fn((name, factory) => { factories[name] = factory; }) };
+    await import("../../src/static/js/offline-form-fields.js");
     await import("../../src/static/js/offline-client-list.js");
     document.dispatchEvent(new Event("alpine:init"));
 });
@@ -25,7 +26,6 @@ function shuffled(values) {
 async function listAt(url, toStoreRow = (pseudonym, pk) => ({ pk, pseudonym })) {
     window.history.replaceState(null, "", url);
     window.crypto_session = { hasSessionKey: () => true };
-    window.offlineFormFields = { formatTs: () => "" };
     const rows = shuffled(EXPECTED).map((pseudonym, index) => toStoreRow(pseudonym, String(index).padStart(2, "0")));
     window.offlineStore = { listOfflineClientsDetailed: vi.fn(async () => rows) };
     const component = factories.offlineClientList();
@@ -67,7 +67,6 @@ describe("offline person list order", () => {
 it("keeps the person's effective legal hold visible in the list", async () => {
     window.history.replaceState(null, "", "/clients/");
     window.crypto_session = { hasSessionKey: () => true };
-    window.offlineFormFields = { formatTs: () => "" };
     window.offlineStore = { listOfflineClientsDetailed: async () => [
         { pk: "A", pseudonym: "A", active_legal_hold: true },
         { pk: "B", pseudonym: "B" },

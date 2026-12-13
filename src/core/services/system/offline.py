@@ -627,13 +627,7 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
         "schema_version": FACILITY_BUNDLE_SCHEMA_VERSION,
         "features": sorted(features),
         "navigation": {
-            "links": sorted(
-                {
-                    item.key
-                    for item in nav.visible_items(nav.SIDEBAR, user)
-                    if not item.external and item is not nav.HANDOVER
-                }
-            ),
+            "links": sorted({item.key for item in nav.visible_items(nav.SIDEBAR, user) if not item.external}),
             "create": [item.key for item, _description in nav.QUICK_CREATE if nav.is_visible(item, user)],
             "case_modules": True,
             "client_modules": True,
@@ -643,6 +637,9 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
             .exists(),
         },
         "user_pk": str(user.pk),
+        # Refs #2983: the precached shell names no facility; offline-shell.js
+        # fills the second line of the sidebar head from this snapshot.
+        "facility_name": facility.name,
         "generated_at": generated_at.isoformat(),
         "ttl": BUNDLE_TTL_SECONDS,
         "expires_at": (generated_at + timedelta(seconds=BUNDLE_TTL_SECONDS)).isoformat(),

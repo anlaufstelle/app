@@ -38,6 +38,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Uploads mit mehreren Dateien** (#3034) — Eine Anfrage darf standardmäßig 120 statt 30 Sekunden dauern, sodass Uploads mit mehreren Dateien seltener mit einem Serverfehler enden; beim Start warnt die Anwendung, wenn alle Virenscans eines vollen Dateifelds nicht hineinpassen. Das Zeitbudget für Schutzänderungen wächst nicht mit.
 - **Zeitraum in der Freigabe-Übersicht** (#3250) — Blättern, Sortieren, Suchen und das Menü „Ansichten“ (auch Umbenennen, Kopieren, Standard) behalten den gewählten Zeitraum; die Reiter des Statistik-Bereichs fallen nicht mehr auf den Standardzeitraum zurück.
 - **Legal Hold aufheben, ZIP und BMP hochladen** (#2973) — **Aufheben** bleibt erreichbar, wenn die Spalte „Ablauf“ ausgeblendet ist. Passende ZIP- und BMP-Dateien werden nicht mehr abgewiesen, nur weil der Browser einen zweiten Typnamen meldet.
+- **Offline-Navigation wie online** (#2983) — Offline stehen „Übergabe“, die Einrichtung im Kopf der Seitenleiste sowie am Telefon Rücklink und Überschrift in der Kopfzeile an derselben Stelle wie online. Der Erstellen-Knopf am Telefon trägt für Screenreader denselben Namen wie online. Der aktive Eintrag der Desktop-Seitenleiste hat online und offline dieselbe Akzentfarbe.
+- **Zeitpunkte offline wie online** (#2985, #2982) — Chronik des Offline-Dossiers und lokale Personenliste zeigen Zeitpunkte im Format der Online-Seiten, etwa „10. Dezember 2026 09:07“, in der Zeitzone der Anwendung.
 
 ### Docs
 

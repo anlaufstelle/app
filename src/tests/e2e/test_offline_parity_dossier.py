@@ -14,8 +14,9 @@ step is checked to be an offline shell.
 
 Differences that are part of the design: offline offers only the actions that work without the
 server (record a contact, create a task), shows "Lokaler Datenstand" instead of "Lokal verfügbar",
-and names the profile section without the profile type. Deviations from the acceptance are pinned by
-tests marked ``xfail(strict=True)`` at the end of this file.
+and names the profile section without the profile type. Deviations the comparison found once
+(the time text of the chronicle, the return link in the phone header) are pinned by their own tests
+at the end of this file.
 """
 
 from __future__ import annotations
@@ -42,7 +43,6 @@ from ._offline_parity import (
 
 pytestmark = pytest.mark.e2e
 
-ISSUE = "#2989"
 CONTACT_HOURS = (27, 3)
 """The older contact is created first, so neither creation order nor the order of the list matches
 the expected chronicle order (newest first)."""
@@ -219,17 +219,9 @@ def test_list_dossier_return_keeps_filters_online_and_offline(browser, base_url,
         record_evidence(page, f"list-return-{width}", {"filters": by_contact, "rows": newest_first})
 
 
-# --- Deviations from the acceptance (expected to fail until the product changes) ---------------------
+# --- Deviations found by the comparison, each pinned by its own test -------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Online the chronicle shows DATETIME_FORMAT (templates/core/clients/detail.html:217), offline "
-        f"a numeric date (static/js/offline-client-view.js:313); {ISSUE}"
-    ),
-)
 def test_dossier_chronicle_reads_the_same_time_online_and_offline(browser, base_url, e2e_env, person):
     """K1.9, #2985: each chronicle row shows the same date and time text online and offline."""
     with parity_context(browser, base_url, e2e_env, width=1280) as page:
@@ -237,14 +229,6 @@ def test_dossier_chronicle_reads_the_same_time_online_and_offline(browser, base_
     assert [row["time"] for row in offline["chronicle"]] == [row["time"] for row in online["chronicle"]]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "The offline shell has no mobile page orientation slot and does not load mobile-page-header.js "
-        f"(templates/base.html:53 and :126, missing in templates/offline_base.html); {ISSUE}"
-    ),
-)
 def test_phone_dossier_puts_the_return_link_in_the_header_offline_too(browser, base_url, e2e_env, person):
     """K1.1, K1.5 (390 px): the return link sits in the sticky header in both modes."""
     with parity_context(browser, base_url, e2e_env, width=390) as page:

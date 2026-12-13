@@ -287,6 +287,53 @@
         return input ? window.appDateFields?.format(input, "datetime-local", window.appDateFields.language()) || input : "";
     }
 
+    // Refs #2982, #2985: display text of a point in time as the online pages
+    // render it with Django's DATETIME_FORMAT and DATE_FORMAT, in the
+    // application time zone: German "j. F Y H:i" / "j. F Y", English
+    // "N j, Y, P" / "N j, Y" (AP month abbreviations; "P" leaves out zero
+    // minutes and says "midnight" and "noon").
+    const EN_MONTHS = ["Jan.", "Feb.", "March", "April", "May", "June", "July", "Aug.", "Sept.", "Oct.", "Nov.", "Dec."];
+    const germanMonth = new Intl.DateTimeFormat("de", {month: "long", timeZone: "UTC"});
+
+    function displayParts(value) {
+        const calendarDate = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+        const input = calendarDate ? `${value}T00:00` : wallTimeInput(value);
+        const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(input || "");
+        if (!match) return null;
+        const [year, month, day, hour, minute] = match.slice(1).map(Number);
+        return {year, month, day, hour, minute};
+    }
+
+    function displayLanguage() {
+        return window.appDateFields?.language?.() === "en" ? "en" : "de";
+    }
+
+    function displayDate({year, month, day}, language) {
+        if (language === "en") return `${EN_MONTHS[month - 1]} ${day}, ${year}`;
+        return `${day}. ${germanMonth.format(Date.UTC(2000, month - 1, 1))} ${year}`;
+    }
+
+    function englishTime(hour, minute) {
+        if (minute === 0 && hour === 0) return "midnight";
+        if (minute === 0 && hour === 12) return "noon";
+        const clock = hour % 12 || 12;
+        return `${minute ? `${clock}:${String(minute).padStart(2, "0")}` : clock} ${hour > 11 ? "p.m." : "a.m."}`;
+    }
+
+    function formatDateTimeText(value) {
+        const parts = value ? displayParts(value) : null;
+        if (!parts) return "";
+        const language = displayLanguage();
+        if (language === "en") return `${displayDate(parts, language)}, ${englishTime(parts.hour, parts.minute)}`;
+        const pad = (number) => String(number).padStart(2, "0");
+        return `${displayDate(parts, language)} ${pad(parts.hour)}:${pad(parts.minute)}`;
+    }
+
+    function formatDateText(value) {
+        const parts = value ? displayParts(value) : null;
+        return parts ? displayDate(parts, displayLanguage()) : "";
+    }
+
     function wallClockStatus(localInput, timeZone) {
         const match = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::\d{2}(?:\.\d{1,3})?)?$/.exec(localInput || "");
         if (!match) return "";
@@ -424,6 +471,8 @@
         formatDate: formatDate,
         formatDueTime: formatDueTime,
         formatDue: formatDue,
+        formatDateTimeText: formatDateTimeText,
+        formatDateText: formatDateText,
         formatValue: formatValue,
     };
 })();

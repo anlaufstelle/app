@@ -208,6 +208,16 @@ describe("verschluesselter Tally-Queue-State", () => {
         expect(loaded.tally.rows[0].confirmed_count).toBe(12);
     });
 
+    it("keeps the facility name inside the encrypted envelope and returns it (Refs #2983)", async () => {
+        await store.saveFacilityBundle({ ...facilityBundle(), facility_name: "Kontaktladen Nord" });
+        const raw = await store.db.facility.get("self");
+        expect(JSON.stringify(raw)).not.toContain("Kontaktladen Nord");
+        expect((await store.getOfflineFacility()).facilityName).toBe("Kontaktladen Nord");
+
+        await store.saveFacilityBundle(facilityBundle());
+        expect((await store.getOfflineFacility()).facilityName).toBe("");
+    });
+
     it("verwirft Facility-v1 fail-closed", async () => {
         await store.saveFacilityBundle(facilityBundle(1));
         await expect(store.getOfflineFacility()).resolves.toBeNull();
