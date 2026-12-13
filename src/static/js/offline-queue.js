@@ -420,9 +420,15 @@
     // `lastError`/`deadReason`/`lastAttemptAt` sind bei `queue` — anders als
     // bei `events` — unverschluesselte Row-Felder (Analog zu `localStatus`),
     // nicht Teil des Envelopes.
-    async function _markQueueDead(record, reason, statusStr) {
+    async function _markQueueDead(record, reason, statusStr, held = false) {
+        // Only the encrypted payload may identify a hold. Clear the earlier
+        // rejection when a manual retry fails for a different reason.
+        const data = { ...record.data };
+        if (held) data.rejectedByHold = true;
+        else delete data.rejectedByHold;
         await _store().putEncrypted("queue", {
             ...record,
+            data,
             attempts: (record.attempts || 0) + 1,
             lastError: statusStr,
             localStatus: "dead",
@@ -615,7 +621,16 @@
                     });
                     continue; // try the next queued record, don't halt
                 } else if (response.status === 422 || response.status === 400) {
-                    await _markQueueDead(record, "invalid", "" + response.status);
+                    let held = false;
+                    if (response.status === 422) {
+                        try {
+                            const errors = (await response.json())?.errors?.__all__;
+                            held = Array.isArray(errors) && errors.some(item => item?.code === "active_legal_hold");
+                        } catch (_e) {
+                            // A non-JSON rejection still requires a manual decision.
+                        }
+                    }
+                    await _markQueueDead(record, "invalid", "" + response.status, held);
                     continue;
                 } else if (response.status === 404 || response.status === 410) {
                     await _markQueueDead(record, "not-found", "" + response.status);

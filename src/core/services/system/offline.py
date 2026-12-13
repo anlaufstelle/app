@@ -27,7 +27,7 @@ from core import nav
 from core.models import Client, DocumentType, Event, FieldTemplate, LegalHold, SavedListFilter, User, WorkItem
 from core.modules import facility_features, module_enabled
 from core.packages.catalog import translate_standard_field_label
-from core.retention.legal_holds import active_hold_case_ids, active_legal_holds
+from core.retention.legal_holds import active_hold_case_ids, active_hold_client_ids, active_legal_holds
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.config import iter_fields_in_block_order
 from core.services.dynamic_data import is_file_marker, orphan_gating_sensitivity, resolve_orphan_field_templates
@@ -487,6 +487,11 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
                 )
             ],
             "is_active": client.is_active,
+            # Related holds protect the person record. Task hold status stays
+            # separate from the role and module required to create a task.
+            "active_legal_hold": client.pk in active_hold_client_ids(facility, [client]),
+            "workitems_held": person_held,
+            "can_create_workitem": is_staff_or_above and "workitems" in features and not person_held,
             "can_view_cases": is_staff_or_above and "cases" in features,
             "last_contact": isoformat_or_none(last_contact),
         },

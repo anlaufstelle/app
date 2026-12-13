@@ -143,3 +143,22 @@ describe("#2187 — pk-lose Create-Replay-Klassifikation", () => {
         }
     });
 });
+
+it.each([true, false])("keeps a new entry rejected by a hold for manual retry (replay %s)", async (replay) => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({
+        redirected: false,
+        status: 422,
+        json: async () => ({ error: "invalid", errors: {
+            __all__: [{ code: "active_legal_hold", message: "Private reference" }],
+        } }),
+    })));
+    const record = {
+        pk: eventPk, localStatus: "new",
+        data: { occurredAt: "2026-10-25T02:30", formData: {}, idempotencyKey: "idem-1" },
+    };
+    const result = await window.offlineEdit.replayModifiedEvent(record, { replay });
+    expect(result).toMatchObject({ status: "dead", deadReason: "legal-hold" });
+    expect(offlineStore.markEventDead).toHaveBeenCalledWith(
+        eventPk, "legal-hold", JSON.stringify({ __all__: ["active_legal_hold"] }),
+    );
+});

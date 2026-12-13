@@ -300,6 +300,17 @@ describe("#1828 — Aktions-Skelett retry/discard/reapply", () => {
     });
 });
 
+it("uses the translated hold notice for rejected events and queue entries", () => {
+    const c = makeComponent();
+    c.$el = { dataset: { reasonLegalHold: "Hold notice", reasonInvalid: "Invalid" } };
+    c.init();
+    const event = c._eventItem({ pk: "ev-x", data: { deadReason: "legal-hold", canEdit: true } }, true);
+    expect(event.reasonText).toBe("Hold notice");
+    expect(event.showEditCorrectionHint).toBe(false);
+    expect(c._queueItem({ id: 2, deadReason: "legal-hold" }, true).reasonText).toBe("Hold notice");
+    expect(c._queueItem({ id: 3, deadReason: "invalid" }, true).reasonText).toBe("Invalid");
+});
+
 describe("#2720 — correction hint for a rejected edit", () => {
     function item(data) {
         const c = makeComponent();

@@ -594,6 +594,14 @@
      * Refs #2187/#2720: Keep only field names and error codes for the
      * dead-letter detail; server messages can contain input values.
      */
+    // A hold needs a deliberate retry even when the first POST was interactive.
+    async function _keepRejectedDraft(record, codes, statusCode) {
+        const reason = codes.__all__?.includes("active_legal_hold") ? "legal-hold" : "invalid";
+        await _store().markEventDead(record.pk, reason, JSON.stringify(codes));
+        _fireCountEvent();
+        return { status: "dead", deadReason: reason, errors: codes, statusCode };
+    }
+
     function _errorCodesOnly(fieldErrors) {
         return Object.fromEntries(
             Object.entries(fieldErrors || {}).map(([key, items]) => [
@@ -680,16 +688,12 @@
                 body = {};
             }
             const fieldErrors = (body && body.errors) || {};
-            // Der synchrone Create in der Offline-Akte hat weiterhin eine
-            // sichtbare Formular-UI und muss die Serverfehler dort anzeigen.
-            // Nur der unbeaufsichtigte Reconnect-Replay dead-lettert.
-            if (!options || options.replay !== true) {
-                return { status: "invalid", errors: fieldErrors };
-            }
+            // Other immediate validation errors remain on the form for correction.
             const errorCodes = _errorCodesOnly(fieldErrors);
-            await _store().markEventDead(record.pk, "invalid", JSON.stringify(errorCodes));
-            _fireCountEvent();
-            return { status: "dead", deadReason: "invalid", errors: errorCodes, statusCode: response.status };
+            if (options?.replay === true || errorCodes.__all__?.includes("active_legal_hold")) {
+                return _keepRejectedDraft(record, errorCodes, response.status);
+            }
+            return { status: "invalid", errors: fieldErrors };
         }
         if (response.status === 200) {
             // Serverseitige Formularvalidierung fehlgeschlagen (Re-Render).
@@ -998,11 +1002,9 @@
             // (#2187) it moves to the dead letter: kept, visible in the list
             // "Nicht uebertragbar", with only field names and error codes as
             // detail.
-            if (options && options.replay === true) {
-                const errorCodes = _errorCodesOnly(fieldErrors);
-                await _store().markEventDead(record.pk, "invalid", JSON.stringify(errorCodes));
-                _fireCountEvent();
-                return { status: "dead", deadReason: "invalid", errors: errorCodes, statusCode: response.status };
+            const errorCodes = _errorCodesOnly(fieldErrors);
+            if (options?.replay === true || errorCodes.__all__?.includes("active_legal_hold")) {
+                return _keepRejectedDraft(record, errorCodes, response.status);
             }
             // With a visible form: keep it as "modified" and report the errors
             // there.

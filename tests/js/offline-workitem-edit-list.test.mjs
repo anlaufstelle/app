@@ -157,3 +157,75 @@ describe("the offline work-item inbox", () => {
         });
     });
 });
+
+describe("offline task holds", () => {
+    it("excludes only people who cannot receive a new task, including a direct link", async () => {
+        window.history.replaceState(null, "", "/workitems/new/?client=" + pk);
+        window.offlineStore.listOfflineClientsDetailed = async () => [
+            { pk, pseudonym: "Held", active_legal_hold: true, can_create_workitem: false, workitems_held: true },
+            { pk: "other", pseudonym: "Related", active_legal_hold: true, can_create_workitem: true },
+            { pk: "old", pseudonym: "Previous bundle" },
+        ];
+        const form = components.offlineWorkItemCreate();
+        form.$el = document.createElement("form");
+        await form.init();
+        expect(form.clientOptions.map(o => o.value)).toEqual(["other", "old"]);
+        expect(form.clientPk).toBe("");
+        expect(form.requestedClientHeld).toBe(true);
+        expect(form.showForm).toBe(false);
+        form.wiValues.title = "Never detach";
+        await form.saveCreate();
+        expect(window.offlineEdit.markWorkItemNew).not.toHaveBeenCalled();
+    });
+
+    it("keeps a disabled person-specific link out of standalone creation without reporting a hold", async () => {
+        window.history.replaceState(null, "", "/workitems/new/?client=" + pk);
+        window.offlineStore.listOfflineClientsDetailed = async () => [
+            { pk, pseudonym: "Related", active_legal_hold: true, can_create_workitem: false, workitems_held: false },
+        ];
+        const form = components.offlineWorkItemCreate();
+        form.$el = document.createElement("form");
+        await form.init();
+
+        expect(form.protectedRecord).toBe(false);
+        expect(form.showForm).toBe(false);
+        form.wiValues.title = "Never detach";
+        await form.saveCreate();
+        expect(window.offlineEdit.markWorkItemNew).not.toHaveBeenCalled();
+    });
+
+    it.each([false, true])("does not detach a bookmarked task without the requested person (read error %s)", async (readError) => {
+        window.history.replaceState(null, "", "/workitems/new/?client=" + pk);
+        window.offlineStore.listOfflineClientsDetailed = readError
+            ? vi.fn().mockRejectedValue(new Error("unavailable"))
+            : vi.fn().mockResolvedValue([]);
+        const form = components.offlineWorkItemCreate();
+        form.$el = document.createElement("form");
+        await form.init();
+
+        expect(form.showUnavailable).toBe(true);
+        expect(form.showForm).toBe(false);
+        form.wiValues.title = "Never detach";
+        await form.saveCreate();
+        expect(window.offlineEdit.markWorkItemNew).not.toHaveBeenCalled();
+        expect(form.onlineCreateHref).toBe(`/workitems/new/?client=${pk}`);
+    });
+
+    it("renders a held task read-only even when a local overlay has older permissions", async () => {
+        const task = { pk, status: "open", active_legal_hold: true, can_edit: true,
+            can_change_status: true, updated_at: "2026-11-02T10:00:00Z" };
+        window.offlineStore.listOfflineWorkItemsAggregated.mockResolvedValue([task]);
+        const inbox = components.offlineWorkItemList();
+        inbox.$root = document.createElement("div");
+        await inbox.load();
+        expect(inbox.openRows[0]).toMatchObject({
+            activeLegalHold: true, editHref: "", readOnly: true, canChangeStatus: false,
+        });
+        window.history.replaceState(null, "", "/workitems/" + pk + "/edit/");
+        const form = components.offlineWorkItemCreate();
+        form.$el = document.createElement("form");
+        await form.init();
+        expect(form.showForm).toBe(false);
+        expect(form.editForbidden).toBe(true);
+    });
+});

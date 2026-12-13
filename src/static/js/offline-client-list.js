@@ -126,6 +126,7 @@
     function toRow(c, labels) {
         return {
             pk: c.pk,
+            activeLegalHold: c.active_legal_hold === true,
             pseudonym: c.pseudonym || "",
             contactStage: c.contactStage || "",
             contactStageDisplay: c.contactStageDisplay || "",

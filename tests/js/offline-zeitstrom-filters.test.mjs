@@ -55,3 +55,16 @@ it("moves a document type filter off the home address as well", () => {
     page.applyFilters();
     expect(location.pathname + location.search).toBe("/timeline/?lang=de&doc_type=contact");
 });
+
+it("marks only the protected entries in the timeline", async () => {
+    document.body.dataset.appTimezone = "Europe/Berlin";
+    window.appDateFields = { format: vi.fn(), language: () => "de" };
+    window.offlineStore = { listOfflineEventsAggregated: async () => [
+        { pk: "held", occurred_at: "2026-09-19T08:00", active_legal_hold: true },
+        { pk: "free", occurred_at: "2026-09-19T09:00" },
+    ] };
+    history.replaceState(null, "", "/timeline/?date=2026-09-19");
+    const page = factory();
+    await page.load();
+    expect(page.events.map(row => row.activeLegalHold)).toEqual([true, false]);
+});

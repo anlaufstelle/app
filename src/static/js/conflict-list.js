@@ -51,6 +51,7 @@
                 this._reasonText = {
                     "not-found": ds.reasonNotFound || "",
                     invalid: ds.reasonInvalid || "",
+                    "legal-hold": ds.reasonLegalHold || "",
                     forbidden: ds.reasonForbidden || "",
                     "unexpected-response": ds.reasonUnexpectedResponse || "",
                 };

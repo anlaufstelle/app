@@ -7,9 +7,9 @@ bleiben dort, weil sie reine Read-Pfade sind.
 from contextlib import suppress
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden
+from django.http import HttpResponse, HttpResponseBadRequest, HttpResponseForbidden, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.utils.decorators import method_decorator
@@ -19,7 +19,7 @@ from django.views import View
 from core.constants import RATELIMIT_FREQUENT, RATELIMIT_MUTATION, WORKITEM_INBOX_CAP
 from core.forms.workitems import WorkItemForm
 from core.models import DocumentType, WorkItem
-from core.retention.legal_holds import has_active_hold
+from core.retention.legal_holds import ActiveLegalHoldError, has_active_hold
 from core.services.case import (
     DEFAULT_ASSIGNED_SCOPE,
     InvalidAssignedFilterError,
@@ -57,6 +57,14 @@ from core.views.mixins import (
 )
 from core.views.utils import refuse_held_form, safe_redirect_path
 from core.views.workitems import workitem_card_context
+
+
+def _workitem_hold_response(error: ActiveLegalHoldError):
+    """Keep the draft with the other rejected changes, outside version resolution."""
+    return JsonResponse(
+        {"error": "invalid", "errors": {NON_FIELD_ERRORS: [{"message": error.messages[0], "code": error.code}]}},
+        status=422,
+    )
 
 
 def _workitem_conflict_response(workitem, client_expected, *, error="conflict"):
@@ -232,6 +240,8 @@ class WorkItemStatusUpdateView(AssistantOrAboveRequiredMixin, WorkItemsRequiredM
         except PermissionDenied:
             return HttpResponseForbidden(_("Keine Berechtigung für diese Aufgabe."))
         except ValidationError as e:
+            if wants_raw_json and isinstance(e, ActiveLegalHoldError):
+                return _workitem_hold_response(e)
             # Refs #1419 (analog WorkItemUpdateView/#1338): der Offline-Replay
             # braucht den 409 mit Server-Stand, damit der Konflikt in der
             # M8-Liste sichtbar und auflösbar bleibt, statt von der
@@ -583,6 +593,8 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
                 # re-owned since the check above) -> the same 403 answer.
                 return HttpResponseForbidden(_("Keine Berechtigung für diese Aufgabe."))
             except ValidationError as e:
+                if _wants_raw_json_response(request) and isinstance(e, ActiveLegalHoldError):
+                    return _workitem_hold_response(e)
                 if hasattr(e, "error_dict"):
                     add_dynamic_service_errors(form, e)
                 elif wants_json:

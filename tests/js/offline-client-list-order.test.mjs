@@ -63,3 +63,17 @@ describe("offline person list order", () => {
         expect(descending).toEqual(shuffled(EXPECTED));
     });
 });
+
+it("keeps the person's effective legal hold visible in the list", async () => {
+    window.history.replaceState(null, "", "/clients/");
+    window.crypto_session = { hasSessionKey: () => true };
+    window.offlineFormFields = { formatTs: () => "" };
+    window.offlineStore = { listOfflineClientsDetailed: async () => [
+        { pk: "A", pseudonym: "A", active_legal_hold: true },
+        { pk: "B", pseudonym: "B" },
+    ] };
+    const page = factories.offlineClientList();
+    page.$el = document.createElement("div");
+    await page.load();
+    expect(page.filteredClients.map(row => row.activeLegalHold)).toEqual([true, false]);
+});

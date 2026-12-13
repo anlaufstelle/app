@@ -160,7 +160,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v97"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v98"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -776,7 +776,7 @@ class TestPrecachedShellBumpGuard:
     # Refs #3232: v87 refreshes the precached scripts for offline contact drafts.
     # Refs #3237: v88 replaces Alpine on installations using unhashed static URLs.
     # Refs #3098: v91 brings the facility switch into quick-exit.js and the shells.
-    _PINNED_CACHE_NAME = "anlaufstelle-v97"
+    _PINNED_CACHE_NAME = "anlaufstelle-v98"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -927,7 +927,7 @@ class TestPrecachedShellBumpGuard:
     # the other offline shells; v85 is still unreleased, so only this hash moves.
     # Refs #3098: offline_base.html marks the button slot and quick-exit.js follows
     # the facility switch (v90 above).
-    _PINNED_SHELL_HASH = "a2ab0c7a4b0a94ea85fca3fd7e6de8b50c09d37aceed85ea975fe9df0e455d05"
+    _PINNED_SHELL_HASH = "d527fd3f09ccfbb83a24b7366a45b05d9694394052ed278a92718b5d06cd6e7c"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

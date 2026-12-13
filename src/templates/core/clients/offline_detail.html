@@ -14,6 +14,7 @@
 {# extends rendert ausschliesslich seine Bloecke — Knoten davor fuehrt Django #}
 {# nie aus, die Variable bliebe leer und data-app-timezone damit auch.        #}
 {% get_current_timezone as app_timezone %}
+{% trans "Aufbewahrungssperre (Legal Hold). Ihre Eingabe ist nur im geöffneten Formular sichtbar. Nach Aufhebung der Sperre können Sie weiterarbeiten." as hold_draft_notice %}
 <div x-data="offlineClientView" data-pk="{{ client_pk }}" x-init="load"
      data-testid="offline-client-view"
      data-i18n-yes="{% trans 'Ja' %}"
@@ -23,6 +24,7 @@
      data-wi-reminder-after-due="{% trans 'Die Erinnerung muss vor oder am Fälligkeitstag liegen.' %}"
      data-dead-reason-not-found="{% trans 'Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen' %}"
      data-dead-reason-invalid="{% trans 'Vom Server als ungültig abgelehnt' %}"
+     data-dead-reason-legal-hold="{% trans 'Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät.' %}"
      data-dead-reason-forbidden="{% trans 'Keine Berechtigung' %}"
      data-dead-reason-unexpected-response="{% trans 'Unerwartete Server-Antwort' %}"
      data-wi-type-task="{% trans 'Aufgabe' %}"
@@ -121,6 +123,9 @@
             <div class="mb-5 flex items-start justify-between gap-3 flex-wrap" data-testid="offline-client-header">
                 <div>
                     <h1 class="text-[26px] font-bold text-ink mb-2" x-text="data.client.pseudonym" data-testid="offline-pseudonym"></h1>
+                    <template x-if="data.client.active_legal_hold">
+                        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+                    </template>
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold"
                               :class="contactStageTone" x-text="data.client.contact_stage_display"
@@ -173,39 +178,43 @@
                     <form class="card p-4 space-y-3" @submit.prevent="saveCreate" data-testid="offline-create-form"
                           data-app-timezone="{{ app_timezone }}">
                         <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Kontakt dokumentieren (offline)" %}</h2>
-                        <div>
-                            <label for="offline-create-doctype" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %}</label>
-                            <select id="offline-create-doctype" x-model="createDocTypePk" @change="onCreateDocTypeChange"
-                                    class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-create-doctype">
-                                <option value="">{% trans "– bitte wählen –" %}</option>
-                                <template x-for="opt in documentTypeOptions" :key="opt.value">
-                                    <option :value="opt.value" x-text="opt.label"></option>
-                                </template>
-                            </select>
-                        </div>
-                        {% include "core/events/partials/_offline_occurrence.html" with input_id="offline-create-occurred-at" testid="offline-create-occurred-at" %}
-                        <template x-if="hasCaseOptions">
+                        <template x-if="selectedCaseHeld">
+                            <p class="text-sm text-ink" role="status" data-testid="offline-held-draft">{{ hold_draft_notice }}</p>
+                        </template>
+                        <fieldset class="min-w-0 space-y-3" :disabled="selectedCaseHeld">
                             <div>
-                                <label for="offline-create-case" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Fall (optional)" %}</label>
-                                <select id="offline-create-case" x-model="createCasePk"
-                                        class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-create-case">
-                                    <option value="">{% trans "– kein Fall –" %}</option>
-                                    <template x-for="opt in caseOptions" :key="opt.value">
+                                <label for="offline-create-doctype" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %}</label>
+                                <select id="offline-create-doctype" x-model="createDocTypePk" @change="onCreateDocTypeChange"
+                                        class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-create-doctype">
+                                    <option value="">{% trans "– bitte wählen –" %}</option>
+                                    <template x-for="opt in documentTypeOptions" :key="opt.value">
                                         <option :value="opt.value" x-text="opt.label"></option>
                                     </template>
                                 </select>
                             </div>
-                        </template>
+                            {% include "core/events/partials/_offline_occurrence.html" with input_id="offline-create-occurred-at" testid="offline-create-occurred-at" %}
+                            <template x-if="hasCaseOptions">
+                                <div>
+                                    <label for="offline-create-case" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Fall (optional)" %}</label>
+                                    <select id="offline-create-case" x-model="createCasePk"
+                                            class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-create-case">
+                                        <option value="">{% trans "– kein Fall –" %}</option>
+                                        <template x-for="opt in caseOptions" :key="opt.value">
+                                            <option :value="opt.value" x-text="opt.label"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </template>
 
-                        {# Refs #1521 (#1499): pk-loser Feld-Loop, geteilt mit der Event-Create-Shell. #}
-                        {% include "core/clients/_offline_event_fields.html" %}
-
+                            {# Refs #1521 (#1499): pk-loser Feld-Loop, geteilt mit der Event-Create-Shell. #}
+                            {% include "core/clients/_offline_event_fields.html" %}
+                        </fieldset>
                         <template x-if="editError">
                             <p class="text-sm text-red-600" x-text="editError" data-testid="offline-create-error"></p>
                         </template>
 
                         <div class="flex gap-2">
-                            <button type="submit" :disabled="saving"
+                            <button type="submit" x-show="!selectedCaseHeld" :disabled="saving"
                                     class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
                                     data-testid="offline-create-save">
                                 {% trans "Speichern" %}
@@ -225,12 +234,17 @@
                 <template x-if="creatingWorkItem">
                     <form class="card p-4 space-y-3" @submit.prevent="saveCreateWorkItem" data-testid="offline-wi-create-form">
                         <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Aufgabe erstellen (offline)" %}</h2>
-                        {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-create" %}
+                        <template x-if="newTaskHeld">
+                            <p class="text-sm text-ink" role="status" data-testid="offline-held-draft">{{ hold_draft_notice }}</p>
+                        </template>
+                        <fieldset class="min-w-0 space-y-3" :disabled="newTaskHeld">
+                            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-create" %}
+                        </fieldset>
                         <template x-if="wiError">
                             <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-create-error"></p>
                         </template>
                         <div class="flex gap-2">
-                            <button type="submit" :disabled="saving"
+                            <button type="submit" x-show="!newTaskHeld" :disabled="saving"
                                     class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
                                     data-testid="offline-wi-create-save">
                                 {% trans "Speichern" %}
@@ -266,6 +280,9 @@
                                         <span class="text-sm text-ink-muted font-mono" x-text="event.occurred_at_fmt"></span>
                                         <span class="badge bg-accent-light text-accent"
                                               x-text="event.document_type_name"></span>
+                                        <template x-if="event.active_legal_hold">
+                                            {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+                                        </template>
                                         <template x-if="event.is_unsynced">
                                             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-yellow-100 text-yellow-800" data-testid="event-unsynced-badge">
                                                 {% trans "Nicht synchronisiert" %}
@@ -279,6 +296,9 @@
                                             </a>
                                         </template>
                                         {# Refs #1351/#1385 (M8/Task 4): permanent fehlgeschlagener Replay (Task 2/#1384) — Aktionen (Retry/Verwerfen/Export) leben in der Konflikt-Übersicht, hier nur ein informativer Badge mit Link dorthin. #}
+                                        <template x-if="event.hold_rejection">
+                                            <span class="text-sm text-ink" role="status" x-text="event.dead_reason_text"></span>
+                                        </template>
                                         <template x-if="event.is_dead">
                                             <a href="{% url 'core:offline_conflict_list' %}"
                                                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-800 hover:bg-gray-200"
@@ -315,68 +335,72 @@
                                 <template x-if="event.editing">
                                     <form class="mt-3 border-t border-subtle pt-3 space-y-3"
                                           @submit.prevent="saveEdit(event)" data-testid="offline-edit-form">
-                                        <template x-for="field in editFields" :key="field.slug">
-                                            <div>
-                                                <label :for="'offline-edit-field-' + field.slug" class="block text-xs font-medium text-ink-soft mb-1">
-                                                    <span x-text="field.name"></span><template x-if="field.isRequired"><span> *</span></template>
-                                                </label>
-
-                                                <template x-if="field.isFile">
-                                                    <p class="text-xs text-ink-muted italic" x-text="field.fileNote"></p>
-                                                </template>
-                                                <template x-if="field.isPlainInput">
-                                                    <input :type="field.inputType" :step="field.inputStep" :pattern="field.inputPattern" {% app_date_attrs "date" seconds=True %} x-model="field.value"
-                                                           :id="'offline-edit-field-' + field.slug"
-                                                           :required="field.isRequired"
-                                                           class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
-                                                           :data-testid="'offline-edit-input-' + field.slug">
-                                                </template>
-                                                <template x-if="field.isTextarea">
-                                                    <textarea x-model="field.value" :required="field.isRequired" rows="3"
-                                                              :id="'offline-edit-field-' + field.slug"
-                                                              class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
-                                                              :data-testid="'offline-edit-input-' + field.slug"></textarea>
-                                                </template>
-                                                <template x-if="field.isBoolean">
-                                                    <input type="checkbox" x-model="field.value"
-                                                           :id="'offline-edit-field-' + field.slug"
-                                                           class="rounded border-subtle text-accent"
-                                                           :data-testid="'offline-edit-input-' + field.slug">
-                                                </template>
-                                                <template x-if="field.isSelect">
-                                                    <select x-model="field.value" :required="field.isRequired"
-                                                            :id="'offline-edit-field-' + field.slug"
-                                                            class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
-                                                            :data-testid="'offline-edit-input-' + field.slug">
-                                                        <option value="">{% trans "— Bitte auswählen —" %}</option>
-                                                        <template x-for="opt in field.options" :key="opt.value">
-                                                            <option :value="opt.value" x-text="opt.label"></option>
-                                                        </template>
-                                                    </select>
-                                                </template>
-                                                <template x-if="field.isMultiSelect">
-                                                    <select multiple x-model="field.value"
-                                                            :id="'offline-edit-field-' + field.slug"
-                                                            class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
-                                                            :data-testid="'offline-edit-input-' + field.slug">
-                                                        <template x-for="opt in field.options" :key="opt.value">
-                                                            <option :value="opt.value" x-text="opt.label"></option>
-                                                        </template>
-                                                    </select>
-                                                </template>
-
-                                                <template x-if="field.helpText">
-                                                    <p class="mt-1 text-xs text-ink-muted" x-text="field.helpText"></p>
-                                                </template>
-                                            </div>
+                                        <template x-if="event.active_legal_hold">
+                                            <p class="text-sm text-ink" role="status" data-testid="offline-held-draft">{{ hold_draft_notice }}</p>
                                         </template>
+                                        <fieldset class="min-w-0 space-y-3" :disabled="event.active_legal_hold">
+                                            <template x-for="field in editFields" :key="field.slug">
+                                                <div>
+                                                    <label :for="'offline-edit-field-' + field.slug" class="block text-xs font-medium text-ink-soft mb-1">
+                                                        <span x-text="field.name"></span><template x-if="field.isRequired"><span> *</span></template>
+                                                    </label>
 
+                                                    <template x-if="field.isFile">
+                                                        <p class="text-xs text-ink-muted italic" x-text="field.fileNote"></p>
+                                                    </template>
+                                                    <template x-if="field.isPlainInput">
+                                                        <input :type="field.inputType" :step="field.inputStep" :pattern="field.inputPattern" {% app_date_attrs "date" seconds=True %} x-model="field.value"
+                                                               :id="'offline-edit-field-' + field.slug"
+                                                               :required="field.isRequired"
+                                                               class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
+                                                               :data-testid="'offline-edit-input-' + field.slug">
+                                                    </template>
+                                                    <template x-if="field.isTextarea">
+                                                        <textarea x-model="field.value" :required="field.isRequired" rows="3"
+                                                                  :id="'offline-edit-field-' + field.slug"
+                                                                  class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
+                                                                  :data-testid="'offline-edit-input-' + field.slug"></textarea>
+                                                    </template>
+                                                    <template x-if="field.isBoolean">
+                                                        <input type="checkbox" x-model="field.value"
+                                                               :id="'offline-edit-field-' + field.slug"
+                                                               class="rounded border-subtle text-accent"
+                                                               :data-testid="'offline-edit-input-' + field.slug">
+                                                    </template>
+                                                    <template x-if="field.isSelect">
+                                                        <select x-model="field.value" :required="field.isRequired"
+                                                                :id="'offline-edit-field-' + field.slug"
+                                                                class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
+                                                                :data-testid="'offline-edit-input-' + field.slug">
+                                                            <option value="">{% trans "— Bitte auswählen —" %}</option>
+                                                            <template x-for="opt in field.options" :key="opt.value">
+                                                                <option :value="opt.value" x-text="opt.label"></option>
+                                                            </template>
+                                                        </select>
+                                                    </template>
+                                                    <template x-if="field.isMultiSelect">
+                                                        <select multiple x-model="field.value"
+                                                                :id="'offline-edit-field-' + field.slug"
+                                                                class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
+                                                                :data-testid="'offline-edit-input-' + field.slug">
+                                                            <template x-for="opt in field.options" :key="opt.value">
+                                                                <option :value="opt.value" x-text="opt.label"></option>
+                                                            </template>
+                                                        </select>
+                                                    </template>
+
+                                                    <template x-if="field.helpText">
+                                                        <p class="mt-1 text-xs text-ink-muted" x-text="field.helpText"></p>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </fieldset>
                                         <template x-if="editError">
                                             <p class="text-sm text-red-600" x-text="editError" data-testid="offline-edit-error"></p>
                                         </template>
 
                                         <div class="flex gap-2">
-                                            <button type="submit" :disabled="saving"
+                                            <button type="submit" x-show="!event.active_legal_hold" :disabled="saving"
                                                     class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
                                                     data-testid="offline-edit-save">
                                                 {% trans "Speichern" %}
@@ -407,6 +431,9 @@
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="min-w-0">
                                         <span class="text-sm font-medium" x-text="wi.title"></span>
+                                        <template x-if="wi.active_legal_hold">
+                                            {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+                                        </template>
                                         <div class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
                                             <span x-text="wi.item_type_label"></span>
                                             <span x-text="wi.priority_label"></span>
@@ -426,6 +453,9 @@
                                                data-testid="workitem-conflict-badge">
                                                 {% trans "Konflikt" %}
                                             </a>
+                                        </template>
+                                        <template x-if="wi.hold_rejection">
+                                            <span class="text-sm text-ink" role="status" x-text="wi.dead_reason_text"></span>
                                         </template>
                                         <template x-if="wi.is_dead">
                                             <a href="{% url 'core:offline_conflict_list' %}"
@@ -449,12 +479,17 @@
                                 <template x-if="wi.editing">
                                     <form class="mt-3 border-t border-subtle pt-3 space-y-3"
                                           @submit.prevent="saveEditWorkItem(wi)" data-testid="offline-wi-edit-form">
-                                        {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-edit" %}
+                                        <template x-if="wi.active_legal_hold">
+                                            <p class="text-sm text-ink" role="status" data-testid="offline-held-draft">{{ hold_draft_notice }}</p>
+                                        </template>
+                                        <fieldset class="min-w-0 space-y-3" :disabled="wi.active_legal_hold">
+                                            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-edit" %}
+                                        </fieldset>
                                         <template x-if="wiError">
                                             <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-edit-error"></p>
                                         </template>
                                         <div class="flex gap-2">
-                                            <button type="submit" :disabled="saving"
+                                            <button type="submit" x-show="!wi.active_legal_hold" :disabled="saving"
                                                     class="px-3 py-1.5 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent disabled:opacity-60"
                                                     data-testid="offline-wi-edit-save">
                                                 {% trans "Speichern" %}
@@ -487,6 +522,7 @@
                                     <p class="mt-1 flex flex-wrap items-baseline gap-x-2 text-xs text-ink-soft"
                                        data-testid="offline-case-hold-status">
                                         <strong>{% trans "Aufbewahrungssperre (Legal Hold)" %}</strong>
+                                        <span aria-hidden="true">·</span>
                                         <span>{% trans "Schreibgeschützt" %}</span>
                                     </p>
                                 </template>

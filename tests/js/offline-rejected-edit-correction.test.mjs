@@ -143,6 +143,10 @@ function eventByPk(pk) {
     return component.data.events.find((e) => e.pk === pk);
 }
 
+function taskByPk(pk) {
+    return component.data.workitems.find((w) => w.pk === pk);
+}
+
 // What the background replay does to a stored edit the server rejects: the
 // edit is made through the form code path (markEventModified), the replay
 // answers 422 and marks it dead.
@@ -183,6 +187,7 @@ describe("a background-rejected edit of an existing event", () => {
         const ev = eventByPk(PK_EVENT);
         expect(ev.localStatus).toBe("dead");
         expect(ev.is_dead).toBe(true);
+        expect(ev.active_legal_hold).toBe(false);
         expect(ev.can_edit_ui).toBe(true);
 
         component.startEdit(ev);
@@ -351,10 +356,6 @@ describe("a background-rejected edit of an existing event", () => {
 });
 
 describe("a background-rejected edit of a task", () => {
-    function taskByPk(pk) {
-        return component.data.workitems.find((w) => w.pk === pk);
-    }
-
     async function makeRejectedTaskEdit() {
         onLine(false);
         await openPerson();
@@ -379,6 +380,7 @@ describe("a background-rejected edit of a task", () => {
 
         const wi = taskByPk(PK_TASK);
         expect(wi.localStatus).toBe("dead");
+        expect(wi.active_legal_hold).toBe(false);
         expect(wi.can_edit_ui).toBe(true);
         component.startEditWorkItem(wi);
         expect(component.wiValues.title).toBe("Call back tomorrow");
@@ -438,5 +440,294 @@ describe("a background-rejected edit of a task", () => {
 
         expect(taskByPk(PK_TASK).localStatus).toBe("dead");
         expect(taskByPk(PK_TASK).can_edit_ui).toBe(false);
+    });
+});
+
+describe("legal holds during offline work", () => {
+    it("retains a rejected draft without offering edits or retrying automatically", async () => {
+        onLine(false);
+        await openPerson();
+        component._deadReasonText["legal-hold"] = "Hold notice";
+        component.startEdit(eventByPk(PK_EVENT));
+        component.editValues.dauer = "11";
+        await component.saveEdit(eventByPk(PK_EVENT));
+        onLine(true);
+        const post = vi.fn(async () => rejection({
+            __all__: [{ code: "active_legal_hold", message: "Private reference" }],
+        }));
+        vi.stubGlobal("fetch", post);
+        await window.offlineEdit.replayAllModifiedEvents();
+        await window.offlineEdit.replayAllModifiedEvents();
+        await component.load();
+        const ev = eventByPk(PK_EVENT);
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(ev.localStatus).toBe("dead");
+        expect(ev.dead_reason_text).toBe("Hold notice");
+        expect(ev.can_edit_ui).toBe(false);
+        expect(ev.data_fields.dauer).toBe("11");
+        expect(ev.last_error).not.toContain("Private reference");
+        expect(eventByPk(PK_OTHER).can_edit_ui).toBe(true);
+        await store.retryDeadEvent(PK_EVENT);
+        expect(await store.listModifiedEvents()).toHaveLength(1);
+    });
+
+    it("applies a refreshed hold to the person, the draft in the timeline and task actions", async () => {
+        onLine(false);
+        await openPerson();
+        const original = bundle();
+        original.assignable_users = [{ pk: "7", name: "Team" }];
+        await store.saveClientBundle(original);
+        await component.load();
+        expect(component.canCreateWorkItem).toBe(true);
+        component.startEdit(eventByPk(PK_EVENT));
+        component.editValues.dauer = "12";
+        await component.saveEdit(eventByPk(PK_EVENT));
+        const latest = bundle();
+        latest.assignable_users = original.assignable_users;
+        latest.client.active_legal_hold = true;
+        latest.client.can_create_workitem = false;
+        latest.events[0].active_legal_hold = true;
+        latest.events[0].can_edit = false;
+        latest.workitems[0].active_legal_hold = true;
+        latest.workitems[0].can_edit = false;
+        await store.saveClientBundle(latest);
+        await component.load();
+        const [person] = await store.listOfflineClientsDetailed();
+        expect(person.active_legal_hold).toBe(true);
+        expect(person.can_create_workitem).toBe(false);
+        expect(component.canCreateWorkItem).toBe(false);
+        component.startCreateWorkItem();
+        expect(component.creatingWorkItem).toBe(false);
+        const feed = await store.listOfflineEventsAggregated();
+        expect(feed.find(e => e.pk === PK_EVENT)).toMatchObject({
+            active_legal_hold: true, can_edit: false, data_fields: { dauer: "12" },
+        });
+        expect(feed.find(e => e.pk === PK_OTHER).active_legal_hold).not.toBe(true);
+        expect(component.data.workitems[0].can_edit_ui).toBe(false);
+        await store.saveClientBundle(original);
+        await component.load();
+        expect(component.canCreateWorkItem).toBe(true);
+        expect(eventByPk(PK_EVENT).can_edit_ui).toBe(true);
+    });
+
+    it("reads a queued refusal from the encrypted payload and leaves other reasons alone", async () => {
+        await store.db.queue.clear();
+        try {
+            const id = await store.putEncrypted("queue", {
+                url: "/workitems/new/", createdAt: Date.now(), localStatus: "dead", deadReason: "invalid",
+                data: { method: "POST", rejectedByHold: true, body: "title=Keep" },
+            });
+            const [entry] = await store.listQueueEntries();
+            expect(entry.deadReason).toBe("legal-hold");
+            expect(entry).not.toHaveProperty("body");
+            expect(JSON.stringify(await store.db.queue.get(id))).not.toContain("rejectedByHold");
+            await store.retryQueueEntry(id);
+            const [retry] = await store.listQueueEntries();
+            expect(retry.deadReason).not.toBe("legal-hold");
+            expect(retry.localStatus).toBeNull();
+        } finally {
+            await store.db.queue.clear();
+        }
+    });
+});
+
+describe("a new hold on an offline person", () => {
+    function protection() {
+        const updated = bundle();
+        updated.client.active_legal_hold = true;
+        updated.client.can_create_workitem = false;
+        updated.cases = [{ pk: "case-A", title: "Record", active_legal_hold: true, status: "open" }];
+        updated.events[0].active_legal_hold = true;
+        updated.events[0].can_edit = false;
+        updated.workitems[0].active_legal_hold = true;
+        updated.workitems[0].can_edit = false;
+        return updated;
+    }
+
+    it("keeps the typed event in view across a hold and release before any local save", async () => {
+        onLine(false);
+        await openPerson();
+        component.startEdit(eventByPk(PK_EVENT));
+        component.editValues.dauer = "47";
+        onLine(true);
+        await store.saveClientBundle(protection());
+        await component.load();
+        const held = eventByPk(PK_EVENT);
+        expect(held.active_legal_hold).toBe(true);
+        expect(held.can_edit_ui).toBe(false);
+        expect(held.editing).toBe(true);
+        expect(component.editValues.dauer).toBe("47");
+        await component.saveEdit(held);
+        expect(await store.listModifiedEvents()).toHaveLength(0);
+        await store.saveClientBundle(bundle());
+        await component.load();
+        expect(eventByPk(PK_EVENT).editing).toBe(true);
+        expect(eventByPk(PK_EVENT).can_edit_ui).toBe(true);
+        expect(component.editValues.dauer).toBe("47");
+    });
+
+    it("keeps the typed task in view across a hold and release before any local save", async () => {
+        onLine(false);
+        await openPerson();
+        component.startEditWorkItem(taskByPk(PK_TASK));
+        component.wiValues.title = "My draft";
+        onLine(true);
+        await store.saveClientBundle(protection());
+        await component.load();
+        const held = taskByPk(PK_TASK);
+        expect(held.active_legal_hold).toBe(true);
+        expect(held.can_edit_ui).toBe(false);
+        expect(held.editing).toBe(true);
+        expect(component.wiValues.title).toBe("My draft");
+        await component.saveEditWorkItem(held);
+        expect(await store.listModifiedEvents()).toHaveLength(0);
+        await store.saveClientBundle(bundle());
+        await component.load();
+        expect(taskByPk(PK_TASK).editing).toBe(true);
+        expect(taskByPk(PK_TASK).can_edit_ui).toBe(true);
+        expect(component.wiValues.title).toBe("My draft");
+    });
+
+    it("keeps an open new task local when the person becomes protected", async () => {
+        onLine(false);
+        await openPerson();
+        component.startCreateWorkItem();
+        component.wiValues.title = "Local task";
+        await store.saveClientBundle(protection());
+        await component.load();
+        expect(component.newTaskHeld).toBe(true);
+        await component.saveCreateWorkItem();
+        expect(component.creatingWorkItem).toBe(true);
+        expect(component.wiValues.title).toBe("Local task");
+        expect(await store.listModifiedEvents()).toHaveLength(0);
+        await store.saveClientBundle(bundle());
+        await component.load();
+        expect(component.newTaskHeld).toBe(false);
+        expect(component.wiValues.title).toBe("Local task");
+    });
+
+    it("does not turn a new contact into an independent one if its case becomes held", async () => {
+        onLine(false);
+        await openPerson();
+        component.startCreate();
+        component.createCasePk = "case-A";
+        component.createDocTypePk = "dt1";
+        component.onCreateDocTypeChange();
+        component.editValues.dauer = "31";
+        await store.saveClientBundle(protection());
+        await component.load();
+        expect(component.selectedCaseHeld).toBe(true);
+        expect(component.caseOptions).toEqual([{ value: "case-A", label: "Record" }]);
+        await component.saveCreate();
+        expect(component.creating).toBe(true);
+        expect(component.createCasePk).toBe("case-A");
+        expect(component.editValues.dauer).toBe("31");
+        expect(await store.listModifiedEvents()).toHaveLength(0);
+        component.cancelCreate();
+        component.startCreate();
+        expect(component.caseOptions).toEqual([]);
+        expect(component.selectedCaseHeld).toBe(false);
+    });
+
+    it("does not attach typed text to another version even when the new version is held", async () => {
+        onLine(false);
+        await openPerson();
+        component.startEdit(eventByPk(PK_EVENT));
+        component.editValues.dauer = "49";
+        const fresh = protection();
+        fresh.events[0].updated_at = "2026-11-02T10:00:00+00:00";
+        await store.saveClientBundle(fresh);
+        await component.load();
+        expect(eventByPk(PK_EVENT).editing).toBe(false);
+        expect(eventByPk(PK_EVENT).data_fields.dauer).toBe("5");
+    });
+
+    it("blocks only a direct person hold for a task with no server counterpart", async () => {
+        onLine(false);
+        await openPerson();
+        const task = await window.offlineEdit.markWorkItemNew(PK_CLIENT, { title: "Local task" });
+        await store.saveClientBundle(protection());
+        await component.load();
+        expect(taskByPk(task.pk)).toMatchObject({
+            title: "Local task", active_legal_hold: true, can_edit_ui: false,
+        });
+        expect((await store.listOfflineWorkItemsAggregated()).find(w => w.pk === task.pk))
+            .toMatchObject({ title: "Local task", active_legal_hold: true, can_edit: false });
+        const inherited = bundle();
+        inherited.client.active_legal_hold = true;
+        inherited.client.can_create_workitem = true;
+        await store.saveClientBundle(inherited);
+        await component.load();
+        expect(taskByPk(task.pk).active_legal_hold).not.toBe(true);
+        expect(taskByPk(task.pk).can_edit_ui).toBe(true);
+        expect((await store.listOfflineWorkItemsAggregated()).find(w => w.pk === task.pk).can_edit).toBe(true);
+        expect((await store.getOfflineEvent(task.pk)).data.formData.title).toBe("Local task");
+    });
+
+    it("protects only locally created contacts assigned to a held case in the dossier and feed", async () => {
+        onLine(false);
+        await openPerson();
+        const local = await window.offlineEdit.markEventNew(PK_CLIENT, "dt1", { dauer: "12" }, { casePk: "case-A" });
+        const free = await window.offlineEdit.markEventNew(PK_CLIENT, "dt1", { dauer: "7" });
+        const fresh = protection();
+        await store.saveClientBundle(fresh);
+        await component.load();
+        expect(eventByPk(local.pk)).toMatchObject({ active_legal_hold: true, can_edit_ui: false });
+        expect(eventByPk(free.pk)).toMatchObject({ active_legal_hold: false, can_edit_ui: true });
+        const feed = await store.listOfflineEventsAggregated();
+        expect(feed.find(e => e.pk === local.pk).active_legal_hold).toBe(true);
+        expect(feed.find(e => e.pk === free.pk).active_legal_hold).not.toBe(true);
+        fresh.cases[0].active_legal_hold = false;
+        await store.saveClientBundle(fresh);
+        await component.load();
+        expect(eventByPk(local.pk).can_edit_ui).toBe(true);
+        expect((await store.getOfflineEvent(local.pk)).data.formData.dauer).toBe("12");
+    });
+
+    it.each(["dossier", "feed"])("keeps a local case contact read-only with a previous version 4 bundle in the %s", async (view) => {
+        onLine(false);
+        await openPerson();
+        const local = await window.offlineEdit.markEventNew(PK_CLIENT, "dt1", { dauer: "12" }, { casePk: "case-A" });
+        const free = await window.offlineEdit.markEventNew(PK_CLIENT, "dt1", { dauer: "7" });
+        await store.saveClientBundle(protection());
+        const row = await store.getDecrypted("clients", PK_CLIENT);
+        delete row.data.heldCases;
+        await store.putEncrypted("clients", row);
+
+        await component.load();
+        const events = view === "dossier" ? component.data.events : await store.listOfflineEventsAggregated();
+        expect(events.find(event => event.pk === local.pk)).toMatchObject({ active_legal_hold: true, can_edit: false });
+        expect(events.find(event => event.pk === free.pk).active_legal_hold).not.toBe(true);
+        expect((await store.getOfflineEvent(local.pk)).data.formData.dauer).toBe("12");
+    });
+
+    it("distinguishes a case hold from a task creation restriction in the dossier", async () => {
+        onLine(false);
+        await openPerson();
+        const snapshot = bundle();
+        snapshot.client.active_legal_hold = true;
+        snapshot.client.can_create_workitem = false;
+        snapshot.client.workitems_held = false;
+        await store.saveClientBundle(snapshot);
+        await component.load();
+
+        expect(component.newTaskHeld).toBe(false);
+        expect(component.canCreateWorkItem).toBe(false);
+    });
+
+    it("distinguishes a case hold from a task creation restriction for unsynced tasks", async () => {
+        onLine(false);
+        await openPerson();
+        const task = await window.offlineEdit.markWorkItemNew(PK_CLIENT, { title: "Local task" });
+        const snapshot = bundle();
+        snapshot.client.active_legal_hold = true;
+        snapshot.client.can_create_workitem = false;
+        snapshot.client.workitems_held = false;
+        await store.saveClientBundle(snapshot);
+        await component.load();
+
+        expect(taskByPk(task.pk)).toMatchObject({ active_legal_hold: false, can_edit_ui: true });
+        expect((await store.listOfflineWorkItemsAggregated()).find(workitem => workitem.pk === task.pk))
+            .toMatchObject({ active_legal_hold: false, can_edit: true });
     });
 });

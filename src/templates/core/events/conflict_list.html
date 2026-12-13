@@ -7,6 +7,7 @@
 <div x-data="conflictList" x-init="load" data-testid="conflict-list-view" class="space-y-6"
      data-reason-not-found="{% trans 'Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen' %}"
      data-reason-invalid="{% trans 'Vom Server als ungültig abgelehnt' %}"
+     data-reason-legal-hold="{% trans 'Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät.' %}"
      data-reason-forbidden="{% trans 'Keine Berechtigung' %}"
      data-reason-unexpected-response="{% trans 'Unerwartete Server-Antwort' %}"
      data-confirm-discard="{% trans 'Wirklich verwerfen? Diese Aktion kann nicht rückgängig gemacht werden.' %}"

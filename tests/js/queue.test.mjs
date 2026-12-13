@@ -329,3 +329,22 @@ describe("unreadable queue counter after the work was done", () => {
     });
 });
 
+
+it("retains a held queue entry without storing hold information in the clear or retrying it", async () => {
+    const store = makeStore([record()]);
+    window.offlineStore = store;
+    global.fetch = vi.fn(async () => resp({
+        status: 422,
+        json: async () => ({ error: "invalid", errors: {
+            __all__: [{ code: "active_legal_hold", message: "Private reference" }],
+        } }),
+    }));
+    await offlineQueue.replayQueue();
+    await offlineQueue.replayQueue();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(store.deleteRow).not.toHaveBeenCalled();
+    expect(store._rows[0]).toMatchObject({
+        localStatus: "dead", deadReason: "invalid", data: { rejectedByHold: true, body: "{}" },
+    });
+    expect(JSON.stringify(store._rows[0])).not.toContain("Private reference");
+});

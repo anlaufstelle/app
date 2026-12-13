@@ -44,7 +44,7 @@
             <p class="text-sm text-yellow-900" x-show="editing">
                 {% trans "Diese Aufgabe ist auf diesem Gerät offline nicht verfügbar." %}
             </p>
-            <a href="/workitems/new/" x-show="creating" class="mt-2 inline-flex min-h-[44px] items-center text-sm text-accent hover:underline">
+            <a :href="onlineCreateHref" x-show="creating" class="mt-2 inline-flex min-h-[44px] items-center text-sm text-accent hover:underline">
                 {% trans "Online öffnen" %}
             </a>
         </div>
@@ -54,6 +54,9 @@
     {# assignable_users -> keine Form. Ein trotzdem gequeuetes Assistant-WorkItem #}
     {# replayt gegen den StaffRequiredMixin-Create-View zu 403 ("revoked"); die   #}
     {# Sackgasse wird hier im UI vermieden. #}
+    <template x-if="protectedRecord">
+        {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+    </template>
     <template x-if="showAssistantGate">
         <div class="bg-yellow-50 border border-yellow-200 rounded-[10px] p-4" data-testid="offline-workitem-create-gate">
             <p class="text-sm text-yellow-900" x-show="creating">

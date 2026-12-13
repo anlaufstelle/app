@@ -469,6 +469,9 @@
             // WORKITEM_STATUS. Weiterhin KEIN Roh-Body an die UI; bei Status-
             // Rows zusaetzlich der Ziel-Status aus dem gequeuten Body.
             const patterns = (typeof self !== "undefined" && self.URL_PATTERNS) || null;
+            if (entry.localStatus === "dead" && r.data?.rejectedByHold === true) {
+                entry.deadReason = "legal-hold";
+            }
             const conflict = (r.data && r.data.conflict) || null;
             const serverState = (conflict && conflict.serverState) || null;
             if (serverState && serverState.updated_at) {

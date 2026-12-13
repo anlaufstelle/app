@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 00:57+0100\n"
+"POT-Creation-Date: 2026-12-13 01:03+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19455,3 +19455,11 @@ msgstr "Nach Autor/in"
 #: src/templates/core/knowledge/statistic.html:74
 msgid "Summe im Zeitverlauf"
 msgstr "Summe im Zeitverlauf"
+
+#: templates/core/clients/offline_detail.html:26 templates/core/events/conflict_list.html:10
+msgid "Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät."
+msgstr "Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät."
+
+#: src/templates/core/clients/offline_detail.html:17
+msgid "Aufbewahrungssperre (Legal Hold). Ihre Eingabe ist nur im geöffneten Formular sichtbar. Nach Aufhebung der Sperre können Sie weiterarbeiten."
+msgstr "Aufbewahrungssperre (Legal Hold). Ihre Eingabe ist nur im geöffneten Formular sichtbar. Nach Aufhebung der Sperre können Sie weiterarbeiten."

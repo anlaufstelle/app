@@ -324,6 +324,8 @@
             workitem: null,
             moduleDisabled: false,
             clientRoster: [],
+            requestedClientBlocked: false,
+            requestedClientHeld: false,
             loading: true,
             // Facility-Meta-Bundle (getOfflineFacility) bzw. null, wenn nicht
             // vorbereitet/abgelaufen.
@@ -372,6 +374,8 @@
                 if (this.editing && this.$el?.dataset.wiEditTitle) {
                     document.title = this.$el.dataset.wiEditTitle;
                 }
+                const client = this.requestedClient;
+                this.requestedClientBlocked = this.creating && Boolean(client);
                 try {
                     // Refs #1524 (#1499): siehe offlineEventCreate.init —
                     // erst auf die Krypto-Hydration warten, dann lesen (sonst
@@ -402,10 +406,16 @@
                                 this.clientRoster = localClient?.assignableUsers || [];
                             }
                         }
-                    } else if (this.clientsEnabled && store && store.listOfflineClientsDetailed) {
-                        this.clients = (await store.listOfflineClientsDetailed()) || [];
-                        const client = new URLSearchParams(location.search).get("client");
-                        if (this.clients.some((record) => record.pk === client)) this.clientPk = client;
+                    } else {
+                        const people = this.clientsEnabled ? await store?.listOfflineClientsDetailed?.() ?? [] : [];
+                        this.clients = people.filter(row => row.can_create_workitem !== false && !row.workitems_held);
+                        // Keep a bookmarked task attached to the requested person.
+                        const requested = people.find(row => row.pk === client);
+                        this.requestedClientHeld = this.canCreateWorkItem && requested?.workitems_held === true;
+                        if (this.clients.includes(requested)) {
+                            this.requestedClientBlocked = false;
+                            this.clientPk = client;
+                        }
                     }
                 } catch (e) {
                     // eslint-disable-next-line no-console
@@ -416,6 +426,13 @@
 
             get showClientPicker() {
                 return this.creating && this.clientsEnabled;
+            },
+            get requestedClient() {
+                return new URLSearchParams(location.search).get("client") || "";
+            },
+            get onlineCreateHref() {
+                const client = this.requestedClient;
+                return client ? `/workitems/new/?${new URLSearchParams({ client })}` : "/workitems/new/";
             },
 
             get workitemDocumentTypes() {
@@ -516,24 +533,32 @@
             // oeffnen). Unterscheidet sich absichtlich vom Assistenz-Gate:
             // dort IST ein Bundle da, es fehlt nur die Staff+-Berechtigung.
             get showUnavailable() {
-                return !this.moduleDisabled && !this.loading && !this.saved && !(this.editing ? this.workitem : this.hasFacility);
+                return !this.moduleDisabled && !this.loading && !this.saved && (
+                    !(this.editing ? this.workitem : this.hasFacility) ||
+                    (this.canCreateWorkItem && this.requestedClientBlocked && !this.requestedClientHeld)
+                );
             },
             get showAssistantGate() {
-                return !this.moduleDisabled && !this.loading && !this.saved && !this.showUnavailable && !this.showForm;
+                return !this.moduleDisabled && !this.loading && !this.saved && !this.protectedRecord &&
+                    !this.showUnavailable && !this.showForm;
             },
             get showForm() {
-                return !this.moduleDisabled && !this.loading && !this.saved && (this.editing ? this.canEditWorkItem : this.canCreateWorkItem);
+                return !this.moduleDisabled && !this.loading && !this.saved && !this.requestedClientBlocked &&
+                    (this.editing ? this.canEditWorkItem : this.canCreateWorkItem);
             },
             get canEditWorkItem() {
                 const task = this.workitem;
-                return task?.can_edit === true && !task.statusChange &&
+                return task?.can_edit === true && !task.active_legal_hold && !task.statusChange &&
                     !["conflict", "dead"].includes(task.localStatus);
             },
             get showConflictLink() {
                 return this.workitem?.statusChange || ["conflict", "dead"].includes(this.workitem?.localStatus);
             },
+            get protectedRecord() {
+                return this.requestedClientHeld || this.workitem?.active_legal_hold === true;
+            },
             get editForbidden() {
-                return this.editing && this.workitem?.can_edit !== true;
+                return this.editing && (this.protectedRecord || this.workitem?.can_edit !== true);
             },
 
             // ── Person-Picker ───────────────────────────────────────────────
@@ -543,7 +568,7 @@
 
             async saveCreate() {
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
-                if (this.moduleDisabled || this.saving || (this.editing && !this.showForm)) return;
+                if (this.moduleDisabled || this.saving || this.requestedClientBlocked || (this.editing && !this.showForm)) return;
                 this.saving = true;
                 // The type choice points to the error line, so both are cleared together.
                 this.wiError = "";

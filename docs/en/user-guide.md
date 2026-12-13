@@ -1106,6 +1106,10 @@ The installed app behaves like a regular program and is accessible via the Start
 
 ### Offline Capture (Streetwork)
 
+**Legal holds when working offline.** The dossier and the lists show the last known protection status of people, cases, contacts and tasks. If the app learns about a hold before you save, your input remains visible in the open form. Keep the form open. Once the hold has been lifted and the dossier has been refreshed, you can continue if the record is unchanged.
+
+If a hold prevents a locally saved change from syncing, your draft stays on your device. Open `/offline/conflicts/` and check the notice under **Non-transferable**. Select **Try again** once the hold has been lifted. **Discard** removes your local change.
+
 **Offline tasks.** The task creation form offers locally prepared document types and their fields. Use those fields for details. The title is stored unencrypted.
 
 “Last contact” in the person list and offline bundle, and the ordering of person suggestions, use only contacts that are not deleted and whose document type is visible to the current role. With no visible contact the value is empty. Contacts older than the bundle event list’s 90-day window still count toward this value.
@@ -1463,6 +1467,8 @@ holds at `/system/legal-holds/`.
 
 While a legal hold is active, the person, case, event or task page shows **Legal hold · Read-only** below its heading. The entries in the lists of persons, cases, contacts, tasks, files and activities, in both trash bins and under **Privacy → Data subject rights** carry the same status, also when the hold comes from a linked record. The same status marks the contacts, cases and tasks in the person record, protected files with their prior versions in the record, the entries on the start page, in the timeline (house bans included) and in the search, the lists of deletion and rectification requests, held persons when merging and the articles under **Article legal holds**. Neither the reason for the hold nor the record a hold comes from is shown there. Reading and **Manage legal hold** remain available. Editing, deleting and changes to related episodes, goals, tasks, links and files are blocked; the corresponding buttons are missing, and so is **delete permanently** on protected files. A file is also protected when one of its prior versions belongs to another, held person after an undone merge; the record, the file overview and the confirmation page then show only the status, without naming the other person. An open timeline picks up a hold being set or lifted with its next refresh. In the trash bins, held entries offer neither **Restore** nor **Anonymize permanently now**; **Undo merge** is missing while either of the two persons is held. In the task inbox, tasks of a held person have no status buttons. Held cases and tasks cannot be selected for bulk actions; the preview of a bulk action leaves out held entries with “An active legal hold protects this record.” wherever the action would be refused. Deletion and rectification requests can still be made; they are approved only after the hold has been lifted. Until then, the review pages for deletion, merge, downgrade, rectification and article deletion requests carry the same status and offer only **Reject**. A merge can neither be carried out nor requested while either of the two persons is held. If you open a blocked form from a saved address, you return to the record, which shows “An active legal hold protects this record.” You can still record new contacts for a person under hold, and **Document contact** stays in the person record. A case under hold accepts no new contacts. During a hold, new entries count as case activity as usual. Changes recorded offline for records that have since been put on hold are rejected during synchronization; they remain under **Unsynced changes** for review.
 
+Offline views show the last known hold status. You can still add a new contact without linking it to a case. A direct hold on the person also prevents you from creating a new task for that person. Once the last applicable hold ends, refresh the dossier online to see the available actions again.
+
 The nightly run proposes expired events with additional details; two different eligible people
 with **deletion confirmation** permission must approve. Deferral protects until
 its date. Rejection deletes nothing; a new proposal can appear after the retry
@@ -1495,5 +1501,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 5c7b2d5f147a848a09a9c7c332e6feba9963a9ce -->
-<!-- translation-date: 2026-12-11 -->
+<!-- source-hash: bd7ad01125b9ce9fafee1b255932245be083003c -->
+<!-- translation-date: 2026-12-12 -->

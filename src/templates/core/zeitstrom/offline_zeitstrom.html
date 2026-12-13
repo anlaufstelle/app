@@ -186,6 +186,9 @@
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-event-soft text-event-deep">{% trans "Kontakt" %}</span>
                         {# Dokumentationstyp (Rohname aus dem Bundle). #}
                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-soft" x-text="ev.documentTypeName"></span>
+                        <template x-if="ev.activeLegalHold">
+                            {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+                        </template>
                         {# Person: Pseudonym (Link) | "Anonym" (personlos) |       #}
                         {# "Person offline entfernt" (verwaistes ungesyncte Event). #}
                         <template x-if="ev.hasPerson">

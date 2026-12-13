@@ -82,6 +82,26 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
+it.each([true, false])("preserves a held edit without a second automatic attempt (replay %s)", async (replay) => {
+    await saveEdit(PK_A, { dauer: "11" });
+    const post = vi.fn(async () => rejection({
+        __all__: [{ code: "active_legal_hold", message: "Private reference" }],
+    }));
+    vi.stubGlobal("fetch", post);
+    const [record] = await store.listModifiedEvents();
+    const result = await window.offlineEdit.replayModifiedEvent(record, { replay });
+
+    expect(result).toMatchObject({ status: "dead", deadReason: "legal-hold" });
+    const [dead] = await store.listDeadEvents();
+    expect(dead.data.deadReason).toBe("legal-hold");
+    expect(JSON.parse(dead.data.lastError)).toEqual({ __all__: ["active_legal_hold"] });
+    expect(dead.data.formData).toEqual({ dauer: "11" });
+    await window.offlineEdit.replayAllModifiedEvents();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(await store.retryDeadEvent(PK_A)).toBe("modified");
+    expect(await store.hasReplayableWork()).toBe(true);
+});
+
 describe("a background replay rejected with 422", () => {
     it("moves the edit to the failed changes with field names and error codes only", async () => {
         await saveEdit(PK_A, { dauer: "11" });

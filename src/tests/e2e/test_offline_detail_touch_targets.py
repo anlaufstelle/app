@@ -267,3 +267,138 @@ class TestOfflineDetailTouchTargets:
             with suppress(Exception):
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
             context.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_offline_hold_after_opening_keeps_the_draft_and_marks_the_person(browser, base_url, e2e_env, width):
+    """The device learns about a hold on reconnect, after a real offline edit."""
+    person, event, task = _seed_client_with_event_and_workitem(e2e_env)
+    note = "Local draft " + uuid.uuid4().hex[:8]
+    reason = "Private reference " + uuid.uuid4().hex[:8]
+    with browser.new_context(locale="de-DE", viewport={"width": width, "height": 844}) as context:
+        page = context.new_page()
+        page.set_default_timeout(20000)
+        _do_real_login(page, base_url)
+        wait_for_active_service_worker(page)
+        assert _cache_bundle(page, person)["ok"]
+        _go_offline(page)
+        url = f"{base_url}/clients/{person}/"
+        page.goto(url, wait_until="domcontentloaded")
+        expect(page.get_by_test_id("offline-new-workitem-btn")).to_be_visible()
+        expect(page.get_by_test_id(f"offline-wi-edit-btn-{task}")).to_be_visible()
+        page.get_by_test_id(f"offline-edit-btn-{event}").click()
+        page.get_by_test_id("offline-edit-input-notiz").fill(note)
+
+        _shell(
+            e2e_env,
+            "from core.models import Client, LegalHold, User;"
+            f" person = Client.objects.get(pk='{person}');"
+            " LegalHold.objects.create(facility=person.facility, target_type='Client', target_id=person.pk,"
+            f" created_by=User.objects.get(username='emma'), reason={reason!r})",
+        )
+        page.get_by_test_id("offline-edit-save").click()
+        expect(page.get_by_test_id("event-unsynced-badge")).to_be_visible()
+
+        with page.expect_response(
+            lambda response: f"/events/{event}/edit/" in response.url and response.request.method == "POST"
+        ) as sent:
+            context.set_offline(False)
+            page.evaluate("window.dispatchEvent(new Event('online'))")
+        assert sent.value.status == 422
+        event_card = page.get_by_test_id("offline-event")
+        expect(event_card.get_by_test_id("event-dead-badge")).to_be_visible()
+        expect(event_card.get_by_text("Ihr Entwurf bleibt auf diesem Gerät.", exact=False)).to_be_visible()
+        expect(event_card.get_by_text(note, exact=True)).to_be_visible()
+        assert _cache_bundle(page, person)["ok"]
+        _go_offline(page)
+        page.reload(wait_until="domcontentloaded")
+
+        for area in ("offline-client-header", "offline-event", "offline-workitem"):
+            badge = page.get_by_test_id(area).get_by_test_id("legal-hold-status")
+            expect(badge).to_be_visible()
+            expect(badge).to_contain_text("Aufbewahrungssperre (Legal Hold)")
+            expect(badge).to_contain_text("Schreibgeschützt")
+        expect(page.get_by_test_id(f"offline-edit-btn-{event}")).to_have_count(0)
+        expect(page.get_by_test_id(f"offline-wi-edit-btn-{task}")).to_have_count(0)
+        expect(page.get_by_test_id("offline-new-workitem-btn")).to_be_hidden()
+        expect(page.get_by_test_id("offline-new-event-btn")).to_be_visible()
+        expect(event_card.get_by_text(note, exact=True)).to_be_visible()
+        expect(page.get_by_text(reason, exact=False)).to_have_count(0)
+        assert page.evaluate(
+            """async (pk) => {
+                const entry = await window.offlineStore.getOfflineEvent(pk);
+                return [entry.localStatus, entry.data.formData.notiz];
+            }""",
+            event,
+        ) == ["dead", note]
+        assert (
+            _shell(
+                e2e_env,
+                f"from core.models import Event; print(Event.objects.get(pk='{event}').data_json['notiz'])",
+            )[-1]
+            == "E2E-Touch"
+        )
+
+
+@pytest.mark.parametrize(("kind", "width"), [("event", 390), ("workitem", 1280)])
+def test_hold_during_reconnect_preserves_the_open_form_before_save(browser, base_url, e2e_env, kind, width):
+    """A new snapshot can protect the record while the draft is still only in the open form."""
+    person, event, task = _seed_client_with_event_and_workitem(e2e_env)
+    text = "Typed locally " + uuid.uuid4().hex[:8]
+    item = kind == "workitem"
+    trigger = f"offline-wi-edit-btn-{task}" if item else f"offline-edit-btn-{event}"
+    field = "offline-wi-input-title" if item else "offline-edit-input-notiz"
+    save = "offline-wi-edit-save" if item else "offline-edit-save"
+    with browser.new_context(locale="de-DE", viewport={"width": width, "height": 844}) as context:
+        page = context.new_page()
+        page.set_default_timeout(20000)
+        _do_real_login(page, base_url)
+        wait_for_active_service_worker(page)
+        assert _cache_bundle(page, person)["ok"]
+        _go_offline(page)
+        page.goto(f"{base_url}/clients/{person}/", wait_until="domcontentloaded")
+        page.get_by_test_id(trigger).click()
+        entry = page.get_by_test_id(field)
+        original = entry.input_value()
+        entry.fill(text)
+        expect(page.get_by_test_id(save)).to_be_visible()
+
+        hold = _shell(
+            e2e_env,
+            "from core.models import Client, LegalHold, User;"
+            f" person = Client.objects.get(pk='{person}');"
+            " hold = LegalHold.objects.create(facility=person.facility, target_type='Client', target_id=person.pk,"
+            " created_by=User.objects.get(username='emma'), reason='Temporary protection'); print(hold.pk)",
+        )[-1]
+        context.set_offline(False)
+        assert _cache_bundle(page, person)["ok"]
+        page.evaluate("window.dispatchEvent(new Event('offline-sync-finished'))")
+        expect(page.get_by_test_id("offline-client-header").get_by_test_id("legal-hold-status")).to_be_visible()
+        expect(entry).to_be_visible()
+        expect(entry).to_have_value(text)
+        expect(entry).to_be_disabled()
+        expect(page.get_by_test_id("offline-held-draft")).to_be_visible()
+        expect(page.get_by_test_id(save)).to_be_hidden()
+        expect(page.get_by_test_id(trigger)).to_have_count(0)
+        assert page.evaluate("async () => (await window.offlineStore.listModifiedEvents()).length") == 0
+
+        server_value = (
+            f"WorkItem.objects.get(pk='{task}').title"
+            if item
+            else f"Event.objects.get(pk='{event}').data_json['notiz']"
+        )
+        result = _shell(
+            e2e_env,
+            "from django.utils import timezone; from core.models import Event, LegalHold, WorkItem;"
+            f" hold = LegalHold.objects.get(pk='{hold}');"
+            " LegalHold.objects.filter(pk=hold.pk).update(dismissed_at=timezone.now(), dismissed_by=hold.created_by);"
+            f" print({server_value})",
+        )
+        assert result[-1] == original
+        assert _cache_bundle(page, person)["ok"]
+        page.evaluate("window.dispatchEvent(new Event('offline-sync-finished'))")
+        expect(page.get_by_test_id("offline-client-header").get_by_test_id("legal-hold-status")).to_have_count(0)
+        expect(entry).to_have_value(text)
+        expect(entry).to_be_enabled()
+        expect(page.get_by_test_id(save)).to_be_visible()
+        expect(page.get_by_test_id("offline-held-draft")).to_have_count(0)

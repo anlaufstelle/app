@@ -128,7 +128,12 @@
                                 <template x-if="wi.readOnly">
                                     <div class="min-w-0">
                                         <span class="break-words text-[14px] font-semibold text-ink" x-text="wi.title"></span>
-                                        <div class="text-[12px] text-ink-muted">{% trans "Keine Berechtigung für diese Aufgabe." %}</div>
+                                        <template x-if="wi.activeLegalHold">
+                                            {% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}
+                                        </template>
+                                        <template x-if="wi.showPermissionNotice">
+                                            <div class="text-[12px] text-ink-muted">{% trans "Keine Berechtigung für diese Aufgabe." %}</div>
+                                        </template>
                                     </div>
                                 </template>
                                 {# Item-Typ (Hinweis hebt sich vom Standard-„Aufgabe" ab). #}

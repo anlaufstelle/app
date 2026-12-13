@@ -90,6 +90,9 @@ class TestBundleClientFields:
             "field_metadata",
             "hidden_read_slugs",
             "is_active",
+            "active_legal_hold",
+            "workitems_held",
+            "can_create_workitem",
             "can_view_cases",
             # Refs #1529/#1499: Letzter-Kontakt-Spaltenwert fuer die
             # Offline-Personenliste (Max(events__occurred_at), wie ClientListView).

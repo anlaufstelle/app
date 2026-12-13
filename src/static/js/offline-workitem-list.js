@@ -78,9 +78,11 @@
             title: task.title || "",
             pseudonym: task.pseudonym || "",
             href: hasPerson && task.clientPk ? "/clients/" + task.clientPk + "/" : "",
-            editHref: task.can_edit === true ? editHref : "",
-            readOnly: task.can_edit !== true,
-            canChangeStatus: (task.can_change_status ?? task.can_edit) === true &&
+            activeLegalHold: task.active_legal_hold === true,
+            editHref: task.can_edit === true && !task.active_legal_hold ? editHref : "",
+            readOnly: task.can_edit !== true || task.active_legal_hold === true,
+            showPermissionNotice: task.can_edit !== true && !task.active_legal_hold,
+            canChangeStatus: !task.active_legal_hold && (task.can_change_status ?? task.can_edit) === true &&
                 Boolean(task.updated_at) && Boolean(STATUS_TRANSITIONS[status]) && !task.statusChange &&
                 (!task.localStatus || task.localStatus === "clean"),
             hasPerson: hasPerson,

@@ -129,6 +129,7 @@
                 this._deadReasonText = {
                     "not-found": ds.deadReasonNotFound || "",
                     invalid: ds.deadReasonInvalid || "",
+                    "legal-hold": ds.deadReasonLegalHold || "",
                     forbidden: ds.deadReasonForbidden || "",
                     "unexpected-response": ds.deadReasonUnexpectedResponse || "",
                 };
@@ -214,7 +215,8 @@
             // eine leere Liste), es ist damit der Bundle-Level-Staff+-Marker.
             // Assistenz sieht so weder Button noch (via can_edit) Edit.
             get canCreateWorkItem() {
-                return this.workitemsEnabled && this.assignableUsers.length > 0;
+                return this.workitemsEnabled && this.assignableUsers.length > 0 && !this.newTaskHeld &&
+                    this.data?.client?.can_create_workitem !== false;
             },
             get showLoading() {
                 return this.loading && !this.available;
@@ -310,6 +312,8 @@
                             const hidden = new Set(ev.hidden_read_slugs || []);
                             const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
                             return Object.assign({}, ev, {
+                                // Alpine treats an undefined dotted x-bind as a present disabled attribute.
+                                active_legal_hold: Boolean(ev.active_legal_hold),
                                 occurred_at_fmt: this.formatTs(ev.occurred_at),
                                 data_fields_pairs: readSlugs.map((slug) => this.displayField(slug, fields[slug], metadata.get(slug))),
                                 has_data_fields: readSlugs.length > 0,
@@ -317,6 +321,7 @@
                                 is_conflict: isConflict,
                                 is_dead: isDead,
                                 dead_reason_text: isDead ? this._deadReasonText[ev.deadReason] || "" : "",
+                                hold_rejection: isDead && ev.deadReason === "legal-hold",
                                 // Refs #1111: Edit-Affordanz + Edit-Form-Sichtbarkeit als
                                 // per-Event-Booleans vorberechnen. Der @alpinejs/csp-Build
                                 // (Architektur-Guard) verbietet Method-Calls mit Argumenten
@@ -348,13 +353,16 @@
                             const isConflict = wi.localStatus === "conflict";
                             const isDead = wi.localStatus === "dead";
                             return Object.assign({}, wi, {
+                                active_legal_hold: Boolean(wi.active_legal_hold),
                                 is_unsynced: isUnsynced,
                                 is_conflict: isConflict,
                                 is_dead: isDead,
                                 dead_reason_text: isDead ? this._deadReasonText[wi.deadReason] || "" : "",
+                                hold_rejection: isDead && wi.deadReason === "legal-hold",
                                 // Edit-Affordanz nur wo der Replay durchginge (can_edit
                                 // aus dem Bundle bzw. bereits unsynced), nie bei Konflikt.
-                                can_edit_ui: Boolean((wi.can_edit || isUnsynced) && !isConflict && !wi.active_legal_hold),
+                                can_edit_ui: Boolean((wi.can_edit || isUnsynced) && !isConflict &&
+                                    !wi.active_legal_hold && wi.deadReason !== "legal-hold"),
                                 editing: false,
                                 item_type_label: this._workItemLabels.itemType[wi.item_type] || "",
                                 priority_label: this._workItemLabels.priority[wi.priority] || "",
@@ -387,9 +395,10 @@
                     // live on the component and survive anyway). Read the open
                     // entry only now, right before the assignment: a load()
                     // that started while the form was open must not revive it
-                    // after saveEdit()/cancelEdit() closed it meanwhile. An
-                    // entry that is gone or no longer editable (e.g. turned
-                    // into a conflict) stays closed, and so does one whose
+                    // after saveEdit()/cancelEdit() closed it meanwhile. A
+                    // newly held entry keeps a read-only view of the typed
+                    // draft while its key, version and content still match.
+                    // A missing entry or conflict stays closed, as does one whose
                     // updated_at changed: saving sends that token, so the old
                     // field values would overwrite the newer server state
                     // without the server's conflict check noticing. The same
@@ -400,7 +409,7 @@
                     // compares against the state at opening time.
                     const sameEntry = (open, keys) => (next) =>
                         next.pk === open.pk &&
-                        next.can_edit_ui &&
+                        (next.can_edit_ui || (next.active_legal_hold && !next.is_dead && !next.is_conflict)) &&
                         (next.updated_at || "") === (open.updated_at || "") &&
                         _entryFingerprint(next, keys) === _entryFingerprint(open, keys);
                     const openEvent = ((this.data && this.data.events) || []).find((e) => e.editing);
@@ -606,6 +615,7 @@
             // verhaltensneutral). Refs #1828: auch der fileNote-Callback lebt
             // jetzt dort und wird als dritter Parameter durchgereicht.
             startEdit(ev) {
+                if (ev.active_legal_hold) return;
                 // Refs #2720: a rejected edit opens with the server's field
                 // errors (names + codes only, no values) above the form.
                 this.editError = ev.is_dead ? this._deadFieldErrorText(ev.last_error) : "";
@@ -677,8 +687,19 @@
             get caseOptions() {
                 const cases = (this.data && this.data.cases) || [];
                 return cases
-                    .filter((c) => c.status === "open" && !c.active_legal_hold)
+                    // Preserve the disabled selection in a draft when a hold arrives.
+                    .filter((c) => c.status === "open" && (
+                        !c.active_legal_hold || (this.creating && c.pk === this.createCasePk)
+                    ))
                     .map((c) => ({ value: c.pk, label: c.title }));
+            },
+            get selectedCaseHeld() {
+                return Boolean(this.createCasePk && this.data?.cases?.some(
+                    record => record.pk === this.createCasePk && record.active_legal_hold
+                ));
+            },
+            get newTaskHeld() {
+                return this.data?.workitemsHeld === true;
             },
             get hasCaseOptions() {
                 return this.caseOptions.length > 0;
@@ -742,6 +763,7 @@
             },
 
             async saveCreate() {
+                if (this.selectedCaseHeld) return;
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
                 if (this.saving) return;
                 this.saving = true;
@@ -793,6 +815,7 @@
                 }
             },
             async saveEdit(ev) {
+                if (ev.active_legal_hold) return;
                 if (window.appDateFields && !window.appDateFields.validate(this.$el)) return;
                 if (this.saving) return;
                 this.saving = true;
@@ -868,7 +891,7 @@
                 return today;
             },
             startCreateWorkItem() {
-                if (!this.workitemsEnabled) return;
+                if (!this.workitemsEnabled || this.newTaskHeld || this.data?.client?.can_create_workitem === false) return;
                 this.wiValidationActive = false;
                 this.wiError = "";
                 this.lastSyncResult = "";
@@ -887,7 +910,7 @@
                 this._focusAfterRender('[data-testid="offline-new-workitem-btn"]');
             },
             startEditWorkItem(wi) {
-                if (!this.workitemsEnabled) return;
+                if (!this.workitemsEnabled || wi.active_legal_hold) return;
                 this.wiValidationActive = false;
                 // Refs #2720: a rejected edit opens with the server's field errors.
                 this.wiError = wi.is_dead ? this._deadFieldErrorText(wi.last_error) : "";
@@ -914,7 +937,7 @@
                 this.wiError = "";
             },
             async saveCreateWorkItem() {
-                if (!this.workitemsEnabled || this.saving) return;
+                if (!this.workitemsEnabled || this.saving || this.newTaskHeld || this.data?.client?.can_create_workitem === false) return;
                 this.saving = true;
                 this.wiError = "";
                 try {
@@ -950,7 +973,7 @@
                 }
             },
             async saveEditWorkItem(wi) {
-                if (!this.workitemsEnabled || this.saving) return;
+                if (!this.workitemsEnabled || this.saving || wi.active_legal_hold) return;
                 this.saving = true;
                 this.wiError = "";
                 try {

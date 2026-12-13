@@ -37,6 +37,7 @@
         var hasPerson = Boolean(pseudonym);
         return {
             pk: ev.pk,
+            activeLegalHold: ev.active_legal_hold === true,
             documentTypeName: ev.document_type_name || "",
             documentType: ev.document_type_pk || "",
             date: window.offlineFormFields.wallTimeInput(ev.occurred_at).slice(0, 10),

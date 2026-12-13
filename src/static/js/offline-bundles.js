@@ -61,6 +61,7 @@
             document_types: bundle.document_types || [],
             workitems: bundle.workitems || [],
             heldEvents: (bundle.events || []).filter((event) => event.active_legal_hold).map((event) => event.pk),
+            heldCases: (bundle.cases || []).filter((record) => record.active_legal_hold).map((record) => record.pk),
             // Refs #1398 (P3): zuweisbare Nutzer:innen (Staff-Roster, nur
             // fuer Staff+ befuellt) fuers Offline-Create-Dropdown
             // ``assigned_to`` mitspeichern — sonst fehlt der Overlay-
@@ -226,6 +227,25 @@
         };
     }
 
+    function _eventProtection(envelope, cases = []) {
+        const heldCases = envelope.heldCases ?? cases.filter(row => row.data.active_legal_hold === true).map(row => row.pk);
+        return {
+            events: new Set(envelope.heldEvents || []),
+            cases: new Set(heldCases),
+        };
+    }
+
+    function _eventWithProtection(row, protection) {
+        const event = normalizeOfflineEventRecord(row);
+        // A new local contact has no server ID yet. Its case, if present,
+        // supplies the last known hold. Standalone contacts remain independent.
+        if (protection && (protection.events.has(event.pk) || protection.cases.has(row.data?.casePk))) {
+            event.active_legal_hold = true;
+            event.can_edit = false;
+        }
+        return event;
+    }
+
     /*
      * Refs #2798: Same order as the online feed. The minute shown on the card
      * decides first (newest first), the recording time breaks ties inside one
@@ -297,6 +317,13 @@
         };
     }
 
+    function _workItemsHeld(envelope) {
+        // Previous snapshots carry the same hold on any bundled task.
+        return envelope.client?.workitems_held ?? Boolean(
+            envelope.workitems?.some(item => item.active_legal_hold === true)
+        );
+    }
+
     /*
      * Refs #1398 (P3): Die Bundle-``workitems`` mit den offline erfassten
      * WorkItem-Records ueberlagern — analog zum Event-Overlay:
@@ -306,7 +333,9 @@
      *   - offline NEU angelegte WorkItems (kein Bundle-Pendant): als neue Zeile
      *     mit ``localStatus:"new"`` VORNE einreihen (erscheinen sofort).
      */
-    function _mergeWorkItemOverlay(bundleWorkitems, workitemRows) {
+    function _mergeWorkItemOverlay(envelope, workitemRows) {
+        const bundleWorkitems = envelope.workitems;
+        const held = _workItemsHeld(envelope);
         const overlay = new Map();
         for (const row of workitemRows) {
             overlay.set(row.pk, normalizeOfflineWorkItemRecord(row));
@@ -337,7 +366,8 @@
         const created = Array.from(overlay.values()).map((ov) =>
             Object.assign({}, ov, {
                 status: "open",
-                can_edit: ov.localStatus === "new" || ov.can_edit,
+                active_legal_hold: held,
+                can_edit: !held && (ov.localStatus === "new" || ov.can_edit),
             })
         );
         return created.concat(merged);
@@ -405,17 +435,18 @@
         // sonst rendert normalizeOfflineEventRecord sie als (kaputte) Events.
         const eventRows = allRows.filter((r) => !_isWorkItemRow(r));
         const workitemRows = allRows.filter((r) => _isWorkItemRow(r));
-        const heldEvents = new Set(envelope.heldEvents || []);
+        const protection = _eventProtection(envelope, cases);
 
         return {
             pk: pk,
             lastSynced: row.lastSynced,
             client: envelope.client,
             documentTypes: envelope.document_types,
+            workitemsHeld: _workItemsHeld(envelope),
             // Refs #1398 (P3): Bundle-WorkItems mit dem Offline-Overlay (neu +
             // modifiziert/conflict/dead) zusammenfuehren, inkl. localStatus fuer
             // die Status-Badges.
-            workitems: _mergeWorkItemOverlay(envelope.workitems, workitemRows),
+            workitems: _mergeWorkItemOverlay(envelope, workitemRows),
             // Refs #1398 (P3): zuweisbare Nutzer:innen fuers Create-Dropdown.
             assignableUsers: envelope.assignable_users || [],
             generatedAt: envelope.generatedAt,
@@ -427,14 +458,7 @@
             // payload so the offline-detail template can badge unsynced
             // or conflicting edits without another IndexedDB round-trip.
             events: eventRows
-                .map((r) => {
-                    const event = normalizeOfflineEventRecord(r);
-                    if (heldEvents.has(event.pk)) {
-                        event.active_legal_hold = true;
-                        event.can_edit = false;
-                    }
-                    return event;
-                })
+                .map((r) => _eventWithProtection(r, protection))
                 .sort(compareFeedEvents),
         };
     }
@@ -500,6 +524,9 @@
             out.push({
                 pk: row.pk,
                 pseudonym: client.pseudonym || "",
+                active_legal_hold: client.active_legal_hold === true,
+                workitems_held: _workItemsHeld(envelope),
+                can_create_workitem: client.can_create_workitem,
                 // Refs #1520/#1499: Kontaktstufe fuer den Person-Picker-
                 // Vorfilter der Offline-Create-Shell durchreichen (Server
                 // liefert `contact_stage` bereits im Klient-Bundle) — DocTypes
@@ -559,6 +586,7 @@
             map.set(row.pk, {
                 pseudonym: (envelope.client || {}).pseudonym || "",
                 envelope: envelope,
+                protection: _eventProtection(envelope),
             });
         }
         return map;
@@ -594,6 +622,7 @@
         const allowPeople = await allowsCachedClients();
         const bundles = allowPeople ? await _validClientBundles() : new Map();
         const rows = await listDecrypted("events", (r) => !_isWorkItemRow(r));
+        const previousCases = new Map();
         const out = [];
         for (const r of rows) {
             const clientPk = r.clientPk || "";
@@ -601,7 +630,17 @@
             const isUnsynced = _UNSYNCED_STATUSES.indexOf(r.localStatus) !== -1;
             // Stale CLEAN Event eines abgelaufenen/entfernten Bundles: auslassen.
             if (!isUnsynced && clientPk && !bundles.has(clientPk)) continue;
-            const ev = normalizeOfflineEventRecord(r);
+            const bundle = bundles.get(clientPk);
+            const casePk = r.data?.casePk;
+            if (bundle && bundle.envelope.heldCases == null && casePk) {
+                // Earlier v4 snapshots kept case holds in the individual case rows.
+                if (!previousCases.has(casePk)) previousCases.set(casePk, await getDecrypted("cases", casePk));
+                const record = previousCases.get(casePk);
+                if (record?.clientPk === clientPk && record.data.active_legal_hold === true) {
+                    bundle.protection.cases.add(casePk);
+                }
+            }
+            const ev = _eventWithProtection(r, bundle?.protection);
             ev.clientPk = clientPk;
             ev.isAnonymous = !clientPk;
             ev.pseudonym =
@@ -642,7 +681,7 @@
         }
         const out = [];
         for (const [clientPk, meta] of bundles) {
-            const merged = _mergeWorkItemOverlay(meta.envelope.workitems, byClient.get(clientPk) || []);
+            const merged = _mergeWorkItemOverlay(meta.envelope, byClient.get(clientPk) || []);
             for (const wi of merged) {
                 out.push(
                     Object.assign({}, wi, {
