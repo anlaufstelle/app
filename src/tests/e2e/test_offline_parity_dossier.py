@@ -235,3 +235,28 @@ def test_phone_dossier_puts_the_return_link_in_the_header_offline_too(browser, b
         online, offline = _online_and_offline_dossier(page, base_url, person)
     assert online["back"]["inHeader"] is True
     assert offline["back"]["inHeader"] is True
+
+
+@pytest.mark.offline_smoke
+def test_online_phone_dossier_for_assistant(browser, base_url, e2e_env, person):
+    """Check the assistant's online dossier independently of the offline transport."""
+    with parity_context(browser, base_url, e2e_env, width=390, role="assistant", timezone_id="Europe/Berlin") as page:
+        url = f"{base_url}/clients/{person['pk']}/"
+        response = page.goto(url, wait_until="domcontentloaded")
+        assert response and response.ok and page.url == url
+        dossier = describe_dossier(page)
+        assert dossier["offline"] is False
+        assert dossier["title"] == person["pseudonym"]
+        assert dossier["badges"] == BADGES["de"]
+        assert dossier["fields"] == [list(pair) for pair in zip(person["fields"], person["values"], strict=True)]
+        assert [row["type"] for row in dossier["chronicle"]] == _newest_first(person)
+        assert person["task"] in dossier["text"]
+        assert person["case"] not in dossier["text"]
+        record_evidence(
+            page,
+            f"online-dossier-{browser.browser_type.name}",
+            {
+                "version": browser.version,
+                "online": dossier,
+            },
+        )

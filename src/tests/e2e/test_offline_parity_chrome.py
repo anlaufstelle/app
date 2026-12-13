@@ -555,3 +555,28 @@ def test_active_sidebar_entry_has_the_same_text_colour_offline(browser, base_url
 
     assert active(offline)["label"] == active(online)["label"]
     assert active(offline)["look"]["color"] == active(online)["look"]["color"]
+
+
+@pytest.mark.offline_smoke
+def test_online_phone_navigation_and_create_menu(browser, base_url, e2e_env):
+    """Cover the online half on engines without Chromium's cache isolation."""
+    with parity_context(browser, base_url, e2e_env, width=390, timezone_id="Europe/Berlin") as page:
+        url = f"{base_url}/timeline/"
+        response = page.goto(url, wait_until="domcontentloaded")
+        assert response and response.ok and page.url == url
+        chrome = describe_chrome(page)
+        assert chrome["offline"] is False
+        entries = _entries(chrome)
+        assert {"/timeline/", "/clients/", "/workitems/"} <= {_path(item["href"]) for item in entries}
+        assert [_path(item["href"]) for item in entries if item["current"] == "page"] == ["/timeline/"]
+        menu = describe_create_menu(page)
+        assert "/events/new/" in {_path(item["href"]) for item in menu}
+        record_evidence(
+            page,
+            f"online-nav-{browser.browser_type.name}",
+            {
+                "version": browser.version,
+                "chrome": chrome,
+                "create": menu,
+            },
+        )

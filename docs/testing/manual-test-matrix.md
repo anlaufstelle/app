@@ -495,7 +495,7 @@ make tailwind-build                      # styles.css muss gebaut sein, sonst SW
 make test-e2e-webkit-smoke               # SERIELL (RAM-Limit), Marker: "e2e and offline_smoke"
 ```
 
-Deckt die Offline-Kernsuite (`test_pwa_offline`, `test_sync_orchestrator`, `test_offline_deadletter_ui`) unter WebKit ab. Grün ⇒ Service-Worker-Lebenszyklus, Web-Locks-Sync-Orchestrator und Dead-Letter-Kern funktionieren auf der WebKit-Engine. **Nicht** Teil von `make ci` (bewusst seltener Lauf, `make ci` lässt `e2e` aus).
+Der Kurzlauf prüft den Service Worker, die Synchronisation und die Behandlung nicht übertragbarer Einträge. Zusätzlich öffnet er online die mobile Navigation als Fachkraft und die Personenakte als Assistenz. Erwartete Abweichungen der WebKit-Testumgebung im Protokoll gesondert ausweisen. **Nicht** Teil von `make ci` (bewusst seltener Lauf, `make ci` lässt `e2e` aus).
 
 ### G.1 — Voraussetzungen (iOS)
 
@@ -508,8 +508,8 @@ Deckt die Offline-Kernsuite (`test_pwa_offline`, `test_sync_orchestrator`, `test
 
 - [ ] **PWA installieren:** Safari → Teilen → **Zum Home-Bildschirm**.
 - [ ] **Person(en) offline mitnehmen:** Personenliste → **„Offline mitnehmen"** → Badge **„Lokal verfügbar"**.
-- [ ] **Detailseite einmal online öffnen** (die Personenliste ist offline **nicht** verfügbar — zuverlässiger Offline-Einstieg ist `/clients/<pk>/`).
-- [ ] **Flugmodus an.**
+- [ ] **Flugmodus einschalten.**
+- [ ] **Personenliste öffnen** (`/clients/`). Die mitgenommenen aktiven Personen sind sichtbar. Eine davon wählen und die Detailseite öffnen.
 - [ ] **Personenseite neu laden / erneut öffnen** → Offline-Ansicht aus dem verschlüsselten Cache (gelbes Offline-Banner).
 - [ ] **Ereignis erfassen/bearbeiten** → „… wird beim nächsten Online-Kontakt synchronisiert."; Banner zählt „1 nicht synchronisiert".
 - [ ] **WorkItem-Status ändern** (Übernehmen/Erledigt/Als nicht relevant schließen) offline → Klick landet in der Queue (Refs #1419).
@@ -521,7 +521,7 @@ Deckt die Offline-Kernsuite (`test_pwa_offline`, `test_sync_orchestrator`, `test
 | Risiko | Was prüfen | Erwartung |
 |---|---|---|
 | **IndexedDB-ITP-Eviction** | Nach „Offline mitnehmen": wurde `storage.persist()` gewährt? (Der Offline-Arbeitsplatz zeigt den Persist-/Speicher-Status, Refs #1412.) Ohne Grant kann Safari (ITP) die IndexedDB nach ~7 Tagen ohne Interaktion löschen. | Persist-Grant **oder** sichtbarer „Browser kann Offline-Daten verwerfen"-Hinweis (#1356); kein stiller Verlust. |
-| **SW-Lebenszyklus (aggressiv)** | App aus dem App-Switcher wischen, einige Minuten warten, **Kaltstart** über die Home-Kachel **und** über die Detail-URL. | Detail-URL rendert offline aus dem Cache; der Kachel-Kaltstart landet ggf. auf der generischen „Sie sind offline"-Seite (dokumentiert — deshalb Detailseite als Einstieg). Kein Absturz, kein Titel-Hijack (#1416). |
+| **SW-Lebenszyklus (aggressiv)** | App aus dem App-Switcher wischen, einige Minuten warten, **Kaltstart** über die Home-Kachel **und** über die Detail-URL. | Bei gültigem Schlüssel öffnet die Kachel über `/` die lokale Chronik. Die Detailadresse zeigt die vorbereitete Person aus dem lokalen Speicher. Kein Absturz, kein Titel-Hijack (#1416). |
 | **`navigator.locks` (Web-Locks)** | Der Sync-Orchestrator (#1383) baut auf Web-Locks (Safari ≥ 15.4). Zwei Tabs/Fenster derselben App offline erfassen, dann online. | Genau **ein** koordinierter Sync-Lauf, keine Doppel-Anlagen. Fehlt die API (ältere iOS): Verhalten notieren (Degradation, kein Crash). |
 | **`storage.persist()`-Grant** | Erst-„Mitnehmen" fragt einmalig `persist()` an (kein Re-Prompt); nach PWA-Installation darf erneut gefragt werden. | Ergebnis wird gecacht; Verweigerung ergänzt einen dezenten Hinweis. |
 | **Datei-Upload offline** | Im Offline-Viewer eine Datei anhängen. | Klare Meldung „Datei-Upload erfordert Internetverbindung" (Uploads bleiben bewusst online-only). |
