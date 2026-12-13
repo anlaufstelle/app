@@ -348,7 +348,7 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Case files.** Staff can review contacts, episodes and outcome goals in one column and assign a contact to an episode, a goal and a milestone in one step. Closing a case keeps its details visible to authorized staff and protects them from edits until the case is reopened.
 - **Tasks and offline work.** Staff can add a due time online or offline. Tasks without a time come first within a day. A task becomes overdue the day after its due date.
 - **Privacy and legal holds.** Facilities can turn off shoulder-surfing protection and choose which types of records can receive new legal holds. Offline views identify protected records and retain drafts that the server rejects because of a hold.
-- **Upgrades.** Operators upgrading from v0.99.13 need to update the PostgreSQL image and check for a collation version mismatch. The default request timeout is now 120 seconds. Changes to field protection have a separate time budget.
+- **Operations.** The Compose files pin PostgreSQL 18.7 on Alpine 3.25. The [operations runbook](ops-runbook.md#36-list-indexes-and-personal-views) describes how to handle a collation version mismatch. The stack sets Gunicorn's default worker timeout to 120 seconds. Changes to field protection have a separate time budget. Release-specific upgrade steps are listed in the [changelog](../../CHANGELOG.md).
 
 ### v0.99.13 (2026-12-08)
 
