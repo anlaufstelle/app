@@ -624,7 +624,7 @@ Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Lösc
 
 **Was das Archivieren bewirkt (ab #2067):**
 
-- Anmeldungen von Konten dieser Einrichtung werden mit der Meldung „Ihre Einrichtung ist archiviert" abgewiesen; im Audit-Log entsteht eine `LOGIN_FAILED`-Zeile mit `reason: facility_inactive`.
+- Die App und der Verwaltungszugang weisen Anmeldungen mit derselben Meldung wie bei einem falschen Passwort ab. Der allgemeine Hinweis verweist bei archivierten Einrichtungen auf die Systemverwaltung. Das Audit-Log vermerkt den Grund in einem Eintrag vom Typ `LOGIN_FAILED` mit `reason: facility_inactive`.
 - **Bereits laufende Sitzungen verlieren den Zugriff sofort** — nicht erst beim nächsten Anmelden. Betroffene sehen eine Sperrseite mit Abmelden-Knopf; jeder Fachpfad antwortet mit HTTP 403.
 - Auf Datenbankebene wird zusätzlich der Einrichtungs-Kontext (`app.current_facility_id`) geleert, sodass die Row-Level-Security-Regeln (siehe [§ 7.9](#79-row-level-security-rls)) auch dann keine Zeile liefern, wenn ein Pfad die Sperre umginge.
 - **Die Daten bleiben vollständig erhalten.** Aufbewahrungsfristen, Löschanträge und das Audit-Log laufen unverändert weiter; ein erneutes Setzen von **Aktiv** stellt den Zugang wieder her.

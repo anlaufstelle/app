@@ -1,8 +1,12 @@
 # FAQ — retention, erasure, offline work and statistics
 
-This English FAQ covers document type defaults, the Timeline, the Contacts list, the updated retention topic, the offline key lifetime
+This English FAQ covers sign-in help for archived facilities, document type defaults, the Timeline, the Contacts list, the updated retention topic, the offline key lifetime
 and revocation check addendum and the statistics guidance. Other topics remain in the
 [German FAQ](../faq.md); see the [English user guide](user-guide.md) for daily work.
+
+## Why does the sign-in page mention archived facilities?
+
+The app and the admin site show the same help for a wrong password, a locked account and an archived facility. The message does not tell you which applies. If your facility has been archived, contact the system administrator to reactivate it. Unlocking the account alone will not restore access.
 
 ## How do I set a default document type?
 
@@ -109,4 +113,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.13 -->
 <!-- translation-date: 2026-12-12 -->
-<!-- source-hash: 6008034180f33e5ca31851749f327a2126d0c3ce -->
+<!-- source-hash: f1ddc656e23bfbfd315fdc2d7ff11810445283fc -->

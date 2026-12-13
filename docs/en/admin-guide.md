@@ -623,7 +623,7 @@ When a location closes, **archiving** is the intended route -- not deletion. Und
 
 **What archiving does (as of #2067):**
 
-- Sign-ins by accounts of that facility are rejected with the message "Your facility has been archived"; a `LOGIN_FAILED` entry with `reason: facility_inactive` is written to the audit log.
+- The app and the admin site reject sign-ins with the same message as for a wrong password. The general help text directs users of archived facilities to the system administrator. The audit log records the reason in a `LOGIN_FAILED` entry with `reason: facility_inactive`.
 - **Sessions already running lose access immediately** -- not only at the next sign-in. Affected users see a block page with a sign-out button; every domain path answers with HTTP 403.
 - At the database level the facility context (`app.current_facility_id`) is additionally cleared, so the row-level security policies (see [§ 7.9](#79-row-level-security-rls)) return no rows even if some path were to bypass the block.
 - **The data is fully preserved.** Retention periods, deletion requests, and the audit log continue unchanged; setting **Active** again restores access.
@@ -2844,5 +2844,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: b72a1305a74df4729409930c30988b11b5b18e9c -->
-<!-- translation-date: 2026-12-11 -->
+<!-- source-hash: 5b4040c99477e53b515e5e4743137927fdc488b2 -->
+<!-- translation-date: 2026-12-12 -->

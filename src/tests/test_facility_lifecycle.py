@@ -9,8 +9,8 @@ Nutzerinnen meldeten sich an, dokumentierten, exportierten.
 Der Entscheid ist **erzwingen, nicht entfernen**. Zwei
 Ebenen, beide hier gepinnt:
 
-1. **Login** weist Nutzerinnen einer archivierten Einrichtung mit klarer
-   Meldung ab — Muster der bestehenden Lockout-Pruefung in
+1. **Login** weist Nutzerinnen einer archivierten Einrichtung mit der
+   allgemeinen Fehlermeldung ab, wie bei der Lockout-Pruefung in
    ``CustomLoginView.form_valid``, inklusive Audit-Zeile mit Grund.
 2. **Middleware** faellt fail-closed. Das ist der tragende Teil: ohne ihn
    behielte jede **bereits laufende** Sitzung ihren Zugriff, und Archivieren
@@ -71,7 +71,8 @@ class TestLoginWeistArchivierteEinrichtungAb:
 
         assert response.status_code == 200, "abgewiesen heisst Formular erneut, nicht Redirect"
         assert not response.wsgi_request.user.is_authenticated
-        assert "archiviert" in response.content.decode()
+        assert response.context["form"].has_error("__all__", "invalid_login")
+        assert "Ihre Einrichtung ist archiviert." not in response.content.decode()
 
     def test_audit_zeile_nennt_den_grund(self, client, staff_user):
         _archive(staff_user.facility)
@@ -90,6 +91,17 @@ class TestLoginWeistArchivierteEinrichtungAb:
     def test_super_admin_ohne_einrichtung_ist_unberuehrt(self, client, super_admin_user):
         response = client.post("/login/", {"username": super_admin_user.username, "password": "testpass123"})
         assert response.status_code == 302
+
+    def test_super_admin_of_an_archived_facility_can_still_sign_in(self, client, super_admin_user, facility):
+        super_admin_user.facility = facility
+        super_admin_user.save(update_fields=["facility"])
+        _archive(facility)
+
+        response = client.post("/login/", {"username": super_admin_user.username, "password": "testpass123"})
+
+        assert response.status_code == 302
+        assert response.wsgi_request.user == super_admin_user
+        assert response.wsgi_request.user.is_authenticated
 
 
 @pytest.mark.django_db
@@ -121,7 +133,8 @@ class TestAdminLoginHatDieselbeSperre:
         form = self._form(rf, admin_user.username)
 
         assert not form.is_valid()
-        assert "archiviert" in " ".join(form.non_field_errors())
+        assert form.has_error("__all__", "invalid_login")
+        assert "Ihre Einrichtung ist archiviert." not in " ".join(form.non_field_errors())
 
     def test_abweisung_erzeugt_dieselbe_protokollzeile(self, rf, admin_user):
         _archive(admin_user.facility)

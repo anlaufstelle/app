@@ -133,6 +133,8 @@ Nach **10 fehlgeschlagenen Anmeldungen innerhalb eines gleitenden 15-Minuten-Fen
 
 Die Sperre **endet von selbst**, sobald weniger als 10 gezählte Fehlversuche in den letzten 15 Minuten liegen — das kann früher sein als 15 Minuten nach dem letzten Fehlversuch; ohne neue gezählte Fehlversuche endet sie spätestens 15 Minuten nach dem letzten. Gezählt werden Versuche mit falschem Passwort und, während der Sperre, auch mit dem richtigen. Davon getrennt sind die Ratelimits der Anmeldung (5 Versuche pro Minute je IP-Adresse, 10 pro Stunde je Benutzername, feste Zeitfenster): Darüber antwortet die Anmeldung mit HTTP 429, bis das Zeitfenster abgelaufen ist — keine Entsperrung hebt das auf. Eine 429-Antwort zählt nicht als Fehlversuch; sie hinterlässt nur die gedrosselte `RATE_LIMITED`-Spur im Audit-Log. Nach zehn Fehlversuchen im selben Stundenfenster greift deshalb meist das Ratelimit. Das Anmeldeformular zeigt mit JavaScript und WebCrypto einen Hinweis, kurz zu warten. Ob nach Ende des Stundenfensters das richtige Passwort wieder angenommen wird, hängt davon ab, ob dann noch zehn gezählte Fehlversuche in den letzten 15 Minuten liegen. Ratelimits und 2FA gelten auch für die Systemadministration (`super_admin`).
 
+**Was bedeutet der Hinweis auf eine archivierte Einrichtung?** Er erscheint bei jedem Anmeldefehler mit falschen Zugangsdaten und auch bei einer Kontosperre. Falls Ihre Einrichtung archiviert wurde, hilft das Entsperren des Kontos allein nicht weiter. Wenden Sie sich zur Reaktivierung der Einrichtung an die Systemverwaltung.
+
 **Selbst entsperren (auf der Login-Seite):**
 
 1. **Konto entsperren per E-Mail** — schickt einen 30 Minuten gültigen Entsperr-Link an die hinterlegte E-Mail-Adresse.

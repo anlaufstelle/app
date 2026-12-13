@@ -26,7 +26,6 @@ from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import URLPattern, URLResolver, reverse
 from django.utils.decorators import method_decorator
-from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_ratelimit import UNSAFE
 from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
@@ -158,14 +157,7 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
                 "reason": "facility_inactive",
             },
         )
-        raise ValidationError(
-            _(
-                "Ihre Einrichtung ist archiviert. Eine Anmeldung ist "
-                "derzeit nicht möglich. Bitte wenden Sie sich an die "
-                "Systemverwaltung."
-            ),
-            code="facility_inactive",
-        )
+        raise self.get_invalid_login_error()
 
 
 class AnlaufstelleAdminSite(UnfoldAdminSite):

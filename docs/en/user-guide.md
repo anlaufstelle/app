@@ -49,6 +49,8 @@ This guide and the [FAQ](../faq.md) ([English offline excerpt](faq.md)) are link
 >
 > An unlock does not lift the sign-in limit of 10 attempts per hour per username; once it is used up, only waiting until the hourly window ends helps. If none of these options works, ask the application support of your facility to unlock the account (Management > Access). All actions are recorded in the audit log.
 
+> **Has your facility been archived?** Contact the system administrator. Only they can reactivate the facility. The general sign-in error does not reveal whether your facility has been archived.
+
 ### Changing Your Password
 
 1. Click your name at the foot of the sidebar (mobile: **More → Profile**) to open **My Profile**.
@@ -1458,5 +1460,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: d5fff469cda287fbb9d40079677c21e7e290b9e4 -->
+<!-- source-hash: ebdf4ccc2178b09aa1755550a2ad7b1964b03dd7 -->
 <!-- translation-date: 2026-12-12 -->

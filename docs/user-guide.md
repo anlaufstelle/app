@@ -47,6 +47,8 @@ Dieses Handbuch und die [FAQ](faq.md) sind innerhalb der Anwendung unter „Hilf
 >
 > Eine Entsperrung hebt das Anmeldelimit von 10 Versuchen pro Stunde je Benutzername nicht auf; ist es ausgeschöpft, hilft nur Abwarten bis zum Ende des Stundenfensters. Wenn keiner dieser Wege funktioniert, bitten Sie die Anwendungsbetreuung Ihrer Einrichtung um Entsperrung (Verwaltung → Zugänge). Alle Vorgänge werden im Audit-Log protokolliert.
 
+> **Ist Ihre Einrichtung archiviert?** Wenden Sie sich an die Systemverwaltung. Nur sie kann die Einrichtung wieder aktivieren. Die allgemeine Fehlermeldung bei der Anmeldung lässt offen, ob Ihre Einrichtung archiviert ist.
+
 ### Passwort ändern
 
 1. Klicken Sie auf Ihren Namen am Fuß der Sidebar (mobil: **Mehr → Profil**), um **Mein Profil** zu öffnen.

@@ -11,7 +11,6 @@ from django.http import JsonResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.translation import gettext_lazy as _
 from django.views import View
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.i18n import set_language
@@ -163,14 +162,7 @@ class CustomLoginView(auth_views.LoginView):
                 },
             )
             user.discard_deferred_rehash()
-            form.add_error(
-                None,
-                _(
-                    "Ihre Einrichtung ist archiviert. Eine Anmeldung ist "
-                    "derzeit nicht möglich. Bitte wenden Sie sich an die "
-                    "Systemverwaltung."
-                ),
-            )
+            form.add_error(None, form.get_invalid_login_error())
             return self.form_invalid(form)
 
         # The login is allowed: finish the password check held back during

@@ -37,13 +37,21 @@ PASSWORD = "testpass123"
 # The full hint, written out independently of the production helper, so a
 # hint that loses its unlock paths fails here.
 EXPECTED_HINT = (
-    "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein; dann wird auch das richtige "
+    "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein. Dann wird auch das richtige "
     "Passwort abgelehnt. Die Sperre endet nach 15 Minuten ohne weiteren Versuch. Sofort entsperren lässt sie "
     "sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder "
-    "durch die Administration."
+    "durch die Administration. Ist Ihre Einrichtung archiviert, wenden Sie sich an die Systemverwaltung."
 )
 # Headers whose value must not depend on the account either.
-COMPARED_HEADER_VALUES = ("Content-Type", "Cache-Control", "Vary", "X-Frame-Options")
+COMPARED_HEADER_VALUES = (
+    "Content-Type",
+    "Cache-Control",
+    "Vary",
+    "X-Frame-Options",
+    "X-Content-Type-Options",
+    "Referrer-Policy",
+    "Cross-Origin-Opener-Policy",
+)
 
 
 def _seed_failures(user, count=LOCKOUT_THRESHOLD, ip=IP):
@@ -72,7 +80,12 @@ def _header_shape(response):
     return (
         tuple(sorted(response.headers)),
         tuple(response.headers.get(name) for name in COMPARED_HEADER_VALUES),
-        tuple(sorted(response.cookies)),
+        # Token values and absolute expiration timestamps vary per request.
+        # Compare all attributes including Max-Age and whether Expires is set.
+        tuple(
+            (name, tuple(sorted((key, bool(value) if key == "expires" else value) for key, value in cookie.items())))
+            for name, cookie in sorted(response.cookies.items())
+        ),
     )
 
 
@@ -242,6 +255,10 @@ class TestRejectedLoginHasNoSideEffects:
 
     def test_archived_facility_correct_password_keeps_hash(self, client, admin_user, url):
         old_hash = _with_outdated_hash(admin_user)
+        salt = admin_user.ensure_offline_key_salt()
+        other_browser = Client()
+        other_browser.force_login(admin_user)
+        existing = Session.objects.get(session_key=other_browser.session.session_key)
         admin_user.facility.is_active = False
         admin_user.facility.save(update_fields=["is_active"])
 
@@ -250,6 +267,8 @@ class TestRejectedLoginHasNoSideEffects:
         assert response.wsgi_request.user.is_anonymous
         admin_user.refresh_from_db()
         assert admin_user.password == old_hash
+        assert admin_user.offline_key_salt == salt
+        assert Session.objects.get(pk=existing.pk).session_data == existing.session_data
 
     def test_allowed_login_still_upgrades_the_hash(self, client, admin_user, url):
         old_hash = _with_outdated_hash(admin_user)
@@ -281,6 +300,30 @@ def _reset_during_the_lock_check(monkeypatch, url, user):
 def _comparable(url, response):
     shape = (_header_shape(response), tuple(response.context["form"].non_field_errors()))
     return shape + ((_error_box(response),) if url == APP_LOGIN_URL else ())
+
+
+@pytest.mark.parametrize("url", [APP_LOGIN_URL, ADMIN_LOGIN_URL])
+def test_archived_facility_gets_the_same_answer_as_a_wrong_password(admin_user, url):
+    """The public answer stays the same while the audit records the actual reason."""
+    username = admin_user.username
+    wrong = _post(Client(), url, username, "wrong-password")
+    admin_user.facility.is_active = False
+    admin_user.facility.save(update_fields=["is_active"])
+    archived = _post(Client(), url, username, PASSWORD)
+    archived_wrong = _post(Client(), url, username, "wrong-password")
+
+    assert _comparable(url, archived) == _comparable(url, wrong)
+    assert _comparable(url, archived_wrong) == _comparable(url, wrong)
+    for response in (wrong, archived, archived_wrong):
+        assert response.status_code == 200
+        assert response.wsgi_request.user.is_anonymous
+        assert "_auth_user_id" not in response.wsgi_request.session
+        assert EXPECTED_HINT in response.content.decode()
+        assert "Ihre Einrichtung ist archiviert." not in response.content.decode()
+    failures = AuditLog.objects.filter(user=admin_user, action=AuditLog.Action.LOGIN_FAILED)
+    blocked = failures.get(detail__reason="facility_inactive")
+    assert blocked.facility_id == admin_user.facility_id
+    assert blocked.ip_address == IP
 
 
 @pytest.mark.parametrize("url", [APP_LOGIN_URL, ADMIN_LOGIN_URL])

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 02:11+0100\n"
+"POT-Creation-Date: 2026-12-13 02:18+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -10959,9 +10959,6 @@ msgstr[1] "%(n)s open items"
 msgid "Einrichtung archiviert"
 msgstr "Facility archived"
 
-msgid "Ihre Einrichtung ist archiviert. Eine Anmeldung ist derzeit nicht möglich. Bitte wenden Sie sich an die Systemverwaltung."
-msgstr "Your facility has been archived. Signing in is currently not possible. Please contact your system administration."
-
 msgid "Ihre Einrichtung wurde archiviert. Der Zugriff auf Personen, Ereignisse und Auswertungen ist deshalb gesperrt. Die Daten sind nicht gelöscht — die Systemverwaltung kann die Einrichtung wieder aktivieren."
 msgstr "Your facility has been archived, so access to clients, events and reports is blocked. The data has not been deleted — your system administration can reactivate the facility."
 
@@ -19130,11 +19127,6 @@ msgstr "Enable shoulder-surfing protection"
 msgid "Gilt für alle Konten der Einrichtung. Ausgeschaltet entfallen Knopf „Verlassen“, Tastenkürzel und Sichtschutz auf Seiten, deren Stand die eigene Sitzung bestätigt hat; Zieladresse und Sichtschutz-Einstellung bleiben gespeichert. Nach jeder Änderung auf dem Gerät zeigen offene Seiten den Knopf, bis die eigene Sitzung den Stand bestätigt; offline bis zum Neuladen."
 msgstr "Applies to all accounts of the facility. When off, the “Leave” button, the keyboard shortcuts and the privacy screen are dropped on pages whose state the own session has confirmed; the destination address and the privacy screen setting stay stored. After every change on the device, open pages show the button until the own session confirms the state; offline until they are reloaded."
 
-#: src/core/services/security/login_lockout.py
-#, python-format
-msgid "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein; dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration."
-msgstr "After several failed attempts an account can be temporarily locked; the correct password is then refused as well. The lock ends after %(minutes)s minutes without another attempt. It can be lifted at once on the application's sign-in page via email link, backup code or “Forgot password?”, or by the administration."
-
 #: src/templates/core/attachments/name_search.html
 msgid "Bitte geben Sie einen Dateinamen ein."
 msgstr "Please enter a file name."
@@ -19497,3 +19489,8 @@ msgstr "no duration"
 msgctxt "case contact"
 msgid "Zuordnung ändern"
 msgstr "Change assignment"
+
+#: src/core/services/security/login_lockout.py
+#, python-format
+msgid "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein. Dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration. Ist Ihre Einrichtung archiviert, wenden Sie sich an die Systemverwaltung."
+msgstr "After several failed sign-in attempts, an account may be temporarily locked. Even the correct password will then be rejected. The lock ends after %(minutes)s minutes without another attempt. To unlock your account immediately, use an email link, a backup code or “Forgot password?” on the application's sign-in page, or ask an administrator for help. If your facility has been archived, contact the system administrator."

@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- **Anmeldung bei archivierten Einrichtungen** (#3254) — App und Verwaltungszugang zeigen dieselbe Fehlermeldung wie bei einem falschen Passwort. Ein allgemeiner Hinweis nennt die Systemverwaltung als Anlaufstelle.
 - **Fremdimages** (#3244) — Das neue PostgreSQL-Image enthält Korrekturen für BusyBox, OpenSSL und libxml2. Bis 15.01.2027 gelten Ausnahmen für BusyBox in Caddy, ClamAV und Redis sowie für [CVE-2026-116591](https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8) in Caddy. Der betroffene Zstd-Lesepfad war in den geprüften Caddy-Binärdateien nicht nachweisbar.
 - **Dateityp in der Dateiübersicht auswählen** (#2973) — Statt eines Freitextfelds, dessen Eingabe in Adresszeile und Zugriffsprotokoll stand, wählen Sie den Dateityp unter **Dateien** jetzt aus einer festen Liste.
 - **Anmeldung und Wiederherstellung** (#3232) — Gesperrte, unbekannte und andere Konten samt Systemkonto erhalten dieselbe Anmeldeantwort, auch beim richtigen Passwort in der Sperre, mit Hinweis auf Sperre und Entsperrwege; Passwort-Hash, Offline-Salt und Sitzungen bleiben unverändert. Reset- und Entsperr-Mails haben je Konto 15 Minuten Abkühlzeit im Cache, solange der vorige Link funktioniert.

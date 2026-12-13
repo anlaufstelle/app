@@ -62,17 +62,16 @@ LOCKOUT_WINDOW = timedelta(minutes=15)
 def lockout_hint() -> str:
     """Fixed hint on the lock and the ways out, shown with every failed login.
 
-    A locked account gets the answer of a wrong password (Refs #3232); this
-    sentence tells the person at the keyboard why a right password can be
-    refused. It is the same for every account and every failure, so it reveals
-    neither the lock nor the account. Called per request, so the active
-    language applies.
+    A locked account and an archived facility get the answer of a wrong
+    password (Refs #3232 and #3254). Everyone sees the same help in the
+    active language, whichever reason the audit log records.
     """
     return _(
-        "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein; dann wird auch das "
+        "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein. Dann wird auch das "
         "richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. "
         "Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder "
-        "„Passwort vergessen?“ oder durch die Administration."
+        "„Passwort vergessen?“ oder durch die Administration. "
+        "Ist Ihre Einrichtung archiviert, wenden Sie sich an die Systemverwaltung."
     ) % {"minutes": int(LOCKOUT_WINDOW.total_seconds() // 60)}
 
 
