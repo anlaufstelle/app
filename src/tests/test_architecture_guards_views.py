@@ -707,11 +707,13 @@ class TestClientCaseViewMirrorParity:
             "die Rolle sichtbaren Kontaktminuten (Refs #2805).",
         ),
         "EntityDetailView.get": (
-            8,
+            10,
             "Die beiden Detailseiten zeigen verschiedene Fachobjekte: Person = Ereignis-Timeline, "
             "Aufgaben, Hausverbote, offene Faelle, Art.-16-Antraege (Refs #1060); Fall = Episoden, "
-            "Wirkungsziele, Ereignis-Zuordnung (Refs #605). Gemeinsam ist nur der abschliessende "
-            "``build_dynamic_data_context``-Aufruf, und der ist identisch.",
+            "Wirkungsziele, Ereignis-Zuordnung (Refs #605). Nur die Fallakte wertet ``?edit_contact=`` aus, "
+            "prueft den sichtbaren Fallkontakt und die Zuordnungsberechtigung und rendert das "
+            "Zuordnungsformular als HTMX-Partial (Refs #3206). Der gemeinsame abschliessende "
+            "``build_dynamic_data_context``-Aufruf bleibt identisch.",
         ),
         "EntityCreateView.get": (
             4,
