@@ -50,7 +50,9 @@ class CooldownPasswordResetForm(PasswordResetForm):
         if html_email_template_name is not None:
             message.attach_alternative(loader.render_to_string(html_email_template_name, context), "text/html")
         try:
-            message.send()
+            sent = message.send()
         except Exception:
             logger.exception("Failed to send password reset email to %s", user.pk)
+            sent = 0
+        if not sent:
             release_mail(RESET_FLOW, user)

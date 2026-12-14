@@ -71,6 +71,21 @@ def _unlock_audit_rows():
     )
 
 
+@pytest.mark.parametrize("send_request", [_request_reset, _request_unlock])
+def test_zero_deliveries_allow_retry_until_one_mail_is_sent(client, staff_user, monkeypatch, send_request):
+    address = "retry@example.org"
+    _with_address(staff_user, address)
+    _lock_account(staff_user)
+    with monkeypatch.context() as patch:
+        patch.setattr("django.core.mail.backends.locmem.EmailBackend.send_messages", lambda self, messages: 0)
+        first = send_request(client, address)
+
+    retry = send_request(client, address)
+    repeated = send_request(client, address)
+    assert _answer(first) == _answer(retry) == _answer(repeated)
+    assert [message.to for message in mail.outbox] == [[address]]
+
+
 class TestPasswordResetCooldown:
     def test_second_request_within_the_cooldown_sends_nothing_and_answers_alike(self, client, staff_user):
         _with_address(staff_user, "reset-repeat@example.org")

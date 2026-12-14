@@ -144,7 +144,7 @@ class LockoutRecoveryRequestView(FormView):
         try:
             # The stored address, never the entered spelling: the link and the
             # account's name go only to the mailbox the account belongs to.
-            send_mail(
+            sent = send_mail(
                 subject,
                 body,
                 settings.DEFAULT_FROM_EMAIL,
@@ -152,7 +152,8 @@ class LockoutRecoveryRequestView(FormView):
             )
         except Exception:
             logger.exception("Sending the recovery mail failed")
-            # No working link reached the mailbox, so no cooldown either.
+            sent = 0
+        if not sent:
             release_mail(UNLOCK_FLOW, user, link_works=link_works)
         log_audit_event(
             self.request,
