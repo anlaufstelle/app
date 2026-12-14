@@ -296,7 +296,9 @@ def test_number_field_of_another_facility_is_neither_offered_nor_evaluated(
     foreign_owner = User.objects.create_user(
         username="foreign-measure-owner", role=User.Role.LEAD, facility=other_facility
     )
-    _publish(other_facility, foreign_owner, foreign_type, foreign_field, 777)
+    # Short numbers can also occur in the page's UUIDs and CSRF tokens.
+    foreign_value = 7_392_581_406_271
+    _publish(other_facility, foreign_owner, foreign_type, foreign_field, foreign_value)
     _publish(facility, lead_user, article_type, minutes, 5)
     assert foreign_field.slug != minutes.slug
     client.force_login(lead_user)
@@ -311,12 +313,16 @@ def test_number_field_of_another_facility_is_neither_offered_nor_evaluated(
     assert refused.context["form"].has_error("measure")
     assert refused.context["statistic"] is None
     assert b"Fremdfeld" not in refused.content
-    assert b"777" not in refused.content
+    assert 'data-testid="article-statistic-measure-sum"' not in refused.content.decode()
 
     measured = _statistic(client, lead_user, minutes)
+    assert measured.context["statistic"]["total"] == 1
     assert measured.context["statistic"]["measure"]["sum"] == 5
+    assert _tile(measured, "article-statistic-measure-sum") == "5"
     assert b"Fremdfeld" not in measured.content
-    assert b"777" not in measured.content
+    for response in (own, refused, measured):
+        assert str(foreign_value).encode() not in response.content
+        assert format_measure_value(foreign_value).encode() not in response.content
 
 
 def test_new_number_field_appears_without_further_setup(client, facility, lead_user, minutes, article_type):
