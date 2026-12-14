@@ -8,7 +8,7 @@ from django.contrib.auth.forms import PasswordResetForm
 from django.core.mail import EmailMultiAlternatives
 from django.template import loader
 
-from core.services.security.recovery_mail import RESET_FLOW, claim_mail, first_suppression, release_mail
+from core.services.security.recovery_mail import RESET_FLOW, mail_decision, release_mail
 
 logger = logging.getLogger(__name__)
 
@@ -36,9 +36,10 @@ class CooldownPasswordResetForm(PasswordResetForm):
         html_email_template_name=None,
     ):
         user = context["user"]
-        if not claim_mail(RESET_FLOW, user):
+        send, audit_suppression = mail_decision(RESET_FLOW, user)
+        if not send:
             self.mails_suppressed += 1
-            if first_suppression(RESET_FLOW, user):
+            if audit_suppression:
                 self.suppression_to_audit = True
             return
         self.mails_attempted += 1

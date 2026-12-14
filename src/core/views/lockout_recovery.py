@@ -40,8 +40,7 @@ from core.services.security.origin import build_external_url
 from core.services.security.recovery_mail import (
     COOLDOWN_REASON,
     UNLOCK_FLOW,
-    claim_mail,
-    first_suppression,
+    mail_decision,
     release_mail,
     unlock_mail_anchor,
 )
@@ -124,8 +123,9 @@ class LockoutRecoveryRequestView(FormView):
         # An unlock during verification or delivery starts a separate cooldown.
         anchor = unlock_mail_anchor(user)
         link_works = verify_recovery_token(token) is not None
-        if not claim_mail(UNLOCK_FLOW, user, link_works=link_works, anchor=anchor):
-            if first_suppression(UNLOCK_FLOW, user, link_works=link_works, anchor=anchor):
+        send, audit_suppression = mail_decision(UNLOCK_FLOW, user, link_works=link_works, anchor=anchor)
+        if not send:
+            if audit_suppression:
                 log_audit_event(
                     self.request,
                     AuditLog.Action.PASSWORD_RESET_REQUESTED,

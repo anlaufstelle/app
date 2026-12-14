@@ -134,7 +134,7 @@ def test_delivery_failure_after_unlock_preserves_the_next_reservation(client, st
 
 @pytest.mark.usefixtures("redis_server")
 def test_no_pending_mail_leaves_no_audit_marker(staff_user):
-    assert not first_suppression(RESET_FLOW, staff_user)
+    assert first_suppression(RESET_FLOW, staff_user) is None
     assert claim_mail(RESET_FLOW, staff_user)
     assert first_suppression(RESET_FLOW, staff_user)
     release_mail(RESET_FLOW, staff_user)
@@ -160,3 +160,40 @@ def test_unlock_during_verification_keeps_the_new_window_available(client, staff
     monkeypatch.setattr("core.views.lockout_recovery.verify_recovery_token", verify_then_unlock)
     assert _request_unlock(client, staff_user.email).status_code == 302
     assert claim_mail(UNLOCK_FLOW, staff_user)
+
+
+@pytest.mark.parametrize("flow", [RESET_FLOW, UNLOCK_FLOW])
+def test_mail_window_expires_before_repeat_is_decided(flow, client, staff_user, redis_server, monkeypatch):  # noqa: F811
+    from django.core import mail
+
+    from tests.test_recovery_mail_cooldown import _request_reset, _request_unlock, _with_address
+
+    _with_address(staff_user, "boundary@example.org")
+    request_mail = _request_reset if flow == RESET_FLOW else _request_unlock
+    assert request_mail(client, staff_user.email).status_code == 302
+    assert len(mail.outbox) == 1
+    original = redis_server.set
+    expired = []
+
+    def advance_on_conflict(key, value, ex=None, nx=False):
+        result = original(key, value, ex=ex, nx=nx)
+        if "recovery-mail-sent:" in key and nx and not result and not expired:
+            redis_server.now += ex
+            expired.append(True)
+        return result
+
+    monkeypatch.setattr(redis_server, "set", advance_on_conflict)
+    assert request_mail(client, staff_user.email).status_code == 302
+    assert expired == [True]
+    assert len(mail.outbox) == 2
+    assert request_mail(client, staff_user.email).status_code == 302
+    assert len(mail.outbox) == 2
+
+
+def test_repeated_disappearing_windows_never_send_unreserved_mail(redis_server, staff_user, monkeypatch):  # noqa: F811
+    from core.services.security.recovery_mail import mail_decision
+
+    assert claim_mail(RESET_FLOW, staff_user)
+    monkeypatch.setattr(redis_server, "get", lambda key: None)
+    assert mail_decision(RESET_FLOW, staff_user) == (False, True)
+    assert len([op for op in redis_server.calls if op[0] == "set"]) == 3

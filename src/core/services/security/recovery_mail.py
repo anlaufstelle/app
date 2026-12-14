@@ -97,12 +97,25 @@ def release_mail(flow: str, user, *, link_works: bool = True, anchor: str | None
     cache.delete(f"recovery-mail-sent:{digest}")
 
 
-def first_suppression(flow: str, user, *, link_works: bool = True, anchor: str | None = None) -> bool:
-    """True for the first suppressed request of a cooldown, so it gets audited."""
+def first_suppression(flow: str, user, *, link_works: bool = True, anchor: str | None = None) -> bool | None:
+    """True for the first repeat, False for a later one, None if the window closed."""
     digest = _digest(flow, user, link_works, anchor)
     window = cache.get(f"recovery-mail-sent:{digest}")
     if window is None:
-        return False
+        return None
     # A late repeat can outlive the original cooldown. Respect older workers' boolean markers.
     suffix = "" if window is True else f":{window}"
     return cache.add(f"recovery-mail-suppressed:{digest}{suffix}", True, timeout=_timeout(flow))
+
+
+def mail_decision(flow: str, user, *, link_works: bool = True, anchor: str | None = None) -> tuple[bool, bool]:
+    """Return whether to send and whether to audit a suppressed request."""
+    for _ in range(2):
+        if claim_mail(flow, user, link_works=link_works, anchor=anchor):
+            return True, False
+        first = first_suppression(flow, user, link_works=link_works, anchor=anchor)
+        if first is not None:
+            return False, first
+        # Expiry or a failed delivery released the reservation. Try once more.
+    # Both claims were denied. Record the suppression without sending unreserved mail.
+    return False, True
