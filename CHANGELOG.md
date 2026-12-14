@@ -51,6 +51,8 @@ Die Fallakte bündelt Kontakte, Episoden und Wirkungsziele und bleibt nach dem S
 - **Uploads mit mehreren Dateien** (#3034) — Bei mehreren Virenscans steht Uploads mehr Zeit zur Verfügung. Beim Start warnt die Anwendung, wenn die Scans eines vollen Dateifelds im ungünstigsten Fall nicht in das Anfragelimit passen.
 - **Zeitraum in der Freigabe-Übersicht** (#3250) — Blättern, Sortieren, Suchen und das Menü „Ansichten“ (auch Umbenennen, Kopieren, Standard) behalten den gewählten Zeitraum; die Reiter des Statistik-Bereichs fallen nicht mehr auf den Standardzeitraum zurück.
 - **Legal Hold aufheben, ZIP und BMP hochladen** (#2973) — **Aufheben** bleibt erreichbar, wenn die Spalte „Ablauf“ ausgeblendet ist. Passende ZIP- und BMP-Dateien werden nicht mehr abgewiesen, nur weil der Browser einen zweiten Typnamen meldet.
+- **Hausverbote auf schmalen Bildschirmen** (#2991) — Auf der Startseite und im Zeitstrom bleiben lange Namen als Link lesbar. Die Frist steht darunter.
+- **Offline-Ansichten nach dem Update** (#2989) — Beim Aktualisieren lädt der Browser die Dateien für den Offline-Betrieb auch dann neu, wenn ihr Dateiname gleich geblieben ist.
 - **Offline-Navigation wie online** (#2983) — Offline stehen „Übergabe“, die Einrichtung im Kopf der Seitenleiste sowie am Telefon Rücklink und Überschrift in der Kopfzeile an derselben Stelle wie online. Der Erstellen-Knopf am Telefon trägt für Screenreader denselben Namen wie online. Der aktive Eintrag der Desktop-Seitenleiste hat online und offline dieselbe Akzentfarbe.
 - **Zeitpunkte offline wie online** (#2985, #2982) — Chronik des Offline-Dossiers und lokale Personenliste zeigen Zeitpunkte im Format der Online-Seiten, etwa „10. Dezember 2026 09:07“, in der Zeitzone der Anwendung.
 
