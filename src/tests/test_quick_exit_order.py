@@ -9,7 +9,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from django.conf import settings as django_settings
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.urls import reverse
@@ -237,6 +236,7 @@ def test_accounts_moved_in_opposite_directions_do_not_deadlock(staff_user, secon
     assert results == {"down": "committed", "up": "committed"}
 
 
+@pytest.mark.architecture
 @pytest.mark.django_db
 def test_restore_advance_puts_revisions_above_those_handed_out_after_the_backup(client, staff_user, settings_obj):
     """A restored backup lowers the revisions; the advance in restore.sh must lift them above devices."""
@@ -263,7 +263,7 @@ def test_restore_advance_puts_revisions_above_those_handed_out_after_the_backup(
         cursor.execute("SELECT setval('core_quick_exit_revision_seq', %s)", [backup["revision"]])
     restored = client.get(url).json()
     assert restored["enabled"] is True and restored["revision"] < device["revision"]
-    helper = Path(django_settings.BASE_DIR).parent / "scripts" / "ops" / "lib" / "quick_exit_revision.sh"
+    helper = Path(__file__).resolve().parents[2] / "scripts" / "ops" / "lib" / "quick_exit_revision.sh"
     sql = subprocess.run(
         ["bash", "-c", 'source "$1" && quick_exit_advance_sql "$2"', "_", str(helper), str(device["revision"])],
         capture_output=True,
