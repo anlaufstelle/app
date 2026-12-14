@@ -7,7 +7,7 @@ level comes from ``CaseTimeBudget.level`` with the words of the case list
 Test id: ``case-time-budget``.
 {% endcomment %}
 {% if time_budget %}
-<section class="card mb-6" aria-labelledby="case-time-budget-heading" data-testid="case-time-budget">
+<section id="case-time-budget"{% if region_oob %} hx-swap-oob="true"{% endif %} class="card mb-6" aria-labelledby="case-time-budget-heading" data-testid="case-time-budget">
     <div class="flex flex-wrap gap-x-4 gap-y-2 px-4 py-3.5">
         <h2 id="case-time-budget-heading" class="basis-[150px] shrink-0 grow-0 text-[12px] leading-[18px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zeitbudget" %}</h2>
         <div class="min-w-0 flex-[1_1_300px] space-y-2">

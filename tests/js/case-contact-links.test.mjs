@@ -98,6 +98,24 @@ describe("the milestone options", () => {
         expect(steps.disabled).toBe(false);
     });
 
+    it("keeps valid draft choices and drops a deleted milestone after a goal swap", () => {
+        component.init();
+        goal.value = "B";
+        component.changeGoal();
+        steps.value = "b";
+        const cards = document.createElement("div");
+        cards.innerHTML = '<div data-goal-card><span data-goal-title="B">Changed</span><span data-milestone-title="b">Step</span></div>';
+        component.refreshGoals(cards.querySelectorAll("[data-goal-card]"));
+        expect(goal.value).toBe("B");
+        expect(goal.selectedOptions[0].textContent).toBe("Changed");
+        expect(steps.value).toBe("b");
+        expect(steps.selectedOptions[0].textContent).toBe("Step");
+        cards.querySelector("[data-milestone-title]").remove();
+        component.refreshGoals(cards.querySelectorAll("[data-goal-card]"));
+        expect(steps.disabled).toBe(true);
+        expect(steps.value).toBe("");
+    });
+
     it("resets the selection when switching goals in either direction", () => {
         component.init();
         goal.value = "B";

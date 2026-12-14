@@ -26,7 +26,7 @@
                     <span class="min-w-0 break-words rounded-full bg-canvas px-2 py-0.5">{% trans "Episode" %} {{ event.episode.title }}</span>
                     {% endif %}
                     {% if event.show_goal %}
-                    <span class="min-w-0 break-words rounded-full bg-canvas px-2 py-0.5">{% trans "Ziel" %} {{ event.goal.title }}{% if event.milestone_id %} › {{ event.milestone.title }}{% endif %}</span>
+                    <span class="min-w-0 break-words rounded-full bg-canvas px-2 py-0.5">{% trans "Ziel" %} <span data-contact-goal="{{ event.goal_id }}" data-contact-step="{{ event.milestone_id|default:'' }}">{{ event.goal.title }}{% if event.milestone_id %} › {{ event.milestone.title }}{% endif %}</span></span>
                     {% endif %}
                 </div>
                 {% elif can_link_contacts %}
@@ -76,7 +76,10 @@
             {% endif %}
         </div>
         {% if can_link_contacts %}
-        <div id="contact-editor-{{ event.pk }}" data-contact-editor @htmx:after-settle.camel="editorLoaded" class="mx-3 mb-3 empty:hidden">{% if editing_contact.pk == event.pk %}{% include "core/cases/partials/_contact_links.html" %}{% endif %}</div>
+        {# Keep drafts by contact ID, but bind their actions to the newly rendered row. #}
+        <div @htmx:after-settle.camel="editorLoaded" @click="onEditorClick">
+            <div id="contact-editor-{{ event.pk }}" data-contact-editor{% if preserve_contact_editors %} hx-preserve{% endif %} class="mx-3 mb-3 empty:hidden">{% if editing_contact.pk == event.pk %}{% include "core/cases/partials/_contact_links.html" %}{% endif %}</div>
+        </div>
         {% endif %}
     </div>
     {% endfor %}

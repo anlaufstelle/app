@@ -45,7 +45,7 @@
     </div>
     <div class="flex flex-wrap gap-2">
         <button type="submit" class="btn-primary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Speichern" %}</button>
-        <a href="{% url 'core:case_detail' case.pk %}#case-contact-{{ editing_contact.pk }}" @click.prevent="cancelEditor"
+        <a href="{% url 'core:case_detail' case.pk %}#case-contact-{{ editing_contact.pk }}" data-cancel-contact
            class="btn-secondary inline-flex items-center min-h-11 md:min-h-[34px] px-3">{% trans "Abbrechen" %}</a>
     </div>
 </form>

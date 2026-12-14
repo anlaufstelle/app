@@ -185,6 +185,28 @@ def test_editor_suggests_only_matching_dates_including_both_boundaries(
     assert contact.episode_id is None
 
 
+def test_contact_swaps_preserve_the_editor_of_another_contact(client, staff_user, case_open, contact, sample_event):
+    root = _get(client, staff_user, case_open, edit=contact)
+    editor_id = f"contact-editor-{contact.pk}"
+    form = _row(root, contact).find(id=editor_id).find("form")
+    assert form.find("a", data_cancel_contact="")
+
+    assigned = client.post(
+        reverse("core:case_assign_event", args=[case_open.pk]), {"event_id": sample_event.pk}, HTTP_HX_REQUEST="true"
+    )
+    removed = client.post(
+        reverse("core:case_remove_event", args=[case_open.pk, sample_event.pk]), HTTP_HX_REQUEST="true"
+    )
+    for response in (assigned, removed):
+        assert response.status_code == 200
+        fragment = _tree(response.content.decode())
+        editor = _row(fragment, contact).find(id=editor_id)
+        assert "hx-preserve" in editor.attrs
+        assert editor.parent.attrs["@click"] == "onEditorClick"
+        assert editor.parent.attrs["@htmx:after-settle.camel"] == "editorLoaded"
+    assert fragment.find(id=f"contact-editor-{sample_event.pk}") is None
+
+
 def test_normal_get_keeps_current_episode_goal_and_milestone_and_provides_all_choices(
     client, staff_user, case_open, contact, episode, milestone
 ):

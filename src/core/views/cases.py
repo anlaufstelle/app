@@ -12,7 +12,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.http import Http404, HttpResponse, JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -51,9 +51,9 @@ from core.services.case.episodes import episode_cards_context, set_event_episode
 from core.services.case.goals import set_event_goal
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE
 from core.services.case.time_budget import (
-    case_contact_time,
     case_time_budgets,
     contact_duration,
+    summarize_contact_time,
     visible_duration_slugs,
 )
 from core.services.client import resolve_writable_client
@@ -211,7 +211,7 @@ def _get_case_event_context(case, facility, user):
     """
     events = (
         Event.objects.visible_to(user)
-        .filter(case=case, is_deleted=False)
+        .filter(facility_id=case.facility_id, case=case, is_deleted=False)
         .select_related("document_type", "created_by", "goal", "milestone", "episode")
         .order_by("-occurred_at")
     )
@@ -251,18 +251,30 @@ def _get_case_event_context(case, facility, user):
         "can_change_case_events": can_change_case_events,
         "can_link_contacts": can_change_case_events and ("episodes" in features or "goals" in features),
         # Refs #3203: the sum in the contact head, from the same visible contacts.
-        "contact_time": case_contact_time(case, user) if "time_budget" in user.facility_features else None,
+        "contact_time": summarize_contact_time(
+            case.time_budget_minutes,
+            ((event.duration_minutes, event.is_billable) for event in events),
+            has_duration_field=any(duration_fields.values()),
+        )
+        if "time_budget" in features
+        else None,
     }
 
 
 def _render_case_contacts(request, case, facility):
     user = request.user
     context = {"case": case, **_get_case_event_context(case, facility, user)}
-    if "episodes" in user.facility_features and request.headers.get("HX-Request") == "true":
-        context.update(
-            episode_cards_context(case, user, context["events"], include_candidates=context["can_change_case_events"])
-        )
-        context["episode_cards_oob"] = True
+    if request.headers.get("HX-Request") == "true":
+        if "episodes" in user.facility_features:
+            context.update(
+                episode_cards_context(
+                    case, user, context["events"], include_candidates=context["can_change_case_events"]
+                )
+            )
+            context["episode_cards_oob"] = True
+        if "goals" in user.facility_features:
+            context.update(goals_context(case, user, active_legal_hold=context["active_legal_hold"]))
+            context["goal_cards_oob"] = True
     return render(request, CONTACTS_SWAP_TEMPLATE, context)
 
 
@@ -785,7 +797,10 @@ class CaseAssignEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             messages.error(request, _("Kein Ereignis ausgewählt."))
             return redirect("core:case_detail", pk=case.pk)
 
-        event = get_visible_event_or_404(request.user, facility, event_id)
+        try:
+            event = get_visible_event_or_404(request.user, facility, event_id)
+        except ValidationError:
+            raise Http404 from None
         try:
             assign_event_to_case(case, event, request.user)
         except ValidationError as exc:
@@ -817,9 +832,9 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             raise Http404
         features = request.user.facility_features
         htmx = request.headers.get("HX-Request") == "true"
-        # Episode cards now update with the contacts. Goals still reload the full case.
-        reload_case = ("goals" in features and event.goal_id is not None) or (
-            not htmx and "episodes" in features and event.episode_id is not None
+        reload_case = not htmx and (
+            ("goals" in features and event.goal_id is not None)
+            or ("episodes" in features and event.episode_id is not None)
         )
         try:
             remove_event_from_case(event, request.user, expected_case=case)
@@ -833,8 +848,6 @@ class CaseRemoveEventView(StaffRequiredMixin, CasesRequiredMixin, View):
             return case_goals_abgelehnt(exc)
 
         if reload_case:
-            if htmx:
-                return HttpResponse(headers={"HX-Refresh": "true"})
             return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-event-list")
 
         return _render_case_contacts(request, case, facility)

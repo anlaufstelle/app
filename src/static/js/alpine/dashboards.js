@@ -346,12 +346,19 @@ document.addEventListener("alpine:init", () => {
             this.editing = true;
             this.$nextTick(() => this.row.querySelector("[data-contact-editor] select")?.focus());
         },
+        onEditorClick(event) {
+            if (!event.target.closest("[data-cancel-contact]")) return;
+            event.preventDefault();
+            this.cancelEditor();
+        },
         cancelEditor() {
             this.row.querySelector("[data-contact-editor]").replaceChildren();
             this.editing = false;
             this.$nextTick(() => {
                 const trigger = this.row.querySelector("[data-assign-contact]") || this.row.querySelector("summary");
-                trigger.focus();
+                // x-show may reveal the assignment link only on the next frame.
+                if (trigger.style.display === "none") requestAnimationFrame(() => trigger.focus());
+                else trigger.focus();
             });
         },
     }));
@@ -375,11 +382,47 @@ document.addEventListener("alpine:init", () => {
                 options = Array.from(steps.querySelectorAll("option[data-goal]"));
                 filter(this.$root, steps.value);
             },
+            refreshGoals(cards) {
+                const goal = this.$root.elements.namedItem("goal_id");
+                if (!goal) return;
+                const selected = goal.value;
+                const step = this.$root.elements.namedItem("milestone_id").value;
+                goal.replaceChildren(goal.options[0]);
+                options = [];
+                for (const card of cards) {
+                    const title = card.querySelector("[data-goal-title]");
+                    const id = title.dataset.goalTitle;
+                    goal.add(new Option(title.textContent, id, false, id === selected));
+                    for (const item of card.querySelectorAll("[data-milestone-title]")) {
+                        const option = new Option(item.textContent, item.dataset.milestoneTitle);
+                        option.dataset.goal = id;
+                        options.push(option);
+                    }
+                }
+                filter(this.$root, step);
+            },
             changeGoal() {
                 filter(this.$root, "");
             },
         };
     });
+
+    // Keep contact labels and open selectors current without replacing an unfinished assignment.
+    function refreshContactGoals(section) {
+        const titles = new Map();
+        for (const node of section.querySelectorAll("[data-goal-title], [data-milestone-title]")) {
+            titles.set(node.dataset.goalTitle || node.dataset.milestoneTitle, node.textContent);
+        }
+        for (const label of document.querySelectorAll("[data-contact-goal]")) {
+            const goal = titles.get(label.dataset.contactGoal);
+            const step = titles.get(label.dataset.contactStep);
+            if (goal) label.textContent = step ? goal + " › " + step : goal;
+        }
+        const cards = section.querySelectorAll("[data-goal-card]");
+        for (const form of document.querySelectorAll("[data-contact-editor] form")) {
+            Alpine.$data(form).refreshGoals(cards);
+        }
+    }
 
     /** Goal cards: panels, title check, open panels and drafts across successful HTMX swaps. */
     Alpine.data("goalsSection", () => ({
@@ -393,7 +436,7 @@ document.addEventListener("alpine:init", () => {
         preserveDrafts(event) {
             const detail = event.detail;
             if (detail.target !== this.$el || this.$el.id !== "goals-section") return;
-            if (detail.isError || detail.xhr.status >= 400) {
+            if (detail.isError || detail.xhr?.status >= 400) {
                 detail.shouldSwap = false;
                 return;
             }
@@ -426,7 +469,7 @@ document.addEventListener("alpine:init", () => {
                 }));
             // Keep drafts in this callback only until this response has settled.
             const restore = (settled) => {
-                if (settled.detail.xhr !== detail.xhr) return;
+                if (settled?.detail.xhr !== detail.xhr) return;
                 document.removeEventListener("htmx:afterSettle", restore);
                 const fresh = document.getElementById("goals-section");
                 if (!fresh) return;
@@ -457,10 +500,14 @@ document.addEventListener("alpine:init", () => {
                         state.value = draft.formState;
                     }
                 }
+                if (detail.fragment) return;
+                refreshContactGoals(fresh);
                 const target = (focusId && document.getElementById(focusId)) || fresh;
                 target.focus();
             };
-            document.addEventListener("htmx:afterSettle", restore);
+            // OOB swaps run synchronously and carry a fragment instead of an XHR.
+            if (detail.fragment) queueMicrotask(restore);
+            else document.addEventListener("htmx:afterSettle", restore);
         },
     }));
 

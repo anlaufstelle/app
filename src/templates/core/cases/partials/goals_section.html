@@ -14,9 +14,9 @@ keeps one panel of a goal open. After a successful swap goalsSection keeps the
 open panels and unsaved drafts and focuses data-focus-after of the sent form.
 Bind the replacement forms immediately so a second Space cannot trigger a native POST.
 {% endcomment %}
-<div id="goals-section" aria-live="polite" role="region" aria-labelledby="goals-section-heading" tabindex="-1"
+<div id="goals-section"{% if goal_cards_oob %} hx-swap-oob="true"{% endif %} aria-live="polite" role="region" aria-labelledby="goals-section-heading" tabindex="-1"
      hx-swap="outerHTML settle:0" class="grid gap-2.5" x-data="goalsSection" @click="onClick" @input="checkTitle"
-     data-empty-title-message="{% trans 'Der Titel darf nicht leer sein.' %}"{% if not case_read_only %} @htmx:before-swap.camel="preserveDrafts"{% endif %}>
+     data-empty-title-message="{% trans 'Der Titel darf nicht leer sein.' %}"{% if not case_read_only %} @htmx:before-swap.camel="preserveDrafts" @htmx:oob-before-swap.camel="preserveDrafts"{% endif %}>
     {# The heading #goals-section-heading stands in the region head, _goals_region.html (Refs #3203). #}
     {% if goal_budgets_exceed_case_plan %}
     <p role="status" class="flex items-start gap-2 px-3 py-2 bg-amber-50 border border-amber-200 rounded-[10px] text-[13px] text-amber-800">

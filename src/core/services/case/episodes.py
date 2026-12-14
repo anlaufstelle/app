@@ -21,27 +21,27 @@ from core.services.form_state import require_form_state, sign_form_state
 logger = logging.getLogger(__name__)
 
 
-def episode_contact_context(case, user, events, selected_contact_id, *, show_duration):
-    """Prepare visible episode contacts and suggest the most recent matching episode."""
-    from core.services.case.time_budget import contact_duration, visible_duration_slugs
-
+def episode_cards_context(case, user, events, selected_contact_id=None, *, include_candidates=False):
+    """Use the case file's visible contacts with their already resolved duration_minutes."""
     episodes = list(case.episodes.filter(is_deleted=False).order_by("-started_at", "pk"))
-    context = {"episodes": episodes}
     if not episodes:
-        return context
+        return {"episodes": episodes, "episodes_running": 0}
 
     contacts = list(events)
-    slugs = visible_duration_slugs(case.facility_id, user) if show_duration else {}
+    show_total = "time_budget" in user.facility_features
     by_episode = defaultdict(list)
     for contact in contacts:
         if contact.episode_id is not None:
-            if show_duration:
-                contact.duration_minutes = contact_duration(contact.data_json, slugs.get(contact.document_type_id))
             by_episode[contact.episode_id].append(contact)
     for episode in episodes:
         episode.contacts = by_episode[episode.pk]
-        if show_duration:
+        count = len(episode.contacts)
+        episode.contact_count = ngettext("%(count)s Kontakt", "%(count)s Kontakte", count) % {"count": count}
+        if show_total:
             episode.contact_minutes = sum(contact.duration_minutes or 0 for contact in episode.contacts)
+        episode.candidate_contacts = (
+            [contact for contact in contacts if contact.episode_id != episode.pk] if include_candidates else []
+        )
 
     selected_contact = next((contact for contact in contacts if str(contact.pk) == selected_contact_id), None)
     suggested_episode_id = None
@@ -58,33 +58,11 @@ def episode_contact_context(case, user, events, selected_contact_id, *, show_dur
         if matching is not None:
             suggested_episode_id = matching.pk
     return {
-        **context,
+        "episodes": episodes,
+        "episodes_running": sum(episode.ended_at is None for episode in episodes),
         "episode_selected_contact": selected_contact,
         "suggested_episode_id": suggested_episode_id,
     }
-
-
-def episode_cards_context(case, user, events, selected_contact_id=None, *, include_candidates=False):
-    """Prepare episode cards from the same role-filtered contacts as the case timeline."""
-    from core.services.case.time_budget import contact_duration, visible_duration_slugs
-
-    show_total = "time_budget" in user.facility_features
-    context = episode_contact_context(case, user, events, selected_contact_id, show_duration=show_total)
-    episodes = context["episodes"]
-    context["episodes_running"] = sum(episode.ended_at is None for episode in episodes)
-    durations = (
-        visible_duration_slugs(case.facility_id, user) if not show_total and any(ep.contacts for ep in episodes) else {}
-    )
-    for episode in episodes:
-        count = len(episode.contacts)
-        episode.contact_count = ngettext("%(count)s Kontakt", "%(count)s Kontakte", count) % {"count": count}
-        if not show_total:
-            for contact in episode.contacts:
-                contact.duration_minutes = contact_duration(contact.data_json, durations.get(contact.document_type_id))
-        episode.candidate_contacts = (
-            [contact for contact in events if contact.episode_id != episode.pk] if include_candidates else []
-        )
-    return context
 
 
 @transaction.atomic

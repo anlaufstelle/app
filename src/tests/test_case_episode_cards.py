@@ -102,6 +102,21 @@ def test_card_lists_only_visible_members_and_candidates(client, staff_user, case
     assert page.find("select", name="episode_id") is None
 
 
+def test_episode_uses_the_duration_already_read_for_the_contact(
+    staff_user, case_open, doc_type_contact, settings_obj, django_assert_num_queries
+):
+    from core.services.case.episodes import episode_cards_context
+
+    _budget_on(settings_obj)
+    episode = _episode(case_open)
+    contact = _contact(case_open, doc_type_contact, episode)
+    contact.duration_minutes = 20
+    assert "time_budget" in staff_user.facility_features
+    with django_assert_num_queries(1):  # Only the list of episodes.
+        context = episode_cards_context(case_open, staff_user, [contact])
+    assert context["episodes"][0].contact_minutes == 20
+
+
 def test_time_budget_switch_controls_sum_and_keeps_visible_row_durations(
     client, staff_user, case_open, doc_type_contact
 ):

@@ -389,12 +389,15 @@ def _oob(html, key):
 def test_contact_head_follows_an_assignment_and_a_removal(
     client, staff_user, case_open, doc_type_contact, time_budget_on
 ):
+    case_open.time_budget_minutes = 20
+    case_open.save(update_fields=["time_budget_minutes"])
     event = Event.objects.create(
         facility=case_open.facility,
         client=case_open.client,
         document_type=doc_type_contact,
         occurred_at=timezone.now(),
         data_json={"dauer": 25},
+        is_billable=True,
         created_by=staff_user,
     )
     client.force_login(staff_user)
@@ -408,6 +411,35 @@ def test_contact_head_follows_an_assignment_and_a_removal(
     removed = client.post(reverse("core:case_remove_event", args=[case_open.pk, event.pk]), HTTP_HX_REQUEST="true")
     assert removed.status_code == 200
     assert _oob(removed.content.decode(), "contacts").text == "Kontakte 0 · 0 Min. erfasst"
+    for response, level, used in ((assigned, "over", "25 Min."), (removed, "under", "0 Min.")):
+        card = _tree(response.content.decode()).find(id="case-time-budget")
+        assert card is not None and card.attrs["hx-swap-oob"] == "true"
+        assert card.find(data_budget_level=level)
+        assert [node.text for node in card.find_all("dd")][1:3] == [used, used]
+
+
+def test_contact_actions_refresh_the_goal_choices_without_a_reload(
+    client, staff_user, case_open, outcome_goal, sample_event
+):
+    client.force_login(staff_user)
+    assigned = client.post(
+        reverse("core:case_assign_event", args=[case_open.pk]), {"event_id": sample_event.pk}, HTTP_HX_REQUEST="true"
+    )
+    assert assigned.status_code == 200
+    root = _tree(assigned.content.decode())
+    assert root.find(id="case-time-budget") is None
+    goals = root.find(id="goals-section")
+    assert goals is not None and goals.attrs["hx-swap-oob"] == "true"
+    assert goals.find(id=f"goal-{outcome_goal.pk}-contact-form").find("option", value=str(sample_event.pk))
+    Event.objects.filter(pk=sample_event.pk).update(goal=outcome_goal)
+    removed = client.post(
+        reverse("core:case_remove_event", args=[case_open.pk, sample_event.pk]), HTTP_HX_REQUEST="true"
+    )
+    assert removed.status_code == 200 and "HX-Refresh" not in removed
+    goals = _tree(removed.content.decode()).find(id="goals-section")
+    assert goals.attrs["hx-swap-oob"] == "true"
+    assert goals.find(id=f"goal-{outcome_goal.pk}-contact-form") is None
+    assert goals.find(id=f"goal-contact-{sample_event.pk}") is None
 
 
 def test_goal_head_follows_a_status_change(client, staff_user, case_open):

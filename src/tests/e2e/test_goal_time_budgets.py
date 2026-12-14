@@ -64,6 +64,23 @@ def test_goal_and_milestone_time_rolls_up_to_case(staff_page, base_url, e2e_env)
         expect(goals.get_by_test_id("goal-time-budget").filter(has_text="28 Min.")).to_have_count(2)
         expect(page.get_by_test_id("case-time-budget")).to_contain_text("28 Min.")
         assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+        draft = open_milestone_form(page, "Beratung").locator("input[name=title]")
+        draft.fill("Offener Entwurf")
+        contact = page.locator(f"#case-contact-{contact_id}")
+        contact.locator("summary").click()
+        contact.get_by_role("button", name="Aus dem Fall entfernen").click()
+        expect(contact).to_have_count(0)
+        expect(page.get_by_test_id("case-time-budget").locator("progress")).to_have_attribute("value", "0")
+        expect(goals.get_by_test_id("goal-time-budget").filter(has_text="28 Min.")).to_have_count(0)
+        expect(draft).to_be_visible()
+        expect(draft).to_have_value("Offener Entwurf")
+
+        page.locator("#case-add-contact").select_option(contact_id)
+        page.locator("#case-event-list").get_by_role("button", name="Zuordnen", exact=True).click()
+        expect(page.get_by_test_id("case-time-budget").locator("progress")).to_have_attribute("value", "28")
+        expect(link.locator(f'option[value="{contact_id}"]')).to_have_count(1)
+        expect(draft).to_have_value("Offener Entwurf")
     finally:
         _shell(
             e2e_env,

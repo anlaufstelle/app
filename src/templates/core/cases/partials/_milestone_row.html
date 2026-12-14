@@ -22,9 +22,9 @@
         <button type="button" id="milestone-{{ milestone.pk }}-toggle" data-disclosure aria-expanded="false" aria-controls="milestone-{{ milestone.pk }}-body"
                 class="group flex flex-1 min-w-0 items-center gap-2 min-h-11 md:min-h-8 py-1 text-left">
             {% if case_read_only %}
-            <span data-milestone-title class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }} · {% if milestone.is_completed %}{% trans "abgeschlossen" %}{% else %}{% trans "offen" %}{% endif %}</span>
+            <span data-milestone-title="{{ milestone.pk }}" class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }} · {% if milestone.is_completed %}{% trans "abgeschlossen" %}{% else %}{% trans "offen" %}{% endif %}</span>
             {% else %}
-            <span data-milestone-title class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }}</span>
+            <span data-milestone-title="{{ milestone.pk }}" class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }}</span>
             {% endif %}
             {% if milestone.summary %}<span class="shrink-0 text-[12px] text-ink-muted">{{ milestone.summary }}</span>{% endif %}
             <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>

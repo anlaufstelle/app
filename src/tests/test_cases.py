@@ -555,6 +555,11 @@ class TestCaseReopenView:
 
 @pytest.mark.django_db
 class TestCaseAssignEventView:
+    def test_invalid_contact_id_is_not_found(self, client, staff_user, case_open):
+        client.force_login(staff_user)
+        response = client.post(reverse("core:case_assign_event", args=[case_open.pk]), {"event_id": "invalid"})
+        assert response.status_code == 404
+
     def test_assign_event_to_case(self, client, staff_user, case_open, sample_event):
         from core.models import AuditLog
 

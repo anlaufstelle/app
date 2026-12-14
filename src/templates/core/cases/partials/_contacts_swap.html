@@ -1,6 +1,12 @@
 {# Refs #3203: response of the contact actions — the list for #case-event-list and the region head out of band. #}
-{% include "core/cases/partials/event_list.html" %}
+{% include "core/cases/partials/event_list.html" with preserve_contact_editors=True %}
 {% include "core/cases/partials/_contacts_tally.html" with region_oob=True %}
 {% if episode_cards_oob %}
 {% include "core/cases/partials/episode_list.html" %}
+{% endif %}
+{% if contact_time.planned %}
+{% include "core/cases/partials/_time_budget_card.html" with time_budget=contact_time region_oob=True %}
+{% endif %}
+{% if goal_cards_oob %}
+{% include "core/cases/partials/goals_section.html" %}
 {% endif %}

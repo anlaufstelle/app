@@ -190,6 +190,38 @@ describe("new goal from the region head", () => {
 });
 
 describe("goal drafts across swaps", () => {
+    it("keeps open drafts and leaves focus outside an out-of-band goals update", async () => {
+        const { component, root, trigger } = page();
+        click(component, $("goal-1-edit-trigger"));
+        $("goal-1-edit").querySelector("input").value = "Draft";
+        trigger.focus();
+        const fragment = document.createDocumentFragment();
+        fragment.append(section());
+        component.preserveDrafts({ detail: { target: root, shouldSwap: true, fragment } });
+        root.replaceWith(fragment);
+        await Promise.resolve();
+        expect($("goal-1-edit").hidden).toBe(false);
+        expect($("goal-1-edit").querySelector("input").value).toBe("Draft");
+        expect(document.activeElement).toBe(trigger);
+    });
+
+    it("updates linked contact titles after edits and milestone deletion", () => {
+        const { component, root } = page();
+        const label = document.createElement("span");
+        label.dataset.contactGoal = "one";
+        label.dataset.contactStep = "two";
+        label.textContent = "Old goal › Old milestone";
+        document.body.append(label);
+        const next = section();
+        next.insertAdjacentHTML("beforeend", '<div data-goal-card><span data-goal-title="one">Changed</span><span data-milestone-title="two">Next</span></div>');
+        swap(component, root, $("goal-1-edit"), next);
+        expect(label.textContent).toBe("Changed › Next");
+        const updated = section();
+        updated.insertAdjacentHTML("beforeend", '<div data-goal-card><span data-goal-title="one">Changed</span></div>');
+        swap({ ...component, $el: next }, next, $("milestone-1-delete"), updated);
+        expect(label.textContent).toBe("Changed");
+    });
+
     it.each(["/status/1", "/milestone/toggle/1", "/edit/1"])("keeps open panels and other drafts after %s", (action) => {
         const { component, root, trigger } = page();
         click(component, $("goal-1-milestone-trigger"));
