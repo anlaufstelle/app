@@ -478,9 +478,10 @@ echo "Stoppe schreibende Dienste (Schreibruhe fuer die Umschaltung)..."
 "${COMPOSE[@]}" stop web cron < /dev/null
 db_psql -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('${POSTGRES_DB}', '${RESTORE_DB}') AND pid <> pg_backend_pid();" > /dev/null
 
-TARGET_EXISTS=$(db_psql -d postgres -t -A -c "SELECT 1 FROM pg_database WHERE datname = '${POSTGRES_DB}';" 2>/dev/null \
-    | tr -d '[:space:]' || true)
-if ! advance_quick_exit_revisions; then
+# Only an empty result from a successful query means there is no previous database.
+if ! TARGET_EXISTS=$(db_psql -d postgres -t -A -c "SELECT 1 FROM pg_database WHERE datname = '${POSTGRES_DB}';") \
+    || [[ -n "$TARGET_EXISTS" && "$TARGET_EXISTS" != "1" ]] \
+    || ! advance_quick_exit_revisions; then
     echo "ERROR: could not advance the quick-exit revisions; not switching over. The previous database stays in place, web and cron stay stopped." >&2
     exit 1
 fi
@@ -544,6 +545,11 @@ if [[ "$OLD_DB_KEPT" -eq 1 ]]; then
     echo "Bisheriger Datenbankstand gesichert als: ${OLD_DB}"
     echo "  Nach erfolgreicher Abnahme loeschbar: DROP DATABASE \"${OLD_DB}\";"
 fi
-echo "Hinweis: web- und cron-Container sind gestoppt (Schreibruhe) — Migrationen fahren, dann Stack starten."
+echo "web und cron sind gestoppt. Beachten Sie docs/disaster-recovery.md § 6 Schritt 4b."
+if [[ -n "$HWM_FILE" ]]; then
+    echo "Im Wartungsdienst verify_audit_chain --require-anchor ausführen. Nur bei Erfolg migrieren und nach erfolgreicher Migration den Stack starten."
+else
+    echo "Kein Audit-Anker eingespielt. Lassen Sie die Schreiber gestoppt und klären Sie die Wiederherstellung des Ankers."
+fi
 RESTORE_COMPLETE=1
 echo "RESTORE-SATZ WIEDERHERGESTELLT: ${BACKUP_TIMESTAMP}"

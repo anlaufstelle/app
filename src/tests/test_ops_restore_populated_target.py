@@ -472,13 +472,23 @@ def test_a_backup_without_quick_exit_revisions_is_restored_without_advancing(tmp
 @pytest.mark.parametrize(
     "failure",
     [
+        {"TEST_PSQL_FAIL_AT": "FROM pg_database"},
+        {"TEST_TARGET_EXISTS": "unreadable"},
         {"TEST_PSQL_FAIL_AT": "FROM pg_sequences"},
         {"TEST_ISSUED_REVISION": "unreadable"},
         {"TEST_PSQL_FAIL_AT": "SELECT to_regclass("},
         {"TEST_REVISION_SEQUENCE": ""},
         {"TEST_PSQL_FAIL_AT": "SELECT setval("},
     ],
-    ids=["read-fails", "read-unreadable", "check-fails", "check-unreadable", "advance-fails"],
+    ids=[
+        "target-fails",
+        "target-unreadable",
+        "read-fails",
+        "read-unreadable",
+        "check-fails",
+        "check-unreadable",
+        "advance-fails",
+    ],
 )
 def test_a_failed_revision_advance_stops_the_restore_before_the_switch(tmp_path: Path, failure: dict) -> None:
     root, bindir, action_log, db_backup, media_backup = _sandbox(tmp_path)
@@ -496,7 +506,9 @@ def test_a_failed_revision_advance_stops_the_restore_before_the_switch(tmp_path:
     failure_pos = max(
         index
         for index, line in enumerate(lines)
-        if any(step in line for step in ("FROM pg_sequences", "SELECT to_regclass(", "SELECT setval("))
+        if any(
+            step in line for step in ("FROM pg_database", "FROM pg_sequences", "SELECT to_regclass(", "SELECT setval(")
+        )
     )
     drops = [index for index, line in enumerate(lines) if f'DROP DATABASE IF EXISTS "{TARGET_DB}_restore_' in line]
     assert len(drops) == 2

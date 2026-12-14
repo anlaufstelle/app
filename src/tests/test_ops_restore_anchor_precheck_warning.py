@@ -16,6 +16,7 @@ def test_normal_bound_anchor_restore_has_no_unchecked_warning(tmp_path: Path):
     result, _, _ = _run_hwm_restore(tmp_path, _signed_hwm_payload(tmp_path))
 
     assert result.returncode == 0, result.stderr
+    assert "verify_audit_chain --require-anchor" in result.stdout
     assert "Vorpruefung lief ohne Audit-Anker" not in result.stderr
     assert "Anker wurde nicht geprueft" not in result.stderr
 
@@ -46,6 +47,9 @@ def test_skip_audit_anchor_switch_restores_and_says_what_is_not_checked(tmp_path
     assert "NICHT eingespielt" in result.stderr
     assert " psql " in action_log.read_text(encoding="utf-8")
     assert hwm_target.read_bytes() == b"old-anchor"
+    assert "verify_audit_chain --require-anchor" not in result.stdout
+    assert "Stack starten" not in result.stdout
+    assert "Schritt 4b" in result.stdout
 
 
 def test_skip_audit_anchor_switch_is_listed_in_the_usage(tmp_path: Path):
