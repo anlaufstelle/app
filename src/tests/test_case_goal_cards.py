@@ -246,7 +246,8 @@ def test_milestone_rows_have_check_title_short_info_and_start_closed(client, sta
         toggle = _by_id(section, f"milestone-{milestone.pk}-toggle")
         assert toggle.attrs["aria-expanded"] == "false"
         assert "hidden" in _by_id(section, toggle.attrs["aria-controls"]).attrs
-    done_title = _by_id(section, f"milestone-{second.pk}-toggle").find("span")
+    done_toggle = _by_id(section, f"milestone-{second.pk}-toggle")
+    done_title = done_toggle.find("span", **{"data-milestone-title": str(second.pk)})
     assert "line-through" in done_title.attrs["class"] and done_title.text == "Besichtigung"
 
 
