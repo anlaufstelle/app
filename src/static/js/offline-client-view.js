@@ -850,6 +850,7 @@
                     this._setEditing(null);
                     // Sofort den „Nicht synchronisiert"-Status zeigen.
                     await this.load();
+                    if (record.localStatus === "dead") return;
                     if (navigator.onLine && window.offlineEdit.replayModifiedEvent) {
                         // Schon online (Offline-Vorschau): direkt replizieren und
                         // das Resultat spiegeln. Offline bleibt es „pending" und
@@ -975,6 +976,7 @@
                     this._setEditingWorkItem(null);
                     this.wiValues = {};
                     await this.load();
+                    if (record.localStatus === "dead") return;
                     if (navigator.onLine && window.offlineEdit.replayModifiedEvent) {
                         const result = await this._replayExclusive(record);
                         this._reflectReplay(result);

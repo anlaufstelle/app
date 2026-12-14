@@ -255,6 +255,17 @@
         return record?.localStatus === "new" || (record?.localStatus === "dead" && record.data?.wasNew === true);
     }
 
+    async function _saveEdit(existing, record) {
+        // Only validation errors can be corrected by saving an already open form.
+        if (existing?.localStatus === "dead" && existing.data?.deadReason !== "invalid") {
+            record.localStatus = "dead";
+            record.data = { ...existing.data, ...record.data };
+        }
+        await _store().saveOfflineEdit(record);
+        _fireCountEvent();
+        return record;
+    }
+
     // Refs #2626: an unreadable counter is reported as UNKNOWN (own event)
     // instead of being swallowed. Consumers stop showing the old number and
     // the next successful read clears the state again.
@@ -516,9 +527,7 @@
             localStatus: wasNew ? "new" : opts.localStatus || "modified",
             data: data,
         };
-        await _store().saveOfflineEdit(record);
-        _fireCountEvent();
-        return record;
+        return _saveEdit(existing, record);
     }
 
     function _uuid() {
@@ -835,9 +844,7 @@
             localStatus: wasNew ? "new" : "modified",
             data: data,
         };
-        await _store().saveOfflineEdit(record);
-        _fireCountEvent();
-        return record;
+        return _saveEdit(existing, record);
     }
 
     /*
@@ -863,6 +870,7 @@
     }
 
     async function replayModifiedEvent(record, options) {
+        if (record.localStatus === "dead") return { status: "dead", deadReason: record.data?.deadReason };
         if (!navigator.onLine) return { status: "offline" };
         await window.crypto_session?.awaitReady?.();
         if (!window.crypto_session || !window.crypto_session.hasSessionKey()) {

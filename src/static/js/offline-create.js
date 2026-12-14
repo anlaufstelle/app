@@ -47,9 +47,9 @@
         syncProblem: false,
         trackWrite(record) {
             this.lastSavedPk = record?.pk || "";
-            this.syncWaiting = true;
+            this.syncProblem = record?.localStatus === "dead";
+            this.syncWaiting = !this.syncProblem;
             this.syncConfirmed = false;
-            this.syncProblem = false;
         },
         onWriteResult(event) {
             const result = event.detail;

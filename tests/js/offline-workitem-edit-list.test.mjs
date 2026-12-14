@@ -82,6 +82,13 @@ describe("the offline work-item form", () => {
         expect(form.saved).toBe(true);
     });
 
+    it("offers a review instead of promising automatic sync for a blocked save", () => {
+        const form = components.offlineWorkItemCreate();
+        form.trackWrite({ pk, localStatus: "dead" });
+        expect(form.syncProblem).toBe(true);
+        expect(form.syncWaiting).toBe(false);
+    });
+
     it("shows the read-only explanation and refuses direct submission without edit rights", async () => {
         window.history.replaceState(null, "", `/workitems/${pk}/edit/?back=https://example.test/workitems/`);
         window.offlineStore.listOfflineWorkItemsAggregated.mockResolvedValue([{ pk, can_edit: false, title: "Read only" }]);

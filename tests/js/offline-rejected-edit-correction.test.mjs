@@ -208,6 +208,15 @@ describe("a rejected creation that was edited before its first replay", () => {
         expect(updated.data).toMatchObject(kind === "task"
             ? { formData: { title: "Edited", document_type: "dt1", note: "Keep" } }
             : { formData: { note: "Edited" }, documentTypePk: "dt1", casePk: "case-A" });
+
+        const post = vi.fn(async () => saved());
+        vi.stubGlobal("fetch", post);
+        onLine(true);
+        await edit.replayAllModifiedEvents();
+        await edit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0][0]).toBe(kind === "task" ? "/workitems/new/" : "/events/new/");
+        expect(new Headers(post.mock.calls[0][1].headers).get("X-Idempotency-Key")).toBe(draft.data.idempotencyKey);
     });
 });
 
@@ -471,6 +480,71 @@ describe("a background-rejected edit of a task", () => {
 
         expect(taskByPk(PK_TASK).localStatus).toBe("dead");
         expect(taskByPk(PK_TASK).can_edit_ui).toBe(false);
+    });
+});
+
+describe("a form open in another tab when a replay needs manual retry", () => {
+    it.each([
+        ["task", "new", "legal-hold"],
+        ["event", "new", "legal-hold"],
+        ["task", "modified", "legal-hold"],
+        ["event", "modified", "legal-hold"],
+        ["task", "new", "not-found"],
+        ["event", "modified", "not-found"],
+    ])("keeps the edited %s (%s) blocked after %s", async (kind, status, reason) => {
+        onLine(false);
+        await openPerson();
+        const edit = window.offlineEdit;
+        const task = kind === "task";
+        const opts = { clientPk: PK_CLIENT, expectedUpdatedAt: TOKEN };
+        let draft;
+        if (status === "new") {
+            draft = task
+                ? await edit.markWorkItemNew(PK_CLIENT, { title: "First" })
+                : await edit.markEventNew(PK_CLIENT, "dt1", { dauer: "11" }, { occurredAt: TOKEN });
+        } else {
+            draft = task
+                ? await edit.markWorkItemModified(PK_TASK, { title: "First" }, opts)
+                : await edit.markEventModified(PK_EVENT, { dauer: "11" }, { ...opts, documentTypePk: "dt1" });
+        }
+        await component.load();
+        const row = task ? taskByPk(draft.pk) : eventByPk(draft.pk);
+        expect(row.can_edit_ui).toBe(true);
+        if (task) {
+            component.startEditWorkItem(row);
+            component.wiValues.title = "Second";
+        } else {
+            component.startEdit(row);
+            component.editValues.dauer = "19";
+        }
+
+        const post = vi.fn(async () => reason === "not-found" ? { status: 404 }
+            : rejection({ __all__: [{ code: "active_legal_hold" }] }));
+        vi.stubGlobal("fetch", post);
+        onLine(true);
+        await edit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+        post.mockImplementation(async () => saved());
+        if (task) await component.saveEditWorkItem(row);
+        else await component.saveEdit(row);
+
+        const blocked = await store.getOfflineEvent(draft.pk);
+        expect(blocked).toMatchObject({
+            localStatus: "dead",
+            data: { deadReason: reason, formData: task ? { title: "Second" } : { dauer: "19" } },
+        });
+        expect((await edit.replayModifiedEvent(blocked)).status).toBe("dead");
+        await edit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+
+        expect(await store.retryDeadEvent(draft.pk)).toBe(status);
+        await edit.replayAllModifiedEvents();
+        await edit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(2);
+        const [url, request] = post.mock.calls[1];
+        expect(url).toBe(post.mock.calls[0][0]);
+        if (status === "new") expect(new Headers(request.headers).get("X-Idempotency-Key")).toBe(draft.data.idempotencyKey);
+        expect(new URLSearchParams(request.body).get(task ? "title" : "dauer")).toBe(task ? "Second" : "19");
     });
 });
 
