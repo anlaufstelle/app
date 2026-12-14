@@ -8,8 +8,11 @@ import re
 import uuid
 
 import pytest
+from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
+from ._goal_cards import create_goal
+from ._selectors import action_bar, open_desktop_overflow
 
 pytestmark = pytest.mark.e2e
 
@@ -42,9 +45,8 @@ class TestCompleteWorkflow:
         page.select_option('select[name="lead_user"]', index=1)
         # Refs #748: Case.client ist Pflichtfeld — Person via Autocomplete auswählen
         autocomplete = page.locator("input[placeholder='Pseudonym eingeben...']")
-        autocomplete.click()
-        page.locator("#main-content [role='listbox']").wait_for(state="visible")
-        page.locator("[role='option']").first.click()
+        autocomplete.fill(f"WF-Client-{tag}")
+        page.get_by_role("option").filter(has_text=f"WF-Client-{tag}").click()
         page.locator("#main-content button[type='submit']").click()
         page.wait_for_url(re.compile(r"/cases/[0-9a-f-]+/"))
         case_url = page.url
@@ -61,16 +63,12 @@ class TestCompleteWorkflow:
         assert page.locator(f"text=WF-Episode-{tag}").is_visible()
 
         # --- 4. Wirkungsziel (HTMX-Formular auf Case-Seite) ---
-        goal_input = page.locator('input[name="title"][placeholder*="Wirkungsziel"]')
-        if goal_input.count() > 0:
-            goal_input.fill(f"WF-Ziel-{tag}")
-            goal_input.press("Enter")
-            # HTMX-Swap: das neue Ziel erscheint als Text-Knoten.
-            page.locator(f"text=WF-Ziel-{tag}").wait_for(state="visible")
+        create_goal(page, f"WF-Ziel-{tag}")
 
         # --- 5. Event dokumentieren ---
-        page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
-        # Dokumenttyp auswählen (erster verfügbarer)
+        action_bar(page, "case").get_by_test_id("case-action-contact").click()
+        expect(page.locator("input[name='client']")).to_have_value(client_url.rstrip("/").split("/")[-1])
+        expect(page.locator("#id_case")).to_have_value(case_url.rstrip("/").split("/")[-1])
         page.select_option('select[name="document_type"]', label="Kontakt")
         # Warte auf HTMX-Feldaktualisierung
         page.locator("#dynamic-fields input, #dynamic-fields textarea, #dynamic-fields select").first.wait_for(
@@ -84,17 +82,9 @@ class TestCompleteWorkflow:
         lead = lead_page
         lead.goto(case_url)
         lead.wait_for_load_state("domcontentloaded")
-        close_btn = lead.locator("a:has-text('Fall schließen'), button:has-text('Fall schließen')")
-        if close_btn.count() > 0:
-            close_btn.click()
-            lead.wait_for_load_state("domcontentloaded")
-            # Bestätigungs-Submit falls vorhanden
-            confirm_btn = lead.locator("#main-content button[type='submit']")
-            if confirm_btn.count() > 0:
-                confirm_btn.click()
-                lead.wait_for_load_state("domcontentloaded")
-            # Case-Detail sollte "Geschlossen" anzeigen
-            assert lead.locator("text=Geschlossen").count() > 0 or lead.locator("text=geschlossen").count() > 0
+        open_desktop_overflow(lead, "case").locator("button:has-text('Schließen')").click()
+        expect(lead.get_by_text("Geschlossen", exact=True).first).to_be_visible()
+        expect(lead.locator("#goal-new-trigger")).to_have_count(0)
 
         # --- 7. Client-Detail prüfen (Daten nach Workflow vorhanden) ---
         lead.goto(client_url)

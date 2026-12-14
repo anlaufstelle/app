@@ -515,9 +515,6 @@ class TestE2ESelectorStabilityGuard:
         "test_goals_htmx.py": 1,
         "test_handover.py": 1,
         "test_i18n_locale.py": 2,
-        # 1b52bea7 (#1787): Wegwerf-Seed-Umbau entfernte 4 Vorkommen;
-        # #1813: Hub-/Subnav-Umbau entfernte das letzte.
-        "test_workflow_complete.py": 1,
         "test_zeitstrom_events.py": 2,
     }
 
