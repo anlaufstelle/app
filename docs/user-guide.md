@@ -210,7 +210,7 @@ Der Feed fasst vier Quellen des aktuellen Tages zusammen:
 
 Die Zeile gilt für alle Rollen mit Zeitstrom-Zugang. Die Zahlen aktualisieren sich mit jedem Strich, mit **Rückgängig**, beim Wechsel von Schicht oder Filter und im Hintergrund, wenn andere Personen etwas ändern. Die Übergabe zeigt stattdessen die vollständige Zusammenfassung der Schicht.
 
-In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handlungsbedarf“** mit bis zu **8 Einträgen**, unabhängig von der Zuweisung. Sie gruppiert nach **Überfällig**, **Heute fällig**, **Dringend · Wichtig** und **In Bearbeitung**; jede Aufgabe erscheint nur in der höchsten zutreffenden Druckstufe. Innerhalb der Gruppen wird nach Fälligkeit, Priorität und Erstellzeit sortiert. Offene normale Aufgaben ohne Frist bleiben über **Zur Aufgabenübersicht** erreichbar.
+In der rechten Seitenspalte steht die Team-Fokusbox **„Team-Aufgaben mit Handlungsbedarf“** mit bis zu **8 Einträgen**, unabhängig von der Zuweisung. Die Plätze werden in dieser Reihenfolge vergeben – **Überfällig**, **Heute fällig**, **Dringend · Wichtig** und **In Bearbeitung**. Jede Aufgabe erscheint nur in der ersten passenden Gruppe. Innerhalb jeder Gruppe entscheiden zuerst Fälligkeitstag und Uhrzeit, dann Priorität und Erstellzeit. Aufgaben ohne Uhrzeit stehen am jeweiligen Tag zuerst. Offene normale Aufgaben ohne Frist bleiben über **Zur Aufgabenübersicht** erreichbar.
 
 ### Strichliste
 

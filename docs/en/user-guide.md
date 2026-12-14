@@ -212,7 +212,7 @@ The feed combines four sources for the current day:
 
 The row applies to every role with Timeline access. The figures update with every tally mark, with **Undo**, when the shift or a filter changes, and in the background when other people change something. The handover shows the full summary of the shift instead.
 
-The right sidebar contains **“Team tasks needing attention”**, a team focus box with up to **8 entries**, regardless of assignment. It groups tasks by **Overdue**, **Due today**, **Urgent · Important** and **In progress**; each task appears only in its highest applicable pressure group. Within groups, tasks are sorted by due date, priority and creation time. Open normal-priority tasks without a deadline remain available through **To task overview**.
+The right sidebar contains **“Team tasks needing attention”**, a team focus box with up to **8 entries**, regardless of assignment. The list fills up in order from **Overdue** through **Due today** and **Urgent · Important** to **In progress**. Each task appears in the first matching group only. Within each group, tasks are sorted by due date and time, then priority and creation time. Tasks without a time come first on each day. Open normal-priority tasks without a deadline remain available through **To task overview**.
 
 ### Tally
 
@@ -1460,5 +1460,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: ebdf4ccc2178b09aa1755550a2ad7b1964b03dd7 -->
-<!-- translation-date: 2026-12-12 -->
+<!-- source-hash: 72e582a45cee0b5644e28f8ab23c9f410840c97f -->
+<!-- translation-date: 2026-12-13 -->

@@ -57,10 +57,10 @@ Templates included:
 |----------|-------------|
 | [architecture.md](../architecture.md) | Architecture overview as a signpost: layers (views → services → models), security architecture in brief, no-code configuration core, offline PWA, test landscape — with pointers into the in-depth documents (Refs #1062) |
 | [Standard fields](package-standard-fields.md) / (DE: [full package reference](../packages.md)) | Configuration packages (YAML, schemas v1 and v2), loader semantics, `manage.py load_package` and maintenance rules (Refs #1058, [ADR-037](../adr/037-konfigurationspakete-dynamische-felder.md)) |
-| [packages-beratungsstelle.md](../packages-beratungsstelle.md) | “Beratungsstelle” package: eight document types, sensitivity matrix, reports, and operator recommendations (Refs #2145) |
-| [packages-awareness.md](../packages-awareness.md) | “Awareness” package: seven document types, sensitivity matrix, reports, and operator recommendations (Refs #2137) |
-| [Shelter standard fields](shelter-standard-fields.md) / (DE: [full package reference](../packages-frauenhaus.md)) | “Frauenhaus” package: eight document types, effective sensitivity matrix, reports, and recommendations for 24/7 operation (Refs #2138) |
-| [packages-jugendarbeit.md](../packages-jugendarbeit.md) | “Jugendarbeit” package: eight document types, sensitivity matrix, reports, and operator recommendations (Refs #2139) |
+| [packages-beratungsstelle.md](../packages-beratungsstelle.md) | “Beratungsstelle” package: eight event types and four standard types, sensitivity matrix, reports, and operator recommendations (Refs #2145) |
+| [packages-awareness.md](../packages-awareness.md) | “Awareness” package: seven event types and four standard types, sensitivity matrix, reports, and operator recommendations (Refs #2137) |
+| [Shelter standard fields](shelter-standard-fields.md) / (DE: [full package reference](../packages-frauenhaus.md)) | “Frauenhaus” package: eight event types and four standard types, effective sensitivity matrix, reports, and recommendations for 24/7 operation (Refs #2138) |
+| [packages-jugendarbeit.md](../packages-jugendarbeit.md) | “Jugendarbeit” package: eight event types and four standard types, sensitivity matrix, reports, and operator recommendations (Refs #2139) |
 | [facility-export-schema.md](facility-export-schema.md) | Full facility export (JSON, schema v2): field list, versioning rule, trash/anonymization boundaries, attachment hashes, `manage.py export_facility` (Refs #1060) |
 | [monitoring-guide.md](../monitoring-guide.md) | `/health/` endpoint: fields, HTTP status codes, liveness vs. detail, hooking up uptime/monitoring tools (Refs #1071) |
 | [disaster-recovery.md](../disaster-recovery.md) ([English excerpt](disaster-recovery.md)) | Total-loss recovery: obtaining an off-site backup, key escrow, restore on a fresh host, RTO/RPO (Refs #1071) |
@@ -82,5 +82,5 @@ Templates included:
 
 <!-- translation-source: docs/README.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: d6b1dde6f26be73427a2de2da2295e82aba63de3 -->
-<!-- translation-date: 2026-12-06 -->
+<!-- source-hash: 5bc2fab0a6e264c2faf0358bd1433358c85ac428 -->
+<!-- translation-date: 2026-12-13 -->

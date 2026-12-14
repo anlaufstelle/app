@@ -8,5 +8,5 @@ Earlier codes with SHA digests and the old input format are invalid; changing `S
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-12 -->
-<!-- source-hash: f1ddc656e23bfbfd315fdc2d7ff11810445283fc -->
+<!-- translation-date: 2026-12-13 -->
+<!-- source-hash: de7ca0962d6f3fc9711024c74e710df0e1b29e5d -->

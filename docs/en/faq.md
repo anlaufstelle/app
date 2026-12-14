@@ -62,6 +62,10 @@ targets under active holds survive cleanup.
 Monthly statistics remain without expiry, including after manual event deletion.
 Person records and trash show pending history versions after anonymization.
 
+### How do I delete a milestone?
+
+Staff and higher roles can expand the outcome goal and the milestone in an open case without a legal hold. Select **Delete** and confirm with **Delete** in the same row.
+
 ## Offline key lifetime and revocation check
 
 **Offline key and revocation check** (#2528). The non-extractable `CryptoKey` derived from the password and server salt remains stored in browser IndexedDB across tab, browser and device restarts. “Non-extractable” prevents export through WebCrypto; protecting the stored key against access to the browser profile depends on **device encryption and screen locking**, which are mandatory for offline devices. Derivation freezes an absolute deadline using the facility's `session_absolute_hours` (default 12 hours). Activity and navigation never extend it. The app checks on load, before decryption/storage/replay, on tab return and every 60 seconds. At expiry it removes the key and displays “Offline key expired — please sign in online”; unsent work stays encrypted and becomes readable after another online sign-in with the same password and salt. The idle window still applies separately. Missing or invalid expiry metadata blocks access; bundles without valid `expiresAt` are expired. An observed backwards device clock locks the key, but clock manipulation remains a residual risk. A powered-off app cannot remotely delete the key.
@@ -112,5 +116,5 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- translation-date: 2026-12-12 -->
-<!-- source-hash: f1ddc656e23bfbfd315fdc2d7ff11810445283fc -->
+<!-- translation-date: 2026-12-13 -->
+<!-- source-hash: de7ca0962d6f3fc9711024c74e710df0e1b29e5d -->

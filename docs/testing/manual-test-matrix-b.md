@@ -3554,7 +3554,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 - „Offen": `status=OPEN` UND (`assigned_to=user` ODER `assigned_to IS NULL`) — eigene + nicht zugewiesene.
 - „In Bearbeitung": dito mit `status=IN_PROGRESS`.
 - „Erledigt": `status IN (DONE, DISMISSED)` UND `updated_at >= now-7d`.
-- Sortierung: `due_date_bucket` (overdue=0, today=1, future=2, none=9), dann `due_date`, dann `priority_order` (URGENT=0, IMPORTANT=1, NORMAL=2), dann `-created_at`.
+- Die Listen sind nach Fälligkeit sortiert (überfällig, heute, künftig, ohne Datum). Am selben Tag folgen auf die Aufgaben ohne Uhrzeit die Aufgaben mit Uhrzeit in aufsteigender Reihenfolge. Bei gleicher Fälligkeit entscheiden die Priorität (dringend, wichtig, normal) und danach die Erstellzeit (neueste zuerst).
 - Cap pro Liste: `WORKITEM_INBOX_CAP`. `*_has_more`-Flag bei Überlauf.
 - HTMX-Request → Partial `inbox_content.html` (nur Inhalt, kein Layout).
 
@@ -3688,7 +3688,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Erwartetes Ergebnis:**
 - `bulk_update_workitem_priority`: alle 3 Items auf `urgent`.
 - 3 AuditLog-Einträge `workitem_update`, `changed_fields=["priority"]`.
-- Sortierung in Inbox: `priority_order=URGENT=0` → 3 Items wandern an die Spitze ihres `due_date_bucket`.
+- Die drei dringenden Aufgaben stehen bei gleichem Fälligkeitstag und gleicher Uhrzeit vor weniger dringenden Aufgaben.
 - Ungültige Priorität → 400 Bad Request.
 
 **DSGVO/Security-Note:**
