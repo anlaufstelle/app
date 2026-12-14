@@ -209,11 +209,16 @@ class TestBlocking:
 
 
 class TestIncompleteCheckIsNeverGreen:
+    def test_http_error_closes_response_and_fails(self, tmp_path, capsys):
+        with urllib.error.HTTPError("https://registry", 503, "Service Unavailable", {}, None) as error:
+            assert _run(tmp_path, FakeRegistry(error=error)) == 2
+            assert error.closed
+        assert "0 advisories" not in capsys.readouterr().out
+
     @pytest.mark.parametrize(
         "error",
         [
             urllib.error.URLError("connection refused"),
-            urllib.error.HTTPError("https://registry", 503, "Service Unavailable", {}, None),
             TimeoutError("timed out"),
             http.client.IncompleteRead(b"{", 10),
             http.client.BadStatusLine("garbage"),

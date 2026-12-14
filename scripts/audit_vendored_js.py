@@ -136,6 +136,8 @@ def query_registry(libraries: list[VendoredLibrary], url: str, timeout: float, f
     try:
         raw = fetch(url, body, timeout)
     except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as exc:
+        if isinstance(exc, urllib.error.HTTPError):
+            exc.close()
         raise IncompleteCheckError(f"registry request failed ({exc})") from exc
     try:
         data = json.loads(raw)
