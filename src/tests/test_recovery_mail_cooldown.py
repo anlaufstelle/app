@@ -16,6 +16,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.urls import reverse
 
+from core.forms.password_reset import CooldownPasswordResetForm
 from core.models import AuditLog
 from core.services.security import verify_recovery_token
 from tests.test_lockout_recovery import EXPLODING_MAILERS, _lock_account
@@ -158,6 +159,43 @@ class TestPasswordResetCooldown:
         _request_reset(client, "reset-shared@example.org", ip="10.61.0.2")
 
         assert len(mail.outbox) == 2
+
+    def test_shared_address_counts_each_account_and_keeps_multipart_mail(
+        self, staff_user, second_facility_user, settings
+    ):
+        address = "reset-shared@example.org"
+        for user in (staff_user, second_facility_user):
+            _with_address(user, address)
+        templates = {"subject": "Reset\n {{ domain }}", "body": "Hello {{ user.pk }}", "html": "<p>{{ user.pk }}</p>"}
+        settings.TEMPLATES = [
+            {
+                "BACKEND": "django.template.backends.django.DjangoTemplates",
+                "OPTIONS": {"loaders": [("django.template.loaders.locmem.Loader", templates)]},
+            }
+        ]
+
+        for sent, suppressed in ((2, 0), (0, 2)):
+            form = CooldownPasswordResetForm({"email": address})
+            assert form.is_valid()
+            assert form.suppression_to_audit is False
+            form.save(
+                domain_override="reset.example.org",
+                from_email="support@example.org",
+                subject_template_name="subject",
+                email_template_name="body",
+                html_email_template_name="html",
+            )
+            assert (form.mails_attempted, form.mails_suppressed) == (sent, suppressed)
+            assert form.suppression_to_audit is bool(suppressed)
+
+        assert len(mail.outbox) == 2
+        messages = {msg.body: msg for msg in mail.outbox}
+        for user in (staff_user, second_facility_user):
+            msg = messages[f"Hello {user.pk}"]
+            assert msg.to == [address]
+            assert msg.from_email == "support@example.org"
+            assert msg.subject == "Reset reset.example.org"
+            assert msg.alternatives == [(f"<p>{user.pk}</p>", "text/html")]
 
     def test_failed_delivery_starts_no_cooldown(self, client, staff_user, settings):
         _with_address(staff_user, "reset-relay@example.org")
