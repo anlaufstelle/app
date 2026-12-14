@@ -37,12 +37,13 @@ def test_goal_and_milestone_time_rolls_up_to_case(staff_page, base_url, e2e_env)
         goal_create.get_by_role("button", name="Hinzufügen").click()
         expect(goal_card(page, "Beratung")).to_be_visible()
         milestone_create = open_milestone_form(page, "Beratung")
-        milestone_create.locator("input[name=title]").fill("Folgephase")
+        title = "Erste Begleitung abgeschlossen"
+        milestone_create.locator("input[name=title]").fill(title)
         milestone_create.locator("input[name=time_budget_remainder]").fill("45")
         milestone_create.get_by_role("button", name="Hinzufügen").click()
-        expect(goals.get_by_role("button", name="Folgephase – Meilenstein umschalten")).to_be_visible()
+        expect(goals.get_by_role("button", name=f"{title} – Meilenstein umschalten")).to_be_visible()
 
-        row = open_milestone(page, "Beratung", "Folgephase")
+        row = open_milestone(page, "Beratung", title)
         row.get_by_role("button", name="Bearbeiten").click()
         milestone_edit = row.locator("form[id$='-edit']")
         milestone_edit.locator("input[name=time_budget_remainder]").fill("50")
@@ -63,7 +64,21 @@ def test_goal_and_milestone_time_rolls_up_to_case(staff_page, base_url, e2e_env)
         expect(goals.get_by_test_id("goal-time-budget")).to_have_count(2)
         expect(goals.get_by_test_id("goal-time-budget").filter(has_text="28 Min.")).to_have_count(2)
         expect(page.get_by_test_id("case-time-budget")).to_contain_text("28 Min.")
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+
+        # Refs #3204: the contact count and budget must not squeeze the title into a few letters per line.
+        toggle = row.locator("button[id$='-toggle']")
+        heading = toggle.locator("[data-milestone-title]")
+        summary = toggle.get_by_text("1 Kontakt", exact=False)
+        expect(summary).to_contain_text("50 Min.")
+        page.evaluate("document.fonts.ready.then(() => undefined)")
+        for width in (320, 390):
+            page.set_viewport_size({"width": width, "height": 844})
+            label, details, button = heading.bounding_box(), summary.bounding_box(), toggle.bounding_box()
+            assert label and details and button
+            assert label["width"] >= 0.8 * button["width"]
+            assert label["y"] + label["height"] <= details["y"] + 1
+            assert toggle.evaluate("el => el.scrollWidth <= el.clientWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
 
         draft = open_milestone_form(page, "Beratung").locator("input[name=title]")
         draft.fill("Offener Entwurf")
