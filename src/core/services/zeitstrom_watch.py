@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from django.db.models import BooleanField, IntegerField, Q, Value, When
+from django.db.models import BooleanField, IntegerField, Value, When
 from django.db.models import Case as DBCase
 from django.db.models.functions import Coalesce
 from django.utils.crypto import constant_time_compare, salted_hmac
 
 from core.constants import FEED_MAX_PER_TYPE
-from core.models import Activity, DocumentTypeField, Event, WorkItem
+from core.models import Activity, DocumentTypeField, Event
 from core.modules import facility_features, module_enabled
 from core.services.compliance import user_can_see_field
 from core.services.events import build_tally_summary
@@ -177,7 +177,9 @@ def _visible_field_configs(event_rows, user):
     if not doc_sensitivities:
         return {}
     assignments = (
-        DocumentTypeField.objects.filter(document_type_id__in=doc_sensitivities)
+        DocumentTypeField.objects.filter(
+            document_type_id__in=doc_sensitivities, field_template__show_in_read_views=True
+        )
         .annotate(
             block_pos=Coalesce("field_group__sort_order", "sort_order"),
             block_is_free=DBCase(
@@ -495,48 +497,21 @@ def _focus_box_projection(facility, *, total_open_count=None):
     from django.utils import timezone
 
     from core.retention.legal_holds import workitem_hold_condition
+    from core.services.dashboard.focus_box import FOCUS_BOX_LIMIT, FOCUS_GROUPS, focus_items, open_workitems
 
     today = timezone.localdate()
-    open_statuses = [WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS]
-    base = workitems_for_read(facility).filter(status__in=open_statuses)
+    base = open_workitems(facility)
     total_open = base.count() if total_open_count is None else total_open_count
-    eligible = base.filter(
-        Q(due_date__lte=today)
-        | Q(priority__in=[WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT])
-        | Q(status=WorkItem.Status.IN_PROGRESS)
-    ).annotate(
-        priority_order=DBCase(
-            When(priority=WorkItem.Priority.URGENT, then=Value(0)),
-            When(priority=WorkItem.Priority.IMPORTANT, then=Value(1)),
-            default=Value(2),
-            output_field=IntegerField(),
-        ),
-        due_date_bucket=DBCase(
-            When(due_date__lt=today, then=Value(0)),
-            When(due_date=today, then=Value(1)),
-            When(due_date__gt=today, then=Value(2)),
-            default=Value(9),
-            output_field=IntegerField(),
-        ),
-    )
     rows = list(
-        _with_hold(eligible, workitem_hold_condition(facility))
-        .values(*_WORKITEM_VALUES, "legal_hold")
-        .order_by("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")[:8]
+        _with_hold(focus_items(base, today), workitem_hold_condition(facility)).values(
+            *_WORKITEM_VALUES, "legal_hold", "due_date_bucket"
+        )[:FOCUS_BOX_LIMIT]
     )
-    groups = {"overdue": [], "today": [], "priority": [], "in_progress": []}
+    groups = {key: [] for key, _label in FOCUS_GROUPS}
     for row in rows:
-        if row["due_date"] is not None and row["due_date"] < today:
-            key = "overdue"
-        elif row["due_date"] == today:
-            key = "today"
-        elif row["priority"] in (WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT):
-            key = "priority"
-        else:
-            key = "in_progress"
-        # Each task carries its legal hold status (Refs #3169).
+        key, _ = FOCUS_GROUPS[row["due_date_bucket"]]
         groups[key].append((*_workitem_projection(row), row["legal_hold"]))
-    ordered = tuple((key, tuple(groups[key])) for key in ("overdue", "today", "priority", "in_progress") if groups[key])
+    ordered = tuple((key, tuple(items)) for key, items in groups.items() if items)
     return (today, ordered, len(rows), total_open, total_open > len(rows))
 
 

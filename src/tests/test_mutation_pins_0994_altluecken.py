@@ -86,7 +86,7 @@ def test_dropped_condition_does_not_hide_later_valid_condition(facility, doc_typ
     ]
 
 
-def test_focus_box_orders_by_created_at_as_final_tiebreak(facility, staff_user, monkeypatch):
+def test_focus_box_orders_by_created_at_then_pk(facility, staff_user, monkeypatch):
     """Pin ``core.services.dashboard.focus_box.x_build_focus_box__mutmut_10``."""
     WorkItem.objects.create(
         facility=facility,
@@ -107,4 +107,5 @@ def test_focus_box_orders_by_created_at_as_final_tiebreak(facility, staff_user, 
 
     build_focus_box(facility)
 
-    assert ("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at") in calls
+    expected = ("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at", "pk")
+    assert expected in calls

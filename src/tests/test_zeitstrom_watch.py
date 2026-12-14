@@ -306,6 +306,30 @@ class TestZeitstromWatchVisibility:
         response = _watch(client, etag=first["ETag"])
         assert response.status_code == 304
 
+    def test_read_view_switch_refreshes_feed_but_hidden_value_changes_do_not(self, client, staff_user, sample_event):
+        field = sample_event.document_type.fields.get(field_template__slug="notiz").field_template
+        client.force_login(staff_user)
+        params = {"type": "events", "time_filter": "all"}
+        first = _watch(client, params=params)
+        validators = first.json()["validators"]
+
+        field.show_in_read_views = False
+        field.save(update_fields=["show_in_read_views"])
+        hidden = _watch(client, params=params, etag=first["ETag"], validators=validators)
+        assert hidden.status_code == 200
+        assert hidden.json()["components"] == ["feed"]
+        validators.update(hidden.json()["validators"])
+
+        sample_event.data_json["notiz"] = "Geänderte Notiz"
+        sample_event.save(update_fields=["data_json", "updated_at"])
+        assert _watch(client, params=params, etag=hidden["ETag"]).status_code == 304
+
+        field.show_in_read_views = True
+        field.save(update_fields=["show_in_read_views"])
+        shown = _watch(client, params=params, etag=hidden["ETag"], validators=validators)
+        assert shown.status_code == 200
+        assert shown.json()["components"] == ["feed"]
+
     def test_visible_event_changes_feed_validator(self, client, assistant_user, facility, doc_type_contact):
         client.force_login(assistant_user)
         first = _watch(client)

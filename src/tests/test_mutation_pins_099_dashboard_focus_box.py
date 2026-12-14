@@ -5,7 +5,7 @@ der Survivor).
 
 ``build_focus_box()`` sortiert offene/laufende Team-Aufgaben über eine
 mehrstufige DB-Query (``order_by("due_date_bucket", "due_date",
-"priority_order", "-created_at")``) und begrenzt die Ausgabe auf
+"priority_order", "-created_at", "pk")``) und begrenzt die Ausgabe auf
 ``FOCUS_BOX_LIMIT = 8`` Eintraege — welche 8 das sind, entscheidet exakt
 diese Sortierung. Alle Survivors dieser Datei mutieren entweder die beiden
 ``Case()``-Hilfsannotationen (``priority_order``, ``due_date_bucket``), die
@@ -122,9 +122,9 @@ class TestPriorityOrderWithinSameDueDateTier:
 
 
 class TestCreatedAtBreaksFullTies:
-    """``order_by(..., "-created_at")`` als letzter Tie-Break."""
+    """``order_by(..., "-created_at")`` vor der stabilen ID."""
 
-    def test_query_declares_created_at_as_final_tiebreak(self, facility, staff_user, monkeypatch):
+    def test_query_breaks_creation_time_ties_by_primary_key(self, facility, staff_user, monkeypatch):
         """Killt ``x_build_focus_box__mutmut_10`` (``-created_at`` faellt aus
         dem ``order_by()``-Tupel). Der Spy prüft den SQL-Vertrag direkt und
         hängt deshalb nicht von einer zufälligen Index-Reihenfolge ab.
@@ -142,7 +142,14 @@ class TestCreatedAtBreaksFullTies:
 
         build_focus_box(facility)
 
-        assert ("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at") in calls
+        assert (
+            "due_date_bucket",
+            "due_date",
+            WorkItem.due_time_order(),
+            "priority_order",
+            "-created_at",
+            "pk",
+        ) in calls
 
 
 class TestFocusBoxLimitPicksTheRightEightTasks:
@@ -224,16 +231,7 @@ class TestFocusBoxLimitPicksTheRightEightTasks:
         assert box["total_open_count"] == 9
 
     def test_future_due_priority_task_outranks_dateless_priority_tasks_within_limit(self, facility, staff_user):
-        """Killt ``_58`` (``due_date__gt``-Klausel entfernt), ``_74``/``_76``/``_77``
-        (``then`` der Klausel wird ``None``). Alle vier setzen „faellig in der
-        Zukunft" auf ``due_date_bucket = NULL`` — das ist NICHT die letzte
-        Stufe (die ist fuer „keine Faelligkeit" reserviert, Wert 9), die
-        zukuenftige Aufgabe landet also faelschlich HINTER den Aufgaben ohne
-        jede Faelligkeit. Acht dringende Aufgaben ohne Faelligkeitsdatum plus
-        eine dringende mit einem Termin in 5 Tagen: Original zeigt die
-        Termin-Aufgabe (frueheste Stufe) und sieben der acht terminlosen: der
-        Survivor verdraengt die Termin-Aufgabe komplett.
-        """
+        """Bei gleichem Handlungsdruck erhalten Aufgaben mit Termin zuerst einen Platz."""
         today = timezone.localdate()
         dateless_titles = []
         for idx in range(8):
@@ -298,21 +296,8 @@ class TestSelectRelatedAvoidsNPlusOne:
 
 
 class TestNonActionableItemIsSkippedNotALoopTerminator:
-    """Die Sammel-Schleife in ``build_focus_box()`` (``if not key: continue``)."""
-
     def test_boring_open_item_without_pressure_does_not_cut_off_later_items(self, facility, staff_user):
-        """Killt ``x_build_focus_box__mutmut_106`` (``continue`` → ``break``).
-
-        Eine offene NORMAL-Aufgabe ohne Faelligkeit erzeugt laut Docstring von
-        ``build_focus_box()`` bewusst KEINEN Handlungsdruck (``_bucket()``
-        liefert ``""``) — sie soll uebersprungen werden, nicht das Einsammeln
-        beenden. Reihenfolge hier: die „langweilige" Aufgabe wird NACH der
-        laufenden Aufgabe angelegt, damit sie in der Sortierung (Tie-Break
-        ``-created_at``) VOR ihr steht. Original sammelt trotzdem beide
-        vorherigen/nachfolgenden Gruppen ein; der ``break``-Survivor bricht
-        beim „langweiligen" Eintrag ab und verliert die laufende Aufgabe
-        komplett.
-        """
+        """Die Auswahl überspringt Aufgaben ohne Handlungsdruck vor der Begrenzung."""
         today = timezone.localdate()
         _make_item(facility, staff_user, title="Ueberfaellig", due_date=today - timedelta(days=1))
         in_progress = _make_item(facility, staff_user, title="Laeuft", status=WorkItem.Status.IN_PROGRESS)

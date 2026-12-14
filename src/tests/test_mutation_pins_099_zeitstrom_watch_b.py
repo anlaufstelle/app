@@ -68,7 +68,7 @@ from django.db.models import IntegerField
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
-import core.services.zeitstrom_watch as zeitstrom_watch
+import core.services.dashboard.focus_box as focus_box
 from core.models import WorkItem
 from core.modules import facility_features
 from core.services.zeitstrom_watch import _focus_box_projection
@@ -78,49 +78,14 @@ pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
 
 class TestFocusBoxProjectionAnnotateLiterals:
     def test_focus_box_projection_case_when_literals_and_field_types_are_exact(self, monkeypatch, facility):
-        """Ein Spy auf ``zeitstrom_watch.When``/``Value``/``DBCase`` fängt
-        alle 40 Literal-/Feldtyp-Mutanten der beiden ``annotate()``-Bausteine
-        ``priority_order`` und ``due_date_bucket``:
-
-        ``x__focus_box_projection__mutmut_20`` (``default=Value(2)`` ->
-        ``None``), ``_21`` (``output_field=IntegerField()`` -> ``None``),
-        ``_22``/``_23`` (``When(priority=URGENT/IMPORTANT, ...)`` komplett
-        gestrichen), ``_24`` (``default=Value(2)`` komplett gestrichen),
-        ``_25`` (``output_field=IntegerField()`` komplett gestrichen),
-        ``_26``/``_32`` (``priority=URGENT``/``IMPORTANT`` -> ``None``),
-        ``_27``/``_33`` (``then=Value(0)``/``Value(1)`` -> ``None``),
-        ``_29``/``_35`` (``then=``-Argument komplett gestrichen),
-        ``_30``/``_36`` (``then=Value(0)``/``Value(1)`` -> ``Value(None)``),
-        ``_31`` (``then=Value(0)`` -> ``Value(1)``), ``_37`` (``then=Value(1)``
-        -> ``Value(2)``), ``_38`` (``default=Value(2)`` -> ``Value(None)``),
-        ``_39`` (``default=Value(2)`` -> ``Value(3)``), ``_43``
-        (``default=Value(9)`` -> ``None``), ``_44`` (``output_field`` ->
-        ``None``), ``_45``/``_46``/``_47`` (``When(due_date__lt/=/__gt=today,
-        ...)`` komplett gestrichen), ``_48`` (``default=Value(9)`` komplett
-        gestrichen), ``_49`` (``output_field`` komplett gestrichen), ``_51``
-        (``then=Value(0)`` -> ``None``), ``_53`` (``then=``-Argument
-        gestrichen), ``_54`` (``then=Value(0)`` -> ``Value(None)``), ``_55``
-        (``then=Value(0)`` -> ``Value(1)``), ``_56`` (``due_date=today`` ->
-        ``None``), ``_57`` (``then=Value(1)`` -> ``None``), ``_59``
-        (``then=``-Argument gestrichen), ``_60`` (``then=Value(1)`` ->
-        ``Value(None)``), ``_61`` (``then=Value(1)`` -> ``Value(2)``), ``_63``
-        (``then=Value(2)`` -> ``None``), ``_65`` (``then=``-Argument
-        gestrichen), ``_66`` (``then=Value(2)`` -> ``Value(None)``), ``_67``
-        (``then=Value(2)`` -> ``Value(3)``), ``_68`` (``default=Value(9)`` ->
-        ``Value(None)``), ``_69`` (``default=Value(9)`` -> ``Value(10)``).
-
-        Kein WorkItem nötig: Django konstruiert ``Case``/``When``/``Value``
-        bereits beim Aufbau der ``annotate()``-Keyword-Argumente in Python,
-        bevor die Queryset je ausgewertet wird — der Spy sieht die exakten
-        Literale unabhängig vom DB-Inhalt der Einrichtung.
-        """
+        """Pin the shared SQL expressions used for the focus card and its revision."""
         value_records: list[tuple[tuple, object]] = []
         when_records: list[tuple[dict, object]] = []
         case_records: list[tuple[tuple, dict]] = []
 
-        real_value = zeitstrom_watch.Value
-        real_when = zeitstrom_watch.When
-        real_case = zeitstrom_watch.DBCase
+        real_value = focus_box.Value
+        real_when = focus_box.When
+        real_case = focus_box.Case
 
         def spy_value(*args, **kwargs):
             obj = real_value(*args, **kwargs)
@@ -137,16 +102,13 @@ class TestFocusBoxProjectionAnnotateLiterals:
             case_records.append((args, kwargs))
             return obj
 
-        monkeypatch.setattr(zeitstrom_watch, "Value", spy_value)
-        monkeypatch.setattr(zeitstrom_watch, "When", spy_when)
-        monkeypatch.setattr(zeitstrom_watch, "DBCase", spy_case)
+        monkeypatch.setattr(focus_box, "Value", spy_value)
+        monkeypatch.setattr(focus_box, "When", spy_when)
+        monkeypatch.setattr(focus_box, "Case", spy_case)
 
         _focus_box_projection(facility)
 
-        # Sieben Value(...)-Aufrufe in exakter Reihenfolge: priority_order
-        # (URGENT=0, IMPORTANT=1, default=2), due_date_bucket (lt=0, eq=1,
-        # gt=2, default=9). Jede gestrichene/genullte/vertauschte Literalzahl
-        # bricht diese Liste (Länge ODER Position).
+        # Priority within each group, then the four pressure groups.
         assert [args for args, _obj in value_records] == [
             (0,),
             (1,),
@@ -154,7 +116,7 @@ class TestFocusBoxProjectionAnnotateLiterals:
             (0,),
             (1,),
             (2,),
-            (9,),
+            (3,),
         ]
 
         today = timezone.localdate()
@@ -164,10 +126,14 @@ class TestFocusBoxProjectionAnnotateLiterals:
         assert when_records[0][0] == {"priority": WorkItem.Priority.URGENT, "then": value_records[0][1]}
         assert when_records[1][0] == {"priority": WorkItem.Priority.IMPORTANT, "then": value_records[1][1]}
 
-        # due_date_bucket: drei When-Aufrufe mit den echten Lookup-Werten.
+        # due_date_bucket: vier When-Aufrufe mit den echten Lookup-Werten.
         assert when_records[2][0] == {"due_date__lt": today, "then": value_records[3][1]}
         assert when_records[3][0] == {"due_date": today, "then": value_records[4][1]}
-        assert when_records[4][0] == {"due_date__gt": today, "then": value_records[5][1]}
+        assert when_records[4][0] == {
+            "priority__in": (WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT),
+            "then": value_records[5][1],
+        }
+        assert when_records[5][0] == {"status": WorkItem.Status.IN_PROGRESS, "then": value_records[6][1]}
 
         assert len(case_records) == 2
 
@@ -177,8 +143,8 @@ class TestFocusBoxProjectionAnnotateLiterals:
         assert isinstance(priority_order_kwargs.get("output_field"), IntegerField)
 
         due_date_bucket_args, due_date_bucket_kwargs = case_records[1]
-        assert due_date_bucket_args == (when_records[2][1], when_records[3][1], when_records[4][1])
-        assert due_date_bucket_kwargs.get("default") is value_records[6][1]
+        assert due_date_bucket_args == tuple(obj for _, obj in when_records[2:])
+        assert due_date_bucket_kwargs.get("default") is None
         assert isinstance(due_date_bucket_kwargs.get("output_field"), IntegerField)
 
 
@@ -206,7 +172,9 @@ class TestFocusBoxProjectionOrderByAndLimit:
 
         _focus_box_projection(facility)
 
-        assert calls == [("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")]
+        assert calls == [
+            ("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at", "pk")
+        ]
 
     def test_focus_box_projection_limits_to_eight_entries(self, facility):
         """Mutant ``x__focus_box_projection__mutmut_88`` (``[:8]`` ->

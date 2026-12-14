@@ -41,7 +41,7 @@ FOCUS_BOX_LIMIT = 8
 _OPEN_STATUSES = [WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS]
 
 # Reihenfolge + Beschriftung der Gruppen (absteigender Handlungsdruck).
-_GROUP_LABELS = [
+FOCUS_GROUPS = [
     ("overdue", _("Überfällig")),
     ("today", _("Heute fällig")),
     ("priority", _("Dringend · Wichtig")),
@@ -49,47 +49,45 @@ _GROUP_LABELS = [
 ]
 
 
-def _bucket(workitem, today) -> str:
-    """Höchste zutreffende Druckstufe für ein einzelnes WorkItem."""
-    if workitem.due_date is not None and workitem.due_date < today:
-        return "overdue"
-    if workitem.due_date == today:
-        return "today"
-    if workitem.priority in (WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT):
-        return "priority"
-    if workitem.status == WorkItem.Status.IN_PROGRESS:
-        return "in_progress"
-    return ""
-
-
-def _ordered_open_workitems(facility, today):
+def open_workitems(facility):
     return (
         workitems_for_read(facility)
         .filter(status__in=_OPEN_STATUSES)
-        .select_related("client", "assigned_to")
         .annotate(
             priority_order=Case(
                 When(priority=WorkItem.Priority.URGENT, then=Value(0)),
                 When(priority=WorkItem.Priority.IMPORTANT, then=Value(1)),
-                When(priority=WorkItem.Priority.NORMAL, then=Value(2)),
+                default=Value(2),
                 output_field=IntegerField(),
-            ),
+            )
+        )
+    )
+
+
+def focus_items(open_items, today):
+    """Select the first matching pressure group before limiting the list."""
+    return (
+        open_items.annotate(
             due_date_bucket=Case(
                 When(due_date__lt=today, then=Value(0)),
                 When(due_date=today, then=Value(1)),
-                When(due_date__gt=today, then=Value(2)),
-                When(due_date__isnull=True, then=Value(9)),
+                When(priority__in=(WorkItem.Priority.URGENT, WorkItem.Priority.IMPORTANT), then=Value(2)),
+                When(status=WorkItem.Status.IN_PROGRESS, then=Value(3)),
                 output_field=IntegerField(),
-            ),
+            )
         )
-        # Fälligkeit zuerst (überfällig oben, am selben Tag ganztägige vor
-        # Uhrzeiten, Refs #3179), dann Priorität, dann Erstellzeit.
-        .order_by("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at")
+        .filter(due_date_bucket__isnull=False)
+        .order_by("due_date_bucket", "due_date", WorkItem.due_time_order(), "priority_order", "-created_at", "pk")
     )
 
 
 def dashboard_my_tasks(facility, user):
-    return _ordered_open_workitems(facility, timezone.localdate()).filter(assigned_to=user)[:3]
+    return (
+        open_workitems(facility)
+        .filter(assigned_to=user)
+        .select_related("client", "assigned_to")
+        .order_by("due_date", WorkItem.due_time_order(), "priority_order", "-created_at", "pk")[:3]
+    )
 
 
 def dashboard_my_reminders(facility, user):
@@ -115,22 +113,16 @@ def build_focus_box(facility, *, limit=FOCUS_BOX_LIMIT) -> dict:
     """
     today = timezone.localdate()
 
-    qs = _ordered_open_workitems(facility, today)
-
+    qs = open_workitems(facility)
     total_open_count = qs.count()
-
-    buckets: dict[str, list] = {key: [] for key, _label in _GROUP_LABELS}
-    shown = 0
-    for workitem in qs.iterator():
-        if shown >= limit:
-            break
-        key = _bucket(workitem, today)
-        if not key:
-            continue
+    buckets: dict[str, list] = {key: [] for key, _label in FOCUS_GROUPS}
+    items = focus_items(qs, today).select_related("client", "assigned_to")[:limit]
+    for workitem in items:
+        key, _ = FOCUS_GROUPS[workitem.due_date_bucket]
         buckets[key].append(workitem)
-        shown += 1
+    shown = len(items)
 
-    groups = [{"key": key, "label": label, "items": buckets[key]} for key, label in _GROUP_LABELS if buckets[key]]
+    groups = [{"key": key, "label": label, "items": buckets[key]} for key, label in FOCUS_GROUPS if buckets[key]]
 
     return {
         "groups": groups,

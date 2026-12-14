@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from core.models import WorkItem
 from core.services.dashboard import build_focus_box
+from core.services.zeitstrom_watch import _focus_box_projection
 
 
 def _make_item(facility, user, **kwargs):
@@ -115,6 +116,22 @@ class TestBuildFocusBox:
         box = build_focus_box(facility)
         overdue = next(g for g in box["groups"] if g["key"] == "overdue")
         assert [wi.title for wi in overdue["items"]] == ["Vorgestern", "Gestern"]
+
+    def test_team_limit_follows_pressure_in_both_card_and_watch(self, facility, staff_user):
+        tomorrow = timezone.localdate() + timedelta(days=1)
+        for i in range(8):
+            _make_item(facility, staff_user, title=str(i), status=WorkItem.Status.IN_PROGRESS, due_date=tomorrow)
+        urgent = _make_item(facility, staff_user, priority=WorkItem.Priority.URGENT)
+
+        for limit in (3, 8):
+            box = build_focus_box(facility, limit=limit)
+            assert box["groups"][0]["items"] == [urgent]
+            assert len(box["groups"][1]["items"]) == limit - 1
+        _, groups, shown, total, more = _focus_box_projection(facility)
+        assert (shown, total, more) == (8, 9, True)
+        assert [(key, [row[0] for row in rows]) for key, rows in groups] == [
+            (group["key"], [item.pk for item in group["items"]]) for group in box["groups"]
+        ]
 
     def test_limit_caps_shown_items_and_sets_has_more(self, facility, staff_user):
         today = timezone.localdate()
