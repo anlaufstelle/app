@@ -15,7 +15,7 @@ const URL_PATTERNS_SOURCE = readFileSync("src/static/js/url-patterns.js", "utf8"
 const ORIGIN = "https://example.test";
 const UUID = "11111111-2222-3333-4444-555555555555";
 
-function workerContext(fetchImpl, cachesImpl, clientsImpl) {
+function workerContext(fetchImpl, cachesImpl, clientsImpl, source = SW_SOURCE) {
     const handlers = {};
     const queued = [];
     class FakeMessageChannel {
@@ -60,7 +60,7 @@ function workerContext(fetchImpl, cachesImpl, clientsImpl) {
         vm.runInContext(URL_PATTERNS_SOURCE, sandbox);
     };
     const sandbox = vm.createContext(context);
-    vm.runInContext(SW_SOURCE, sandbox);
+    vm.runInContext(source, sandbox);
     return { handlers, queued };
 }
 
@@ -132,6 +132,17 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         expect(maintenance.body).toBe("maintenance");
     });
 
+    it("allows the HTTP cache for static assets with a content hash", async () => {
+        const path = "/static/js/offline-edit.min.012345abcdef.js";
+        const source = SW_SOURCE.replace("/static/js/offline-edit.min.js", path);
+        const addAll = vi.fn(async () => {});
+        const { handlers } = workerContext(offlineFetch(), { open: async () => ({ addAll }) }, undefined, source);
+        let install;
+        handlers.install({ waitUntil: job => { install = job; } });
+        await install;
+        expect(addAll.mock.calls[0][0]).toContain(path);
+    });
+
     it("precaches both localized neutral shell variants without account credentials", async () => {
         const addAll = vi.fn(async () => {});
         const { handlers } = workerContext(offlineFetch(), { open: async () => ({ addAll }) });
@@ -142,7 +153,7 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
         const shells = files.filter(file => file instanceof Request && file.url.includes("?shell_language="));
         expect(shells).toHaveLength(Object.keys(ALL_SHELLS).length * 2 + 2);
         expect(shells.every(request => request.credentials === "omit")).toBe(true);
-        expect(files).toContain("/static/js/offline-shell.js");
+        expect(files.find(file => file.url === `${ORIGIN}/static/js/offline-shell.js`)?.cache).toBe("reload");
     });
 
     // Refs #2789: with the task module switched off, the authenticated task
@@ -166,8 +177,11 @@ describe("Offline-Fallback-Kette (Navigationen ohne Netz)", () => {
             `${ORIGIN}/offline/`,
             `${ORIGIN}/offline/conflicts/`,
         ]));
-        // Static assets keep their plain path; they are public anyway.
-        expect(files).toContain("/static/js/offline-workitem-list.js");
+        // An older HTTP cache entry must not pin the previous offline code in the new worker.
+        for (const script of ["offline-workitem-list.js", "offline-edit.min.js"]) {
+            const asset = files.find(file => file.url === `${ORIGIN}/static/js/${script}`);
+            expect(asset?.cache).toBe("reload");
+        }
     });
 
     it("repairs missing bare task shells without account credentials", async () => {

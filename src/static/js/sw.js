@@ -231,7 +231,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3179: v99 carries the optional due time into the offline task views.
 // Refs #2982, #2983, #2985: refresh the offline navigation and time display.
 // Refs #3203: v101 refreshes the shared legal hold status template.
-const CACHE_NAME = "anlaufstelle-v101";
+// v102 updates task date limits and preserves unsynced creations across rejected edits.
+const CACHE_NAME = "anlaufstelle-v102";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
@@ -496,9 +497,16 @@ function _precacheRequests(paths) {
     // A disabled facility module can reject an authenticated request. Every
     // shell, bare or per language, is the same account-neutral scaffold, so
     // it is fetched without cookies; one 404 would fail the whole addAll.
-    return paths.map(path => SHELL_URLS.includes(path.split("?")[0])
-        ? new Request(new URL(path, self.location.origin), { credentials: "omit" })
-        : path);
+    return paths.map(path => {
+        if (SHELL_URLS.includes(path.split("?")[0])) {
+            return new Request(new URL(path, self.location.origin), { credentials: "omit" });
+        }
+        // Unhashed assets can still be fresh in the HTTP cache across a worker update.
+        if (path.startsWith("/static/") && !/\.[a-f0-9]{12}\./.test(path)) {
+            return new Request(new URL(path, self.location.origin), { cache: "reload" });
+        }
+        return path;
+    });
 }
 
 self.addEventListener("install", (event) => {
