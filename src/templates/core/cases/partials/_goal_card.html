@@ -8,7 +8,7 @@
             {% include "core/cases/partials/_goal_check_symbol.html" with done=goal.is_achieved size="size-[22px]" %}
         </span>
         {% else %}
-        <form method="post" hx-post="{% url 'core:goal_toggle' case_pk=case.pk pk=goal.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+        <form method="post" hx-post="{% url 'core:goal_toggle' case_pk=case.pk pk=goal.pk %}" hx-target="#goals-section"
               data-focus-after="goal-{{ goal.pk }}-check" class="shrink-0">
             {% csrf_token %}
             <input type="hidden" name="action" value="{% if goal.is_achieved %}unachieve{% else %}achieve{% endif %}">
@@ -42,7 +42,7 @@
     {% if not case_read_only %}
     <form id="goal-{{ goal.pk }}-edit" hidden data-focus-first data-replaces="goal-{{ goal.pk }}-head" data-group="goal-{{ goal.pk }}"
           data-focus-after="goal-{{ goal.pk }}-edit-trigger"
-          method="post" hx-post="{% url 'core:goal_update' case_pk=case.pk pk=goal.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+          method="post" hx-post="{% url 'core:goal_update' case_pk=case.pk pk=goal.pk %}" hx-target="#goals-section"
           class="grid gap-3 p-3.5">
         {% csrf_token %}
         {% include "core/cases/partials/_goal_title_field.html" with field_id="goal-"|add:gid|add:"-edit" label=_("Titel") placeholder="" value=goal.title %}
@@ -101,7 +101,7 @@
                         class="inline-flex items-center min-h-11 md:min-h-[34px] text-[13px] font-medium text-accent hover:underline">{% trans "Bearbeiten" %}</button>
             </div>
             <form id="goal-{{ goal.pk }}-milestone-form" hidden data-focus-first data-focus-after="goal-{{ goal.pk }}-milestone-trigger"
-                  method="post" hx-post="{% url 'core:milestone_create' case_pk=case.pk goal_pk=goal.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+                  method="post" hx-post="{% url 'core:milestone_create' case_pk=case.pk goal_pk=goal.pk %}" hx-target="#goals-section"
                   class="mt-1.5 mb-1 grid gap-3 rounded-lg bg-canvas p-3">
                 {% csrf_token %}
                 {% include "core/cases/partials/_goal_title_field.html" with field_id="goal-"|add:gid|add:"-milestone" label=_("Neuer Meilenstein") placeholder=_("Titel") value="" %}

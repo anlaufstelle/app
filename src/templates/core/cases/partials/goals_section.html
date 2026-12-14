@@ -12,9 +12,10 @@ button. data-focus-first moves the focus into the first field on opening,
 data-replaces hides the named element while the panel is open and data-group
 keeps one panel of a goal open. After a successful swap goalsSection keeps the
 open panels and unsaved drafts and focuses data-focus-after of the sent form.
+Bind the replacement forms immediately so a second Space cannot trigger a native POST.
 {% endcomment %}
 <div id="goals-section" aria-live="polite" role="region" aria-labelledby="goals-section-heading" tabindex="-1"
-     class="grid gap-2.5" x-data="goalsSection" @click="onClick" @input="checkTitle"
+     hx-swap="outerHTML settle:0" class="grid gap-2.5" x-data="goalsSection" @click="onClick" @input="checkTitle"
      data-empty-title-message="{% trans 'Der Titel darf nicht leer sein.' %}"{% if not case_read_only %} @htmx:before-swap.camel="preserveDrafts"{% endif %}>
     {# The heading #goals-section-heading stands in the region head, _goals_region.html (Refs #3203). #}
     {% if goal_budgets_exceed_case_plan %}
@@ -26,7 +27,7 @@ open panels and unsaved drafts and focuses data-focus-after of the sent form.
 
     {% if not case_read_only %}
     <form id="goal-new-form" hidden data-focus-first data-focus-after="goal-new-trigger"
-          method="post" hx-post="{% url 'core:goal_create' case_pk=case.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+          method="post" hx-post="{% url 'core:goal_create' case_pk=case.pk %}" hx-target="#goals-section"
           class="card p-3.5 grid gap-3">
         {% csrf_token %}
         {% include "core/cases/partials/_goal_title_field.html" with field_id="goal-new" label=_("Titel") placeholder=_("Neues Wirkungsziel") value="" %}

@@ -89,6 +89,14 @@ def filled_goal(case_open, staff_user, doc_type_contact):
 # --- goal card ---------------------------------------------------------------
 
 
+def test_goal_forms_bind_before_the_next_keystroke(client, staff_user, case_open, filled_goal):
+    section = _section(_page(client, staff_user, case_open))
+    forms = [form for form in section.find_all("form") if "hx-post" in form.attrs]
+    assert forms
+    for form in forms:
+        assert form.attrs.get("hx-swap", section.attrs.get("hx-swap")) == "outerHTML settle:0"
+
+
 def test_goal_card_head_has_check_title_state_summary_and_open_toggle(client, staff_user, case_open, filled_goal):
     goal, *_ = filled_goal
     section = _section(_page(client, staff_user, case_open))

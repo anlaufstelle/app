@@ -8,7 +8,7 @@
             {% include "core/cases/partials/_goal_check_symbol.html" with done=milestone.is_completed size="size-[18px]" %}
         </span>
         {% else %}
-        <form method="post" hx-post="{% url 'core:milestone_toggle' case_pk=case.pk pk=milestone.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+        <form method="post" hx-post="{% url 'core:milestone_toggle' case_pk=case.pk pk=milestone.pk %}" hx-target="#goals-section"
               data-focus-after="milestone-{{ milestone.pk }}-check" class="shrink-0 -ml-2">
             {% csrf_token %}
             {# Visible title first in the name (label in name, Refs #2627); the action text follows. #}
@@ -45,7 +45,7 @@
         <div id="milestone-{{ milestone.pk }}-delete" hidden data-focus-first data-replaces="milestone-{{ milestone.pk }}-actions" data-group="goal-{{ goal.pk }}"
              class="flex flex-wrap items-center justify-end gap-2">
             <p class="text-[13px] text-ink">{% trans "Meilenstein wirklich löschen?" %}</p>
-            <form method="post" hx-post="{% url 'core:milestone_delete' case_pk=case.pk pk=milestone.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+            <form method="post" hx-post="{% url 'core:milestone_delete' case_pk=case.pk pk=milestone.pk %}" hx-target="#goals-section"
                   data-focus-after="goal-{{ goal.pk }}-toggle">
                 {% csrf_token %}
                 <button type="submit" class="inline-flex items-center min-h-11 md:min-h-[34px] rounded-md bg-red-700 px-3 text-[13px] font-semibold text-white hover:bg-red-800">{% trans "Löschen" %}</button>
@@ -54,7 +54,7 @@
         </div>
         <form id="milestone-{{ milestone.pk }}-edit" hidden data-focus-first data-replaces="milestone-{{ milestone.pk }}-actions" data-group="goal-{{ goal.pk }}"
               data-focus-after="milestone-{{ milestone.pk }}-edit-trigger"
-              method="post" hx-post="{% url 'core:milestone_update' case.pk milestone.pk %}" hx-target="#goals-section" hx-swap="outerHTML"
+              method="post" hx-post="{% url 'core:milestone_update' case.pk milestone.pk %}" hx-target="#goals-section"
               class="grid gap-3">
             {% csrf_token %}
             <input type="hidden" name="expected_form_state" value="{{ milestone.form_state }}">
