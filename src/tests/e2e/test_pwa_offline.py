@@ -552,7 +552,6 @@ def test_offline_clients_shell_filters_by_pseudonym(browser, base_url):
         context.close()
 
 
-@pytest.mark.webkit_transport_artifact
 def test_offline_home_shows_storage_estimate(browser, base_url):
     """Refs #1412 (M17b): navigator.storage.estimate() wird gestubbt; der
     Offline-Arbeitsplatz zeigt die Belegung, die den gestubbten Werten
@@ -564,7 +563,8 @@ def test_offline_home_shows_storage_estimate(browser, base_url):
     page = context.new_page()
     page.set_default_timeout(30000)
     page.add_init_script(
-        "navigator.storage.estimate = () => Promise.resolve({"
+        # In WebKit erreicht ein Stub direkt auf navigator.storage die Anzeige nicht.
+        "StorageManager.prototype.estimate = () => Promise.resolve({"
         "usage: 52428800, quota: 524288000"
         "});"  # 50 MB / 500 MB -> 10%
     )
@@ -918,19 +918,15 @@ def test_bulk_take_offline_caches_multiple_clients(browser, base_url):
         context.close()
 
 
-@pytest.mark.webkit_transport_artifact
 def test_bulk_take_offline_aborts_on_ratelimited_bundle_fetch(browser, base_url):
     """Refs #1351/#1384 (M3-Handoff): `bulkOfflineTake` (client-row-offline.js)
     brach bislang bei einem 429 auf den Bundle-Fetch NICHT ab — die Schleife
     probierte die restliche Personenliste stumm weiter durch und verbrannte
     das Rate-Limit-Budget zusaetzlich. Ein 429 ab dem zweiten Bundle-Request
     muss die Schleife abbrechen (keine weitere Person wird genommen) und
-    einen Rate-Limit-Hinweis im Toast zeigen. Dieser Test ist gegen den
-    heutigen Code ROT: ``bulkOfflineTake``s catch-Block kennt
-    ``BundleFetchError``/429 nicht — der Request-Zaehler bliebe unbegrenzt
-    weiterlaufen und die zweite Person wuerde trotzdem nicht abgebrochen
-    protokolliert."""
-    context = browser.new_context(locale="de-DE")
+    einen Rate-Limit-Hinweis im Toast zeigen."""
+    # Der Service Worker würde in WebKit die für page.route bestimmten Anfragen übernehmen.
+    context = browser.new_context(locale="de-DE", service_workers="block")
     page = context.new_page()
     page.set_default_timeout(30000)
     try:
@@ -940,6 +936,9 @@ def test_bulk_take_offline_aborts_on_ratelimited_bundle_fetch(browser, base_url)
         page.click('#login-form button[type="submit"]')
         page.wait_for_url(lambda url: "/login/" not in url, timeout=10000)
         page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+
+        # Die Entscheidung zum dauerhaften Speichern steht fest, damit Firefox keine Rückfrage öffnet.
+        page.evaluate("window.offlineStore.db.meta.put({key: 'storagePersist', granted: false, ts: Date.now()})")
 
         # Erster Bundle-GET geht echt durch (belegt Fortschritt VOR dem
         # Abbruch), ab dem zweiten antwortet die Route mit 429.
@@ -961,6 +960,7 @@ def test_bulk_take_offline_aborts_on_ratelimited_bundle_fetch(browser, base_url)
         assert "später erneut versuchen" in (toast.text_content() or ""), (
             f"Toast muss den Rate-Limit-Hinweis zeigen: {toast.text_content()!r}"
         )
+        assert request_count["n"] == 2
         count = page.evaluate("() => window.offlineStore.countOfflineClients()")
         assert count == 1, f"Nach dem 429 duerfen keine weiteren Personen genommen worden sein: {count}"
     finally:
