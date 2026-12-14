@@ -11,7 +11,7 @@
     {% endif %}
     <div id="dashboard-ban-details" {% if dashboard_bans_open %}class="mt-2"{% else %}hidden{% endif %}>
         {% if dashboard_bans_open %}
-        {% include "core/zeitstrom/partials/bans_slot.html" with dashboard_ban_panel=True %}
+        {% include "core/zeitstrom/partials/bans_slot.html" %}
         {% endif %}
     </div>
     {% if "bans" in dashboard_layout and not active_bans %}

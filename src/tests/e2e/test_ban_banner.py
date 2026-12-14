@@ -234,6 +234,16 @@ class TestHausverbotBanner:
                 f"Banner zeigt nicht das erwartete Pseudonym {pseudonym!r}. "
                 f"Sichtbarer Text:\n{authenticated_page.locator('text=Hausverbot:').first.text_content()}"
             )
+
+            authenticated_page.set_viewport_size({"width": 320, "height": 800})
+            row = authenticated_page.get_by_test_id("zeitstrom-ban-row").filter(has_text=pseudonym).first
+            link = row.get_by_role("link", name=pseudonym)
+            end_date = row.get_by_text("Bis:")
+            expect(end_date).to_be_visible()
+            assert end_date.evaluate("el => el.getBoundingClientRect().top") >= link.evaluate(
+                "el => el.getBoundingClientRect().bottom"
+            )
+            assert row.evaluate("el => el.scrollWidth <= el.clientWidth")
         finally:
             _restore_ban_state(e2e_env, restore)
 
