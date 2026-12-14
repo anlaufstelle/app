@@ -2487,6 +2487,8 @@ Andere Rollen erreichen weder die Seite noch die Aktion. Anerkennen lässt sich 
 
 Bei „Hash stimmt nicht (Zeile nachträglich verändert)“ ist offen, ob der Inhalt oder der gespeicherte Hash der Zeile verändert wurde. Auch nach der Anerkennung belegt der gespeicherte Hash deshalb nichts: Die Verbindung zur nächsten Zeile erscheint danach als eigener Bruch „Verkettung unterbrochen (Zeile gelöscht oder eingefügt)“, und ist die Zeile das verankerte Kettenende, erscheint „Verankertes Kettenende ist eine Zeile mit abweichendem Hash“. Beide lassen sich nach eigener Prüfung getrennt anerkennen; bis dahin bleibt die Prüfung rot und `enforce_retention` bereinigt die Kette dort nicht.
 
+Bei einer bereits anerkannten Hashabweichung vergleicht die Bereinigung den gespeicherten Hash mit dem eingerichteten externen Anker. Fehlt die Ankerdatei oder der Eintrag für diese Kette, oder ist die Signatur ungültig, bricht die Bereinigung dieser Kette vor dem Löschen ab. Prüfen Sie die Ankerdatei und die Einbindung des Datenträgers.
+
 Beim Absenden prüft die Anwendung die ganze Kette erneut, bevor sie sie zum Schreiben sperrt. Unter der Sperre liest sie nur noch die Bruchzeile, die Zeile davor, die Anerkennungen dieser Zeile und die Bereinigungsnachweise, die deren Hashes nennen; andere Audit-Einträge derselben Kette warten deshalb nur kurz, auch bei langer Bereinigungshistorie. In diesen Fällen schreibt sie keine Anerkennung und meldet:
 
 - „Dieser Bruch ist in der Kette nicht oder nicht mehr offen.“ – die Zeile wurde seit der Anzeige erneut verändert oder entfernt, oder der Bruch ist inzwischen anerkannt. Bestätigen zwei Personen denselben Bruch gleichzeitig, entsteht so nur eine Anerkennung.

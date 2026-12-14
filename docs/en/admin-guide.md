@@ -2479,6 +2479,8 @@ Other roles reach neither the page nor the action. Only a break attached to an e
 
 With "Hash does not match (row changed afterwards)" it is open whether the content or the stored hash of the row was changed. Even after the acknowledgement the stored hash therefore proves nothing: the link to the next row then shows up as a break of its own, "Link broken (row deleted or inserted)", and if the row is the anchored end of the chain, "Anchored chain end is a row with a mismatching hash" appears. Both can be acknowledged separately after checking them; until then the check stays red and `enforce_retention` does not clean up the chain there.
 
+For an acknowledged hash mismatch, cleanup compares the stored hash with the configured external anchor. If the anchor file or the entry for this chain is missing, or the signature is invalid, cleanup stops before deleting any rows in this chain. Check the anchor file and the volume mount.
+
 On submission the application checks the whole chain again before it locks the chain for writing. Under the lock it only reads the broken row, the row before it, the acknowledgements of that row and the clean-up records naming their hashes, so other audit entries of the same chain wait only briefly, even with a long clean-up history. In these cases it writes no acknowledgement and reports:
 
 - "This break is not, or no longer, open in the chain." – the row has been changed or removed again since it was shown, or the break has been acknowledged in the meantime. If two people confirm the same break at the same time, only one acknowledgement is recorded this way.
@@ -2846,5 +2848,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: d5859ed07cffedeeff6db16c1d1ee8b320b2b4e0 -->
+<!-- source-hash: 4b1161e568e70f816d704f5a818b7f628855e017 -->
 <!-- translation-date: 2026-12-12 -->
