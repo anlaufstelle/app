@@ -141,7 +141,7 @@ fi
 
 ### 1.2 Deploy-Schritte
 
-Refs #802 (C-34): Migrationen laufen als separater One-Shot-Job **vor** dem Rolling-Restart. Der Web-Entrypoint macht nur noch `collectstatic` + `gunicorn` — keine Migrationen mehr.
+Refs #802 (C-34): Migrationen laufen als separater One-Shot-Job **vor** dem Rolling-Restart. Der Web-Entrypoint führt `collectstatic` und `check --deploy` aus und startet danach Gunicorn.
 
 **Webhook-Opt-in:** Eine vollständige, nicht leere `COMPOSE_FILE`-Liste in der Betreiber-`.env` (§ 6.5b) hat Vorrang vor der Standardliste unten; bei allen weiteren Dateilisten-Blöcken dieses Handbuchs dieselbe Auswahl verwenden, damit Neuerzeugen den Ausgang erhält.
 
@@ -168,7 +168,7 @@ fi
 
 # 1. Hintergrundjobs anhalten (cron nutzt Anwendungscode und Schema) und prüfen,
 #    dass kein Wartungs-One-Shot mehr läuft (Ausgabe muss leer sein).
-docker compose "${compose_files[@]}" stop cron
+docker compose "${compose_files[@]}" stop cron || exit 1
 docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' maintenance
 
 # 2. App, Caddy und ihre Abhängigkeiten vor dem ersten Wartungsjob beziehen.
@@ -197,17 +197,17 @@ fi
 #    nicht), die Schritte 4 und 5 nicht ausführen: Die neue Version liefe sonst
 #    gegen ein unvollständiges Schema. Stattdessen nach § 2 verfahren.
 docker compose "${compose_files[@]}" run --rm \
-    --entrypoint=/app/docker-migrate.sh maintenance
+    --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
 # 4. Web und Cron starten und Caddy mit dem gepinnten Image abgleichen.
-#    Entrypoint laeuft jetzt nur noch collectstatic + gunicorn.
-docker compose "${compose_files[@]}" up -d web cron caddy
+#    Der Entrypoint prüft nach collectstatic mit check --deploy, bevor Gunicorn startet.
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 
 # 5. Caddy neu starten. Die Caddyfile ist als Einzeldatei eingebunden: Nach dem
 #    Checkout sieht der laufende Container weiter die alte Fassung, und up -d
 #    erstellt ihn nur bei geänderter Dienstdefinition neu. Ohne diesen Schritt
 #    wirkt eine mit dem Release geänderte Caddyfile nicht.
-docker compose "${compose_files[@]}" restart caddy
+docker compose "${compose_files[@]}" restart caddy || exit 1
 ```
 
 **Hintergrundjobs und Schema:** `cron` ist ein eigener Dienst mit Anwendungscode aus demselben Image; ein `up -d web caddy` ersetzt ihn nicht, und er liefe weiter mit altem Code und alten Umgebungswerten gegen die neue Datenbank. Deshalb wird `cron` vor der Migration angehalten (Schritt 1) und mit dem neuen Image wieder gestartet (Schritt 4). Das Update nicht in die Zeitfenster der Nachtjobs legen (Sidecar-Zeitplan: § 3.2; Backup 02:00, Retention 03:00 bis Session-Bereinigung 05:00), weil ein beim Anhalten laufender Job unterbrochen werden kann.
@@ -429,15 +429,15 @@ fi
 
 # 1. Hintergrundjobs anhalten und db starten; restore.sh stoppt web selbst und
 #    arbeitet die Medien in Einweg-maintenance-Containern ab
-docker compose "${compose_files[@]}" stop cron
-docker compose "${compose_files[@]}" up -d db
+docker compose "${compose_files[@]}" stop cron || exit 1
+docker compose "${compose_files[@]}" up -d db || exit 1
 
 # 2. Backup wiederherstellen — DB plus optional Medien.
 #    restore.sh fuellt eine frische Wiederherstellungs-Datenbank, verifiziert sie
 #    gegen das signierte Manifest, hebt die Revisionen des Mitschauen-Schutzes
 #    ueber die der bisherigen Datenbank (#3098) und schaltet erst danach unter
 #    Schreibruhe um;
-#    der bisherige Stand bleibt als <POSTGRES_DB>_vor_restore_<Zeitstempel> liegen.
+#    der bisherige Stand bleibt als <POSTGRES_DB>_vor_restore_<Zeitstempel>_<PID> liegen.
 #    Bricht es mit "ERROR: could not advance the quick-exit revisions" ab, ist
 #    nichts umgeschaltet: Die bisherige Datenbank ist unveraendert, web und cron
 #    bleiben gestoppt. Beim Beenden versucht das Skript, die
@@ -452,33 +452,39 @@ docker compose "${compose_files[@]}" up -d db
 #    Ein Satz ohne signiertes Manifest wird nicht eingespielt. Bindet der Satz
 #    einen Audit-Anker, verwendet es den eigenen Pfad oder den Compose-Default.
 #    Nur --skip-audit-anchor auf einem Host ohne eigenen Pfad lässt den Anker aus.
-#    Die Backup-Dateien sind 0600 und gehören dem Konto von backup.sh (im
+#    Die Backup-Dateien haben Modus 0600 (Manifest 0640) und gehören dem Konto von backup.sh (im
 #    empfohlenen Setup root): restore.sh als dieser Eigentümer starten (sudo);
 #    Lesen über die Gruppe reicht nicht. Die .env liest das Skript selbst.
 sudo ./scripts/ops/restore.sh --yes \
     backups/daily/anlaufstelle_YYYY-MM-DD_HHMMSS.sql.gz.enc \
-    backups/daily/anlaufstelle_YYYY-MM-DD_HHMMSS_media.tar.gz.enc
+    backups/daily/anlaufstelle_YYYY-MM-DD_HHMMSS_media.tar.gz.enc || exit 1
 
 # 3. Vorherige Version in der .env setzen (APP_VERSION, bei Digest-Pinning auch
 #    APP_IMAGE_DIGEST; siehe 2.1) — nicht in docker-compose.prod.yml editieren
+
+# Vor der Migration die Kette gegen den importierten Anker prüfen. Originalsatz
+# separat aufbewahren. Bei Erfolg schreibt der Prüflauf Betriebsanker und Audit-Eintrag.
+docker compose "${compose_files[@]}" run --rm -T maintenance verify_audit_chain --require-anchor || exit 1
 
 # 4. Migrationen der gewählten Version als One-Shot ausführen (restore.sh startet
 #    weder web noch cron und migriert nicht; stammt der Stand aus einer anderen
 #    Schema-Version als das Image, holt dieser Schritt ihn nach)
 docker compose "${compose_files[@]}" run --rm \
-    --entrypoint=/app/docker-migrate.sh maintenance
+    --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
 # 5. Stack starten (restore.sh laesst web und cron gestoppt)
-docker compose "${compose_files[@]}" up -d
+docker compose "${compose_files[@]}" up -d || exit 1
 
 # 6. Verifizieren
-curl -sf https://$DOMAIN/health/
+curl -sf https://$DOMAIN/health/ || exit 1
 
 # 7. Erst nach erfolgreicher Abnahme den gesicherten Vorstand entfernen
 docker compose "${compose_files[@]}" exec -T db \
     psql -U "${POSTGRES_SUPERUSER:-postgres}" -d postgres \
-    -c 'DROP DATABASE "anlaufstelle_vor_restore_<Zeitstempel>";'
+    -c 'DROP DATABASE "anlaufstelle_vor_restore_<Zeitstempel>_<PID>";'
 ```
+
+**Eigene Wiederherstellung (#3098).** Nach dem Stoppen aller Schreiber und vor dem Datenbankwechsel den letzten Wert von `core_quick_exit_revision_seq` in der bisherigen Datenbank ermitteln. Nur wenn diese Datenbank oder Sequenz fehlt, gilt `0`. Bei einem Abfragefehler abbrechen. Die Funktion `quick_exit_advance_sql` aus [quick_exit_revision.sh](../scripts/ops/lib/quick_exit_revision.sh) erzeugt aus diesem Wert das SQL für die wiederhergestellte Datenbank. Das SQL dort mit Fehlerabbruch ausführen, damit die Schutzrevisionen der Einrichtungen auch die auf Geräten gespeicherten Werte überholen. Bei Sicherungen vor Migration `0262` entfällt der SQL-Schritt. Erst diese Migration legt die Sequenz an.
 
 **Hinweis Medien (Refs #720):** Das `media:`-Volume in
 [`docker-compose.prod.yml`](https://github.com/anlaufstelle/app/blob/main/docker-compose.prod.yml)
@@ -1661,12 +1667,12 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
 fi
 
 # Aktivieren (File-Flag unter dem im Web-Container konfigurierten Pfad anlegen)
-docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'
+docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"' || exit 1
 
 # Update ausfuehren (Schritte 0 bis 5 aus § 1.2): cron anhalten, Images ziehen,
 # Migrations-One-Shot, Stack neu erzeugen, Caddy neu starten. Ohne den One-Shot laeuft der neue Code
 # gegen das alte Schema.
-docker compose "${compose_files[@]}" stop cron
+docker compose "${compose_files[@]}" stop cron || exit 1
 # Beim Image-Wechsel nach dem Backup (§ 1.1) die nächste Zeile anpassen.
 # Für #2931 im Produktionsstack backend_updates=(db redis clamav) setzen.
 # Beim Update von 0.99.13 für #3244 backend_updates=(db) setzen.
@@ -1685,9 +1691,9 @@ if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"
     docker compose "${compose_files[@]}" stop web || exit 1
 fi
 docker compose "${compose_files[@]}" run --rm \
-    --entrypoint=/app/docker-migrate.sh maintenance
-docker compose "${compose_files[@]}" up -d web cron caddy
-docker compose "${compose_files[@]}" restart caddy
+    --entrypoint=/app/docker-migrate.sh maintenance || exit 1
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
+docker compose "${compose_files[@]}" restart caddy || exit 1
 
 # Deaktivieren (dieselbe File-Flag im neu angelegten Web-Container entfernen)
 docker compose "${compose_files[@]}" exec -T web sh -c 'rm -f "$MAINTENANCE_FLAG_FILE"'
@@ -3438,7 +3444,7 @@ PostgreSQL-Major-Versionen haben **inkompatible Datenverzeichnisse** — ein In-
 
 ### 13.1 Ablauf mit Datenerhalt (Wartungsfenster)
 
-Reihenfolge ist sicherheitskritisch: **Rollen vor Daten** — das Init-Script legt App- und Admin-Rolle im frischen Cluster an, bevor der Restore Ownership und Grants wiederherstellt (ADR-020). Die Befehle stehen in zwei Blöcken: **Vorbereiten** (Schritte 0–3, nichts wird gelöscht) und **Austauschen** (Schritte 4–10). Der Austausch-Block entfernt das Volume nur, wenn der Arbeits-Dump als nicht leer und lesbar bestätigt ist (`dump_ok=yes`); alle anderen Schritte beendest du bei einem Fehler selbst, bevor du den nächsten ausführst. Beide Blöcke laufen in **derselben** Shell-Sitzung (Variablen `dump`, `pg_volume`, `dump_ok`).
+Reihenfolge ist sicherheitskritisch: **Rollen vor Daten** — das Init-Script legt App- und Admin-Rolle im frischen Cluster an, bevor der Restore Ownership und Grants wiederherstellt (ADR-020). Alle drei Blöcke in **derselben Bash-Sitzung** ausführen. Schritt 4 entfernt das Volume nur nach erfolgreichem `pg_dump`, wenn die Datei nicht leer und ihr Inhaltsverzeichnis lesbar ist (`dump_ok=yes`). Bei Fehlern abbrechen und vor dem nächsten Schritt die Ursache klären.
 
 Arbeits-Dump und Volume-Tarball enthalten **Klartext-Daten** (Art. 9 DSGVO). Sie liegen in einem Verzeichnis, das nur der ausführende Benutzer lesen darf (`0700`), nicht in `/tmp`.
 
@@ -3466,32 +3472,32 @@ echo "Volume: ${pg_volume:-NICHT GEFUNDEN}"   # genau ein Name, z. B. anlaufstel
 # 0. Maintenance-Mode aktivieren (§ 6.5a). web und cron laufen weiter: backup.sh
 #    liest die Medien über web und den Audit-Anker über cron, beide Dienste
 #    müssen für das Backup laufen.
-docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"'
+docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG_FILE"' || exit 1
 
 # 1. Finales verschlüsseltes Backup (§ 1.1, Restore § 6.6); db, web und cron
 #    müssen laufen.
-./scripts/ops/backup.sh
+./scripts/ops/backup.sh || exit 1
 
 # 2. Schreibpfade stilllegen (die DB bleibt erreichbar) — web UND cron, denn
 #    der cron-Sidecar schreibt sonst weiter (Retention, Breach-Scan)
 #    und diese Schreibvorgänge fehlten im Dump. Danach den unverschlüsselten
 #    Arbeits-Dump ziehen. Er läuft als Admin-Rolle (BYPASSRLS) über den
 #    Container-Socket wie backup.sh; im db-Container heißt die Variable
-#    ADMIN_DB_USER. Die Prüfung setzt dump_ok=yes nur, wenn die Datei nicht
-#    leer ist und pg_restore ihr Inhaltsverzeichnis lesen kann.
-docker compose "${compose_files[@]}" stop web cron
-docker compose "${compose_files[@]}" exec -T db \
-    sh -c 'pg_dump -U "$ADMIN_DB_USER" -Fc -Z 6 "$POSTGRES_DB"' > "$dump"
+#    ADMIN_DB_USER. Erst nach erfolgreichem pg_dump die Datei und
+#    ihr Inhaltsverzeichnis prüfen.
+docker compose "${compose_files[@]}" stop web cron || exit 1
 dump_ok=
-[[ -s "$dump" ]] \
+docker compose "${compose_files[@]}" exec -T db \
+    sh -c 'pg_dump -U "$ADMIN_DB_USER" -Fc -Z 6 "$POSTGRES_DB"' > "$dump" \
+    && [[ -s "$dump" ]] \
     && docker compose "${compose_files[@]}" exec -T db pg_restore --list < "$dump" > /dev/null \
     && dump_ok=yes
 echo "dump_ok=${dump_ok:-nein}"   # muss "yes" sein, sonst Schritt 4 nicht ausführen
 
 # 3. DB stoppen, Volume-Tarball als byte-genauen Rollback-Anker ziehen.
-docker compose "${compose_files[@]}" stop db
+docker compose "${compose_files[@]}" stop db || exit 1
 docker run --rm -v "$pg_volume":/from -v "$PWD/upgrade-work":/to alpine \
-    tar czf /to/pgdata-pre-upgrade.tar.gz -C /from .
+    tar czf /to/pgdata-pre-upgrade.tar.gz -C /from . || exit 1
 ls -l upgrade-work/
 ```
 
@@ -3510,10 +3516,11 @@ fi
 # 4. Alten DB-Container + Volume entfernen — nur mit bestätigtem Dump, nur nach
 #    Schritt 1–3.
 if [[ "$dump_ok" == yes && -n "$pg_volume" ]]; then
-    docker compose "${compose_files[@]}" rm -f db
-    docker volume rm "$pg_volume"
+    docker compose "${compose_files[@]}" rm -f db || exit 1
+    docker volume rm "$pg_volume" || exit 1
 else
     echo "ABBRUCH: Dump nicht bestätigt oder Volume unbekannt — nichts gelöscht." >&2
+    exit 1
 fi
 ```
 
@@ -3541,24 +3548,24 @@ git pull   # bzw. Release-Paket
 #    App-/Admin-Rolle an. Warten, bis der endgültige Server auf TCP antwortet
 #    (während der Initialisierung läuft nur ein vorläufiger Server ohne
 #    TCP-Port); erst dann ist der Restore möglich. Das Log muss fehlerfrei sein.
-docker compose "${compose_files[@]}" up -d db
-docker compose "${compose_files[@]}" exec -T db sh -c 'until pg_isready -h 127.0.0.1 -U postgres -q; do sleep 1; done'
+docker compose "${compose_files[@]}" up -d db || exit 1
+docker compose "${compose_files[@]}" exec -T db sh -c 'until pg_isready -h 127.0.0.1 -U postgres -q; do sleep 1; done' || exit 1
 docker compose "${compose_files[@]}" logs db | grep -icE 'error|fatal'   # 0
 
 # 7. Restore als Bootstrap-Superuser via Container-Socket (bypasst RLS/FORCE-RLS,
 #    wie scripts/ops/restore-drill.sh; --clean/--if-exists ist re-run-sicher)
 docker compose "${compose_files[@]}" exec -T db \
-    sh -c 'pg_restore -U postgres -d "$POSTGRES_DB" --clean --if-exists' < "$dump"
+    sh -c 'pg_restore -U postgres -d "$POSTGRES_DB" --clean --if-exists' < "$dump" || exit 1
 
 # 8. Verifizieren: Rollen-Gate, RLS aktiv, Stichproben
-docker compose "${compose_files[@]}" run --rm -T maintenance check_db_roles  # Exit 0
+docker compose "${compose_files[@]}" run --rm -T maintenance check_db_roles || exit 1  # Exit 0
 docker compose "${compose_files[@]}" exec -T db sh -c \
     'psql -U postgres -d "$POSTGRES_DB" -tAc "SELECT count(*) FROM pg_class WHERE relrowsecurity AND relforcerowsecurity"'   # > 0
 
 # 9. Migrationen als One-Shot (i. d. R. No-op) + Stack hoch (web UND cron) + Health (§ 1.2/1.3)
-docker compose "${compose_files[@]}" run --rm --entrypoint=/app/docker-migrate.sh maintenance
-docker compose "${compose_files[@]}" up -d web cron caddy
-curl -sf https://$DOMAIN/health/ | python3 -m json.tool
+docker compose "${compose_files[@]}" run --rm --entrypoint=/app/docker-migrate.sh maintenance || exit 1
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
+curl -sf https://$DOMAIN/health/ | python3 -m json.tool || exit 1
 
 # 10. Maintenance-Mode aus. Der Arbeits-Dump enthält KLARTEXT-Daten — sofort
 #     löschen; den Tarball nach der Aufbewahrungsfrist (z. B. 1 Woche) entsorgen.

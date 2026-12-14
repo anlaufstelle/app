@@ -411,14 +411,6 @@ The script is **idempotent** (a second run is safe: migrations become no-ops, an
 **Manual (equivalent, for step-by-step control):** Django migrations do **not** run automatically on `web` service startup — they are a separate one-shot step (Refs #802). Create the backup directory beforehand as in the recommended path above with `sudo install -d -m 2750 -o root -g 1000 "$BACKUP_HOST_DIR"`: if it is missing, Docker creates it on the first start as `root:root` with mode `0755`, and a later run of `initial-setup.sh` aborts at the check for group 1000 and mode `2750`. For a fresh install, follow this order:
 
 ```bash
-# 1. Start the database (+ ClamAV) first
-docker compose -f docker-compose.prod.yml up -d db clamav
-
-# 2. Create the schema once via the one-shot job (then the initial statistics snapshot run, once)
-docker compose -f docker-compose.prod.yml run --rm \
-    --entrypoint=/app/docker-migrate.sh maintenance
-
-# 3. Start the full stack (web + caddy)
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
@@ -426,11 +418,20 @@ compose_files=(-f docker-compose.prod.yml)
 if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
     compose_files=()
 fi
-docker compose "${compose_files[@]}" up -d
+
+# 1. Start the database (+ ClamAV) first
+docker compose "${compose_files[@]}" up -d db clamav || exit 1
+
+# 2. Create the schema once via the one-shot job (then the initial statistics snapshot run, once)
+docker compose "${compose_files[@]}" run --rm \
+    --entrypoint=/app/docker-migrate.sh maintenance || exit 1
+
+# 3. Start the full stack (web + caddy)
+docker compose "${compose_files[@]}" up -d || exit 1
 
 # 4. Verify the security posture
-docker compose -f docker-compose.prod.yml exec web python manage.py check --deploy
-docker compose -f docker-compose.prod.yml run --rm maintenance check_db_roles
+docker compose "${compose_files[@]}" exec web python manage.py check --deploy || exit 1
+docker compose "${compose_files[@]}" run --rm maintenance check_db_roles || exit 1
 ```
 
 If `REDIS_PASSWORD` remains empty (the template default), `python manage.py check --deploy` reports the `core.W004` warning (Redis without a password). This is expected in that configuration and is not an error. To avoid the warning, set `REDIS_PASSWORD`; Compose passes the value to Redis and embeds it in `REDIS_URL` for the web service.
@@ -1673,7 +1674,7 @@ Copying only the dump, the media archive and their sidecars is not enough to res
 
 1. Schedule a maintenance window, block public access, and prepare an empty target database with the same role names as the backed-up system. The application role (`POSTGRES_USER`, `NOBYPASSRLS`) and the admin/owner role (`POSTGRES_ADMIN_USER`, `BYPASSRLS`) must exist before data is loaded. The complete destructive procedure for a new host is in (DE: [Disaster Recovery § 6](../disaster-recovery.md#6-wiederherstellung-auf-einem-fabrikfrischen-host)).
 
-2. Before restoring over an existing installation, back up the current media separately. Keep the database running and stop Caddy, web and cron. The restore uses the maintenance service for media operations.
+2. Before restoring over an existing installation, back up the current media separately. Keep the database running and stop Caddy, web and cron. The restore uses the maintenance service for media operations. Pause external writers and schedules, including audit verification. Preserve the existing audit anchor separately.
 
 3. Start the restore from the repository root. The second argument is optional, but required for a complete recovery including file attachments. The backup files belong to the account `backup.sh` runs under (root in the recommended setup) and, except for the manifest, are readable only by that account (`0600`, including the `.hmac` signatures). Therefore run `restore.sh` as that owner, with `sudo` in the recommended setup; an operating account that only reads through the group cannot verify the set and aborts. The script reads the `.env` itself, so `sudo` loses no settings:
 
@@ -1684,16 +1685,14 @@ set +a
 BACKUP_HOST_DIR="${BACKUP_HOST_DIR:-./backups}"
 sudo ./scripts/ops/restore.sh \
   "$BACKUP_HOST_DIR/daily/anlaufstelle_YYYY-MM-DD_HHMMSS.sql.gz.enc" \
-  "$BACKUP_HOST_DIR/daily/anlaufstelle_YYYY-MM-DD_HHMMSS_media.tar.gz.enc"
+  "$BACKUP_HOST_DIR/daily/anlaufstelle_YYYY-MM-DD_HHMMSS_media.tar.gz.enc" || exit 1
 ```
 
 Before even asking for confirmation, the script first verifies the manifest (HMAC), then the set binding (set ID, dump hash, media hash including an existing sidecar), then the database HMAC and, when the second argument was supplied, the media HMAC. It rejects a media archive the manifest does not bind. The script checks the set's audit anchor (`audit_hwm-<timestamp>.json` next to the dump) using the configured path or the Compose default: a missing or empty copy, or a hash that differs from the manifest, aborts the restore. After restoring the database it imports the anchor onto its own volume. Only `--skip-audit-anchor` on a host without a custom path explicitly permits a restore without anchor validation or import; such a run does not prove an anchored chain ((DE: [Disaster Recovery § 6 Step 4b](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen)), German). Only after all preflight checks succeed and the operator enters `ja` does it restore the database; it repeats the corresponding check immediately before each archive is used, then extracts media into a staging directory and checks the restored attachment paths. With writers stopped, it switches databases and activates the prepared media. Before switching, it lifts the change revisions of the shoulder-surfing protection above all those the previous database issued (#3098), so devices replace their stored state as soon as they load a page or answer with the restored state. If the previous revision cannot be read or the new one cannot be set, it stops before the switch: the previous database stays in place, web and cron stay stopped ([runbook](ops-runbook.md)). Without a previous database, or with a backup without a revision sequence, the order relies on the database clock. After a successful media switch it removes the previous media tree. The SQL dump is deliberately loaded through the local bootstrap superuser (`POSTGRES_SUPERUSER`, default `postgres`): only that role can reliably restore the included owner/`FORCE RLS` statements and data copies. If extraction fails, the previous media tree stays active. Resolve the error and repeat the restore.
 
-4. Run migrations with the admin role, then start the stack:
+4. Wait for the final `RESTORE-SATZ WIEDERHERGESTELLT` message. [Check the imported audit anchor](disaster-recovery.md#audit-anchor-and-media-verification) before running migrations or starting services. A successful check updates the operational anchor and writes an audit entry. Keep the original backup set unchanged. If verification fails or the anchor was skipped, keep writers stopped and follow [step 4b in the full German recovery guide](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen).
 
 ```bash
-docker compose -f docker-compose.prod.yml run --rm \
-  --entrypoint=/app/docker-migrate.sh maintenance
 compose_files=(-f docker-compose.prod.yml)
 [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
 [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
@@ -1701,10 +1700,13 @@ compose_files=(-f docker-compose.prod.yml)
 if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
     compose_files=()
 fi
-docker compose "${compose_files[@]}" up -d
+docker compose "${compose_files[@]}" run --rm -T maintenance verify_audit_chain --require-anchor || exit 1
+docker compose "${compose_files[@]}" run --rm \
+  --entrypoint=/app/docker-migrate.sh maintenance || exit 1
+docker compose "${compose_files[@]}" up -d || exit 1
 ```
 
-5. Check database roles, health, and samples from both the database **and** file vault. See [Section 5](#5-monitoring), [Ops Runbook § 9](ops-runbook.md#9-row-level-security-rls), and the (DE: [disaster-recovery smoke verification](../disaster-recovery.md#7-smoke-verifikation-nach-restore)).
+5. Keep public access blocked and external schedules paused until all checks pass. Check database roles, health, and samples from both the database **and** file vault. See [Section 5](#5-monitoring), [Ops Runbook § 9](ops-runbook.md#9-row-level-security-rls), and the (DE: [disaster-recovery smoke verification](../disaster-recovery.md#7-smoke-verifikation-nach-restore)).
 
 ---
 
@@ -1740,11 +1742,11 @@ fi
 
 # 1. Stop background jobs (cron uses application code and schema) and check that
 #    no maintenance one-shot is still running (the output must be empty)
-docker compose "${compose_files[@]}" stop cron
+docker compose "${compose_files[@]}" stop cron || exit 1
 docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' maintenance
 
 # 2. Download the new images (web, cron and maintenance use the same image)
-docker compose "${compose_files[@]}" pull web cron maintenance
+docker compose "${compose_files[@]}" pull web cron maintenance || exit 1
 
 # 0203 blocks reads during its backfill and old workers cannot insert after commit.
 # Schedule downtime until step 4 if this migration is pending.
@@ -1757,15 +1759,15 @@ fi
 #    steps 4 and 5 (the new version would otherwise run against an incomplete
 #    schema); proceed according to section 4.4 or ops runbook § 2 instead.
 docker compose "${compose_files[@]}" run --rm \
-    --entrypoint=/app/docker-migrate.sh maintenance
+    --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
 # 4. Restart the stack (web + cron + caddy, DB stays up; brief downtime)
-docker compose "${compose_files[@]}" up -d web cron caddy
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 
 # 5. Restart Caddy so that a Caddyfile changed by the release takes effect
 #    (it is mounted as a single file; after the checkout, up -d and caddy reload
 #    still see the old version). This briefly interrupts access.
-docker compose "${compose_files[@]}" restart caddy
+docker compose "${compose_files[@]}" restart caddy || exit 1
 ```
 
 `cron` is a separate service with application code from the same image. `up -d web caddy` does not replace it: retention, audit and statistics jobs would keep running old code against the new database. Therefore do not schedule the update into the windows of the night jobs (backup 02:00, retention 03:00 through session cleanup 05:00; schedule: [ops runbook § 3](ops-runbook.md#3-cron-jobs)).
@@ -2844,5 +2846,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.13 -->
-<!-- source-hash: 5b4040c99477e53b515e5e4743137927fdc488b2 -->
+<!-- source-hash: d5859ed07cffedeeff6db16c1d1ee8b320b2b4e0 -->
 <!-- translation-date: 2026-12-12 -->

@@ -28,7 +28,7 @@ DOCKER_STUB = """#!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
 case "$*" in
   "volume ls"*) echo "anlaufstelle-prod_pgdata" ;;
-  *pg_dump*) printf '%s' "$STUB_DUMP" ;;
+  *pg_dump*) printf '%s' "$STUB_DUMP"; exit "$STUB_DUMP_RC" ;;
   *"pg_restore --list"*) cat > /dev/null; exit "$STUB_RESTORE_RC" ;;
 esac
 exit 0
@@ -42,7 +42,9 @@ def _blocks(doc: str) -> tuple[str, str]:
     return blocks[0], blocks[1]
 
 
-def _run(doc: str, tmp_path: Path, dump: str, restore_rc: int) -> tuple[subprocess.CompletedProcess, list[str], Path]:
+def _run(
+    doc: str, tmp_path: Path, dump: str, restore_rc: int, dump_rc: int = 0
+) -> tuple[subprocess.CompletedProcess, list[str], Path]:
     work = tmp_path / "work"
     (work / "scripts" / "ops").mkdir(parents=True)
     (work / "scripts" / "ops" / "backup.sh").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
@@ -61,6 +63,7 @@ def _run(doc: str, tmp_path: Path, dump: str, restore_rc: int) -> tuple[subproce
             "PATH": f"{bin_dir}:{os.environ['PATH']}",
             "STUB_LOG": str(log),
             "STUB_DUMP": dump,
+            "STUB_DUMP_RC": str(dump_rc),
             "STUB_RESTORE_RC": str(restore_rc),
         },
         capture_output=True,
@@ -72,13 +75,16 @@ def _run(doc: str, tmp_path: Path, dump: str, restore_rc: int) -> tuple[subproce
 
 @pytest.mark.parametrize("doc", DOC_FILES)
 @pytest.mark.parametrize(
-    ("dump", "restore_rc"),
-    [("", 0), ("PGDMP-content", 1)],
-    ids=["empty-dump", "unreadable-dump"],
+    ("dump", "restore_rc", "dump_rc"),
+    [("", 0, 0), ("PGDMP-content", 1, 0), ("PGDMP-partial", 0, 1)],
+    ids=["empty-dump", "unreadable-dump", "failed-with-readable-contents-list"],
 )
-def test_volume_is_kept_without_a_confirmed_dump(doc: str, tmp_path: Path, dump: str, restore_rc: int) -> None:
-    result, calls, _ = _run(doc, tmp_path, dump, restore_rc)
+def test_volume_is_kept_without_a_confirmed_dump(
+    doc: str, tmp_path: Path, dump: str, restore_rc: int, dump_rc: int
+) -> None:
+    result, calls, _ = _run(doc, tmp_path, dump, restore_rc, dump_rc)
 
+    assert result.returncode != 0
     assert "dump_ok=nein" in result.stdout, result.stdout
     assert "ABBRUCH" in result.stderr, result.stderr
     assert [call for call in calls if call.startswith("volume rm")] == []
@@ -89,6 +95,7 @@ def test_volume_is_kept_without_a_confirmed_dump(doc: str, tmp_path: Path, dump:
 def test_volume_is_removed_once_after_a_readable_dump_and_the_work_dir_is_private(doc: str, tmp_path: Path) -> None:
     result, calls, work = _run(doc, tmp_path, "PGDMP-content", 0)
 
+    assert result.returncode == 0, result.stderr
     assert "dump_ok=yes" in result.stdout, result.stdout
     assert "ABBRUCH" not in result.stderr
     assert [call for call in calls if call.startswith("volume rm")] == ["volume rm anlaufstelle-prod_pgdata"]
