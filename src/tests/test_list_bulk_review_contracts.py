@@ -2,10 +2,10 @@
 
 import pytest
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from core.models import DeletionRequest, KnowledgeArticle
 from core.services.knowledge import archive_article
-from core.services.list_bulk_actions import bulk_actions
 from tests.test_list_bulk_actions import selection
 
 pytestmark = pytest.mark.django_db
@@ -34,7 +34,7 @@ def test_approval_preview_explains_deletion_but_routes_downgrades_to_individual_
     eligible, refused = review["rows"]
 
     assert review["action"] == "approve"
-    assert review["action_label"] == dict(bulk_actions(lead_user, "deletion_requests"))["approve"]
+    assert review["action_label"] == gettext("Genehmigen")
     for row, application in [(eligible, ordinary), (refused, downgrade)]:
         assert row["reason"] == application.reason
         assert row["target_type"] == DeletionRequest.TargetType.CLIENT.label
@@ -51,6 +51,7 @@ def test_archive_preview_refuses_already_archived_and_revisionless_articles(lead
 
     review = selection(lead_user, "knowledge", "archive", [archived, empty])
 
+    assert [row["object_id"] for row in review["rows"]] == [str(archived.pk), str(empty.pk)]
     for row in review["rows"]:
         assert not row["eligible"]
         assert row["message"]
