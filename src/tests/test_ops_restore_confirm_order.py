@@ -250,7 +250,10 @@ def test_documented_block_without_switch_stops_before_every_destructive_step(tmp
     stripped = block.replace(" --yes", "").replace("RESTORE_CONFIRM=ja ", "")
     assert stripped != block, "Der dokumentierte Block nennt keinen Bestaetigungsschalter"
 
+    # A failed restore must stop the shell even when a following command succeeds.
+    stripped += "\necho unexpectedly-continued"
     result = _run_block(root, bindir, action_log, stripped, tmp_path, stdin=subprocess.DEVNULL)
+    assert "unexpectedly-continued" not in result.stdout
 
     assert result.returncode != 0
     # Der Block stoppt web/cron selbst — gemeint sind die Datenschritte.

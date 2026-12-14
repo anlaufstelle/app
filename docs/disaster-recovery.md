@@ -236,10 +236,10 @@ compose_files=(-f docker-compose.prod.yml)
 if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
     compose_files=()
 fi
-docker compose "${compose_files[@]}" stop web cron && \
+docker compose "${compose_files[@]}" stop web cron || exit 1
 sudo ./scripts/ops/restore.sh --yes "$RESTORE_SET_DIR/anlaufstelle_${RESTORE_TIMESTAMP}.sql.gz.enc" \
                                "$RESTORE_SET_DIR/anlaufstelle_${RESTORE_TIMESTAMP}_media.tar.gz.enc" \
-  | tee /tmp/anlaufstelle-restore.log
+  | tee /tmp/anlaufstelle-restore.log || exit 1
 ```
 
 Ablauf der Umschaltung: verifizierter Wiederherstellungsstand → `docker compose stop web cron` (Schreibruhe) → verbliebene Verbindungen beenden → Revisionen des Mitschauen-Schutzes anheben → vorhandene Ziel-Datenbank umbenennen nach `<POSTGRES_DB>_vor_restore_<Zeitstempel>_<PID>` → Wiederherstellungs-Datenbank auf den Zielnamen umbenennen → Audit-Anker → Medien aktivieren. Was nach einem Abbruch übrig bleibt, hängt von der Phase ab; den tatsächlichen Zustand zuerst an den vorhandenen Datenbanknamen ablesen (`docker compose "${compose_files[@]}" exec db psql -U postgres -c '\l'`):
