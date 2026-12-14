@@ -180,6 +180,37 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
+describe("a rejected creation that was edited before its first replay", () => {
+    it("keeps a local task read-only until an explicit retry", async () => {
+        onLine(false);
+        await openPerson();
+        const draft = await window.offlineEdit.markWorkItemNew(PK_CLIENT, { title: "First" });
+        await window.offlineEdit.markWorkItemModified(draft.pk, { title: "Edited" }, { canEdit: true });
+        await store.markEventDead(draft.pk, "invalid", "{}");
+        await component.load();
+        expect(taskByPk(draft.pk).can_edit_ui).toBe(false);
+        expect(await store.retryDeadEvent(draft.pk)).toBe("new");
+    });
+
+    it.each(["task", "event"])("keeps create metadata if a previously open %s form saves after rejection", async kind => {
+        onLine(false);
+        const edit = window.offlineEdit;
+        const draft = kind === "task"
+            ? await edit.markWorkItemNew(PK_CLIENT, { title: "First", document_type: "dt1", note: "Keep" })
+            : await edit.markEventNew(PK_CLIENT, "dt1", { note: "First" }, { casePk: "case-A" });
+        await store.markEventDead(draft.pk, "invalid", "{}");
+        const updated = kind === "task"
+            ? await edit.markWorkItemModified(draft.pk, { title: "Edited" })
+            : await edit.markEventModified(draft.pk, { note: "Edited" });
+        expect(updated.localStatus).toBe("new");
+        expect(updated.clientPk).toBe(PK_CLIENT);
+        expect(updated.data.idempotencyKey).toBe(draft.data.idempotencyKey);
+        expect(updated.data).toMatchObject(kind === "task"
+            ? { formData: { title: "Edited", document_type: "dt1", note: "Keep" } }
+            : { formData: { note: "Edited" }, documentTypePk: "dt1", casePk: "case-A" });
+    });
+});
+
 describe("a background-rejected edit of an existing event", () => {
     it("can be edited again, prefilled with the stored values and showing the rejected fields", async () => {
         await makeRejectedEdit();

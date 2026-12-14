@@ -311,7 +311,8 @@
             assigned_to_pk: fd.assigned_to || "",
             updated_at: data.expectedUpdatedAt || "",
             localStatus: r.localStatus || "clean",
-            can_edit: data.canEdit === true,
+            // A re-edited local creation has no server record to correct after rejection.
+            can_edit: data.canEdit === true && data.wasNew !== true,
             deadReason: data.deadReason || "",
             // Refs #2720: rejected field names + codes for the correction form.
             last_error: data.lastError || "",

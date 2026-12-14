@@ -250,6 +250,11 @@
         return Boolean(record && record.data && record.data.kind === "workitem");
     }
 
+    // A replay can reject a creation while the form is open in another tab.
+    function _isUnsyncedCreation(record) {
+        return record?.localStatus === "new" || (record?.localStatus === "dead" && record.data?.wasNew === true);
+    }
+
     // Refs #2626: an unreadable counter is reported as UNKNOWN (own event)
     // instead of being swallowed. Consumers stop showing the old number and
     // the next successful read clears the state again.
@@ -447,7 +452,7 @@
         // das Event wuerde nie angelegt (verletzt die S1-Invariante „unsynced
         // stirbt nie still").
         const existing = await _store().getOfflineEvent(pk);
-        const wasNew = Boolean(existing && existing.localStatus === "new");
+        const wasNew = _isUnsyncedCreation(existing);
         // Refs #2293: Bei einer noch nie synchronisierten Neuanlage liegen die
         // Create-Metadaten (Fall, Dokumentationstyp, Zeitpunkt, Idempotenz-
         // Schluessel) AUSSCHLIESSLICH im gespeicherten Envelope — der
@@ -791,7 +796,7 @@
         // /workitems/<pk>/edit/-URL statt auf /workitems/new/ (S1-Invariante
         // „unsynced stirbt nie still").
         const existing = await _store().getOfflineEvent(pk);
-        const wasNew = Boolean(existing && existing.localStatus === "new");
+        const wasNew = _isUnsyncedCreation(existing);
         let token = opts.expectedUpdatedAt || "";
         if (!token && existing && existing.data) {
             token = existing.data.expectedUpdatedAt || "";
