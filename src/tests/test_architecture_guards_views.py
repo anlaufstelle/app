@@ -47,12 +47,16 @@ class TestRateLimitOnAllMutations:
 
         from core.services.security import RequireSudoModeMixin
         from core.utils.ratelimit import RATE_LIMIT_WRAPPER_CODE, AppliedRateLimit, RateLimit
+        from core.views import mixins
         from core.views.attachments import BaseAttachmentDownloadView
         from core.views.config._sudo import SudoFieldBoardView
         from core.views.config.field_templates import ConfigFieldTemplateToggleActiveView
+        from core.views.dashboard import HomeView
         from core.views.demo_scenarios import require_demo_mode
+        from core.views.hubs import DatenschutzUebersichtView
         from core.views.import_wizard import ImportCommitView
         from core.views.mixins import ClientsOrLeadRequiredMixin, FeatureRequiredMixin, anonymous_session_required
+        from core.views.zeitstrom import ZeitstromView
 
         def dummy(*args, **kwargs):
             pass
@@ -83,6 +87,33 @@ class TestRateLimitOnAllMutations:
             (SudoFieldBoardView.get_sudo_return_url, SudoFieldBoardView.get_sudo_redirect_path),
             (default_sudo_return, ConfigFieldTemplateToggleActiveView.get_sudo_redirect_path),
             (ImportCommitView.get_sudo_return_url, default_sudo_redirect),
+        }
+        # These checks can run before a limit on the handler (Refs #2529).
+        auth_checks = {
+            LoginRequiredMixin: (),
+            PermissionRequiredMixin: ("has_permission", "get_permission_required"),
+            UserPassesTestMixin: ("get_test_func", "test_func"),
+        }
+        access_hooks = (
+            "handle_no_permission",
+            "get_permission_denied_message",
+            "get_login_url",
+            "get_redirect_field_name",
+        )
+        reviewed_overrides = {
+            "get_login_url": (HomeView.get_login_url, ZeitstromView.get_login_url),
+            "get_redirect_field_name": (HomeView.get_redirect_field_name,),
+            "test_func": (
+                mixins.AssistantOrAboveRequiredMixin.test_func,
+                mixins.StaffRequiredMixin.test_func,
+                mixins.LeadOrAdminRequiredMixin.test_func,
+                mixins.DeletionConfirmerRequiredMixin.test_func,
+                mixins.DeletionRequestListAccessMixin.test_func,
+                mixins.FacilityAdminRequiredMixin.test_func,
+                mixins.SuperAdminRequiredMixin.test_func,
+                DatenschutzUebersichtView.test_func,
+                ZeitstromView.test_func,
+            ),
         }
 
         def function(fn):
@@ -232,6 +263,15 @@ class TestRateLimitOnAllMutations:
                 owner = forwarding_dispatches.get(dispatch)
                 if owner is None or owner not in chain:
                     return None
+                if owner in auth_checks:
+                    for name in access_hooks + auth_checks[owner]:
+                        hook = inspect.getattr_static(cls, name)
+                        if name in kwargs or type(hook) is not FunctionType:
+                            return None
+                        if hook is not inspect.getattr_static(owner, name) and hook not in reviewed_overrides.get(
+                            name, ()
+                        ):
+                            return None
                 if owner is RequireSudoModeMixin:
                     hook_names = ("get_sudo_return_url", "get_sudo_redirect_path")
                     hooks = tuple(inspect.getattr_static(cls, name) for name in hook_names)
@@ -270,11 +310,11 @@ class TestRateLimitOnAllMutations:
                         expected = import_string(owner)
                         if attribute:
                             expected = getattr(expected, attribute)
-                        target = (
-                            closure(callback).get("cls")
-                            if getattr(callback, "__code__", None) is as_view_code
-                            else function(inspect.unwrap(callback))
-                        )
+                        if getattr(callback, "__code__", None) is as_view_code:
+                            binding = closure(callback)
+                            target = binding.get("cls") if binding.get("initkwargs") == {} else None
+                        else:
+                            target = function(inspect.unwrap(callback))
                         if target is expected and exception[2].strip():
                             continue
                     violations.append(

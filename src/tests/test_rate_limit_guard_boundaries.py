@@ -1,4 +1,4 @@
-"""Known boundaries of the mutation guard, reproduced through registered URLs."""
+"""Validate the mutation guard against the callbacks registered for each URL."""
 
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
@@ -55,7 +55,8 @@ def test_current_registered_endpoints_pass_the_guard():
 def test_outer_limit_really_precedes_the_permission_hook(settings, isolated_limits):
     calls = []
 
-    @method_decorator(ratelimit(key="ip", rate="1/h", method="POST"), name="dispatch")
+    # The hook runs for all methods, even before Django rejects an unsupported verb.
+    @method_decorator(ratelimit(key="ip", rate="1/h"), name="dispatch")
     class ProtectedView(LoginRequiredMixin, View):
         def handle_no_permission(self):
             calls.append(self.request.method)
@@ -71,11 +72,6 @@ def test_outer_limit_really_precedes_the_permission_hook(settings, isolated_limi
     assert calls == ["POST"]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=pytest.fail.Exception,
-    reason="The guard trusts auth-mixin dispatch forwarding without checking custom hooks before throttling (#2529).",
-)
 @pytest.mark.parametrize("hook", ["login_fallback", "permission_hook", "user_test_hook"])
 def test_guard_rejects_auth_hooks_before_handler_limit(settings, isolated_limits, hook):
     calls = []
@@ -116,15 +112,10 @@ def test_guard_rejects_auth_hooks_before_handler_limit(settings, isolated_limits
             statuses.append(429)
     assert statuses == expected_statuses
     assert calls == ["POST", "POST", "POST"]
-    with pytest.raises(AssertionError, match="probe"):
+    with pytest.raises(AssertionError, match=r"probe .*\.post\)"):
         MutationGuard().test_all_post_handlers_have_ratelimit()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=pytest.fail.Exception,
-    reason="The logout exception trusts the view class despite a dispatch replacement via as_view (#2529).",
-)
 def test_guard_rejects_logout_dispatch_replacement(settings, isolated_limits):
     calls = []
 
@@ -137,7 +128,7 @@ def test_guard_rejects_logout_dispatch_replacement(settings, isolated_limits):
     callback = resolve("/probe/").func
     assert [callback(request()).status_code for _ in range(3)] == [200, 200, 200]
     assert calls == ["POST", "POST", "POST"]
-    with pytest.raises(AssertionError, match="logout"):
+    with pytest.raises(AssertionError, match=r"logout .*\.post\)"):
         MutationGuard().test_all_post_handlers_have_ratelimit()
 
 
@@ -150,9 +141,10 @@ def test_guard_rejects_logout_dispatch_replacement(settings, isolated_limits):
         ("docs/en/threat-model.md", "custom auth-mixin check hooks", "dispatches replaced via `as_view(...)`"),
     ],
 )
-def test_docs_name_known_guard_boundaries(path, hook_boundary, dispatch_boundary):
+def test_docs_name_checked_guard_boundaries(path, hook_boundary, dispatch_boundary):
     text = (Path(__file__).resolve().parents[2] / path).read_text(encoding="utf-8")
-    assert hook_boundary in text
+    expected = "requires review of" if "/en/" in path else "verlangt eine Prüfung, wenn"
+    assert f"{expected} {hook_boundary}" in text
     assert dispatch_boundary in text
 
 
