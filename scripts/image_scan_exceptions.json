@@ -301,55 +301,6 @@
       "package": "ssl_client",
       "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No redis:8-alpine build with the fix as of 2026-12-07 (Refs #2931).",
       "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-107494",
-      "image": "clamav/clamav",
-      "package": "libcrypto3",
-      "reason": "CVE-2026-107494 affects only the OpenSSL QUIC stack (Alpine package libcrypto3 3.5.9-r1, fixed in 3.5.10-r0) in the upstream clamav/clamav:stable image; clamd listens on TCP 3310 and a Unix socket without QUIC, freshclam downloads through libcurl over HTTP/2 (nghttp2, no HTTP/3 backend), and clamd, freshclam, clamdscan, libclamav, libfreshclam and libcurl import only the TLS/DTLS methods, no OpenSSL QUIC method; checked on the exact amd64 digest (built 2026-11-30, no arm64 published). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-124709",
-      "image": "clamav/clamav",
-      "package": "libcrypto3",
-      "reason": "CVE-2026-124709 affects only the OpenSSL QUIC stack (Alpine package libcrypto3 3.5.9-r1, fixed in 3.5.9-r2) in the upstream clamav/clamav:stable image; clamd listens on TCP 3310 and a Unix socket without QUIC, freshclam downloads through libcurl over HTTP/2 (nghttp2, no HTTP/3 backend), and clamd, freshclam, clamdscan, libclamav, libfreshclam and libcurl import only the TLS/DTLS methods, no OpenSSL QUIC method; checked on the exact amd64 digest (built 2026-11-30, no arm64 published). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-107494",
-      "image": "clamav/clamav",
-      "package": "libssl3",
-      "reason": "CVE-2026-107494 affects only the OpenSSL QUIC stack (Alpine package libssl3 3.5.9-r1, fixed in 3.5.10-r0) in the upstream clamav/clamav:stable image; clamd listens on TCP 3310 and a Unix socket without QUIC, freshclam downloads through libcurl over HTTP/2 (nghttp2, no HTTP/3 backend), and clamd, freshclam, clamdscan, libclamav, libfreshclam and libcurl import only the TLS/DTLS methods, no OpenSSL QUIC method; checked on the exact amd64 digest (built 2026-11-30, no arm64 published). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-124709",
-      "image": "clamav/clamav",
-      "package": "libssl3",
-      "reason": "CVE-2026-124709 affects only the OpenSSL QUIC stack (Alpine package libssl3 3.5.9-r1, fixed in 3.5.9-r2) in the upstream clamav/clamav:stable image; clamd listens on TCP 3310 and a Unix socket without QUIC, freshclam downloads through libcurl over HTTP/2 (nghttp2, no HTTP/3 backend), and clamd, freshclam, clamdscan, libclamav, libfreshclam and libcurl import only the TLS/DTLS methods, no OpenSSL QUIC method; checked on the exact amd64 digest (built 2026-11-30, no arm64 published). No build of the pinned tag with the fix as of 2026-12-07 (Refs #2931).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-140044",
-      "image": "clamav/clamav",
-      "package": "busybox",
-      "reason": "Alpine package busybox 1.37.0-r31 in the upstream clamav/clamav:stable image (built 2026-11-30); Alpine ships 1.37.0-r32. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only ClamAV through /init (checked on amd64, the only published platform, of the exact digest). No clamav/clamav:stable build with the fix as of 2026-12-09 (Refs #3244).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-140044",
-      "image": "clamav/clamav",
-      "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.37.0-r31 in the upstream clamav/clamav:stable image (built 2026-11-30); Alpine ships 1.37.0-r32. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only ClamAV through /init (checked on amd64, the only published platform, of the exact digest). No clamav/clamav:stable build with the fix as of 2026-12-09 (Refs #3244).",
-      "expires": "2027-01-15"
-    },
-    {
-      "vulnerability": "CVE-2026-140044",
-      "image": "clamav/clamav",
-      "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.37.0-r31 in the upstream clamav/clamav:stable image (built 2026-11-30); Alpine ships 1.37.0-r32. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only ClamAV through /init (checked on amd64, the only published platform, of the exact digest). No clamav/clamav:stable build with the fix as of 2026-12-09 (Refs #3244).",
-      "expires": "2027-01-15"
     }
   ]
 }
