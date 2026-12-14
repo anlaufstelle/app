@@ -43,6 +43,7 @@ from core.services.security.recovery_mail import (
     claim_mail,
     first_suppression,
     release_mail,
+    unlock_mail_anchor,
 )
 from core.signals.audit import _set_session_vars, get_client_ip
 from core.utils.formatting import same_email_address
@@ -120,9 +121,11 @@ class LockoutRecoveryRequestView(FormView):
         # last unlock), so such a link never holds back a working one. Only
         # the first suppressed request of a cooldown is audited, so repeated
         # requests cannot flood the audit log; the caller sees no difference.
+        # An unlock during verification or delivery starts a separate cooldown.
+        anchor = unlock_mail_anchor(user)
         link_works = verify_recovery_token(token) is not None
-        if not claim_mail(UNLOCK_FLOW, user, link_works=link_works):
-            if first_suppression(UNLOCK_FLOW, user, link_works=link_works):
+        if not claim_mail(UNLOCK_FLOW, user, link_works=link_works, anchor=anchor):
+            if first_suppression(UNLOCK_FLOW, user, link_works=link_works, anchor=anchor):
                 log_audit_event(
                     self.request,
                     AuditLog.Action.PASSWORD_RESET_REQUESTED,
@@ -154,7 +157,7 @@ class LockoutRecoveryRequestView(FormView):
             logger.exception("Sending the recovery mail failed")
             sent = 0
         if not sent:
-            release_mail(UNLOCK_FLOW, user, link_works=link_works)
+            release_mail(UNLOCK_FLOW, user, link_works=link_works, anchor=anchor)
         log_audit_event(
             self.request,
             AuditLog.Action.PASSWORD_RESET_REQUESTED,

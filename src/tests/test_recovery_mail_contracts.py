@@ -97,3 +97,66 @@ def test_a_second_worker_honours_existing_unlock_mail_and_audit_markers(facility
     assert not claim_mail(UNLOCK_FLOW, user, link_works=working)
     assert not first_suppression(UNLOCK_FLOW, user, link_works=working)
     assert claim_mail(UNLOCK_FLOW, user, link_works=not working)
+
+
+@pytest.mark.parametrize("flow", [RESET_FLOW, UNLOCK_FLOW])
+def test_late_suppression_does_not_hide_the_next_windows_audit(flow, redis_server, staff_user, settings):  # noqa: F811
+    settings.RECOVERY_MAIL_COOLDOWN_SECONDS = 30
+    for start, first_repeat in ((0, 20), (30, 31)):
+        redis_server.now = start
+        assert claim_mail(flow, staff_user)
+        redis_server.now = first_repeat
+        assert not claim_mail(flow, staff_user)
+        assert first_suppression(flow, staff_user)
+        assert not first_suppression(flow, staff_user)
+
+
+@pytest.mark.usefixtures("redis_server")
+def test_delivery_failure_after_unlock_preserves_the_next_reservation(client, staff_user, monkeypatch):
+    from tests.test_lockout_recovery import _lock_account
+    from tests.test_recovery_mail_cooldown import _request_unlock, _with_address
+
+    _with_address(staff_user, "delivery@example.org")
+    _lock_account(staff_user)
+    deliveries = []
+
+    def delayed_failure(*args, **kwargs):
+        unlock(staff_user, unlocked_by=None, trigger="admin")
+        _lock_account(staff_user)
+        deliveries.append(claim_mail(UNLOCK_FLOW, staff_user))
+        return 0
+
+    monkeypatch.setattr("core.views.lockout_recovery.send_mail", delayed_failure)
+    assert _request_unlock(client, staff_user.email).status_code == 302
+    assert deliveries == [True]
+    assert not claim_mail(UNLOCK_FLOW, staff_user)
+
+
+@pytest.mark.usefixtures("redis_server")
+def test_no_pending_mail_leaves_no_audit_marker(staff_user):
+    assert not first_suppression(RESET_FLOW, staff_user)
+    assert claim_mail(RESET_FLOW, staff_user)
+    assert first_suppression(RESET_FLOW, staff_user)
+    release_mail(RESET_FLOW, staff_user)
+    assert claim_mail(RESET_FLOW, staff_user)
+    assert first_suppression(RESET_FLOW, staff_user)
+
+
+@pytest.mark.usefixtures("redis_server")
+def test_unlock_during_verification_keeps_the_new_window_available(client, staff_user, monkeypatch):
+    from core.services.security import verify_recovery_token
+    from tests.test_lockout_recovery import _lock_account
+    from tests.test_recovery_mail_cooldown import _request_unlock, _with_address
+
+    _with_address(staff_user, "verification@example.org")
+    _lock_account(staff_user)
+
+    def verify_then_unlock(token):
+        result = verify_recovery_token(token)
+        assert result == staff_user
+        unlock(staff_user, unlocked_by=None, trigger="admin")
+        return result
+
+    monkeypatch.setattr("core.views.lockout_recovery.verify_recovery_token", verify_then_unlock)
+    assert _request_unlock(client, staff_user.email).status_code == 302
+    assert claim_mail(UNLOCK_FLOW, staff_user)

@@ -1081,7 +1081,7 @@ class TestTenantModelScopeGuard:
             "Fehlversuchs-Anker zum bereits aufgeloesten ``user`` — die Sperre gilt am "
             "Login und damit VOR jedem Facility-Kontext (pre-auth)."
         ),
-        "security/recovery_mail.py:_link_state:AuditLog": (
+        "security/recovery_mail.py:unlock_mail_anchor:AuditLog": (
             "Latest unlock of the already resolved ``user`` that keys the unlock-mail "
             "cooldown (Refs #3232) -- pre-auth like the recovery token next to it."
         ),

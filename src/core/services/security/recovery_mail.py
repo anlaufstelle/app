@@ -32,6 +32,7 @@ caller sees no difference.
 from __future__ import annotations
 
 import hashlib
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
@@ -47,49 +48,61 @@ UNLOCK_FLOW = "lockout_recovery"
 COOLDOWN_REASON = "mail_cooldown"
 
 
-def _link_state(flow: str, user, link_works: bool) -> str:
-    if flow == RESET_FLOW:
-        # The inputs of Django's reset token besides its timestamp; keyed, so
-        # the cache key reveals nothing about the password hash.
-        value = f"{user.password}|{user.last_login}|{user.email}"
-        return salted_hmac("core.recovery_mail.password_reset", value, algorithm="sha256").hexdigest()
-    # An unlock link is spent once a later unlock exists (verify_recovery_token).
+def unlock_mail_anchor(user) -> str:
+    """Snapshot the unlock preceding a delivery, including the initial empty state."""
     latest_unlock = (
         AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_UNLOCK)
         .order_by("-timestamp", "-id")
         .values_list("id", flat=True)
         .first()
     )
-    return f"{latest_unlock or ''}:{'works' if link_works else 'spent'}"
+    return str(latest_unlock or "")
 
 
 def _link_lifetime(flow: str) -> int:
     return settings.PASSWORD_RESET_TIMEOUT if flow == RESET_FLOW else _MAX_AGE_SECONDS
 
 
-def _key(kind: str, flow: str, user, link_works: bool) -> str:
-    subject = f"{flow}:{user.pk}:{_link_state(flow, user, link_works)}"
-    return f"recovery-mail-{kind}:" + hashlib.sha256(subject.encode()).hexdigest()
+def _digest(flow: str, user, link_works: bool, anchor: str | None) -> str:
+    if flow == RESET_FLOW:
+        # The inputs of Django's reset token besides its timestamp; keyed, so
+        # the cache key reveals nothing about the password hash.
+        value = f"{user.password}|{user.last_login}|{user.email}"
+        state = salted_hmac("core.recovery_mail.password_reset", value, algorithm="sha256").hexdigest()
+    else:
+        if anchor is None:
+            anchor = unlock_mail_anchor(user)
+        state = f"{anchor}:{'works' if link_works else 'spent'}"
+    subject = f"{flow}:{user.pk}:{state}"
+    return hashlib.sha256(subject.encode()).hexdigest()
 
 
 def _timeout(flow: str) -> int:
     return min(settings.RECOVERY_MAIL_COOLDOWN_SECONDS, _link_lifetime(flow))
 
 
-def claim_mail(flow: str, user, *, link_works: bool = True) -> bool:
+def claim_mail(flow: str, user, *, link_works: bool = True, anchor: str | None = None) -> bool:
     """Start the cooldown and return True, or False while one runs.
 
     ``link_works`` tells whether the link to be mailed works right now; a
     fresh reset link always does.
     """
-    return cache.add(_key("sent", flow, user, link_works), True, timeout=_timeout(flow))
+    digest = _digest(flow, user, link_works, anchor)
+    return cache.add(f"recovery-mail-sent:{digest}", uuid4().hex, timeout=_timeout(flow))
 
 
-def release_mail(flow: str, user, *, link_works: bool = True) -> None:
+def release_mail(flow: str, user, *, link_works: bool = True, anchor: str | None = None) -> None:
     """End the cooldown after a failed delivery."""
-    cache.delete(_key("sent", flow, user, link_works))
+    digest = _digest(flow, user, link_works, anchor)
+    cache.delete(f"recovery-mail-sent:{digest}")
 
 
-def first_suppression(flow: str, user, *, link_works: bool = True) -> bool:
+def first_suppression(flow: str, user, *, link_works: bool = True, anchor: str | None = None) -> bool:
     """True for the first suppressed request of a cooldown, so it gets audited."""
-    return cache.add(_key("suppressed", flow, user, link_works), True, timeout=_timeout(flow))
+    digest = _digest(flow, user, link_works, anchor)
+    window = cache.get(f"recovery-mail-sent:{digest}")
+    if window is None:
+        return False
+    # A late repeat can outlive the original cooldown. Respect older workers' boolean markers.
+    suffix = "" if window is True else f":{window}"
+    return cache.add(f"recovery-mail-suppressed:{digest}{suffix}", True, timeout=_timeout(flow))
