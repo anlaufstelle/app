@@ -14,14 +14,14 @@ Die Fallakte bündelt Kontakte, Episoden und Wirkungsziele und bleibt nach dem S
 - **Zeitgrenze für Anfragen** (#3034) — Compose-Datei dieses Stands übernehmen und einen eigens festgeschriebenen alten Standardwert `GUNICORN_TIMEOUT` aus der `.env` entfernen, damit 120 Sekunden gelten. Bewusst gesetzte Upload-Zeitlimits können bestehen bleiben. Wer den Wert für größere Schutzänderungen angehoben hatte, setzt dafür jetzt `DYNAMIC_PROTECTION_TIME_BUDGET_SECONDS`. Die neue Startwarnung `core.W006` erscheint auch mit den Vorgabewerten ([Ops-Runbook § 5.4](docs/ops-runbook.md#54-gunicorn-timeout)).
 - **Veraltete Zeitstrom- und Übergabelinks umstellen** (#3232) — Externe Links und Lesezeichen mit Zeitstrom-Filtern auf `/` auf `/timeline/` umstellen. Alte Übergabelinks `/?view=uebergabe` und `/timeline/?view=uebergabe` durch `/handover/` ersetzen. Die alten Ziele liefern 404.
 - **Bereits ausgegebene Datenschutzvorlagen ersetzen** (#3232, falls betroffen) — Wer eine frühere Fassung der Vorlagen zum Zeitbudget verteilt hat, sollte sie durch die aktuelle Fassung ersetzen.
-- **Eigene Wiederherstellung anpassen** (#3098, falls betroffen) — Bei selbst gepflegten Wiederherstellungsabläufen die Schutzrevisionen vor der Datenbankumschaltung nach dem aktuellen Runbook anheben oder das mitgelieferte Skript verwenden. [Ops-Runbook § 2.3](docs/ops-runbook.md#23-vollstaendiger-rollback-db-restore)
+- **Eigene Wiederherstellung anpassen** (#3098, falls betroffen) — Bei selbst gepflegten Wiederherstellungsabläufen die Schutzrevisionen vor der Datenbankumschaltung nach dem aktuellen Runbook anheben oder das mitgelieferte Skript verwenden. Ist der Zustand der Zieldatenbank unklar, bricht das Skript vor dem Umschalten ab. Die schreibenden Dienste bleiben in diesem Fall gestoppt. [Ops-Runbook § 2.3](docs/ops-runbook.md#23-vollstaendiger-rollback-db-restore)
 
 ### Security
 
 - **Anmeldung bei archivierten Einrichtungen** (#3254) — App und Verwaltungszugang zeigen dieselbe Fehlermeldung wie bei einem falschen Passwort. Ein allgemeiner Hinweis nennt die Systemverwaltung als Anlaufstelle.
 - **Sicherheitskorrekturen in Fremdimages** (#3244) — Das neue PostgreSQL-Image enthält Korrekturen für BusyBox, OpenSSL und libxml2. Bis 15.01.2027 gelten Ausnahmen für BusyBox in Caddy, ClamAV und Redis sowie für [CVE-2026-116591](https://github.com/klauspost/compress/security/advisories/GHSA-fpmh-frq8-7rj8) in Caddy. Der betroffene Zstd-Lesepfad war in den geprüften Caddy-Binärdateien nicht nachweisbar.
 - **Dateityp in der Dateiübersicht auswählen** (#2973) — Statt eines Freitextfelds, dessen Eingabe in Adresszeile und Zugriffsprotokoll stand, wählen Sie den Dateityp unter **Dateien** jetzt aus einer festen Liste.
-- **Anmeldung und Wiederherstellung** (#3232) — Gesperrte, unbekannte und andere Konten samt Systemkonto erhalten dieselbe Anmeldeantwort, auch beim richtigen Passwort in der Sperre, mit Hinweis auf Sperre und Entsperrwege; Passwort-Hash, Offline-Salt und Sitzungen bleiben unverändert. Reset- und Entsperr-Mails haben je Konto 15 Minuten Abkühlzeit im Cache, solange der vorige Link funktioniert.
+- **Anmeldung und Wiederherstellung** (#3232) — Bei abgelehnter Anmeldung erhalten alle Konten dieselbe Antwort mit Entsperrhinweisen, auch das Systemkonto. Passwort-Hash, Offline-Salt und Sitzungen bleiben unverändert. Für Reset- und Entsperr-Mails gilt je Konto eine Wartezeit von 15 Minuten bei gültigem Link. Ohne Versand ist ein neuer Versuch sofort möglich.
 
 ### Added
 
@@ -43,8 +43,10 @@ Die Fallakte bündelt Kontakte, Episoden und Wirkungsziele und bleibt nach dem S
 
 ### Fixed
 
+- **Entwürfe in der Fallakte** (#3206, #3204) — Beim Zuordnen eines Kontakts bleiben offene Eingaben für andere Kontakte erhalten. Wirkungsziele lassen sich auch mit zwei schnellen Tastendrücken umschalten.
+- **Aufgabendetails** (#3179) — Zusätzliche Felder für Priorität und Wiederholung überschreiben die gleichnamigen Aufgabenwerte nicht mehr. Die Datumsauswahl berücksichtigt die Zeitzone der Anwendung.
 - **Systemlisten für ein Systemkonto mit Einrichtung** (#3249) — Ein Systemkonto mit zugeordneter Einrichtung bekommt die Systemlisten unter `/system/` wieder statt „nicht gefunden“. Spalten, Filter und deren Audit-Einträge bleiben ohne Einrichtung.
-- **Aufbewahrungssperren** (#3169) — Die Anwendungsbetreuung legt je Einrichtung fest, für welche Arten von Datensätzen neue Sperren zulässig sind. Bestehende Sperren bleiben verwaltbar. Geschützte Einträge sind auch offline und bei geerbter Sperre markiert, gesperrte Aktionen entfallen und abgelehnte Entwürfe bleiben auf dem Gerät.
+- **Aufbewahrungssperren** (#3169) — Die Anwendungsbetreuung wählt die zulässigen Datensatzarten je Einrichtung. Bestehende Sperren bleiben verwaltbar. Offline sind auch geerbte Sperren sichtbar und gesperrte Aktionen entfallen. Abgelehnte Entwürfe bleiben auch nach einer Änderung im zweiten Tab lokal. Bei Sperre ist ausdrückliches Wiederholen nötig.
 - **Anmeldung und Passwortwechsel** (#3232) — Das Formular sendet pro Versuch eine Anfrage und zeigt die Fehlermeldung im selben Fenster. Mit JavaScript und WebCrypto bittet die Anmeldung nach Erreichen des Limits um eine kurze Wartezeit.
 - **Uploads mit mehreren Dateien** (#3034) — Bei mehreren Virenscans steht Uploads mehr Zeit zur Verfügung. Beim Start warnt die Anwendung, wenn die Scans eines vollen Dateifelds im ungünstigsten Fall nicht in das Anfragelimit passen.
 - **Zeitraum in der Freigabe-Übersicht** (#3250) — Blättern, Sortieren, Suchen und das Menü „Ansichten“ (auch Umbenennen, Kopieren, Standard) behalten den gewählten Zeitraum; die Reiter des Statistik-Bereichs fallen nicht mehr auf den Standardzeitraum zurück.
