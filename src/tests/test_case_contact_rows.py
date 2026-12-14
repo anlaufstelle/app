@@ -96,6 +96,34 @@ def test_visible_duration_does_not_depend_on_time_budget(
     assert "lösen" not in row.find("details").text
 
 
+@pytest.mark.parametrize("time_budget", [False, True])
+def test_read_hidden_duration_stays_out_of_case_contacts(
+    client, staff_user, case_open, contact, episode, milestone, settings_obj, time_budget
+):
+    settings_obj.feature_time_budget = time_budget
+    settings_obj.save(update_fields=["feature_time_budget"])
+    _assign(contact, episode, milestone)
+    field = FieldTemplate.objects.get(facility=case_open.facility, report_key="dauer_minuten")
+    field.show_in_read_views = False
+    field.save(update_fields=["show_in_read_views"])
+
+    client.force_login(staff_user)
+    response = client.get(reverse("core:case_detail", args=[case_open.pk]))
+    assert response.status_code == 200
+    root = _tree(response.content.decode())
+    event_url = reverse("core:event_detail", args=[contact.pk])
+    episode_link = root.find(id=f"episode-{episode.pk}").find("a", href=event_url)
+    goal_row = root.find(id=f"goal-contact-{contact.pk}").parent
+    url = reverse("core:episode_contact_link", args=[case_open.pk])
+    removal = client.post(url, {"event_id": contact.pk}, HTTP_HX_REQUEST="true")
+    assert removal.status_code == 200
+    partial = _tree(removal.content.decode())
+    for node in (_row(root, contact), episode_link, goal_row, _row(partial, contact)):
+        assert "Kontakt" in node.text
+        assert "24 Min." not in node.text
+        assert "ohne Dauer" not in node.text
+
+
 @pytest.mark.parametrize("hidden", [True, False])
 def test_hidden_or_missing_duration_field_shows_neither_value_nor_placeholder(
     client, staff_user, case_open, contact, hidden

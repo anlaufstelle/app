@@ -50,7 +50,7 @@ def visible_duration_slugs(facility_id, user) -> dict:
     # Same binding rule as ``FeldBindung.leseschluessel`` for the report "counseling hours": every
     # active template with the key counts toward the cardinality, whatever its field type, and an
     # ambiguous type counts nothing (Refs #2515). Two deliberate differences: types excluded from
-    # reports still belong to the case, and the viewer must be allowed to see the field.
+    # reports still belong to the case, and the read view must show the field.
     assignments = DocumentTypeField.objects.filter(
         field_template__is_active=True,
         field_template__report_key=DURATION_REPORT_KEY,
@@ -62,6 +62,7 @@ def visible_duration_slugs(facility_id, user) -> dict:
         "field_template__sensitivity",
         "field_template__slug",
         "field_template__field_type",
+        "field_template__show_in_read_views",
     )
     bindings: dict = {}
     for type_id, *binding in assignments:
@@ -70,8 +71,12 @@ def visible_duration_slugs(facility_id, user) -> dict:
     for type_id, candidates in bindings.items():
         if len(candidates) != 1:
             continue
-        type_level, field_level, slug, field_type = candidates[0]
-        if field_type == FieldTemplate.FieldType.NUMBER and user_can_see_field(user, type_level, field_level):
+        type_level, field_level, slug, field_type, show_in_read_views = candidates[0]
+        if (
+            show_in_read_views
+            and field_type == FieldTemplate.FieldType.NUMBER
+            and user_can_see_field(user, type_level, field_level)
+        ):
             slugs[type_id] = slug
     return slugs
 
