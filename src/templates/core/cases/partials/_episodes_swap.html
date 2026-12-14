@@ -2,8 +2,8 @@
 {% include "core/cases/partials/episode_list.html" %}
 {% include "core/cases/partials/_episodes_tally.html" with region_oob=True %}
 <p id="episodes-status" role="status" class="sr-only" hx-swap-oob="innerHTML">{{ episodes_status }}</p>
-{% if refresh_contacts %}
+{% if changed_contact_id %}
 <div id="case-event-list" hx-swap-oob="innerHTML">
-    {% include "core/cases/partials/event_list.html" %}
+    {% include "core/cases/partials/event_list.html" with preserve_contact_editors=True %}
 </div>
 {% endif %}

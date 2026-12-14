@@ -192,6 +192,40 @@ def test_contact_actions_in_case_file(browser, _staff_storage_state, base_url, c
         expect(assign).to_be_visible()
 
 
+def test_contact_and_episode_swaps_keep_unrelated_drafts(staff_page, base_url, contacts):
+    page = staff_page
+    page.goto(f"{base_url}/cases/{contacts['case']}/")
+    card = page.locator(f"#episode-{contacts['episode']}")
+    card.locator("h3 > button").click()
+    card.get_by_role("button", name="+ Kontakt zuordnen", exact=True).click()
+    choice = card.locator("select[name=event_id]")
+    choice.select_option(contacts["a"])
+
+    other = page.locator(f"#case-contact-{contacts['b']}")
+    other.locator("summary").click()
+    other.get_by_role("button", name="Aus dem Fall entfernen").click()
+    expect(other).to_have_count(0)
+    contact_list = page.locator("#case-event-list")
+    expect(contact_list).to_be_focused()
+    expect(choice).to_be_visible()
+    expect(choice).to_have_value(contacts["a"])
+    expect(choice.locator(f"option[value='{contacts['b']}']")).to_have_count(0)
+    contact_list.get_by_role("button", name="Zuordnen", exact=True).click()
+    expect(choice.locator(f"option[value='{contacts['b']}']")).to_have_count(1)
+    expect(contact_list).to_be_focused()
+    expect(choice).to_have_value(contacts["a"])
+
+    other.get_by_role("link", name="Zuordnen", exact=True).click()
+    form = other.get_by_test_id("case-contact-links")
+    form.locator("select[name=goal_id]").select_option(contacts["goal"])
+    step = form.locator("select[name=milestone_id]")
+    step.select_option(contacts["step"])
+    card.get_by_role("button", name="Zuordnen", exact=True).click()
+    expect(page.locator(f"#case-contact-{contacts['a']}")).to_contain_text("Episode Begleitung")
+    expect(step).to_be_visible()
+    expect(step).to_have_value(contacts["step"])
+
+
 def test_contact_links_work_without_javascript(browser, _staff_storage_state, base_url, contacts):
     with browser.new_context(storage_state=_staff_storage_state, locale="de-DE", java_script_enabled=False) as context:
         page = context.new_page()

@@ -176,6 +176,7 @@ def test_assistants_cannot_read_case_episodes(client, assistant_user, case_open)
 def test_contact_link_and_unlink_refresh_episode_and_contact_regions(client, staff_user, case_open, doc_type_contact):
     episode = _episode(case_open)
     contact = _contact(case_open, doc_type_contact)
+    other = _contact(case_open, doc_type_contact)
     client.force_login(staff_user)
     url = reverse("core:episode_contact_link", args=[case_open.pk])
     for link, action in (
@@ -192,6 +193,8 @@ def test_contact_link_and_unlink_refresh_episode_and_contact_regions(client, sta
         assert (card.find("a", href=reverse("core:event_detail", args=[contact.pk])) is not None) is link
         updated_contacts = root.find(id="case-event-list")
         assert updated_contacts.attrs["hx-swap-oob"] == "innerHTML"
+        assert "hx-preserve" in updated_contacts.find(id=f"contact-editor-{other.pk}").attrs
+        assert "hx-preserve" not in updated_contacts.find(id=f"contact-editor-{contact.pk}").attrs
         assert (episode.title in updated_contacts.text) is link
         assert AuditLog.objects.filter(action=action, target_id=contact.pk).count() == 1
     contact.refresh_from_db()

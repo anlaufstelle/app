@@ -98,7 +98,7 @@ def _closed_case_form(request, exc):
     return "case_closed" in codes and request.headers.get("HX-Request") != "true"
 
 
-def _render_episode_action(request, case, status, *, refresh_contacts=False):
+def _render_episode_action(request, case, status, *, changed_contact_id=None):
     events = _get_case_event_context(case, request.current_facility, request.user)
     return render(
         request,
@@ -110,7 +110,7 @@ def _render_episode_action(request, case, status, *, refresh_contacts=False):
                 case, request.user, events["events"], include_candidates=events["can_change_case_events"]
             ),
             "episodes_status": status,
-            "refresh_contacts": refresh_contacts,
+            "changed_contact_id": changed_contact_id,
         },
     )
 
@@ -183,7 +183,7 @@ class EpisodeContactLinkView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                 _("Kontakt wurde zugeordnet.") if episode is not None else _("Kontakt wurde von der Episode gelöst.")
             )
             if htmx:
-                return _render_episode_action(request, case, message, refresh_contacts=True)
+                return _render_episode_action(request, case, message, changed_contact_id=contact.pk)
             messages.success(request, message)
         return redirect(f"{reverse('core:case_detail', kwargs={'pk': case.pk})}#case-episodes")
 

@@ -299,11 +299,20 @@ document.addEventListener("alpine:init", () => {
         preserveCardsInFragment(event) {
             const { target, fragment } = event.detail;
             if (target !== this.$el || !fragment) return;
-            for (const body of this.$el.querySelectorAll("[data-episode-body]:not([hidden])")) {
-                const nextBody = fragment.getElementById(body.id);
-                if (!nextBody) continue;
-                nextBody.hidden = false;
-                fragment.querySelector(`[aria-controls="${body.id}"]`)?.setAttribute("aria-expanded", "true");
+            for (const panel of this.$el.querySelectorAll('[data-episode-body], form[id$="-assign"]')) {
+                const next = fragment.getElementById(panel.id);
+                if (!next) continue;
+                if (!panel.hidden) {
+                    next.hidden = false;
+                    fragment.querySelector(`[aria-controls="${panel.id}"]`)?.setAttribute("aria-expanded", "true");
+                }
+                // Keep the new list of eligible contacts, carrying over only a still valid choice.
+                if (panel.tagName === "FORM") {
+                    const selected = panel.elements.namedItem("event_id").value;
+                    if (!selected) continue;
+                    const field = next.elements.namedItem("event_id");
+                    if (Array.from(field.options).some(option => option.value === selected)) field.value = selected;
+                }
             }
         },
         preserveOpenCards(event) {
