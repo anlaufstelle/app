@@ -155,29 +155,39 @@
     // untere Datumsschranke fuer WorkItem due_date/remind_at
     // (min_workitem_date).
     function todayInput() {
-        const d = new Date();
-        const pad = (n) => String(n).padStart(2, "0");
-        return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+        return nowLocalInput().slice(0, 10);
     }
 
     // Refs #1398/#708/#1828: obere Datumsschranke -- 31.12. des Folgejahrs
     // (max_workitem_date). Werte-Spiegel der WorkItemForm.
-    function maxWorkItemDateInput() {
-        return new Date().getFullYear() + 1 + "-12-31";
+    function maxWorkItemDateInput(today = todayInput()) {
+        return Number(today.slice(0, 4)) + 1 + "-12-31";
     }
 
-    // Refs #1398/#1522/#1828: leere WorkItemForm-Defaults (Feldnamen + Werte
-    // 1:1 zur Server-WorkItemForm).
-    function emptyWorkItemValues() {
+    // Only the stored date itself may fall outside the normal range (e.g. a recurring task).
+    function workItemFormState(task = {}) {
+        const min = todayInput();
+        const max = maxWorkItemDateInput(min);
+        const due = task.due_date?.slice(0, 10) || "";
+        const remind = task.remind_at?.slice(0, 10) || "";
         return {
-            item_type: "task",
-            title: "",
-            priority: "normal",
-            due_date: "",
-            due_time: "",
-            remind_at: "",
-            recurrence: "none",
-            assigned_to: "",
+            wiValues: {
+                item_type: task.item_type || "task",
+                title: task.title || "",
+                priority: task.priority || "normal",
+                due_date: due,
+                due_time: task.due_time?.slice(0, 5) || "",
+                remind_at: remind,
+                recurrence: task.recurrence || "none",
+                assigned_to: task.assigned_to_pk || "",
+            },
+            wiDates: {
+                min, max,
+                dueMin: due && due < min ? due : min,
+                dueMax: due > max ? due : max,
+                remindMin: remind && remind < min ? remind : min,
+                remindMax: remind > max ? remind : max,
+            },
         };
     }
 
@@ -458,7 +468,8 @@
         nowLocalInput: nowLocalInput,
         todayInput: todayInput,
         maxWorkItemDateInput: maxWorkItemDateInput,
-        emptyWorkItemValues: emptyWorkItemValues,
+        emptyWorkItemValues: () => workItemFormState().wiValues,
+        workItemFormState: workItemFormState,
         workItemFormData: workItemFormData,
         validateWorkItemForm: validateWorkItemForm,
         wallClockStatus: wallClockStatus,

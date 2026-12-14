@@ -101,12 +101,33 @@ it("preserves native fallback if Alpine never starts", () => {
     expect(new FormData(document.querySelector("form")).get("date_from")).toBe("2026-10-01");
 });
 
+it("keeps a stored overdue date but rejects a different past day", () => {
+    document.body.innerHTML = `<form><input type="date" name="due_date" data-date-language="en"
+        value="2026-12-01" min="2026-12-01" data-date-min-when-changed="2026-12-10"></form>`;
+    const { visible } = window.appDateFields.enhance(document.querySelector("input"));
+
+    expect(visible.form.checkValidity()).toBe(true);
+    document.querySelector("[data-app-date-picker-button]").click();
+    document.querySelector("[data-app-date-picker-input]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(visible.form.checkValidity()).toBe(true);
+    visible.value = "2026-12-09";
+    visible.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(visible.checkValidity()).toBe(false);
+    expect(document.querySelector("[data-app-date-picker-input]").min).toBe("2026-12-10");
+    visible.value = "2026-12-10";
+    visible.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(visible.checkValidity()).toBe(true);
+});
+
 it("accepts a stored late date while enforcing the current maximum for other dates", () => {
     document.body.innerHTML = `<form><input type="date" name="due_date" data-date-language="en"
         value="2028-12-31" max="2028-12-31" data-date-max-when-changed="2027-12-31" data-msg-too-late="Too late"></form>`;
     const { visible } = window.appDateFields.enhance(document.querySelector("input"));
 
-    expect(visible.checkValidity()).toBe(true);
+    expect(visible.form.checkValidity()).toBe(true);
+    document.querySelector("[data-app-date-picker-button]").click();
+    document.querySelector("[data-app-date-picker-input]").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(visible.form.checkValidity()).toBe(true);
     visible.value = "2028-01-01";
     visible.dispatchEvent(new Event("input", { bubbles: true }));
     expect(visible.validationMessage).toBe("Too late");

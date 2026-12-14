@@ -355,22 +355,12 @@
                     window.offlineFormFields.validateWorkItemForm(this.wiValues, this.$el, false);
                 }
             },
-            // HTML5-Datumsgrenzen (heute / 31.12. Folgejahr), spiegeln
-            // WorkItemForm.min_workitem_date/max_workitem_date. Server-clean()
-            // bleibt Autoritaet (422 beim Replay -> graceful).
-            wiDateMin: "",
-            wiDateMax: "",
-            wiDueMin: "",
-            wiRemindMin: "",
+            wiDates: {},
             saving: false,
             saved: false,
 
             async init() {
-                this.wiDateMin = window.offlineFormFields.todayInput();
-                this.wiDateMax = window.offlineFormFields.maxWorkItemDateInput();
-                this.wiDueMin = this.wiDateMin;
-                this.wiRemindMin = this.wiDateMin;
-                this.wiValues = window.offlineFormFields.emptyWorkItemValues();
+                Object.assign(this, window.offlineFormFields.workItemFormState());
                 if (this.editing && this.$el?.dataset.wiEditTitle) {
                     document.title = this.$el.dataset.wiEditTitle;
                 }
@@ -493,22 +483,7 @@
                 return "/workitems/";
             },
             prefillEdit() {
-                const task = this.workitem;
-                const dueDate = task.due_date?.slice(0, 10) || "";
-                const remindAt = task.remind_at?.slice(0, 10) || "";
-                this.wiValues = {
-                    item_type: task.item_type || "task",
-                    title: task.title || "",
-                    priority: task.priority || "normal",
-                    due_date: dueDate,
-                    due_time: task.due_time?.slice(0, 5) || "",
-                    remind_at: remindAt,
-                    recurrence: task.recurrence || "none",
-                    assigned_to: task.assigned_to_pk || "",
-                };
-                this.wiDueMin = dueDate && dueDate < this.wiDateMin ? dueDate : this.wiDateMin;
-                this.wiRemindMin = remindAt && remindAt < this.wiDateMin ? remindAt : this.wiDateMin;
-                this.wiDateMax = [this.wiDateMax, dueDate, remindAt].sort().at(-1);
+                Object.assign(this, window.offlineFormFields.workItemFormState(this.workitem));
             },
 
             // ── Staff+-Gate ─────────────────────────────────────────────────
@@ -587,13 +562,14 @@
                     // optional; replayNewWorkItem laesst `client` dann weg).
                     // KEIN Online-Dispatch hier: der Startup-Drain repliziert
                     // beim naechsten Online-Kontakt.
-                    const values = {
-                        ...window.offlineFormFields.workItemFormData(this.wiValues),
-                        ...(this.showWorkitemDocumentType ? {
-                            ...window.offlineFormFields.buildFormData(this.editFields, this.editValues),
-                            document_type: this.workitemDocumentType,
-                        } : {}),
-                    };
+                    const values = window.offlineFormFields.workItemFormData(this.wiValues);
+                    if (this.showWorkitemDocumentType) {
+                        const details = window.offlineFormFields.buildFormData(this.editFields, this.editValues);
+                        for (const [slug, value] of Object.entries(details)) {
+                            values[Object.hasOwn(values, slug) ? "detail_" + slug : slug] = value;
+                        }
+                        values.document_type = this.workitemDocumentType;
+                    }
                     let record;
                     if (this.editing) {
                         const task = this.workitem;
@@ -623,11 +599,9 @@
                 this.wiError = "";
                 this.workitemTypeMissing = false;
                 this.clientPk = "";
-                this.wiValues = window.offlineFormFields.emptyWorkItemValues();
+                Object.assign(this, window.offlineFormFields.workItemFormState());
                 this.workitemDocumentType = this.workitemDocumentTypes.length === 1 ? this.workitemDocumentTypes[0].pk : "";
                 this.onWorkitemTypeChange();
-                this.wiDueMin = this.wiDateMin;
-                this.wiRemindMin = this.wiDateMin;
             },
         }));
     });

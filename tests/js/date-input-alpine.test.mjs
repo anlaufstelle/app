@@ -1,4 +1,6 @@
-import { beforeAll, expect, it } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+
+afterEach(() => vi.useRealTimers());
 
 const settle = () => new Promise(resolve => setTimeout(resolve, 20));
 beforeAll(async () => {
@@ -75,4 +77,45 @@ it.each(["de", "en"])("date shortcuts retain application display and ISO submiss
     await settle();
     expect(document.getElementById("shortcut").value).toBe(language === "de" ? "14.10.2026" : "2026-10-14");
     expect(new FormData(document.querySelector("form")).get("due_date")).toBe("2026-10-14");
+});
+
+it.each([
+    ["Europe/Berlin", "2027-01-01", "2027-01-02", "2027-01-08", "2027-01-15"],
+    ["America/Los_Angeles", "2026-12-31", "2027-01-01", "2027-01-07", "2027-01-14"],
+])("dates overdue tasks from the current day in %s at each click", async (zone, today, tomorrow, week, fortnight) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T22:55:00Z"));
+    document.body.innerHTML = `<form>
+        <div x-data="dateQuickButtons" data-target-input="due" data-app-timezone="${zone}">
+            <input id="due" name="due_date" type="date" x-app-date data-date-language="de"
+                value="2026-03-01" min="2026-03-01" data-date-min-when-changed="2026-12-31">
+            <button type="button" @click="setToday">Today</button>
+            <button type="button" @click="setNextWeek">Week</button>
+            <button type="button" @click="setIn2Weeks">Fortnight</button>
+        </div>
+        <div x-data="dateQuickButtons" data-target-input="reminder" data-app-timezone="${zone}">
+            <input id="reminder" name="remind_at" type="date" x-app-date data-date-language="de"
+                value="2026-02-28" min="2026-02-28" data-date-min-when-changed="2026-12-31">
+            <button type="button" @click="setTomorrow">Tomorrow</button>
+        </div></form>`;
+    await settle();
+    const form = document.querySelector("form");
+    const [setToday, setNextWeek, setIn2Weeks, setTomorrow] = form.querySelectorAll("div > button");
+    setToday.click();
+    expect(new FormData(form).get("due_date")).toBe("2026-12-31");
+    vi.setSystemTime(new Date("2026-12-31T23:05:00Z"));
+    setToday.click();
+    expect(new FormData(form).get("due_date")).toBe(today);
+    setTomorrow.click();
+    expect(new FormData(form).get("remind_at")).toBe(tomorrow);
+    setNextWeek.click();
+    expect(new FormData(form).get("due_date")).toBe(week);
+    setIn2Weeks.click();
+    expect(new FormData(form).get("due_date")).toBe(fortnight);
+    expect(form.checkValidity()).toBe(true);
+
+    // In Berlin adding 24 hours to 23:55 would skip the day the clocks advance.
+    vi.setSystemTime(new Date("2027-03-27T22:55:00Z"));
+    setTomorrow.click();
+    expect(new FormData(form).get("remind_at")).toBe("2027-03-28");
 });

@@ -65,6 +65,17 @@ describe("Datums-Input-Helfer (frueher Spiegel-Paare, Refs #1323/#1398)", () => 
         vi.setSystemTime(new Date(2026, 7, 25));
         expect(helpers.maxWorkItemDateInput()).toBe("2027-12-31");
     });
+
+    it.each([
+        ["Europe/Berlin", "2027-01-01", "2028-12-31"],
+        ["America/Los_Angeles", "2026-12-31", "2027-12-31"],
+    ])("uses the application year for both task boundaries in %s", (zone, min, max) => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date("2026-12-31T23:05:00Z"));
+        document.body.dataset.appTimezone = zone;
+        expect(helpers.todayInput()).toBe(min);
+        expect(helpers.maxWorkItemDateInput()).toBe(max);
+    });
 });
 
 describe("WorkItem-Form-Helfer (Feldnamen 1:1 zur Server-WorkItemForm)", () => {

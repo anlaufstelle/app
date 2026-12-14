@@ -175,6 +175,24 @@ describe("the offline task form with a due time", () => {
         });
     });
 
+    it.each(["offlineClientView", "offlineWorkItemCreate"])("%s preserves each stored date independently", async kind => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 11, 10, 16, 0));
+        const c = form(kind);
+        const task = { pk: "recurring", title: "Follow-up", due_date: "2028-07-14", remind_at: "2028-07-13" };
+        if (kind === "offlineClientView") c.startEditWorkItem(task);
+        else {
+            c.workitem = task;
+            c.prefillEdit();
+        }
+        expect(c.wiDates).toMatchObject({
+            min: "2026-12-10", max: "2027-12-31", dueMax: "2028-07-14", remindMax: "2028-07-13",
+        });
+        if (kind === "offlineClientView") c.startCreateWorkItem();
+        else c.reset();
+        expect(c.wiDates).toMatchObject({ dueMax: "2027-12-31", remindMax: "2027-12-31" });
+    });
+
     it("prefills the stored time when a task is edited offline", async () => {
         const pk = "fdc05a79-401d-4d09-8bd0-bafde804f247";
         window.history.replaceState(null, "", `/workitems/${pk}/edit/`);

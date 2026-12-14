@@ -38,6 +38,8 @@ describe("the offline work-item form", () => {
             userPk: "7", assignableUsers: [{pk: "7", name: "Team"}],
             workitemDocumentTypes: [{pk: "dt1", name: "Team", fields: [
                 {slug: "code", name: "Code", field_type: "text", is_required: true},
+                {slug: "priority", name: "Priority", field_type: "text"},
+                {slug: "recurrence", name: "Recurrence", field_type: "text"},
             ]}],
         });
         const form = components.offlineWorkItemCreate();
@@ -45,12 +47,16 @@ describe("the offline work-item form", () => {
         await form.init();
         expect(form.workitemDocumentType).toBe("dt1");
         form.wiValues.title = "Prepare";
+        form.wiValues.priority = "urgent";
+        form.editValues.priority = "normal";
+        form.editValues.recurrence = "monthly";
         form.editValues.code = "desk";
 
         await form.saveCreate();
 
         expect(window.offlineEdit.markWorkItemNew).toHaveBeenCalledWith("", expect.objectContaining({
             title: "Prepare", document_type: "dt1", code: "desk",
+            priority: "urgent", recurrence: "none", detail_priority: "normal", detail_recurrence: "monthly",
         }));
     });
 

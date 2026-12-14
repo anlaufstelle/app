@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import DocumentType, Episode, WorkItem
+from core.models import DocumentType, DocumentTypeField, Episode, FieldTemplate, WorkItem
 from core.services.case.episodes import episode_basis_token
 from core.services.case.workitems import workitem_form_state_token
 
@@ -116,6 +116,85 @@ def test_service_field_errors_render_safely(client, endpoint, error_field):
     assert response.status_code == 200
     form = response.context["form"]
     assert form.has_error("document_type" if error_field == "document_type" else "__all__")
+
+
+@pytest.fixture
+def task_type_with_legacy_slugs(facility):
+    selected = make_type(facility, "workitem")
+    for slug in ("priority", "recurrence"):
+        field = FieldTemplate.objects.create(facility=facility, name=slug, field_type="text")
+        DocumentTypeField.objects.create(document_type=selected, field_template=field)
+    return selected
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("edit", [False, True])
+def test_legacy_task_form_retry_keeps_fixed_and_detail_values(
+    client, facility, staff_user, task_type_with_legacy_slugs, edit
+):
+    client.force_login(staff_user)
+    selected = task_type_with_legacy_slugs
+    fields = {"title": "Call", "item_type": "task", "document_type": selected.pk}
+    url = reverse("core:workitem_create")
+    if edit:
+        task = WorkItem.objects.create(
+            facility=facility, created_by=staff_user, title="Existing", document_type=selected
+        )
+        url = reverse("core:workitem_update", args=[task.pk])
+        fields.update(
+            expected_updated_at=task.updated_at.isoformat(), expected_form_state=workitem_form_state_token(task)
+        )
+
+    legacy = fields | {"priority": ["urgent", "normal"], "recurrence": ["none", "monthly"]}
+    assert client.post(url, legacy, HTTP_ACCEPT="application/json").status_code == 422
+    response = client.post(url, legacy)
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert form.non_field_errors()
+    assert not WorkItem.objects.filter(document_type=selected, title="Call").exists()
+
+    # Resubmit exactly the values shown after the rejected legacy POST.
+    retry = fields.copy()
+    for slug in ("priority", "recurrence"):
+        for field in (form[slug], response.context["data_form"][slug]):
+            retry[field.html_name] = field.value() or ""
+    assert client.post(url, retry).status_code == 302
+    saved = WorkItem.objects.get(document_type=selected)
+    assert (saved.priority, saved.recurrence) == ("urgent", "none")
+    assert saved.data_json == {"priority": "normal", "recurrence": "monthly"}
+
+
+@pytest.mark.django_db
+def test_task_details_do_not_overwrite_priority_or_recurrence(client, staff_user, task_type_with_legacy_slugs):
+    client.force_login(staff_user)
+    selected = task_type_with_legacy_slugs
+    url = reverse("core:workitem_create")
+    html = client.get(url).content.decode()
+    for slug in ("priority", "recurrence"):
+        assert html.count(f'name="{slug}"') == 1
+        assert f'name="detail_{slug}"' in html
+
+    fields = {"title": "Call", "item_type": "task", "priority": "urgent", "recurrence": "none"}
+    details = {"priority": "normal", "recurrence": "monthly"}
+    # An open pre-upgrade form submitted both values under the same name.
+    for key in details:
+        legacy = fields | {"document_type": selected.pk, key: [fields[key], details[key]]}
+        assert client.post(url, legacy).status_code in (200, 422)
+        assert not WorkItem.objects.filter(document_type=selected).exists()
+
+    payload = fields | {"document_type": selected.pk, **{f"detail_{k}": v for k, v in details.items()}}
+    assert client.post(url, payload).status_code == 302
+    task = WorkItem.objects.get(document_type=selected)
+    assert (task.priority, task.recurrence) == ("urgent", "none")
+    assert task.data_json == details
+
+    # Offline edits replay only the fixed fields.
+    fields.update(priority="important", expected_updated_at=task.updated_at.isoformat())
+    response = client.post(reverse("core:workitem_update", args=[task.pk]), fields, HTTP_ACCEPT="application/json")
+    assert response.status_code in (200, 302)
+    task.refresh_from_db()
+    assert task.priority == "important"
+    assert task.data_json == details
 
 
 @pytest.mark.django_db

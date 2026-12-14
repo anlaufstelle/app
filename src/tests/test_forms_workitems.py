@@ -369,6 +369,8 @@ class TestWorkItemForm:
         form = WorkItemForm(instance=item, facility=facility)
         assert form.fields["due_date"].widget.attrs["min"] == PAST.isoformat()
         assert form.fields["remind_at"].widget.attrs["min"] == PAST.isoformat()
+        for field in ("due_date", "remind_at"):
+            assert form.fields[field].widget.attrs["data-date-min-when-changed"] == min_workitem_date().isoformat()
 
     def test_due_date_min_attr_stays_today_on_edit_when_not_overdue(
         self,

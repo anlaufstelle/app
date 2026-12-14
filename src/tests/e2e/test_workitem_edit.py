@@ -306,13 +306,7 @@ class TestWorkItemEdit:
             _cleanup_task_by_title(f"{title}-EDIT", e2e_env)
 
     def test_overdue_task_cannot_move_to_different_past_date(self, authenticated_page, base_url, e2e_env):
-        """Überfällige Aufgabe aktiv auf ein *anderes* Vergangenheitsdatum
-        verschieben → serverseitig abgelehnt (#1131).
-
-        Der Browser lässt einen Wert ``>= min`` (= das Bestandsdatum) zu, der
-        immer noch in der Vergangenheit liegen kann; ``clean()`` fängt den
-        geänderten Vergangenheitswert über ``changed_data`` ab.
-        """
+        """Browser und Server lehnen ein anderes Vergangenheitsdatum ab (#1131)."""
         page = authenticated_page
         title = f"E2E-OverduePast-{uuid.uuid4().hex[:6]}"
         wi_pk = _create_overdue_task_for("admin", title, e2e_env)
@@ -320,19 +314,21 @@ class TestWorkItemEdit:
             page.goto(f"{base_url}/workitems/{wi_pk}/edit/")
             page.wait_for_load_state("domcontentloaded")
 
-            # Bestandsdatum (min) ist 10 Tage zurück; 5 Tage zurück ist >= min,
-            # also browserseitig erlaubt, aber weiterhin in der Vergangenheit.
-            five_days_ago = page.evaluate(
-                "() => { const d = new Date(); d.setDate(d.getDate() - 5); return d.toISOString().slice(0,10); }"
-            )
-            fill_date(page, 'input[name="due_date"]', five_days_ago)
+            due = date_field(page, 'input[name="due_date"]')
+            stored = date.fromisoformat(due.get_attribute("min"))
+            fill_date(page, 'input[name="due_date"]', (stored + timedelta(days=5)).isoformat())
             # remind_at leeren, damit nicht die remind>due-Regel zuerst feuert.
             fill_date(page, 'input[name="remind_at"]', "")
             page.locator("#main-content button[type='submit']").click()
 
-            # Bleibt auf dem Edit-Formular, Server-Fehler sichtbar.
+            assert not due.evaluate("el => el.form.checkValidity()")
+            assert "Vergangenheit" in due.evaluate("el => el.validationMessage")
+
+            # Test the server independently of the browser's constraint validation.
+            with page.expect_response(lambda r: r.request.method == "POST" and r.url.endswith(f"/{wi_pk}/edit/")):
+                due.evaluate("el => el.form.submit()")
             page.wait_for_url(re.compile(r"/workitems/[0-9a-f-]+/edit/"))
-            assert page.locator("#id_due_date-error").is_visible()
+            page.locator("#id_due_date-error").wait_for(state="visible")
             assert "Vergangenheit" in page.locator("#id_due_date-error").inner_text()
         finally:
             _cleanup_task_by_title(title, e2e_env)

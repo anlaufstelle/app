@@ -12,6 +12,22 @@ from core.services.compliance import allowed_sensitivities_for_user, user_can_se
 from core.services.dynamic_data import decrypt_dynamic_text_data, merge_dynamic_data, remove_restricted_fields
 from core.services.entity_details import changes_hidden_source_values, visible_stored_details
 
+WORKITEM_DETAIL_NAMES = {slug: f"detail_{slug}" for slug in ("priority", "recurrence")}
+
+
+def _detail_name(entity_type, slug):
+    # Existing task types can have these slugs. Only the submitted name changes.
+    if entity_type == "workitem":
+        return WORKITEM_DETAIL_NAMES.get(slug, slug)
+    return slug
+
+
+class _DetailForm(DynamicDataForm):
+    def add_prefix(self, field_name):
+        if self.document_type:
+            field_name = _detail_name(self.document_type.entity_type, field_name)
+        return super().add_prefix(field_name)
+
 
 class EntityDetailsMixin(forms.ModelForm):
     """Bind role-filtered dynamic fields without changing the metadata form contract."""
@@ -49,11 +65,11 @@ class EntityDetailsMixin(forms.ModelForm):
         self.details_preserve = (
             self.is_bound
             and self.add_prefix("document_type") not in self.details_original_keys
-            and not any(slug in self.data for slug in slugs)
+            and not any(_detail_name(entity_type, slug) in self.data for slug in slugs)
         )
         initial = initial_data if initial_data is not None else decrypt_dynamic_text_data(self.details_visible_old_data)
         data = self.data if self.is_bound and not self.details_preserve else None
-        self.data_form = DynamicDataForm(data, document_type=self.details_type, initial_data=initial, facility=facility)
+        self.data_form = _DetailForm(data, document_type=self.details_type, initial_data=initial, facility=facility)
         self.details_restricted = []
         if user is not None and self.details_type is not None:
             if not user_can_see_document_type(user, self.details_type):
@@ -93,7 +109,7 @@ class EntityDetailsMixin(forms.ModelForm):
         values = dict(self.data_form.cleaned_data)
         if self.details_old_type_id != self.details_type.pk:
             for slug in self.data_form.fields:
-                if slug not in self.data and slug in self.details_visible_old_data:
+                if self.data_form.add_prefix(slug) not in self.data and slug in self.details_visible_old_data:
                     values[slug] = self.details_visible_old_data[slug]
         return {
             "data_json": merge_dynamic_data(

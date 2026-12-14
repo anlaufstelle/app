@@ -9,6 +9,8 @@ Fixture ``workitem_open`` ist inline gehalten (kopiert aus dem Original-File),
 weil pytest File-spezifische Fixtures nicht ueber Imports entdeckt.
 """
 
+import re
+
 import pytest
 from django.urls import reverse
 
@@ -45,6 +47,17 @@ class TestWorkItemCRUD:
         client.force_login(staff_user)
         response = client.get(reverse("core:workitem_create"))
         assert response.status_code == 200
+
+    @pytest.mark.parametrize("editing", [False, True])
+    def test_date_shortcuts_receive_the_app_time_zone(self, client, settings, staff_user, workitem_open, editing):
+        settings.TIME_ZONE = "America/Los_Angeles"
+        client.force_login(staff_user)
+        url = reverse("core:workitem_update", args=[workitem_open.pk]) if editing else reverse("core:workitem_create")
+        body = client.get(url).content.decode()
+        groups = re.findall(r'<div\b[^>]*x-data="dateQuickButtons"[^>]*>', body)
+        assert len(groups) == 2
+        for group in groups:
+            assert 'data-app-timezone="America/Los_Angeles"' in group
 
     def test_create_post(self, client, staff_user, facility):
         client.force_login(staff_user)

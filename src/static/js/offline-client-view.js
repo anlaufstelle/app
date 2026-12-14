@@ -114,13 +114,7 @@
                     window.offlineFormFields.validateWorkItemForm(this.wiValues, this.$el, false);
                 }
             },
-            // HTML5-Datumsgrenzen (heute / 31.12. Folgejahr), spiegeln
-            // WorkItemForm.min_workitem_date/max_workitem_date. Server-clean()
-            // bleibt Autoritaet; ein 422 wird vom P2-Track graceful behandelt.
-            wiDateMin: "",
-            wiDateMax: "",
-            wiDueMin: "",
-            wiRemindMin: "",
+            wiDates: {},
             // Enum-Labels (item_type/priority) fuer die Anzeige — aus data-*
             // (i18n via {% trans %}), Werte gegen die Model-Choices verifiziert.
             _workItemLabels: { itemType: {}, priority: {} },
@@ -142,8 +136,6 @@
                         urgent: ds.wiPrioUrgent || "",
                     },
                 };
-                this.wiDateMin = window.offlineFormFields.todayInput();
-                this.wiDateMax = window.offlineFormFields.maxWorkItemDateInput();
                 // Refs #1111: Auf die Sync-Zähler von offline-edit.js hören.
                 // Spielt der Reconnect-Listener (offline-edit.js) eine offline
                 // angelegte Änderung ein, ändert sich der Unsynced-/Konflikt-
@@ -364,7 +356,7 @@
                                 // Edit-Affordanz nur wo der Replay durchginge (can_edit
                                 // aus dem Bundle bzw. bereits unsynced), nie bei Konflikt.
                                 can_edit_ui: Boolean((wi.can_edit || isUnsynced) && !isConflict &&
-                                    !wi.active_legal_hold && wi.deadReason !== "legal-hold"),
+                                    !wi.active_legal_hold && (!isDead || wi.deadReason === "invalid")),
                                 editing: false,
                                 item_type_label: this._workItemLabels.itemType[wi.item_type] || "",
                                 priority_label: this._workItemLabels.priority[wi.priority] || "",
@@ -483,6 +475,7 @@
                 this.createCasePk = "";
                 this.creatingWorkItem = false;
                 this.wiValues = {};
+                this.wiDates = {};
                 this.wiError = "";
                 this.wiValidationActive = false;
             },
@@ -885,15 +878,6 @@
                     w.editing = w.pk === pk;
                 }
             },
-            // Refs #1131-Spiegel: Beim Edit eines bereits ueberfaelligen Items die
-            // HTML5-min auf den Bestandswert absenken, sonst verwuerfe die
-            // Browser-Native-Validation den unveraenderten Prefill.
-            _dateMinFor(existing) {
-                const today = this.wiDateMin;
-                const d = this._dateOnly(existing);
-                if (d && d < today) return d;
-                return today;
-            },
             startCreateWorkItem() {
                 if (!this.workitemsEnabled || this.newTaskHeld || this.data?.client?.can_create_workitem === false) return;
                 this.wiValidationActive = false;
@@ -901,9 +885,7 @@
                 this.lastSyncResult = "";
                 this._setEditing(null);
                 this._setEditingWorkItem(null);
-                this.wiValues = window.offlineFormFields.emptyWorkItemValues();
-                this.wiDueMin = this.wiDateMin;
-                this.wiRemindMin = this.wiDateMin;
+                Object.assign(this, window.offlineFormFields.workItemFormState());
                 this.creatingWorkItem = true;
                 this._focusAfterRender("#offline-wi-create-title");
             },
@@ -922,18 +904,7 @@
                 this._setEditing(null);
                 this.creating = false;
                 this.creatingWorkItem = false;
-                this.wiValues = {
-                    item_type: wi.item_type || "task",
-                    title: wi.title || "",
-                    priority: wi.priority || "normal",
-                    due_date: this._dateOnly(wi.due_date),
-                    due_time: (wi.due_time || "").slice(0, 5),
-                    remind_at: this._dateOnly(wi.remind_at),
-                    recurrence: wi.recurrence || "none",
-                    assigned_to: wi.assigned_to_pk || "",
-                };
-                this.wiDueMin = this._dateMinFor(wi.due_date);
-                this.wiRemindMin = this._dateMinFor(wi.remind_at);
+                Object.assign(this, window.offlineFormFields.workItemFormState(wi));
                 this._setEditingWorkItem(wi.pk);
             },
             cancelEditWorkItem() {

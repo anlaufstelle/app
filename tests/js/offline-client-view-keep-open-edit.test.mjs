@@ -407,6 +407,7 @@ describe("offline client view drops the edit state when the view becomes unavail
         expect.soft(component.available).toBe(false);
         expect.soft(component.data).toBe(null);
         expect.soft(component.wiValues).toEqual({});
+        expect.soft(component.wiDates).toEqual({});
 
         await component.load();
 

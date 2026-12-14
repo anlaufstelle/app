@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n static core_tags nav_tags %}
+{% load i18n static tz core_tags nav_tags %}
 
 {% block title %}{% if workitem %}{% trans "Aufgabe bearbeiten" %}{% else %}{% trans "Aufgabe erstellen" %}{% endif %} – Anlaufstelle{% endblock %}
 
@@ -32,8 +32,9 @@
             {# Priorität #}
             {% include "components/_form_field.html" with field=form.priority %}
 
+            {% get_current_timezone as app_timezone %}
             {# Zu erledigen bis #}
-            <div x-data="dateQuickButtons" data-target-input="id_due_date">
+            <div x-data="dateQuickButtons" data-target-input="id_due_date" data-app-timezone="{{ app_timezone }}">
                 <label for="id_due_date" class="block text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{{ form.due_date.label }}</label>
                 {% aria_field form.due_date %}
                 <div class="mt-1.5 flex flex-wrap gap-1">
@@ -56,7 +57,7 @@
             {% include "components/_form_field.html" with field=form.due_time %}
 
             {# Wiedervorlage am #}
-            <div x-data="dateQuickButtons" data-target-input="id_remind_at">
+            <div x-data="dateQuickButtons" data-target-input="id_remind_at" data-app-timezone="{{ app_timezone }}">
                 <label for="id_remind_at" class="block text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft mb-1.5">{{ form.remind_at.label }}</label>
                 {% aria_field form.remind_at %}
                 {% if form.remind_at.help_text %}

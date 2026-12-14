@@ -771,9 +771,8 @@ document.addEventListener("alpine:init", () => {
      * Refs #709: Im ``@alpinejs/csp``-Build sind Method-Calls mit String-
      * Argumenten verboten (``setDate('today')`` lieferte stillschweigend
      * keine Reaktion → Date-Input blieb leer). Stattdessen vier benannte
-     * Methoden ohne Argumente, die ein lokales Datum setzen
-     * (``toLocaleDateString('en-CA')`` statt ``toISOString().slice(0,10)``,
-     * damit Mitternachts-Cases nicht in den Vortag rutschen).
+     * Methoden ohne Argumente. Der Kalendertag in der Anwendungszeitzone
+     * wird bei jedem Klick neu bestimmt, auch nach Mitternacht.
      *
      * Setzt das Ziel-Inputfeld via ``data-target-input``-Attribut.
      * ``$el`` ist im Click-Handler nicht mehr der x-data-Container,
@@ -783,10 +782,13 @@ document.addEventListener("alpine:init", () => {
         _targetId: "",
         init() {
             this._targetId = this.$el.dataset.targetInput || "";
+            this._timeZone = this.$el.dataset.appTimezone || undefined;
         },
-        _commit(d) {
-            const pad = value => String(value).padStart(2, "0");
-            const val = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+        _commit(date, days = 0) {
+            const parts = new Intl.DateTimeFormat("en", { timeZone: this._timeZone }).formatToParts(date);
+            const { year, month, day } = Object.fromEntries(parts.map(({ type, value }) => [type, Number(value)]));
+            // Add calendar days without changing the result at daylight-saving transitions.
+            const val = new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
             const input = document.getElementById(this._targetId);
             if (!input) return;
             if (window.appDateFields) window.appDateFields.setISO(input, val);
@@ -798,21 +800,15 @@ document.addEventListener("alpine:init", () => {
             this._commit(new Date());
         },
         setTomorrow() {
-            const d = new Date();
-            d.setDate(d.getDate() + 1);
-            this._commit(d);
+            this._commit(new Date(), 1);
         },
         setNextWeek() {
             // Refs #746: "Nächste Woche" = heute + 7 Tage (intuitiver als
             // "Freitag der nächsten Woche" mit variabler Distanz 8–14 Tage).
-            const d = new Date();
-            d.setDate(d.getDate() + 7);
-            this._commit(d);
+            this._commit(new Date(), 7);
         },
         setIn2Weeks() {
-            const d = new Date();
-            d.setDate(d.getDate() + 14);
-            this._commit(d);
+            this._commit(new Date(), 14);
         },
     }));
 });

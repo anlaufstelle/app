@@ -9,7 +9,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import configure_entity_document_type
-from core.forms.entity_details import EntityDetailsMixin
+from core.forms.entity_details import WORKITEM_DETAIL_NAMES, EntityDetailsMixin
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import DocumentType, User, WorkItem
 from core.services.case.workitems import DUE_TIME_WITHOUT_DATE_MESSAGE, assignable_workitem_users
@@ -77,6 +77,7 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
     def __init__(self, *args, facility=None, user=None, pinned_client=None, initial_data=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.details_original_keys = set(self.data)
+        self._legacy_collision = self._split_legacy_details()
         configure_entity_document_type(
             self, facility, DocumentType.EntityType.WORKITEM, user=user, filter_choices_by_user=False
         )
@@ -118,7 +119,7 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
         # drops to the stored date. ``clean()`` accepts the unchanged past
         # value (``changed_data`` check); with ``min == stored date`` the
         # browser accepts the prefill and still blocks an even earlier date,
-        # while moving it to another past date is rejected by ``clean()``.
+        # Changed dates use today's lower bound in both the picker and clean().
         min_date = min_workitem_date()
         max_date = max_workitem_date()
         for field_name in ("due_date", "remind_at"):
@@ -127,6 +128,8 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             attrs = self.fields[field_name].widget.attrs
             attrs["min"] = field_min.isoformat()
             attrs["max"] = max_date.isoformat()
+            if field_min < min_date:
+                attrs["data-date-min-when-changed"] = min_date.isoformat()
             if not self.instance._state.adding and existing and existing > max_date:
                 # A recurrence may have created a date beyond the current limit.
                 attrs["max"] = existing.isoformat()
@@ -144,6 +147,24 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             attrs = self.fields[field_name].widget.attrs
             attrs["data-msg-too-early"] = too_early
             attrs["data-msg-too-late"] = too_late
+
+    def _split_legacy_details(self):
+        # Older forms rendered fixed selects before dynamic fields. Preserve that
+        # order for the retry, but always reject the ambiguous first submission.
+        if not hasattr(self.data, "getlist"):
+            return False
+        collision = False
+        for slug, detail_name in WORKITEM_DETAIL_NAMES.items():
+            name = self.add_prefix(slug)
+            values = self.data.getlist(name)
+            if len(values) < 2:
+                continue
+            if not collision:
+                self.data = self.data.copy()
+                collision = True
+            self.data[name] = values[0]
+            self.data.setlistdefault(detail_name, values[1:])
+        return collision
 
     def clean_client(self):
         # Pin-Guard und Widerrufs-Gate liegen in
@@ -173,6 +194,8 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
 
     def clean(self):
         cleaned = super().clean() or {}
+        if self._legacy_collision:
+            raise forms.ValidationError(_("Bitte laden Sie die Seite neu oder versuchen Sie es erneut."))
         remind_at = cleaned.get("remind_at")
         due_date = cleaned.get("due_date")
         # Refs #3179: same rule as the service, reported at the time field.

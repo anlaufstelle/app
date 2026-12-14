@@ -71,6 +71,8 @@
         button.textContent = "▾";
 
         picker.className = "app-date-picker-input";
+        // Only the visible field can validate exceptions for unchanged dates.
+        picker.setAttribute("form", "");
         picker.dataset.appDatePickerInput = "";
         picker.setAttribute("aria-label", label);
         picker.setAttribute("aria-hidden", "true");
@@ -123,6 +125,7 @@
                 if (transport.hasAttribute(attr)) picker.setAttribute(attr, transport.getAttribute(attr));
                 else picker.removeAttribute(attr);
             }
+            if (transport.dataset.dateMinWhenChanged) picker.min = transport.dataset.dateMinWhenChanged;
             if (transport.dataset.dateMaxWhenChanged) picker.max = transport.dataset.dateMaxWhenChanged;
             // Use the same step origin as the text field even after repeated picks.
             picker.defaultValue = transport.dataset.appDateStepBase;
@@ -225,8 +228,9 @@
             else if (iso) {
                 // Compare numeric wall clocks, never browser-locale or timezone conversions.
                 const n = numeric(iso, kind);
+                const min = iso === transport.min ? transport.min : transport.dataset.dateMinWhenChanged || transport.min;
                 const max = iso === transport.max ? transport.max : transport.dataset.dateMaxWhenChanged || transport.max;
-                if (transport.min && n < numeric(transport.min, kind)) message = transport.dataset.msgTooEarly || transport.dataset.dateRange || "Value is too early.";
+                if (min && n < numeric(min, kind)) message = transport.dataset.msgTooEarly || transport.dataset.dateRange || "Value is too early.";
                 else if (max && n > numeric(max, kind)) message = transport.dataset.msgTooLate || transport.dataset.dateRange || "Value is too late.";
                 else if (transport.step !== "any") {
                     const step = Number(transport.step || (kind === "date" ? 1 : 60));

@@ -320,7 +320,7 @@ document.addEventListener("alpine:init", () => {
 
         /** Reagiert nur auf Events von Feldern des aktuellen Formulars. */
         onFieldEvent(event) {
-            const name = event.target && event.target.name;
+            const name = event.target?.name?.replace(/^detail_/, "");
             if (!name || !Object.prototype.hasOwnProperty.call(this.fields, name)) {
                 return;
             }
@@ -352,9 +352,9 @@ document.addEventListener("alpine:init", () => {
          */
         _readFieldValue(slug, fieldType) {
             const root = this.scope;
-            const selector = '[name="' + slug + '"]';
+            const selector = ':is([name="' + slug + '"],[name="detail_' + slug + '"])';
             if (fieldType === FT_MULTI_SELECT) {
-                const checked = root.querySelectorAll('input[name="' + slug + '"]:checked');
+                const checked = root.querySelectorAll('input' + selector + ':checked');
                 const picked = Array.prototype.map.call(checked, (el) => el.value);
                 return AnlaufstelleConditions.normalize(fieldType, picked);
             }

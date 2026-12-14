@@ -40,7 +40,8 @@
 <p class="text-xs text-ink-muted"{% if allow_type %} x-show="!showWorkitemDocumentType" x-cloak{% endif %}>{% trans "Details können Sie online ergänzen." %}</p>
 <div>
     <label for="{{ id_prefix }}-due-date" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zu erledigen bis" %}</label>
-    <input id="{{ id_prefix }}-due-date" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.due_date" :min="wiDueMin" :max="wiDateMax"
+    <input id="{{ id_prefix }}-due-date" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.due_date" :min="wiDates.dueMin" :max="wiDates.dueMax"
+           :data-date-min-when-changed="wiDates.min" :data-date-max-when-changed="wiDates.max"
            class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-due_date"
            data-wi-field="due_date" data-wi-error-id="wi-error-{{ id_prefix }}-due-date" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-due-date" role="alert" hidden class="text-sm text-red-600"></p>
@@ -57,7 +58,8 @@
 </div>
 <div>
     <label for="{{ id_prefix }}-remind-at" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Wiedervorlage am" %}</label>
-    <input id="{{ id_prefix }}-remind-at" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.remind_at" :min="wiRemindMin" :max="wiDateMax"
+    <input id="{{ id_prefix }}-remind-at" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.remind_at" :min="wiDates.remindMin" :max="wiDates.remindMax"
+           :data-date-min-when-changed="wiDates.min" :data-date-max-when-changed="wiDates.max"
            class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-testid="offline-wi-input-remind_at"
            data-wi-field="remind_at" data-wi-error-id="wi-error-{{ id_prefix }}-remind-at" @input="clearWorkItemErrors">
     <p id="wi-error-{{ id_prefix }}-remind-at" role="alert" hidden class="text-sm text-red-600"></p>
