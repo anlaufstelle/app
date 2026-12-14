@@ -225,7 +225,11 @@ def _anchored_tail_hash(facility, row_id) -> str:
         entry = HighWaterMarkStore.load(path).get(getattr(facility, "pk", None))
     except HwmIntegrityError as exc:
         raise AuditPruneIntegrityError(row_id, "external anchor unverifiable") from exc
-    return (entry.get("last_entry_hash") or "") if isinstance(entry, dict) else ""
+    # A missing mount looks like a first run. Keep the unverified row until
+    # a signed anchor for this chain is available for comparison.
+    if not isinstance(entry, dict) or not entry.get("last_entry_hash"):
+        raise AuditPruneIntegrityError(row_id, "external anchor missing for this chain")
+    return entry["last_entry_hash"]
 
 
 def _check_expired_links(facility, cutoff, candidates, boundary_hashes):

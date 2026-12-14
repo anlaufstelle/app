@@ -16,9 +16,9 @@ from tests.test_audit_prune_anchored_tail import _anchor
 pytestmark = pytest.mark.django_db
 
 
-@pytest.mark.parametrize("invalid", [False, True])
+@pytest.mark.parametrize("anchor_state", ["current", "invalid", "missing", "no-entry"])
 def test_prune_preserves_tail_until_its_separate_anchor_break_is_acknowledged(
-    facility, settings_obj, super_admin_user, settings, tmp_path, invalid
+    facility, settings_obj, super_admin_user, settings, tmp_path, anchor_state
 ):
     settings_obj.auditlog_retention_months = 12
     settings_obj.save()
@@ -40,8 +40,13 @@ def test_prune_preserves_tail_until_its_separate_anchor_break_is_acknowledged(
     assert verify_chain(facility).ok
     assert verify_chain(facility, hwm=store).breaks == expected
 
-    if invalid:
-        (tmp_path / "hwm.json").write_text("invalid")
+    anchor = tmp_path / "hwm.json"
+    if anchor_state == "invalid":
+        anchor.write_text("invalid")
+    elif anchor_state == "missing":
+        anchor.unlink()
+    elif anchor_state == "no-entry":
+        HighWaterMarkStore(path=str(anchor), chains={}).save()
     result = prune_auditlog(facility, settings_obj, now=now)
 
     assert result == {"count": 0, "integrity_break": str(tail.pk)}
@@ -49,7 +54,7 @@ def test_prune_preserves_tail_until_its_separate_anchor_break_is_acknowledged(
     assert not AuditLog.objects.filter(facility=facility, action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT).exists()
     assert verify_chain(facility, hwm=store).breaks == expected
 
-    if invalid:
+    if anchor_state != "current":
         return
     shown = verify_chain(facility, hwm=store)
     key = expected[0]
