@@ -1,5 +1,6 @@
 """E2E-Tests: WorkItem-UI — Navigation, Inbox, Status, Badge, Klickbarkeit, Erledigungsdatum."""
 
+import json
 import re
 
 import pytest
@@ -426,13 +427,20 @@ def _seed_focus_box_items(e2e_env):
     das UI-Formular dagegen bewusst gesperrt.
     """
     code = (
-        "from core.models import WorkItem, Facility, User; "
+        "import json; "
+        "from core.models import WorkItem, User; "
+        "from django.db import connection; "
+        "assert connection.settings_dict['NAME'].startswith('anlaufstelle_e2e'); "
         "from datetime import timedelta; "
         "from django.utils import timezone; "
         "u = User.objects.get(username='admin'); "
         "f = u.facility; "
         "today = timezone.localdate(); "
         f"WorkItem.objects.filter(facility=f, title__startswith='{_ZFB}').delete(); "
+        # Das Limit von acht gilt für die ganze Einrichtung, auch für frühere Tests des Workers.
+        "items = WorkItem.objects.filter(facility=f); "
+        "prior = {s: list(items.filter(status=s).values_list('pk', flat=True)) "
+        "         for s in ('open', 'in_progress')}; "
         "WorkItem.objects.create(facility=f, created_by=u, "
         f"  title='{_ZFB} überfällig', status='open', priority='normal', "
         "  due_date=today - timedelta(days=2)); "
@@ -444,16 +452,22 @@ def _seed_focus_box_items(e2e_env):
         "[WorkItem.objects.create(facility=f, created_by=u, "
         f"  title='{_ZFB} ohne Druck %d' % i, status='open', priority='normal') "
         "  for i in range(6)]; "
-        f"print('OPEN', WorkItem.objects.filter(facility=f, title__startswith='{_ZFB}').count())"
+        f"print('OPEN', items.filter(title__startswith='{_ZFB}').count()); "
+        "items.filter(pk__in=prior['open'] + prior['in_progress']).update(status='dismissed'); "
+        "print(json.dumps(prior, default=str))"
     )
     out = _run_shell(code, e2e_env)
     assert "OPEN" in out, out
+    return json.loads(out.splitlines()[-1])
 
 
-def _cleanup_focus_box_items(e2e_env):
+def _cleanup_focus_box_items(e2e_env, prior):
     code = (
-        "from core.models import WorkItem, Facility; "
-        "f = Facility.objects.get(name='Hauptstelle'); "
+        "from core.models import WorkItem, User; "
+        "f = User.objects.get(username='admin').facility; "
+        f"prior = {prior!r}; "
+        "items = WorkItem.objects.filter(facility=f, status='dismissed'); "
+        "[items.filter(pk__in=ids).update(status=s) for s, ids in prior.items()]; "
         f"WorkItem.objects.filter(facility=f, title__startswith='{_ZFB}').delete(); "
         "print('CLEAN')"
     )
@@ -466,7 +480,7 @@ class TestZeitstromFocusBox:
     @pytest.mark.smoke
     def test_focus_box_groups_and_transparency(self, authenticated_page, base_url, e2e_env):
         """Gruppierte Anzeige (überfällig/heute/in Bearbeitung), Zähler und Übersichtslink."""
-        _seed_focus_box_items(e2e_env)
+        prior = _seed_focus_box_items(e2e_env)
         try:
             page = authenticated_page
             page.set_viewport_size({"width": 1400, "height": 1000})
@@ -500,7 +514,7 @@ class TestZeitstromFocusBox:
             # Offene Normal-Aufgaben ohne Frist erzeugen keinen Druck → nicht in der Box.
             assert box.locator(f"text={_ZFB} ohne Druck 0").count() == 0
         finally:
-            _cleanup_focus_box_items(e2e_env)
+            _cleanup_focus_box_items(e2e_env, prior)
 
     @pytest.mark.smoke
     def test_focus_box_overview_link_navigates(self, authenticated_page, base_url):
