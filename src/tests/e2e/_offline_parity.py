@@ -351,11 +351,16 @@ def tab_sequence(page, *, limit: int = 300) -> list[dict]:
 
 
 _MORE_JS = r"""() => [...document.querySelectorAll('#mobile-more-items a[href], #mobile-more-items button')]
-    .filter(el => el.checkVisibility()).map(el => ({
-        href: el.getAttribute('href'),
-        label: (el.textContent || '').replace(/\s+/g, ' ').trim(),
-        account: !!el.closest('form') || el.getAttribute('href') === '/account/',
-    }))"""
+    .filter(el => el.checkVisibility()).map(el => {
+        // Live counters belong to the online page, outside the label parity.
+        const copy = el.cloneNode(true);
+        copy.querySelectorAll('[data-nav-badge-slot]').forEach(node => node.remove());
+        return {
+            href: el.getAttribute('href'),
+            label: (copy.textContent || '').replace(/\s+/g, ' ').trim(),
+            account: !!el.closest('form') || el.getAttribute('href') === '/account/',
+        };
+    })"""
 
 
 def describe_more_menu(page) -> list[dict]:

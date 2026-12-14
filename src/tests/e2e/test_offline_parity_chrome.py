@@ -66,7 +66,12 @@ def person(e2e_env):
 
 
 def _pages(person):
-    return ("/timeline/", "/clients/", f"/clients/{person['pk']}/", "/workitems/")
+    return {
+        "timeline": "/timeline/",
+        "clients": "/clients/",
+        "dossier": f"/clients/{person['pk']}/",
+        "workitems": "/workitems/",
+    }
 
 
 def _path(href):
@@ -84,18 +89,25 @@ def _snapshot(page, width):
     return snapshot
 
 
-def _visit_online_then_cold_offline(page, base_url, pages, width):
+def _visit_online_then_cold_offline(page, base_url, pages, width, evidence_prefix):
     online, offline = {}, {}
-    for path in pages:
+    for path in pages.values():
         page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
         online[path] = _snapshot(page, width)
-    for index, path in enumerate(pages):
+    for index, (name, path) in enumerate(pages.items()):
         if index == 0:
             go_cold_offline(page, base_url, path)
         else:
             page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
             expect_offline_shell(page)
         offline[path] = _snapshot(page, width)
+        actual_path = urlsplit(page.url).path
+        assert actual_path == path
+        record_evidence(
+            page,
+            f"{evidence_prefix}-{name}",
+            {"path": actual_path, "online": online[path], "offline": offline[path]},
+        )
     return online, offline
 
 
@@ -194,22 +206,20 @@ def test_chrome_matches_online_and_cold_offline(browser, base_url, e2e_env, pers
     with parity_context(browser, base_url, e2e_env, width=width, role=role, language=language) as page:
         take_person_offline(page, person["pk"])
         pages = _pages(person)
-        online, offline = _visit_online_then_cold_offline(page, base_url, pages, width)
+        online, offline = _visit_online_then_cold_offline(
+            page, base_url, pages, width, f"chrome-{width}-{role}-{language}"
+        )
 
         problems = {}
-        for path in pages:
+        for path in pages.values():
             found = _compare_chrome(online[path], offline[path], width=width, language=language)
             if found:
                 problems[path] = found
-            record_evidence(
-                page,
-                f"chrome-{width}-{role}-{language}-{path.strip('/').split('/')[0]}",
-                {"online": online[path], "offline": offline[path]},
-            )
         assert not problems, problems
         # The marking follows the page, not a fixed entry: each page marks its own section offline.
         current = {
-            path: [e["label"] for e in _entries(offline[path]["chrome"]) if e["current"] == "page"] for path in pages
+            path: [e["label"] for e in _entries(offline[path]["chrome"]) if e["current"] == "page"]
+            for path in pages.values()
         }
         assert len({tuple(labels) for labels in current.values()}) == 3, current
         assert all(len(labels) == 1 for labels in current.values()), current
@@ -244,16 +254,22 @@ def test_full_tab_order_matches_online_and_offline(browser, base_url, e2e_env, w
             page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
             online[path] = tab_sequence(page)
         offline = {}
-        go_cold_offline(page, base_url, pages[0])
-        offline[pages[0]] = tab_sequence(page)
-        page.goto(f"{base_url}{pages[1]}", wait_until="domcontentloaded")
-        expect_offline_shell(page)
-        offline[pages[1]] = tab_sequence(page)
+        for index, path in enumerate(pages):
+            if index == 0:
+                go_cold_offline(page, base_url, path)
+            else:
+                page.goto(f"{base_url}{path}", wait_until="domcontentloaded")
+                expect_offline_shell(page)
+            offline[path] = tab_sequence(page)
+            actual_path = urlsplit(page.url).path
+            assert actual_path == path
+            record_evidence(
+                page,
+                f"tabs-{width}-{role}-{path.strip('/')}",
+                {"path": actual_path, "online": online[path], "offline": offline[path]},
+            )
 
         for path in pages:
-            record_evidence(
-                page, f"tabs-{width}-{role}-{path.strip('/')}", {"online": online[path], "offline": offline[path]}
-            )
             for mode, stops in (("online", online[path]), ("offline", offline[path])):
                 assert [stop["label"] for stop in stops[:2]] == ["Zum Inhalt springen", "Schnell verlassen"], (
                     mode,
