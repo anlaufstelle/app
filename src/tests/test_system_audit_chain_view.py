@@ -4,15 +4,17 @@ import time
 from io import StringIO
 
 import pytest
+from django.core.management import call_command
 from django.db import transaction
 from django.urls import reverse
 
 from core.models import AuditLog
 from core.services.audit import audit_event
-from core.services.audit.chain import verify_chain
+from core.services.audit.chain import REASON_ANCHOR_UNVERIFIED, verify_chain
 from core.services.audit.hwm import HighWaterMarkStore
 from core.services.security.sudo_mode import SUDO_SESSION_KEY
 from core.services.system import bypass_replication_triggers
+from tests.test_audit_chain_acknowledgement import MISMATCH, _acknowledge, _edit, _rows
 
 pytestmark = pytest.mark.django_db
 
@@ -323,6 +325,40 @@ def test_action_with_unknown_chain_changes_nothing(super_client, facility, staff
     assert response.status_code == 302
     assert response.url == reverse(PAGE)
     assert not _acks().exists()
+
+
+@pytest.mark.parametrize("anchor_state", ["current", "replaced", "invalid"])
+def test_web_acknowledgement_rechecks_the_anchored_tail_separately(
+    super_client, facility, staff_user, super_admin_user, settings, tmp_path, anchor_state
+):
+    anchor = tmp_path / "hwm.json"
+    settings.AUDIT_HWM_PATH = str(anchor)
+    row = _rows(facility, staff_user, n=2)[-1]
+    call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
+    _edit(row)
+    _acknowledge(facility, row, MISMATCH, super_admin_user)
+
+    chain = str(facility.pk)
+    page = super_client.get(reverse(PAGE), {"chain": chain})
+    entry = next(item for item in page.context["open_breaks"] if item["reason"] == REASON_ANCHOR_UNVERIFIED)
+    payload = {field: entry[field] for field in ("row_id", "fingerprint", "predecessor_hash")}
+    payload.update(chain=chain, justification="Checked against backup")
+    if anchor_state == "replaced":
+        HighWaterMarkStore(path=str(anchor), chains={}).save()
+    elif anchor_state == "invalid":
+        anchor.write_text("invalid")
+    before = anchor.read_bytes()
+
+    response = super_client.post(reverse(ACTION), payload)
+
+    assert response.status_code == 302
+    assert anchor.read_bytes() == before
+    accepted = anchor_state == "current"
+    assert _acks().filter(detail__break_reason=REASON_ANCHOR_UNVERIFIED, target_id=str(row.pk)).exists() is accepted
+    assert _acks().count() == 1 + int(accepted)
+    if accepted:
+        after = super_client.get(reverse(PAGE), {"chain": chain})
+        assert [item["reason"] for item in after.context["open_breaks"]] == [LINKAGE]
 
 
 def test_web_acknowledgement_leaves_the_anchor_untouched(super_client, facility, staff_user, settings, tmp_path):

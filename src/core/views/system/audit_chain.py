@@ -184,6 +184,7 @@ class SystemAuditChainAcknowledgeView(SystemAuditMixin, RequireSudoModeMixin, Vi
         # The row goes into the chain it concerns; the WITH CHECK policy needs
         # the facility of that chain (or NULL) in the session variables.
         _set_session_vars(facility, is_super_admin=True)
+        anchor, _anchor_error = _read_anchor()
         try:
             acknowledge_chain_break(
                 facility,
@@ -193,6 +194,7 @@ class SystemAuditChainAcknowledgeView(SystemAuditMixin, RequireSudoModeMixin, Vi
                 justification=request.POST.get("justification", ""),
                 user=request.user,
                 ip_address=get_client_ip(request),
+                hwm=anchor,
             )
         except ValidationError as exc:
             messages.error(request, exc.messages[0])

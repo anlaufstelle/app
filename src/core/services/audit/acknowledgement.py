@@ -120,7 +120,9 @@ def _sqlstate(exc: OperationalError) -> str | None:
     return getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
 
 
-def acknowledge_chain_break(facility, *, row_id, fingerprint, predecessor_hash, justification, user, ip_address=None):
+def acknowledge_chain_break(
+    facility, *, row_id, fingerprint, predecessor_hash, justification, user, ip_address=None, hwm=None
+):
     """Record the acknowledgement of one open break of ``facility``'s chain.
 
     ``facility`` is a ``Facility`` or ``None`` for the system chain. The break
@@ -131,6 +133,7 @@ def acknowledge_chain_break(facility, *, row_id, fingerprint, predecessor_hash, 
     it has but its predecessor differs (e.g. because the gap grew), ``busy``
     if the chain lock is not free within :data:`LOCK_TIMEOUT`.
 
+    Only a fresh server-side anchor (``hwm``) can identify a break of the anchored tail.
     The full check of the chain runs before the chain lock. Under the lock,
     taken like every regular audit writer takes it and with no table or row
     lock before it, only a few bounded queries confirm that the break is
@@ -144,7 +147,7 @@ def acknowledge_chain_break(facility, *, row_id, fingerprint, predecessor_hash, 
     row_id = str(row_id or "")
     fingerprint = str(fingerprint or "")
     predecessor_hash = str(predecessor_hash or "")
-    result = verify_chain(facility)
+    result = verify_chain(facility, hwm=hwm)
     for key in result.breaks:
         if key[0] == row_id and key in result.fingerprints and _same(result.fingerprints[key], fingerprint):
             reason = key[1]

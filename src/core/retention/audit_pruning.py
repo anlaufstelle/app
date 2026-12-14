@@ -24,6 +24,7 @@ from core.retention.legal_holds import (
 )
 from core.services.audit import audit_event
 from core.services.audit.chain import (
+    BREAK_ANCHOR,
     BREAK_LINKAGE,
     BREAK_MISMATCH,
     BREAK_UNHASHED,
@@ -32,6 +33,7 @@ from core.services.audit.chain import (
     advisory_lock_name,
     compute_entry_hash,
 )
+from core.services.audit.hwm import HighWaterMarkStore, HwmIntegrityError
 from core.services.dashboard.release_log import RELEASE_EXPORT_Q
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.dynamic_records import DYNAMIC_DATA_MODELS, dynamic_case_lookup, dynamic_client_lookup
@@ -214,6 +216,18 @@ class AuditPruneIntegrityError(Exception):
 _AUTHENTICATE_CHUNK_SIZE = 2000
 
 
+def _anchored_tail_hash(facility, row_id) -> str:
+    """Read the signed tail for an acknowledged mismatch without advancing it."""
+    path = getattr(settings, "AUDIT_HWM_PATH", "") or ""
+    if not path:
+        return ""
+    try:
+        entry = HighWaterMarkStore.load(path).get(getattr(facility, "pk", None))
+    except HwmIntegrityError as exc:
+        raise AuditPruneIntegrityError(row_id, "external anchor unverifiable") from exc
+    return (entry.get("last_entry_hash") or "") if isinstance(entry, dict) else ""
+
+
 def _check_expired_links(facility, cutoff, candidates, boundary_hashes):
     """Lock, authenticate and link-check the expired rows in one pass.
 
@@ -261,6 +275,7 @@ def _check_expired_links(facility, cutoff, candidates, boundary_hashes):
     newest = ""
     previous = None
     previous_unverified = False
+    anchored_tail = None
     unverified: set[str] = set()
     for row in rows.iterator(chunk_size=_AUTHENTICATE_CHUNK_SIZE):
         if not row.entry_hash:
@@ -270,8 +285,15 @@ def _check_expired_links(facility, cutoff, candidates, boundary_hashes):
                 pks.append(row.pk)
             continue
         authentic = hmac.compare_digest(compute_entry_hash(row, row.prev_hash or ""), row.entry_hash)
-        if not authentic and acks.match(row, BREAK_MISMATCH, previous)[1] is None:
-            raise AuditPruneIntegrityError(row.pk, "entry_hash mismatch")
+        if not authentic:
+            if acks.match(row, BREAK_MISMATCH, previous)[1] is None:
+                raise AuditPruneIntegrityError(row.pk, "entry_hash mismatch")
+            # An acknowledged mismatch cannot vouch for the external tail.
+            # Do not turn that open break into a signed prune boundary (Refs #3035).
+            if anchored_tail is None:
+                anchored_tail = _anchored_tail_hash(facility, row.pk)
+            if row.entry_hash == anchored_tail and acks.match(row, BREAK_ANCHOR, previous)[1] is None:
+                raise AuditPruneIntegrityError(row.pk, "unacknowledged anchored tail mismatch")
         link = row.prev_hash or ""
         linked = link == previous if previous is not None else link == ""
         # Refs #3035: the stored hash of an acknowledged mismatch proves no
