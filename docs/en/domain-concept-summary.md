@@ -345,6 +345,8 @@ The largest collective pre-release to date — the configurability milestones M0
 
 ### Unreleased
 
+### v0.99.14 (2026-12-15)
+
 - **Case files.** Staff can review contacts, episodes and outcome goals in one column and assign a contact to an episode, a goal and a milestone in one step. Closing a case keeps its details visible to authorized staff and protects them from edits until the case is reopened.
 - **Tasks and offline work.** Staff can add a due time online or offline. Tasks without a time come first within a day. A task becomes overdue the day after its due date.
 - **Privacy and legal holds.** Facilities can turn off shoulder-surfing protection and choose which types of records can receive new legal holds. Offline views identify protected records and retain drafts that the server rejects because of a hold.
@@ -422,6 +424,6 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Quick exit joins the glossary**: a header-bar action (button + keyboard shortcut) on every signed-in page that hides the content, ends the session and opens a neutral page, kept distinct from the separate opt-in privacy screen shown on window or tab switch.
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
-<!-- translation-version: v0.99.13 -->
+<!-- translation-version: v0.99.14 -->
 <!-- source-hash: ba9abcd6b1c4a9008d897f6df0df7539bb9280cb -->
 <!-- translation-date: 2026-12-10 -->

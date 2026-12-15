@@ -81,6 +81,6 @@ Only metadata is exported, without file contents. `owner` identifies `client`, `
 User references (`created_by_id`, `lead_user_id`, `assigned_to_id`) are UUID strings without a separate `users` section. Employee master data is outside this facility export.
 
 <!-- translation-source: docs/facility-export-schema.md -->
-<!-- translation-version: v0.99.13 -->
+<!-- translation-version: v0.99.14 -->
 <!-- source-hash: 93eb71703109d90e979be6cee6e745d3ff2b5af7 -->
 <!-- translation-date: 2026-12-06 -->

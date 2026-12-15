@@ -46,6 +46,6 @@ The preview projects and displays the protected report result. Suppressed values
 Quick exit and the opt-in privacy screen apply while the facility has shoulder-surfing protection switched on (default); each account can hide the button. Online, each page applies on load the state the server renders for it. After every change on the device, open pages show the button until the own session confirms the state; offline until they are reloaded. Offline views the session has not confirmed, an answer requested before the last change and cleared or unwritable storage keep the button visible and quick exit active. Quick exit hands a sign-out request to the browser without awaiting confirmation; without a server connection it cannot sign out on the server. The `/offline/` notice page never requests server sign-out. Signed-in online pages cover and reload on a return from the back/forward cache; the offline layout, including client previews opened online, is excluded. Details: [data protection](data-protection.md).
 
 <!-- translation-source: docs/threat-model.md -->
-<!-- translation-version: v0.99.13 -->
-<!-- source-hash: 0c5046af1e4fb7f99c5b03b0353df2c619734944 -->
+<!-- translation-version: v0.99.14 -->
+<!-- source-hash: 9e0e9807506025f96aa91cdbb2752c4bb8ddddda -->
 <!-- translation-date: 2026-12-14 -->

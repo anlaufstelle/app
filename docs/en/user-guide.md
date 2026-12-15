@@ -1459,6 +1459,6 @@ The former fixed person notes and case, episode and task descriptions are no lon
 Phone, email, date and address patterns are detected heuristically and locally on the server. Hints can be false and miss sensitive information; they do not guarantee GDPR compliance. The first suggestion only opens contact creation without prefilled content. Choose an actually encrypted field if you manually create a new record. Other suggestions recommend checking sensitivity with the responsible administrator or manually neutralising the source text. Suggestions never automatically copy, decrypt or change content or sensitivity. Review is available online only.
 
 <!-- translation-source: docs/user-guide.md -->
-<!-- translation-version: v0.99.13 -->
+<!-- translation-version: v0.99.14 -->
 <!-- source-hash: 72e582a45cee0b5644e28f8ab23c9f410840c97f -->
 <!-- translation-date: 2026-12-13 -->

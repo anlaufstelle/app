@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Erforderliche Betreiber-Aktionen
+
+- Keine.
+
+## [0.99.14] - 2026-12-15
+
 Die Fallakte bündelt Kontakte, Episoden und Wirkungsziele und bleibt nach dem Schließen lesbar. Fachkräfte können online und offline eine Uhrzeit für Aufgaben angeben, die Anwendungsbetreuung legt den Mitschauen-Schutz und die verfügbaren Aufbewahrungssperren je Einrichtung fest, und die Artikelstatistik wertet auch Zahlenfelder aus.
 
 ### Erforderliche Betreiber-Aktionen
