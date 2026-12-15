@@ -15,19 +15,25 @@ document.addEventListener("alpine:init", () => {
         mode: "totp",
         init() {
             this.mode = this.$el.dataset.initialMode || "totp";
-            this.$nextTick(() => {
-                if (document.activeElement === document.body) {
-                    this.focusCode();
-                }
-            });
+            this.$nextTick(() => this.focusCode(document.body));
         },
         switchMode() {
+            const previous = document.activeElement;
             this.mode = this.mode === "totp" ? "backup" : "totp";
-            this.$nextTick(() => this.focusCode());
+            this.$nextTick(() => this.focusCode(previous));
         },
-        focusCode() {
+        focusCode(previous) {
             const field = this.isBackup ? this.$refs.backupCode : this.$refs.totpCode;
-            field?.focus();
+            if (!field) return;
+            // body means nobody holds the focus, e.g. the old field was just disabled.
+            const unclaimed = () => [previous, document.body].includes(document.activeElement);
+            if (!unclaimed()) return;
+            const focus = () => {
+                if (unclaimed() && !field.disabled) field.focus();
+            };
+            // x-show can reveal the field a frame after Alpine has enabled it (Refs #2957).
+            if (field.getClientRects().length) focus();
+            else requestAnimationFrame(focus);
         },
         get isTotp() {
             return this.mode === "totp";

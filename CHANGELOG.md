@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Fixed
+
+- **Fokus beim Wechsel des 2FA-Verfahrens** (#2957) — Nach dem Wechsel zwischen Authenticator-App und Backup-Code steht der Cursor auch in Firefox im neuen Eingabefeld. Ein inzwischen an anderer Stelle gesetzter Fokus bleibt erhalten.
+
 ## [0.99.14] - 2026-12-15
 
 Die Fallakte bündelt Kontakte, Episoden und Wirkungsziele und bleibt nach dem Schließen lesbar. Fachkräfte können online und offline eine Uhrzeit für Aufgaben angeben, die Anwendungsbetreuung legt den Mitschauen-Schutz und die verfügbaren Aufbewahrungssperren je Einrichtung fest, und die Artikelstatistik wertet auch Zahlenfelder aus.
