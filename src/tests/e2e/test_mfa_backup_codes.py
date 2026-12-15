@@ -136,7 +136,10 @@ class TestZZMFABackupCodeLogin:
                 page.keyboard.type("1")
                 expect(totp).to_have_value("1")
 
-                toggle.click()
+                page.keyboard.press("Tab")  # submit button
+                page.keyboard.press("Tab")  # switch to the backup code
+                expect(toggle).to_be_focused()
+                page.keyboard.press("Enter")
                 expect(backup).to_be_focused()
                 page.keyboard.type("Ab12-_Cd")
                 expect(backup).to_have_value("Ab12-_Cd")
@@ -153,6 +156,10 @@ class TestZZMFABackupCodeLogin:
                 expect(totp).to_be_focused()
                 page.keyboard.type("2")
                 expect(totp).to_have_value("2")
+
+                # Pointer activation moves the focus as well.
+                toggle.click()
+                expect(backup).to_be_focused()
         finally:
             _cleanup_totp("lena", e2e_env)
 

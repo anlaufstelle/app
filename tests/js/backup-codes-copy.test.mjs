@@ -54,6 +54,141 @@ afterEach(() => {
     setClipboard(undefined);
 });
 
+describe("mfaModeSwitch focus", () => {
+    let fields, toggle, other, frames, ticks, component;
+
+    // jsdom has no layout: model a field inside a hidden wrapper the way a
+    // browser treats it (no client rects, focus() is a no-op).
+    function modelVisibility(field) {
+        const focus = field.focus.bind(field);
+        field.getClientRects = () => (field.parentElement.hidden ? [] : [{}]);
+        field.focus = () => {
+            if (!field.parentElement.hidden && !field.disabled) focus();
+        };
+    }
+
+    function reveal(name) {
+        fields[name].parentElement.hidden = false;
+    }
+
+    // Alpine applies x-bind:disabled before $nextTick; x-show may still be pending.
+    function runTick() {
+        const backup = component.mode === "backup";
+        fields.backup.disabled = !backup;
+        fields.totp.disabled = backup;
+        fields[backup ? "totp" : "backup"].parentElement.hidden = true;
+        ticks.splice(0).forEach((callback) => callback());
+    }
+
+    function runFrame() {
+        frames.splice(0).forEach((callback) => callback());
+    }
+
+    function mount(mode) {
+        document.body.innerHTML = `
+            <div><input id="totp"></div><div><input id="backup"></div>
+            <button id="toggle"></button><button id="other"></button>`;
+        fields = {
+            totp: document.getElementById("totp"),
+            backup: document.getElementById("backup"),
+        };
+        Object.values(fields).forEach(modelVisibility);
+        const inactive = mode === "backup" ? "totp" : "backup";
+        fields[inactive].disabled = true;
+        fields[inactive].parentElement.hidden = true;
+        toggle = document.getElementById("toggle");
+        other = document.getElementById("other");
+        component = factories.mfaModeSwitch();
+        component.mode = mode;
+        component.$el = document.createElement("main");
+        component.$el.dataset.initialMode = mode;
+        component.$refs = { totpCode: fields.totp, backupCode: fields.backup };
+        component.$nextTick = (callback) => ticks.push(callback);
+    }
+
+    beforeEach(() => {
+        frames = [];
+        ticks = [];
+        vi.stubGlobal("requestAnimationFrame", (callback) => frames.push(callback));
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        document.body.replaceChildren();
+    });
+
+    describe.each([
+        ["totp", "backup"],
+        ["backup", "totp"],
+    ])("%s to %s", (from, to) => {
+        beforeEach(() => {
+            mount(from);
+            toggle.focus();
+            component.switchMode();
+        });
+
+        it("focuses a field that is already visible", () => {
+            reveal(to);
+            runTick();
+            expect(document.activeElement).toBe(fields[to]);
+        });
+
+        it("focuses a field that x-show reveals in the next frame", () => {
+            runTick();
+            expect(document.activeElement).toBe(toggle);
+            reveal(to);
+            runFrame();
+            expect(document.activeElement).toBe(fields[to]);
+        });
+
+        it("respects a focus set before the tick", () => {
+            other.focus();
+            reveal(to);
+            runTick();
+            runFrame();
+            expect(document.activeElement).toBe(other);
+        });
+
+        it("respects a focus set while waiting for the frame", () => {
+            runTick();
+            other.focus();
+            reveal(to);
+            runFrame();
+            expect(document.activeElement).toBe(other);
+        });
+    });
+
+    it.each([false, true])("focuses the new field after the old one lost focus (late reveal: %s)", (late) => {
+        mount("totp");
+        fields.totp.focus();
+        component.switchMode();
+        // Disabling or hiding the focused field drops the focus to body.
+        fields.totp.blur();
+        expect(document.activeElement).toBe(document.body);
+        if (!late) reveal("backup");
+        runTick();
+        reveal("backup");
+        runFrame();
+        expect(document.activeElement).toBe(fields.backup);
+    });
+
+    it.each(["totp", "backup"])("focuses the initial %s field when nothing holds the focus", (mode) => {
+        mount(mode);
+        component.init();
+        runTick();
+        expect(document.activeElement).toBe(fields[mode]);
+    });
+
+    it("leaves an existing focus alone on init", () => {
+        mount("totp");
+        other.focus();
+        component.init();
+        runTick();
+        runFrame();
+        expect(document.activeElement).toBe(other);
+    });
+});
+
 describe("backupCodesAcknowledge.copyCodes", () => {
     it("reports success only after writeText resolved", async () => {
         let resolveWrite;
