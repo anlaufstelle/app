@@ -26,6 +26,20 @@ class TestKAnonymizeClient:
         # stable, non-reversible hash bucket (sha256 prefix = 12 hex chars)
         assert len(client_identified.pseudonym) == len("anon-") + 12
 
+    def test_inconsistent_facility_does_not_anonymize_the_stored_person(self, client_identified, other_facility):
+        original = (client_identified.pseudonym, client_identified.is_active, client_identified.k_anonymized)
+        # Simulate a stale in-memory reference. The persisted person belongs to the original facility.
+        stale = Client.objects.get(pk=client_identified.pk)
+        assert stale.facility_id != other_facility.pk
+        stale.facility = other_facility
+
+        with pytest.raises(KeyError) as missing:
+            k_anonymize_client(stale)
+
+        assert missing.value.args == (client_identified.pk,)
+        client_identified.refresh_from_db()
+        assert (client_identified.pseudonym, client_identified.is_active, client_identified.k_anonymized) == original
+
     def test_k_anonymize_keeps_age_cluster(self, client_identified):
         client_identified.age_cluster = Client.AgeCluster.AGE_18_26
         set_record_text(client_identified, "Sensible Notiz")

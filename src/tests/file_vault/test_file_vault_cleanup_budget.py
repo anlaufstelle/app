@@ -216,3 +216,68 @@ def test_unreadable_directory_fails_command_and_stays_in_resume_range(settings, 
     assert "Fehler: 0" in recovered.getvalue()
     assert not orphan.exists()
     assert json.loads(state_path.read_text(encoding="utf-8")) == {"after": None}
+
+
+def test_a_failed_directory_at_the_saved_cursor_restarts_the_scan(settings, tmp_path, monkeypatch):
+    settings.MEDIA_ROOT = str(tmp_path)
+    prior = _write_enc(tmp_path, "b.enc")
+    later = _write_enc(tmp_path, "c.enc")
+    first = _run_cleanup(budget=1)
+    assert first.checked_paths == ("b.enc",)
+    assert not prior.exists()
+
+    # Between runs the former file has been replaced by a directory at the exact cursor.
+    nested = _write_enc(tmp_path, "b.enc/nested.enc")
+    scandir = os.scandir
+
+    def deny_directory(path):
+        if path == prior:
+            raise PermissionError("directory unavailable")
+        return scandir(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "scandir", deny_directory)
+        interrupted = _run_cleanup()
+
+    assert interrupted.errors == 1
+    assert not interrupted.tree_complete
+    assert json.loads((tmp_path / STATE_FILENAME).read_text(encoding="utf-8")) == {"after": None}
+    assert nested.exists() and later.exists()
+
+    earlier = _write_enc(tmp_path, "a.enc")
+    recovered = _run_cleanup()
+    assert recovered.state_warning is None
+    assert recovered.checked_paths == ("a.enc", "b.enc/nested.enc", "c.enc")
+    assert not any(path.exists() for path in (earlier, nested, later))
+
+
+def test_directory_failure_preserves_earlier_file_errors_in_the_same_scan(settings, tmp_path, monkeypatch):
+    settings.MEDIA_ROOT = str(tmp_path)
+    first = _write_enc(tmp_path, "a.enc")
+    nested = _write_enc(tmp_path, "b/nested.enc")
+    unlink = Path.unlink
+    scandir = os.scandir
+
+    def deny_first(path, *args, **kwargs):
+        if path == first:
+            raise PermissionError("file unavailable")
+        return unlink(path, *args, **kwargs)
+
+    def deny_directory(path):
+        if path == nested.parent:
+            raise PermissionError("directory unavailable")
+        return scandir(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "unlink", deny_first)
+        patch.setattr(os, "scandir", deny_directory)
+        interrupted = _run_cleanup()
+
+    assert interrupted.errors == 2
+    assert interrupted.next_start == "b"
+    assert not interrupted.tree_complete
+    assert first.exists() and nested.exists()
+    assert _run_cleanup().deleted == 1
+    assert first.exists() and not nested.exists()
+    assert _run_cleanup().deleted == 1
+    assert not first.exists()
