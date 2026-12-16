@@ -14,6 +14,8 @@ from ._helpers import SEED_PASSWORD, SHELL_TIMEOUT_SECONDS, django_shell, run_ch
 
 pytestmark = pytest.mark.e2e
 
+MOBILE_VIEWPORT = {"width": 390, "height": 844}
+
 
 def _enable_totp_and_generate_codes(username: str, e2e_env) -> list[str]:
     """Django-Shell-Helper: Confirmed TOTPDevice + frische Backup-Codes anlegen.
@@ -112,10 +114,14 @@ class TestZZMFABackupCodeLogin:
     """ZZ-Prefix: wir seeden TOTP in die DB und räumen danach wieder auf; andere
     Tests sollen den ungewöhnlichen Zustand nicht sehen."""
 
-    def test_verification_focus_follows_active_code_field(self, base_url, browser, e2e_env):
+    @pytest.mark.parametrize(
+        "context_options",
+        [pytest.param({}, id="default"), pytest.param({"viewport": MOBILE_VIEWPORT}, id="390x844")],
+    )
+    def test_verification_focus_follows_active_code_field(self, base_url, browser, e2e_env, context_options):
         _enable_totp_and_generate_codes("lena", e2e_env)
         try:
-            with browser.new_context(locale="de-DE") as context:
+            with browser.new_context(locale="de-DE", **context_options) as context:
                 page = context.new_page()
                 page.goto(f"{base_url}/login/")
                 page.fill("#id_username", "lena")
@@ -160,6 +166,55 @@ class TestZZMFABackupCodeLogin:
                 # Pointer activation moves the focus as well.
                 toggle.click()
                 expect(backup).to_be_focused()
+        finally:
+            _cleanup_totp("lena", e2e_env)
+
+    def test_verification_focus_survives_repeated_switches_after_errors(self, base_url, browser, e2e_env):
+        """Refs #2957: the focus loss was intermittent at 390x844, so one round trip proves little.
+
+        No clicks or fills after the login: the typed value only matches if the
+        first key already lands in the newly shown field.
+        """
+        _enable_totp_and_generate_codes("lena", e2e_env)
+        try:
+            with browser.new_context(locale="de-DE", viewport=MOBILE_VIEWPORT) as context:
+                page = context.new_page()
+                page.goto(f"{base_url}/login/")
+                page.fill("#id_username", "lena")
+                page.fill("#id_password", SEED_PASSWORD)
+                page.click("#login-form button[type=submit]")
+                page.wait_for_url(re.compile(r"/mfa/verify/"))
+
+                totp = page.get_by_test_id("mfa-token-input")
+                backup = page.get_by_test_id("mfa-backup-input")
+                toggle = page.get_by_test_id("mfa-toggle-mode")
+                methods = [(totp, backup, "1234567"), (backup, totp, "Ab12-_Cd")]
+
+                for _round_trip in range(4):
+                    for field, other, wrong_code in methods:
+                        expect(field).to_be_visible()
+                        expect(other).to_be_hidden()
+                        expect(field).to_be_focused()
+                        page.keyboard.type(wrong_code)
+                        expect(field).to_have_value(wrong_code)
+                        # Wait for the new document, so no assertion passes on the old one.
+                        with page.expect_navigation():
+                            page.keyboard.press("Enter")
+                        expect(field).to_have_attribute("aria-invalid", "true")
+                        expect(field).to_be_visible()
+                        expect(other).to_be_hidden()
+                        expect(field).to_be_focused()
+
+                        page.keyboard.press("Tab")  # submit button
+                        page.keyboard.press("Tab")  # method switch
+                        expect(toggle).to_be_focused()
+                        page.keyboard.press("Enter")
+                        expect(other).to_be_visible()
+                        expect(field).to_be_hidden()
+                        expect(other).to_be_focused()
+
+                page.keyboard.type("2")
+                expect(totp).to_have_value("2")
         finally:
             _cleanup_totp("lena", e2e_env)
 
