@@ -39,7 +39,7 @@ if TYPE_CHECKING:  # pragma: no cover — nur für Typprüfung, kein Laufzeit-Im
 
     from django import forms
 
-    from core.models import DocumentType, FieldTemplate
+    from core.models import DocumentType, DocumentTypeField, FieldTemplate
 
 logger = logging.getLogger(__name__)
 
@@ -120,15 +120,18 @@ def build_field_template_lookup(document_type: DocumentType, *, ordered: bool = 
     """
     # #1713-Folge: geordnete Lookups folgen der globalen Block-Reihenfolge
     # (Dict-Insertion-Order == Anzeige-Reihenfolge, z. B. Event-Detail).
-    qs = _prefetched_block_fields(document_type)
-    if qs is None and ordered:
-        qs = block_ordered_dtf_queryset(document_type)
-    elif qs is None:
-        qs = document_type.fields.select_related("field_template")
-    elif not ordered:
+    prefetched = _prefetched_block_fields(document_type)
+    assignments: Iterable[DocumentTypeField]
+    if prefetched is None and ordered:
+        assignments = block_ordered_dtf_queryset(document_type)
+    elif prefetched is None:
+        assignments = document_type.fields.select_related("field_template")
+    elif ordered:
+        assignments = prefetched
+    else:
         # Prefetched rows come in block order; unordered callers get ``sort_order``.
-        qs = sorted(qs, key=lambda dtf: dtf.sort_order)
-    return {dtf.field_template.slug: dtf.field_template for dtf in qs}
+        assignments = sorted(prefetched, key=lambda dtf: dtf.sort_order)
+    return {dtf.field_template.slug: dtf.field_template for dtf in assignments}
 
 
 def _prefetched_block_fields(document_type: DocumentType) -> list | None:
