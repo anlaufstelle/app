@@ -2538,6 +2538,7 @@ Next to "Restore", that page offers the action **"Anonymize permanently now"**, 
 | **Limit: legal hold** | If an **active legal hold** exists on the person or on one of their events, the action is rejected with an error message — exactly like the nightly retention run (Refs #1066, #1756). A manual action must not override a hold. Lift the hold first, then anonymize. |
 | **Limit: trash only** | The action applies exclusively to records that are already soft-deleted. The four-eyes request path remains the only way **into** the trash — there is no shortcut around approval. |
 | **Trail** | Audit entry `CLIENT_ANONYMIZED` with `trigger="manual"`, distinguishable from the automatic run. |
+| **Collision with a simultaneous operation** (Refs #3258) | If the anonymization and a simultaneous operation block each other, the database aborts one of the two. If the anonymization is hit, a message appears instead of an error page: "The anonymization ran into a simultaneous operation and was not carried out; the person is unchanged. Please try again." Nothing is half written; the action can be repeated right away. |
 
 The record stays soft-deleted afterwards (anonymized, not restored) and does not vanish from the trash listing — it simply no longer carries personal data. **"Restore" is no longer offered for that row afterwards** — the confirmation dialog's promise holds literally: the button disappears, and calling the restore URL directly is rejected with a message (Refs #2085). The person action now behaves like the case action, which has this guard as well ([ADR-044](../adr/044-fall-loeschpfad.md)). The success message therefore reads "Person wurde anonymisiert. Frühere Fassungen ihrer Ereignis-Dokumentation tilgt regulär der nächtliche Aufbewahrungslauf; was eine Aufbewahrungssperre oder eine gleichzeitige Bearbeitung zurückhält, holt ein späterer Lauf nach." — it deliberately does not claim that everything is already gone at that moment, nor does it promise a fixed deadline: the run defers versions under an active legal hold and skips records that another operation currently holds locked (Refs #2425). People in the trash can also not be edited via a direct URL (`/clients/<id>/edit/` returns 404, like the detail view; #1737).
 
@@ -2854,5 +2855,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- source-hash: 504a8fe854d839b3fb858a0ef7179e47b317d205 -->
+<!-- source-hash: 76f161c6c4bfcf41ce429490b56e577b17181198 -->
 <!-- translation-date: 2026-12-16 -->

@@ -353,9 +353,10 @@ PROCESSING_ACTIVITIES = [
             # Refs #2492, #2716: ``prune_auditlog`` deletes expired rows inside
             # ``bypass_replication_triggers``. Since the chain resealing
             # command was removed it is the only regular path that deletes
-            # audit rows past the trigger; ``Client.anonymize`` opens the same
-            # bypass without deleting audit rows, and the seed flush (blocked
-            # in production) empties the table.
+            # audit rows past the trigger, and since #3258 the only caller
+            # that opens the audit table at all; ``Client.anonymize`` opens
+            # the history table only. The seed flush (blocked in production)
+            # empties the table.
             _(
                 "Append-Only durch DB-Konvention und RLS-Policies; Ausnahme ist "
                 "das Löschen abgelaufener Einträge durch den Aufbewahrungslauf"

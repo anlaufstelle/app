@@ -188,9 +188,9 @@ class TestClientAnonymizeCharacterization:
         from core.services.system import bypass_replication_triggers as real_bypass
 
         @contextmanager
-        def _spy():
-            called.append("entered")
-            with real_bypass():
+        def _spy(tables=None):
+            called.append(("entered", tables))
+            with real_bypass(tables=tables):
                 yield
             called.append("exited")
 
@@ -201,7 +201,9 @@ class TestClientAnonymizeCharacterization:
         # verlassen — der append-only-Trigger der EventHistory-Tabelle wird
         # transaktional per Owner-``ALTER TABLE ... DISABLE/ENABLE TRIGGER``
         # umgangen (A1.4, Refs #1026).
-        assert called == ["entered", "exited"]
+        # Only the history table is opened; the audit table stays locked for
+        # nobody but its regular writers (Refs #3258).
+        assert called == [("entered", ("core_eventhistory",)), "exited"]
 
 
 @pytest.mark.django_db

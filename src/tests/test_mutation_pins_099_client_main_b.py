@@ -274,14 +274,20 @@ class TestAnonymizeClientNowGuardMessages:
         assert entry is not None
         assert entry.detail.get("deleted_at") == str(deleted_at_before)
 
-    def test_inner_anonymize_client_log_carries_the_acting_user(self, caplog, client_identified, staff_user):
+    def test_inner_anonymize_client_log_carries_the_acting_user(
+        self, caplog, django_capture_on_commit_callbacks, client_identified, staff_user
+    ):
         """Pins ``x_anonymize_client_now__mutmut_32/34`` (``anonymize_client(locked, user=user)``
         verliert ``user``): der strukturierte Log ``client_anonymized`` muss die handelnde
         Person tragen — der einzige Ort, an dem ``anonymize_client`` den Parameter verwendet.
         """
         client_identified.soft_delete(user=staff_user)
 
-        with caplog.at_level(logging.INFO, logger="core.services.client.main"):
+        # The line is written once the anonymisation commits (Refs #3258).
+        with (
+            caplog.at_level(logging.INFO, logger="core.services.client.main"),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
             anonymize_client_now(client_identified, staff_user)
 
         matches = [record for record in caplog.records if record.getMessage() == "client_anonymized"]

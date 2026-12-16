@@ -365,7 +365,14 @@ class TestEventHistoryDeferralIsLoggedVerbatim:
     """
 
     def test_the_deferral_line_carries_text_and_row_count(
-        self, facility, client_identified, doc_type_contact, staff_user, monkeypatch, caplog
+        self,
+        facility,
+        client_identified,
+        doc_type_contact,
+        staff_user,
+        monkeypatch,
+        caplog,
+        django_capture_on_commit_callbacks,
     ):
         """Pin: ``x__redact_event_history__mutmut_10`` — die Zeilenzahl wird zu
         ``None`` (``rows=None``); ``x__redact_event_history__mutmut_11`` — der
@@ -398,7 +405,8 @@ class TestEventHistoryDeferralIsLoggedVerbatim:
         # das den Pfad auswaehlt — nicht das ORM.
         monkeypatch.setattr(client_main, "current_connection_owns", lambda table: False)
 
-        with caplog.at_level(logging.INFO, logger=LOGGER_NAME):
+        # Refs #3258: the line is written once the transaction commits.
+        with caplog.at_level(logging.INFO, logger=LOGGER_NAME), django_capture_on_commit_callbacks(execute=True):
             client_main._redact_event_history([event.pk])
 
         messages = [record.getMessage() for record in caplog.records if record.name == LOGGER_NAME]

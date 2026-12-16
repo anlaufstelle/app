@@ -976,7 +976,15 @@ class TestPruneWithAcknowledgedBreak:
         assert result["integrity_break"] == str(rows[2].pk)
         assert AuditLog.objects.filter(pk=rows[0].pk).exists()
 
-    def test_deadlock_with_the_person_anonymisation_reports_busy(self, facility, super_admin_user):
+    def test_deadlock_with_the_former_anonymisation_lock_order_reports_busy(self, facility, super_admin_user):
+        """A writer that takes the audit table before the chain lock meets the
+        acknowledgement in a deadlock; the acknowledgement answers ``busy``.
+
+        Simulated with the lock order the person anonymisation had before
+        #3258 (trigger bypass over all tables, then its audit row). The
+        anonymisation now opens only the history table; the test keeps the
+        reverse order to pin the busy answer for any such writer.
+        """
         import threading
         import time
 
@@ -990,9 +998,9 @@ class TestPruneWithAcknowledgedBreak:
         outcome = {}
 
         def anonymisation():
-            # Same lock order as the person anonymisation: the trigger bypass
-            # (SHARE ROW EXCLUSIVE on the audit table), then its audit row
-            # (chain lock).
+            # Former lock order of the person anonymisation (before #3258):
+            # the trigger bypass over all tables (SHARE ROW EXCLUSIVE on the
+            # audit table), then its audit row (chain lock).
             try:
                 with transaction.atomic():
                     with bypass_replication_triggers():

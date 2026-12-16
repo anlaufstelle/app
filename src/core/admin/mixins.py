@@ -13,9 +13,11 @@ gibt es genau **einen** Ort, an dem das passieren muss:
 
 import logging
 
-from django.contrib.admin.utils import unquote
+from django.contrib import messages
+from django.contrib.admin.utils import model_ngettext, unquote
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import connection, transaction
+from django.utils.translation import gettext as _
 
 from core.models import Facility
 
@@ -53,6 +55,43 @@ def _configuration_facility_ids(objects):
     if organization_ids:
         facility_ids.update(Facility.objects.filter(organization_id__in=organization_ids).values_list("pk", flat=True))
     return facility_ids
+
+
+class DeletionTargetGoneError(Exception):
+    """The row to delete is gone, or out of the admin's reach, since it was read."""
+
+
+def _lock_rewritten_records(model, pks):
+    """Lock the records whose reference to the rows *pks* their deletion clears.
+
+    Refs #3258: deleting an account sets ``created_by`` and the other
+    references of persons, cases, events, episodes and work items to NULL.
+    That update came after the chain locks, while the audit prune locks the
+    same records before the chain lock of their facility. The records are
+    locked here, before any chain lock, in the order of the prune: by model
+    as in ``DYNAMIC_DATA_MODELS``, by primary key within a model. They come
+    before the rows to delete, as in the approval of retention proposals,
+    which locks its target records and then the accounts of the reviewers.
+    Not the key lock: the deletion changes no key column of these records.
+    """
+    from django.db.models import SET_NULL, Q
+
+    from core.services.dynamic_records import DYNAMIC_DATA_MODELS
+
+    if not pks:
+        return
+    for record_model in DYNAMIC_DATA_MODELS:
+        condition = Q()
+        for field in record_model._meta.concrete_fields:
+            if field.is_relation and field.related_model is model and field.remote_field.on_delete is SET_NULL:
+                condition |= Q(**{f"{field.name}__in": pks})
+        if condition:
+            list(
+                record_model._base_manager.filter(condition)
+                .order_by("pk")
+                .select_for_update(no_key=True)
+                .values_list("pk", flat=True)
+            )
 
 
 class AdminReadAuditMixin:
@@ -101,16 +140,22 @@ class AdminWriteAuditMixin:
     def get_admin_audit_changed_fields(self, request, obj, form, change):
         return list(getattr(form, "changed_data", ()))
 
-    def _audit_admin_write(self, request, obj, action, changed_fields, *, target_id=None):
-        from core.models import AuditLog
-        from core.services.audit import audit_event
-        from core.signals.audit import get_client_ip
-
+    @staticmethod
+    def _audit_facility(obj, action):
+        """The facility whose audit chain records *action* on *obj*."""
         facility = (
             (None if action == "delete" else obj) if isinstance(obj, Facility) else getattr(obj, "facility", None)
         )
         if facility is None and hasattr(obj, "document_type"):
             facility = obj.document_type.facility
+        return facility
+
+    def _audit_admin_write(self, request, obj, action, changed_fields, *, target_id=None):
+        from core.models import AuditLog
+        from core.services.audit import audit_event
+        from core.signals.audit import get_client_ip
+
+        facility = self._audit_facility(obj, action)
         audit_event(
             getattr(AuditLog.Action, f"CONFIG_{action.upper()}"),
             user=request.user,
@@ -130,13 +175,50 @@ class AdminWriteAuditMixin:
         if action in self.admin_audit_save_actions and changed_fields is not None:
             self._audit_admin_write(request, obj, action, changed_fields)
 
-    @transaction.atomic
-    def delete_model(self, request, obj):
+    def delete_view(self, request, object_id, extra_context=None):
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except DeletionTargetGoneError:
+            # Refs #3258: the row went away between the confirmation page and
+            # the lock. The answer of the admin for an object that does not
+            # exist; the view's transaction, with its log entry, rolled back.
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+
+    # Refs #3258: the lock order of every admin deletion, shared with the
+    # audit prune, the event import, the anonymisation, the approval of
+    # retention proposals and the MFA bulk action: protection gates, the
+    # records the deletion rewrites, the rows to delete in primary-key order,
+    # every chain lock in key order, and only then the first audit row.
+
+    def _lock_deletion_target(self, request, obj):
+        """Take the locks of a single deletion and return the row as it is now."""
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
         protection_facilities = _configuration_facility_ids([obj])
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True)
+        model = type(obj)
+        _lock_rewritten_records(model, [obj.pk])
+        # Refs #3258: lock the row before the chain lock of the audit row, in
+        # the order its writers use. Not the key lock: foreign key checks of
+        # writers that hold a chain lock need a key share lock on the row.
+        locked = list(model._base_manager.filter(pk=obj.pk).select_for_update(no_key=True).values_list("pk", flat=True))
+        # Read the row again under the lock, within the admin's reach: another
+        # deletion may have committed while this one waited, and a second
+        # audit row for it would record a deletion that never happened.
+        current = self.get_queryset(request).filter(pk__in=locked).first()
+        if current is None:
+            raise DeletionTargetGoneError(obj.pk)
+        if not self.has_delete_permission(request, current):
+            raise PermissionDenied
+        return current
+
+    @transaction.atomic
+    def delete_model(self, request, obj):
+        # The bulk deletion hands over rows it locked and read again itself;
+        # after its chain locks no further row lock may follow.
+        if not getattr(obj, "_admin_deletion_locked", False):
+            obj = self._lock_deletion_target(request, obj)
         target_id = str(obj.pk)
         # Record the target before deletion clears its primary key.
         # The transaction rolls this entry back if deletion is rejected.
@@ -145,7 +227,7 @@ class AdminWriteAuditMixin:
 
     @transaction.atomic
     def delete_queryset(self, request, queryset):
-        from core.services.audit.chain import advisory_lock_id
+        from core.services.audit.chain import advisory_lock_id, advisory_lock_name
 
         objects = list(queryset.order_by("pk"))
         from core.services.dynamic_protection import lock_dynamic_protection_many
@@ -153,8 +235,37 @@ class AdminWriteAuditMixin:
         protection_facilities = _configuration_facility_ids(objects)
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True)
-            # Configuration may have changed while waiting for the gates.
-            objects = list(queryset.order_by("pk"))
+        # Refs #3258: lock the rows in primary-key order before the chain
+        # locks below; a writer of one of them holds its row and then waits
+        # for the chain lock of its audit row. Not the key lock (see
+        # ``_lock_deletion_target``). The rows read first bound the deletion:
+        # a row that only matches the selection since then is not deleted.
+        # Under the lock the selection is read again within that bound, so a
+        # row that is gone or no longer matches is neither deleted nor audited.
+        model = queryset.model
+        selected = [obj.pk for obj in objects]
+        _lock_rewritten_records(model, selected)
+        locked = list(
+            model._base_manager.filter(pk__in=selected)
+            .order_by("pk")
+            .select_for_update(no_key=True)
+            .values_list("pk", flat=True)
+        )
+        objects = list(queryset.filter(pk__in=locked).order_by("pk"))
+        # The object permission on the row as it is now, as in the single
+        # deletion: the selection page checked it on the row it read first.
+        # A row the admin may no longer delete stays, before any chain lock.
+        denied = {obj.pk for obj in objects if not self.has_delete_permission(request, obj)}
+        if denied:
+            objects = [obj for obj in objects if obj.pk not in denied]
+            self.message_user(
+                request,
+                _("%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt.")
+                % {"count": len(denied), "items": model_ngettext(self.opts, len(denied))},
+                messages.WARNING,
+            )
+        for obj in objects:
+            obj._admin_deletion_locked = True
         facility_ids = {obj.pk if isinstance(obj, Facility) else getattr(obj, "facility_id", None) for obj in objects}
         lock_ids = {fid: advisory_lock_id(fid) or 0 for fid in facility_ids}
         objects.sort(
@@ -163,6 +274,16 @@ class AdminWriteAuditMixin:
                 str(obj.pk),
             )
         )
+        # Refs #3258: every chain lock in key order BEFORE the first audit
+        # row. The audit prune holds the chain lock of its facility and then
+        # needs SHARE ROW EXCLUSIVE on ``core_auditlog``; after its first
+        # audit row this deletion holds ROW EXCLUSIVE there and must not wait
+        # for another chain lock.
+        chain_ids = {getattr(self._audit_facility(obj, "delete"), "pk", None) for obj in objects}
+        if connection.vendor == "postgresql":
+            with connection.cursor() as cursor:
+                for facility_id in sorted(chain_ids, key=lambda fid: (advisory_lock_id(fid) or 0, str(fid))):
+                    cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [advisory_lock_name(facility_id)])
         for obj in objects:
             self.delete_model(request, obj)
 

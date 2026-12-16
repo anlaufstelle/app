@@ -20,18 +20,30 @@ Geprueft wird:
 
 from __future__ import annotations
 
+import threading
 import uuid
 
 import pytest
 from django.contrib.messages.storage.fallback import FallbackStorage
-from django.db import connection
+from django.db import connection, connections, transaction
+from django.db.models import Q
 from django.test.utils import CaptureQueriesContext
 
 from core.admin import users as users_admin
 from core.admin.users import UserAdmin, enforce_mfa_for_selected_users
 from core.admin_site import anlaufstelle_admin_site
 from core.models import AuditLog, Facility, User
-from core.services.audit.chain import advisory_lock_id
+from core.services.audit.chain import advisory_lock_id, verify_chain
+from tests.test_audit_prune_lock_order_writers import (
+    _DELETION,
+    _JOIN_TIMEOUT,
+    _MFA,
+    _WAIT_DEADLINE,
+    _describe,
+    _is_waiting_for_lock,
+    _session_pid,
+    _wait_until,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -142,10 +154,13 @@ class TestEnforceMfaBulkActionAtomicity:
         with CaptureQueriesContext(connection) as ctx:
             _run(_request(rf, admin_user), User.objects.filter(pk=staff_user.pk))
 
+        # Refs #3258: without the key lock. FOR NO KEY UPDATE still conflicts
+        # with a parallel action, but not with the foreign key check of an
+        # audit writer that holds a chain lock.
         sperren = [
             query["sql"]
             for query in ctx.captured_queries
-            if "FOR UPDATE" in query["sql"].upper() and "core_user" in query["sql"].lower()
+            if "FOR NO KEY UPDATE" in query["sql"].upper() and "core_user" in query["sql"].lower()
         ]
         assert sperren, "Der Re-Filter muss die betroffenen Konten per select_for_update sperren"
 
@@ -166,6 +181,10 @@ class TestEnforceMfaBulkActionAtomicity:
 # ergibt sich daraus zufaellig. Der Vertrag lautet deshalb: Verarbeitung nach
 # ``(facility_id, pk)``, damit die Facility-Locks in stabiler, global gleicher
 # Reihenfolge genommen werden.
+#
+# Refs #3258: the row locks themselves follow the primary key alone, like
+# the admin deletion of accounts; only the processing is sorted by facility
+# lock key afterwards (``TestEnforceMfaBulkAgainstAnAccountDeletion``).
 
 _KLEINE_FACILITY_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
 _GROSSE_FACILITY_ID = uuid.UUID("ffffffff-ffff-4fff-8fff-ffffffffffff")
@@ -267,3 +286,94 @@ class TestEnforceMfaBulkFacilityLockOrder:
 
         keys = [advisory_lock_id(fid) for fid in reihenfolge]
         assert keys == sorted(keys), f"Advisory-Lock-Keys nicht aufsteigend erworben: {keys}"
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+class TestEnforceMfaBulkAgainstAnAccountDeletion:
+    """Refs #3258: the bulk action and the admin deletion lock the same
+    accounts in the same order.
+
+    The fixture's account order contradicts its facility order. Locking by
+    ``(facility_id, pk)`` here and by ``pk`` in the deletion let each side
+    hold the account the other one asked for next. Both sides run on their
+    own PostgreSQL connection; a third one holds the first account until both
+    are observed waiting (``pg_locks``), so the meeting does not depend on
+    timing.
+    """
+
+    def test_both_end_without_a_deadlock_and_both_chains_stay_intact(self, rf, super_admin_user, gemischte_facilities):
+        klein, gross, user_klein, user_gross = gemischte_facilities
+        accounts = [user_gross, user_klein]
+        # Precondition: the append-only trigger rejects the deletion of an
+        # account that an audit row still names.
+        assert not AuditLog.objects.filter(Q(user__in=accounts) | Q(actor__in=accounts)).exists()
+        for facility in (klein, gross):
+            assert verify_chain(facility).ok
+
+        held = threading.Event()
+        release = threading.Event()
+        pids: dict[str, int] = {}
+        outcome: dict[str, object] = {}
+
+        def hold_the_first_account():
+            try:
+                with transaction.atomic():
+                    list(
+                        User.objects.filter(pk=user_gross.pk)
+                        .select_for_update(no_key=True)
+                        .values_list("pk", flat=True)
+                    )
+                    held.set()
+                    release.wait(timeout=_JOIN_TIMEOUT)
+            finally:
+                connections.close_all()
+
+        def side(name, action):
+            def run():
+                try:
+                    pids[name] = _session_pid()
+                    action(_request(rf, super_admin_user), User.objects.filter(pk__in=[a.pk for a in accounts]))
+                    outcome[name] = "done"
+                except Exception as exc:  # noqa: BLE001 - the outcome is asserted below
+                    outcome[name] = _describe(exc)
+                finally:
+                    connections.close_all()
+
+            return threading.Thread(target=run, name=name)
+
+        holder = threading.Thread(target=hold_the_first_account, name="holder")
+        deletion = side(_DELETION, UserAdmin(User, anlaufstelle_admin_site).delete_queryset)
+        action = side(_MFA, _run)
+        holder.start()
+        try:
+            assert held.wait(timeout=_WAIT_DEADLINE)
+            # The deletion comes first and queues for the held account; the
+            # bulk action follows once the deletion waits.
+            deletion.start()
+            deletion_waits = _wait_until(lambda: _is_waiting_for_lock(pids.get(_DELETION, -1)))
+            action.start()
+            action_waits = _wait_until(lambda: _is_waiting_for_lock(pids.get(_MFA, -1)))
+        finally:
+            release.set()
+            for thread in (holder, deletion, action):
+                if thread.ident is not None:
+                    thread.join(timeout=_JOIN_TIMEOUT)
+
+        assert deletion_waits and action_waits
+        assert not any(thread.is_alive() for thread in (holder, deletion, action)), f"hung: {outcome}"
+        assert outcome == {_DELETION: "done", _MFA: "done"}, outcome
+        # The deletion was first in line: both accounts are gone, each with
+        # one entry in the chain of its facility; the action found nothing
+        # left to change.
+        assert not User.objects.filter(pk__in=[account.pk for account in accounts]).exists()
+        for account in accounts:
+            assert list(
+                AuditLog.objects.filter(action=AuditLog.Action.CONFIG_DELETE, target_id=str(account.pk)).values_list(
+                    "facility_id", "target_type"
+                )
+            ) == [(account.facility_id, "User")]
+        assert not AuditLog.objects.filter(action=ACCESS_UPDATED).exists()
+        for facility in (klein, gross):
+            chain = verify_chain(facility)
+            assert chain.ok, chain.breaks

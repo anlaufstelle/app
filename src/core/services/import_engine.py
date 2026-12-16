@@ -64,6 +64,7 @@ from core.models import AuditLog, Client, FieldTemplate, ImportJob
 from core.services.audit import audit_event
 from core.services.client import create_client
 from core.services.dynamic_data import build_field_template_lookup
+from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events import create_event
 
 # ``_facility_dir`` ist die EINE Definition des Facility-Speicherlayouts
@@ -957,7 +958,12 @@ def _import_client_row(
 
 
 def _import_event_row(
-    job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate] | None = None
+    job: ImportJob,
+    user,
+    values: dict,
+    columns: dict,
+    templates: dict[str, FieldTemplate] | None = None,
+    locked_persons: dict | None = None,
 ) -> None:
     raw_occurred = values.get("occurred_at", "")
     if not raw_occurred:
@@ -980,7 +986,13 @@ def _import_event_row(
     # Codes: fuer einen Schreibzugriff ist eine widerrufene Person nicht
     # adressierbar, und ein trennscharfer Code verriete der importierenden
     # Person, dass es unter diesem Pseudonym eine geloeschte Akte GIBT.
-    client = Client.objects.for_facility(job.facility).active().filter(pseudonym=pseudonym, is_active=True).first()
+    persons = Client.objects.for_facility(job.facility).active().filter(pseudonym=pseudonym, is_active=True)
+    if locked_persons is not None:
+        # Refs #3258: only the person the run locked under this pseudonym. A
+        # person that got it afterwards is not locked and counts as unknown.
+        locked_pk = locked_persons.get(pseudonym)
+        persons = persons.filter(pk=locked_pk) if locked_pk is not None else persons.none()
+    client = persons.first()
     if client is None:
         raise _CellError("unknown_client", columns.get("client_pseudonym"))
 
@@ -1104,7 +1116,14 @@ def _validate_persisted_mapping(job: ImportJob, header: list[str]) -> dict[str, 
     return columns_map
 
 
-def _execute_import_row(job: ImportJob, user, values: dict, columns: dict, templates: dict[str, FieldTemplate]) -> None:
+def _execute_import_row(
+    job: ImportJob,
+    user,
+    values: dict,
+    columns: dict,
+    templates: dict[str, FieldTemplate],
+    locked_persons: dict | None = None,
+) -> None:
     """Importiert eine Zeile innerhalb ihres eigenen Savepoints."""
     # Ohne den inneren Savepoint vergiftet ein IntegrityError die äußere
     # Transaktion, und der Probelauf könnte nur den ersten Fehler melden.
@@ -1112,7 +1131,31 @@ def _execute_import_row(job: ImportJob, user, values: dict, columns: dict, templ
         if job.target_type == ImportJob.TargetType.CLIENT:
             _import_client_row(job, user, values, columns, templates)
         else:
-            _import_event_row(job, user, values, columns, templates)
+            _import_event_row(job, user, values, columns, templates, locked_persons)
+
+
+def _lock_named_persons(job: ImportJob, header: list[str], rows, columns_map: dict[str, str]) -> dict:
+    """Lock every person the file names before the first row (Refs #3258).
+
+    Each row locks its person and then writes its audit row under the chain
+    lock, which stays held until the run ends. The audit prune locks the
+    persons its expired entries name and then waits for that chain lock; a
+    later row that only now asked for such a person closed a cycle. Gate
+    first, then the persons in primary-key order, as the prune does.
+
+    Returns pseudonym -> primary key of the locked persons. The rows resolve
+    their person through it: a locked person keeps its pseudonym until the
+    run ends, a person renamed or created with one of these pseudonyms after
+    the lock is not in it.
+    """
+    pseudonyms = {_row_values(header, row, columns_map)[0].get("client_pseudonym") for _row_number, row in rows}
+    pseudonyms.discard(None)
+    pseudonyms.discard("")
+    if not pseudonyms:
+        return {}
+    lock_dynamic_protection(job.facility_id)
+    persons = Client.objects.for_facility(job.facility).filter(pseudonym__in=pseudonyms)
+    return dict(persons.order_by("pk").select_for_update().values_list("pseudonym", "pk"))
 
 
 def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
@@ -1136,10 +1179,13 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
     errors: list[dict] = []
     created = 0
     with transaction.atomic():
+        row_options = {}
+        if job.target_type == ImportJob.TargetType.EVENT:
+            row_options["locked_persons"] = _lock_named_persons(job, header, rows, columns_map)
         for row_number, row in rows:
             values, columns = _row_values(header, row, columns_map)
             try:
-                _execute_import_row(job, user, values, columns, templates)
+                _execute_import_row(job, user, values, columns, templates, **row_options)
             except Exception as exc:  # noqa: BLE001 - Zeilen-Savepoint isoliert Fremdfehler; Klassifizierer loggt sie.
                 classified = _classify_import_error(exc)
                 errors.append(

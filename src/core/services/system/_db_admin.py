@@ -89,9 +89,9 @@ def bypass_replication_triggers(tables=None):
     """Umgeht die Append-Only-Trigger fuer den umschlossenen Block per Owner-DDL.
 
     ``tables`` schraenkt ein, WELCHE Tabellen geoeffnet werden (ADR-050 M-6,
-    Refs #2065); ``None`` = alle drei Trigger, also das unveraenderte
-    Bestandsverhalten der Alt-Aufrufer (heute die drei ohne ``tables`` aus der
-    Aufruferliste unten). Der Sinn der Verengung ist nicht
+    Refs #2065); ``None`` opens all three triggers. Since #3258 every caller
+    names the tables it needs (caller list below).
+    Der Sinn der Verengung ist nicht
     Sparsamkeit, sondern der Deadlock-Pfad: wer nur ``core_eventhistory``
     oeffnet, nimmt auf ``core_auditlog`` gar keine DDL-Sperre mehr, sondern nur
     das ``ROW EXCLUSIVE`` seines eigenen Nachweis-Inserts — dieselbe Ordnung
@@ -117,11 +117,10 @@ def bypass_replication_triggers(tables=None):
     ``pg_trigger.tgenabled`` gelesen und exakt wiederhergestellt.
 
     Callers (all run as the owner/admin maintenance role): ``prune_auditlog``
-    and ``Client.anonymize()`` (GDPR Art. 17) -- both without ``tables`` and
-    therefore unchanged -- as well as the EventHistory sweep from ADR-050 and
-    the EventHistory rotation in ``reencrypt_fields``, which use the narrowing
-    to ``core_eventhistory``. Data migration 0174 uses the same narrowing for
-    its one-off history backfill.
+    narrows to ``core_auditlog``; ``Client.anonymize()`` (GDPR Art. 17), the
+    EventHistory sweep from ADR-050 and the EventHistory rotation in
+    ``reencrypt_fields`` narrow to ``core_eventhistory`` (Refs #3258). Data
+    migration 0174 uses the same narrowing for its one-off history backfill.
 
     No-op on non-PostgreSQL backends (test SQLite) — callers must
     accept that behaviour.

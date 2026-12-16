@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 02:18+0100\n"
+"POT-Creation-Date: 2026-12-16 00:38+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12070,6 +12070,15 @@ msgstr "Encryption of sensitive fields (Fernet: AES-128-CBC with HMAC-SHA256, ke
 #: src/core/views/client_deletion.py:209
 msgid "Person wurde anonymisiert. Frühere Fassungen ihrer Ereignis-Dokumentation tilgt regulär der nächtliche Aufbewahrungslauf; was eine Aufbewahrungssperre oder eine gleichzeitige Bearbeitung zurückhält, holt ein späterer Lauf nach."
 msgstr "Person has been anonymized. Earlier versions of their event documentation are erased by the nightly retention run as a rule; anything held back by a legal hold or a concurrent edit is caught up by a later run."
+
+#: src/core/admin/mixins.py:263
+#, python-format
+msgid "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
+msgstr "%(count)d %(items)s not deleted: permission to delete them is missing."
+
+#: src/core/views/client_deletion.py:219
+msgid "Die Anonymisierung ist mit einem gleichzeitigen Vorgang zusammengetroffen und wurde nicht ausgeführt; die Person ist unverändert. Bitte erneut versuchen."
+msgstr "The anonymization ran into a simultaneous operation and was not carried out; the person is unchanged. Please try again."
 
 #: src/templates/core/clients/trash.html:78
 #, python-format

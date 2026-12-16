@@ -13,7 +13,7 @@ import logging
 
 from django.contrib import messages
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
@@ -44,6 +44,15 @@ from core.views.standard_table import StandardTableMixin
 from core.views.utils import client_record_route, client_records_route, object_back_link
 
 logger = logging.getLogger(__name__)
+
+# deadlock_detected: PostgreSQL aborted the transaction to resolve a lock
+# cycle with a concurrent one (Refs #3258). Everything rolled back, a retry
+# can succeed.
+_DEADLOCK_SQLSTATE = "40P01"
+
+
+def _is_deadlock(exc: OperationalError) -> bool:
+    return getattr(exc.__cause__, "sqlstate", None) == _DEADLOCK_SQLSTATE
 
 
 @method_decorator(
@@ -198,6 +207,20 @@ class ClientAnonymizeView(FacilityAdminRequiredMixin, View):
             anonymize_client_now(client, request.user)
         except ValidationError as exc:
             messages.error(request, exc.messages[0] if exc.messages else str(exc))
+            return redirect(client_records_route(request.user, trash=True))
+        except OperationalError as exc:
+            if not _is_deadlock(exc):
+                raise
+            # Refs #3258: the service transaction rolled back as a whole, so
+            # the person is unchanged and the action can simply be repeated.
+            logger.warning("client_anonymize_deadlock", extra={"client_id": str(client.pk)})
+            messages.error(
+                request,
+                _(
+                    "Die Anonymisierung ist mit einem gleichzeitigen Vorgang zusammengetroffen und wurde "
+                    "nicht ausgeführt; die Person ist unverändert. Bitte erneut versuchen."
+                ),
+            )
             return redirect(client_records_route(request.user, trash=True))
         # Refs #2085: the message must not claim that everything is erased
         # already. The person is — pseudonym, notes, extra fields, case and

@@ -551,7 +551,9 @@ class TestAnonymizeClientAttachmentDeletion:
 
 
 class TestAnonymizeClientLogRecord:
-    def test_anonymisierung_protokolliert_akteur_und_ziel_exakt(self, caplog, client_identified, staff_user):
+    def test_anonymisierung_protokolliert_akteur_und_ziel_exakt(
+        self, caplog, django_capture_on_commit_callbacks, client_identified, staff_user
+    ):
         """Pins ``x_anonymize_client__mutmut_41`` (Meldungstext -> ``None``),
         ``…_42``/``…_44`` (``extra``-Dict -> ``None`` bzw. ganz entfernt),
         ``…_45``/``…_46`` (Meldungstext klein-/grossgeschrieben), ``…_47``/
@@ -565,7 +567,8 @@ class TestAnonymizeClientLogRecord:
         ``test_mutation_pins_099_workitems_b.py``)."""
         logger_name = "core.services.client.main"
 
-        with caplog.at_level(logging.INFO, logger=logger_name):
+        # The line is written once the anonymisation commits (Refs #3258).
+        with caplog.at_level(logging.INFO, logger=logger_name), django_capture_on_commit_callbacks(execute=True):
             anonymize_client(client_identified, user=staff_user)
 
         records = [record for record in caplog.records if record.name == logger_name]

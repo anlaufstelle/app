@@ -425,8 +425,8 @@ class TestRunImportSavesOnlyItsOwnFields:
     """
 
     def test_a_concurrent_change_to_another_field_survives_the_run(self, client_job, admin_user):
-        """Pin: ``x_run_import__mutmut_70`` — ``update_fields=["result_json", "status",
-        "updated_at"]`` -> ``update_fields=None``.
+        """Pin: the ``run_import`` mutant that turns ``update_fields=["result_json", "status",
+        "updated_at"]`` into ``update_fields=None``.
 
         Zwischen dem Laden der Instanz und dem Lauf setzt ein anderer
         Schreibzugriff ``mapping_json`` in der DB neu. Original: das Feld traegt

@@ -368,12 +368,21 @@ def _redact_event_history(event_ids: list) -> None:
     if not history_qs.exists():
         return
     if not current_connection_owns("core_eventhistory"):
-        logger.info(
-            "eventhistory_redaction_deferred rows=%s reason=connection_is_not_table_owner",
-            history_qs.count(),
+        # Refs #3258: only once the anonymisation commits, like
+        # ``client_anonymized``. The later run only catches up on persons
+        # whose anonymisation is stored; after a rollback nothing is deferred.
+        rows = history_qs.count()
+        transaction.on_commit(
+            lambda: logger.info("eventhistory_redaction_deferred rows=%s reason=connection_is_not_table_owner", rows)
         )
         return
-    with bypass_replication_triggers():
+    # Refs #3258: open the history table only. Opening every append-only
+    # trigger also took SHARE ROW EXCLUSIVE on ``core_auditlog`` before the
+    # chain lock of the anonymisation's own audit row; a regular writer of
+    # the same facility holds that chain lock before its INSERT, and the two
+    # deadlocked. Without a lock on the audit table the anonymisation follows
+    # the order of every writer: history, then chain lock, then audit row.
+    with bypass_replication_triggers(tables=("core_eventhistory",)):
         history_qs.update(
             data_before=_REDACTED_HISTORY_MARKER,
             data_after=_REDACTED_HISTORY_MARKER,
@@ -817,10 +826,10 @@ def anonymize_client(client, user=None):
     # sehen — dormante Bans bleiben unbeobachtbar (Trigger-Seitenkanal).
     bump_ban_revision_for_client_change(client, had_banner_entries=had_banner_entries)
 
-    logger.info(
-        "client_anonymized",
-        extra={"client_id": str(client.pk), "user_id": getattr(user, "pk", None)},
-    )
+    # Refs #3258: only once the anonymisation commits. The caller may still
+    # roll it back, for instance on a deadlock at its final audit row.
+    log_extra = {"client_id": str(client.pk), "user_id": getattr(user, "pk", None)}
+    transaction.on_commit(lambda: logger.info("client_anonymized", extra=log_extra))
 
 
 @transaction.atomic

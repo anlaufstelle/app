@@ -418,7 +418,12 @@ def _prune_auditlog(facility, settings_obj, now=None, dry_run=False):
     if count == 0:
         return {"count": 0}
     if connection.vendor == "postgresql":
-        with bypass_replication_triggers():
+        # Refs #3258: the prune holds the chain lock here. Opening every
+        # append-only trigger also took SHARE ROW EXCLUSIVE on
+        # ``core_eventhistory``, which waits for a writer of event
+        # documentation that inserted its history row and now waits for this
+        # chain lock. The prune deletes audit rows only.
+        with bypass_replication_triggers(tables=("core_auditlog",)):
             deleted = _delete_checked(qs, pks)
     else:
         deleted = _delete_checked(qs, pks)

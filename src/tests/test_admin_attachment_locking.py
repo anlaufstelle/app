@@ -151,7 +151,8 @@ def test_admin_deletion_locks_only_its_selected_configuration_rows(facility, adm
 
 
 @pytest.mark.parametrize("model_admin_class", [FacilityAdmin, OrganizationAdmin])
-def test_admin_cascade_deletion_waits_before_config_rows(facility, admin_user, model_admin_class):
+def test_admin_cascade_deletion_waits_before_config_rows(facility, super_admin_user, model_admin_class):
+    # Only a super admin may delete facilities and organisations.
     organization = Organization.objects.create(name="Cascade gate organization")
     scope = Facility.objects.create(organization=organization, name="Cascade gate facility")
     field = FieldTemplate.objects.create(facility=scope, name="Cascade gate field")
@@ -163,7 +164,7 @@ def test_admin_cascade_deletion_waits_before_config_rows(facility, admin_user, m
         pids["admin"] = connections["default"].connection.info.backend_pid
         started.set()
         model_admin_class(type(target), anlaufstelle_admin_site).delete_queryset(
-            _request(RequestFactory(), admin_user), type(target).objects.filter(pk=target.pk)
+            _request(RequestFactory(), super_admin_user), type(target).objects.filter(pk=target.pk)
         )
 
     from core.services.dynamic_protection import lock_dynamic_protection
