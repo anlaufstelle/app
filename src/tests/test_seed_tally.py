@@ -453,12 +453,36 @@ def test_time_in_shift_stops_before_the_end_minute(start, end, last, edge):
     assert timezone.localtime(moment).time() == (start if edge == "first" else last)
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "first", "last"),
+    [
+        (time(9, 0, 10), time(9, 2), time(9, 1), time(9, 1)),
+        (time(23, 59, 30), time(0, 0, 30), time(0), time(0)),
+        (time(9, 0, 50), time(9, 0, 10), time(9, 1), time(9)),
+    ],
+    ids=["seconds", "seconds-midnight", "seconds-whole-day"],
+)
+@pytest.mark.parametrize("edge", ["first", "last"])
+def test_time_in_shift_draws_whole_minutes_inside_a_window_with_seconds(start, end, first, last, edge):
+    shift = TimeFilter(start_time=start, end_time=end)
+    pick = min if edge == "first" else max
+    with mock.patch("core.seed.tally.random.randint", side_effect=pick):
+        moment = timezone.localtime(_time_in_shift(datetime(2026, 6, 22).date(), shift))
+    assert moment.time() == (first if edge == "first" else last)
+    assert shift.covers_time(moment)
+
+
 @pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [(time(9), time(9)), (time(9, 0, 10), time(9, 0, 50)), (time(9, 0, 10), time(9, 1)), (time(23, 59, 30), time(0))],
+    ids=["equal", "seconds", "seconds-to-next-minute", "seconds-to-midnight"],
+)
 @pytest.mark.parametrize("with_regular_shift", [False, True], ids=["only-empty", "empty-and-regular"])
-def test_empty_shift_interval_is_not_used_for_past_events(tally_setup, with_regular_shift):
-    """Package imports accept equal start and end times; such a window contains no moment."""
+def test_empty_shift_interval_is_not_used_for_past_events(tally_setup, with_regular_shift, start, end):
+    """Older rows can hold windows without a whole minute inside; such a window contains no moment to draw."""
     facility = tally_setup["facility"]
-    TimeFilter.objects.filter(facility=facility).update(start_time=time(9), end_time=time(9))
+    TimeFilter.objects.filter(facility=facility).update(start_time=start, end_time=end)
     regular = None
     if with_regular_shift:
         regular = TimeFilter.objects.create(facility=facility, label="Regular", start_time=time(10), end_time=time(12))

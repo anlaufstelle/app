@@ -70,11 +70,22 @@ def _local_datetime(day, hour: int, minute: int) -> datetime:
     return timezone.make_aware(datetime.combine(day, time(hour, minute)))
 
 
+def _ceil_minute(value: time) -> int:
+    microseconds = ((value.hour * 60 + value.minute) * 60 + value.second) * 1_000_000 + value.microsecond
+    return -(-microseconds // 60_000_000)
+
+
+def _whole_minutes(time_filter: TimeFilter) -> tuple[int, int]:
+    """First whole minute in ``[start, end)`` and the number of whole minutes, midnight overlap included."""
+    first = _ceil_minute(time_filter.start_time)
+    stop = _ceil_minute(time_filter.end_time) + (1440 if time_filter.start_time > time_filter.end_time else 0)
+    return first, max(0, stop - first)
+
+
 def _time_in_shift(day, time_filter: TimeFilter) -> datetime:
-    """A moment inside ``time_filter`` on ``day`` (wall-clock minutes, midnight overlap included)."""
-    start = time_filter.start_time.hour * 60 + time_filter.start_time.minute
-    end = time_filter.end_time.hour * 60 + time_filter.end_time.minute
-    minute_of_day = (start + random.randint(0, (end - start) % 1440 - 1)) % 1440
+    """A whole-minute moment inside ``time_filter`` on ``day`` (wall clock, midnight overlap included)."""
+    first, count = _whole_minutes(time_filter)
+    minute_of_day = (first + random.randint(0, count - 1)) % 1440
     return _local_datetime(day, minute_of_day // 60, minute_of_day % 60)
 
 
@@ -138,8 +149,8 @@ def seed_tally_events(
     local_now = timezone.localtime(now)
     time_filters = list(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
     live_window_start = current_tally_context(facility, time_filters=time_filters, now=local_now).window_start
-    # A window with equal start and end is empty and holds no moment to draw.
-    shift_windows = [window for window in time_filters if window.start_time != window.end_time]
+    # A window without a whole minute inside (equal ends, or seconds only) holds no moment to draw.
+    shift_windows = [window for window in time_filters if _whole_minutes(window)[1]]
     weights_table = EVENT_TYPE_WEIGHTS.get(package, {})
     weights = [weights_table.get(e.document_type.slug, 5) for e in eligibilities]
 
