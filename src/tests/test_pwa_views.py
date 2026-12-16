@@ -160,7 +160,7 @@ class TestServiceWorkerCachesOfflineFallback:
         body = response.content.decode()
         assert "/offline/" in body, "/offline/ muss im APP_SHELL stehen, sonst greift der Fallback nicht."
         # Refs #1904: v55 drops runtime entries stored with the earlier policy.
-        assert 'CACHE_NAME = "anlaufstelle-v102"' in body, (
+        assert 'CACHE_NAME = "anlaufstelle-v103"' in body, (
             "CACHE_NAME muss bei SW-Struktur-Aenderung gebumpt sein "
             "(#2043: die Kontexthilfe in der precachten Offline-Personenliste "
             "muss Bestandsgeraete per Re-Install + Re-Precache erreichen; "
@@ -776,7 +776,8 @@ class TestPrecachedShellBumpGuard:
     # Refs #3232: v87 refreshes the precached scripts for offline contact drafts.
     # Refs #3237: v88 replaces Alpine on installations using unhashed static URLs.
     # Refs #3098: v91 brings the facility switch into quick-exit.js and the shells.
-    _PINNED_CACHE_NAME = "anlaufstelle-v102"
+    # Refs #3318: v103 refreshes the precached styles.css for the event list feed rows.
+    _PINNED_CACHE_NAME = "anlaufstelle-v103"
     # Nachtrag (Slot-Haertung, Integrationsfenster-Review #1838): nur der
     # Ketten-{# #}-Kommentar in offline_base.html wurde nachgezogen — Django-
     # Kommentare erreichen den Draht nie (Praezedenz #1900), daher NUR Hash,
@@ -927,7 +928,9 @@ class TestPrecachedShellBumpGuard:
     # the other offline shells; v85 is still unreleased, so only this hash moves.
     # Refs #3098: offline_base.html marks the button slot and quick-exit.js follows
     # the facility switch (v90 above).
-    _PINNED_SHELL_HASH = "aefac55cc530f303872580eb7a8f8566261e41d0b1c46db49737e0ebf4063ff2"
+    # Refs #3318: the shared legal hold status template starts the details with
+    # the hold note (v103 above, also for the precached styles.css).
+    _PINNED_SHELL_HASH = "2db74faf8ddf818d69ffaed65d1c157e471892dd2725507e7d6a20753dde98d7"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored
