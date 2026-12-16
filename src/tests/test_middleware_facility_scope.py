@@ -10,9 +10,10 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import AnonymousUser
-from django.db import connection
+from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connection, connections
 from django.test import RequestFactory
 from django.test.utils import override_script_prefix
+from django_ratelimit.exceptions import Ratelimited
 
 from core.middleware.facility_scope import FacilityScopeMiddleware
 
@@ -25,6 +26,178 @@ def _call_middleware(request):
     nicht für den Return-Wert.
     """
     return FacilityScopeMiddleware(lambda r: "ok")(request)
+
+
+@pytest.fixture
+def unreachable_database():
+    """A real PostgreSQL wrapper whose connection attempt is refused (Refs #3312)."""
+    working = connections[DEFAULT_DB_ALIAS]
+    settings_dict = {
+        **working.settings_dict,
+        "HOST": "127.0.0.1",
+        "PORT": "1",
+        "OPTIONS": {**working.settings_dict.get("OPTIONS", {}), "connect_timeout": 2},
+    }
+    broken = type(working)(settings_dict, alias=DEFAULT_DB_ALIAS)
+    yield broken
+    broken.close()
+
+
+@pytest.mark.django_db
+@pytest.mark.postgres
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_health_reports_refused_database_connection_before_dispatch(client, unreachable_database, method):
+    """A refused connection while setting the tenant scope yields the public 503, not an HTML 500."""
+    with (
+        patch("core.middleware.facility_scope.connection", unreachable_database),
+        patch("core.views.health._check_database") as health_view_check,
+    ):
+        response = client.generic(method, "/health/")
+    health_view_check.assert_not_called()
+    assert response.status_code == 503
+    assert response["Content-Type"] == "application/json"
+    if method == "GET":
+        assert response.json() == {"status": "error"}
+    else:
+        assert not response.content
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("method", ["GET", "HEAD"])
+def test_health_reports_database_outage_before_dispatch(client, method):
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = OperationalError("private connection details")
+        response = client.generic(method, "/health/", SCRIPT_NAME="/sub")
+    db.cursor.assert_called_once()
+    assert response.status_code == 503
+    assert response["Content-Type"] == "application/json"
+    if method == "GET":
+        assert response.json() == {"status": "error"}
+    else:
+        assert not response.content
+
+
+def test_health_scope_failure_does_not_dispatch_and_is_logged(rf, caplog):
+    def application_view(request):
+        raise AssertionError("no view may run without a tenant scope")
+
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = OperationalError
+        with caplog.at_level("WARNING", logger="core.middleware.facility_scope"):
+            response = FacilityScopeMiddleware(application_view)(rf.get("/health/"))
+    assert response.status_code == 503
+    assert any(record.exc_info and record.exc_info[0] is OperationalError for record in caplog.records)
+
+
+@pytest.mark.parametrize(
+    ("method", "path", "authenticated"),
+    [
+        ("GET", "/login/", False),
+        ("GET", "/health/extra/", False),
+        ("POST", "/health/", False),
+        ("GET", "/health/", True),
+    ],
+)
+def test_scope_failure_still_propagates_outside_anonymous_probes(rf, method, path, authenticated):
+    request = rf.generic(method, path)
+    request.user = SimpleNamespace(is_authenticated=authenticated)
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = OperationalError
+        with pytest.raises(OperationalError):
+            _call_middleware(request)
+
+
+def test_scope_failure_outside_database_errors_still_propagates(rf):
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = RuntimeError
+        with pytest.raises(RuntimeError):
+            _call_middleware(rf.get("/health/"))
+
+
+def test_health_scope_failure_with_database_cache_unavailable(rf):
+    with (
+        patch("core.middleware.facility_scope.connection", vendor="postgresql") as db,
+        patch("django_ratelimit.decorators.is_ratelimited", side_effect=OperationalError),
+    ):
+        db.cursor.side_effect = OperationalError
+        assert _call_middleware(rf.get("/health/")).status_code == 503
+
+
+def test_health_scope_failure_keeps_blocking_rate_limit(rf):
+    with (
+        patch("core.middleware.facility_scope.connection", vendor="postgresql") as db,
+        patch("django_ratelimit.decorators.is_ratelimited", return_value=True),
+    ):
+        db.cursor.side_effect = InterfaceError
+        with pytest.raises(Ratelimited):
+            _call_middleware(rf.get("/health/"))
+
+
+def test_health_scope_failure_skips_own_warning_once_rate_limited(rf, caplog):
+    """A rejected probe adds no warning of the middleware during an outage."""
+    with (
+        patch("core.middleware.facility_scope.connection", vendor="postgresql") as db,
+        patch("django_ratelimit.decorators.is_ratelimited", return_value=True),
+    ):
+        db.cursor.side_effect = OperationalError
+        with caplog.at_level("WARNING", logger="core.middleware.facility_scope"):
+            with pytest.raises(Ratelimited):
+                _call_middleware(rf.get("/health/"))
+    assert not [record for record in caplog.records if record.name == "core.middleware.facility_scope"]
+
+
+def _exception_chain(exc):
+    while exc is not None:
+        yield exc
+        exc = exc.__cause__ or exc.__context__
+
+
+@pytest.mark.django_db
+def test_rate_limited_health_probe_logs_no_database_traceback(client, caplog):
+    """The 429 for a rejected probe is logged without the database error as its context."""
+    with (
+        patch("core.middleware.facility_scope.connection", vendor="postgresql") as db,
+        patch("django_ratelimit.decorators.is_ratelimited", return_value=True),
+        caplog.at_level("WARNING", logger="django.request"),
+    ):
+        db.cursor.side_effect = OperationalError("private connection details")
+        response = client.get("/health/")
+    assert response.status_code == 429
+    request_records = [record for record in caplog.records if record.name == "django.request"]
+    assert [record.exc_info[0] for record in request_records] == [Ratelimited]
+    for record in caplog.records:
+        if record.exc_info:
+            chain = list(_exception_chain(record.exc_info[1]))
+            assert not [exc for exc in chain if isinstance(exc, (InterfaceError, OperationalError))]
+
+
+@pytest.mark.django_db
+def test_health_outage_answer_stays_minimal_with_valid_token(client, rf, settings):
+    """A valid detail token does not widen the early outage answer."""
+    from core.views.health import _detail_authorized
+
+    settings.HEALTH_DETAIL_TOKEN = "health-test-token"
+    assert _detail_authorized(rf.get("/health/", HTTP_X_HEALTH_TOKEN="health-test-token"))
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = OperationalError("private connection details")
+        response = client.get("/health/", HTTP_X_HEALTH_TOKEN="health-test-token")
+    assert response.status_code == 503
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"status": "error"}
+
+
+def test_health_scope_failure_shares_the_health_rate_limit_bucket(rf, ratelimit_enabled):
+    """The outage answer counts against the same 120/m bucket as the health view."""
+    from core.views.health import HealthView
+
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = OperationalError
+        for _ in range(120):
+            assert _call_middleware(rf.get("/health/")).status_code == 503
+        with pytest.raises(Ratelimited):
+            _call_middleware(rf.get("/health/"))
+    with pytest.raises(Ratelimited):
+        HealthView.as_view()(rf.get("/health/"))
 
 
 @pytest.mark.django_db

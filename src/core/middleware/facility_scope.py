@@ -26,12 +26,18 @@ Nav-Klassifizierung und 257 AuthZ-Matrix-Zellen nach sich.
 Refs #542, #586, #733, #867, #2067, #2090.
 """
 
+import logging
+
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import InterfaceError, OperationalError, connection, transaction
 from django.http import HttpResponseForbidden
 from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
 from django.utils import translation
+
+from core.views.health import health_unavailable
+
+logger = logging.getLogger(__name__)
 
 #: Pfade, die auch bei archivierter Einrichtung erreichbar bleiben — sonst
 #: sitzt die Nutzerin in einer Sackgasse (kein Abmelden) oder die Sperrseite
@@ -209,12 +215,30 @@ class FacilityScopeMiddleware:
             is_super_admin = "true" if (is_authenticated and getattr(request.user, "is_super_admin", False)) else ""
             # ``is_local=false`` -> SET auf Session-Ebene, bleibt ueber
             # nachfolgende ORM-Queries dieses Requests hinweg gueltig.
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT set_config('app.current_facility_id', %s, false), "
-                    "       set_config('app.is_super_admin', %s, false)",
-                    [facility_id, is_super_admin],
-                )
+            scope_error = None
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT set_config('app.current_facility_id', %s, false), "
+                        "       set_config('app.is_super_admin', %s, false)",
+                        [facility_id, is_super_admin],
+                    )
+            except (InterfaceError, OperationalError) as exc:
+                # Refs #3312: an anonymous monitoring probe still gets the
+                # public 503 JSON of the health route instead of an HTML 500.
+                # No view runs without a tenant scope; every other request
+                # keeps the previous error path.
+                if is_authenticated or request.method not in ("GET", "HEAD") or request.path_info != "/health/":
+                    raise
+                scope_error = exc
+            if scope_error is not None:
+                # Answered outside the ``except`` block: a ``Ratelimited`` from
+                # the shared health limit then carries no database error as its
+                # context, and a rejected probe logs neither this warning nor
+                # the database traceback.
+                response = health_unavailable(request)
+                logger.warning("health: database unavailable while setting the tenant scope", exc_info=scope_error)
+                return response
 
         if blocked:
             # 403 statt Redirect: es gibt keinen Ort, an den die Nutzerin

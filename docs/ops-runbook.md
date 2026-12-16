@@ -1102,7 +1102,7 @@ docker compose -f docker-compose.prod.yml logs web --no-log-prefix 2>&1 \
 
 ### 5.1 DB-Verbindung fehlgeschlagen
 
-**Symptom:** Der Web-Log zeigt `django.db.utils.OperationalError` — `failed to resolve host 'db'` bei gestopptem DB-Container, `connection failed: connection to server at … Connection refused`, solange PostgreSQL keine Verbindungen annimmt. Seiten und `/health/` antworten dann mit HTTP 500 (HTML-Fehlerseite, kein JSON), und der `web`-Container wird `unhealthy`.
+**Symptom:** Der Web-Log zeigt `django.db.utils.OperationalError` — `failed to resolve host 'db'` bei gestopptem DB-Container, `connection failed: connection to server at … Connection refused`, solange PostgreSQL keine Verbindungen annimmt. Reguläre Seiten antworten dann mit HTTP 500 (HTML-Fehlerseite). Anonyme Proben auf `/health/` erhalten dagegen HTTP 503 mit dem knappen JSON `{"status":"error"}`, HEAD dieselbe 503 ohne Inhalt. Der `web`-Container wird `unhealthy`.
 
 ```bash
 # 1. DB-Container-Status

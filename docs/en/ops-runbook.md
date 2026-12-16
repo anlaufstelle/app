@@ -1090,7 +1090,7 @@ docker compose -f docker-compose.prod.yml logs web --no-log-prefix 2>&1 \
 
 ### 5.1 DB Connection Failed
 
-**Symptom:** The web log shows `django.db.utils.OperationalError` — `failed to resolve host 'db'` while the DB container is stopped, `connection failed: connection to server at … Connection refused` while PostgreSQL does not accept connections yet. Pages and `/health/` then answer with HTTP 500 (HTML error page, not JSON), and the `web` container becomes `unhealthy`.
+**Symptom:** The web log shows `django.db.utils.OperationalError` — `failed to resolve host 'db'` while the DB container is stopped, `connection failed: connection to server at … Connection refused` while PostgreSQL does not accept connections yet. Regular pages then answer with HTTP 500 (HTML error page). Anonymous probes of `/health/`, by contrast, receive HTTP 503 with the short JSON `{"status":"error"}`, HEAD the same 503 without a body. The `web` container becomes `unhealthy`.
 
 ```bash
 # 1. DB container status
@@ -3600,4 +3600,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.14 -->
 <!-- translation-date: 2026-12-12 -->
-<!-- source-hash: 882bbf697205f1c18415ca322a2ad427a3e79eb1 -->
+<!-- source-hash: b277d1b79f631ca40cc6e2d91b83885a09f97d0a -->

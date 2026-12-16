@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Healthcheck bei Datenbankausfall** (#3312) — Ein anonymer Aufruf von `/health/` meldet eine nicht erreichbare Datenbank jetzt mit HTTP 503 und `{"status":"error"}` statt einer HTML-Fehlerseite mit HTTP 500. Monitoring, das den Status-Wert auswertet, erhält damit auch in diesem Fall eine verwertbare Antwort.
 - **Fokus beim Wechsel des 2FA-Verfahrens** (#2957) — Nach dem Wechsel zwischen Authenticator-App und Backup-Code steht der Cursor auch in Firefox im neuen Eingabefeld. Ein inzwischen an anderer Stelle gesetzter Fokus bleibt erhalten.
 
 ## [0.99.14] - 2026-12-15

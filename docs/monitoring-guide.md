@@ -118,7 +118,7 @@ Diese Felder liefert der Endpoint nur an interne/Token-Aufrufer. DB, Encryption-
 | `disk_free_pct` | float \| null | z. B. `42.0` / `null` | Freier Speicher auf `MEDIA_ROOT` in Prozent ([`_check_disk_free_pct`](../src/core/views/health.py)). `null` = Messung nicht möglich (Pfad fehlt oder ist nicht lesbar) und wird als `disk=unknown` zusammengefasst. | `< 10` → `disk=low`; `null` → `disk=unknown` |
 | `disk` | string | `ok` / `low` / `unknown` | Zusammenfassung der Speicherplatzmessung: mindestens 10 % frei, unter 10 % frei oder nicht messbar. | `low` immer, `unknown` bei `disk_required=true` → **`degraded`** |
 | `disk_required` | bool | `true` / `false` | Effektiver Schalter `HEALTH_DISK_REQUIRED` (`DJANGO_HEALTH_DISK_REQUIRED`); Produktion ist standardmäßig `true`, lokale und E2E-Instanzen setzen ihn ausdrücklich auf `false`. | steuert die Degradierung bei `disk=unknown` |
-| `stale_jobs` | array\<string\> | z. B. `[]` / `["breach_scan_last_run"]` | Keys der Hintergrundjobs (Backup, Retention, Audit-Ketten-Prüfung, Snapshots, Breach-Scan) mit Status `critical` laut [`cron_job_checks`](../src/core/services/compliance/__init__.py) ([`_check_stale_jobs`](../src/core/views/health.py)). Refs #1335. | nicht-leer → **`degraded`** |
+| `stale_jobs` | array\<string\> \| null | z. B. `[]` / `["breach_scan_last_run"]` | Keys der Hintergrundjobs (Backup, Retention, Audit-Ketten-Prüfung, Snapshots, Breach-Scan) mit Status `critical` laut [`cron_job_checks`](../src/core/services/compliance/__init__.py) ([`_check_stale_jobs`](../src/core/views/health.py)). Refs #1335. `null`, wenn die Datenbank während dieser Prüfung ausfällt. | nicht-leer → **`degraded`**; `null` → **`error`** (503) |
 
 > **Zwei Sichten, bewusst getrennt (Refs #1872):** „Kein Backup gefunden" bleibt im Detailwert `last_backup_age_hours` als `null` erkennbar; in Produktion macht `backup=missing` den Gesamtstatus für Token-/interne Aufrufer jetzt zugleich `degraded`, während der anonyme Liveness-Payload unverändert bleibt. Die **Betriebsansicht** `/system/` bleibt ausführlicher und zeigt denselben Zustand als eigene Warnung mit Handlungshinweis ([`operations_job_checks`](../src/core/services/compliance/__init__.py)).
 
@@ -235,6 +235,8 @@ Diese Felder liefert der Endpoint nur an interne/Token-Aufrufer. DB, Encryption-
   "status": "error"
 }
 ```
+
+Ist die Datenbank schon zu Beginn der Anfrage nicht erreichbar, antwortet `/health/` auch mit gültigem `X-Health-Token` nur mit dieser knappen Form; ohne Datenbank läuft keine Health-Ansicht. Die Detailform oben erscheint nur, wenn die Datenbank erst während der Prüfung ausfällt. Für die Alarmierung zählen HTTP 503 und `status`.
 
 > Die exakte Feld-Auswahl/Reihenfolge kann je nach Konfiguration (ClamAV an/aus, Token gesetzt/nicht, anonym vs. intern) variieren — maßgeblich bleibt [`health.py`](../src/core/views/health.py).
 

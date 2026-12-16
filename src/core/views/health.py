@@ -16,7 +16,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.cache import cache
 from django.core.mail.handler import DEFAULT_MAILER_ALIAS
-from django.db import connection
+from django.db import InterfaceError, OperationalError, connection
 from django.http import JsonResponse
 from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
@@ -362,13 +362,19 @@ def _health_ratelimit(handler):
     def wrapped(request, *args, **kwargs):
         try:
             probe(request)
-        except (RedisConnectionError, RedisTimeoutError, ConnectionError):
+        except (RedisConnectionError, RedisTimeoutError, ConnectionError, InterfaceError, OperationalError):
             # Only the limiter probe is recoverable; errors in the view are not retried.
             logger.warning("health: rate-limit cache unavailable", exc_info=True)
             request.health_rate_limit_unavailable = True
         return handler(request, *args, **kwargs)
 
     return wrapped
+
+
+@_health_ratelimit
+def health_unavailable(request):
+    """Report a database outage before the view can run, without accessing any tenant data."""
+    return JsonResponse({"status": "error"}, status=503)
 
 
 @method_decorator(_health_ratelimit, name="get")
@@ -524,7 +530,15 @@ class HealthView(View):
 
             # Scheduler-Staleness (Refs #1335), gecacht (A7.2). ``unknown`` degradet
             # bewusst nicht (frische Installation), nur bestaetigtes ``critical``.
-            stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
+            try:
+                stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
+            except (InterfaceError, OperationalError):
+                # Refs #3312: the database can fail after the tenant scope was
+                # set. Report the outage as JSON instead of an HTML 500; the
+                # scheduler state is unknown then.
+                logger.warning("health: database unavailable during the scheduler check", exc_info=True)
+                stale_jobs = None
+                status, http_status = "error", 503
             payload["stale_jobs"] = stale_jobs
             status = _degrade(status, bool(stale_jobs))
 
