@@ -32,7 +32,7 @@ from django.utils.translation import gettext_lazy as _
 from core.modules import FILE_VAULT_DISABLED_VALUE, module_enabled
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import user_can_see_document_type, user_can_see_field
-from core.services.config import block_ordered_dtf_queryset
+from core.services.config import PREFETCHED_BLOCK_FIELDS, block_ordered_dtf_queryset
 
 if TYPE_CHECKING:  # pragma: no cover — nur für Typprüfung, kein Laufzeit-Import
     from uuid import UUID
@@ -120,8 +120,22 @@ def build_field_template_lookup(document_type: DocumentType, *, ordered: bool = 
     """
     # #1713-Folge: geordnete Lookups folgen der globalen Block-Reihenfolge
     # (Dict-Insertion-Order == Anzeige-Reihenfolge, z. B. Event-Detail).
-    qs = block_ordered_dtf_queryset(document_type) if ordered else document_type.fields.select_related("field_template")
+    qs = _prefetched_block_fields(document_type)
+    if qs is None and ordered:
+        qs = block_ordered_dtf_queryset(document_type)
+    elif qs is None:
+        qs = document_type.fields.select_related("field_template")
     return {dtf.field_template.slug: dtf.field_template for dtf in qs}
+
+
+def _prefetched_block_fields(document_type: DocumentType) -> list | None:
+    """The block-ordered assignments a list page prefetched for its rows, else ``None``."""
+    return getattr(document_type, PREFETCHED_BLOCK_FIELDS, None)
+
+
+def _block_ordered_assignments(document_type: DocumentType) -> list:
+    prefetched = _prefetched_block_fields(document_type)
+    return list(block_ordered_dtf_queryset(document_type)) if prefetched is None else prefetched
 
 
 def resolve_orphan_field_templates(
@@ -716,7 +730,7 @@ def build_dynamic_fields_display(
     """
     # Detail views need the same configured groups as the editor. The flat
     # contract remains available for existing consumers, without extra queries.
-    assignments = list(block_ordered_dtf_queryset(document_type)) if grouped else []
+    assignments = _block_ordered_assignments(document_type) if grouped else []
     values = data_json or {}
     doc_sensitivity = document_type.sensitivity
     field_templates = (

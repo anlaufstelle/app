@@ -8,7 +8,7 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Case as CaseExpr
-from django.db.models import F, IntegerField, Max, Q, When
+from django.db.models import F, IntegerField, Max, Prefetch, Q, When
 from django.db.models.functions import Coalesce
 from django.utils.translation import gettext as _
 
@@ -157,14 +157,34 @@ def block_ordered_dtf_queryset(doc_type: DocumentType):
     statt Gruppenname); die Reorder-Endpunkte renumerieren kompakt und
     Migration 0115 normalisiert Bestände, sodass solche Ties nicht vorkommen.
     """
+    return _block_ordered(DocumentTypeField.objects.filter(document_type=doc_type))
+
+
+def _block_ordered(queryset):
     return (
-        DocumentTypeField.objects.filter(document_type=doc_type)
-        .select_related("field_template", "field_group")
+        queryset.select_related("field_template", "field_group")
         .annotate(
             block_pos=Coalesce("field_group__sort_order", "sort_order"),
             block_is_free=CaseExpr(When(field_group__isnull=True, then=1), default=0, output_field=IntegerField()),
         )
         .order_by("block_pos", "block_is_free", "sort_order", "pk")
+    )
+
+
+PREFETCHED_BLOCK_FIELDS = "prefetched_block_fields"
+
+
+def prefetch_block_ordered_fields() -> Prefetch:
+    """Load the field assignments of the documentation types of a row list in one query.
+
+    The list lands on each row's ``document_type`` as ``PREFETCHED_BLOCK_FIELDS``, in the order of
+    :func:`block_ordered_dtf_queryset`. List pages render the dynamic details of
+    every row; without it each row reads the assignments of its type again.
+    """
+    return Prefetch(
+        "document_type__fields",
+        queryset=_block_ordered(DocumentTypeField.objects.all()),
+        to_attr=PREFETCHED_BLOCK_FIELDS,
     )
 
 

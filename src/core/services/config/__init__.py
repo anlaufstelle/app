@@ -6,6 +6,7 @@ core.services.config importieren.
 """
 
 from core.services.config.block_order import (
+    PREFETCHED_BLOCK_FIELDS,
     _block_sort_key,
     _next_block_position,
     _validate_id_set,
@@ -14,6 +15,7 @@ from core.services.config.block_order import (
     iter_blocks_in_order,
     iter_fields_in_block_order,
     move_field,
+    prefetch_block_ordered_fields,
     reorder_blocks,
     reorder_fields,
 )
@@ -57,7 +59,9 @@ __all__ = [
     "_trashed_client_ids_with_slug",
     "_validate_id_set",
     "add_field_to_doctype",
+    "PREFETCHED_BLOCK_FIELDS",
     "block_ordered_dtf_queryset",
+    "prefetch_block_ordered_fields",
     "conflicting_report_key_assignment",
     "conflicting_report_key_field",
     "count_field_removal_impact",

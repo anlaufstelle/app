@@ -266,3 +266,41 @@ def test_task_metadata_update_reuses_the_locked_document_type(facility, staff_us
     assert type_reads == []
     task.refresh_from_db()
     assert task.title == "Updated task"
+
+
+def test_task_inbox_queries_do_not_grow_with_typed_rows(client, facility, staff_user):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    load_package(facility, parse_catalog_package("default"))
+    doc_type = DocumentType.objects.for_facility(facility).get(entity_type="workitem")
+    field = doc_type.fields.get().field_template
+    statuses = [WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS, WorkItem.Status.DONE]
+
+    def add_rows(start, stop):
+        for index in range(start, stop):
+            WorkItem.objects.create(
+                facility=facility,
+                created_by=staff_user,
+                assigned_to=staff_user,
+                title=f"Typed task {index}",
+                status=statuses[index % len(statuses)],
+                completed_at=timezone.now() if statuses[index % len(statuses)] == WorkItem.Status.DONE else None,
+                document_type=doc_type,
+                data_json={field.slug: f"Protected row value {index}"},
+            )
+
+    def count_queries():
+        with CaptureQueriesContext(connection) as captured:
+            response = client.get(reverse("core:workitem_inbox"))
+        assert response.status_code == 200
+        return len(captured.captured_queries), response.content.decode()
+
+    add_rows(0, 3)
+    client.force_login(staff_user)
+    client.get(reverse("core:workitem_inbox"))  # warm caches (content types, settings)
+    baseline, _ = count_queries()
+    add_rows(3, 9)
+    queries, content = count_queries()
+    assert queries == baseline
+    assert all(f"Protected row value {index}" in content for index in range(9))

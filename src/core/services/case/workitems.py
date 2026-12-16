@@ -36,6 +36,7 @@ from core.models.user import User
 from core.modules import ensure_module_enabled
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import _raise_if_clients_revoked
+from core.services.config import prefetch_block_ordered_fields
 from core.services.dashboard import log_activity
 from core.services.workitem_visibility import workitems_for_read
 
@@ -268,7 +269,9 @@ def build_inbox_sections(facility, user, params: QueryDict) -> dict[str, object]
     today = timezone.localdate()
     base_qs = (
         workitems_for_read(facility)
-        .select_related("client", "created_by", "assigned_to")
+        .select_related("client", "created_by", "assigned_to", "document_type")
+        # Each card renders the dynamic details of its type (Refs #2031).
+        .prefetch_related(prefetch_block_ordered_fields())
         .annotate(
             priority_order=Case(
                 When(priority=WorkItem.Priority.URGENT, then=Value(0)),
