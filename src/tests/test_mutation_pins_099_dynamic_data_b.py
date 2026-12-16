@@ -28,7 +28,8 @@ from django import forms
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 
-from core.models import DocumentType, DocumentTypeField, FieldGroup, FieldTemplate
+from core.models import DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, WorkItem
+from core.services.config import prefetch_block_ordered_fields
 from core.services.dynamic_data import (
     build_field_template_lookup,
     build_orphan_fields_display,
@@ -125,7 +126,8 @@ class TestBuildOrphanFieldsDisplayUnresolvedTemplate:
 
 
 class TestBuildFieldTemplateLookupDefaultOrdering:
-    def test_unordered_default_call_follows_sort_order_not_the_block_sequence(self, facility):
+    @pytest.mark.parametrize("prefetched", [False, True], ids=["queried", "prefetched"])
+    def test_unordered_default_call_follows_sort_order_not_the_block_sequence(self, facility, staff_user, prefetched):
         """Pin ``x_build_field_template_lookup__mutmut_1``: der Default von
         ``ordered`` wechselt von ``False`` auf ``True``. Aufrufer ohne
         explizites Kwarg (z. B. ``core/views/cases.py``) erwarten die
@@ -134,7 +136,7 @@ class TestBuildFieldTemplateLookupDefaultOrdering:
         ``sort_order`` und ein gruppiertes Feld mit hohem inneren
         ``sort_order``, aber niedriger Gruppen-Position, unterscheiden die
         beiden Reihenfolgen deterministisch."""
-        doc_type = DocumentType.objects.create(facility=facility, name="Block-vs-Sortierung")
+        doc_type = DocumentType.objects.create(facility=facility, name="Block-vs-Sortierung", entity_type="workitem")
         group = FieldGroup.objects.create(document_type=doc_type, name="Gruppe vorn", sort_order=0)
         ft_grouped = _ft(facility, "Feld in Gruppe")
         ft_free = _ft(facility, "Freies Feld")
@@ -144,6 +146,15 @@ class TestBuildFieldTemplateLookupDefaultOrdering:
         # ft_free (1) < ft_grouped (5) — Default-Reihenfolge: [free, grouped].
         _assign(doc_type, ft_grouped, field_group=group, sort_order=5)
         _assign(doc_type, ft_free, sort_order=1)
+        if prefetched:
+            task = WorkItem.objects.create(
+                facility=facility, created_by=staff_user, title="Prefetching row", document_type=doc_type
+            )
+            rows = WorkItem.objects.for_facility(facility).select_related("document_type")
+            doc_type = rows.prefetch_related(prefetch_block_ordered_fields()).get(pk=task.pk).document_type
+            # The prefetched list is in block order and serves the lookup without a query.
+            assert _count_queries(lambda: build_field_template_lookup(doc_type)) == 0
+            assert list(build_field_template_lookup(doc_type, ordered=True)) == [ft_grouped.slug, ft_free.slug]
 
         result = build_field_template_lookup(doc_type)
 

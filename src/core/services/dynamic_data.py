@@ -125,6 +125,9 @@ def build_field_template_lookup(document_type: DocumentType, *, ordered: bool = 
         qs = block_ordered_dtf_queryset(document_type)
     elif qs is None:
         qs = document_type.fields.select_related("field_template")
+    elif not ordered:
+        # Prefetched rows come in block order; unordered callers get ``sort_order``.
+        qs = sorted(qs, key=lambda dtf: dtf.sort_order)
     return {dtf.field_template.slug: dtf.field_template for dtf in qs}
 
 
