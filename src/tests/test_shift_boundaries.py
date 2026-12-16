@@ -179,3 +179,43 @@ def test_wall_clock_helper_excludes_both_day_and_night_ends():
         shift = TimeFilter(start_time=start, end_time=end)
         assert shift.covers_time(start)
         assert not shift.covers_time(end)
+
+
+# Rows that predate the package check can still hold windows without a duration.
+@pytest.mark.parametrize("empty_count", [1, 2], ids=["one-empty", "two-empty"])
+@pytest.mark.parametrize(
+    "day",
+    [date(2026, 10, 25), date(2026, 3, 29)],
+    ids=["autumn-repeated-hour", "spring-skipped-hour"],
+)
+def test_empty_windows_neither_hold_time_nor_move_a_shared_start(
+    facility, staff_user, doc_type_contact, empty_count, day
+):
+    empties = [
+        TimeFilter.objects.create(
+            facility=facility, label=f"Empty {index}", start_time=time(2, 45), end_time=time(2, 45), sort_order=index
+        )
+        for index in range(empty_count)
+    ]
+    regular = TimeFilter.objects.create(
+        facility=facility, label="Regular", start_time=time(2, 45), end_time=time(9), sort_order=empty_count
+    )
+    # The first 02:45 in autumn; in spring 02:45 does not exist and maps to 03:45 summer time.
+    start = datetime(2026, 10, 25, 0, 45, tzinfo=UTC) if day.month == 10 else datetime(2026, 3, 29, 1, 45, tzinfo=UTC)
+    inside = start + timedelta(minutes=5)
+    before = Event.objects.create(
+        facility=facility, document_type=doc_type_contact, occurred_at=start - timedelta(minutes=5)
+    )
+    record = Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=inside)
+    active = list(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
+
+    for window_list in (None, active):
+        assert get_time_range(day, regular, time_filters=window_list)[0].astimezone(UTC) == start
+        for empty in empties:
+            empty_start, empty_end = get_time_range(day, empty, time_filters=window_list)
+            assert empty_start == empty_end
+    assert current_shift(facility, now=inside) == Shift(day, regular)
+    assert current_tally_context(facility, now=inside).time_filter == regular
+    feed = build_feed_items(facility, day, "events", regular, staff_user)
+    assert {item["object"].pk for item in feed} == {record.pk}
+    assert before.pk not in {item["object"].pk for item in feed}

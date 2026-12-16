@@ -4,7 +4,7 @@ from datetime import UTC, datetime, time, timedelta
 from urllib.parse import urlencode
 
 from django.contrib.contenttypes.models import ContentType
-from django.db.models import Count, OuterRef, Q, Subquery
+from django.db.models import Count, F, OuterRef, Q, Subquery
 from django.db.models.functions import TruncHour
 from django.urls import reverse
 from django.utils import timezone
@@ -84,7 +84,10 @@ def window_lookups(start_dt, end_dt, field="occurred_at", *, time_filter=None):
 
 
 def _resolve_shift_start(naive_start, time_filter, time_filters):
-    """Use the predecessor's second occurrence only for a shared boundary."""
+    """Use the predecessor's second occurrence only for a shared boundary.
+
+    A window without a duration ends nowhere and is never a predecessor.
+    """
     zone = timezone.get_current_timezone()
     start = timezone.make_aware(naive_start)
     if not _is_ambiguous(naive_start, zone):
@@ -97,12 +100,16 @@ def _resolve_shift_start(naive_start, time_filter, time_filters):
             time_filter.facility_id is not None
             and TimeFilter.objects.for_facility(time_filter.facility_id)
             .filter(is_active=True, end_time=time_filter.start_time)
+            .exclude(start_time=F("end_time"))
             .exclude(pk=time_filter.pk)
             .exists()
         )
     else:
         shared = any(
-            other.pk != time_filter.pk and other.is_active and other.end_time == time_filter.start_time
+            other.pk != time_filter.pk
+            and other.is_active
+            and other.start_time != other.end_time
+            and other.end_time == time_filter.start_time
             for other in time_filters
         )
     return start.replace(fold=1) if time_filter.is_active and shared else start
@@ -129,6 +136,9 @@ def get_time_range(target_date, time_filter=None, *, time_filters=None):
         end_date = target_date + timedelta(days=1) if time_filter.start_time > time_filter.end_time else target_date
         naive_end = datetime.combine(end_date, time_filter.end_time)
         start_dt = _resolve_shift_start(naive_start, time_filter, time_filters)
+        if time_filter.start_time == time_filter.end_time:
+            # Both bounds on one instant, also inside the repeated autumn hour.
+            return start_dt, start_dt
     return start_dt, _resolve_window_end(naive_start, naive_end, start_dt)
 
 
