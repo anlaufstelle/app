@@ -899,6 +899,18 @@ class TestTenantModelScopeGuard:
             "Reload einer serverseitig ermittelten ``user_id`` aus dem Scan-Finding — "
             "kein Request-Input; die Facility steckt bereits im Finding."
         ),
+        "compliance/breach_detection.py:record_super_admin_login_alarm:User": (
+            "Locks the signed-in system account's own row by its resolved pk; "
+            "``role=SUPER_ADMIN`` is the selection, with or without an assigned facility (Refs #3316)."
+        ),
+        "compliance/breach_detection.py:_lock_finding_accounts:User": (
+            "Locks the accounts of server-side system findings by pk before the duplicate check; "
+            "the ids come from the system chain, not from request input (Refs #3316)."
+        ),
+        "compliance/breach_detection.py:record_system_finding:User": (
+            "Reloads the system account of a server-side system finding; "
+            "``role=SUPER_ADMIN`` is the selection, with or without an assigned facility (Refs #3316)."
+        ),
         "security/credentials.py:rotate_offline_salt:User": (
             "Signalfreies ``update()`` auf die EIGENE, bereits aufgeloeste PK des Users "
             "(Salt-Rotation im Credential-Widerruf, Refs #1965) — kein Request-Input. "
@@ -1007,8 +1019,15 @@ class TestTenantModelScopeGuard:
             "``facility__isnull=True`` ist hier die Auswahl, nicht ihr Fehlen."
         ),
         "compliance/breach_detection.py:_already_reported_system:AuditLog": (
-            "Dedup der installationsweiten (``facility=None``) Findings — gleicher "
-            "Grund wie beim Burst-Detektor daneben."
+            "Deduplicates the installation-wide (``facility=None``) findings, for the same "
+            "reason as the burst detector next to it. A warning an earlier release raised "
+            "for the same account in a facility's chain counts as reported (Refs #3316)."
+        ),
+        "compliance/breach_detection.py:_sign_in_scope:AuditLog": (
+            "System scan of sign-in failures: a system account's rows count by its current "
+            "role, in whichever chain an earlier release or a former role wrote them "
+            "(Refs #3316). Only the system scan passes ``None``; a facility's scan filters "
+            "by its facility and leaves these rows out."
         ),
         "compliance/breach_detection.py:count_failed_webhook_deliveries:AuditLog": (
             "Exit code of the installation-wide breach cron: counts failed webhook "

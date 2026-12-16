@@ -404,7 +404,7 @@ Diese Bewertung ist an die heutige Auswertungs-Granularität gebunden und **neu 
 Ein offline mitgenommener Personendatensatz liegt als AES-GCM-verschlüsseltes Bundle in der IndexedDB des Geräts ([ADR-022](adr/022-offline-snapshot-keys.md), [`offline.py`](../src/core/services/system/offline.py)) — mit Pseudonym, Notizen, Fall-Titeln und Ereignisdaten im entschlüsselbaren Klartext, solange die Session lebt. Wird die Person serverseitig anonymisiert, räumt das zunächst **nur den Server** ab; ohne eigenen Kanal erreicht kein Signal das Gerät:
 
 - Die Revalidierung beim nächsten Online-Kontakt (`revalidateCachedClient` in [`offline-bundles.js`](../src/static/js/offline-bundles.js)) purgt lokal nur bei **401/404/410**. Eine anonymisierte Person existiert aber weiter (die Zeile bleibt für Statistik-Aggregate stehen) und liefert **200**.
-- Und selbst dieses 200 wird bewusst **nicht** über den lokalen Stand geschrieben, solange zu der Person ungesyncte Änderungen offen sind (`"skipped"`-Zweig — sonst überschriebe ein Refresh nicht replizierte Arbeit). Genau dort überlebte der Klartext.
+- Und dieses 200 ersetzt den lokalen Stand nur, soweit keine ungesyncten Änderungen betroffen sind: Datensätze mit offenen Änderungen bleiben erhalten (sonst überschriebe ein Refresh nicht replizierte Arbeit). Genau dort überlebte der Klartext.
 
 Damit blieb der gelöschte Datenbestand bis zu 48 h (`BUNDLE_TTL_SECONDS`) auf dem Gerät lesbar. Bezug: #1476 (R20), #1493.
 

@@ -91,7 +91,7 @@
             </div>
             {% endif %}
             {% if h.type == "task" and h.object.assigned_to %}
-            <div class="mt-0.5 text-[12px] text-ink-soft">→ {{ h.object.assigned_to.display_name|default:h.object.assigned_to.username }}</div>
+            <div class="mt-0.5 text-[12px] text-ink-soft">→ {% record_user h.object.assigned_to h.object.facility_id %}</div>
             {% endif %}
         </div>
     {% if h.type == 'task' %}</a>{% else %}</div>{% endif %}

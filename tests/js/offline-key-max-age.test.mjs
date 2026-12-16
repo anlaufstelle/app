@@ -143,10 +143,21 @@ describe("bundle expiry fails closed", () => {
     ))("rejects expired/invalid expires_at %s at the %s gate", async (expiry, gate) => {
         await store.saveClientBundle({
             client: { pk: PK, pseudonym: "Test" }, cases: [], events: [], workitems: [],
-            schema_version: 4, generated_at: new Date(now).toISOString(), expires_at: expiry,
+            schema_version: store.BUNDLE_SCHEMA_VERSION, generated_at: new Date(now).toISOString(), expires_at: expiry,
         });
         if (gate === "read") expect(await store.getOfflineClient(PK)).toBeNull();
         else expect(await store.listOfflineClientsDetailed()).toEqual([]);
+    });
+
+    it("renders the same bundle at both gates while it is valid", async () => {
+        // Control: only the expiry rejects the rows above, not the schema.
+        await store.saveClientBundle({
+            client: { pk: PK, pseudonym: "Test" }, cases: [], events: [], workitems: [],
+            schema_version: store.BUNDLE_SCHEMA_VERSION, generated_at: new Date(now).toISOString(),
+            expires_at: new Date(now + 3600_000).toISOString(),
+        });
+        expect((await store.getOfflineClient(PK)).client.pseudonym).toBe("Test");
+        expect(await store.listOfflineClientsDetailed()).toHaveLength(1);
     });
 });
 

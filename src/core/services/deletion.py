@@ -10,12 +10,15 @@ Views.
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Case as CaseWhen
+from django.db.models import F, When
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from core.models import AuditLog, Case, Client, DeletionRequest, Event, User
+from core.services.account_labels import visible_account_q
 from core.services.audit import audit_event
 from core.services.targets import TARGET_CASE, TARGET_CLIENT, TARGET_EVENT
 
@@ -157,7 +160,13 @@ def eligible_deletion_confirmers(facility, *, exclude_user=None):
     qs = User.objects.filter(facility=facility, is_active=True, can_confirm_deletion=True)
     if exclude_user is not None and exclude_user.pk is not None:
         qs = qs.exclude(pk=exclude_user.pk)
-    return qs.order_by("display_name", "username")
+    # Names the facility may not see neither sort nor move: such accounts come last (Refs #3316).
+    visible = visible_account_q("", facility)
+    return qs.order_by(
+        CaseWhen(When(visible, then=F("display_name"))).asc(nulls_last=True),
+        CaseWhen(When(visible, then=F("username"))).asc(nulls_last=True),
+        "pk",
+    )
 
 
 def annotate_deletion_targets(requests, facility, user) -> None:

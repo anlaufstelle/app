@@ -35,35 +35,53 @@ def _alarms():
     return AuditLog.objects.filter(action=AuditLog.Action.SECURITY_VIOLATION)
 
 
-@pytest.mark.parametrize("excluded", ["old", "facility-event", "assigned-admin", "other-role"])
+@pytest.mark.parametrize("excluded", ["old", "assigned-staff", "other-role"])
 def test_system_scan_excludes_ineligible_failures(super_admin_user, facility, excluded):
-    """Only recent global failures of facility-less system admins count.
+    """Only recent failures of current system admins count.
 
     x_detect_super_admin_login_bursts__mutmut_10,
     x_detect_super_admin_login_bursts__mutmut_7,
     x_detect_super_admin_login_bursts__mutmut_8,
     x_detect_super_admin_login_bursts__mutmut_9.
+    Mutant numbers stem from the 0.99.7 delta; the detector changed in #3316
+    and the numbers are re-mapped by the next central mutation run.
     """
     # Leave fixture audit rows behind the replayed timeline; append old rows first.
     now = timezone.now() + LOCKOUT_WINDOW + timedelta(minutes=5)
-    if excluded in {"old", "facility-event"}:
-        _failures(
-            super_admin_user,
-            1,
-            facility=facility if excluded == "facility-event" else None,
-            timestamp=now - LOCKOUT_WINDOW - timedelta(seconds=1) if excluded == "old" else now,
-        )
+    if excluded == "old":
+        _failures(super_admin_user, 1, timestamp=now - LOCKOUT_WINDOW - timedelta(seconds=1))
         _failures(super_admin_user, LOCKOUT_THRESHOLD - 1, timestamp=now)
     else:
         user = User.objects.create_user(
             username="excluded-alarm-account",
-            role=User.Role.SUPER_ADMIN if excluded == "assigned-admin" else User.Role.STAFF,
-            facility=facility if excluded == "assigned-admin" else None,
+            role=User.Role.STAFF,
+            facility=facility if excluded == "assigned-staff" else None,
         )
         _failures(user, LOCKOUT_THRESHOLD, timestamp=now)
 
     with patch.object(breach_detection.timezone, "now", return_value=now):
         assert breach_detection.detect_super_admin_login_bursts() == []
+
+
+def test_system_scan_counts_failures_in_a_facility_chain(super_admin_user, facility):
+    """A system admin's failure in a facility chain counts towards the alarm.
+
+    Changed requirement (Refs #3316): the 0.99.7 pin excluded such a row
+    ("facility-event"). The account's current role decides now, as for the
+    other sign-in heuristics, so rows written before a deploy or a promotion
+    reach the threshold.
+    """
+    now = timezone.now() + LOCKOUT_WINDOW + timedelta(minutes=5)
+    _failures(super_admin_user, 1, facility=facility, timestamp=now)
+    _failures(super_admin_user, LOCKOUT_THRESHOLD - 1, timestamp=now)
+
+    with patch.object(breach_detection.timezone, "now", return_value=now):
+        (finding,) = breach_detection.detect_super_admin_login_bursts()
+    assert (finding["kind"], finding["user_id"], finding["count"]) == (
+        "super_admin_bruteforce",
+        super_admin_user.pk,
+        LOCKOUT_THRESHOLD,
+    )
 
 
 def test_immediate_alarm_rejects_a_facility_less_non_admin():
@@ -105,18 +123,29 @@ def test_immediate_alarm_locks_only_the_requested_account():
     assert locks
     for sql, params in locks:
         assert '"core_user"."id" = %s' in sql
-        assert '"core_user"."facility_id" IS NULL' in sql
+        assert '"core_user"."role" = %s' in sql
+        assert User.Role.SUPER_ADMIN in params
         assert target.pk in params
         assert other.pk not in params
 
 
-def test_immediate_alarm_rechecks_facility_on_the_stored_account(super_admin_user, facility):
-    """A stale facility-less instance cannot alarm after its stored account is assigned.
+def test_assignment_does_not_interrupt_the_account_burst(super_admin_user, facility):
+    _failures(super_admin_user, LOCKOUT_THRESHOLD)
+    User.objects.filter(pk=super_admin_user.pk).update(facility=facility)
+    assert super_admin_user.facility_id is None
+
+    assert breach_detection.record_super_admin_login_alarm(super_admin_user) == LOCKOUT_THRESHOLD
+    assert _alarms().get(facility=None).user_id == super_admin_user.pk
+
+
+def test_immediate_alarm_rechecks_role_on_the_stored_account(super_admin_user):
+    """A stale admin instance cannot alarm after its stored account loses the role.
 
     x_record_super_admin_login_alarm__mutmut_7.
     """
-    User.objects.filter(pk=super_admin_user.pk).update(facility=facility)
-    assert super_admin_user.facility_id is None
+    _failures(super_admin_user, LOCKOUT_THRESHOLD)
+    User.objects.filter(pk=super_admin_user.pk).update(role=User.Role.STAFF)
+    assert super_admin_user.is_super_admin
 
     assert breach_detection.record_super_admin_login_alarm(super_admin_user) is None
     assert not _alarms().exists()
@@ -136,11 +165,14 @@ def test_immediate_alarm_does_not_scan_another_accounts_burst(super_admin_user):
     assert not _alarms().exists()
 
 
-def test_system_finding_does_not_associate_a_facility_bound_account(staff_user):
-    """A global finding naming a facility account records no account association.
+@pytest.mark.parametrize("assigned", [True, False])
+def test_system_finding_does_not_associate_a_non_system_account(staff_user, assigned):
+    """A global finding naming a staff account records no account association.
 
     x_record_system_finding__mutmut_6.
     """
+    if not assigned:
+        User.objects.filter(pk=staff_user.pk).update(facility=None)
     finding = {
         "kind": "super_admin_bruteforce",
         "user_id": staff_user.pk,

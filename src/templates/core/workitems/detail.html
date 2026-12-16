@@ -110,7 +110,7 @@
         <div>
             <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Erstellt von" %}</h2>
             {% if workitem.created_by %}
-            <p class="text-sm font-medium">{{ workitem.created_by }}</p>
+            <p class="text-sm font-medium">{% record_user workitem.created_by workitem.facility_id %}</p>
             {% else %}
             <p class="text-sm font-medium text-ink-muted">–</p>
             {% endif %}
@@ -119,7 +119,7 @@
         {% if workitem.assigned_to %}
         <div>
             <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zugewiesen an" %}</h2>
-            <p class="text-sm font-medium">{{ workitem.assigned_to }}</p>
+            <p class="text-sm font-medium">{% record_user workitem.assigned_to workitem.facility_id %}</p>
         </div>
         {% endif %}
 

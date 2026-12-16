@@ -188,7 +188,7 @@ class WebAuthnRegistrationCompleteView(_RequireVerifiedSessionAndTOTPMixin, Comp
                 AuditLog.Action.WEBAUTHN_REGISTERED,
                 target_obj=self.request.user,
                 detail={"event": "webauthn_registered"},
-                facility=getattr(self.request.user, "facility", None),
+                facility=self.request.user.audit_facility,
             )
         return response
 
@@ -224,7 +224,7 @@ class WebAuthnAuthenticationCompleteView(CompleteCredentialAuthenticationView):
             AuditLog.Action.MFA_VERIFIED,
             target_obj=self.request.user,
             detail={"mode": "passkey"},
-            facility=getattr(self.request.user, "facility", None),
+            facility=self.request.user.audit_facility,
         )
         self.request.session["mfa_verified"] = True
 
@@ -253,6 +253,6 @@ class WebAuthnAuthenticationCompleteView(CompleteCredentialAuthenticationView):
                 AuditLog.Action.WEBAUTHN_FAILED,
                 target_obj=self.request.user,
                 detail={"event": "webauthn_assertion_failed", "code": exc.code},
-                facility=getattr(self.request.user, "facility", None),
+                facility=self.request.user.audit_facility,
             )
         return super().handle_exception(exc)

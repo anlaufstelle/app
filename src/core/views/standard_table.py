@@ -10,6 +10,7 @@ from django.utils.functional import cached_property
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods
 
+from core.services.account_labels import account_name_relation, visible_account_q
 from core.services.extended_list_tables import EXTENDED_LISTS, list_facility
 from core.services.list_columns import CREATOR_COLUMN, LEGACY_CREATOR_LISTS, column_configuration, list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering
@@ -55,7 +56,12 @@ class StandardTableMixin(FilteredPaginatedListMixin):
         if term and self.search_fields:
             condition = Q()
             for field in self.search_fields:
-                condition |= Q(**{f"{field}__icontains": term})
+                match = Q(**{f"{field}__icontains": term})
+                relation = account_name_relation(queryset.model, field)
+                if relation and not self.table_spec.is_system:
+                    # A hidden account's name finds nothing, as an unknown one (Refs #3316).
+                    match &= visible_account_q(relation, self.request.current_facility)
+                condition |= match
             queryset = queryset.filter(condition)
         return apply_list_ordering(queryset, self.request, self.table_kind)
 

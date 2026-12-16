@@ -1070,9 +1070,9 @@
                 }
                 return replay();
             },
-            // Nach einer Replay-Runde den lokalen Cache mit dem Server abgleichen
-            // (refetcht NUR, wenn keine unsynced/conflict-Events mehr offen sind —
-            // revalidateCachedClient überspringt sonst) und neu rendern.
+            // After a replay round, compare the stored copy with the server and
+            // render again. The refresh also runs while unsent or conflicting
+            // records wait; it keeps them (Refs #3316).
             async _reconcile() {
                 try {
                     if (

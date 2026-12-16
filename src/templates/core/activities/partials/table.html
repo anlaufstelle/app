@@ -48,7 +48,7 @@
                         {% elif column.base == "person" %}
                             {{ activity.feed_person|default:"—" }}
                         {% elif column.base == "created_by" %}
-                            {% if activity.actor and activity.actor.facility_id == activity.facility_id %}{{ activity.actor.get_short_name|default:activity.actor.username }}{% else %}—{% endif %}
+                            {% if activity.actor|account_shown:activity.facility_id %}{{ activity.actor.get_short_name|default:activity.actor.username }}{% else %}—{% endif %}
                         {% endif %}
                         {% endtable_value %}
                     {% endif %}

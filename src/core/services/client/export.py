@@ -26,6 +26,7 @@ from core.models import (
 from core.models import Case as CaseModel
 from core.models.attachment import owner_field_name
 from core.models.event import BILLABLE_HISTORY_KEY
+from core.services.account_labels import account_text, account_visible
 from core.services.client.targets import (
     client_activity_targets_q,
     client_and_case_targets_q,
@@ -40,9 +41,17 @@ from core.utils.formatting import isoformat_or_none as _isoformat
 from core.utils.formatting import minute_time_or_none
 
 
-def _username(user):
-    """Username eines optionalen User-FKs (``None`` bei ``SET_NULL``-Waisen)."""
-    return user.username if user else None
+def _username(user, facility_id):
+    """Username of an optional account (``None`` for ``SET_NULL`` orphans).
+
+    The export names accounts by the facility views' rule: a hidden account
+    reads as unavailable (Art. 15(4) GDPR, Refs #3316).
+    """
+    if user is None:
+        return None
+    return (
+        user.username if account_visible(user.role, user.facility_id, facility_id) else account_text(user, facility_id)
+    )
 
 
 def _soft_delete_meta(obj):
@@ -56,7 +65,7 @@ def _soft_delete_meta(obj):
     return {
         "is_deleted": obj.is_deleted,
         "deleted_at": _isoformat(obj.deleted_at),
-        "deleted_by": _username(obj.deleted_by),
+        "deleted_by": _username(obj.deleted_by, obj.facility_id),
     }
 
 
@@ -181,7 +190,7 @@ def _gather_attachments(owner, attachment_index=None):
             "file_size": attachment.file_size,
             "mime_type": attachment.detected_mime or attachment.mime_type,
             "uploaded_at": attachment.created_at.isoformat(),
-            "uploaded_by": _username(attachment.created_by),
+            "uploaded_by": _username(attachment.created_by, attachment.facility_id),
             "is_current": attachment.is_current,
             "superseded_at": _isoformat(attachment.superseded_at),
             "removed_at": _isoformat(attachment.deleted_at),
@@ -318,14 +327,14 @@ def _gather_client_fields(client):
         "k_anonymized": client.k_anonymized,
         "created_at": client.created_at.isoformat(),
         "updated_at": client.updated_at.isoformat(),
-        "created_by": _username(client.created_by),
+        "created_by": _username(client.created_by, client.facility_id),
         **_soft_delete_meta(client),
     }
     if client.processing_restricted:
         fields["processing_restriction"] = {
             "reason": client.get_processing_restriction_reason_display(),
             "set_at": _isoformat(client.processing_restricted_at),
-            "set_by": _username(client.processing_restricted_by),
+            "set_by": _username(client.processing_restricted_by, client.facility_id),
         }
     # M2 P7 (Refs #1058): dynamische Felder gehoeren in die Auskunft, sobald der
     # Datensatz einen Typ traegt (P4b-Befund). Ohne Typ bleibt das Dict exakt so
@@ -406,7 +415,7 @@ def _serialize_event(event, attachment_index=None):
     entry = {
         "document_type": event.document_type.name,
         "occurred_at": event.occurred_at.isoformat(),
-        "created_by": _username(event.created_by),
+        "created_by": _username(event.created_by, event.facility_id),
         "data": decrypted_data,
         # Refs #1752: Kleinfelder, die bisher fehlten. ``case``/``episode``
         # ordnen das Ereignis fuer die betroffene Person nachvollziehbar ein,
@@ -427,7 +436,7 @@ def _serialize_event(event, attachment_index=None):
         # wie bei Fall und Person NICHT redigiert; ``None`` steht fuer die
         # System-Loeschung durch den Aufbewahrungslauf.
         "deleted_at": _isoformat(event.deleted_at),
-        "deleted_by": _username(event.deleted_by),
+        "deleted_by": _username(event.deleted_by, event.facility_id),
         "created_at": event.created_at.isoformat(),
         "updated_at": event.updated_at.isoformat(),
     }
@@ -493,8 +502,8 @@ def _gather_cases(client, attachment_index=None, *, is_deleted=False):
             # Refs #1752: ``updated_at`` + Papierkorb-Metadaten fehlten.
             "updated_at": case.updated_at.isoformat(),
             "closed_at": _isoformat(case.closed_at),
-            "lead_user": _username(case.lead_user),
-            "created_by": _username(case.created_by),
+            "lead_user": _username(case.lead_user, case.facility_id),
+            "created_by": _username(case.created_by, case.facility_id),
             # Refs #1818 (ADR-044 P3a): ``is_deleted`` allein beantwortet nicht,
             # ob die Inhalte noch existieren — nach Fristablauf bleibt die Zeile
             # stehen und wird redigiert. Ohne den Tilgungsstempel laese sich ein
@@ -605,7 +614,7 @@ def _gather_event_history(event_ids):
         {
             "action": entry.get_action_display(),
             "changed_at": entry.changed_at.isoformat(),
-            "changed_by": _username(entry.changed_by),
+            "changed_by": _username(entry.changed_by, entry.event.facility_id),
             "event": {
                 "document_type": entry.event.document_type.name,
                 "occurred_at": entry.event.occurred_at.isoformat(),
@@ -661,8 +670,8 @@ def _gather_deletion_requests(facility, client, event_ids):
             "target_type": dr.get_target_type_display(),
             "status": dr.get_status_display(),
             "reason": dr.reason,
-            "requested_by": _username(dr.requested_by),
-            "reviewed_by": _username(dr.reviewed_by),
+            "requested_by": _username(dr.requested_by, dr.facility_id),
+            "reviewed_by": _username(dr.reviewed_by, dr.facility_id),
             "created_at": dr.created_at.isoformat(),
             "reviewed_at": _isoformat(dr.reviewed_at),
         }
@@ -783,8 +792,8 @@ def _gather_rectification_requests(facility, client):
             # koennen (Review-Befund #1796).
             "reason": decode_rectification_text(rr.reason) if rr.reason is not None else None,
             "review_note": decode_rectification_text(rr.review_note) if rr.review_note is not None else None,
-            "requested_by": _username(rr.requested_by),
-            "reviewed_by": _username(rr.reviewed_by),
+            "requested_by": _username(rr.requested_by, rr.facility_id),
+            "reviewed_by": _username(rr.reviewed_by, rr.facility_id),
             "created_at": _isoformat(rr.created_at),
             "reviewed_at": _isoformat(rr.reviewed_at),
         }
@@ -810,8 +819,8 @@ def _gather_workitems(client):
             "item_type": wi.get_item_type_display(),
             "status": wi.get_status_display(),
             "priority": wi.get_priority_display(),
-            "created_by": _username(wi.created_by),
-            "assigned_to": _username(wi.assigned_to),
+            "created_by": _username(wi.created_by, wi.facility_id),
+            "assigned_to": _username(wi.assigned_to, wi.facility_id),
             "created_at": wi.created_at.isoformat(),
             "updated_at": wi.updated_at.isoformat(),
             "completed_at": _isoformat(wi.completed_at),
@@ -842,7 +851,7 @@ def _gather_episodes(client):
             "started_at": episode.started_at.isoformat(),
             "ended_at": _isoformat(episode.ended_at),
             "created_at": episode.created_at.isoformat(),
-            "created_by": _username(episode.created_by),
+            "created_by": _username(episode.created_by, client.facility_id),
             **_soft_delete_meta(episode),
         }
         for episode in episodes
@@ -872,7 +881,7 @@ def _gather_outcome_goals(client):
             "is_achieved": goal.is_achieved,
             "achieved_at": _isoformat(goal.achieved_at),
             "created_at": goal.created_at.isoformat(),
-            "created_by": _username(goal.created_by),
+            "created_by": _username(goal.created_by, client.facility_id),
             "milestones": [
                 {
                     "title": milestone.title,
@@ -919,7 +928,7 @@ def _gather_activities(facility, client, event_ids):
             "verb": activity.get_verb_display(),
             "summary": render_activity_summary(activity),
             "target": activity.target_type.name,
-            "actor": _username(activity.actor),
+            "actor": _username(activity.actor, activity.facility_id),
             "occurred_at": activity.occurred_at.isoformat(),
         }
         for activity in activities
@@ -983,9 +992,9 @@ def _gather_legal_holds(facility, client, event_ids):
             "is_active": hold.is_active,
             "expires_at": _isoformat(hold.expires_at),
             "created_at": hold.created_at.isoformat(),
-            "created_by": _username(hold.created_by),
+            "created_by": _username(hold.created_by, hold.facility_id),
             "dismissed_at": _isoformat(hold.dismissed_at),
-            "dismissed_by": _username(hold.dismissed_by),
+            "dismissed_by": _username(hold.dismissed_by, hold.facility_id),
         }
         for hold in holds
     ]

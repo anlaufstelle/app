@@ -68,6 +68,7 @@ class SudoModeView(LoginRequiredMixin, View):
                 AuditLog.Action.SUDO_MODE_FAILED,
                 target_obj=request.user,
                 detail={"factor": "password"},
+                facility=request.user.audit_facility,
             )
             messages.error(request, _("Passwort ist nicht korrekt."), extra_tags="sudo-auth-error")
             return self._render_form(request, next_url, status=403, invalid_factor="password")
@@ -81,6 +82,7 @@ class SudoModeView(LoginRequiredMixin, View):
                 AuditLog.Action.SUDO_MODE_FAILED,
                 target_obj=request.user,
                 detail={"factor": "otp"},
+                facility=request.user.audit_facility,
             )
             messages.error(
                 request,
@@ -95,5 +97,6 @@ class SudoModeView(LoginRequiredMixin, View):
             AuditLog.Action.SUDO_MODE_ENTERED,
             target_obj=request.user,
             detail={"next": next_url},
+            facility=request.user.audit_facility,
         )
         return redirect(next_url)

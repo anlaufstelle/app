@@ -111,7 +111,8 @@
     <svg aria-hidden="true" class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
     <span class="font-semibold">{% trans "Verarbeitung eingeschränkt (Art. 18 DSGVO)" %}</span>
     <span>
-        {% blocktrans with grund=client.get_processing_restriction_reason_display datum=client.processing_restricted_at|date:"DATETIME_FORMAT" person=client.processing_restricted_by.display_name|default:client.processing_restricted_by.username|default:"–" %}{{ grund }} — gesetzt am {{ datum }} durch {{ person }}. Die Daten bleiben gespeichert, dürfen aber außerhalb des Berichtigungsverfahrens nicht geändert oder weiterverwendet werden.{% endblocktrans %}
+        {% if client.processing_restricted_by %}{% record_user client.processing_restricted_by client.facility_id plain=True as person %}{% else %}{% firstof "–" as person %}{% endif %}
+        {% blocktrans with grund=client.get_processing_restriction_reason_display datum=client.processing_restricted_at|date:"DATETIME_FORMAT" person=person %}{{ grund }} — gesetzt am {{ datum }} durch {{ person }}. Die Daten bleiben gespeichert, dürfen aber außerhalb des Berichtigungsverfahrens nicht geändert oder weiterverwendet werden.{% endblocktrans %}
     </span>
     {% if user.is_staff_or_above %}
     <form method="post" action="{% url 'core:client_lift_processing_restriction' client.pk %}" class="ml-auto">
@@ -142,7 +143,8 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
     <span class="font-semibold">{% trans "Löschung beantragt" %}</span>
     {% endif %}
     <span>
-        {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=pending_deletion_request.requested_by.display_name|default:pending_deletion_request.requested_by.username|default:"–" %}am {{ datum }} durch {{ person }} — wartet auf Bestätigung durch eine zweite berechtigte Person (Vier-Augen-Prinzip).{% endblocktrans %}
+        {% if pending_deletion_request.requested_by %}{% record_user pending_deletion_request.requested_by pending_deletion_request.facility_id plain=True as person %}{% else %}{% firstof "–" as person %}{% endif %}
+        {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=person %}am {{ datum }} durch {{ person }} — wartet auf Bestätigung durch eine zweite berechtigte Person (Vier-Augen-Prinzip).{% endblocktrans %}
     </span>
     {# Refs #1736 (B): Rückkanal — wer die Liste sehen darf, kommt von hier hin. #}
     {% if user.can_access_deletion_requests %}
@@ -218,7 +220,7 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-soft">{{ event.document_type.name }}</span>
                     {% if event.pk in active_legal_hold_event_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
                     {% if event.created_by %}
-                    <span class="ml-auto text-[12px] text-ink-muted">{{ event.created_by.display_name|default:event.created_by.username }}</span>
+                    <span class="ml-auto text-[12px] text-ink-muted">{% record_user event.created_by event.facility_id %}</span>
                     {% endif %}
                     <svg aria-hidden="true" class="w-3.5 h-3.5 text-ink-muted" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                 </div>
@@ -257,7 +259,7 @@ und Badge sagen, WAS beantragt ist (und wohin zusammengeführt würde).{% endcom
                 </div>
                 {% if case.pk in active_legal_hold_case_ids %}<div class="mt-1">{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}</div>{% endif %}
                 {% if case.lead_user %}
-                <div class="mt-1 text-[12px] text-ink-muted">{{ case.lead_user }}</div>
+                <div class="mt-1 text-[12px] text-ink-muted">{% record_user case.lead_user case.facility_id %}</div>
                 {% endif %}
             </a>
             {% endfor %}

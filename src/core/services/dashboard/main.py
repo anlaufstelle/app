@@ -29,6 +29,7 @@ from core.modules import module_enabled
 from core.services.audit.filters import SYSTEM_CRITICAL_ACTIONS
 from core.services.file_vault.quota import facility_storage_usage, storage_warning
 from core.services.review_counts import PendingReviewCounts
+from core.services.user_access import manageable_users
 from core.services.workitem_visibility import workitems_for_read
 
 
@@ -102,10 +103,12 @@ def facility_admin_dashboard_context(user, facility) -> dict:
     # ``User.has_confirmed_totp_device`` zu befragen — die kostete eine eigene
     # Query pro aktivem Nutzer (N+1 auf einer Seite, die jede Leitung bei jedem
     # Aufruf von /administration/ sieht).
-    users_qs = User.objects.filter(facility=facility, is_active=True).annotate(
-        hat_bestaetigtes_totp=Exists(EncryptedTOTPDevice.objects.filter(user=OuterRef("pk"), confirmed=True))
+    users_qs = (
+        manageable_users(facility)
+        .filter(is_active=True)
+        .annotate(has_totp=Exists(EncryptedTOTPDevice.objects.filter(user=OuterRef("pk"), confirmed=True)))
     )
-    users_without_mfa = users_qs.filter(hat_bestaetigtes_totp=False).count()
+    users_without_mfa = users_qs.filter(has_totp=False).count()
 
     warnings: list[str] = []
     try:

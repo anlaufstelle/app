@@ -1,4 +1,4 @@
-{% load i18n %}
+{% load i18n core_tags %}
 <dl class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
     {% for column in list_columns.columns %}
     {% if column.base == "reason" %}
@@ -9,7 +9,7 @@
     {% elif column.base == "requested_by" and dr.status != "approved" and dr.status != "rejected" %}
     <div>
         <dt class="inline">{% trans "Beantragt von:" %}</dt>
-        <dd class="inline">{% if dr.requested_by %}{{ dr.requested_by.get_full_name|default:dr.requested_by.username }}{% else %}–{% endif %}</dd>
+        <dd class="inline">{% if dr.requested_by %}{% record_user dr.requested_by dr.facility_id %}{% else %}–{% endif %}</dd>
     </div>
     {% elif column.base == "created_at" and dr.status == "pending" %}
     <div>
@@ -19,7 +19,7 @@
     {% elif column.base == "reviewed_by" and dr.reviewed_by %}
     <div>
         <dt class="inline">{% trans "Geprüft von:" %}</dt>
-        <dd class="inline">{{ dr.reviewed_by.get_full_name|default:dr.reviewed_by.username }}</dd>
+        <dd class="inline">{% record_user dr.reviewed_by dr.facility_id %}</dd>
     </div>
     {% elif column.base == "reviewed_at" and dr.reviewed_at %}
     <div>

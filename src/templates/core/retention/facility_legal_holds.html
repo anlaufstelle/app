@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags table_links %}
+{% load i18n core_tags nav_tags table_links %}
 
 {% block title %}{% trans "Legal Holds" %} – Anlaufstelle{% endblock %}
 
@@ -53,7 +53,7 @@
                         {% endtable_value %}
                     </td>
                 {% elif column.base == "created_by" %}
-                <td data-label="{% trans 'Gesetzt von' %}">{% table_value row_link column.linked hold.created_by %}{{ hold.created_by }}{% endtable_value %}</td>
+                <td data-label="{% trans 'Gesetzt von' %}">{% table_value row_link column.linked hold.created_by %}{% record_user hold.created_by hold.facility_id %}{% endtable_value %}</td>
                 {% elif column.base == "created_at" %}
                 <td data-label="{% trans 'Gesetzt am' %}">{% table_value row_link column.linked %}{{ hold.created_at|date:"DATETIME_FORMAT" }}{% endtable_value %}</td>
                 {% endif %}

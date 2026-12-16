@@ -34,6 +34,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from core.models import AuditLog, ShiftHandoverNote, TimeFilter
+from core.services.account_labels import account_text
 from core.services.audit import audit_event
 from core.services.events import current_tally_context, get_time_range
 from core.services.file_vault import encrypt_field, safe_decrypt
@@ -611,7 +612,11 @@ def _build_block(facility, shift: Shift, kind: str, *, now, time_filters) -> Not
         label=shift.label,
         range_label=_range_label_from(fenster, shift),
         text=decrypt_note(note),
-        author=str(note.updated_by or note.author) if note is not None and (note.updated_by or note.author) else None,
+        author=(
+            account_text(note.updated_by or note.author, facility.pk)
+            if note is not None and (note.updated_by or note.author)
+            else None
+        ),
         updated_at=note.updated_at if note is not None else None,
         editable=offen,
         editable_until=fenster.editable_until,

@@ -98,7 +98,7 @@ def _audit_backup_use(request, user) -> int:
         AuditLog.Action.BACKUP_CODES_USED,
         target_obj=user,
         detail={"remaining": remaining},
-        facility=user.facility,
+        facility=user.audit_facility,
     )
     return remaining
 
@@ -288,7 +288,7 @@ class MFASetupView(LoginRequiredMixin, TemplateView):
                 AuditLog.Action.BACKUP_CODES_GENERATED,
                 target_obj=request.user,
                 detail={"count": len(codes)},
-                facility=getattr(request.user, "facility", None),
+                facility=request.user.audit_facility,
             )
             messages.info(
                 request,
@@ -377,7 +377,6 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
         device = current_totp_device(request.user)
         if device is None:
             return redirect("mfa_setup")
-        facility = getattr(request.user, "facility", None)
 
         if mode == "backup":
             # Backup codes are case-sensitive; weak legacy formats are rejected.
@@ -411,7 +410,7 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
                 AuditLog.Action.MFA_VERIFIED,
                 target_obj=request.user,
                 detail={"mode": "totp"},
-                facility=facility,
+                facility=request.user.audit_facility,
             )
             request.session["mfa_verified"] = True
             return self._success_redirect(request)
@@ -421,7 +420,7 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
             AuditLog.Action.MFA_FAILED,
             target_obj=request.user,
             detail={"event": "mfa_token_invalid", "mode": mode},
-            facility=facility,
+            facility=request.user.audit_facility,
         )
         messages.error(
             request,
@@ -646,7 +645,7 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
             AuditLog.Action.MFA_BACKUP_REGENERATE_DENIED,
             target_obj=request.user,
             detail={"reason": reason},
-            facility=getattr(request.user, "facility", None),
+            facility=request.user.audit_facility,
         )
 
     def _deny(self, request, reason, message, *, token_error=False):
@@ -704,7 +703,7 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
                     AuditLog.Action.BACKUP_CODES_REGENERATED,
                     target_obj=locked,
                     detail={"count": len(codes)},
-                    facility=locked.facility,
+                    facility=locked.audit_facility,
                 )
                 transaction.on_commit(
                     partial(_send_regeneration_notice, address),

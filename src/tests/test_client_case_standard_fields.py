@@ -120,7 +120,7 @@ def test_offline_schema_and_role_filtered_text(text_record, facility, client_ide
     entity, record, field = text_record
     for user in (staff_user, assistant_user):
         data = build_client_offline_bundle(user, facility, client_identified)
-        assert data["schema_version"] == 4
+        assert data["schema_version"] == 5
         if entity == "case" and user == assistant_user:
             # Assistants see no case online, so the bundle carries none.
             assert data["cases"] == []

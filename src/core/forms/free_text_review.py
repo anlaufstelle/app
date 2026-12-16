@@ -7,9 +7,9 @@ from django.http import QueryDict
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from core.models import User
 from core.services.free_text_review import TARGET_LABELS
 from core.services.sensitive_patterns import PATTERN_LABELS
+from core.services.user_access import manageable_users
 
 
 class ReviewFilterForm(forms.Form):
@@ -35,7 +35,7 @@ class ReviewFilterForm(forms.Form):
             ("", _("Alle")),
             *(
                 (str(person.pk), person.display_name or person.username)
-                for person in User.objects.filter(facility=facility, pk__in=editor_ids).order_by("username")
+                for person in manageable_users(facility).filter(pk__in=editor_ids).order_by("username")
             ),
         ]
         # A selection made for another model (HTMX model switch, stale link) is dropped, not rejected.

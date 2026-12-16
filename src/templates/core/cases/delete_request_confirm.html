@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% trans "Fall löschen" %} – Anlaufstelle{% endblock %}
 
@@ -53,7 +53,7 @@
     <div class="bg-canvas border border-subtle rounded-[10px] p-4 mb-5" data-testid="case-delete-confirmers">
         <p class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Bestätigen können" %}</p>
         <p class="text-[13px] text-ink-soft">
-            {% for confirmer in confirmers %}{{ confirmer.display_name|default:confirmer.username }}{% if not forloop.last %}, {% endif %}{% endfor %}
+            {% for confirmer in confirmers %}{% record_user confirmer request.current_facility.pk plain=True %}{% if not forloop.last %}, {% endif %}{% endfor %}
         </p>
     </div>
     {% endif %}
@@ -62,7 +62,8 @@
     {% if pending_deletion_request %}
     <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-5" role="status" data-testid="case-delete-already-pending">
         <p class="text-[13px] text-amber-800">
-            {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=pending_deletion_request.requested_by.display_name|default:pending_deletion_request.requested_by.username|default:"–" %}Für diesen Fall läuft bereits ein Löschantrag vom {{ datum }} (gestellt von {{ person }}). Er wartet auf Bestätigung durch eine zweite berechtigte Person; ein weiterer Antrag ist nicht möglich.{% endblocktrans %}
+            {% if pending_deletion_request.requested_by %}{% record_user pending_deletion_request.requested_by pending_deletion_request.facility_id plain=True as person %}{% else %}{% firstof "–" as person %}{% endif %}
+            {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=person %}Für diesen Fall läuft bereits ein Löschantrag vom {{ datum }} (gestellt von {{ person }}). Er wartet auf Bestätigung durch eine zweite berechtigte Person; ein weiterer Antrag ist nicht möglich.{% endblocktrans %}
         </p>
     </div>
     {# R1 (Refs #1802): kein zweiter Weg zurück — der Rücklink oben zeigt auf dasselbe Ziel. #}

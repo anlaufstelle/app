@@ -6,17 +6,19 @@ spezielles save_model fuer SETTINGS_CHANGE-AuditLog (Refs #893).
 
 from django.contrib import admin
 from django.db import transaction
+from django.db.models import Q
 from unfold.admin import ModelAdmin
 
-from core.admin.mixins import FacilityScopedAdminMixin
+from core.admin.mixins import AccountNameAdminMixin, FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.facility_settings import SettingsAdminForm
 from core.models import AuditLog, Settings, StatisticsSnapshot
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS
+from core.services.account_labels import facility_audit_detail, visible_account_q
 
 
 @admin.register(AuditLog, site=anlaufstelle_admin_site)
-class AuditLogAdmin(FacilityScopedAdminMixin, ModelAdmin):
+class AuditLogAdmin(AccountNameAdminMixin, FacilityScopedAdminMixin, ModelAdmin):
     list_display = ("action", "user", "actor", "target_type", "target_id", "timestamp", "facility")
     list_filter = ("action", "facility")
     date_hierarchy = "timestamp"
@@ -33,6 +35,32 @@ class AuditLogAdmin(FacilityScopedAdminMixin, ModelAdmin):
         "timestamp",
     )
     search_fields = ("user__username", "actor__username", "target_type", "detail")
+
+    @admin.display(description=AuditLog._meta.get_field("detail").verbose_name)
+    def account_detail(self, obj):
+        return facility_audit_detail(obj)
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        if self._names_all_accounts(request):
+            return fields
+        return list(dict.fromkeys("account_detail" if name == "detail" else name for name in fields))
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return fields if self._names_all_accounts(request) else [*fields, "account_detail"]
+
+    def get_search_results(self, request, queryset, search_term):
+        if self._names_all_accounts(request) or not search_term:
+            return super().get_search_results(request, queryset, search_term)
+        # Refs #3316: hidden names and the detail of their rows find nothing.
+        facility = getattr(request, "current_facility", None)
+        shown = (Q(user__isnull=True) | visible_account_q("user__", facility)) & (
+            Q(actor__isnull=True) | visible_account_q("actor__", facility)
+        )
+        matches = self.visible_account_search(request, queryset, search_term, ("user", "actor"))
+        others = queryset.filter(Q(target_type__icontains=search_term) | (Q(detail__icontains=search_term) & shown))
+        return (matches | others).distinct(), True
 
     def has_add_permission(self, request):
         return False

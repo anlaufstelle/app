@@ -107,7 +107,7 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
                 self.request,
                 AuditLog.Action.LOGIN_FAILED,
                 user=user,
-                facility=getattr(user, "facility", None),
+                facility=user.audit_facility,
                 detail={
                     "message": "Login blockiert durch Account-Lockout",
                     "username": user.username,

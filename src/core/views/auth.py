@@ -127,7 +127,7 @@ class CustomLoginView(auth_views.LoginView):
                 self.request,
                 AuditLog.Action.LOGIN_FAILED,
                 user=user,
-                facility=getattr(user, "facility", None),
+                facility=user.audit_facility,
                 detail={
                     "message": "Login blockiert durch Account-Lockout",
                     "username": user.username,
@@ -154,7 +154,7 @@ class CustomLoginView(auth_views.LoginView):
                 self.request,
                 AuditLog.Action.LOGIN_FAILED,
                 user=user,
-                facility=login_facility,
+                facility=user.audit_facility,
                 detail={
                     "message": "Login blockiert — Einrichtung archiviert",
                     "username": user.username,
@@ -293,7 +293,7 @@ class RateLimitedPasswordResetView(auth_views.PasswordResetView):
             ]
             matched_user = matches[0] if len(matches) == 1 else None
             if matched_user is not None:
-                facility = getattr(matched_user, "facility", None)
+                facility = matched_user.audit_facility
         except Exception:
             # Auth-Signal-Receiver dürfen den Flow nie kippen.
             logger.exception("Password-Reset User-Lookup fehlgeschlagen")
@@ -470,7 +470,7 @@ class OfflineKeySaltView(LoginRequiredMixin, View):
             request,
             AuditLog.Action.OFFLINE_KEY_FETCH,
             target_obj=request.user,
-            facility=request.user.facility,
+            facility=request.user.audit_facility,
             detail={"event": "offline_key_salt_fetched"},
         )
         # Fetch hides the native redirect location from the scripted login.

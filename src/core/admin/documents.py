@@ -387,6 +387,8 @@ class QuickTemplateAdmin(FacilityScopedAdminMixin, ModelAdmin):
     search_fields = ("name",)
     autocomplete_fields = ("document_type",)
     readonly_fields = ("created_at",)
+    # Authorship is set on creation and kept; no account choice (Refs #3316).
+    exclude = ("created_by",)
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):

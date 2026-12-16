@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 from psycopg.types.multirange import Multirange
 from psycopg.types.range import Range
 
-from core.models import Client, DocumentType, Event, TimeFilter, User
+from core.models import Client, DocumentType, Event, TimeFilter
 from core.modules import module_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
@@ -29,6 +29,7 @@ from core.services.list_periods import period_date as _date_value
 from core.services.list_periods import period_segments, period_text, resolve_list_period
 from core.services.list_periods import period_url_params as event_list_url_params
 from core.services.system.bans import active_ban_event_ids, can_filter_active_bans
+from core.services.user_access import manageable_users
 from core.services.workitem_visibility import readable_person_filter
 
 FIXED_EXCLUSIONS = {
@@ -51,9 +52,7 @@ def event_list_options(facility, user):
         "cases": cases_with_live_client().for_facility(facility).only("id", "title")
         if user.is_staff_or_above and module_enabled(facility, "cases")
         else [],
-        "creators": User.objects.filter(facility=facility).only(
-            "id", "username", "display_name", "first_name", "last_name"
-        ),
+        "creators": manageable_users(facility).only("id", "username", "display_name", "first_name", "last_name"),
         "time_filters": TimeFilter.objects.for_facility(facility),
     }
 

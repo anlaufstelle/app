@@ -3,6 +3,7 @@
 from django.db.models import Q
 
 from core.models import Activity, Client, TimeFilter
+from core.services.account_labels import visible_account_q
 from core.services.dashboard.activity import TARGET_TYPE_LABELS
 from core.services.day_window import selected_list_day
 from core.services.events.feed import activities_for_feed_read, event_targets_for_activity
@@ -58,7 +59,7 @@ def activity_list(facility, user, params):
     if q:
         people = Client.objects.for_facility(facility).filter(is_active=True, is_deleted=False, pseudonym__icontains=q)
         events = event_targets_for_activity(facility, user).filter(client__in=people, is_anonymous=False)
-        actor = Q(actor__facility=facility) & (
+        actor = visible_account_q("actor__", facility) & (
             Q(actor__first_name__icontains=q) | Q(actor__first_name="", actor__username__icontains=q)
         )
         queryset = queryset.filter(

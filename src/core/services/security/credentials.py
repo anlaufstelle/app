@@ -262,7 +262,7 @@ def _write_audit(user, reason: RevocationReason, request) -> None:
     Inventar-Guard ``TestAuditDetailKeyInventory`` (Refs #1944) den Schluessel
     sieht — ohne Ausführung des Schreibpunkts.
     """
-    facility = getattr(user, "facility", None)
+    facility = getattr(user, "audit_facility", None)
     if request is not None:
         log_audit_event(
             request,

@@ -269,7 +269,7 @@ def confirm_totp_setup(user: User, device_pk, *, ip_address: str | None = None) 
         audit_event(
             AuditLog.Action.MFA_ENABLED,
             user=locked,
-            facility=locked.facility,
+            facility=locked.audit_facility,
             target_obj=locked,
             detail={"event": "mfa_setup_confirmed", "count": replaced, "sessions_revoked": sessions_revoked},
             ip_address=ip_address,
@@ -295,7 +295,7 @@ def disable_mfa(user: User, *, ip_address: str | None = None) -> User | None:
         audit_event(
             AuditLog.Action.MFA_DISABLED,
             user=locked,
-            facility=locked.facility,
+            facility=locked.audit_facility,
             target_obj=locked,
             detail={"event": "mfa_disabled", "passkeys_removed": passkeys_deleted, "sessions_revoked": True},
             ip_address=ip_address,
@@ -323,7 +323,7 @@ def remove_passkey(user: User, credential_pk: int, *, ip_address: str | None = N
         audit_event(
             AuditLog.Action.WEBAUTHN_REMOVED,
             user=locked,
-            facility=locked.facility,
+            facility=locked.audit_facility,
             target_obj=locked,
             detail={"event": "webauthn_removed", "credential_pk": credential_pk, "sessions_revoked": True},
             ip_address=ip_address,

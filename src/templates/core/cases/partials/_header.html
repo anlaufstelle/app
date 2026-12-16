@@ -65,7 +65,8 @@ Context: ``case``, ``active_legal_hold``, ``active_client_hold``,
     <svg aria-hidden="true" class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
     <span class="font-semibold">{% trans "Löschung beantragt" %}</span>
     <span>
-        {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=pending_deletion_request.requested_by.display_name|default:pending_deletion_request.requested_by.username|default:"–" %}am {{ datum }} durch {{ person }} — wartet auf Bestätigung durch eine zweite berechtigte Person (Vier-Augen-Prinzip).{% endblocktrans %}
+        {% if pending_deletion_request.requested_by %}{% record_user pending_deletion_request.requested_by pending_deletion_request.facility_id plain=True as person %}{% else %}{% firstof "–" as person %}{% endif %}
+        {% blocktrans with datum=pending_deletion_request.created_at|date:"DATETIME_FORMAT" person=person %}am {{ datum }} durch {{ person }} — wartet auf Bestätigung durch eine zweite berechtigte Person (Vier-Augen-Prinzip).{% endblocktrans %}
     </span>
     {# Rückkanal wie in der Personenakte: wer die Liste sehen darf, kommt von hier hin. #}
     {% if user.can_access_deletion_requests %}

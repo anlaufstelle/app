@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Security
+
+- **Anmeldungen von Systemkonten** (#3316) — Auch mit zugeordneter Einrichtung stehen Anmelde-, Schlüssel-, Sudo-, Zwei-Faktor- und Drosselungsereignisse samt Warnungen im Systemprotokoll. Ansichten, Hinweise, Suche, Filter, Datenauskunft und Admin der Einrichtung nennen Systemkonten nicht beim Namen, auch nach späterem Rollenwechsel; Offline-Akten übernehmen das beim nächsten Abgleich.
+
 ### Changed
 
 - **Ereignisliste in der Darstellung des Zeitstroms** (#3318) — Auf breiten Bildschirmen steht jedes Ereignis samt ID und Sperrhinweis in einer Zeile unter den Spaltenüberschriften. Eine eigene Spaltenauswahl folgt Schrift und Markierung des Zeitstroms und zeigt die Sperre auch bei verlinkter ID. Auf Smartphones lesen Screenreader „Erfasst von“ mit, auch in sortierter Liste.

@@ -27,6 +27,7 @@ from core import nav
 from core.constants import RATELIMIT_MUTATION
 from core.models import DocumentType, TimeFilter
 from core.retention.legal_holds import page_hold_context
+from core.services.account_labels import account_text
 from core.services.case import build_handover_summary
 from core.services.case.handover_note import (
     HandoverNoteConflictError,
@@ -687,7 +688,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
                 "vorhanden": exc.bestand is not None,
                 "bestand": decrypt_note(exc.bestand),
                 "eingabe": exc.eingabe,
-                "autor": str(traeger) if traeger else None,
+                "autor": account_text(traeger, facility.pk) if traeger else None,
                 "zeit": exc.bestand.updated_at if exc.bestand is not None else None,
                 # Frische Revision: der naechste Abgleich gilt genau DER
                 # Fassung, die diese Antwort zeigt.

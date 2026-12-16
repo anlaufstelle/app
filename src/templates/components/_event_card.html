@@ -1,7 +1,8 @@
 {% load i18n core_tags %}
+{% record_user event.created_by event.facility_id plain=True as creator %}
 <div class="feed-row" x-data="expandableCard" {% if not ignore_global_collapse %}x-init="applyGlobalCollapse" @zeitstrom-collapse-all.window="applyGlobalCollapse"{% endif %}>
     <button type="button" @click="toggle" aria-expanded="false" :aria-expanded="expanded"
-            {% if time_only %}aria-label="{% translate 'Zeit' %}: {{ event.occurred_at|time:'H:i' }} · {% translate 'Typ' %}: {{ event.document_type.name }} · {% translate 'Person' %}: {% if show_client %}{% if event.is_anonymous %}{% translate 'Anonym' %}{% elif event.client %}{{ event.client.pseudonym }}{% endif %}{% endif %} · {% translate 'Angaben' %}: {% if id_detail_link and event.pk in active_legal_hold_event_ids %}{% translate 'Aufbewahrungssperre (Legal Hold)' %} · {% translate 'Schreibgeschützt' %} · {% endif %}{% if show_case and event.case and not event.case.is_deleted %}{% translate 'Fall' %}: {{ event.case.title }} · {% endif %}{% for pf in event.preview_fields %}{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}{% endfor %} · {% translate 'Erfasst von' %}: {% if event.created_by %}{{ event.created_by }}{% endif %}"{% endif %}
+            {% if time_only %}aria-label="{% translate 'Zeit' %}: {{ event.occurred_at|time:'H:i' }} · {% translate 'Typ' %}: {{ event.document_type.name }} · {% translate 'Person' %}: {% if show_client %}{% if event.is_anonymous %}{% translate 'Anonym' %}{% elif event.client %}{{ event.client.pseudonym }}{% endif %}{% endif %} · {% translate 'Angaben' %}: {% if id_detail_link and event.pk in active_legal_hold_event_ids %}{% translate 'Aufbewahrungssperre (Legal Hold)' %} · {% translate 'Schreibgeschützt' %} · {% endif %}{% if show_case and event.case and not event.case.is_deleted %}{% translate 'Fall' %}: {{ event.case.title }} · {% endif %}{% for pf in event.preview_fields %}{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}{% endfor %} · {% translate 'Erfasst von' %}: {% if event.created_by %}{{ creator }}{% endif %}"{% endif %}
             aria-controls="event-detail-{{ event.pk }}" data-testid="event-card-toggle" class="feed-row-header">
         <span data-feed-column="edge" class="feed-row-edge bg-event" aria-hidden="true"></span>
         <span data-feed-column="time" class="feed-row-time" title="{{ event.occurred_at|date:'DATETIME_FORMAT' }}">
@@ -18,7 +19,7 @@
             {% for pf in event.preview_fields %}<span>{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}</span>{% endfor %}
         </span>
         <span data-feed-column="by" class="feed-row-by">
-            {% if event.created_by %}<span class="truncate">{{ event.created_by }}</span>{% endif %}
+            {% if event.created_by %}<span class="truncate">{{ creator }}</span>{% endif %}
             <span class="inline-flex text-ink-muted transition-transform duration-200" :class="rotateClass" aria-hidden="true"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg></span>
         </span>
     </button>

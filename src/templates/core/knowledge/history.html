@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n nav_tags core_tags %}
 
 {% block title %}{% trans "Versionshistorie" %} – Anlaufstelle{% endblock %}
 
@@ -15,7 +15,7 @@
             <a href="{% querystring version=version.pk %}" {% if version.pk == revision.pk %}aria-current="true"{% endif %}
                class="flex flex-wrap items-baseline gap-x-2 px-4 py-3 min-h-[44px] text-sm text-accent hover:bg-canvas hover:underline aria-[current=true]:font-bold">
                 <time datetime="{{ version.published_at|date:'c' }}">{{ version.published_at|date:"DATETIME_FORMAT" }}</time>
-                {% if version.created_by %}<span>· {{ version.created_by.get_full_name|default:version.created_by.username }}</span>{% endif %}
+                {% if version.created_by %}<span>· {% record_user version.created_by version.facility_id %}</span>{% endif %}
             </a>
         </li>
         {% endfor %}

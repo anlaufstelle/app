@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 
 from core.constants import PERSON_LIST_COLLATION
 from core.models import AuditLog, DocumentTypeField
+from core.services.account_labels import visible_account_q
 from core.services.audit import log_audit_event
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dynamic_data import option_label_map
@@ -198,7 +199,12 @@ def apply_list_ordering(qs, request, kind):
         return qs
     request.list_sort_column = column
     if kind in EXTENDED_LISTS:
-        ordering = F(column["order_by"])
+        path = column["order_by"]
+        ordering: F | Case = F(path)
+        if not EXTENDED_LISTS[kind].is_system and path.endswith("__username"):
+            # Every account column of a facility list sorts hidden names last (Refs #3316).
+            relation = path.removesuffix("username")
+            ordering = Case(When(visible_account_q(relation, request.current_facility), then=ordering))
         return qs.order_by(
             ordering.desc(nulls_last=True) if value.startswith("-") else ordering.asc(nulls_last=True), "pk"
         )
@@ -237,7 +243,7 @@ def apply_list_ordering(qs, request, kind):
                 )
             elif key in ("created_by", "lead_user"):
                 relation = prefix + key + "__"
-                condition &= Q(**{relation + "facility": facility})
+                condition &= visible_account_q(relation, facility)
                 expression = Coalesce(
                     NullIf(F(relation + "display_name"), Value("")),
                     NullIf(Trim(Concat(F(relation + "first_name"), Value(" "), F(relation + "last_name"))), Value("")),

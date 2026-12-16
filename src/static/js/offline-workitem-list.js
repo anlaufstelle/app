@@ -39,7 +39,8 @@
             case "":
                 break;
             default:
-                if (assignee !== filters.assigned_to) return false;
+                // An assignee the facility may not name is not found by its id, as online (Refs #3316).
+                if (assignee !== filters.assigned_to || task.assigned_to_visible === false) return false;
         }
         const due = task.due_date?.slice(0, 10) || "";
         switch (filters.due) {

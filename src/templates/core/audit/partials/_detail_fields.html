@@ -11,13 +11,13 @@ Parameter: ``show_facility`` (nur System-Ebene: zusaetzliche Einrichtung-Zeile);
         <div>
             <span class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Benutzer" %}</span>
             <p class="text-sm font-medium">
-                {% if entry.user %}{{ entry.user }}{% else %}<span class="text-ink-muted">–</span>{% endif %}
+                {% if entry.user %}{% if show_facility %}{{ entry.user }}{% else %}{% record_user entry.user entry.facility_id %}{% endif %}{% else %}<span class="text-ink-muted">–</span>{% endif %}
             </p>
         </div>
         {% if entry.actor %}
         <div>
             <span class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Handelnde Person" %}</span>
-            <p class="text-sm font-medium">{{ entry.actor }}</p>
+            <p class="text-sm font-medium">{% if show_facility %}{{ entry.actor }}{% else %}{% record_user entry.actor entry.facility_id %}{% endif %}</p>
         </div>
         {% endif %}
         <div>
@@ -53,7 +53,7 @@ Parameter: ``show_facility`` (nur System-Ebene: zusaetzliche Einrichtung-Zeile);
     <div>
         <span class="text-[12px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Details" %}</span>
         <div class="mt-1">
-            {{ entry.detail|pretty_json }}
+            {% if show_facility %}{{ entry.detail|pretty_json }}{% else %}{{ entry|audit_detail_for_facility|pretty_json }}{% endif %}
         </div>
     </div>
 </div>

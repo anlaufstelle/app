@@ -12,13 +12,13 @@ haengt nicht mehr zwingend an einem Ereignis.
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
-from core.admin.mixins import ReadOnlyDomainAdminMixin, RoleBasedPermissionMixin
+from core.admin.mixins import AccountNameAdminMixin, ReadOnlyDomainAdminMixin, RoleBasedPermissionMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import Event, EventHistory
 
 
 @admin.register(Event, site=anlaufstelle_admin_site)
-class EventAdmin(ReadOnlyDomainAdminMixin, ModelAdmin):
+class EventAdmin(AccountNameAdminMixin, ReadOnlyDomainAdminMixin, ModelAdmin):
     list_display = ("document_type", "client", "occurred_at", "is_anonymous", "is_deleted", "facility")
     list_filter = ("is_anonymous", "is_deleted", "facility", "document_type")
     raw_id_fields = ("client", "created_by", "case")
@@ -43,11 +43,14 @@ class EventAdmin(ReadOnlyDomainAdminMixin, ModelAdmin):
 
 
 @admin.register(EventHistory, site=anlaufstelle_admin_site)
-class EventHistoryAdmin(RoleBasedPermissionMixin, ModelAdmin):
+class EventHistoryAdmin(AccountNameAdminMixin, RoleBasedPermissionMixin, ModelAdmin):
     list_display = ("event", "action", "changed_by", "changed_at")
     list_filter = ("action",)
     fields = ("id", "event", "changed_by", "changed_at", "action", "redacted_at")
     readonly_fields = fields
+
+    def account_facility_id(self, obj):
+        return obj.event.facility_id
 
     def get_queryset(self, request):
         """EventHistory hat kein direktes facility-FK -> ueber event__facility (Refs #785)."""

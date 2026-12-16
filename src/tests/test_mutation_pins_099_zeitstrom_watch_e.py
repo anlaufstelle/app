@@ -232,6 +232,10 @@ def test_related_user_projects_all_five_fields_without_swap():
 
     row = {
         "created_by_id": "user-42",
+        # The shared account rule reads role and facilities (Refs #3316).
+        "created_by__role": "staff",
+        "created_by__facility_id": "facility-1",
+        "facility_id": "facility-1",
         "created_by__username": "hnovak",
         "created_by__display_name": "Hana Novak",
         "created_by__first_name": "Hana",
@@ -264,6 +268,10 @@ def test_event_projection_keeps_id_client_id_and_creator_distinct():
         "client_id": "client-11",
         "client__pseudonym": "Pseudo-11",
         "created_by_id": "user-21",
+        # The shared account rule reads role and facilities (Refs #3316).
+        "created_by__role": "staff",
+        "created_by__facility_id": "facility-1",
+        "facility_id": "facility-1",
         "created_by__username": "tkrause",
         "created_by__display_name": "Tom Krause",
         "created_by__first_name": "Tom",
@@ -293,6 +301,10 @@ def test_ban_card_projection_keeps_id_and_client_id_distinct():
         "client_id": "client-9",
         "client__pseudonym": "Pseudo-9",
         "created_by_id": "user-5",
+        # The shared account rule reads role and facilities (Refs #3316).
+        "created_by__role": "staff",
+        "created_by__facility_id": "facility-1",
+        "facility_id": "facility-1",
         "created_by__username": "abauer",
         "created_by__display_name": "Anna Bauer",
         "created_by__first_name": "Anna",

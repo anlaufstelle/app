@@ -30,8 +30,8 @@
      *
      * WARUM ein eigener Kanal neben `revalidateCachedClient`: dessen Purge
      * haengt an 401/404/410. Eine ANONYMISIERTE Person existiert aber weiter und
-     * liefert 200 — und selbst dieses 200 ueberschreibt den lokalen Klartext
-     * NICHT, solange zu ihr ungesyncte Aenderungen offen sind (`"skipped"`).
+     * liefert 200. Until #3316 even that 200 did not replace the local plain
+     * text while unsent edits for the person were open (`"skipped"`).
      * Der lokale 48h-Klartext ueberlebte damit die Loeschung. Die Revoke-Liste
      * ist die positive Gegenrichtung: sie sagt, was WEG MUSS, unabhaengig von
      * der Antwort des Bundle-Endpoints.

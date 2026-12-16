@@ -180,7 +180,13 @@ def test_edit_form_preserves_historical_assignment(client, item, staff_user, lea
     assert response.status_code == 200
     choices = dict(response.context["form"].fields["assigned_to"].choices)
     assert str(lead_user.pk) in {str(value) for value in choices}
-    assert f"{lead_user} (aktuell)" in str(response.context["form"]["assigned_to"])
+    field = str(response.context["form"]["assigned_to"])
+    if kind == "super_admin":
+        # Refs #3316: a system account keeps the assignment but not its name.
+        assert "Nicht verfügbar (aktuell)" in field
+        assert str(lead_user) not in field
+    else:
+        assert f"{lead_user} (aktuell)" in field
     response = client.post(
         url,
         {

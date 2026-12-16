@@ -74,7 +74,7 @@ function bundle({ canEdit = true } = {}) {
         generated_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
         ttl: 3600,
-        schema_version: 4,
+        schema_version: store.BUNDLE_SCHEMA_VERSION,
     };
 }
 

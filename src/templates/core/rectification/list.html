@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% trans "Berichtigungsanträge" %} – Anlaufstelle{% endblock %}
 
@@ -34,7 +34,7 @@
                 {% endif %}
             </div>
             <div class="text-xs text-ink-muted">
-                {% trans "Beantragt von:" %} {% if rr.requested_by %}{{ rr.requested_by.display_name|default:rr.requested_by.username }}{% else %}–{% endif %} – {{ rr.created_at|date:"DATETIME_FORMAT" }}
+                {% trans "Beantragt von:" %} {% if rr.requested_by %}{% record_user rr.requested_by rr.facility_id %}{% else %}–{% endif %} – {{ rr.created_at|date:"DATETIME_FORMAT" }}
             </div>
         </div>
         {% endfor %}
@@ -58,7 +58,7 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">{% trans "Genehmigt" %}</span>
             </div>
             <div class="text-xs text-ink-muted">
-                {% trans "Geprüft von:" %} {% if rr.reviewed_by %}{{ rr.reviewed_by.display_name|default:rr.reviewed_by.username }}{% else %}–{% endif %} – {{ rr.reviewed_at|date:"DATETIME_FORMAT" }}
+                {% trans "Geprüft von:" %} {% if rr.reviewed_by %}{% record_user rr.reviewed_by rr.facility_id %}{% else %}–{% endif %} – {{ rr.reviewed_at|date:"DATETIME_FORMAT" }}
             </div>
         </div>
         {% endfor %}
@@ -82,7 +82,7 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-canvas border border-subtle text-ink-soft">{% trans "Abgelehnt" %}</span>
             </div>
             <div class="text-xs text-ink-muted">
-                {% trans "Geprüft von:" %} {% if rr.reviewed_by %}{{ rr.reviewed_by.display_name|default:rr.reviewed_by.username }}{% else %}–{% endif %} – {{ rr.reviewed_at|date:"DATETIME_FORMAT" }}
+                {% trans "Geprüft von:" %} {% if rr.reviewed_by %}{% record_user rr.reviewed_by rr.facility_id %}{% else %}–{% endif %} – {{ rr.reviewed_at|date:"DATETIME_FORMAT" }}
             </div>
         </div>
         {% endfor %}

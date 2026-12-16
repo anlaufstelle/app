@@ -25,6 +25,7 @@ from core.services.activity_list import active_time_filters, activity_object_typ
 from core.services.case.workitems import DONE_PERIOD_CHOICES, DUE_FILTER_CHOICES, STATUS_FILTER_CHOICES
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.list_periods import period_date
+from core.services.user_access import manageable_users
 
 
 @dataclass(frozen=True)
@@ -106,7 +107,7 @@ def _users(facility, user):
     else:
         if user.facility_id != facility.pk:
             raise PermissionDenied
-        users = User.objects.filter(facility=facility)
+        users = manageable_users(facility)
     return [(item.pk, item.get_full_name() or item.get_username()) for item in users.order_by("username")]
 
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% trans "Berichtigungsantrag prüfen" %} – Anlaufstelle{% endblock %}
 
@@ -35,7 +35,7 @@
             <p class="text-[13px] text-ink-soft whitespace-pre-wrap">{{ reason_text }}</p>
         </div>
         <div class="text-[12px] text-ink-muted">
-            {% trans "Beantragt von:" %} {% if rectification_request.requested_by %}{{ rectification_request.requested_by.display_name|default:rectification_request.requested_by.username }}{% else %}–{% endif %} – {{ rectification_request.created_at|date:"DATETIME_FORMAT" }}
+            {% trans "Beantragt von:" %} {% if rectification_request.requested_by %}{% record_user rectification_request.requested_by rectification_request.facility_id %}{% else %}–{% endif %} – {{ rectification_request.created_at|date:"DATETIME_FORMAT" }}
         </div>
     </div>
 

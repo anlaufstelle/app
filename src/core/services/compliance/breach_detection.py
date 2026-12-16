@@ -178,7 +178,21 @@ def _classify_windowed(
     return None
 
 
-def _detect_user_action_burst(facility, *, action, kind, short_threshold, long_threshold) -> list[dict]:
+def _sign_in_scope(facility):
+    """Sign-in rows of one facility's accounts, or of system accounts (Refs #3316).
+
+    The account's current role decides. The system scan counts a system
+    account's rows wherever they were written; a facility never counts them,
+    including rows an earlier release wrote to its chain.
+    """
+    from core.models import User
+
+    if facility is None:
+        return AuditLog.objects.filter(user__role=User.Role.SUPER_ADMIN)
+    return AuditLog.objects.filter(facility=facility).exclude(user__role=User.Role.SUPER_ADMIN)
+
+
+def _detect_user_action_burst(facility, *, action, kind, short_threshold, long_threshold, sign_in=False) -> list[dict]:
     """Pro-(bekanntem-)User-Burst einer Action ueber zwei Fenster (kurz + Langzeit).
 
     Eine einzige Aggregat-Query zaehlt beide Fenster (bedingtes ``Count`` ueber
@@ -189,14 +203,17 @@ def _detect_user_action_burst(facility, *, action, kind, short_threshold, long_t
     ``WEBAUTHN_FAILED`` sind derselbe Angriff auf den zweiten Faktor und
     duerfen nicht in zwei Halb-Zaehler zerfallen, die beide unter der Schwelle
     bleiben). ``AuditLog.Action``-Werte sind ``str``, daher genuegt die
-    ``isinstance``-Weiche."""
+    ``isinstance``-Weiche.
+
+    ``sign_in`` selects the rows by :func:`_sign_in_scope` instead of the
+    facility's chain."""
     actions = (action,) if isinstance(action, str) else tuple(action)
     short_minutes = _get_threshold("BREACH_DETECTION_WINDOW_MINUTES", 60)
     long_minutes = _get_threshold("BREACH_DETECTION_LONG_WINDOW_MINUTES", 1440)
     short_cutoff = _window_cutoff(short_minutes)
+    scope = _sign_in_scope(facility) if sign_in else AuditLog.objects.filter(facility=facility)
     rows = (
-        AuditLog.objects.filter(
-            facility=facility,
+        scope.filter(
             action__in=actions,
             timestamp__gte=_window_cutoff(long_minutes),
         )
@@ -275,6 +292,7 @@ def detect_failed_login_burst(facility) -> list[dict]:
         kind="failed_login_burst",
         short_threshold=_get_threshold("BREACH_FAILED_LOGIN_THRESHOLD", 20),
         long_threshold=_get_threshold("BREACH_FAILED_LOGIN_THRESHOLD_LONG", 60),
+        sign_in=True,
     )
 
 
@@ -313,6 +331,7 @@ def detect_mfa_failure_burst(facility) -> list[dict]:
         kind="mfa_failure_burst",
         short_threshold=_get_threshold("BREACH_MFA_FAILURE_THRESHOLD", 10),
         long_threshold=_get_threshold("BREACH_MFA_FAILURE_THRESHOLD_LONG", 30),
+        sign_in=True,
     )
 
 
@@ -384,8 +403,8 @@ def detect_distributed_login_attack(facility) -> list[dict]:
     ip_threshold = _get_threshold("BREACH_DISTRIBUTED_LOGIN_IP_THRESHOLD", 10)
     minutes = _get_threshold("BREACH_DETECTION_WINDOW_MINUTES", 60)
     rows = (
-        AuditLog.objects.filter(
-            facility=facility,
+        _sign_in_scope(facility)
+        .filter(
             action=AuditLog.Action.LOGIN_FAILED,
             timestamp__gte=_window_cutoff(minutes),
         )
@@ -402,15 +421,16 @@ def detect_distributed_login_attack(facility) -> list[dict]:
 
 
 def detect_super_admin_login_bursts(user=None) -> list[dict]:
-    """Find ten failures in fifteen minutes against known facility-less admins."""
-    from core.models import User
+    """Find ten failures in fifteen minutes against known system admins.
+
+    Like the other sign-in heuristics, the account's current role decides:
+    failures still in a facility chain (written before the deploy or before a
+    promotion) count as well (Refs #3316).
+    """
     from core.services.security.login_lockout import LOCKOUT_THRESHOLD, LOCKOUT_WINDOW
 
-    base = AuditLog.objects.filter(
+    base = _sign_in_scope(None).filter(
         action=AuditLog.Action.LOGIN_FAILED,
-        facility=None,
-        user__facility__isnull=True,
-        user__role=User.Role.SUPER_ADMIN,
         timestamp__gte=timezone.now() - LOCKOUT_WINDOW,
     )
     if user is not None:
@@ -425,16 +445,16 @@ def record_super_admin_login_alarm(user):
     """Serialize immediate alarms per account; never sleep or call a webhook."""
     from core.models import User
 
-    if not user.is_super_admin or user.facility_id is not None:
+    if not user.is_super_admin:
         return
     with transaction.atomic():
         # Keep FK KEY SHARE checks compatible with alarm serialization;
         # otherwise a concurrent audit insert can deadlock on the chain lock.
         # Refs #2527.
-        locked_user = User.objects.select_for_update(no_key=True).filter(pk=user.pk, facility=None).first()
+        locked_user = User.objects.select_for_update(no_key=True).filter(pk=user.pk, role=User.Role.SUPER_ADMIN).first()
         if locked_user is None:
             return
-        findings = detect_super_admin_login_bursts(user)
+        findings = detect_super_admin_login_bursts(locked_user)
         for finding in findings:
             record_system_finding(finding, notify=False)
         return findings[0]["count"] if findings else 0
@@ -732,11 +752,29 @@ def record_finding(facility, finding: dict, *, run_id: str | None = None) -> Aud
     return entry
 
 
+def _lock_finding_accounts(findings) -> None:
+    """Take the immediate alarm's account lock before the duplicate check (Refs #3316).
+
+    The immediate alarm holds this lock from detection to its write, so a scan
+    that checks afterwards sees that entry. Several accounts lock in key order.
+    """
+    from core.models import User
+
+    user_ids = sorted({finding["user_id"] for finding in findings if finding["user_id"] is not None})
+    if user_ids:
+        list(User.objects.select_for_update(no_key=True).filter(pk__in=user_ids).order_by("pk").values_list("pk"))
+
+
 def _already_reported_system(finding: dict) -> bool:
     """Deduplicate system findings for 24 hours by kind, account and source IP."""
     last_24h = timezone.now() - timedelta(hours=24)
+    chains = Q(facility__isnull=True)
+    if finding.get("user_id") is not None:
+        # A warning an earlier release raised for this account in a facility's
+        # chain counts as reported (Refs #3316).
+        chains |= Q(user_id=finding["user_id"])
     qs = AuditLog.objects.filter(
-        facility__isnull=True,
+        chains,
         action=AuditLog.Action.SECURITY_VIOLATION,
         timestamp__gte=last_24h,
     )
@@ -758,23 +796,29 @@ def record_system_finding(finding: dict, *, notify=True, run_id: str | None = No
     Deduplicate by kind, account and source IP. Scheduled scans may notify
     through the existing hardened webhook; immediate login alarms never do.
     """
-    if _already_reported_system(finding):
-        return None
     from core.models import User
 
-    user = User.objects.filter(pk=finding["user_id"], facility=None).first() if finding["user_id"] is not None else None
-    entry = audit_security_violation(
-        None,
-        user,
-        target_type="System",
-        target_id=None,
-        reason=finding["kind"],
-        kind=finding["kind"],
-        count=finding["count"],
-        threshold=finding["threshold"],
-        window_minutes=finding["window_minutes"],
-        source_ip=finding.get("source_ip"),
-    )
+    with transaction.atomic():
+        _lock_finding_accounts([finding])
+        if _already_reported_system(finding):
+            return None
+        user = (
+            User.objects.filter(pk=finding["user_id"], role=User.Role.SUPER_ADMIN).first()
+            if finding["user_id"] is not None
+            else None
+        )
+        entry = audit_security_violation(
+            None,
+            user,
+            target_type="System",
+            target_id=None,
+            reason=finding["kind"],
+            kind=finding["kind"],
+            count=finding["count"],
+            threshold=finding["threshold"],
+            window_minutes=finding["window_minutes"],
+            source_ip=finding.get("source_ip"),
+        )
     if notify:
         _notify(
             entry,
@@ -821,9 +865,20 @@ def _run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
     """Reine Detection-Schleife (ohne GUC-Handling) — der ``facility=NULL``-Read
     UND die facility-losen Writes muessen im ``app.is_super_admin``-Scope laufen
     (siehe ``run_system_detections``)."""
+    # Account heuristics with ``None`` read the system accounts' rows in every chain.
+    findings = (
+        *detect_anonymous_login_bursts(),
+        *detect_super_admin_login_bursts(),
+        *detect_failed_login_burst(None),
+        *detect_mfa_failure_burst(None),
+        *detect_distributed_login_attack(None),
+    )
+    # Account locks come before any write to the system chain, in the same
+    # order as an immediate alarm takes them (Refs #3316).
+    _lock_finding_accounts(findings)
     _redeliver_open(None, run_id=run_id)
     new_entries: list[AuditLog] = []
-    for finding in (*detect_anonymous_login_bursts(), *detect_super_admin_login_bursts()):
+    for finding in findings:
         entry = record_system_finding(finding, run_id=run_id)
         if entry is not None:
             new_entries.append(entry)

@@ -92,11 +92,21 @@ class TestBuildClientOfflineBundleService:
         serialized = next(e for e in bundle["events"] if e["pk"] == str(event.pk))
         assert serialized["created_at"] == event.created_at.isoformat()
 
-    def test_bundle_schema_version_is_4(self, facility, client_identified, staff_user):
-        """Older person bundles may contain case information beyond the assistant's role."""
-        assert BUNDLE_SCHEMA_VERSION == 4
+    def test_bundle_schema_version_is_5(self, facility, client_identified, staff_user):
+        """Older person bundles may name accounts the facility no longer sees (Refs #3316)."""
+        assert BUNDLE_SCHEMA_VERSION == 5
         bundle = build_client_offline_bundle(staff_user, facility, client_identified)
-        assert bundle["schema_version"] == 4
+        assert bundle["schema_version"] == 5
+
+    def test_browser_store_rejects_the_previous_layout(self):
+        """Server and both offline store builds agree, so older bundles are dropped on read."""
+        from pathlib import Path
+
+        static = Path(__file__).resolve().parents[2] / "static" / "js"
+        assert f"const BUNDLE_SCHEMA_VERSION = {BUNDLE_SCHEMA_VERSION};" in (static / "offline-db.js").read_text()
+        built = (static / "offline-db.min.js").read_text()
+        assert f"BUNDLE_SCHEMA_VERSION:{BUNDLE_SCHEMA_VERSION}," in built
+        assert f"return schemaVersion!=={BUNDLE_SCHEMA_VERSION}" in built
 
     def test_bundle_client_last_contact_is_max_event(self, facility, client_identified, doc_type_contact, staff_user):
         """``last_contact`` = juengstes ``occurred_at`` als ISO-String."""

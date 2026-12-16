@@ -1,5 +1,5 @@
 {% load i18n core_tags %}
-{% if activity.actor and activity.actor.facility_id == activity.facility_id %}
+{% if activity.actor|account_shown:activity.facility_id %}
 <div>
     <span class="font-semibold text-ink">{% trans "Benutzer:" %}</span>
     {{ activity.actor.get_full_name|default:activity.actor.username }}

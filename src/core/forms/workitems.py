@@ -4,6 +4,7 @@ from datetime import date
 from typing import cast
 
 from django import forms
+from django.db.models import Case, F, When
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
@@ -12,6 +13,7 @@ from core.forms.dynamic import configure_entity_document_type
 from core.forms.entity_details import WORKITEM_DETAIL_NAMES, EntityDetailsMixin
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import DocumentType, User, WorkItem
+from core.services.account_labels import account_text, visible_account_q
 from core.services.case.workitems import DUE_TIME_WITHOUT_DATE_MESSAGE, assignable_workitem_users
 from core.utils.date_input import AppDateInput, AppTimeInput
 
@@ -100,9 +102,19 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
                 # New assignments remain subject to the service's locked check.
                 current_id = self.instance.assigned_to_id
                 recipients = recipients | User.objects.filter(facility=facility, pk=current_id)
+                # A name the facility may not see neither sorts nor moves: such an account comes last (Refs #3316).
+                visible = visible_account_q("", facility)
+                recipients = recipients.order_by(
+                    *(
+                        Case(When(visible, then=F(name))).asc(nulls_last=True)
+                        for name in ("last_name", "first_name", "username")
+                    ),
+                    "pk",
+                )
                 current_label = _("aktuell")
+                # The kept assignment is named by the shared account rule (Refs #3316).
                 assignee_field.label_from_instance = lambda obj: (  # type: ignore[method-assign]
-                    f"{obj} ({current_label})" if obj.pk == current_id else str(obj)
+                    f"{account_text(obj, facility.pk)} ({current_label})" if obj.pk == current_id else str(obj)
                 )
             assignee_field.queryset = recipients
         self.fields["assigned_to"].required = False

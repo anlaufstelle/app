@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 
 {% block title %}{% trans "Zusammenführungs-Antrag prüfen" %} – Anlaufstelle{% endblock %}
 
@@ -15,7 +15,7 @@
         <dl class="space-y-2 text-sm">
             <div class="flex justify-between">
                 <dt class="text-ink-muted">{% trans "Beantragt von" %}</dt>
-                <dd class="font-medium">{% if deletion_request.requested_by %}{{ deletion_request.requested_by.display_name|default:deletion_request.requested_by.username }}{% else %}–{% endif %}</dd>
+                <dd class="font-medium">{% if deletion_request.requested_by %}{% record_user deletion_request.requested_by deletion_request.facility_id %}{% else %}–{% endif %}</dd>
             </div>
             <div class="flex justify-between">
                 <dt class="text-ink-muted">{% trans "Beantragt am" %}</dt>

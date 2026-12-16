@@ -447,6 +447,8 @@ class TestSerializeWorkitem:
             "remind_at",
             "recurrence",
             "assigned_to_pk",
+            # Refs #3316: whether the facility may name the assignee.
+            "assigned_to_visible",
             "can_edit",
             # Refs #2983: done period and creation order of the offline task list.
             "completed_at",

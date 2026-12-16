@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from core.models import Activity, AuditLog, Client, DocumentType, Event, TimeFilter, User, WorkItem
 from core.services.case.handover_note import current_shift, save_note
+from core.services.dashboard.activity import log_activity
 from core.services.zeitstrom_filters import resolve_zeitstrom_state
 from core.services.zeitstrom_watch import (
     build_zeitstrom_component_validator,
@@ -330,6 +331,18 @@ class TestZeitstromWatchVisibility:
         assert shown.status_code == 200
         assert shown.json()["components"] == ["feed"]
 
+    def test_system_role_hides_a_previously_visible_creator(self, client, admin_user, staff_user, sample_event):
+        assert sample_event.created_by == staff_user
+        client.force_login(admin_user)
+        params = {"type": "events"}
+        first = _watch(client, params=params)
+        User.objects.filter(pk=staff_user.pk).update(role=User.Role.SUPER_ADMIN)
+        hidden = _watch(client, params=params, etag=first["ETag"], validators=first.json()["validators"])
+        assert hidden.status_code == 200
+        assert set(hidden.json()["components"]) == {"feed"}
+        User.objects.filter(pk=staff_user.pk).update(display_name="Private name")
+        assert _watch(client, params=params, etag=hidden["ETag"]).status_code == 304
+
     def test_visible_event_changes_feed_validator(self, client, assistant_user, facility, doc_type_contact):
         client.force_login(assistant_user)
         first = _watch(client)
@@ -345,6 +358,44 @@ class TestZeitstromWatchVisibility:
         response = _watch(client, etag=first["ETag"])
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
+
+    @pytest.mark.parametrize("kind", ["activities", "workitems", "handover"])
+    def test_system_role_hides_every_named_account(self, client, staff_user, facility, client_identified, kind):
+        """Refs #3316: activities, tasks and the handover note follow the shared account rule."""
+        author = User.objects.create_user(
+            username="private-author", display_name="Author", role=User.Role.STAFF, facility=facility
+        )
+        if kind == "activities":
+            log_activity(
+                facility=facility,
+                actor=author,
+                verb=Activity.Verb.UPDATED,
+                target=client_identified,
+                action=Activity.Action.CLIENT_UPDATED,
+            )
+            params, component = {"type": "activities"}, "feed"
+        elif kind == "workitems":
+            WorkItem.objects.create(
+                facility=facility,
+                client=client_identified,
+                created_by=staff_user,
+                assigned_to=author,
+                item_type=WorkItem.ItemType.TASK,
+                status=WorkItem.Status.OPEN,
+                title="Task",
+            )
+            params, component = {"type": "workitems"}, "feed"
+        else:
+            save_note(facility, current_shift(facility), author, "Note")
+            params, component = {"view": "uebergabe"}, "handover_note"
+        client.force_login(staff_user)
+        first = _watch(client, params=params)
+        User.objects.filter(pk=author.pk).update(role=User.Role.SUPER_ADMIN)
+        hidden = _watch(client, params=params, etag=first["ETag"], validators=first.json()["validators"])
+        assert hidden.status_code == 200
+        assert component in hidden.json()["components"]
+        User.objects.filter(pk=author.pk).update(display_name="Private name")
+        assert _watch(client, params=params, etag=hidden["ETag"]).status_code == 304
 
     def test_visible_dynamic_field_change_changes_feed_but_hidden_only_does_not(
         self, client, assistant_user, facility, doc_type_contact

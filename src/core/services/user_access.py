@@ -393,7 +393,7 @@ def reset_user_mfa(target: User, *, actor, ip_address: str | None = None) -> MFA
             AuditLog.Action.MFA_RESET_BY_ADMIN,
             user=locked,
             actor=actor,
-            facility=locked.facility,
+            facility=locked.audit_facility,
             target_obj=locked,
             detail={
                 "username": locked.username,

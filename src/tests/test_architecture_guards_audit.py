@@ -143,20 +143,16 @@ class TestAuditLogCreationAllowlist:
             268: "update_settings body — settings diff helper",
             297: "log_settings_change body — second create call",
         },
-        # Signal-Handler: kein Request, RLS-Session-State explizit gesetzt.
-        # Refs #3134: validating the forwarded client address shifts every handler by five lines.
-        # Refs #3232: the failed-login branch no longer hands the alarm count to the view, which
-        # shifts every later write by three lines; no new write site.
+        # Refs #3316: login failures share one write site with an explicit RLS scope.
         "core/signals/audit.py": {
-            120: "on_user_logged_in — auth signal, kein Request",
-            139: "on_user_logged_out — auth signal",
-            172: "on_user_login_failed — no-facility branch",
-            187: "on_user_login_failed — with-facility branch",
-            271: "post_save User — request-driven creation (Refs #1871)",
-            299: "post_save User — role change detection (actor attribution, Refs #1369)",
-            318: "post_save User — deactivation detection (actor attribution, Refs #1369)",
-            350: "post_save User — MFA requirement change (Refs #2172)",
-            371: "post_save User — deletion approval permission change (Refs #1053/#1369)",
+            114: "on_user_logged_in — auth signal",
+            129: "on_user_logged_out — auth signal",
+            151: "on_user_login_failed — all account roles",
+            242: "post_save User — request-driven creation (Refs #1871)",
+            270: "post_save User — role change detection (actor attribution, Refs #1369)",
+            289: "post_save User — deactivation detection (actor attribution, Refs #1369)",
+            321: "post_save User — MFA requirement change (Refs #2172)",
+            342: "post_save User — deletion approval permission change (Refs #1053/#1369)",
         },
     }
 
@@ -210,6 +206,79 @@ class TestAuditLogCreationAllowlist:
             "auf die aktuellen Zeilen aktualisieren.\n"
             f"Verstoesse: {stale}"
         )
+
+
+class TestAccountAuthenticationAttributionGuard:
+    """Refs #3316: account authentication and second-factor events follow the
+    account's role, not its facility assignment, at every write site.
+    ``LOGIN_UNLOCK`` never concerns a system account (no lockout, Refs #1375)."""
+
+    ACTIONS = frozenset(
+        {
+            "LOGIN",
+            "LOGOUT",
+            "LOGIN_FAILED",
+            "OFFLINE_KEY_FETCH",
+            "PASSWORD_RESET_REQUESTED",
+            "CREDENTIALS_REVOKED",
+            "SUDO_MODE_ENTERED",
+            "SUDO_MODE_FAILED",
+        }
+    )
+    PREFIXES = ("MFA_", "BACKUP_CODES_", "WEBAUTHN_")
+    HELPERS = {"log_audit_event": 1, "audit_event": 0}
+
+    def _is_account_action(self, node):
+        if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute)):
+            return False
+        return node.value.attr == "Action" and (node.attr in self.ACTIONS or node.attr.startswith(self.PREFIXES))
+
+    def _role_scoped(self, value, assignments):
+        if isinstance(value, ast.Constant) and value.value is None:
+            return True
+        if isinstance(value, ast.IfExp):
+            return self._role_scoped(value.body, assignments) and self._role_scoped(value.orelse, assignments)
+        if isinstance(value, ast.Name):
+            sources = assignments.get(value.id, [])
+            return bool(sources) and all(self._role_scoped(source, {}) for source in sources)
+        if isinstance(value, ast.Call) and getattr(value.func, "id", None) == "getattr":
+            return isinstance(value.args[1], ast.Constant) and value.args[1].value == "audit_facility"
+        return isinstance(value, ast.Attribute) and value.attr == "audit_facility"
+
+    def test_account_events_use_the_role_based_facility(self):
+        src = Path(__file__).resolve().parent.parent / "core"
+        offenders, checked = [], 0
+        for path in sorted(src.rglob("*.py")):
+            if "migrations" in path.parts:
+                continue
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for function in ast.walk(tree):
+                if not isinstance(function, ast.FunctionDef | ast.AsyncFunctionDef):
+                    continue
+                assignments: dict[str, list] = {}
+                for node in ast.walk(function):
+                    if isinstance(node, ast.Assign):
+                        for target in node.targets:
+                            if isinstance(target, ast.Name):
+                                assignments.setdefault(target.id, []).append(node.value)
+                for call in ast.walk(function):
+                    if not isinstance(call, ast.Call):
+                        continue
+                    name = getattr(call.func, "id", getattr(call.func, "attr", None))
+                    if name == "create" and ast.unparse(call.func).endswith("AuditLog.objects.create"):
+                        action = next((kw.value for kw in call.keywords if kw.arg == "action"), None)
+                    elif name in self.HELPERS and len(call.args) > self.HELPERS[name]:
+                        action = call.args[self.HELPERS[name]]
+                    else:
+                        continue
+                    if not self._is_account_action(action):
+                        continue
+                    checked += 1
+                    facility = next((kw.value for kw in call.keywords if kw.arg == "facility"), None)
+                    if facility is None or not self._role_scoped(facility, assignments):
+                        offenders.append(f"{path.relative_to(src.parent)}:{call.lineno}")
+        assert checked >= 30, checked
+        assert not offenders, offenders
 
 
 class TestAuditDetailKeyInventory:

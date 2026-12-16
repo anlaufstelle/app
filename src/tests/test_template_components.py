@@ -118,15 +118,23 @@ class TestHighlightsToggleComponent:
     def test_task_is_link_not_toggle(self):
         from datetime import time
         from types import SimpleNamespace
+        from uuid import UUID
+
+        from core.models import User
 
         pk = "01367217-3d2c-4c56-bd9d-5bcd5d1c70e9"
+        facility_id = UUID("5f0c2a5e-3b1d-4c4e-9a43-2b7f3d1e8a10")
         task = SimpleNamespace(
             type="task",
             time=time(9, 0),
             object=SimpleNamespace(
                 pk=pk,
                 title="Streetwork-Bericht",
-                assigned_to=SimpleNamespace(display_name="Max Muster", username="max"),
+                facility_id=facility_id,
+                # Unsaved account of the same facility: the shared name rule shows it.
+                assigned_to=User(
+                    username="max", display_name="Max Muster", role=User.Role.STAFF, facility_id=facility_id
+                ),
             ),
         )
         html = self._render(task)
@@ -134,3 +142,4 @@ class TestHighlightsToggleComponent:
         assert f'href="/workitems/{pk}/"' in html
         # Aufgaben sind nicht aufklappbar -> kein Toggle-Button.
         assert "<button" not in html
+        assert "→ Max Muster</div>" in html

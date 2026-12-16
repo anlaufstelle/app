@@ -13,6 +13,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 from core.constants import FEED_MAX_PER_TYPE
 from core.models import Activity, DocumentTypeField, Event
 from core.modules import facility_features, module_enabled
+from core.services.account_labels import account_visible
 from core.services.compliance import user_can_see_field
 from core.services.events import build_tally_summary
 from core.services.workitem_visibility import workitems_for_read
@@ -123,7 +124,10 @@ _EVENT_VALUES = (
     "is_anonymous",
     "client_id",
     "client__pseudonym",
+    "facility_id",
     "created_by_id",
+    "created_by__role",
+    "created_by__facility_id",
     "created_by__username",
     "created_by__display_name",
     "created_by__first_name",
@@ -149,7 +153,10 @@ _WORKITEM_VALUES = (
     "is_deleted",
     "client_id",
     "client__pseudonym",
+    "facility_id",
     "assigned_to_id",
+    "assigned_to__role",
+    "assigned_to__facility_id",
     "assigned_to__username",
     "assigned_to__display_name",
     "assigned_to__first_name",
@@ -161,6 +168,10 @@ def _related_user(row, prefix: str):
     user_id = row.get(f"{prefix}_id")
     if user_id is None:
         return None
+    # One rule for every account in the stream: a role change refreshes the
+    # card, renaming a hidden account does not (Refs #3316).
+    if not account_visible(row[f"{prefix}__role"], row[f"{prefix}__facility_id"], row["facility_id"]):
+        return "unavailable"
     return (
         str(user_id),
         row.get(f"{prefix}__username"),
@@ -266,7 +277,8 @@ def _ban_card_projection(row):
 
 
 def _workitem_projection(row):
-    return tuple(row.get(name) for name in _WORKITEM_VALUES)
+    shown = (name for name in _WORKITEM_VALUES if not name.startswith("assigned_to"))
+    return (*(row.get(name) for name in shown), _related_user(row, "assigned_to"))
 
 
 def _feed_projection(facility, user, state: ZeitstromState):
@@ -327,7 +339,10 @@ def _feed_projection(facility, user, state: ZeitstromState):
                 "verb": activity.verb,
                 "summary": render_activity_summary(activity),
                 "person": activity_person_label(activity),
+                "facility_id": activity.facility_id,
                 "actor_id": activity.actor_id,
+                "actor__role": activity.actor.role if activity.actor else None,
+                "actor__facility_id": activity.actor.facility_id if activity.actor else None,
                 "actor__username": activity.actor.username if activity.actor else None,
                 "actor__display_name": activity.actor.display_name if activity.actor else None,
                 "actor__first_name": activity.actor.first_name if activity.actor else None,

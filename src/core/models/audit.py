@@ -423,4 +423,5 @@ class AuditLog(models.Model):
         raise ValueError("AuditLog entries are append-only and cannot be deleted.")
 
     def __str__(self):
-        return f"{self.get_action_display()} – {self.user} ({self.timestamp:%d.%m.%Y %H:%M})"
+        # The account stays out of the label; views name it by the shared rule (Refs #3316).
+        return f"{self.get_action_display()} ({self.timestamp:%d.%m.%Y %H:%M})"

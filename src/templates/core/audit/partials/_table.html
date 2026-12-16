@@ -30,7 +30,7 @@ unveraendert.{% endcomment %}
                     </td>
                 {% elif column.base == "user" %}
                 <td data-label="{% trans 'Benutzer' %}" class="whitespace-nowrap">
-                        {% if entry.user %}{% table_value row_link column.linked %}{{ entry.user }}{% endtable_value %}{% else %}<span class="text-ink-muted">–</span>{% endif %}
+                        {% if entry.user %}{% table_value row_link column.linked %}{% if show_facility_col %}{{ entry.user }}{% else %}{% record_user entry.user entry.facility_id %}{% endif %}{% endtable_value %}{% else %}<span class="text-ink-muted">–</span>{% endif %}
                     </td>
                 {% elif column.base == "action" %}
                 <td data-label="{% trans 'Aktion' %}" class="whitespace-nowrap">
@@ -51,7 +51,7 @@ unveraendert.{% endcomment %}
                 {% elif column.base == "target_id" %}
                 <td data-label="{% trans 'Ziel-ID' %}" class="text-[12px] font-mono text-ink-muted">{% table_value row_link column.linked %}{{ entry.target_id|default:"–" }}{% endtable_value %}</td>
                 {% elif column.base == "detail" %}
-                <td data-label="{% trans 'Details' %}" class="max-w-xs truncate">{% table_value row_link column.linked %}{{ entry.detail|json_summary }}{% endtable_value %}</td>
+                <td data-label="{% trans 'Details' %}" class="max-w-xs truncate">{% table_value row_link column.linked %}{% if show_facility_col %}{{ entry.detail|json_summary }}{% else %}{{ entry|audit_detail_for_facility|json_summary }}{% endif %}{% endtable_value %}</td>
                 {% elif column.base == "ip_address" %}
                 <td data-label="{% trans 'IP' %}" class="text-[12px] font-mono text-ink-muted whitespace-nowrap">{% table_value row_link column.linked %}{{ entry.ip_address|default:"–" }}{% endtable_value %}</td>
                 {% endif %}

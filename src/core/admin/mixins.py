@@ -17,9 +17,11 @@ from django.contrib import messages
 from django.contrib.admin.utils import model_ngettext, unquote
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
+from django.db.models import Q
 from django.utils.translation import gettext as _
 
-from core.models import Facility
+from core.models import Facility, User
+from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label, account_text, visible_account_q
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +57,42 @@ def _configuration_facility_ids(objects):
     if organization_ids:
         facility_ids.update(Facility.objects.filter(organization_id__in=organization_ids).values_list("pk", flat=True))
     return facility_ids
+
+
+class _HiddenAccount:
+    """Stands in for an account whose name the facility may not see."""
+
+    def get_username(self):
+        return str(ACCOUNT_STATE_TEXT["unavailable"])
+
+    def get_full_name(self):
+        return ""
+
+
+class _HistoryEntry:
+    """A ``LogEntry`` of the object history with the acting account replaced."""
+
+    def __init__(self, entry, user):
+        self._entry = entry
+        self.user = user
+
+    def __getattr__(self, name):
+        return getattr(self._entry, name)
+
+
+def _mask_history_accounts(response, facility_id):
+    """Name the acting accounts of an object history by the shared rule (Refs #3316).
+
+    Facility administrators see an account's name only where the facility
+    views would show it; system and foreign accounts read as unavailable.
+    """
+    page = getattr(response, "context_data", None) and response.context_data.get("action_list")
+    if not page:
+        return
+    page.object_list = [
+        entry if account_label(entry.user, facility_id)[0] == "value" else _HistoryEntry(entry, _HiddenAccount())
+        for entry in page.object_list
+    ]
 
 
 class DeletionTargetGoneError(Exception):
@@ -124,7 +162,11 @@ class AdminReadAuditMixin:
         self._audit_admin_read(
             request, target_type=self.model.__name__, target_id=unquote(object_id), admin_view="history"
         )
-        return super().history_view(request, object_id, extra_context)
+        response = super().history_view(request, object_id, extra_context)
+        if not request.user.is_super_admin:
+            facility = getattr(request, "current_facility", None)
+            _mask_history_accounts(response, facility.pk if facility is not None else None)
+        return response
 
     def get_search_results(self, request, queryset, search_term):
         if getattr(request, "resolver_match", None) and request.resolver_match.url_name == "autocomplete":
@@ -206,6 +248,10 @@ class AdminWriteAuditMixin:
         # Read the row again under the lock, within the admin's reach: another
         # deletion may have committed while this one waited, and a second
         # audit row for it would record a deletion that never happened.
+        # A row that left the admin's queryset counts as gone: for the user
+        # admin that includes an account promoted to super admin, which a
+        # facility admin no longer sees. Only a change of the permission that
+        # keeps the row in the queryset reaches the check below.
         current = self.get_queryset(request).filter(pk__in=locked).first()
         if current is None:
             raise DeletionTargetGoneError(obj.pk)
@@ -255,6 +301,10 @@ class AdminWriteAuditMixin:
         # The object permission on the row as it is now, as in the single
         # deletion: the selection page checked it on the row it read first.
         # A row the admin may no longer delete stays, before any chain lock.
+        # A selection built from the admin's queryset, as the changelist
+        # builds it, has already dropped a row that left that queryset (an
+        # account promoted to super admin for a facility admin) without a
+        # warning.
         denied = {obj.pk for obj in objects if not self.has_delete_permission(request, obj)}
         if denied:
             objects = [obj for obj in objects if obj.pk not in denied]
@@ -304,6 +354,81 @@ class AdminWriteAuditMixin:
         super().save_formset(request, form, formset, change)
         for obj, action, changed_fields, target_id in mutations:
             self._audit_admin_write(request, obj, action, changed_fields, target_id=target_id)
+
+
+class AccountNameAdminMixin:
+    """Facility administrators see account names by the shared rule (Refs #3316).
+
+    Lists and read-only fields name an account only if the record's facility
+    may see it; system administrators keep every name. Writable fields stay
+    untouched.
+    """
+
+    def account_facility_id(self, obj):
+        return obj.facility_id
+
+    def _names_all_accounts(self, request):
+        return request.user.is_super_admin
+
+    def _account_fields(self):
+        return {
+            field.name
+            for field in self.model._meta.get_fields()
+            if field.many_to_one and field.concrete and field.related_model is User
+        }
+
+    def _masked_account(self, name):
+        attribute = f"account_{name}"
+        if attribute not in self.__dict__:
+
+            def column(obj):
+                account = getattr(obj, name)
+                return account_text(account, self.account_facility_id(obj)) if account is not None else "-"
+
+            column.short_description = self.model._meta.get_field(name).verbose_name
+            column.__name__ = attribute
+            setattr(self, attribute, column)
+        return attribute
+
+    def _mask(self, request, names):
+        if self._names_all_accounts(request):
+            return names
+        accounts = self._account_fields()
+        return [self._masked_account(name) if isinstance(name, str) and name in accounts else name for name in names]
+
+    def get_list_display(self, request):
+        return self._mask(request, super().get_list_display(request))
+
+    def _read_only_accounts(self, request, obj, readonly):
+        if self._names_all_accounts(request):
+            return set()
+        accounts = self._account_fields()
+        return accounts if not self.has_change_permission(request, obj) else accounts.intersection(readonly)
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        hidden = self._read_only_accounts(request, obj, super().get_readonly_fields(request, obj))
+        return list(
+            dict.fromkeys(
+                self._masked_account(name) if isinstance(name, str) and name in hidden else name for name in fields
+            )
+        )
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = list(super().get_readonly_fields(request, obj))
+        hidden = self._read_only_accounts(request, obj, fields)
+        return fields + [self._masked_account(name) for name in sorted(hidden)]
+
+    def visible_account_search(self, request, queryset, search_term, relations):
+        """Search account names only where the facility may see them."""
+        facility = getattr(request, "current_facility", None)
+        condition = None
+        for relation in relations:
+            match = visible_account_q(relation + "__", facility) & Q(
+                **{relation + "__username__icontains": search_term}
+            )
+            condition = match if condition is None else condition | match
+        return queryset.filter(condition)
 
 
 class RoleBasedPermissionMixin(AdminReadAuditMixin, AdminWriteAuditMixin):

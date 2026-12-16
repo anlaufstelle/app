@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n nav_tags %}
+{% load i18n core_tags nav_tags %}
 {% block title %}{% trans "Herabstufungsantrag prüfen" %} – Anlaufstelle{% endblock %}
 {% block content %}
 {% back_link %}
@@ -7,7 +7,7 @@
 {# Refs #3169: approval is refused under an effective hold; rejection stays open. #}
 {% include "core/partials/_legal_hold_status.html" %}
 {% if client %}<p>{{ client.pseudonym }}</p>{% endif %}
-<p>{% trans "Beantragt von" %}: {{ deletion_request.requested_by }}</p>
+<p>{% trans "Beantragt von" %}: {% record_user deletion_request.requested_by deletion_request.facility_id %}</p>
 <p>{{ deletion_request.reason }}</p>
 <p>{% trans "Die Freigabe ändert die Kontaktstufe auf „Nur Pseudonym“. Dadurch gelten kürzere Aufbewahrungsfristen für vorhandene Ereignisse." %}</p>
 {% if deletion_request.status == "pending" %}

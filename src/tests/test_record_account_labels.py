@@ -90,3 +90,65 @@ def test_trash_names_the_deleting_account_by_the_shared_rule(
     assert foreign_staff.username not in html
     assert str(foreign_staff) not in html
     assert '<span class="text-ink-muted">Nicht verfügbar</span>' in html
+
+
+@pytest.mark.parametrize("direction", ["", "-"])
+def test_import_order_ignores_hidden_creators(client, facility, admin_user, import_job, foreign_staff, direction):
+    system = User.objects.create_user(username="aa-system", role=User.Role.SUPER_ADMIN, facility=facility)
+    hidden = [
+        ImportJob.objects.create(facility=facility, target_type=import_job.target_type, created_by=account)
+        for account in (system, foreign_staff)
+    ]
+    client.force_login(admin_user)
+    page = client.get(reverse("core:import_list"), {"sort": direction + CREATOR})
+    assert page.status_code == 200
+    assert list(page.context["page_obj"]) == [import_job, *sorted(hidden, key=lambda job: job.pk)]
+    assert system.username not in page.content.decode()
+    assert foreign_staff.username not in page.content.decode()
+
+
+def test_system_accounts_are_not_facility_filter_choices(facility, admin_user, staff_user, foreign_staff):
+    from django.http import QueryDict
+
+    from core.forms.free_text_review import ReviewFilterForm
+    from core.services.case.workitems import build_inbox_sections
+    from core.services.dashboard.main import facility_admin_dashboard_context
+
+    system = User.objects.create_user(username="system-filter", role=User.Role.SUPER_ADMIN, facility=facility)
+    ids = [system.pk, staff_user.pk, foreign_staff.pk]
+    form = ReviewFilterForm(facility=facility, user=admin_user, editor_ids=ids)
+    assert list(form.fields["editor"].choices)[1:] == [(str(staff_user.pk), str(staff_user))]
+    inbox = build_inbox_sections(facility, admin_user, QueryDict())
+    assert set(inbox["facility_users"]) == {admin_user, staff_user}
+    assert facility_admin_dashboard_context(admin_user, facility)["users_without_mfa"] == 2
+
+
+def test_contact_creator_stays_hidden_in_detail_and_offline(client, facility, sample_event, staff_user):
+    from core.services.system import _serialize_event
+
+    system = User.objects.create_user(username="hidden-contact-creator", role=User.Role.SUPER_ADMIN, facility=facility)
+    sample_event.created_by = system
+    sample_event.save(update_fields=["created_by"])
+    client.force_login(staff_user)
+    details = client.get(reverse("core:event_detail", args=[sample_event.pk]))
+    assert details.status_code == 200
+    assert system.username not in details.content.decode()
+    assert _serialize_event(staff_user, sample_event)["created_by_display"] == ""
+
+
+def test_case_and_article_details_do_not_name_system_accounts(
+    client, facility, lead_user, case_open, authz_knowledge_article
+):
+    from core.services.system import _serialize_case
+
+    system = User.objects.create_user(username="hidden-record-owner", role=User.Role.SUPER_ADMIN, facility=facility)
+    Case.objects.filter(pk=case_open.pk).update(lead_user=system, created_by=system)
+    case_open.refresh_from_db()
+    authz_knowledge_article.revisions.update(created_by=system)
+    client.force_login(lead_user)
+    for route, record in (("case_detail", case_open), ("knowledge_history", authz_knowledge_article)):
+        page = client.get(reverse("core:" + route, args=[record.pk]))
+        assert page.status_code == 200
+        assert system.username not in page.content.decode()
+        assert "Nicht verfügbar" in page.content.decode()
+    assert _serialize_case(lead_user, case_open, held=False)["lead_user_display"] == ""

@@ -81,15 +81,15 @@ def test_explicit_request_facility_takes_precedence(rf, staff_user, organization
     assert _entries().get().facility == selected
 
 
-def test_facility_contexts_have_independent_buckets(rf, super_admin_user, facility, organization):
-    """One account in two facility contexts receives one audit per context.
+def test_facility_contexts_have_independent_buckets(rf, staff_user, facility, organization):
+    """One facility account in two facility contexts receives one audit per context.
 
     x_audit_rate_limit__mutmut_73, x_audit_rate_limit__mutmut_79,
     x_audit_rate_limit__mutmut_80, x_audit_rate_limit__mutmut_82,
     x_audit_rate_limit__mutmut_88.
     """
     other = Facility.objects.create(organization=organization, name="Other facility")
-    request = _request(rf, super_admin_user)
+    request = _request(rf, staff_user)
     for selected in (facility, other):
         request.current_facility = selected
         audit_rate_limit(request)
@@ -97,6 +97,18 @@ def test_facility_contexts_have_independent_buckets(rf, super_admin_user, facili
 
     assert list(_entries().values_list("facility_id", flat=True)).count(facility.pk) == 1
     assert list(_entries().values_list("facility_id", flat=True)).count(other.pk) == 1
+
+
+def test_system_account_uses_one_system_bucket_in_every_context(rf, super_admin_user, facility, organization):
+    """A system account's entry stays in the system chain, whatever the request scope (Refs #3316)."""
+    super_admin_user.facility = facility
+    other = Facility.objects.create(organization=organization, name="Other facility")
+    request = _request(rf, super_admin_user)
+    for selected in (facility, other):
+        request.current_facility = selected
+        audit_rate_limit(request)
+
+    assert list(_entries().values_list("user_id", "facility_id")) == [(super_admin_user.pk, None)]
 
 
 def test_accounts_in_one_facility_have_independent_buckets(rf, staff_user, facility):

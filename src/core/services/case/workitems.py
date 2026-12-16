@@ -24,7 +24,7 @@ from datetime import date, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Case, IntegerField, Q, QuerySet, Value, When
+from django.db.models import Case, F, IntegerField, Q, QuerySet, Value, When
 from django.http import QueryDict
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
@@ -34,10 +34,12 @@ from core.constants import WORKITEM_INBOX_CAP, WORKITEM_RECENT_DONE_PREVIEW
 from core.models import Activity, AuditLog, WorkItem
 from core.models.user import User
 from core.modules import ensure_module_enabled
+from core.services.account_labels import visible_account_q
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import _raise_if_clients_revoked
 from core.services.config import prefetch_block_ordered_fields
 from core.services.dashboard import log_activity
+from core.services.user_access import manageable_users
 from core.services.workitem_visibility import workitems_for_read
 
 logger = logging.getLogger(__name__)
@@ -167,7 +169,8 @@ def apply_workitem_filters(qs, *, item_type="", priority="", assigned_to="", due
     if assigned_to:
         if not (assigned_to.isascii() and assigned_to.isdigit()):
             raise InvalidAssignedFilterError(assigned_to)
-        qs = qs.filter(assigned_to_id=assigned_to)
+        # An account the record's facility may not name selects nothing (Refs #3316).
+        qs = qs.filter(visible_account_q("assigned_to__", F("facility")), assigned_to_id=assigned_to)
 
     if due:
         today = timezone.localdate()
@@ -359,7 +362,7 @@ def build_inbox_sections(facility, user, params: QueryDict) -> dict[str, object]
         or status_filter
         or not default_scope
     )
-    facility_users = User.objects.filter(facility=facility).order_by("last_name", "first_name", "username")
+    facility_users = manageable_users(facility).order_by("last_name", "first_name", "username")
 
     visible_pks = {str(wi.pk) for wi in (*open_items, *in_progress_items, *done_items, *done_full_items)}
     forbidden_ids = {pk for pk in params.getlist("forbidden") if pk in visible_pks}

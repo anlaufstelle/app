@@ -108,15 +108,9 @@ def client_ip_for_ratelimit(request):
 
 @receiver(user_logged_in)
 def on_user_logged_in(sender, request, user, **kwargs):
-    """Create an audit entry on successful login.
-
-    Refs #867: super_admin hat kein ``facility`` — AuditLog-Eintrag wird
-    trotzdem geschrieben (facility=NULL). Migration 0083 erlaubt INSERT
-    mit NULL-facility via WITH CHECK.
-    """
-    facility = getattr(user, "facility", None)
-    is_super = bool(getattr(user, "is_super_admin", False))
-    _set_session_vars(facility, is_super_admin=is_super)
+    """Start the authenticated audit scope at login."""
+    facility = user.audit_facility
+    _set_session_vars(facility, is_super_admin=user.is_super_admin)
     AuditLog.objects.create(
         facility=facility,
         user=user,
@@ -127,15 +121,11 @@ def on_user_logged_in(sender, request, user, **kwargs):
 
 @receiver(user_logged_out)
 def on_user_logged_out(sender, request, user, **kwargs):
-    """Create an audit entry on logout.
-
-    Refs #867: super_admin (facility=None) wird ebenfalls geloggt.
-    """
+    """End the authenticated audit scope at logout."""
     if user is None:
         return
-    facility = getattr(user, "facility", None)
-    is_super = bool(getattr(user, "is_super_admin", False))
-    _set_session_vars(facility, is_super_admin=is_super)
+    facility = user.audit_facility
+    _set_session_vars(facility)
     AuditLog.objects.create(
         facility=facility,
         user=user,
@@ -146,54 +136,35 @@ def on_user_logged_out(sender, request, user, **kwargs):
 
 @receiver(user_login_failed)
 def on_user_login_failed(sender, credentials, request, **kwargs):
-    """Create an audit entry on failed login."""
+    """Record failed authentication and any system alarm in the same scope."""
     from core.models import User
 
     username = credentials.get("username", "")
-    ip_address = get_client_ip(request)
-
-    # Try to find the user to determine the facility / super_admin status
-    try:
-        user = User.objects.select_related("facility").get(username=username)
-        facility = user.facility
-        is_super = bool(getattr(user, "is_super_admin", False))
-    except User.DoesNotExist:
-        user = None
-        facility = None
-        is_super = False
-
-    # facility kann None sein (unknown user / super_admin) — Settings
-    # entsprechend setzen, damit WITH-CHECK greift (NULL-Branch oder
-    # is_super_admin-Branch).
-    _set_session_vars(facility, is_super_admin=is_super)
-
+    user = User.objects.select_related("facility").filter(username=username).first()
+    facility = user.audit_facility if user else None
     if facility is None:
         logger.info("Failed login without facility", extra={"user_pk": user.pk} if user is not None else None)
+
+    is_super = user is not None and user.is_super_admin
+    _set_session_vars(facility, is_super_admin=is_super)
+    try:
         AuditLog.objects.create(
+            facility=facility,
             user=user,
             action=AuditLog.Action.LOGIN_FAILED,
             detail=validate_audit_detail(
                 {"message": "Fehlgeschlagener Login-Versuch", "username": username},
                 source="signals.on_user_login_failed",
             ),
-            ip_address=ip_address,
+            ip_address=get_client_ip(request),
         )
-        if user is not None and is_super:
+        if is_super:
             from core.services.compliance.breach_detection import record_super_admin_login_alarm
 
             record_super_admin_login_alarm(user)
-        return
-
-    AuditLog.objects.create(
-        facility=facility,
-        user=user,
-        action=AuditLog.Action.LOGIN_FAILED,
-        detail=validate_audit_detail(
-            {"message": "Fehlgeschlagener Login-Versuch", "username": username},
-            source="signals.on_user_login_failed",
-        ),
-        ip_address=ip_address,
-    )
+    finally:
+        # A failed attempt must not lend the target's privileges to the anonymous request.
+        _set_session_vars(None)
 
 
 # --- User-Model: Rollenwechsel + Deaktivierung ----------------------------

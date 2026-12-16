@@ -13,13 +13,13 @@
             {{ activity|activity_summary }}
         </span>
         <span data-feed-column="by" class="feed-row-by">
-            {% if activity.actor %}<span class="truncate">{{ activity.actor.get_short_name|default:activity.actor.username }}</span>{% endif %}
+            {% if activity.actor|account_shown:activity.facility_id %}<span class="truncate">{{ activity.actor.get_short_name|default:activity.actor.username }}</span>{% endif %}
             <span class="inline-flex text-ink-muted transition-transform duration-200" :class="rotateClass" aria-hidden="true"><svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd"/></svg></span>
         </span>
     </button>
         <div id="activity-detail-{{ activity.pk }}" x-show="expanded" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-1" x-cloak>
             <div class="mx-3.5 mb-3 mt-1 bg-canvas rounded-md px-3 py-2 text-[13px] text-ink-soft space-y-1">
-                {% if activity.actor %}
+                {% if activity.actor|account_shown:activity.facility_id %}
                 <div>
                     <span class="font-semibold text-ink">{% trans "Benutzer:" %}</span>
                     {{ activity.actor.get_full_name|default:activity.actor.username }}

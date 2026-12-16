@@ -298,6 +298,11 @@ class User(AbstractUser):
         return self.role == self.Role.SUPER_ADMIN
 
     @property
+    def audit_facility(self):
+        """Own authentication events belong to the system chain for every system admin."""
+        return None if self.is_super_admin else self.facility
+
+    @property
     def is_facility_admin(self):
         return self.role == self.Role.FACILITY_ADMIN
 

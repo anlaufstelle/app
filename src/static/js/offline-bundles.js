@@ -140,7 +140,18 @@
                 // indiziertes Feld ⇒ kein Dexie-Version-Bump noetig. Fehlt der
                 // ETag (Header nicht gesetzt), bleibt er ``null`` ⇒ die naechste
                 // Revalidierung schickt kein If-None-Match und holt voll (200).
-                await db.clients.put({ pk: pk, lastSynced: now, data: clientEnvelope, etag: etag || null });
+                //
+                // A server record skipped below for an unsent edit is not
+                // stored. The ETag then stays empty, so the next request
+                // fetches the bundle in full and restores the record once the
+                // edit is sent or discarded (Refs #3316).
+                const skipsServerRecord = eventRows.some((row) => survivingUnsyncedPks.has(row.pk));
+                await db.clients.put({
+                    pk: pk,
+                    lastSynced: now,
+                    data: clientEnvelope,
+                    etag: skipsServerRecord ? null : etag || null,
+                });
                 for (const row of caseRows) {
                     await db.cases.put(row);
                 }
@@ -357,6 +368,9 @@
                 remind_at: ov.remind_at,
                 recurrence: ov.recurrence,
                 assigned_to_pk: ov.assigned_to_pk,
+                // A changed assignee comes from the roster, which holds only accounts
+                // the facility may name; an unchanged one keeps the server's marker (Refs #3316).
+                assigned_to_visible: ov.assigned_to_pk === (wi.assigned_to_pk || "") ? wi.assigned_to_visible : true,
                 updated_at: ov.updated_at || wi.updated_at,
                 localStatus: ov.localStatus,
                 deadReason: ov.deadReason,
@@ -817,10 +831,11 @@
      * den permanenten Decrypt-Fehler (M1/#1352). Ein tatsaechliches 403 ist
      * damit CSRF-/Rate-Limit-/Proxy-Rauschen -> Cache behalten statt purgen.
      *
-     * Idempotent und ohne Seiteneffekt auf laufende Edits: ein Klient mit
-     * lokal modifizierten/konfligierenden Events wird NICHT re-fetcht
-     * (sonst wuerde der Re-Fetch unsynced Klartext ueberschreiben). Diese
-     * werden ueber den Queue-/Edit-Replay separat behandelt.
+     * Idempotent and without effect on unsent edits: a person with locally
+     * modified or conflicting records is fetched as well (Refs #3316), and
+     * `saveClientBundle` keeps every unsent record (Refs #1353). While it
+     * skips a server record for such an edit it stores no ETag, so the next
+     * request is answered in full. The queue and edit replay send the edits.
      */
     const INVALIDATION_STATUSES = [401, 404, 410];
 
@@ -964,17 +979,18 @@
             return "purged";
         }
 
-        // Refs #1410 (a): 304 = der Server bestaetigt, dass sich das Bundle seit
-        // dem gespeicherten ETag nicht geaendert hat. Kein Body, kein Re-Save,
-        // Cache bleibt exakt wie er ist. Bewusst VOR dem unsynced-Check und dem
-        // ok-Zweig: ein 304 kann per Definition nichts ueberschreiben.
+        // Refs #1410 (a): 304 = the server confirms that the bundle is unchanged
+        // since the stored ETag. No body, nothing is saved, the stored copy
+        // stays as it is. An ETag is stored only when every server record of
+        // the answer was stored with it (Refs #3316).
         if (response.status === 304) {
             return "not-modified";
         }
 
-        // Zugriff weiterhin gueltig: lokale unsynced Aenderungen NICHT mit
-        // Server-Daten ueberschreiben -> Refresh ueberspringen.
-        if (await _hasUnsyncedEvents(pk)) return "skipped";
+        // Access still valid: take the fresh server copy even while local
+        // edits wait. The stored copy may name an account the facility no
+        // longer may see (Refs #3316); `saveClientBundle` keeps every unsent
+        // edit, as when the person is taken offline again (Refs #1353).
 
         if (response.ok) {
             try {

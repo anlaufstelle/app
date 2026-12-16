@@ -458,6 +458,10 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
     # facility-FK-Scoping (A2.1) ist nach A2.2 zentral im FacilityScopedAdminMixin
     # (formfield_for_foreignkey + save_model-Erzwingung) — Single Source of Truth.
 
+    def get_queryset(self, request):
+        users = super().get_queryset(request)
+        return users if request.user.is_super_admin else users.exclude(role=User.Role.SUPER_ADMIN)
+
     @staticmethod
     def _is_protected_super_admin(request, obj):
         """super_admin-Konto, das ein Nicht-super_admin nicht verwalten darf (A2.1)."""
@@ -628,7 +632,7 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
             audit_event(
                 AuditLog.Action.CREDENTIALS_REVOKED,
                 user=target,
-                facility=getattr(target, "facility", None),
+                facility=target.audit_facility,
                 actor=actor,
                 target_obj=target,
                 # Nur Allowlist-Schluessel (Refs #1944) und keinerlei Passwort-

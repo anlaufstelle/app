@@ -24,7 +24,8 @@ What the lock in step 3 returns decides what is deleted:
   deleted nor audited a second time; the delete view answers as for an
   object that does not exist;
 * a row the admin may no longer delete stays, in a bulk deletion as in a
-  single one;
+  single one; an account promoted to super admin is out of a facility
+  admin's reach and is treated as gone;
 * an account whose ``created_by`` reference the audit prune locks through an
   expired entry is deleted without a deadlock, since step 2 precedes step 4.
 
@@ -40,7 +41,6 @@ import pytest
 from django.contrib import messages as message_levels
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages.storage.cookie import CookieStorage
-from django.core.exceptions import PermissionDenied
 from django.db import connection, connections
 from django.db.models import Q
 from django.test import Client as HttpClient
@@ -282,11 +282,14 @@ class TestAdminDeletionReadsItsTargetAgain:
         assert User.objects.filter(pk=staff_user.pk).exists()
         assert _deletion_rows(staff_user.pk) == []
 
-    def test_an_account_the_admin_may_no_longer_delete_is_not_deleted(self, rf, facility, admin_user, staff_user):
+    def test_an_account_promoted_out_of_the_admins_reach_is_not_deleted(self, rf, facility, admin_user, staff_user):
+        """A facility admin no longer sees an account promoted to super admin
+        since the confirmation page: the deletion treats it as gone, as for
+        an object that does not exist, and neither deletes nor audits it."""
         stale = User.objects.get(pk=staff_user.pk)
         User.objects.filter(pk=staff_user.pk).update(role=User.Role.SUPER_ADMIN)
 
-        with pytest.raises(PermissionDenied):
+        with pytest.raises(admin_mixins.DeletionTargetGoneError):
             UserAdmin(User, anlaufstelle_admin_site).delete_model(_admin_request(rf, admin_user, facility), stale)
 
         assert User.objects.filter(pk=staff_user.pk).exists()
@@ -297,7 +300,9 @@ class TestAdminDeletionReadsItsTargetAgain:
 class TestAdminBulkDeletionChecksThePermissionOnTheLockedRow:
     """A facility admin deletes two accounts of the facility. After the
     deletion read the selection and before it locks the rows, a super admin
-    promotes one of them to super admin and commits."""
+    promotes one of them to super admin and commits. The selection here is a
+    plain queryset of the model, which keeps the promoted row: it stands for
+    a change of the permission that leaves the row in the selection."""
 
     def test_a_bulk_deletion_keeps_an_account_the_admin_may_no_longer_delete(
         self, rf, facility, admin_user, staff_user, monkeypatch
@@ -366,6 +371,90 @@ class TestAdminBulkDeletionChecksThePermissionOnTheLockedRow:
         assert outcome["notices"] == [
             (message_levels.WARNING, "1 Benutzer nicht gelöscht: Die Berechtigung zum Löschen fehlt."),
         ]
+        chain = verify_chain(facility)
+        assert chain.ok, chain.breaks
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAdminBulkDeletionOfTheChangelistSelection:
+    """The changelist hands the delete action a selection built from the
+    user admin's queryset. A facility admin no longer sees an account that a
+    super admin promoted to super admin, so the deletion drops it from the
+    selection as out of reach, whether the promotion committed before the
+    selection was read or while the deletion waited for its row locks."""
+
+    @pytest.mark.parametrize("promoted", ["before the selection", "before the row locks"])
+    def test_a_promoted_account_stays_out_of_the_deletion_without_a_warning(
+        self, rf, facility, admin_user, staff_user, monkeypatch, promoted
+    ):
+        other = User.objects.create_user(
+            username="bulk-deletion-other", password="x" * 40, facility=facility, role=User.Role.STAFF
+        )
+        assert verify_chain(facility).ok
+
+        observed: dict[str, object] = {}
+        original_facility_ids = admin_mixins._configuration_facility_ids
+
+        def promote():
+            try:
+                User.objects.filter(pk=staff_user.pk).update(role=User.Role.SUPER_ADMIN)
+                observed["promotion"] = "committed"
+            except Exception as exc:  # noqa: BLE001 - the outcome is asserted below
+                observed["promotion"] = _describe(exc)
+            finally:
+                connections.close_all()
+
+        def observed_facility_ids(objects):
+            # Runs right after the first read of the selection and before its
+            # row locks.
+            if threading.current_thread().name == _DELETION and "read_first" not in observed:
+                observed["read_first"] = {obj.pk: obj.role for obj in objects}
+                if promoted == "before the row locks":
+                    promoting = threading.Thread(target=promote, name=_WRITER)
+                    promoting.start()
+                    promoting.join(timeout=_JOIN_TIMEOUT)
+            return original_facility_ids(objects)
+
+        monkeypatch.setattr(admin_mixins, "_configuration_facility_ids", observed_facility_ids)
+        if promoted == "before the selection":
+            promote()
+
+        outcome: dict[str, object] = {}
+
+        def admin_deletion():
+            try:
+                _session_pid()
+                request = _admin_request(rf, admin_user, facility)
+                request._messages = CookieStorage(request)
+                model_admin = UserAdmin(User, anlaufstelle_admin_site)
+                with translation.override("de"):
+                    model_admin.delete_queryset(
+                        request, model_admin.get_queryset(request).filter(pk__in=[staff_user.pk, other.pk])
+                    )
+                    outcome["notices"] = [(message.level, str(message.message)) for message in request._messages]
+                outcome[_DELETION] = "deleted"
+            except Exception as exc:  # noqa: BLE001 - the outcome is asserted below
+                outcome[_DELETION] = _describe(exc)
+            finally:
+                connections.close_all()
+
+        deleting = threading.Thread(target=admin_deletion, name=_DELETION)
+        deleting.start()
+        deleting.join(timeout=_JOIN_TIMEOUT)
+
+        assert not deleting.is_alive()
+        assert outcome[_DELETION] == "deleted", outcome
+        assert observed["promotion"] == "committed", observed
+        if promoted == "before the selection":
+            assert observed["read_first"] == {other.pk: User.Role.STAFF}
+        else:
+            assert observed["read_first"] == {staff_user.pk: User.Role.STAFF, other.pk: User.Role.STAFF}
+        assert User.objects.get(pk=staff_user.pk).role == User.Role.SUPER_ADMIN
+        assert _deletion_rows(staff_user.pk) == []
+        # The promoted account is out of reach, not a denied deletion.
+        assert outcome["notices"] == []
+        assert not User.objects.filter(pk=other.pk).exists()
+        assert _deletion_rows(other.pk) == [(facility.pk, "User")]
         chain = verify_chain(facility)
         assert chain.ok, chain.breaks
 

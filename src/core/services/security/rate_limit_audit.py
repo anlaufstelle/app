@@ -29,7 +29,11 @@ def audit_rate_limit(request, *, reason="request_rate"):
         path_class = mask_url(request.path_info)
     request_user = getattr(request, "user", None)
     user = request_user if getattr(request_user, "is_authenticated", False) else None
-    facility = getattr(request, "current_facility", None) or getattr(user, "facility", None)
+    if getattr(user, "is_super_admin", False):
+        # A system account's own events belong to the system chain (Refs #3316).
+        facility = user.audit_facility
+    else:
+        facility = getattr(request, "current_facility", None) or getattr(user, "facility", None)
     subject = f"{path_class}:{getattr(user, 'pk', '')}:{getattr(facility, 'pk', '')}"
     key = "rate-limit-audit:" + hashlib.sha256(subject.encode()).hexdigest()
     if not cache.add(key, True, timeout=AUDIT_INTERVAL_SECONDS):

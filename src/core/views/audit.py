@@ -7,9 +7,10 @@ from django.views import View
 
 from core.constants import AUDIT_PAGE_SIZE
 from core.models import AuditLog
-from core.models.user import User
+from core.services.account_labels import visible_account_q
 from core.services.audit.filters import day_bounds
 from core.services.scoping import get_scoped_object
+from core.services.user_access import manageable_users
 from core.utils.formatting import parse_date
 from core.views.mixins import FacilityAdminRequiredMixin, HTMXPartialMixin
 from core.views.standard_table import StandardTableMixin
@@ -36,7 +37,7 @@ class AuditLogListView(FacilityAdminRequiredMixin, StandardTableMixin, HTMXParti
 
     def get(self, request):
         facility = request.current_facility
-        queryset = AuditLog.objects.for_facility(facility).select_related("user")
+        queryset = AuditLog.objects.for_facility(facility).select_related("user", "actor")
 
         queryset = self.apply_filters(queryset, request)
 
@@ -56,7 +57,7 @@ class AuditLogListView(FacilityAdminRequiredMixin, StandardTableMixin, HTMXParti
         page = self.paginate(self.table_queryset(queryset), request)
 
         # Users of the facility for dropdown
-        facility_users = User.objects.filter(facility=facility).order_by("last_name", "first_name", "username")
+        facility_users = manageable_users(facility).order_by("last_name", "first_name", "username")
 
         filters = {
             "action": request.GET.get("action", ""),
@@ -77,6 +78,13 @@ class AuditLogListView(FacilityAdminRequiredMixin, StandardTableMixin, HTMXParti
         }
 
         return self.render_htmx_or_full(context)
+
+    def apply_filters(self, queryset, request):
+        queryset = super().apply_filters(queryset, request)
+        if request.GET.get("user"):
+            # A hidden account filters like an unknown one (Refs #3316).
+            queryset = queryset.filter(visible_account_q("user__", request.current_facility))
+        return queryset
 
 
 class AuditLogDetailView(FacilityAdminRequiredMixin, View):

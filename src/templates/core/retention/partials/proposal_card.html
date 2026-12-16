@@ -40,7 +40,7 @@
     {% if proposal.status == 'pending' and proposal.first_approved_by and proposal.first_approved_at %}
     <p class="text-sm text-yellow-800 mb-3">
         {% trans "1 von 2 Freigaben" %} · {% trans "Erste Freigabe durch:" %}
-        {{ proposal.first_approved_by.get_full_name|default:proposal.first_approved_by.username }}
+        {% record_user proposal.first_approved_by proposal.facility_id %}
     </p>
     {% if retention_approver_count < 2 %}
     <p class="text-sm text-yellow-800 mb-3">{% trans "Weniger als zwei berechtigte Konten: keine manuelle Löschfreigabe möglich. Die erste Freigabe allein erlaubt keine Löschung." %}</p>
@@ -107,7 +107,7 @@
             {% if proposal.active_hold.expires_at %}
             <div><span class="font-medium">{% trans "Läuft ab:" %}</span> {{ proposal.active_hold.expires_at|date:"DATE_FORMAT" }}</div>
             {% endif %}
-            <div class="text-xs text-blue-600">{% trans "Erstellt von:" %} {{ proposal.active_hold.created_by.get_full_name|default:proposal.active_hold.created_by.username }} – {{ proposal.active_hold.created_at|date:"DATETIME_FORMAT" }}</div>
+            <div class="text-xs text-blue-600">{% trans "Erstellt von:" %} {% record_user proposal.active_hold.created_by proposal.active_hold.facility_id %} – {{ proposal.active_hold.created_at|date:"DATETIME_FORMAT" }}</div>
             {% if proposal.active_hold.history_already_redacted %}
             {# ADR-050 D2 (Refs #2065): Sperre gilt, kam aber zu spaet fuer die Inhalte frueherer Fassungen. #}
             <div class="text-xs font-medium text-amber-700">

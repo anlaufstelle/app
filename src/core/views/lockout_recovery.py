@@ -130,7 +130,7 @@ class LockoutRecoveryRequestView(FormView):
                     self.request,
                     AuditLog.Action.PASSWORD_RESET_REQUESTED,
                     user=user,
-                    facility=getattr(user, "facility", None),
+                    facility=user.audit_facility,
                     detail={"flow": "lockout_recovery_token", "reason": COOLDOWN_REASON},
                 )
             return
@@ -162,7 +162,7 @@ class LockoutRecoveryRequestView(FormView):
             self.request,
             AuditLog.Action.PASSWORD_RESET_REQUESTED,
             user=user,
-            facility=getattr(user, "facility", None),
+            facility=user.audit_facility,
             detail={"flow": "lockout_recovery_token"},
         )
 
@@ -278,7 +278,7 @@ class LockoutRecoveryBackupCodeView(FormView):
                 self.request,
                 AuditLog.Action.BACKUP_CODES_USED,
                 user=user,
-                facility=getattr(user, "facility", None),
+                facility=user.audit_facility,
                 detail={"flow": "lockout_recovery"},
             )
             return HttpResponseRedirect("/login/?recovered=1")

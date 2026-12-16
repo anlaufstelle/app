@@ -1,4 +1,4 @@
-{% load i18n date_tags %}
+{% load i18n core_tags date_tags %}
 {% if column.base == "due_date" %}
     {% due_date_info wi as ddi %}{% if ddi %}<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold {{ ddi.css_class }}" title="{% trans 'Zu erledigen bis' %}"><span class="text-ink-muted font-normal mr-1">{% trans "Fällig:" %}</span>{{ ddi.text }}{% if ddi.time_text %} · {{ ddi.time_text }}{% endif %}</span>{% endif %}
 {% elif column.base == "remind_at" %}
@@ -14,5 +14,5 @@
 {% elif column.base == "item_type" %}
     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-canvas border border-subtle text-ink-muted">{{ wi.get_item_type_display }}</span>
 {% elif column.base == "assigned_to" and wi.assigned_to %}
-    <span class="text-[12px]">{% trans "Zugewiesen:" %} {{ wi.assigned_to }}</span>
+    <span class="text-[12px]">{% trans "Zugewiesen:" %} {% record_user wi.assigned_to wi.facility_id %}</span>
 {% endif %}

@@ -58,7 +58,7 @@ dauerhafte Zeile in ``list.html``).{% endcomment %}
                     {% include "core/cases/partials/status_badge.html" with case=case %}
                 </td>
                 <td class="px-4 py-2.5 text-[13px] text-ink-soft hidden md:table-cell">
-                    {{ case.lead_user|default:"–" }}
+                    {% if case.lead_user %}{% record_user case.lead_user case.facility_id %}{% else %}–{% endif %}
                 </td>
                 <td class="px-4 py-2.5 text-[13px] font-mono text-ink-muted hidden md:table-cell">
                     {{ case.created_at|date:"DATE_FORMAT" }}

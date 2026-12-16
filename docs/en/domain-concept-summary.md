@@ -167,7 +167,7 @@ Event creation (`/events/new/`) saves drafts every 5 seconds in encrypted Indexe
 
 ### Authentication audit (#2527)
 
-Known `super_admin` accounts without a facility raise a `SECURITY_VIOLATION` alarm with `reason=super_admin_bruteforce` after ten failed logins in fifteen minutes, immediately in the failed-login path and as a heuristic in a full `detect_breaches` scan (scheduled hourly). The same alarm is deduplicated per account for 24 hours. No account lock is introduced. At the regular `/login/` endpoint, failed passwords at or above the threshold receive the same answer as for any other account and for an unknown name, so the answer does not reveal the system account; the server does not sleep and a subsequent correct password succeeds. The existing IP/username rate limits remain effective and can still reject valid logins.
+Known `super_admin` accounts with or without a facility raise a `SECURITY_VIOLATION` alarm with `reason=super_admin_bruteforce` after ten failed logins in fifteen minutes, immediately in the failed-login path and as a heuristic in a full `detect_breaches` scan (scheduled hourly). The same alarm is deduplicated per account for 24 hours. No account lock is introduced. At the regular `/login/` endpoint, failed passwords at or above the threshold receive the same answer as for any other account and for an unknown name, so the answer does not reveal the system account; the server does not sleep and a subsequent correct password succeeds. The existing IP/username rate limits remain effective and can still reject valid logins.
 
 Successful TOTP and passkey verification records `MFA_VERIFIED` with the fixed method `totp` or `passkey`; failed factor checks retain `MFA_FAILED` or `WEBAUTHN_FAILED`. Consuming a backup code retains exactly its existing `BACKUP_CODES_USED` row. For signed-in accounts, a rejected POST request to regenerate backup codes records `MFA_BACKUP_REGENERATE_DENIED` with a fixed reason: `unverified_session` (session not verified with the second factor), `missing_totp` (no confirmed TOTP device), `missing_confirmation` (renewal not confirmed), `missing_notification_address` (no valid email address for the notification), `invalid_password` (invalid password), `invalid_factor` (authenticator or backup code missing or invalid), `invalid_recovery_proof` (proof of the sign-in with the last backup code missing or no longer valid) or `account_changed` (account changed during the renewal). These audit details contain no codes, TOTP secrets or passkey assertions.
 
@@ -425,5 +425,5 @@ The largest collective pre-release to date — the configurability milestones M0
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- source-hash: ba9abcd6b1c4a9008d897f6df0df7539bb9280cb -->
+<!-- source-hash: 02b7b85ee968bee8e3f616d3b1b4c431387c353f -->
 <!-- translation-date: 2026-12-10 -->

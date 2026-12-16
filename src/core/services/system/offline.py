@@ -28,6 +28,7 @@ from core.models import Client, DocumentType, Event, FieldTemplate, LegalHold, S
 from core.modules import facility_features, module_enabled
 from core.packages.catalog import translate_standard_field_label
 from core.retention.legal_holds import active_hold_case_ids, active_hold_client_ids, active_legal_holds
+from core.services.account_labels import account_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.config import iter_fields_in_block_order
 from core.services.dynamic_data import is_file_marker, orphan_gating_sensitivity, resolve_orphan_field_templates
@@ -48,7 +49,7 @@ BUNDLE_TTL_SECONDS = 48 * 3600
 # changes in a non-backwards-compatible way so the client can purge stale
 # caches after an app upgrade. Keep this in sync with offline-db.js.
 # Version 4 invalidates older bundles that included case details for assistants.
-BUNDLE_SCHEMA_VERSION = 4
+BUNDLE_SCHEMA_VERSION = 5
 
 # Refs #1518 (#1499): eigene Schema-Version fuer das personenlose Facility-Meta-
 # Bundle. Bewusst UNABHAENGIG von ``BUNDLE_SCHEMA_VERSION`` — Klient- und
@@ -235,9 +236,7 @@ def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any
         "updated_at": isoformat_or_none(event.updated_at),
         "document_type_pk": str(event.document_type_id),
         "document_type_name": event.document_type.name,
-        "created_by_display": (
-            event.created_by.get_full_name() or event.created_by.username if event.created_by else ""
-        ),
+        "created_by_display": account_label(event.created_by, event.facility_id)[1] or "",
         "case_pk": str(event.case_id) if event.case_id and can_view_case_links and "cases" in features else None,
         "episode_pk": (
             str(event.episode_id) if event.episode_id and can_view_case_links and "episodes" in features else None
@@ -273,7 +272,7 @@ def _serialize_case(user, case, *, held) -> dict[str, Any]:
         "status_display": case.get_status_display(),
         "created_at": case.created_at.isoformat(),
         "closed_at": isoformat_or_none(case.closed_at),
-        "lead_user_display": (case.lead_user.get_full_name() or case.lead_user.username if case.lead_user else ""),
+        "lead_user_display": account_label(case.lead_user, case.facility_id)[1] or "",
     }
 
 
@@ -303,6 +302,8 @@ def _serialize_workitem(user, workitem, *, held) -> dict[str, Any]:
         "remind_at": isoformat_or_none(workitem.remind_at),
         "recurrence": workitem.recurrence,
         "assigned_to_pk": str(workitem.assigned_to_id) if workitem.assigned_to_id else None,
+        # The offline filter by account finds only assignees the facility may name (Refs #3316).
+        "assigned_to_visible": account_label(workitem.assigned_to, workitem.facility_id)[0] == "value",
         "can_edit": bool(getattr(user, "is_staff_or_above", False) and can_change_status),
         "can_change_status": can_change_status,
         "active_legal_hold": held,

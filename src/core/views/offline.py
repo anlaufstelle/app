@@ -195,11 +195,11 @@ class OfflineFacilityBundleView(AssistantOrAboveRequiredMixin, View):
 class OfflineClientRevocationsView(AssistantOrAboveRequiredMixin, View):
     """``GET /api/v1/offline/revocations/`` — personen-genaue Widerrufsliste (Refs #1760).
 
-    Gegenrichtung zum Bundle-Endpoint: er sagt, was ein Geraet **haben** darf;
-    dieser sagt, was es **loeschen** muss. Notwendig, weil eine anonymisierte
-    Person weiterhin ``200`` liefert (kein 404-Purge greift) und der Client ein
-    frisches Bundle bei offenen ungesyncten Aenderungen bewusst NICHT ueber den
-    lokalen Stand schreibt — der 48-h-Klartext ueberlebte die Anonymisierung.
+    Counterpart of the bundle endpoint: that one says what a device **may
+    hold**, this one what it **must delete**. An anonymised person still
+    answers ``200`` (no 404 purge applies), and a fresh bundle replaces the
+    stored copy but keeps the records with unsent changes (Refs #3316), so
+    their plaintext would outlive the anonymisation for up to 48 hours.
 
     Die Antwort ist **PII-frei**: nur opake UUIDs bereits anonymisierter
     Personen, das Retention-Fenster und die Serverzeit. Sie wird daher — anders

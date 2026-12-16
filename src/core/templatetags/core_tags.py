@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext as _
 
-from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label
+from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label, facility_audit_detail
 
 register = template.Library()
 
@@ -44,15 +44,16 @@ def stopwatch_attrs():
 
 
 @register.simple_tag
-def record_user(user, facility_id):
+def record_user(user, facility_id, *, plain=False):
     """Name the account behind a record by the shared list rule (Refs #2997).
 
-    Without an account it renders "Nicht angegeben", for an account of another
-    facility "Nicht verfügbar" and never its name - the texts of the column service.
+    Use plain text in accessible names and other HTML attributes.
     """
     state, name = account_label(user, facility_id)
     if state == "value":
         return name
+    if plain:
+        return ACCOUNT_STATE_TEXT[state]
     return format_html('<span class="text-ink-muted">{}</span>', ACCOUNT_STATE_TEXT[state])
 
 
@@ -177,6 +178,18 @@ def display_dynamic_value(value):
     if isinstance(value, list):
         return format_html_join(", ", "{}", ((item,) for item in value))
     return value
+
+
+@register.filter
+def account_shown(user, facility_id):
+    """Whether a view of ``facility_id`` may name ``user`` (shared rule, Refs #3316)."""
+    return account_label(user, facility_id)[0] == "value"
+
+
+@register.filter
+def audit_detail_for_facility(entry):
+    """Audit detail without names the entry's facility may not see (Refs #3316)."""
+    return facility_audit_detail(entry)
 
 
 @register.filter
