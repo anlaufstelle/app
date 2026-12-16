@@ -58,7 +58,7 @@ for sensitivity in ('elevated', 'high'):
         facility=facility, document_type=types[sensitivity], client=person, case=case, created_by=actor,
         occurred_at=timezone.make_aware(datetime(2020, 10, 23, 13)), data_json={{}},
     )
-print('DATA ' + json.dumps({{key: str(value.pk) for key, value in types.items()}}))
+print('DATA ' + json.dumps({{**{{key: str(value.pk) for key, value in types.items()}}, 'author': str(actor)}}))
 """,
     )
     data = json.loads(next(line.removeprefix("DATA ") for line in lines if line.startswith("DATA ")))
@@ -291,6 +291,35 @@ def test_grouped_row_layout_keyboard_expansion_and_detail_link(staff_page, base_
     page.keyboard.press("Enter")
     expect(page).to_have_url(re.compile(rf"/events/{detail_id.removeprefix('event-detail-')}/$"))
     expect(page.locator("#main-content h1")).to_be_visible()
+
+
+@pytest.mark.parametrize("width", [390, 320])
+@pytest.mark.parametrize("sort", ["own:base:created_by", None], ids=["by-author", "day-groups"])
+def test_phone_row_name_keeps_the_author_with_and_without_sorting(staff_page, base_url, grouped_contacts, width, sort):
+    """Refs #3318: below 768px the author is visually hidden but stays in the row button's name.
+
+    A sorted list renders no row label, so the name comes from the button's content there.
+    """
+    page = staff_page
+    page.set_viewport_size({"width": width, "height": 900})
+    query = f"{RANGE}&sort={sort}" if sort else RANGE
+    page.goto(f"{base_url}/events/?{query}", wait_until="domcontentloaded")
+    expect(page.get_by_role("heading", name="Ereignisse", exact=True)).to_be_visible()
+    page.wait_for_load_state("load")
+    toggle = page.get_by_test_id("event-card-toggle").first
+    expect(toggle).to_be_visible()
+    assert (toggle.get_attribute("aria-label") is None) is bool(sort)
+    author = grouped_contacts["author"]
+    expect(toggle).to_have_accessible_name(re.compile(re.escape(author)))
+    expect(toggle).to_have_accessible_name(re.compile(re.escape(grouped_contacts["marker"])))
+    name = toggle.locator("[data-feed-column='by'] > :not([aria-hidden='true'])")
+    expect(name).to_have_text(author)
+    expect(name).to_have_css("display", "block")
+    expect(name).to_have_css("position", "absolute")
+    geometry = page.evaluate(
+        "({scroll: document.documentElement.scrollWidth, viewport: document.documentElement.clientWidth})"
+    )
+    assert geometry["scroll"] <= geometry["viewport"], geometry
 
 
 # Stretches the 150 ms enter transition of the detail panel so that the in-flight state is

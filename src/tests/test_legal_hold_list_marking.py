@@ -7,6 +7,7 @@ action that the service refuses under the hold.
 
 import re
 from datetime import timedelta
+from html.parser import HTMLParser
 
 import pytest
 from django.urls import reverse
@@ -332,6 +333,205 @@ def test_event_list_marks_direct_and_inherited_holds(
 
     hold(facility, admin_user, _target(kind, client_identified, case_event))
     assert markers(get(client, user, url, HTTP_HX_REQUEST="true")) == [EXPECTED]
+
+
+@pytest.mark.parametrize("kind", ["Client", "Case", "Event"])
+@pytest.mark.parametrize("role", ["assistant_user", "staff_user"])
+@pytest.mark.parametrize("linked", [["own:base:id"], []], ids=["linked-id", "open-action"])
+def test_event_list_custom_columns_mark_holds_whatever_the_links(
+    client,
+    request,
+    facility,
+    admin_user,
+    staff_user,
+    client_identified,
+    case_event,
+    other_client,
+    doc_type_contact,
+    kind,
+    role,
+    linked,
+):
+    """Refs #3318: a linked ID drops the open action, never the hold status of the row."""
+    free = Event.objects.create(
+        facility=facility,
+        client=other_client,
+        document_type=doc_type_contact,
+        occurred_at=timezone.now(),
+        created_by=staff_user,
+    )
+    user = request.getfixturevalue(role)
+    PersonalListColumns.objects.create(
+        facility=facility,
+        owner=user,
+        list_kind="events",
+        columns=["own:base:id", "own:base:document_type"],
+        layout={"linked_columns": linked},
+    )
+    url = reverse("core:event_list")
+    assert markers(get(client, user, url)) == []
+
+    hold(facility, admin_user, _target(kind, client_identified, case_event))
+    for extra in ({}, {"HTTP_HX_REQUEST": "true"}):
+        content = get(client, user, url, **extra)
+        assert markers(content) == [EXPECTED]
+        rows = re.findall(r'<tr\b[^>]*data-pk="([^"]+)"[^>]*>(.*?)</tr>', content, re.S)
+        assert {pk for pk, row in rows if MARKER in row} == {str(case_event.pk)}
+        assert str(free.pk) in {pk for pk, _ in rows}
+
+
+class _BulkSelection(HTMLParser):
+    """``(type, name, value)`` of the bulk selection inputs (``input[data-list-bulk-item]``) per data row and cell.
+
+    Every ``<td>`` start tag of a ``tr[data-pk]`` opens a cell, closed or not, just as the label
+    comparison counts cells; an input belongs to the cell opened last. Inputs outside such a cell
+    are kept in ``stray``.
+    """
+
+    def __init__(self, markup):
+        super().__init__()
+        self.rows, self.stray = {}, []
+        self.row = self.cell = None
+        self.feed(markup)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "tr":
+            self.row = self.cell = None
+            if "data-pk" in attributes:
+                assert attributes["data-pk"] not in self.rows, attributes["data-pk"]
+                self.row = self.rows[attributes["data-pk"]] = []
+        elif tag in ("td", "th"):
+            self.cell = None
+            if tag == "td" and self.row is not None:
+                self.cell = []
+                self.row.append(self.cell)
+        elif tag == "input" and "data-list-bulk-item" in attributes:
+            selection = tuple(attributes.get(key) for key in ("type", "name", "value"))
+            (self.stray if self.cell is None else self.cell).append(selection)
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th"):
+            self.cell = None
+        elif tag == "tr":
+            self.row = self.cell = None
+
+
+def _table_heads_and_rows(content):
+    """Header labels and, per data row, two lists with one entry per ``<td>`` start tag.
+
+    The first holds the cell's ``data-label`` (``None`` without one), the second the ``(type, name,
+    value)`` of the bulk selection inputs inside the cell.
+    """
+    (table,) = re.findall(r'<table aria-label="[^"]*" class="[^"]*event-feed-table[^"]*">(.*?)</table>', content, re.S)
+    head, body = table.split("</thead>")
+    heads = [" ".join(re.sub(r"<[^>]+>", " ", th).split()) for th in re.findall(r"<th\b.*?</th>", head, re.S)]
+    labels = {
+        pk: [
+            (re.findall(r'\bdata-label="([^"]*)"', attributes) or [None])[0]
+            for attributes in re.findall(r"<td\b([^>]*)>", row)
+        ]
+        for pk, row in re.findall(r'<tr\b[^>]*data-pk="([^"]+)"[^>]*>(.*?)</tr>', body, re.S)
+    }
+    selection = _BulkSelection(body)
+    assert selection.stray == [], f"bulk selection outside a data cell: {selection.stray}"
+    assert set(selection.rows) == set(labels)
+    return heads, {pk: (cells, selection.rows[pk]) for pk, cells in labels.items()}
+
+
+CHECKBOX = '<input id="bulk-events-7-row" type="checkbox" name="selected" value="7" form="f" data-list-bulk-item>'
+
+
+def _one_row_table(select_cell):
+    """An event feed table whose single data row, event 7, starts with ``select_cell``."""
+    return (
+        '<table aria-label="Ereignisse" class="w-full event-feed-table"><thead><tr><th scope="col">Auswahl</th>'
+        '<th scope="col">ID</th><th scope="col">Dokumentationstyp</th></tr></thead><tbody><tr data-pk="7">'
+        f'{select_cell}<td data-label="ID">7</td><td data-label="Dokumentationstyp">Kontakt</td></tr></tbody></table>'
+    )
+
+
+@pytest.mark.parametrize(
+    ("select_cell", "expected"),
+    [
+        pytest.param(
+            f'<td class="block"><label for="bulk-events-7-row">{CHECKBOX}</label></td>',
+            ([None, "ID", "Dokumentationstyp"], [[("checkbox", "selected", "7")], [], []]),
+            id="selection-cell",
+        ),
+        # A second start tag adds a column, so every later cell sits under the wrong heading.
+        pytest.param(
+            f"<td><td>{CHECKBOX}</td>",
+            ([None, None, "ID", "Dokumentationstyp"], [[], [("checkbox", "selected", "7")], [], []]),
+            id="two-start-tags",
+        ),
+    ],
+)
+def test_table_rows_have_one_cell_per_start_tag(select_cell, expected):
+    """Refs #3318: the column check sees every ``<td>`` start tag, even one that is never closed."""
+    heads, rows = _table_heads_and_rows(_one_row_table(select_cell))
+    assert heads == ["Auswahl", "ID", "Dokumentationstyp"]
+    assert rows == {"7": expected}
+
+
+@pytest.mark.parametrize(
+    ("attribute", "replacement", "reading"),
+    [
+        ('type="checkbox"', 'type="hidden"', ("hidden", "selected", "7")),
+        (' type="checkbox"', "", (None, "selected", "7")),
+        ('name="selected"', 'name="other"', ("checkbox", "other", "7")),
+        (' name="selected"', "", ("checkbox", None, "7")),
+    ],
+)
+def test_table_rows_read_type_and_name_of_the_selection(attribute, replacement, reading):
+    """Refs #3318: a selection input reads like the row checkbox only as a checkbox named ``selected``."""
+    _, rows = _table_heads_and_rows(_one_row_table(f"<td>{CHECKBOX.replace(attribute, replacement)}</td>"))
+    assert rows == {"7": ([None, "ID", "Dokumentationstyp"], [[reading], [], []])}
+
+
+def test_table_rows_reject_a_selection_outside_the_cells():
+    with pytest.raises(AssertionError, match="bulk selection outside a data cell"):
+        _table_heads_and_rows(_one_row_table(f"{CHECKBOX}<td></td>"))
+
+
+@pytest.mark.parametrize("role", ["assistant_user", "staff_user"])
+@pytest.mark.parametrize("held", [False, True], ids=["free", "held"])
+def test_event_list_linked_id_columns_keep_head_and_data_cells_paired(
+    client, request, facility, admin_user, staff_user, case_event, other_client, doc_type_contact, role, held
+):
+    """Refs #3318: with a linked ID every data cell, the hold column included, sits under its own heading.
+
+    Only staff and above select events for bulk actions; their selection column comes first.
+    """
+    free = Event.objects.create(
+        facility=facility,
+        client=other_client,
+        document_type=doc_type_contact,
+        occurred_at=timezone.now(),
+        created_by=staff_user,
+    )
+    user = request.getfixturevalue(role)
+    PersonalListColumns.objects.create(
+        facility=facility,
+        owner=user,
+        list_kind="events",
+        columns=["own:base:id", "own:base:document_type"],
+        layout={"linked_columns": ["own:base:id"]},
+    )
+    if held:
+        hold(facility, admin_user, case_event)
+    for extra in ({}, {"HTTP_HX_REQUEST": "true"}):
+        heads, rows = _table_heads_and_rows(get(client, user, reverse("core:event_list"), **extra))
+        assert set(rows) == {str(case_event.pk), str(free.pk)}
+        selects = role == "staff_user"
+        columns = ["ID", "Dokumentationstyp", *(["Aktionen"] if held else [])]
+        assert heads == [*(["Auswahl"] if selects else []), *columns]
+        for pk, (labels, checkboxes) in rows.items():
+            assert labels == [*([None] if selects else []), *columns], pk
+            # The unlabelled cell holds the row's own selection checkbox; no other cell or role gets one.
+            own = [("checkbox", "selected", pk)]
+            assert checkboxes == [*([own] if selects else []), *([] for _ in columns)], pk
 
 
 # --- Aufgaben-Eingang -------------------------------------------------------

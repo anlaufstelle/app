@@ -363,6 +363,140 @@
         .feed-row-details { @apply col-start-5 col-span-1 row-start-1; }
         .feed-row-by { @apply col-start-6 row-start-1 row-span-1 flex; }
     }
+    /* Event list (#3318): selection and record ID sit left of the shared feed
+       row. With the sidebar the one-line tracks fit only from 1120px; below,
+       the row keeps the two-line feed and the heading gives way to the sort
+       select. Neither selection nor ID adds a third line. DOM order is focus
+       order. */
+    .event-list-heading {
+        display: none;
+    }
+    .event-list-row {
+        @apply grid min-w-0 items-start;
+        grid-template-columns: 72px minmax(0,1fr);
+    }
+    .event-list-select {
+        @apply col-start-1 row-start-1 flex justify-center;
+    }
+    .event-list-id {
+        @apply col-start-1 row-start-1 flex min-w-0 justify-center;
+    }
+    .event-list-row-bulk > .event-list-id {
+        @apply row-start-2;
+    }
+    .event-list-card {
+        @apply col-start-2 row-start-1 min-w-0;
+    }
+    .event-list-row-bulk > .event-list-card {
+        @apply row-span-2;
+    }
+    .event-list-card .feed-row-header {
+        @apply gap-x-2;
+    }
+    /* The short hold status opens the details line and never takes a line of its own. */
+    .event-list-hold {
+        display: inline-flex;
+        white-space: nowrap;
+        vertical-align: middle;
+        margin-right: 6px;
+    }
+    .event-list-details {
+        overflow-wrap: anywhere;
+    }
+    /* Phones: select and ID stack beside the card, one 44 px target beside each feed line. */
+    @media (max-width: 639.98px) {
+        .event-list-row-bulk .feed-row-header {
+            grid-template-rows: repeat(2,minmax(44px,auto));
+            padding-top: 0;
+            padding-bottom: 0;
+        }
+    }
+    /* The feed removes the author below md (display: none); the event list lays the name
+       out again, visually hidden, so the row button keeps it for screen readers. */
+    @media (max-width: 767.98px) {
+        .event-list-card .feed-row-by > :not([aria-hidden="true"]) {
+            display: block;
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0,0,0,0);
+            white-space: nowrap;
+            border-width: 0;
+        }
+    }
+    /* From 640 px select, ID and card sit side by side. */
+    @media (min-width: 640px) {
+        .event-list-row-bulk {
+            grid-template-columns: 44px 72px minmax(0,1fr);
+        }
+        .event-list-row-bulk > .event-list-id {
+            grid-column-start: 2;
+            grid-row-start: 1;
+        }
+        .event-list-row-bulk > .event-list-card {
+            grid-column-start: 3;
+            grid-row: 1 / span 1;
+        }
+    }
+    @media (min-width: 768px) and (max-width: 1119.98px) {
+        .event-list-card .feed-row-header {
+            grid-template-columns: 3px 44px minmax(0,1fr) minmax(0,1fr) 16px;
+        }
+        .event-list-card .feed-row-edge {
+            grid-row: span 2 / span 2;
+        }
+        .event-list-card .feed-row-person {
+            text-align: right;
+        }
+        .event-list-card .feed-row-details {
+            grid-column: 2 / span 2;
+            grid-row-start: 2;
+        }
+        /* The author's name sits under the person, the chevron keeps both lines. */
+        .event-list-card .feed-row-header > .feed-row-by {
+            display: contents;
+        }
+        .event-list-card .feed-row-by > :not([aria-hidden="true"]) {
+            display: block;
+            grid-column-start: 4;
+            grid-row-start: 2;
+            text-align: right;
+        }
+        .event-list-card .feed-row-by > [aria-hidden="true"] {
+            grid-column-start: 5;
+            grid-row: 1 / span 2;
+        }
+    }
+    @media (min-width: 1120px) {
+        .event-list-heading {
+            display: block;
+        }
+        .event-list-row > .event-list-id {
+            @apply pt-0.5;
+        }
+        .event-list-row > .event-list-select {
+            @apply pt-0.5;
+        }
+        .event-list-row > .feed-row-header {
+            @apply row-start-1;
+            grid-column: -2 / -1;
+        }
+        /* A fixed last track keeps heading and rows aligned whatever the author's name. */
+        .event-list-row .feed-row-header {
+            @apply gap-x-3;
+            grid-template-columns: 3px 52px minmax(0,140px) minmax(0,110px) minmax(0,1fr) 144px;
+        }
+        /* Name and heading start at the track's left edge; the chevron keeps to the right. */
+        .event-list-row .feed-row-by {
+            justify-content: flex-start;
+        }
+        .event-list-row .feed-row-by > [aria-hidden="true"] {
+            margin-left: auto;
+        }
+    }
     .badge {
         @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
     }
@@ -503,6 +637,57 @@
    ``<meta name="htmx-config">`` ab; die Regeln stehen hier 1:1 (htmx 2.0.10)
    und bewusst ungelayert — genau wie htmx' eigener Block, damit sie wie bisher
    gegenueber Tailwind-Utilities (``@layer utilities``) gewinnen. */
+/* Custom event columns in feed typography (#3318). Unlayered on purpose: the
+   shared column table sets size and padding with utilities. The generic cell
+   rule carries no specificity, so the column rules below always win. */
+:where(.event-feed-table > tbody > tr[data-pk] > td) {
+    font-size: 13px;
+}
+.event-feed-table td[data-feed-column="time"] {
+    font-family: 'DM Mono', ui-monospace, monospace;
+    font-size: 12px;
+    color: var(--text-muted);
+}
+.event-feed-table td[data-feed-column="type"] {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.event-feed-table td[data-feed-column="person"] {
+    color: var(--accent);
+}
+.event-feed-table td[data-feed-column="by"] {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+@media (max-width: 639px) {
+    .event-feed-table > tbody > tr[data-pk] {
+        box-shadow: inset 3px 0 0 var(--kind-event);
+    }
+}
+@media (min-width: 640px) {
+    :where(.event-feed-table > tbody > tr[data-pk] > td) {
+        padding: 2px 12px;
+        height: 48px;
+        vertical-align: middle;
+    }
+    .event-feed-table > thead > tr > th {
+        padding-left: 12px;
+        padding-right: 12px;
+    }
+    .event-feed-table > tbody > tr[data-pk] > td:first-child {
+        box-shadow: inset 3px 0 0 var(--kind-event);
+    }
+}
+/* Event list (#3318): below the one-line grid the sort select stands in for the heading. */
+@media (min-width: 768px) and (max-width: 1119.98px) {
+    [data-list-frame]:has(.event-list-heading) [data-list-sort-select] {
+        display: block;
+    }
+    [data-list-frame]:has(.event-list-heading) [data-list-sort-select] ~ noscript > button {
+        display: inline-flex;
+    }
+}
+
 .htmx-indicator {
     opacity: 0;
     visibility: hidden;

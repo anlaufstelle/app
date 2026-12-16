@@ -1,7 +1,9 @@
 {% load i18n %}
-{% comment %}The one legal hold status (Refs #3123, #3169): views pass the effective hold, direct or inherited, from the service; the status never names the reason or the record the hold comes from. ``compact`` is the inline form for list rows.{% endcomment %}
+{% comment %}The one legal hold status (Refs #3123, #3169): views pass the effective hold, direct or inherited, from the service; the status never names the reason or the record the hold comes from. ``compact`` is the inline form for list rows; ``short`` additionally shortens its visible text for a single feed line (Refs #3318) and keeps the full status for screen readers.{% endcomment %}
 {% if active_legal_hold %}
-{% if compact %}
+{% if compact and short %}
+<span class="inline-flex items-center gap-1 rounded border border-subtle bg-canvas px-1 text-[11px] leading-4 font-semibold text-ink" title="{% trans 'Aufbewahrungssperre (Legal Hold)' %} · {% trans 'Schreibgeschützt' %}"><svg aria-hidden="true" class="h-3 w-3 shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 1a4.5 4.5 0 00-4.5 4.5V9H5a2 2 0 00-2 2v6a2 2 0 002 2h10a2 2 0 002-2v-6a2 2 0 00-2-2h-.5V5.5A4.5 4.5 0 0010 1zm3 8V5.5a3 3 0 10-6 0V9h6z" clip-rule="evenodd"/></svg><span aria-hidden="true">{% trans "Legal Hold" %}</span><span class="sr-only" data-testid="legal-hold-status">{% trans "Aufbewahrungssperre (Legal Hold)" %} · {% trans "Schreibgeschützt" %}</span></span>
+{% elif compact %}
 <span class="inline-flex items-center rounded border border-subtle bg-canvas px-1.5 py-0.5 text-[12px] font-semibold text-ink" data-testid="legal-hold-status">{% trans "Aufbewahrungssperre (Legal Hold)" %} · {% trans "Schreibgeschützt" %}</span>
 {% else %}
 <p class="my-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-md border border-subtle bg-canvas px-3 py-2 text-sm text-ink"

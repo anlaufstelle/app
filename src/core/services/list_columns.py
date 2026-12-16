@@ -101,6 +101,13 @@ BASE_FIELDS = {
         ("is_filterable", gettext_lazy("Filterbar")),
     ],
 }
+# Columns of an event row that have a counterpart in the shared feed row (#3318).
+EVENT_FEED_COLUMNS = {
+    "own:base:occurred_at": "time",
+    "own:base:document_type": "type",
+    "client:base:pseudonym": "person",
+    "own:base:created_by": "by",
+}
 DEFAULT_KEYS = {
     "clients": ["own:base:pseudonym", "own:base:stage", "own:base:age", "own:base:last_contact"],
     "events": [
@@ -696,6 +703,8 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
                     audited_sources.add(source + ":" + column["entity"])
                     audited_records.add((column["entity"], target.pk))
             cell["label"] = column["label"]
+            if kind == "events":
+                cell["feed_column"] = EVENT_FEED_COLUMNS.get(column["key"])
             if kind == "knowledge":
                 cell["article_link"] = column["key"] in config["linked_columns"] and cell["state"] == "value"
             elif kind in RECORD_LINK_LISTS:

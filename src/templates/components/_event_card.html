@@ -1,7 +1,7 @@
 {% load i18n core_tags %}
 <div class="feed-row" x-data="expandableCard" {% if not ignore_global_collapse %}x-init="applyGlobalCollapse" @zeitstrom-collapse-all.window="applyGlobalCollapse"{% endif %}>
     <button type="button" @click="toggle" aria-expanded="false" :aria-expanded="expanded"
-            {% if time_only %}aria-label="{% translate 'Zeit' %}: {{ event.occurred_at|time:'H:i' }} · {% translate 'Typ' %}: {{ event.document_type.name }} · {% translate 'Person' %}: {% if show_client %}{% if event.is_anonymous %}{% translate 'Anonym' %}{% elif event.client %}{{ event.client.pseudonym }}{% endif %}{% endif %} · {% translate 'Angaben' %}: {% if show_case and event.case and not event.case.is_deleted %}{% translate 'Fall' %}: {{ event.case.title }} · {% endif %}{% for pf in event.preview_fields %}{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}{% endfor %} · {% translate 'Erfasst von' %}: {% if event.created_by %}{{ event.created_by }}{% endif %}"{% endif %}
+            {% if time_only %}aria-label="{% translate 'Zeit' %}: {{ event.occurred_at|time:'H:i' }} · {% translate 'Typ' %}: {{ event.document_type.name }} · {% translate 'Person' %}: {% if show_client %}{% if event.is_anonymous %}{% translate 'Anonym' %}{% elif event.client %}{{ event.client.pseudonym }}{% endif %}{% endif %} · {% translate 'Angaben' %}: {% if id_detail_link and event.pk in active_legal_hold_event_ids %}{% translate 'Aufbewahrungssperre (Legal Hold)' %} · {% translate 'Schreibgeschützt' %} · {% endif %}{% if show_case and event.case and not event.case.is_deleted %}{% translate 'Fall' %}: {{ event.case.title }} · {% endif %}{% for pf in event.preview_fields %}{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}{% endfor %} · {% translate 'Erfasst von' %}: {% if event.created_by %}{{ event.created_by }}{% endif %}"{% endif %}
             aria-controls="event-detail-{{ event.pk }}" data-testid="event-card-toggle" class="feed-row-header">
         <span data-feed-column="edge" class="feed-row-edge bg-event" aria-hidden="true"></span>
         <span data-feed-column="time" class="feed-row-time" title="{{ event.occurred_at|date:'DATETIME_FORMAT' }}">
@@ -12,8 +12,8 @@
             {% if show_client %}{% if event.is_anonymous %}<span class="text-ink-muted italic">{% trans "Anonym" %}</span>{% elif event.client %}{{ event.client.pseudonym }}{% endif %}{% endif %}
         </span>
         <span data-feed-column="details" class="feed-row-details">
-            {# Refs #3169: the event list marks next to its id link instead. #}
-            {% if not id_detail_link and event.pk in active_legal_hold_event_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
+            {# Refs #3169, #3318: the event list opens its details line with the short status. #}
+            {% if event.pk in active_legal_hold_event_ids %}{% if id_detail_link %}<span class="event-list-hold">{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True short=True only %}</span>{% else %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}{% endif %}
             {% if show_case and event.case and not event.case.is_deleted %}<span>{% trans "Fall" %}: {{ event.case.title }} · </span>{% endif %}
             {% for pf in event.preview_fields %}<span>{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}</span>{% endfor %}
         </span>
@@ -23,7 +23,7 @@
         </span>
     </button>
         <div id="event-detail-{{ event.pk }}" x-show="expanded" x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0" x-transition:leave="transition ease-in duration-100" x-transition:leave-start="opacity-100 translate-y-0" x-transition:leave-end="opacity-0 -translate-y-1" x-cloak>
-            <div class="mx-3.5 mb-3 mt-1 bg-canvas rounded-md px-3 py-2 text-[13px] text-ink-soft space-y-1">
+            <div class="mx-3.5 mb-3 mt-1 bg-canvas rounded-md px-3 py-2 text-[13px] text-ink-soft space-y-1{% if id_detail_link %} event-list-details{% endif %}">
                 {% if event.expanded_fields %}
                     {% for f in event.expanded_fields %}
                     <div>

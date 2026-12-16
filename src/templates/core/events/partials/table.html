@@ -16,10 +16,12 @@
 <div class="px-2 pt-1">{% include "components/_list_bulk_master.html" with text=1 %}</div>
 {# Inside the list frame the feed rows drop their own border (#2946). #}
 <div class="feed-rows border-0 rounded-none border-b border-subtle-soft" aria-label="{% translate 'Ereignisse' %}">
-<div data-event-columns="" class="hidden md:block {% if bulk %}md:ml-[52px]{% endif %}">
+<div data-event-columns="" class="event-list-heading">
     {% translate "Zeit" as sort_time_label %}
     {% translate "Typ" as sort_type_label %}
-    <div class="px-3 text-[12px] text-ink-muted">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</div>
+    <div class="event-list-row{% if bulk %} event-list-row-bulk{% endif %}">
+    {% if bulk %}<div class="event-list-select"></div>{% endif %}
+    <div class="event-list-id"><span class="text-[12px] text-ink-muted">{% include "components/_list_sort_link.html" with column=list_ordering.columns.5 %}</span></div>
     <div class="feed-row-header text-ink-muted">
         <span data-feed-column="edge"></span><span data-feed-column="time" class="feed-row-time">{% include "components/_list_sort_link.html" with column=list_ordering.columns.0 label=sort_time_label %}</span>
         <span data-feed-column="type" class="feed-row-type">{% include "components/_list_sort_link.html" with column=list_ordering.columns.1 label=sort_type_label %}</span>
@@ -27,16 +29,17 @@
         <span data-feed-column="details" class="feed-row-details">{% translate "Angaben" %}</span>
         <span data-feed-column="by" class="feed-row-by">{% include "components/_list_sort_link.html" with column=list_ordering.columns.4 %}</span>
     </div>
+    </div>
 </div>
 {% for group in day_groups %}
     {% if group.day %}{% include "core/events/partials/day_heading.html" %}{% endif %}
     {% for event in group.events %}
-        <div class="flex items-start gap-2">
-            {% include "components/_list_bulk_checkbox.html" with bulk=bulk object=event label=event.document_type.name %}
-            <div class="flex-1 min-w-0">
-                {% url 'core:event_detail' event.pk as detail_url %}
-                {% blocktranslate with time=event.occurred_at|date:"DATETIME_FORMAT" asvar id_label %}Ereignis vom {{ time }}{% endblocktranslate %}
-                <div class="px-3 flex flex-wrap items-center gap-2">{% include "components/_list_id.html" with pk=event.pk url=detail_url label=id_label testid="event-detail-id-link" only %}{% if event.pk in active_legal_hold_event_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}</div>
+        <div class="event-list-row{% if bulk %} event-list-row-bulk{% endif %}" data-testid="event-list-row">
+            {% if bulk %}<div class="event-list-select">{% include "components/_list_bulk_checkbox.html" with bulk=bulk object=event label=event.document_type.name %}</div>{% endif %}
+            {% url 'core:event_detail' event.pk as detail_url %}
+            {% blocktranslate with time=event.occurred_at|date:"DATETIME_FORMAT" asvar id_label %}Ereignis vom {{ time }}{% endblocktranslate %}
+            <div class="event-list-id">{% include "components/_list_id.html" with pk=event.pk url=detail_url label=id_label testid="event-detail-id-link" only %}</div>
+            <div class="event-list-card">
                 {% include "components/_event_card.html" with time_only=event_list_time_only show_date=True show_client=True show_case=show_cases ignore_global_collapse=True id_detail_link=True %}
             </div>
         </div>
