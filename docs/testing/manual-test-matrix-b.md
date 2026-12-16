@@ -4031,7 +4031,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 3. Spaltenüberschriften und Sortierung prüfen.
 
 **Erwartetes Ergebnis:**
-- Liste der Daten mit ablaufender Frist: standardmäßig 90 Tage für anonyme Ereignisse, 365 Tage bei Kontaktstufe „Nur Pseudonym“ (IDENTIFIED), 3650 Tage bei „Mit Zusatzangaben“ (QUALIFIED). Maßgeblich sind die aktuellen Einrichtungs-Einstellungen; die Frist läuft bei anonymen/identifizierten Ereignissen ab `occurred_at`, bei qualifizierten Ereignissen ab `closed_at` des zugeordneten geschlossenen Falls. Ohne solchen Fall greift die qualifizierte Strategie nicht.
+- Liste der Daten mit ablaufender Frist: standardmäßig 90 Tage für anonyme Ereignisse, 365 Tage bei Kontaktstufe „Nur Pseudonym“ (IDENTIFIED), 3650 Tage bei „Mit Zusatzangaben“ (QUALIFIED). Maßgeblich sind die aktuellen Einrichtungs-Einstellungen; die Frist läuft bei anonymen/identifizierten Ereignissen ab `occurred_at`. Bei qualifizierten Ereignissen läuft sie im geschlossenen Fall ab `closed_at` (Rückfall letzte fachliche Fallaktivität, dann Anlage), im offenen Fall ab letzter fachlicher Fallaktivität `last_activity_at` (Rückfall `created_at`) und ohne Fall ab `occurred_at` (wie DEV-RET-09).
 - Holds-Tab listet aktive Sperren.
 - Historie-Tab zeigt vergangene Approvals/Rejections inkl. Akteur:in und Zeitstempel.
 
@@ -5248,7 +5248,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 
 **Erwartetes Ergebnis:**
 - Liste aller 7 DSGVO-Templates mit Download-Links.
-- Die sieben Links verwenden die Slugs `verarbeitungsverzeichnis`, `dsfa`, `loeschkonzept`, `av-vertrag`, `toms`, `informationspflichten`, `mitarbeiter-informationspflichten`.
+- Die sieben Links verwenden die Slugs `processing-records`, `dpia`, `deletion-concept`, `dpa`, `toms`, `information-obligations`, `employee-information-obligations`.
 - Beim Download werden die Vorlagen aus dem Repo mit Einrichtungsdaten befüllt.
 
 **DSGVO/Security-Note:**
@@ -5310,7 +5310,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Erwartetes Ergebnis:**
 - Markdown rendert korrekt, alle Platzhalter ersetzt (kein `{{ facility_name }}` mehr).
 - Inhalt facility-spezifisch (eigene Adresse, eigener DPO).
-- Audit-Log-Eintrag `EXPORT`, `target_type="DSGVO-Dokument"`, `target_id="verarbeitungsverzeichnis"`.
+- Audit-Log-Eintrag `EXPORT`, `target_type="DSGVO-Dokument"`, `target_id="processing-records"`, `detail.document=processing-records`. Der Dateiname bleibt `verarbeitungsverzeichnis.md`.
 
 **DSGVO/Security-Note:**
 - **Art. 30 ist Pflicht-Doku:** Jeder Verantwortliche muss ein Verarbeitungsverzeichnis führen.
@@ -5345,7 +5345,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 **Erwartetes Ergebnis:**
 - DSFA-Template strukturiert nach Art. 35 Abs. 7.
 - Sozialarbeit-spezifische Risiken vorausgefüllt (besonders schutzbedürftige Personen, Gesundheitsdaten).
-- Audit-Eintrag mit slug=`dsfa`.
+- Audit-Log-Eintrag `EXPORT`, `target_type="DSGVO-Dokument"`, `target_id="dpia"`, `detail.document=dpia`. Der Dateiname bleibt `dsfa.md`.
 
 **DSGVO/Security-Note:**
 - **Art. 35 ist Pflicht für Sozialdaten:** Hohes Risiko für Rechte und Freiheiten (Kategorie „besonders schutzbedürftige Personen").
@@ -5536,7 +5536,7 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 3. Pro Download ein Audit-Eintrag mit:
    - User (admin-Username)
    - Action = `EXPORT`, `target_type="DSGVO-Dokument"`
-   - `target_id` = Slug (z.B. `verarbeitungsverzeichnis`); `detail.document` und `detail.name` benennen das Dokument
+   - `target_id` = Slug (z.B. `processing-records`); `detail.document` und `detail.name` benennen das Dokument
    - Timestamp
    - IP + User-Agent
 4. Detail-View `/audit/<uuid>/` zeigt vollständige Metadaten.

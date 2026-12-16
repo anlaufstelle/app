@@ -67,11 +67,17 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Erwartetes Ergebnis:**
 - Alle abhängigen Goals + Milestones sind weg (Count = 0).
-- Keine `IntegrityError`; PostgreSQL räumt per CASCADE auf.
+- Keine `IntegrityError`; Django räumt per `on_delete=CASCADE` im ORM auf. Die PostgreSQL-Fremdschlüssel dieser Tabellen stehen auf `NO ACTION`, ein `DELETE` per `psql` prüft diesen Fall nicht.
 - AuditLog: mindestens ein Eintrag für den Case-Delete (Cascade-Nebenwirkungen ggf. nicht protokolliert — Lücke dokumentieren).
 
+**Getrennt zu bewerten:**
+- **Modellvertrag (dieser Ablauf):** Die ORM-Kaskade ist durch `src/tests/test_cases_cascade.py` abgedeckt. Diese Tests prüfen keinen Protokolleintrag.
+- **Regulärer Löschweg der Anwendung:** Verschieben in den Papierkorb, bei Personen „Mit Zusatzangaben“ erst nach genehmigtem Löschantrag, sonst direkt ([ADR-044](../adr/044-fall-loeschpfad.md) §1). Er schreibt `CASE_SOFT_DELETED`; Nachweis in `src/tests/test_case_deletion_workflow.py`. Dieser Nachweis erfüllt die Auditzeile des direkten Aufrufs oben nicht.
+
+**Offener Punkt:** `Case.delete()` in der Shell schreibt auf v0.99.14 keinen Protokolleintrag, die Auditzeile im erwarteten Ergebnis wird damit nicht erfüllt. ADR-044 regelt den Anwendungsweg und trifft keine Aussage zur Protokollierung des direkten Aufrufs. Ob sie gefordert bleibt, ist nicht entschieden; das Soll ist bis dahin unverändert (#3313).
+
 **DSGVO/Security-Note:**
-- Direktes `Case.delete()` umgeht den Vier-Augen-Workflow. In Produktion nur über `DeletionRequest`-Service erlaubt — dieser Test prüft das Schema, nicht den User-Pfad.
+- Direktes `Case.delete()` umgeht den regulären Löschweg (Papierkorb, Sperrprüfung und gegebenenfalls Vier-Augen-Antrag). Dieser Test prüft die ORM-Kaskade der Modelle, nicht den User-Pfad.
 
 **Status:** ☐ Offen
 
@@ -150,31 +156,34 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | leitung | C/F/S | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** ENT-RET-01, mindestens 5 ablaufende Einträge im Tab „Ablaufende"
+**Voraussetzung:** 5 fällige Ereignisse ohne Hold von Personen „Mit Zusatzangaben“ mit ausstehendem Löschvorschlag, noch ohne Erstfreigabe. `python src/manage.py enforce_retention --propose --facility "<Einrichtungsname>"` legt die Vorschläge an; ohne `--facility` verarbeitet schon dieser Lauf alle Einrichtungen einschließlich fälliger Wiedervorlagen. Zwei verschiedene aktive Konten derselben Einrichtung mit Rolle Leitung oder Anwendungsbetreuung und dem Recht „Löschbestätigung“; keines der beiden hat den Vorschlag selbst gestellt.
 
 **Vorbereitung:**
-- `/retention/` geöffnet, Tab „Ablaufende".
-- 5 Checkboxen markiert.
+- `/retention/` als erste Person geöffnet.
+- Die 5 Vorschläge markiert.
 
 **Schritte:**
-1. „Bulk-Approve" klicken.
-2. Bestätigungsdialog mit „Genehmigen" bestätigen.
-3. Anschließend `python manage.py enforce_retention` ausführen.
-4. Auf Detail eines genehmigten Eintrags navigieren.
+1. „Freigabe erteilen“ klicken und den Dialog bestätigen (erste Freigabe).
+2. Als zweite Person `/retention/` öffnen, dieselben 5 Vorschläge markieren und erneut „Freigabe erteilen“ bestätigen.
+3. Anschließend `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ausführen.
+4. Ereignisse, Person und Audit-Log prüfen.
 
 **Erwartetes Ergebnis:**
-- 5 Einträge verlassen den Tab „Ablaufende" und erscheinen in „Historie" als „Genehmigt".
-- Nach Cron-Lauf: Anonymisierung sichtbar (Pseudonym ersetzt, sensitive Felder geleert).
-- Audit-Eintrag pro Datensatz mit Aktor:in `leitung`.
+- Nach Schritt 1 bleiben die Vorschläge ausstehend („1 von 2 Freigaben“). Dieselbe Person kann die zweite Freigabe nicht erteilen.
+- Nach Schritt 2 zählen sie unter „Freigegeben“.
+- Nach Schritt 3 sind die Ereignisse soft-gelöscht und ihre Inhalte redigiert. Über diesen Ereignispfad wird die Person erst anonymisiert, wenn kein aktives Ereignis von ihr verbleibt, mindestens eines ihrer gelöschten Ereignisse `deleted_by=None` trägt (Löschung durch den Aufbewahrungslauf) und kein Schutz wie Hold oder Verarbeitungseinschränkung entgegensteht. Daneben von Hand gelöschte Ereignisse verhindern die Anonymisierung nicht.
+- Audit je Ereignis: `retention_proposal_first_approved` mit der ersten und `retention_proposal_approved` mit der zweiten Person.
+
+**Code-Referenz:** `src/core/retention/proposals.py` (`approve_proposal`), `src/tests/test_retention_two_person_approval.py`.
 
 **DSGVO/Security-Note:**
-- Auto-Anonymisierung statt Hard-Delete für statistische Verwertbarkeit (Art. 4 Nr. 5 Pseudonymisierung).
+- Die manuelle Freigabe folgt dem Zwei-Personen-Verfahren aus [ADR-021](../adr/021-retention-modell.md). Die optionale Auto-Freigabe ist nicht Teil dieses Falls.
 
 **Status:** ☐ Offen
 
 ---
 
-#### DEV-RET-04 — Bulk-Reject: 2 Einträge ablehnen → Hard-Delete in Sicht
+#### DEV-RET-04 — Bulk-Reject: 2 Vorschläge ablehnen → keine Löschung
 
 > 🔧 **LOKAL/SSH erforderlich.** Dieser Case benötigt Server-Zugriff (`docker compose -f docker-compose.prod.yml run --rm maintenance <command>`, `psql`, oder lokale `manage.py`-Befehle). **Auf dev.anlaufstelle.app nur durch Tobias / per SSH auf dev-Server durchführbar.**
 
@@ -182,24 +191,27 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | leitung | C/F/S | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** ENT-RET-01, mindestens 2 ablaufende Einträge
+**Voraussetzung:** 2 fällige Ereignisse „Mit Zusatzangaben“ mit ausstehendem Löschvorschlag, ohne Hold.
 
 **Vorbereitung:**
-- `/retention/` geöffnet, Tab „Ablaufende".
+- `/retention/` geöffnet. IDs der beiden Ereignisse notiert.
 
 **Schritte:**
-1. 2 Einträge markieren.
-2. „Bulk-Reject" klicken, Bestätigung.
-3. Auf nächsten Cron-Lauf via `python manage.py enforce_retention` warten.
-4. Anschließend in Admin/DB nach IDs der Einträge suchen.
+1. Die 2 Vorschläge markieren.
+2. „Ablehnen“ klicken und den Dialog „Ausgewählte Vorschläge ablehnen (keine Löschung)?“ bestätigen.
+3. `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ausführen.
+4. Beide Ereignisse in der DB und das Audit-Log prüfen.
 
 **Erwartetes Ergebnis:**
-- Einträge wandern in „Historie" als „Abgelehnt — wird gelöscht".
-- Nach Cron-Lauf: Hard-Delete (Datensatz nicht mehr in DB, nur Audit-Stub bleibt).
-- Audit-Eintrag dokumentiert „Hard-Delete genehmigt durch leitung".
+- Beide Vorschläge haben den Status abgelehnt; eine bereits erteilte erste Freigabe ist verworfen.
+- Nach Schritt 3 existieren beide Ereignisse aktiv und mit unveränderten Inhalten. Eine Ablehnung ist keine Löschfreigabe.
+- Audit je Ereignis: Kategorie `retention_proposal_rejected` mit der ablehnenden Person.
+- Ein neuer Vorschlag kann frühestens nach Ablauf von `retention_rejected_retry_days` (Vorgabe 365 Tage) entstehen und braucht wieder zwei Freigaben.
+
+**Code-Referenz:** `src/core/retention/proposals.py` (`reject_proposal`, `create_proposals_for_facility`), `src/tests/test_retention_deadlines.py`.
 
 **DSGVO/Security-Note:**
-- Hard-Delete = Art. 17 Recht auf Löschung. Audit-Stub minimal (nur Aktion, Aktor:in, Zeitpunkt — keine personenbezogenen Daten).
+- Die Ablehnung einer fristbedingten Löschung entscheidet nicht über einen Löschantrag der betroffenen Person nach Art. 17.
 
 **Status:** ☐ Offen
 
@@ -213,23 +225,28 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | leitung | C | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** ENT-RET-01, ein ablaufender Eintrag mit Frist < 7 Tage
+**Voraussetzung:** ein fälliges Ereignis „Mit Zusatzangaben“ mit ausstehendem Löschvorschlag. In den Einstellungen der Einrichtung sind neue Holds für Ereignisse freigeschaltet (`legal_hold_event_enabled=True`, Voreinstellung); sonst fehlt „Hold setzen“ und die Anlage wird abgelehnt. Für die Gegenprobe (Schritte 6 bis 8) zusätzlich zwei fällige Ereignisse A und B bei „Nur Pseudonym“, die ohne Freigabe automatisch löschbar sind: gleicher Dokumentationstyp, `occurred_at` älter als `retention_identified_days`, kein Hold und kein sonstiger Schutz. A und B erst nach Schritt 5 anlegen, sonst löscht sie bereits der Lauf in Schritt 4.
 
 **Vorbereitung:**
-- `/retention/` geöffnet, Tab „Ablaufende".
+- `/retention/` geöffnet. IDs notieren.
 
 **Schritte:**
-1. Auf Detail eines ablaufenden Eintrags klicken.
-2. „Hold setzen" wählen, Begründung („Laufendes Verfahren") eingeben.
-3. Hold-Dauer wählen (z.B. „unbegrenzt").
-4. `python manage.py enforce_retention` ausführen.
-5. Eintrag-Status prüfen.
+1. An der Vorschlagskarte „Hold setzen“ wählen.
+2. Begründung („Laufendes Verfahren“) eingeben. Für eine unbefristete Sperre „Ablaufdatum“ leer lassen.
+3. „Hold erstellen“ klicken.
+4. `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ausführen.
+5. Vorschlagskarte, Ereignis und Audit-Log prüfen.
+6. Gegenprobe zur Sperrwirkung: A und B anlegen und `python src/manage.py enforce_retention --propose --facility "<Einrichtungsname>"` ausführen.
+7. Nur an der Vorschlagskarte von A einen Hold mit der Begründung „Gegenprobe“ setzen. B bleibt ohne Hold.
+8. Den Lauf aus Schritt 4 wiederholen und A und B prüfen.
 
 **Erwartetes Ergebnis:**
-- Eintrag wechselt in Tab „Holds".
+- Die Karte zeigt den Vorschlag als gehalten, mit Begründung, anlegender Person und „Hold aufheben“.
 - POST an `/partials/retention/<uuid>/hold/` erfolgreich (HTTP 200).
-- Cron-Lauf überspringt Eintrag (kein Anonymize/Delete).
-- Audit-Log: „Hold gesetzt durch leitung".
+- Cron-Lauf überspringt Eintrag (kein Anonymize/Delete). Bei „Mit Zusatzangaben“ verhindert schon die fehlende Freigabe die Löschung; dieser Fortbestand allein belegt die Sperrwirkung nicht.
+- Nach Schritt 8 ist B soft-gelöscht und A aktiv mit unveränderten Inhalten. Dieser Unterschied belegt die Sperrwirkung.
+- Audit-Log: Kategorie `legal_hold_created` mit der setzenden Person.
+- DEV-RET-06 läuft mit dem Ereignis „Mit Zusatzangaben“ aus Schritt 1 weiter.
 
 **DSGVO/Security-Note:**
 - Hold = berechtigtes Interesse (z.B. laufende Ermittlung) sticht Löschpflicht (Art. 17 Abs. 3 lit. b/e).
@@ -246,20 +263,21 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | leitung | C | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** ENT-RET-05 abgeschlossen — Eintrag im Hold-Tab
+**Voraussetzung:** DEV-RET-05 abgeschlossen — gehaltener Vorschlag mit aktivem Hold.
 
 **Vorbereitung:**
-- `/retention/` geöffnet, Tab „Holds".
+- `/retention/` geöffnet.
 
 **Schritte:**
-1. Eintrag aus Hold-Tab öffnen.
-2. „Hold aufheben" klicken, Begründung („Verfahren abgeschlossen").
-3. `python manage.py enforce_retention` ausführen.
-4. Eintrag-Status prüfen.
+1. An der gehaltenen Vorschlagskarte „Hold aufheben“ klicken und die Rückfrage „Hold aufheben?“ bestätigen. Für Ereignis-Holds gibt es kein Feld für einen Aufhebungsgrund.
+2. `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ausführen.
+3. Vorschlagskarte, Ereignis und Audit-Log prüfen.
 
 **Erwartetes Ergebnis:**
-- Eintrag wechselt zurück nach „Ablaufende" oder direkt in „Historie/Anonymisiert", falls Frist bereits überschritten.
-- Audit dokumentiert „Hold dismissed durch leitung".
+- Der Vorschlag ist wieder ausstehend, ohne Freigabe. Auch bei überschrittener Frist bleibt das Ereignis aktiv, bis zwei Personen neu freigegeben haben (DEV-RET-02).
+- Audit: Kategorie `legal_hold_dismissed` mit der aufhebenden Person. `detail.reason` enthält bei Ereignis-Holds den **ursprünglichen Sperrgrund** („Laufendes Verfahren“); er ist kein Grund für die Aufhebung.
+
+**Offener Punkt:** Der frühere Prüfplan verlangte die Eingabe einer Aufhebungsbegründung („Verfahren abgeschlossen“). Die Oberfläche bietet sie für Ereignis-Holds nicht an. Ob sie gefordert ist, ist fachlich nicht entschieden (#3313). Dieser Ablauf belegt keinen protokollierten Aufhebungsgrund.
 
 **DSGVO/Security-Note:**
 - Nach Wegfall des Hold-Grundes greift Löschpflicht wieder (Art. 17 Abs. 1).
@@ -336,23 +354,25 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | admin | C | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** `retention_qualified_days=3650`; Person mit `contact_stage=Client.ContactStage.QUALIFIED` (UI: „Mit Zusatzangaben“). Drei aktive Ereignisse: eines in einem geschlossenen Fall, eines in einem offenen Fall und eines ohne Fall. Kein Hold, Dokumentationstyp ohne eigene `retention_days`.
+**Voraussetzung:** `retention_qualified_days=3650`; Person mit `contact_stage=Client.ContactStage.QUALIFIED` (UI: „Mit Zusatzangaben“). Drei aktive Ereignisse mit `occurred_at` vor 4000 Tagen: eines in einem geschlossenen Fall, eines in einem offenen Fall und eines ohne Fall. Kein Hold, Dokumentationstyp ohne eigene `retention_days`.
 
-**Vorbereitung:** Geschlossenen Fall mit `status=Case.Status.CLOSED` und `Case.closed_at` vor 3649 Tagen vorbereiten. Ereignisse dürfen älter als 3650 Tage sein.
+**Vorbereitung:** Geschlossenen Fall mit `status=Case.Status.CLOSED` und `Case.closed_at` vor 3649 Tagen vorbereiten. Der offene Fall hat eine junge fachliche Aktivität (`Case.last_activity_at` innerhalb der Frist). Nach dem Anlegen der Ereignisse kontrollieren, dass die Werte so stehen.
 
-**Code-Referenz:** `src/core/retention/strategies.py` (`iter_strategies`, Kategorie `qualified`).
+**Code-Referenz:** `src/core/retention/strategies.py` (`iter_strategies`, Kategorie `qualified`). Fristbeginn: geschlossener Fall ab `closed_at`, offener Fall ab letzter fachlicher Fallaktivität (Fallback Anlage), ohne Fall ab `occurred_at`.
 
 **Laufumfang:** `--facility` verarbeitet die gesamte Einrichtung, nicht nur die vorbereiteten Ereignisse. Andere fällige Ereignisse, etwa aus Seed-Daten, zählen ebenfalls mit. Vor und nach jedem Lauf die Gesamtzahl und den Zustand der notierten Test-IDs vergleichen; den Trockenlauf nicht als reine Testdaten-Zählung werten.
 
 **Schritte:**
-1. `python src/manage.py enforce_retention --dry-run --facility "<Einrichtungsname>"` ausführen: keines der drei Ereignisse ist über diese Strategie fällig.
-2. Nur `Case.closed_at` des geschlossenen Falls auf vor 3651 Tagen setzen.
-3. Trockenlauf wiederholen, anschließend `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ausführen.
-4. Alle drei Ereignisse und die Person prüfen.
+1. `python src/manage.py enforce_retention --dry-run --facility "<Einrichtungsname>"` ausführen: von den drei Ereignissen ist nur das ohne Fall fällig.
+2. Nur `Case.closed_at` des geschlossenen Falls auf vor 3651 Tagen setzen und den Trockenlauf wiederholen: jetzt ist zusätzlich das Ereignis im geschlossenen Fall fällig.
+3. `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ohne vorherige Freigabe ausführen; alle drei Ereignisse prüfen.
+4. `python src/manage.py enforce_retention --propose --facility "<Einrichtungsname>"` ausführen, **nur** den Vorschlag zum Ereignis im geschlossenen Fall durch zwei berechtigte Personen freigeben (DEV-RET-02) und den Live-Lauf wiederholen.
+5. Alle drei Ereignisse und die Person prüfen.
 
 **Erwartetes Ergebnis:**
-- Nur das Ereignis im abgelaufenen geschlossenen Fall wird soft-gelöscht.
-- Ereignisse im offenen Fall und ohne Fall bleiben aktiv, auch mit altem `occurred_at`.
+- Nach Schritt 3 sind alle drei Ereignisse aktiv: Fälligkeit allein genügt bei „Mit Zusatzangaben“ nicht.
+- Nach Schritt 4 ist nur das freigegebene Ereignis im abgelaufenen geschlossenen Fall soft-gelöscht.
+- Das Ereignis im offenen Fall bleibt trotz altem `occurred_at` aktiv und nicht fällig. Das Ereignis ohne Fall ist fällig und bleibt ohne Freigabe aktiv.
 - Die Person bleibt wegen der aktiven Ereignisse unverändert.
 - Die Frist ist eine Einrichtungs-Einstellung; dieser Test belegt keine allgemeine gesetzliche Zehnjahrespflicht.
 
@@ -368,21 +388,23 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | admin (CLI) | — | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** ENT-RET-07/08/09 (mehrere ablaufende Datensätze in DB)
+**Voraussetzung:** DEV-RET-07/08/09 (mehrere ablaufende Datensätze in DB)
 
 **Vorbereitung:**
 - Shell-Zugang mit Django-Env.
 - DB-Snapshot vor Lauf (`pg_dump`).
 
 **Schritte:**
-1. `python manage.py enforce_retention --dry-run` ausführen.
-2. Output lesen (geplante Aktionen pro Tabelle).
+1. `python src/manage.py enforce_retention --dry-run` ausführen.
+2. Output lesen: Zeilen der Form `[dry-run] Would soft-delete N event(s) in total.` und `[dry-run] Would anonymize N client(s) in total.`, daneben Summen für weitere Bestände.
 3. DB-Snapshot mit aktueller DB vergleichen.
 
 **Erwartetes Ergebnis:**
 - Stdout listet pro Datensatz: ID, Typ, geplante Aktion (Anonymize/Delete), Begründung.
 - DB unverändert (kein Schreibvorgang).
 - Exit-Code 0.
+
+**Offener Punkt:** Auf v0.99.14 meldet das Kommando Summen. Eine Liste mit ID, Typ und Begründung je Datensatz gibt es nicht, der erste Punkt des erwarteten Ergebnisses wird damit nicht erfüllt. Ob die Einzelliste gefordert bleibt, ist nicht entschieden; das Soll ist bis dahin unverändert (#3313). Die Summen prüfen auch nicht die Freigabebelege bei „Mit Zusatzangaben“.
 
 **DSGVO/Security-Note:**
 - Trockenlauf = Vorab-Kontrolle vor unwiderruflicher Anonymisierung/Löschung (Risikofolgenabschätzung Art. 35).
@@ -428,25 +450,30 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | admin (CLI) | — | — | `test_import_engine.py::TestCleanupStaleImportJobs` |
 
-**Voraussetzung:** ein CSV-Import-Lauf im Status `uploaded`/`mapped`/`validated` (nicht abgeschlossen).
+**Voraussetzung:** Zwei Einrichtungen in einer lokalen Testdatenbank. In der ersten ein CSV-Import-Lauf im Status `uploaded`/`mapped`/`validated` (nicht abgeschlossen) und ein zweiter, frischer Lauf für die Gegenprobe; in der zweiten ein ebenfalls offener Kontrollimport.
+
+**Laufumfang:** Beide Aufrufe mit `--facility` auf die erste Einrichtung begrenzen. Ohne den Filter verarbeitet das Kommando alle Einrichtungen und löscht auch deren alte Importdateien. Der begrenzte Lauf führt für die erste Einrichtung alle Schritte des Aufbewahrungslaufs aus, nicht nur die Import-Bereinigung.
 
 **Code-Referenz:**
 - `src/core/services/import_engine.py` (`cleanup_stale_import_jobs`, `STALE_DAYS = 7`)
 - `src/core/management/commands/enforce_retention.py` — ruft `cleanup_stale_import_jobs(facility)` je Einrichtung im regulären Lauf mit auf.
 
 **Schritte:**
-1. Einen Import-Lauf anlegen, nicht abschließen (weder Übernahme noch Abbruch).
-2. Per DB-Backdate `created_at` des Laufs auf mehr als 7 Tage zurückdatieren.
-3. `python manage.py enforce_retention --dry-run` ausführen — Ausgabe auf einen Hinweis zum Import-Lauf prüfen.
-4. `python manage.py enforce_retention` (ohne `--dry-run`) ausführen.
+1. In beiden Einrichtungen je einen Import-Lauf anlegen, nicht abschließen (weder Übernahme noch Abbruch), dazu den frischen Lauf in der ersten. IDs und Pfade der Quelldateien notieren.
+2. Per DB-Backdate `created_at` des Laufs in der ersten Einrichtung und des Kontrollimports in der zweiten auf mehr als 7 Tage zurückdatieren. Der frische Lauf bleibt unverändert.
+3. `python src/manage.py enforce_retention --dry-run --facility "<Einrichtungsname>"` ausführen — Lauf und Quelldatei bleiben unverändert. Der Trockenlauf ruft die Import-Bereinigung nicht auf und gibt keinen Hinweis zum Import-Lauf aus.
+4. `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` (ohne `--dry-run`) ausführen — Ausgabe enthält `Cleaned up N stale import job(s) for '<Einrichtungsname>'.`
 5. Lauf in der DB / unter `/import/<uuid>/` erneut prüfen; Quelldatei auf der Platte prüfen.
-6. Einen frischen (< 7 Tage alten) Lauf gegenprüfen — bleibt unangetastet.
+6. Den frischen (< 7 Tage alten) Lauf gegenprüfen — bleibt unangetastet.
+7. Den Kontrollimport der zweiten Einrichtung gegenprüfen — Status unverändert, Quelldatei weiterhin vorhanden.
 
 **Erwartetes Ergebnis:**
 - Der liegengebliebene Lauf wird auf `aborted` gesetzt, seine verschlüsselte Quelldatei von der Platte entfernt.
 - AuditLog-Eintrag `import_aborted` mit `detail.reason=stale`.
 - Ein bereits abgeschlossener (committed/aborted) oder ein frischer Lauf bleibt unangetastet.
 - Der Cleanup ist je Einrichtung gescopt — ein liegengebliebener Lauf einer anderen Facility wird von diesem Aufruf nicht angefasst.
+
+**Offener Punkt:** Ob der Trockenlauf anstehende Import-Bereinigungen ankündigen soll, ist nicht entschieden (#3313). Schritt 3 belegt nur, dass er nichts verändert.
 
 **DSGVO/Security-Note:**
 - Art. 5 Abs. 1 lit. e (Speicherbegrenzung) — verhindert, dass abgebrochene/vergessene Import-Läufe unbegrenzt eine verschlüsselte Kopie roher Klientendaten auf der Platte halten.
@@ -511,6 +538,8 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - Tooltip auf Tap sichtbar (Touch-tauglich).
 - Filter-Dropdown nutzt natives Mobile-UI.
 - KPI-Karten stapeln sich vertikal.
+
+**Offener Punkt:** Das Template rendert die Kennzahlkarten unterhalb des Breakpoints `lg` zweispaltig (`grid-cols-2 lg:grid-cols-4`, `src/templates/core/statistics/partials/dashboard_content.html`). Das weicht von „KPI-Karten stapeln sich vertikal“ ab. Welche Darstellung gelten soll, ist bei der Sichtung auf dem Mobilgerät zu bestätigen; das Soll ist bis dahin unverändert (#3313). Ein bestandener Chromium-Lauf ersetzt die Geräteprüfung nicht.
 
 **DSGVO/Security-Note:**
 - Mobile-Cache: `Cache-Control: no-store` für Stat-Seite, da Aggregate auf Geräte-Ebene nicht persistiert werden sollen.
@@ -654,17 +683,21 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - `src/core/views/retention.py` (`RetentionHoldView`, `RetentionDismissHoldView`)
 - `src/core/models/retention.py` (`LegalHold`)
 
-**Voraussetzung:** Backdate-Daten, Retention-Dashboard offen.
+**Voraussetzung:** ein fälliges, automatisch löschbares Ereignis bei „Nur Pseudonym“ mit ausstehendem Löschvorschlag: `occurred_at` älter als `retention_identified_days`, kein Hold, kein personenbezogener Art.-18-Sperrvermerk und kein sonstiger Schutz. In den Einstellungen der Einrichtung sind neue Holds für Ereignisse freigeschaltet (`legal_hold_event_enabled=True`, Voreinstellung); sonst fehlt „Hold setzen“ und die Anlage wird abgelehnt. Den Vorschlag mit `python src/manage.py enforce_retention --propose --facility "<Einrichtungsname>"` anlegen; in diesem Ablauf keinen Lauf ohne `--propose` oder `--dry-run` starten, er würde das Ereignis löschen. Ein Ereignis „Mit Zusatzangaben“ ohne Freigabe eignet sich nicht: der Trockenlauf zählt es mit, der echte Lauf überspringt es auch ohne Hold.
 
 **Schritte:**
-1. Mit `leitung` einloggen, `/retention/` öffnen.
-2. Eintrag mit ablaufender Frist auswählen → **„Hold setzen"** → Begründung („Klient:in widerspricht Löschung").
-3. `python manage.py enforce_retention --dry-run` → der Eintrag erscheint **nicht** in der Anonymisierungs-Liste.
-4. Hold dismissen → der Eintrag erscheint wieder.
+1. Mit `leitung` einloggen, `/retention/` nach dem Vorschlagslauf öffnen.
+2. `python src/manage.py enforce_retention --dry-run --facility "<Einrichtungsname>"` ausführen und N aus `[dry-run] Would soft-delete N event(s) in total.` notieren. Der Trockenlauf gibt Summen aus, keine Liste einzelner Einträge; zwischen den Läufen keine anderen Daten ändern.
+3. Am ausstehenden Vorschlag zu diesem Ereignis **„Hold setzen"** wählen, Begründung („Klient:in widerspricht Löschung") eingeben, „Ablaufdatum“ leer lassen und **„Hold erstellen"** klicken. Trockenlauf wiederholen: die Summe ist N − 1.
+4. Hold aufheben. Trockenlauf wiederholen: die Summe ist wieder N.
 
 **Erwartetes Ergebnis:**
 - Hold blockiert Auto-Löschung dauerhaft, bis er aufgehoben wird.
 - AuditLog: `LEGAL_HOLD` mit `detail.category = legal_hold_created` (Hold setzen) und `legal_hold_dismissed` (Hold aufheben).
+
+**Aussagekraft:** Die Summenprobe belegt nur, dass der Hold das Ereignis aus der Zählung des Trockenlaufs nimmt und das Aufheben es zurückbringt. Die tatsächliche Sperrwirkung im echten Lauf belegt die Gegenprobe in [DEV-RET-05](#dev-ret-05--hold-auf-einzelnen-eintrag-setzen--auto-löschung-blockiert) (Schritte 6 bis 8).
+
+**Abgrenzung:** Geprüft wird der Legal Hold (`LegalHold`). Der personenbezogene Art.-18-Sperrvermerk („Verarbeitung einschränken“, `Client.processing_restricted`, Audit-Aktion `PROCESSING_RESTRICTED` beim Setzen, `src/core/services/client/restriction.py`) ist ein eigener Mechanismus. Dieser Ablauf setzt ihn nicht und belegt seine Wirkung nicht.
 
 **Status:** ☐ Offen
 
@@ -734,7 +767,9 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 **Erwartetes Ergebnis:**
 - Template ist vollständig, Facility-spezifisch gerendert.
 
-**Erwarteter Audit-Eintrag:** `EXPORT` mit `detail.document=verarbeitungsverzeichnis`.
+**Erwarteter Audit-Eintrag:** Der Download heißt `verarbeitungsverzeichnis.md` und erzeugt genau einen Eintrag `EXPORT` mit `detail.document=processing-records`. Die Dokumentkennung ist englisch, der Dateiname deutsch (`DOCUMENTS` in `src/core/services/client/dsgvo_package.py`).
+
+**Offener Punkt:** Der Verweis auf das TOM-Dokument ist reiner Text („Siehe separates TOM-Dokument.“). Ob „TOMs verlinkt“ einen anklickbaren Link verlangt, ist bei der fachlichen Prüfung zu entscheiden; das Soll ist bis dahin unverändert (#3313).
 
 **Status:** ☐ Offen
 
@@ -1125,23 +1160,28 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
-| Ops | admin | — | — | — |
+| Ops | Betreiber (root via SSH) + `super_admin` | C | — | — |
 
-**Code-Referenz:** [`scripts/ops/restore.sh`](https://github.com/anlaufstelle/app/blob/main/scripts/ops/restore.sh) (falls vorhanden), Runbook „Disaster Recovery".
+**Code-Referenz:** [`scripts/ops/restore-drill.sh`](https://github.com/anlaufstelle/app/blob/main/scripts/ops/restore-drill.sh), [`mark_restore_verified`](https://github.com/anlaufstelle/app/blob/main/src/core/management/commands/mark_restore_verified.py), [Compliance-Karte](https://github.com/anlaufstelle/app/blob/main/src/core/services/compliance/backup.py), [Ops-Runbook §6.6](https://github.com/anlaufstelle/app/blob/main/docs/ops-runbook.md#66-backup-restore-drill-refs-720-739)
 
-**Voraussetzung:** dedizierte Test-DB (z.B. `anlaufstelle_restore_test`), niemals gegen Produktiv-DB.
+**Voraussetzung:** Installation mit `docker-compose.prod.yml` (`db` läuft, `web` läuft und ist healthy), root-Zugang und ein vollständiger Backup-Satz aus `scripts/ops/backup.sh`: Dump, Medienarchiv, Audit-Anker `audit_hwm-<Zeitstempel>.json` und signiertes Manifest samt `.hmac`-Dateien. Ein Dump im Dev-Format (`dump-*.pgc.enc`) führt weder Anker noch Medien mit und genügt nicht. Der Satz muss mindestens einen AuditLog-Eintrag enthalten: Im Manifest `anlaufstelle_<Zeitstempel>.manifest` steht `table_core_auditlog=` mit einem Wert ≥ 1. Bei leerem AuditLog kann der Drill den Immutability-Trigger nicht auslösen, meldet `NICHT PRUEFBAR - Schritt 5: core_auditlog ist leer …`, endet mit `DRILL OFFEN` und Exit-Code 1 und schreibt keinen `RESTORE_VERIFIED`-Eintrag. Für den Browser-Teil ein Konto mit Rolle `super_admin` (auf Seed-Installationen: `superadmin`); `admin` ist `facility_admin` und erhält auf `/system/compliance/` HTTP 403.
 
 **Schritte:**
-1. Frisches Backup auswählen (z.B. `*.sql.gz` aus DEV-OPS-02).
-2. Leere Test-DB anlegen.
-3. Backup einspielen (`pg_restore` oder `psql < dump.sql`).
-4. Smoke-Query: `SELECT count(*) FROM core_client;`, `SELECT count(*) FROM core_event;`.
-5. Optional Django-Side: `DATABASE_URL=...test_db python manage.py check`.
+1. SSH auf den Host der Installation. In `$BACKUP_HOST_DIR/daily/` den Satz wählen und seinen Zeitstempel notieren (`anlaufstelle_<Zeitstempel>.sql.gz.enc`).
+2. Drill als root starten: `sudo bash /opt/anlaufstelle/scripts/ops/restore-drill.sh --prod --timestamp <Zeitstempel>` (andere Installationspfade: `COMPOSE_DIR`, siehe Runbook). Der Drill legt seine Wegwerf-DB `anlaufstelle_drill_<pid>` selbst an (Zeile `Schritt 1: Wegwerf-DB anlaufstelle_drill_<pid> angelegt`) und versucht beim Beenden, sie zu entfernen. Ein Fehler beim Entfernen wird dabei nicht gemeldet und ändert den Exit-Code nicht; deshalb Schritt 4. Keine Test-DB von Hand anlegen und nichts per `pg_restore` oder `psql` einspielen: Dabei entsteht kein `RESTORE_VERIFIED`-Eintrag.
+3. Ausgabe und Exit-Code festhalten.
+4. Entfernung der Wegwerf-DB kontrollieren, im Installationsverzeichnis: `sudo docker compose -f docker-compose.prod.yml exec -T db psql -U postgres -d postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'anlaufstelle_drill_%';"` (abweichender Superuser: `POSTGRES_SUPERUSER`).
+5. Im Browser (Chromium) als `super_admin` `/system/compliance/` öffnen, Gruppe „Backup“, Karte „Restore-Test“.
 
 **Erwartetes Ergebnis:**
-- Restore läuft ohne Fehler.
-- Zählungen entsprechen Erwartung.
-- Datum/Zeit des letzten erfolgreichen Restore-Tests wird im Compliance-Dashboard angezeigt.
+- Exit-Code 0, Abschlusszeile `Drill erfolgreich abgeschlossen — Restore verifiziert und dokumentiert.`
+- Manifest: `Schritt 0: Zeilenzahl-Manifest authentifiziert (…)`.
+- Zählwerte: `core_facility`, `core_client`, `core_event`, `core_workitem`, `core_auditlog` und `core_attachment` mit `Restore` gleich `Manifest`, danach `Schritt 3b: Vollstaendigkeits-Guard gegen Manifest bestanden`.
+- Anker: `Schritt 2b: Audit-HWM-Signatur verifiziert und gegen restaurierte Kette geprueft (audit_hwm-<Zeitstempel>.json)`. Schritt 2b läuft nach 3b.
+- Medien: `Schritt 6: Medien …_media.tar.gz.enc: N Dateien, M Bytes, HMAC ok`. Die Zeile `INFO - Schritt 6: Kein passendes Medien-Archiv …` (DB-only-Satz) erfüllt diesen Fall nicht, auch wenn der Drill damit grün enden kann.
+- Bereinigung: Die Abfrage aus Schritt 4 listet `anlaufstelle_drill_<pid>` dieses Laufs nicht mehr. Eine verbliebene Wegwerf-DB ist ein Befund; sie enthält restaurierte Echtdaten und wird nach Rücksprache von Hand entfernt.
+- Nachweis: `Schritt 7: Restore-Test im AuditLog dokumentiert (mark_restore_verified)`. Bei Exit-Code 1 oder 2 gilt der Fall nicht als bestanden.
+- Anzeige: Status „OK“, Text „Letzter Test vor 0 Tagen.“, darunter „Letzter Restore-Test: JJJJ-MM-TT; Notiz: Restore-Drill JJJJ-MM-TTThh:mmZ gegen anlaufstelle_<Zeitstempel>.sql.gz.enc -> anlaufstelle_drill_<pid>“. Datum und Notiz gehören zu diesem Lauf; eine ältere grüne Karte genügt nicht.
 - **DSGVO-Beleg:** Art. 32 Abs. 1 lit. c (Wiederherstellbarkeit).
 
 **Status:** ☐ Offen
@@ -1366,15 +1406,16 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - `src/core/packages/loader.py` — Dry-Run über internen Rollback-Sentinel (identischer Code-Pfad).
 
 **Schritte:**
-1. In `/tmp/paket.yaml` einen sichtbaren Wert ändern, z. B. `icon` des Typs `kontakt` auf `star` und `help_text` der Vorlage `dauer` auf „Dauer in Minuten (Test)".
-2. `python src/manage.py load_package --file /tmp/paket.yaml --facility <uuid> --dry-run` ausführen; Ausgabe und Exit-Code (`echo $?`) notieren.
-3. In der Shell prüfen, ob der Wert in der Datenbank tatsächlich unverändert ist (`DocumentType.objects.get(facility_id=…, slug="kontakt").icon`).
+1. Ausgangslage herstellen: die noch **unveränderte** Arbeitskopie einmal ohne `--dry-run` einspielen. Der Seed lässt Zeitfenster und Schnellvorlagen des Katalogs aus; ohne diesen Lauf kann die Vorschau sie zusätzlich unter `angelegt` melden.
+2. In `/tmp/paket.yaml` einen sichtbaren Wert ändern, z. B. `icon` des Typs `kontakt` auf `star` und `help_text` der Vorlage `dauer` auf „Dauer in Minuten (Test)".
+3. `python src/manage.py load_package --file /tmp/paket.yaml --facility <uuid> --dry-run` ausführen; Ausgabe und Exit-Code (`echo $?`) notieren.
+4. In der Shell prüfen, ob der Wert in der Datenbank tatsächlich unverändert ist (`DocumentType.objects.get(facility_id=…, slug="kontakt").icon`).
 
 **Erwartetes Ergebnis:**
-- Die Ausgabe beginnt mit „Dry-Run — es wird nichts geschrieben." und listet je Abschnitt (Feldvorlagen, Dokumentationstypen, Feldgruppen, Feldzuordnungen, Bedingungen) `angelegt` / `aktualisiert` / `unverändert` mit Anzahl und Bezeichnern.
-- `aktualisiert` nennt genau die beiden geänderten Objekte (`kontakt`, `dauer`); alles andere steht unter `unverändert`.
+- Die Ausgabe beginnt mit „Dry-Run — es wird nichts geschrieben." und listet je Abschnitt (Feldvorlagen, Dokumentationstypen, Feldgruppen, Feldzuordnungen, Bedingungen, bei vorhandenen Einträgen auch Zeitfenster und Schnellvorlagen) `angelegt` / `aktualisiert` / `unverändert` mit Anzahl und Bezeichnern.
+- `aktualisiert (1)` steht je einmal bei Feldvorlagen (`dauer`) und Dokumentationstypen (`kontakt`); alles andere steht unter `unverändert`.
 - Exit-Code `0`, Abschlusszeile „Dry-Run abgeschlossen."
-- Schritt 3: der Datenbankwert ist **unverändert** — der Dry-Run hat nichts geschrieben.
+- Schritt 4: der Datenbankwert ist **unverändert** — der Dry-Run hat nichts geschrieben.
 
 **Status:** ☐ Offen
 
@@ -1395,16 +1436,16 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - `src/core/seed/doc_types.py` — derselbe Loader-Pfad wird vom Seed benutzt.
 
 **Schritte:**
-1. `python src/manage.py load_package --file /tmp/paket.yaml --facility <uuid>` (ohne `--dry-run`) ausführen.
+1. Anzahl der Dokumentationstypen und Feldvorlagen der Einrichtung notieren. `python src/manage.py load_package --file /tmp/paket.yaml --facility <uuid>` (ohne `--dry-run`) ausführen.
 2. **Denselben** Befehl unverändert ein zweites Mal ausführen.
-3. `python src/manage.py seed` erneut laufen lassen (spielt `default.yaml` ein) und die Ausgabe auf Fehler prüfen.
-4. Stichprobe in der UI: `/config/document-types/` zeigt den Typ `kontakt` mit dem in Schritt 1 gesetzten Icon.
+3. Stichprobe in der UI, **vor** dem Seed: unter `/config/document-types/` den Typ `kontakt` öffnen und bearbeiten. Das Formularfeld „Icon“ unter „Weitere Angaben“ enthält den mit Schritt 1 eingespielten Wert `star`; ohne Speichern verlassen. Die Typenliste hat keine Icon-Spalte.
+4. `python src/manage.py seed` erneut laufen lassen (spielt `default.yaml` ein) und die Ausgabe auf Fehler prüfen.
 
 **Erwartetes Ergebnis:**
-- Schritt 1: `aktualisiert (2)`, Abschlusszeile „Import abgeschlossen.", Exit-Code `0`.
+- Schritt 1: `aktualisiert (1)` je bei Feldvorlagen (`dauer`) und Dokumentationstypen (`kontakt`), Abschlusszeile „Import abgeschlossen.", Exit-Code `0`.
 - Schritt 2: **jeder** Abschnitt meldet `angelegt (0)` und `aktualisiert (0)` — alles steht unter `unverändert`. Das ist der Kernbeweis der Idempotenz.
-- Schritt 3: der Seed läuft fehlerfrei durch und setzt `icon`/`help_text` wieder auf die Katalogwerte zurück (Rücksync — dokumentiert in `CONTRIBUTING.md` und [`docs/packages.md`](../packages.md)).
-- Keine Duplikate: die Anzahl der Dokumentationstypen und Feldvorlagen der Einrichtung ist über alle Läufe konstant (9 bzw. 25 im Standardkatalog).
+- Schritt 4: der Seed läuft fehlerfrei durch und setzt `icon`/`help_text` wieder auf die Katalogwerte zurück (Rücksync — dokumentiert in `CONTRIBUTING.md` und [`docs/packages.md`](../packages.md)).
+- Keine Duplikate: die Anzahl der Dokumentationstypen und Feldvorlagen der Einrichtung entspricht über alle Läufe der in Schritt 1 notierten. Zur Einordnung, Stand v0.99.14: `default.yaml` enthält 13 Typen und 28 Feldvorlagen; die geseedete Testeinrichtung hat einschließlich Dateibeispielen (`src/core/seed/attachments.py`) und Wissensschema (`src/core/services/knowledge_schema.py`) 16 Typen und 31 Feldvorlagen.
 
 **Status:** ☐ Offen
 
@@ -1425,16 +1466,16 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - `src/core/packages/loader.py` — Alles-oder-nichts (äußeres `atomic` + Savepoint je Objekt), Immutabilitäts-Prüfungen.
 
 **Schritte:**
-1. **Schema-Fehler:** in der Arbeitskopie einen Tippfehler einbauen (`sort_oder: 0` statt `sort_order: 0`), zusätzlich bei einem `field_ref` eine Feldvorlage referenzieren, die es nicht gibt, und bei einem `entity_type: client`-Typ ein `file`-Feld zuordnen. Befehl ohne `--dry-run` ausführen.
+1. **Schema-Fehler:** in der Arbeitskopie beim Typ `kontakt` (`document_types[4]`) einen Tippfehler einbauen (`sort_oder: 0` statt `sort_order: 0`) und zusätzlich in dessen erstem `field_ref` eine Feldvorlage referenzieren, die es nicht gibt. Befehl ohne `--dry-run` ausführen.
 2. Fehler beheben, stattdessen einen **Immutabilitäts-Konflikt** einbauen: `field_type` der Vorlage `dauer` von `number` auf `text` ändern **und** in derselben Datei ein neues, gültiges Feld ergänzen. Befehl erneut ausführen.
 3. Anzahl der Dokumentationstypen/Feldvorlagen erneut zählen; prüfen, ob das in Schritt 2 ergänzte neue Feld angelegt wurde.
-4. `schema_version` auf `2` setzen und den Befehl erneut ausführen.
+4. `schema_version` auf `3` setzen und den Befehl erneut ausführen (1 und 2 sind gültig).
 
 **Erwartetes Ergebnis:**
-- Schritt 1: Abbruch mit „Paket ungültig:" und **allen** Verstößen in einem Lauf, jeder mit YAML-Pfad (z. B. `document_types[0].sort_oder: Unbekannter Schlüssel.`, `document_types[0].field_refs[3].template_slug: Unbekannte Feldvorlage …`, „Datei-Felder sind nur für Dokumentationstypen mit entity_type 'event' zulässig."). Exit-Code ≠ 0, es wird **nichts** geschrieben.
+- Schritt 1: Abbruch mit „Paket ungültig:" und **allen** Verstößen in einem Lauf, jeder mit YAML-Pfad (z. B. `document_types[4].sort_oder: Unbekannter Schlüssel.`, `document_types[4].field_refs[0].template_slug: Unbekannte Feldvorlage …`). Exit-Code ≠ 0, es wird **nichts** geschrieben. Ein `file`-Feld an einem `entity_type: client`-Typ ist zulässig ([ADR-039](../adr/039-owner-generische-dateianhaenge.md) §9) und kein Fehlerfall.
 - Schritt 2: Abbruch mit „Import fehlgeschlagen — N Fehler, nichts wurde übernommen."; die Fehlerzeile nennt den Bezeichner `dauer` und „Feldtyp ist nach dem Anlegen unveränderlich (Bestand: 'number', Paket: 'text')". Der Report wird trotzdem ausgegeben.
 - Schritt 3: die Zählungen sind **unverändert** — insbesondere wurde das neue, für sich gültige Feld **nicht** angelegt (Alles-oder-nichts, kein Teilstand).
-- Schritt 4: Abbruch mit „Nicht unterstützte Schemaversion 2 — erwartet: 1."
+- Schritt 4: Abbruch mit „Nicht unterstützte Schemaversion 3. Erwartet: 1 oder 2."
 - Gegenprobe: nach Zurücksetzen der Arbeitskopie läuft der Import wieder sauber durch und meldet alles als `unverändert`.
 
 **DSGVO/Security-Note:**
