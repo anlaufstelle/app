@@ -114,9 +114,10 @@ def normalize_file_marker(value: Any) -> list[dict[str, Any]]:
 def build_field_template_lookup(document_type: DocumentType, *, ordered: bool = False) -> dict[str, FieldTemplate]:
     """Return ``{slug: FieldTemplate}`` for a :class:`DocumentType`.
 
-    Prefetches ``field_template`` with ``select_related`` so callers can
-    iterate over the lookup without triggering N+1 queries. Pass
-    ``ordered=True`` when the caller relies on ``sort_order``.
+    Loads ``field_template`` with ``select_related`` (or reuses the rows a list
+    page prefetched) so callers can iterate over the lookup without triggering
+    N+1 queries. ``ordered=True`` yields the block sequence used for display,
+    ``ordered=False`` yields the assignments by ``sort_order``.
     """
     # #1713-Folge: geordnete Lookups folgen der globalen Block-Reihenfolge
     # (Dict-Insertion-Order == Anzeige-Reihenfolge, z. B. Event-Detail).
