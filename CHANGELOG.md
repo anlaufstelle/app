@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Datenschutzdokumente und Zeitbudget** (#3317) — Verarbeitungsverzeichnis, DSFA und Informationspflichten für Beschäftigte folgen dem Modul „Zeitbudget“: Ausgeschaltet entfallen die Angaben, gespeicherte Budgets und Abrechnungskennzeichen erscheinen als Bestandsdaten, der Settings-Hash zeigt den Zustand. **System → VVT** nennt dieselben Zustände und die Voraussetzung der „Zeitauswertung“.
 - **Kontakte beim Schichtwechsel** (#3261) — Ein Eintrag genau am Wechsel zweier Schichten zählt nur zur beginnenden Schicht. Ein Kontakt um 16:00 Uhr erscheint bei den Standardschichten also nur im Spätdienst.
 - **Healthcheck bei Datenbankausfall** (#3312) — Ein anonymer Aufruf von `/health/` meldet eine nicht erreichbare Datenbank jetzt mit HTTP 503 und `{"status":"error"}` statt einer HTML-Fehlerseite mit HTTP 500. Monitoring, das den Status-Wert auswertet, erhält damit auch in diesem Fall eine verwertbare Antwort.
 - **Fokus beim Wechsel des 2FA-Verfahrens** (#2957) — Nach dem Wechsel zwischen Authenticator-App und Backup-Code steht der Cursor auch in Firefox im neuen Eingabefeld. Ein inzwischen an anderer Stelle gesetzter Fokus bleibt erhalten.

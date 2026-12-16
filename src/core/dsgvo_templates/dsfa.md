@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }}
 **Erstellt:** {{ date }}
-**Version:** 1.7 (Softwarestand v0.99.14, 2026-12-09)
+**Version:** 1.8 (Softwarestand v0.99.15, 2026-12-16)
 
 ---
 
@@ -15,7 +15,16 @@ Die Software „Anlaufstelle" dient der Dokumentation von Kontakten mit begleite
 - Pseudonymisierte Kontaktdokumentation
 - Verschlüsselte Speicherung von Dateianhängen und einzelner sensibler Felder (je nach Konfiguration)
 - Statistische Auswertung für Fördergeber
-- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt; bei aktivem Zeitbudget (ab Werk aus) zusätzlich Fallbudget, Zielbezug, Kennzeichnung als abrechenbar und eine Zeitauswertung nach Kontaktart und Fallbezug
+{% time_budget active %}
+- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt; mit dem eingeschalteten Modul „Zeitbudget“ zusätzlich Fallbudget und Kennzeichnung als abrechenbar sowie der Bericht „Zeitauswertung“ nach Kontaktart und Fallbezug, sofern ein aktiver Dokumentationstyp für Kontakte ein Dauerfeld führt und nicht von Berichten ausgenommen ist; Budgets von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten
+{% end time_budget %}
+{% time_budget off %}
+- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt
+{% end time_budget %}
+{% time_budget retained %}
+- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt; das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: {{ time_budget_records }} aus einer früheren Nutzung bleiben als Bestandsdaten gespeichert und folgen den Löschregeln der Fälle und Kontakte, zu denen sie gehören; soweit hier Einträge der Kontakthistorie genannt sind, folgen diese zudem den Fristen für frühere Fassungen (§ 2.3); neue Angaben dieser Art werden nicht erfasst, der Bericht „Zeitauswertung“ nach Kontaktart und Fallbezug steht nicht zur Verfügung
+{% end time_budget %}
+- Zielbezug: Zuordnung einzelner Kontakte zu Wirkungszielen und Meilensteinen eines Falls; neue Zuordnungen nur mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten
 
 ### 1.3 Kontext der Verarbeitung
 - Soziale Arbeit mit vulnerablen Gruppen
@@ -38,7 +47,12 @@ Die Software „Anlaufstelle" dient der Dokumentation von Kontakten mit begleite
 | Altersgruppe | Statistische Auswertung |
 | Kontaktstufe | Anpassung der Löschfristen |
 | Kontaktnotizen | Qualität der Betreuung |
-| Kontaktdauer und erfassende Person | Nachvollziehbarkeit der Dokumentation und, bei aktivem Zeitbudget, Planung der Fallarbeit; berechtigte Rollen sehen beides in der Ereignisliste. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht |
+{% time_budget active %}
+| Kontaktdauer und erfassende Person | Nachvollziehbarkeit der Dokumentation und Planung der Fallarbeit mit dem Modul „Zeitbudget“; berechtigte Rollen sehen beides in der Ereignisliste. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht |
+{% end time_budget %}
+{% time_budget off retained %}
+| Kontaktdauer und erfassende Person | Nachvollziehbarkeit der Dokumentation; berechtigte Rollen sehen beides in der Ereignisliste. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht |
+{% end time_budget %}
 
 ### 2.2 Datensparsamkeit
 - Keine Klarnamen erforderlich

@@ -24,6 +24,7 @@ from core.services.client.dsgvo_package import (
     _document_type_retention_overrides,
     _settings_hash,
     get_document_list,
+    package_state,
     render_document,
 )
 from core.services.client.export import (
@@ -160,6 +161,7 @@ __all__ = [
     "pending_merge_client_ids",
     "reject_client_deletion",
     "reject_client_merge",
+    "package_state",
     "render_document",
     "create_or_get_client_deletion_request",
     "create_or_get_client_merge_request",

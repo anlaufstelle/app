@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }}
 **Erstellt:** {{ date }}
-**Version:** 1.3 (Softwarestand v0.99.14, 2026-12-09)
+**Version:** 1.4 (Softwarestand v0.99.15, 2026-12-16)
 
 ---
 
@@ -26,10 +26,22 @@ sicheren, nachvollziehbaren Systemzugang erforderlich ist:
 - Einladungs- und Sicherheitsnachrichten versenden.
 
 Erfasst ein Dokumentationstyp die Dauer eines Kontakts, speichert die Anwendung
-zu jedem Kontakt die Dauer und die erfassende Person. Bei aktivem Zeitbudget
-dient die Dauer der Planung und Auswertung von Fallarbeit; die Zeitauswertung
-fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen, nicht nach
-Mitarbeitenden. Berechtigte Rollen können Dauer und erfassende Person in der
+zu jedem Kontakt die Dauer und die erfassende Person.
+{% time_budget active %}
+Das Modul „Zeitbudget“ ist eingeschaltet: Die Dauer dient der Planung und
+Auswertung von Fallarbeit. Führt ein aktiver Dokumentationstyp für Kontakte
+ein Dauerfeld und ist er nicht von Berichten ausgenommen, fasst der Bericht
+„Zeitauswertung“ Kontaktzeiten nach Kontaktart und Fallbezug zusammen, nicht
+nach Mitarbeitenden.
+{% end time_budget %}
+{% time_budget retained %}
+Das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“
+oder „Personen“ ausgeschaltet ist: Die Dauer dient weder Fallbudgets noch dem
+Bericht „Zeitauswertung“ nach Kontaktart und Fallbezug.
+{{ time_budget_records }} aus einer früheren Nutzung bleiben als Bestandsdaten
+gespeichert; neue werden nicht erfasst.
+{% end time_budget %}
+Berechtigte Rollen können Dauer und erfassende Person in der
 Ereignisliste nebeneinander anzeigen und die Liste nach der erfassenden Person
 filtern. Eine Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender ist
 organisatorisch untersagt; die Anwendung verhindert sie technisch nicht.

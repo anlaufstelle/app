@@ -161,6 +161,9 @@ class TestSettingsHash:
             "backup_retention_days": 90,
             "facility_full_name": "Anlaufstelle Musterstadt",
             "document_type_overrides": [],
+            # Refs #3317: the time budget variant of three templates.
+            "time_budget_state": "off",
+            "time_budget_records": [],
         }
         expected = hashlib.sha256(json.dumps(expected_payload, sort_keys=True).encode("utf-8")).hexdigest()[:8]
         assert _settings_hash(stub) == expected
@@ -431,11 +434,14 @@ class TestSettingsHash:
         """Refs #1762: eine echte DocumentType-Ausnahme (Zeile 4, dsfa.md
         § 2.3) muss über das zweite Argument den Hash ändern.
 
-        Refs #1775: Die Liste kommt jetzt aus demselben DB-Roundtrip, den auch
-        ``render_document`` fährt (``_document_type_retention_overrides``) —
-        vorher baute der Test sie von Hand und der Testname versprach damit
-        mehr, als er prüfte: ein ausgefallener Ableitungspfad (falscher Filter,
-        leere Liste) wäre unbemerkt geblieben.
+        Refs #1775: The list comes from the database through
+        ``_document_type_retention_overrides`` instead of being built by hand,
+        so a broken derivation (wrong filter, empty list) fails this test.
+        ``render_document`` takes the pairs from ``package_state``, which reads
+        them in the one statement of ``_read_package_row`` with the same filter
+        and order (Refs #3317); the equality test
+        ``test_the_one_statement_reads_the_document_type_periods_like_the_retention_job``
+        in ``test_dsgvo_download_read_state.py`` binds both paths together.
         """
         from core.models import DocumentType
         from core.services.client import _document_type_retention_overrides

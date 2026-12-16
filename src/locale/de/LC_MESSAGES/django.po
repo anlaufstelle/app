@@ -18562,8 +18562,14 @@ msgstr "Überschritten"
 msgid "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
 msgstr "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
 
-msgid "Bei aktivem Zeitbudget: Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
-msgstr "Bei aktivem Zeitbudget: Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
+msgid "Zielbezug (Zuordnung zu Wirkungszielen und Meilensteinen; neue Zuordnungen nur mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten)"
+msgstr "Zielbezug (Zuordnung zu Wirkungszielen und Meilensteinen; neue Zuordnungen nur mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten)"
+
+msgid "Bei aktivem Zeitbudget: Fallbudget und Kennzeichnung als abrechenbar; Budgets von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten"
+msgstr "Bei aktivem Zeitbudget: Fallbudget und Kennzeichnung als abrechenbar; Budgets von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten"
+
+msgid "Bei ausgeschaltetem Zeitbudget, auch wenn es ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: als Bestandsdaten, soweit aus einer früheren Nutzung gespeichert, Fallbudgets, Budgets von Wirkungszielen, Budgets von Meilensteinen, Kennzeichnungen von Kontakten als abrechenbar, Einträge der Kontakthistorie zur Kennzeichnung als abrechenbar und Feldnamen der Kennzeichnung als abrechenbar ohne gespeicherten Wert in redigierten Einträgen der Kontakthistorie; neue Angaben werden nicht erfasst"
+msgstr "Bei ausgeschaltetem Zeitbudget, auch wenn es ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: als Bestandsdaten, soweit aus einer früheren Nutzung gespeichert, Fallbudgets, Budgets von Wirkungszielen, Budgets von Meilensteinen, Kennzeichnungen von Kontakten als abrechenbar, Einträge der Kontakthistorie zur Kennzeichnung als abrechenbar und Feldnamen der Kennzeichnung als abrechenbar ohne gespeicherten Wert in redigierten Einträgen der Kontakthistorie; neue Angaben werden nicht erfasst"
 
 msgid "Erfassende Person und Kontaktdauer: Berechtigte Rollen sehen in der Ereignisliste, wer Kontakte welcher Dauer erfasst hat. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht."
 msgstr "Erfassende Person und Kontaktdauer: Berechtigte Rollen sehen in der Ereignisliste, wer Kontakte welcher Dauer erfasst hat. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht."
@@ -19114,8 +19120,8 @@ msgid "Paket-YAML muss als UTF-8 kodiert sein."
 msgstr "Paket-YAML muss als UTF-8 kodiert sein."
 
 #: src/core/services/compliance/vvt.py:148
-msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
-msgstr "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
+msgid "Bei aktivem Zeitbudget: Auswertung dokumentierter Kontaktzeiten für die Fallarbeit; der Bericht „Zeitauswertung“ fasst sie nach Kontaktart und Fallbezug zusammen, sofern ein aktiver Dokumentationstyp für Kontakte ein Dauerfeld führt und nicht von Berichten ausgenommen ist."
+msgstr "Bei aktivem Zeitbudget: Auswertung dokumentierter Kontaktzeiten für die Fallarbeit; der Bericht „Zeitauswertung“ fasst sie nach Kontaktart und Fallbezug zusammen, sofern ein aktiver Dokumentationstyp für Kontakte ein Dauerfeld führt und nicht von Berichten ausgenommen ist."
 
 #: src/core/services/packages/export.py:173
 msgid "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."

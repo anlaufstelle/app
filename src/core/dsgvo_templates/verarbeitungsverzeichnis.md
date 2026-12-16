@@ -3,7 +3,7 @@
 **Verantwortlicher:** {{ facility_name }}
 **Datenschutzbeauftragte/r:** [Name und Kontakt eintragen]
 **Erstellt:** {{ date }}
-**Version:** 1.4 (Softwarestand v0.99.14, 2026-12-09)
+**Version:** 1.5 (Softwarestand v0.99.15, 2026-12-16)
 
 ---
 
@@ -14,8 +14,12 @@
 - Nachverfolgung von Beratungsgesprächen und Leistungen
 - Statistische Auswertung für Fördergeber (öffentliche Fördermittelgeber/Behörden)
 - Qualitätssicherung der sozialen Arbeit
-- Bei aktivem Zeitbudget Auswertung dokumentierter Kontaktzeiten für die
-  Fallarbeit, zusammengefasst nach Kontaktart und Fallbezug
+{% time_budget active %}
+- Zeitbudget (Modul eingeschaltet): Auswertung dokumentierter Kontaktzeiten
+  für die Fallarbeit; der Bericht „Zeitauswertung“ fasst sie nach Kontaktart
+  und Fallbezug zusammen, sofern ein aktiver Dokumentationstyp für Kontakte
+  ein Dauerfeld führt und nicht von Berichten ausgenommen ist
+{% end time_budget %}
 
 ### 1.2 Kategorien betroffener Personen
 - Begleitete Personen der Einrichtung; Zielgruppe: [Zielgruppe eintragen, z. B. Jugendliche und junge Erwachsene, Ratsuchende einer Beratungsstelle, Bewohnerinnen eines Frauenhauses, Gäste einer Veranstaltung]
@@ -27,8 +31,13 @@
 | Pseudonym | Selbstgewählter Name | Nein |
 | Altersgruppe | Unter 18, 18–26, 27+, Unbekannt | Nein |
 | Kontaktstufe | Nur Pseudonym, Mit Zusatzangaben | Nein |
-| Kontaktdaten | Dokumentation einzelner Kontakte, Kontaktdauer gemäß Feldkonfiguration | Teilweise |
-| Zeitbudget | Fallbudget, Zielbezug und Kennzeichnung als abrechenbar | Nein |
+| Kontaktdaten | Dokumentation einzelner Kontakte, Kontaktdauer gemäß Feldkonfiguration, Zielbezug (Zuordnung zu Wirkungszielen und Meilensteinen; neue Zuordnungen nur mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten) | Teilweise |
+{% time_budget active %}
+| Zeitbudget | Fallbudget und Kennzeichnung als abrechenbar; Budgets von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten | Nein |
+{% end time_budget %}
+{% time_budget retained %}
+| Zeitbudget (Bestandsdaten) | {{ time_budget_records }}, gespeichert aus einer früheren Nutzung; das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist; neue Angaben werden nicht erfasst | Nein |
+{% end time_budget %}
 | Sensible Felder | Felder, die die Einrichtung als verschlüsselt konfiguriert (z. B. Krisen- oder Gesundheitsnotizen) | Ja (Fernet) |
 | Sperrvermerk (Art. 18) | Kennzeichen, Rechtsgrund (Art. 18 Abs. 1 lit. a–d), Zeitpunkt, setzende Person | Nein |
 

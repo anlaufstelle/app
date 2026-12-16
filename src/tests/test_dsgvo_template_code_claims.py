@@ -1487,7 +1487,8 @@ def test_vvt_view_names_both_time_report_breakdowns():
 @pytest.mark.django_db
 @pytest.mark.parametrize("slug", ["processing-records", "employee-information-obligations"])
 def test_templates_name_both_time_report_breakdowns(facility, slug):
-    assert _TIME_REPORT_BREAKDOWNS in _flat(render_document(slug, facility)[0])
+    # Refs #3317: the templates describe the report only while the module is in effect.
+    assert _TIME_REPORT_BREAKDOWNS in _flat(render_document(slug, _enable_time_budget(facility))[0])
 
 
 # ---------------------------------------------------------------------------
@@ -1557,9 +1558,18 @@ def test_vvt_view_names_recorder_and_duration_together():
     )
 
 
+def _enable_time_budget(facility):
+    """The time budget passages render for facilities with the module in effect (Refs #3317)."""
+    from core.models import Settings
+
+    Settings.objects.update_or_create(facility=facility, defaults={"feature_time_budget": True})
+    facility.refresh_from_db()
+    return facility
+
+
 @pytest.mark.django_db
 def test_dpia_names_the_time_budget_processing(facility):
-    content = render_document("dpia", facility)[0]
+    content = render_document("dpia", _enable_time_budget(facility))[0]
     scope = _flat(_section(content, "### 1.2", "### 1.3"))
     necessity = _flat(_section(content, "### 2.1", "### 2.2"))
 
@@ -1571,9 +1581,10 @@ def test_dpia_names_the_time_budget_processing(facility):
 
 @pytest.mark.django_db
 def test_processing_records_list_contact_duration_outside_the_time_budget(facility):
+    content = render_document("processing-records", _enable_time_budget(facility))[0]
     rows = {
         row.split("|")[1].strip(): row
-        for row in _section(render_document("processing-records", facility)[0], "### 1.3", "### 1.4").splitlines()
+        for row in _section(content, "### 1.3", "### 1.4").splitlines()
         if row.startswith("| ")
     }
 

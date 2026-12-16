@@ -660,7 +660,7 @@ All modules except **Time budget** are enabled by default. Changes appear in the
 | Tasks | – | Tasks are hidden from navigation, the home page, the timeline and handover. |
 | Files | – | File fields, the list and downloads are hidden from the work area. |
 | Handover | – | The Handover menu item, Home widget and note editor are hidden. Stored notes follow their retention period. |
-| Time budget | Cases | Off by default; turn it on to use the feature. While off, the case form and case record show no time budget and nothing is calculated; stored budgets are kept and still appear in the access report (Art. 15) and the facility export. |
+| Time budget | Cases | Off by default; turn it on to use the feature. While off, the case form and case record show no time budget and nothing is calculated; stored budgets are kept and still appear in the access report (Art. 15) and the facility export. The facility's GDPR package leaves out the time budget passages; if budgets, billable contacts or contact history entries about the billable flag are still stored, redacted ones without a stored value included, it names exactly these kinds as retained data. |
 
 **Turning off People.** The form allows this only when no active document type requires a minimum contact stage and no person has an active facility ban. Facility ban types always carry a minimum stage; deactivate them first. The message names the affected types and facility bans. While the module is off, no type with a minimum stage can be activated. Turning the module back on does not restore deactivated types or changed minimum stages. Contacts and tasks linked to a person are missing from the Timeline, event list, search and handover until the module is turned back on. The statistics event list (CSV) still contains every contact, with empty person columns; “Total contacts” also counts every contact. The import wizard accepts no files, because both the person and the event import need people. If a delete dialog under *Configuration* names people in the trash, its link leads to **Privacy → Data subject rights**, where application support can restore or anonymize them.
 
@@ -2854,5 +2854,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- source-hash: 4fc3f0fac527bbeadac87f84039f4e4fdd42b4df -->
-<!-- translation-date: 2026-12-15 -->
+<!-- source-hash: 504a8fe854d839b3fb858a0ef7179e47b317d205 -->
+<!-- translation-date: 2026-12-16 -->

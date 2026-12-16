@@ -18470,8 +18470,14 @@ msgstr "Exceeded"
 msgid "Bei aktivem Zeitbudget zeigt die Fallliste Soll, Ist, Rest und den Budgetstand."
 msgstr "With Time budget enabled, the case list shows planned, recorded and remaining time and the budget status."
 
-msgid "Bei aktivem Zeitbudget: Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"
-msgstr "With time budget enabled: case budget, goal assignment and billable status"
+msgid "Zielbezug (Zuordnung zu Wirkungszielen und Meilensteinen; neue Zuordnungen nur mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten)"
+msgstr "Goal assignment (link to outcome goals and milestones; new assignments only with the “Outcome goals” module, stored ones are kept when that module is turned off)"
+
+msgid "Bei aktivem Zeitbudget: Fallbudget und Kennzeichnung als abrechenbar; Budgets von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten"
+msgstr "With time budget enabled: case budget and billable status; budgets of outcome goals and milestones only with the “Outcome goals” module; stored ones are kept when that module is turned off"
+
+msgid "Bei ausgeschaltetem Zeitbudget, auch wenn es ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: als Bestandsdaten, soweit aus einer früheren Nutzung gespeichert, Fallbudgets, Budgets von Wirkungszielen, Budgets von Meilensteinen, Kennzeichnungen von Kontakten als abrechenbar, Einträge der Kontakthistorie zur Kennzeichnung als abrechenbar und Feldnamen der Kennzeichnung als abrechenbar ohne gespeicherten Wert in redigierten Einträgen der Kontakthistorie; neue Angaben werden nicht erfasst"
+msgstr "With time budget turned off, also while it rests because the “Cases” or “People” module is turned off: as retained data, where stored from an earlier use, case budgets, budgets of outcome goals, budgets of milestones, billable flags of contacts, contact history entries about the billable flag and field names of the billable flag without a stored value in redacted contact history entries; no new entries are recorded"
 
 msgid "Erfassende Person und Kontaktdauer: Berechtigte Rollen sehen in der Ereignisliste, wer Kontakte welcher Dauer erfasst hat. Eine Leistungs- oder Verhaltenskontrolle ist organisatorisch untersagt; die Anwendung verhindert sie technisch nicht."
 msgstr "Recorder and contact duration: authorized roles see in the Events list who recorded contacts of which duration. Monitoring the performance or conduct of staff is forbidden by the organization; the application does not prevent it technically."
@@ -19022,8 +19028,8 @@ msgid "Paket-YAML muss als UTF-8 kodiert sein."
 msgstr "The package YAML must be UTF-8 encoded."
 
 #: src/core/services/compliance/vvt.py:148
-msgid "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
-msgstr "When time budget is enabled, the contact time report supports case work and summarizes recorded time by contact type and case link."
+msgid "Bei aktivem Zeitbudget: Auswertung dokumentierter Kontaktzeiten für die Fallarbeit; der Bericht „Zeitauswertung“ fasst sie nach Kontaktart und Fallbezug zusammen, sofern ein aktiver Dokumentationstyp für Kontakte ein Dauerfeld führt und nicht von Berichten ausgenommen ist."
+msgstr "With time budget enabled: evaluation of recorded contact time for case work; the “Contact time report” summarizes it by contact type and case link, provided an active document type for contacts has a duration field and is not excluded from reports."
 
 #: src/core/services/packages/export.py:173
 msgid "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."

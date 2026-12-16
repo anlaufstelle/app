@@ -136,17 +136,27 @@ PROCESSING_ACTIVITIES = [
     {
         "id": "falldaten",
         "title": _("Falldaten (Events, Episoden, Dokumentationen)"),
-        "purpose": _(
-            "Zeitstrom-basierte Dokumentation von Kontakten, Beratungen "
-            "und Hilfeprozessen. Strukturierung zusammenhängender "
-            "Arbeit zu Fällen und Episoden. Grundlage der Wirkungs"
-            "messung und Berichterstattung gegenüber Fördermittel"
-            "gebern."
-        )
-        + " "
-        + _(
-            "Bei aktivem Zeitbudget dient die Zeitauswertung der Fallarbeit und fasst "
-            "Kontaktzeiten nach Kontaktart und Fallbezug zusammen."
+        # Joined lazily: adding the two texts would translate them once, in the
+        # language active when this module is imported (Refs #3317).
+        "purpose": format_lazy(
+            "{} {}",
+            _(
+                "Zeitstrom-basierte Dokumentation von Kontakten, Beratungen "
+                "und Hilfeprozessen. Strukturierung zusammenhängender "
+                "Arbeit zu Fällen und Episoden. Grundlage der Wirkungs"
+                "messung und Berichterstattung gegenüber Fördermittel"
+                "gebern."
+            ),
+            # Refs #3317: this list covers the whole installation, so each time
+            # budget statement carries the state in which the download of a
+            # facility makes it; the report needs a reported contact type with a
+            # duration field next to the module.
+            _(
+                "Bei aktivem Zeitbudget: Auswertung dokumentierter Kontaktzeiten für die Fallarbeit; "
+                "der Bericht „Zeitauswertung“ fasst sie nach Kontaktart und Fallbezug zusammen, "
+                "sofern ein aktiver Dokumentationstyp für Kontakte ein Dauerfeld führt und nicht von "
+                "Berichten ausgenommen ist."
+            ),
         ),
         "legal_basis": _(
             "DSGVO Art. 6 Abs. 1 lit. e; Art. 9 Abs. 2 lit. b/h für "
@@ -161,7 +171,28 @@ PROCESSING_ACTIVITIES = [
             _("Kontaktanlass, Themen, Vermittlungen"),
             _("Ggf. Gesundheits-/Suchtkontext (je nach Feldkonfiguration verschlüsselt)"),
             _("Zeitstempel, Bearbeiter:in, Sensitivitätsstufe"),
-            _("Bei aktivem Zeitbudget: Fallbudget, Zielbezug und Kennzeichnung als abrechenbar"),
+            # Refs #3317: the goal link belongs to the goals module; the time
+            # budget entries read like the rows of the downloaded records in
+            # the states "active" and "retained" (``dsgvo_package``).
+            _(
+                "Zielbezug (Zuordnung zu Wirkungszielen und Meilensteinen; neue Zuordnungen nur "
+                "mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten "
+                "dieses Moduls erhalten)"
+            ),
+            _(
+                "Bei aktivem Zeitbudget: Fallbudget und Kennzeichnung als abrechenbar; Budgets "
+                "von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits "
+                "gespeicherte bleiben beim Ausschalten dieses Moduls erhalten"
+            ),
+            _(
+                "Bei ausgeschaltetem Zeitbudget, auch wenn es ruht, weil das Modul „Fälle“ oder "
+                "„Personen“ ausgeschaltet ist: als Bestandsdaten, soweit aus einer früheren "
+                "Nutzung gespeichert, Fallbudgets, Budgets von Wirkungszielen, Budgets von "
+                "Meilensteinen, Kennzeichnungen von Kontakten als abrechenbar, Einträge der "
+                "Kontakthistorie zur Kennzeichnung als abrechenbar und Feldnamen der "
+                "Kennzeichnung als abrechenbar ohne gespeicherten Wert in redigierten Einträgen "
+                "der Kontakthistorie; neue Angaben werden nicht erfasst"
+            ),
             # Refs #3232: the events list shows "Erfasst von" by default, a duration
             # field as a column and filters by recorder; nothing prevents monitoring.
             _(

@@ -955,6 +955,12 @@ class TestTenantModelScopeGuard:
             "Liest die eine Art.-18-Spalte frisch zur uebergebenen Personen-PK/-Instanz; "
             "die Person hat der Aufrufer bereits gescopt aufgeloest (Refs #2045)."
         ),
+        "client/dsgvo_package.py:_read_package_row:Facility": (
+            "The primary key comes from the facility the caller has already resolved; the one statement reads "
+            "that facility's row and settings row, Exists values over the records of that one facility and its "
+            "document type periods, each filtered by it. The facility row is the base so that a facility "
+            "without a settings row still gives one row with the module defaults (Refs #3317)."
+        ),
         "events/crud.py:_lock_client_row:Client": (
             "Koordinationspunkt ADR-050 D2: sperrt die Personenzeile zur ``client_id`` "
             "des bereits gescopten Ereignisses — reine Sperre, liest nur ``pk``."

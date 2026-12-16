@@ -230,6 +230,8 @@ class TestSettingsHashUndFooterInhalt:
             ).hexdigest(),
             "facility_full_name": "",
             "document_type_overrides": [],
+            "time_budget_state": "off",
+            "time_budget_records": [],
         }
         expected_hash = hashlib.sha256(json.dumps(expected_payload, sort_keys=True).encode("utf-8")).hexdigest()[:8]
 
