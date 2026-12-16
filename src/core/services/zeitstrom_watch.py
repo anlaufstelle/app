@@ -283,12 +283,13 @@ def _feed_projection(facility, user, state: ZeitstromState):
     )
 
     start_dt, end_dt = get_time_range(state.target_date, state.time_filter)
+    window = window_lookups(start_dt, end_dt, time_filter=state.time_filter)
     include_all = state.feed_type == ""
     items: list[dict] = []
     activities_by_id: dict = {}
 
     if state.feed_type == "events" or include_all:
-        events = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+        events = events_for_feed_read(facility, user).filter(**window)
         if include_all:
             events = events.exclude(document_type__system_type="ban")
         if state.doc_type_id:
@@ -298,7 +299,9 @@ def _feed_projection(facility, user, state: ZeitstromState):
             .values(*_EVENT_VALUES, "legal_hold")
             .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
         )
-        groups = build_tally_feed_groups(facility, start_dt, end_dt, user, state.doc_type_id)
+        groups = build_tally_feed_groups(
+            facility, start_dt, end_dt, user, state.doc_type_id, time_filter=state.time_filter
+        )
         items.extend({"type": "tally_group", "time": group["start"], "row": group} for group in groups)
         items.extend(
             {"type": "event", "time": row["occurred_at"], "recorded_at": row["created_at"], "row": row} for row in rows
@@ -308,7 +311,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
         from core.services.dashboard.activity import activity_target_prefetch, render_activity_summary
         from core.services.events.feed import activity_person_label
 
-        activities = activities_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+        activities = activities_for_feed_read(facility, user).filter(**window)
         if include_all:
             activities = activities.exclude(verb=Activity.Verb.CREATED)
         activity_rows = (
@@ -340,7 +343,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
     if state.feed_type == "workitems" or include_all:
         rows = (
             _with_hold(workitems_for_read(facility), workitem_hold_condition(facility))
-            .filter(created_at__gte=start_dt, created_at__lte=end_dt)
+            .filter(**window_lookups(start_dt, end_dt, "created_at", time_filter=state.time_filter))
             .values(*_WORKITEM_VALUES, "legal_hold")
             .order_by("-created_at")[:FEED_MAX_PER_TYPE]
         )
@@ -352,11 +355,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
             bans = bans.exclude(created_via=Event.CreatedVia.TALLY)
         rows = (
             _with_hold(bans, event_hold_condition(facility))
-            .filter(
-                document_type__system_type="ban",
-                occurred_at__gte=start_dt,
-                occurred_at__lte=end_dt,
-            )
+            .filter(document_type__system_type="ban", **window)
             .values(*_EVENT_VALUES, "legal_hold")
             .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
         )

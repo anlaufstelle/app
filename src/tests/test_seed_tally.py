@@ -34,6 +34,7 @@ pytest.importorskip("magic", reason="The seed command needs libmagic for its fil
 
 from core.seed.activities import seed_activities  # noqa: E402
 from core.seed.events import seed_events_bulk  # noqa: E402
+from core.seed.tally import _time_in_shift  # noqa: E402
 from core.services.events import build_tally_summary  # noqa: E402
 from core.services.events.feed import get_time_range  # noqa: E402
 from core.services.events.list_filters import (  # noqa: E402
@@ -436,3 +437,40 @@ def test_downstream_seed_steps_are_unchanged_by_the_tally_ratio(organization):
     assert not Activity.objects.filter(
         target_id__in=Event.objects.filter(created_via=TALLY).values_list("pk", flat=True)
     ).exists()
+
+
+@pytest.mark.parametrize(
+    ("start", "end", "last"),
+    [(time(8), time(16), time(15, 59)), (time(16), time(22), time(21, 59)), (time(22), time(8), time(7, 59))],
+    ids=["morning", "late", "night"],
+)
+@pytest.mark.parametrize("edge", ["first", "last"])
+def test_time_in_shift_stops_before_the_end_minute(start, end, last, edge):
+    shift = TimeFilter(start_time=start, end_time=end)
+    pick = min if edge == "first" else max
+    with mock.patch("core.seed.tally.random.randint", side_effect=pick):
+        moment = _time_in_shift(datetime(2026, 6, 22).date(), shift)
+    assert timezone.localtime(moment).time() == (start if edge == "first" else last)
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("with_regular_shift", [False, True], ids=["only-empty", "empty-and-regular"])
+def test_empty_shift_interval_is_not_used_for_past_events(tally_setup, with_regular_shift):
+    """Package imports accept equal start and end times; such a window contains no moment."""
+    facility = tally_setup["facility"]
+    TimeFilter.objects.filter(facility=facility).update(start_time=time(9), end_time=time(9))
+    regular = None
+    if with_regular_shift:
+        regular = TimeFilter.objects.create(facility=facility, label="Regular", start_time=time(10), end_time=time(12))
+    now = datetime(2026, 6, 22, 12, tzinfo=UTC)
+
+    random.seed(1234)
+    with _clock(now), mock.patch("core.seed.tally.SHIFT_WINDOW_SHARE", 1.0):
+        _run(tally_setup, now=now)
+
+    events = list(Event.objects.filter(facility=facility, created_via=TALLY))
+    assert len(events) == round(CFG["events_per_facility"] * CFG["tally_ratio"])
+    past = [e for e in events if timezone.localtime(e.occurred_at).date() < timezone.localtime(now).date()]
+    assert past
+    if regular is not None:
+        assert all(regular.covers_time(timezone.localtime(e.occurred_at)) for e in past)

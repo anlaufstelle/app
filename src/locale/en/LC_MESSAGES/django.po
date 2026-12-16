@@ -17743,6 +17743,10 @@ msgstr "overnight"
 msgid "Zeitfenster legen die Schichten für die Zeitstrom-Filter, die Strichliste und die Übergabe fest."
 msgstr "Time windows define the shifts used by the timeline filters, the quick tally, and the handover."
 
+#: src/templates/core/config/time_filters/list.html:10
+msgid "Einträge genau zum Schichtwechsel zählen zur beginnenden Schicht."
+msgstr "Entries at the exact time of a shift change count towards the incoming shift."
+
 #: src/templates/core/config/time_filters/list.html:37
 msgid "Es gibt noch keine Zeitfenster."
 msgstr "There are no time windows yet."

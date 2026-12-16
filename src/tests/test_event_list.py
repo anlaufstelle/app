@@ -1,6 +1,6 @@
 """Visibility and filter contracts for the contacts list."""
 
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 from uuid import uuid4
 
 import pytest
@@ -146,9 +146,10 @@ def test_shift_range_reuses_feed_dst_window(client, staff_user, facility, doc_ty
     shift = TimeFilter.objects.create(facility=facility, label="Night", start_time=time(20), end_time=time(2, 45))
     start, end = get_time_range(day, shift)
     expected = set()
-    for moment in [start, end, timezone.make_aware(datetime.combine(day, time(12)))]:
+    last = end.astimezone(UTC) - timedelta(microseconds=1)
+    for moment in [start, last, end, timezone.make_aware(datetime.combine(day, time(12)))]:
         event = Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment)
-        if moment in [start, end]:
+        if moment in [start, last]:
             expected.add(event.pk)
     assert (
         event_ids(
@@ -188,7 +189,8 @@ def test_shift_filter_statements_carry_plain_range_bounds(client, staff_user, fa
     assert sum("GROUP BY" in sql for sql in statements) == 1
     for sql in statements:
         assert '"core_event"."occurred_at" >=' in sql
-        assert '"core_event"."occurred_at" <=' in sql
+        upper = "<" if "tstzmultirange" in sql else "<="
+        assert f'"core_event"."occurred_at" {upper} ' in sql
 
 
 @pytest.mark.parametrize("preset", ["this_week", "last_month"])

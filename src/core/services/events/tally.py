@@ -23,7 +23,7 @@ from core.models import DocumentType, DocumentTypeField, Event, FieldCondition, 
 from core.packages.catalog import translate_standard_field_label
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type, user_can_see_field
 from core.services.compliance.sensitivity import ROLE_MAX_SENSITIVITY
-from core.services.events.feed import get_time_range, shift_window_covers
+from core.services.events.feed import get_time_range, shift_window_covers, window_lookups
 from core.services.events.idempotency import normalize_idempotency_key
 
 TALLY_IDEMPOTENCY_SCOPE = "tally_increment"
@@ -332,10 +332,10 @@ def current_tally_context(facility, *, time_filters=None, now=None) -> TallyLive
     # ab 02:45 Wanduhrzeit als beendet, obwohl ihr Fenster bis 02:45 der
     # zweiten Okkurrenz laeuft. Geprueft werden das heutige und das gestrige
     # Fenster — bei Mitternachtsueberlauf gehoert der Zeitpunkt zum Vortag.
-    today = now.date()
+    today = timezone.localdate(now)
     for tf in time_filters:
         for shift_date in (today, today - timedelta(days=1)):
-            window_start, window_end = get_time_range(shift_date, tf)
+            window_start, window_end = get_time_range(shift_date, tf, time_filters=time_filters)
             if shift_window_covers(window_start, window_end, now):
                 return TallyLiveContext(tf, shift_date, window_start, window_end)
     shift_date = today
@@ -421,7 +421,7 @@ def build_tally_summary(facility, user, *, context: TallyLiveContext | None = No
             Q(is_anonymous=True) | Q(created_via=Event.CreatedVia.TALLY),
             facility=facility,
             is_deleted=False,
-            occurred_at__range=(context.window_start, context.window_end),
+            **window_lookups(context.window_start, context.window_end, time_filter=context.time_filter),
         )
         .values_list("document_type_id", "created_via", "is_anonymous")
         .annotate(n=Count("id"))

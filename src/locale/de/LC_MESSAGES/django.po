@@ -17835,6 +17835,10 @@ msgstr "über Mitternacht"
 msgid "Zeitfenster legen die Schichten für die Zeitstrom-Filter, die Strichliste und die Übergabe fest."
 msgstr "Zeitfenster legen die Schichten für die Zeitstrom-Filter, die Strichliste und die Übergabe fest."
 
+#: src/templates/core/config/time_filters/list.html:10
+msgid "Einträge genau zum Schichtwechsel zählen zur beginnenden Schicht."
+msgstr "Einträge genau zum Schichtwechsel zählen zur beginnenden Schicht."
+
 #: src/templates/core/config/time_filters/list.html:37
 msgid "Es gibt noch keine Zeitfenster."
 msgstr "Es gibt noch keine Zeitfenster."

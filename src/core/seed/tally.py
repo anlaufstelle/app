@@ -74,7 +74,7 @@ def _time_in_shift(day, time_filter: TimeFilter) -> datetime:
     """A moment inside ``time_filter`` on ``day`` (wall-clock minutes, midnight overlap included)."""
     start = time_filter.start_time.hour * 60 + time_filter.start_time.minute
     end = time_filter.end_time.hour * 60 + time_filter.end_time.minute
-    minute_of_day = (start + random.randint(0, (end - start) % 1440)) % 1440
+    minute_of_day = (start + random.randint(0, (end - start) % 1440 - 1)) % 1440
     return _local_datetime(day, minute_of_day // 60, minute_of_day % 60)
 
 
@@ -138,6 +138,8 @@ def seed_tally_events(
     local_now = timezone.localtime(now)
     time_filters = list(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
     live_window_start = current_tally_context(facility, time_filters=time_filters, now=local_now).window_start
+    # A window with equal start and end is empty and holds no moment to draw.
+    shift_windows = [window for window in time_filters if window.start_time != window.end_time]
     weights_table = EVENT_TYPE_WEIGHTS.get(package, {})
     weights = [weights_table.get(e.document_type.slug, 5) for e in eligibilities]
 
@@ -154,7 +156,7 @@ def seed_tally_events(
                 occurred = _seed_day_moment(live_window_start, now)
             else:
                 days_ago = max(1, weighted_days_ago(cfg["zeitraum_days"]))
-                occurred = min(_past_moment(local_now.date() - timedelta(days=days_ago), time_filters), now)
+                occurred = min(_past_moment(local_now.date() - timedelta(days=days_ago), shift_windows), now)
             batch.append(
                 Event(
                     facility=facility,

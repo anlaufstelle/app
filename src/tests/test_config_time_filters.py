@@ -20,7 +20,9 @@ def test_time_filter_crud_and_audit(client, admin_user, facility, sample_event):
     assert response.url == overview
     window = TimeFilter.objects.get(facility=facility, label="Nachtdienst")
     assert window.start_time == time(22) and window.end_time == time(8)
-    assert "22:00–08:00, über Mitternacht" in client.get(overview).content.decode()
+    body = client.get(overview).content.decode()
+    assert "22:00–08:00, über Mitternacht" in body
+    assert "Einträge genau zum Schichtwechsel zählen zur beginnenden Schicht." in body
     timeline = client.get(reverse("core:zeitstrom"), {"time_filter": window.pk})
     assert window in timeline.context["time_filters"]
 

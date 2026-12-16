@@ -881,7 +881,14 @@ Erst **Speichern** legt die Feldvorlage an.
 
 Die Verwaltung führt **Zeitfenster** für Zeitstrom, Strichliste und
 Übergabe. Das Ende eines Nachtfensters liegt auf dem folgenden
-Kalendertag. **Schnellvorlagen** hinterlegen Werte für einen
+Kalendertag. Für einen nahtlosen Wechsel tragen Sie dieselbe Uhrzeit als
+Ende der einen und Beginn der nächsten Schicht ein. Ein Eintrag genau
+zu dieser Uhrzeit zählt nur zur beginnenden Schicht. Liegt der Wechsel
+in der doppelten Stunde im Herbst, wechseln die Schichten erst, wenn
+die Uhr diese Zeit zum zweiten Mal zeigt. Überlappende Zeitfenster können weiterhin dieselben Einträge
+enthalten.
+
+**Schnellvorlagen** hinterlegen Werte für einen
 Dokumentationstyp. Nach einem Typwechsel zeigt das Formular, welche
 Vorbelegungen beim Speichern entfallen.
 

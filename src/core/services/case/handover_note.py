@@ -182,10 +182,6 @@ def _window_is_open(fenster: ShiftWindow, now, *, ab_schichtbeginn: bool) -> boo
     Zeile entscheidet allein ``editable_until`` (Refs #2042, R-E-15) — sonst
     haenge das Schreibrecht doch wieder an einer nachtraeglich verschobenen
     Schichtgrenze.
-
-    The upper bound is **open** (``<``, finding E-08): R-E-4 requires
-    ``now < editable_until``. ``get_time_range`` remains unchanged: its event
-    window is still closed at both ends.
     """
     jetzt = now.astimezone(UTC)
     if ab_schichtbeginn and jetzt < fenster.window_start.astimezone(UTC):

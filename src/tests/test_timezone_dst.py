@@ -454,17 +454,10 @@ class TestShiftWindowDstLiveSelection:
         assert context.time_filter == night_shift
         assert context.shift_date == dt.date(2026, 6, 14)
 
-    def test_shift_end_instant_still_belongs_to_the_ending_shift(self, facility, night_shift):
-        """Das Fenster ist an beiden Enden geschlossen (Refs #1910).
-
-        Genau auf dem End-Instant laeuft die Schicht noch. Ein halboffenes
-        ``[start, end)`` haette den Grenzfall aus
-        ``test_tally_live_context.py`` gekippt, in dem ein endender
-        Nachtdienst gegen einen beginnenden Fruehdienst gewinnt.
-        """
+    def test_shift_end_without_successor_returns_to_the_current_day(self, facility, night_shift):
         context = current_tally_context(facility, now=dt.datetime(2026, 6, 15, 2, 45, tzinfo=BERLIN))
-        assert context.time_filter == night_shift
-        assert context.shift_date == dt.date(2026, 6, 14)
+        assert context.time_filter is None
+        assert context.shift_date == dt.date(2026, 6, 15)
 
     def test_shift_start_instant_already_belongs_to_the_shift(self, facility, night_shift):
         context = current_tally_context(facility, now=dt.datetime(2026, 6, 14, 20, 0, tzinfo=BERLIN))
@@ -477,8 +470,8 @@ class TestShiftWindowDstLiveSelection:
         assert still_running.time_filter == night_shift
 
         on_the_end = current_tally_context(facility, now=dt.datetime(2026, 10, 25, 2, 45, tzinfo=BERLIN, fold=1))
-        assert on_the_end.time_filter == night_shift
-        assert on_the_end.shift_date == dt.date(2026, 10, 24)
+        assert on_the_end.time_filter is None
+        assert on_the_end.shift_date == dt.date(2026, 10, 25)
 
         just_after = current_tally_context(facility, now=dt.datetime(2026, 10, 25, 2, 46, tzinfo=BERLIN, fold=1))
         assert just_after.time_filter is None

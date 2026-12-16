@@ -427,13 +427,14 @@ class TestEventEditAndDelete:
 class TestNachtdienstShiftAssignment:
     """Event erscheint im korrekten Schicht-Tab (Refs #281)."""
 
-    def test_event_appears_only_in_its_selected_shift(self, authenticated_page, base_url):
-        """A morning contact appears in the early shift and disappears in the late shift."""
+    @pytest.mark.parametrize("clock", ["09:00", "16:00"])
+    def test_event_appears_only_in_its_selected_shift(self, authenticated_page, base_url, clock):
+        """A contact on the boundary appears only in the incoming shift."""
         page = authenticated_page
         day = (timezone.localdate() - timedelta(days=1)).isoformat()
         page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
         page.select_option("select[name='document_type']", label="Kontakt")
-        fill_date(page, "#id_occurred_at", f"{day}T09:00")
+        fill_date(page, "#id_occurred_at", f"{day}T{clock}")
         page.locator("#event-submit-btn").click()
         page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/$"))
         event_id = page.url.rstrip("/").rsplit("/", 1)[1]
@@ -446,7 +447,10 @@ class TestNachtdienstShiftAssignment:
         page.goto(f"{timeline_url}&time_filter={early_shift}", wait_until="domcontentloaded")
         expect(shift).to_have_value(early_shift)
         contact = page.locator(f"#feed-list button[aria-controls='event-detail-{event_id}']")
-        expect(contact).to_be_visible()
+        if clock == "09:00":
+            expect(contact).to_be_visible()
+        else:
+            expect(contact).to_have_count(0)
 
         def is_late_shift_response(response):
             url = urlsplit(response.url)
@@ -463,7 +467,10 @@ class TestNachtdienstShiftAssignment:
         with page.expect_response(is_late_shift_response):
             shift.select_option(late_shift)
         expect(shift).to_have_value(late_shift)
-        expect(contact).to_have_count(0)
+        if clock == "09:00":
+            expect(contact).to_have_count(0)
+        else:
+            expect(contact).to_be_visible()
 
 
 class TestQualifiedClientEventDeletion:

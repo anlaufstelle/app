@@ -872,7 +872,13 @@ Choose the new template's report key and select **Save** to create it.
 
 Under **Management**, **Time windows** configure shifts for the timeline,
 tally and handover. An overnight window ends on the following calendar
-day. **Quick templates** store preset values for a document type. After
+day. For consecutive shifts, set the end of one shift and the start of
+the next to the same time. An entry at that time counts only towards
+the incoming shift. If the time occurs twice in autumn, both shifts
+use the second occurrence. Overlapping windows can still include the
+same entries.
+
+**Quick templates** store preset values for a document type. After
 changing the type, the form shows which presets will be dropped on save.
 
 > **Starting point:** A facility created via `setup_facility` **or** in the Django admin under **Anlaufstelle Core > Facilities** ([§ 2.2](#22-create-a-facility-and-application-support)) already ships with the bundled **default catalog** -- it is ready for documentation without any further step. The list is empty only if the catalog was declined with `--no-default-package` during setup, or if the facility predates #1970. Either state persists until you change it explicitly -- saving the facility in the admin does **not** pull the catalog in (that would silently override the opt-out). In that case run `manage.py load_package --default --facility <uuid>` (the command including the role override is in [§ 2.2](#22-create-a-facility-and-application-support)). The structure, field reference, and maintenance rules of a configuration package -- including one of your own instead of the bundled one -- are described in [docs/packages.md](../packages.md) (German). The sections below describe how to adjust the resulting set.
@@ -2848,5 +2854,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- source-hash: 4b1161e568e70f816d704f5a818b7f628855e017 -->
-<!-- translation-date: 2026-12-12 -->
+<!-- source-hash: 4fc3f0fac527bbeadac87f84039f4e4fdd42b4df -->
+<!-- translation-date: 2026-12-15 -->

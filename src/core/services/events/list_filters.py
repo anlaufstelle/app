@@ -120,7 +120,7 @@ def filter_occurrence_window(queryset, start, end, shift=None, *, day_window=Fal
     """Filter an occurrence queryset using calendar dates or a configured shift."""
     if day_window and start is not None and start == end:
         # Same window and boundary rule as the Zeitstrom for this day and shift.
-        return queryset.filter(**window_lookups(*get_time_range(start, shift)))
+        return queryset.filter(**window_lookups(*get_time_range(start, shift), time_filter=shift))
     if shift is not None:
         return _apply_shift(queryset, shift, start, end)
     if start:
@@ -157,13 +157,13 @@ def _apply_shift(queryset, shift, start, end):
     windows = []
     while first <= last:
         window_start, window_end = get_time_range(first, shift)
-        windows.append(Range(window_start, window_end, "[]"))
+        windows.append(Range(window_start, window_end, "[)"))
         first += timedelta(days=1)
     if not windows:
         return queryset.none()
     return queryset.filter(
         occurred_at__gte=min(window.lower for window in windows),
-        occurred_at__lte=max(window.upper for window in windows),
+        occurred_at__lt=max(window.upper for window in windows),
     ).filter(_InShiftWindows(F("occurred_at"), Value(Multirange(windows), output_field=Field())))
 
 

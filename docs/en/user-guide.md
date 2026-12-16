@@ -241,7 +241,11 @@ Entries share one list with aligned time, type and person columns; on a phone ea
 
 In the header row you choose the shift in the **Shift** selection list: **All day** or a configured shift with its times (e.g., "Early shift", "Late shift", "Night shift" -- configurable by the administration; a night shift carries `(+1)` after the end time). In the feed, changing it updates the feed and figures without a page reload; in the handover it opens that shift's handover. When you open the Timeline, the shift that matches the current time is auto-selected; night shifts crossing midnight are handled correctly.
 
-**Daylight-saving changes.** On both changeover weekends a clock time is ambiguous, and the shift filter resolves that explicitly. On the night the clocks fall back to standard time, the hour from 02:00 to 03:00 runs twice; a shift that ends within that hour ends at the **second** occurrence -- a night shift from 20:00 to 02:45 therefore actually lasts 7 hours 45 minutes that night, and everything documented during the extra hour stays visible in the Timeline, the handover, and the tally. On the night the clocks spring forward to daylight-saving time, the hour from 02:00 to 03:00 is skipped; a shift that would have ended within it instead ends after its agreed duration from shift start and is actually one hour shorter. Full-day views are unaffected -- the changeover day in autumn still spans 25 hours, the one in spring 23.
+**Shift changes.** Entries count from the start of a shift up to the moment before it ends. With the default shifts, a contact at 08:00 belongs to the early shift, at 16:00 to the late shift and at 22:00 to the night shift. The same rule applies to the tally, the handover and the shift filters in the event and activity lists.
+
+**Daylight-saving changes.** When the clocks go back, the hour starting at 02:00 occurs twice. If a night shift from 20:00 to 02:45 leads straight into the next shift, the change takes place at the **second** 02:45. The first 02:45 still belongs to the night shift. A shift that starts in the repeated hour without a shift ending at that time starts at the first occurrence.
+
+When the clocks go forward, the hour starting at 02:00 disappears. A night shift from 20:00 to 02:45 still lasts 6 hours and 45 minutes. The clock reads 03:45 at the changeover. **All day** covers all 23 hours in spring and all 25 hours in autumn.
 
 **Capturing the doubled hour.** A contact that really did take place during that doubled hour can be documented with its true time -- you do not have to fall back on 01:59 or 03:00. Enter the **timestamp** as usual when creating the contact (25 October 2026 at 02:30, say) and save. Because that clock time exists twice on that day, the form asks once: right below the timestamp the select **"Which of the two hours?"** appears, offering **Daylight-saving time -- first hour (CEST)** and **Standard time -- second hour (CET)**. Pick the hour that applies and save again. The select appears in this edge case only; on every other day and at every other time you will not see it.
 
@@ -1460,5 +1464,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- source-hash: 72e582a45cee0b5644e28f8ab23c9f410840c97f -->
-<!-- translation-date: 2026-12-13 -->
+<!-- source-hash: 6f1657b01abc2556518c508c40189b3d64cd97a9 -->
+<!-- translation-date: 2026-12-15 -->

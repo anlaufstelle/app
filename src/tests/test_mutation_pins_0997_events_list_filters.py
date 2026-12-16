@@ -268,23 +268,24 @@ def test_shift_includes_every_day_of_a_three_day_period(facility, staff_user, da
 
 
 @pytest.mark.parametrize(
-    "start, end, day, hour",
+    "start, end, day, hour, included",
     [
-        (time(9), time(9), date(1, 1, 1), 9),
-        (time(22), time(8), date(1, 1, 2), 23),
+        (time(9), time(9), date(1, 1, 1), 9, False),
+        (time(22), time(8), date(1, 1, 2), 23, True),
     ],
     ids=["equal-times", "overnight"],
 )
-def test_shift_preserves_events_at_the_first_safe_calendar_day(
-    facility, staff_user, create_event, start, end, day, hour
+def test_shift_bounds_at_the_first_safe_calendar_day(
+    facility, staff_user, create_event, start, end, day, hour, included
 ):
-    """Equal-time and overnight shifts include events without calendar underflow.
+    """Equal times form an empty interval. Neither case may underflow.
 
     x__apply_shift__mutmut_34, x__apply_shift__mutmut_38.
     """
     shift = TimeFilter.objects.create(facility=facility, label="Boundary shift", start_time=start, end_time=end)
     event = create_event(day=day, hour=hour)
-    assert ids(event_list_queryset(facility, staff_user, {"time_filter": str(shift.pk)})) == [event.pk]
+    result = event_list_queryset(facility, staff_user, {"time_filter": str(shift.pk)})
+    assert ids(result) == ([event.pk] if included else [])
 
 
 def test_shift_advances_from_an_early_calendar_day(facility, staff_user, day_shift, create_event):

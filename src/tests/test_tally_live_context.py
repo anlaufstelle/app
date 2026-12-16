@@ -445,14 +445,14 @@ class TestTallyLiveContextView:
         assert not any("core_documenttypefield" in query["sql"] for query in queries.captured_queries)
 
     @pytest.mark.parametrize(
-        ("boundary_instant", "other_label", "other_start", "other_end", "expected_shift_date"),
+        ("boundary_instant", "other_label", "other_start", "other_end", "starts_night"),
         [
-            (datetime(2026, 6, 22, 6, tzinfo=UTC), "Frühdienst", time(8, 0), time(16, 0), date(2026, 6, 21)),
-            (datetime(2026, 6, 22, 20, tzinfo=UTC), "Spätdienst", time(16, 0), time(22, 0), date(2026, 6, 22)),
+            (datetime(2026, 6, 22, 6, tzinfo=UTC), "Frühdienst", time(8, 0), time(16, 0), False),
+            (datetime(2026, 6, 22, 20, tzinfo=UTC), "Spätdienst", time(16, 0), time(22, 0), True),
         ],
         ids=["08-00", "22-00"],
     )
-    def test_auto_selection_uses_the_same_tie_breaker_as_the_live_tally_context(
+    def test_auto_selection_and_live_tally_use_the_starting_shift(
         self,
         client,
         facility,
@@ -461,7 +461,7 @@ class TestTallyLiveContextView:
         other_label,
         other_start,
         other_end,
-        expected_shift_date,
+        starts_night,
     ):
         night_shift = TimeFilter.objects.create(
             id=UUID("00000000-0000-0000-0000-000000000001"),
@@ -471,7 +471,7 @@ class TestTallyLiveContextView:
             end_time=time(8, 0),
             sort_order=0,
         )
-        TimeFilter.objects.create(
+        other_shift = TimeFilter.objects.create(
             id=UUID("00000000-0000-0000-0000-000000000002"),
             facility=facility,
             label=other_label,
@@ -486,9 +486,10 @@ class TestTallyLiveContextView:
             live_context = current_tally_context(facility)
             response = client.get(reverse("core:zeitstrom"))
 
-        assert live_context.time_filter == night_shift
-        assert response.context["selected_filter"] == night_shift
-        assert response.context["target_date"] == expected_shift_date
+        expected = night_shift if starts_night else other_shift
+        assert live_context.time_filter == expected
+        assert response.context["selected_filter"] == expected
+        assert response.context["target_date"] == date(2026, 6, 22)
         assert response.context["show_tally_panel"] is True
 
     def test_handover_mode_explicitly_marks_the_tally_panel_as_hidden(self, client, facility, staff_user):

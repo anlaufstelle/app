@@ -53,10 +53,10 @@ class TimeFilter(models.Model):
         """Check whether a point in time falls within this time window.
 
         Supports midnight overlap: when start > end,
-        the condition is t >= start OR t <= end.
+        the condition is t >= start OR t < end.
         """
         t = dt.time() if hasattr(dt, "time") else dt
         if self.start_time <= self.end_time:
-            return self.start_time <= t <= self.end_time
+            return self.start_time <= t < self.end_time
         # Midnight logic (e.g. 22:00-08:00)
-        return t >= self.start_time or t <= self.end_time
+        return t >= self.start_time or t < self.end_time

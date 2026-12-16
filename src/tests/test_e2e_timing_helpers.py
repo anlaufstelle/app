@@ -247,3 +247,34 @@ def test_date_filter_waits_for_delayed_history_before_leaving(monkeypatch, app_l
 
     assert history == [updated]
     context.close.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("boundary", "now_utc", "expected"),
+    [
+        # 2026-03-29: Berlin jumps from 02:00 to 03:00 at 01:00 UTC.
+        ("03:00:00", "2026-03-29T00:59:30", 30),
+        ("03:00:00", "2026-03-28T23:59:30", 0),
+        # 2026-10-25: Berlin falls back from 03:00 to 02:00 at 01:00 UTC.
+        ("03:00:00", "2026-10-25T00:59:30", 0),
+        ("03:00:00", "2026-10-25T01:59:30", 30),
+        ("02:30:00", "2026-10-25T00:29:30", 30),
+        ("02:30:00", "2026-10-25T01:29:30", 30),
+    ],
+    ids=["spring-ahead", "spring-far", "autumn-far", "autumn-ahead", "autumn-first-0230", "autumn-second-0230"],
+)
+def test_shift_boundary_wait_measures_elapsed_time(monkeypatch, boundary, now_utc, expected):
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    from tests.e2e import _helpers as helpers
+
+    now = datetime.fromisoformat(now_utc).replace(tzinfo=UTC).astimezone(ZoneInfo("Europe/Berlin"))
+    sleeps = []
+    monkeypatch.setattr(helpers, "django_shell", lambda env, script: [boundary])
+    monkeypatch.setattr(helpers, "timezone", SimpleNamespace(localtime=lambda: now))
+    monkeypatch.setattr(helpers, "time", SimpleNamespace(sleep=sleeps.append))
+
+    helpers.wait_clear_of_shift_boundary({})
+
+    assert sleeps == [expected]

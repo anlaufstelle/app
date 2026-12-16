@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from core.constants import FEED_MAX_PER_TYPE
-from core.models import Activity, Case, Client, Event, WorkItem
+from core.models import Activity, Case, Client, Event, TimeFilter, WorkItem
 from core.modules import facility_features
 from core.services.compliance import user_can_see_field
 from core.services.config.block_order import fields_by_type_in_block_order
@@ -72,109 +72,63 @@ def _resolve_window_end(naive_start, naive_end, start_dt):
 
 
 def shift_window_covers(start_dt, end_dt, moment):
-    """True, wenn ``moment`` im Fenster ``[start_dt, end_dt]`` liegt.
-
-    Refs #2057. Der Vergleich laeuft ausdruecklich ueber UTC: tragen zwei
-    aware Datetimes dasselbe ``tzinfo``-Objekt, vergleicht Python ihre
-    Wanduhrfelder und ignoriert die UTC-Offsets (CPython-Doku zu
-    ``datetime``). Genau die doppelte Stunde des Rueckfalltags faellt damit
-    unter den Tisch — 02:45 der zweiten Okkurrenz gilt dann als "vor"
-    02:50 der ersten.
-
-    Wer die laufende oder zuletzt abgeschlossene Schicht bestimmt, muss
-    diesen Weg nehmen statt Wanduhrzeiten zu vergleichen; sonst weicht die
-    Auswahl von dem Fenster ab, das ``get_time_range`` liefert.
-
-    Das Fenster ist an **beiden** Enden geschlossen — wie das abgeloeste
-    ``TimeFilter.covers_time`` (``t >= start or t <= end``). Der Grenzfall ist
-    festgeschrieben (Refs #1910,
-    ``test_tally_live_context.py::test_auto_selection_uses_the_same_tie_breaker_as_the_live_tally_context``):
-    Treffen um Punkt 08:00 ein endender Nachtdienst 22:00-08:00 und ein
-    beginnender Fruehdienst 08:00-16:00 aufeinander, gewinnt der **endende**
-    Dienst. Ein halboffenes ``[start, end)`` wuerde diese Zuordnung kippen —
-    die Erfassung spraenge am Schichtwechsel eine Sekunde zu frueh in die
-    neue Schicht.
-    """
+    """Compare [start, end) in UTC so Python respects both folds of a repeated hour."""
     moment_utc = moment.astimezone(UTC)
-    return start_dt.astimezone(UTC) <= moment_utc <= end_dt.astimezone(UTC)
+    return start_dt.astimezone(UTC) <= moment_utc < end_dt.astimezone(UTC)
 
 
-def window_lookups(start_dt, end_dt, field="occurred_at"):
-    """Query lookups for a ``get_time_range`` window, shared by the feed and the list day mode.
-
-    Both ends are closed, like ``shift_window_covers``: an entry at exactly the
-    shift end belongs to the ending shift. The Zeitstrom and the single-day
-    mode of the event and activity lists read this one rule, so the same day
-    and shift show the same entries everywhere (Refs #3124).
-    """
-    return {f"{field}__gte": start_dt, f"{field}__lte": end_dt}
+def window_lookups(start_dt, end_dt, field="occurred_at", *, time_filter=None):
+    """Shifts exclude the end. Calendar days include their last microsecond."""
+    upper = "lt" if time_filter is not None else "lte"
+    return {f"{field}__gte": start_dt, f"{field}__{upper}": end_dt}
 
 
-def get_time_range(target_date, time_filter=None):
-    """Return (start_dt, end_dt) for a given date, optionally scoped by a TimeFilter.
-
-    Without time_filter: full day (00:00:00 to 23:59:59.999999).
-    With time_filter:
-      - Normal range (start <= end): same day from start_time to end_time.
-      - Midnight overlap (start > end, e.g. 22:00-08:00): start on target_date,
-        end on target_date + 1 day.
-
-    DST semantics of the window end (Refs #2057)
-    =======================================================================
-    Zwei Tage im Jahr ist eine Wanduhrzeit nicht eindeutig. Die Regel dafuer
-    steht hier zentral, weil fuenf Aufrufer sie teilen: Zeitstrom-Feed,
-    Live-Watch (``zeitstrom_watch``), Strichliste (``events.tally``),
-    Schichtuebergabe (``case.handover``) und die Schichtfilter-Tabs
-    (``zeitstrom_filters``).
-
-    * **Rueckfalltag** (Herbst, z. B. 2026-10-25): die Stunde 02:00-03:00
-      laeuft zweimal. Das Fensterende nimmt die **zweite** Okkurrenz
-      (``fold=1``). Eine Nachtschicht 20:00-02:45 dauert an diesem Tag real
-      **7 h 45** und enthaelt beide 02:xx-Stunden — genau das, was die
-      Fachkraft erlebt, die eine Stunde laenger im Dienst ist. Wuerde das
-      Fenster auf der ersten Okkurrenz enden, fielen alle in der zweiten
-      Stunde dokumentierten Ereignisse aus Feed, Uebergabe und Strichliste.
-    * **Vorstelltag** (Fruehjahr, z. B. 2026-03-29): die Stunde 02:00-03:00
-      existiert nicht. Eine zweite Okkurrenz gibt es hier nicht, also gilt
-      **Dauer-ab-Start**: ``end = start + nominale Dauer``, auf der UTC-Achse
-      addiert und in die lokale Zone zurueck normalisiert. Die Schicht dauert
-      damit real genauso lang wie an jedem anderen Tag (20:00-02:45 = 6 h 45);
-      die **Wanduhr** am Schichtende steht eine Stunde spaeter, weil sie
-      waehrend der Schicht vorgesprungen ist — aus 02:45 wird 03:45 CEST.
-      Erfunden wird dabei keine Uhrzeit: 02:45 hat es an diesem Tag nie
-      gegeben, 03:45 schon. Der UTC-Instant ist derselbe, den die fruehere
-      ``fold=0``-Aufloesung traf (gleicher Pre-Gap-Offset wie am
-      Schichtbeginn) — die Regel steht trotzdem ausdruecklich da, statt sich
-      auf diesen Zufall zu verlassen.
-    * Der **Schichtbeginn** bleibt auf der ersten Okkurrenz (``fold=0``).
-      Zusammen mit dem Ende auf der zweiten ist das Fenster die weiteste
-      wanduhrtreue Auslegung — es verliert nie ein dokumentiertes Ereignis.
-    * Wer die **laufende** oder **zuletzt abgeschlossene** Schicht bestimmt
-      (``events.tally.current_tally_context``,
-      ``zeitstrom_filters._handover_filter``), muss dafuer die Instants
-      dieses Fensters heranziehen — ``shift_window_covers`` unten. Ein
-      Vergleich von Wanduhrzeiten (``TimeFilter.covers_time``) verlaesst die
-      hier festgelegte Semantik wieder.
-    * **Ganztags-Fenster** aendern sich nicht: 00:00 und 23:59:59.999999 sind
-      an keiner EU-Transition mehrdeutig. Der Rueckfalltag umfasst weiterhin
-      25 Stunden, der Vorstelltag 23.
-
-    Nicht Teil dieser Regel ist die **Eingabe** von ``occurred_at``: Django
-    weist eine mehrdeutige oder nicht existente Eingabezeit im Formular mit
-    einer ``ValidationError`` ab (``forms.utils.from_current_timezone``), sie
-    wird also nirgends still auf eine Okkurrenz gepinnt.
-    """
-    if time_filter is not None:
-        naive_start = datetime.combine(target_date, time_filter.start_time)
-        if time_filter.start_time <= time_filter.end_time:
-            naive_end = datetime.combine(target_date, time_filter.end_time)
-        else:
-            naive_end = datetime.combine(target_date + timedelta(days=1), time_filter.end_time)
+def _resolve_shift_start(naive_start, time_filter, time_filters):
+    """Use the predecessor's second occurrence only for a shared boundary."""
+    zone = timezone.get_current_timezone()
+    start = timezone.make_aware(naive_start)
+    if not _is_ambiguous(naive_start, zone):
+        return start
+    if _is_imaginary(naive_start, zone):
+        # Normalize a skipped clock time to the same instant as the outgoing end.
+        return start.astimezone(UTC).astimezone(zone)
+    if time_filters is None:
+        shared = (
+            time_filter.facility_id is not None
+            and TimeFilter.objects.for_facility(time_filter.facility_id)
+            .filter(is_active=True, end_time=time_filter.start_time)
+            .exclude(pk=time_filter.pk)
+            .exists()
+        )
     else:
+        shared = any(
+            other.pk != time_filter.pk and other.is_active and other.end_time == time_filter.start_time
+            for other in time_filters
+        )
+    return start.replace(fold=1) if time_filter.is_active and shared else start
+
+
+def get_time_range(target_date, time_filter=None, *, time_filters=None):
+    """Return local bounds for a calendar day or a shift starting on target_date.
+
+    Days include 00:00 through 23:59:59.999999. Shifts exclude the end,
+    even when it falls on the following day. Keep the actual end instant
+    for display, live context markers and handover deadlines.
+
+    A repeated end uses the second occurrence (#2057). A shift starting at
+    that boundary shares it, while a standalone start keeps the first one.
+    A skipped end follows the nominal duration on the UTC axis. For example,
+    a Berlin night shift ending at 02:45 changes over at 03:45 in spring.
+    """
+    if time_filter is None:
         naive_start = datetime.combine(target_date, time.min)
         naive_end = datetime.combine(target_date, time.max)
-
-    start_dt = timezone.make_aware(naive_start)
+        start_dt = timezone.make_aware(naive_start)
+    else:
+        naive_start = datetime.combine(target_date, time_filter.start_time)
+        end_date = target_date + timedelta(days=1) if time_filter.start_time > time_filter.end_time else target_date
+        naive_end = datetime.combine(end_date, time_filter.end_time)
+        start_dt = _resolve_shift_start(naive_start, time_filter, time_filters)
     return start_dt, _resolve_window_end(naive_start, naive_end, start_dt)
 
 
@@ -232,7 +186,7 @@ def activities_for_feed_read(facility, user):
     return activities
 
 
-def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=None):
+def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=None, *, time_filter=None):
     """Aggregate every visible tally-origin entry before either feed cap.
 
     Match build_tally_summary's origin and visibility contract, including
@@ -243,7 +197,7 @@ def build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id=N
         facility=facility,
         is_deleted=False,
         created_via=Event.CreatedVia.TALLY,
-        occurred_at__range=(start_dt, end_dt),
+        **window_lookups(start_dt, end_dt, time_filter=time_filter),
     )
     if document_type_id:
         tallies = tallies.filter(document_type_id=document_type_id)
@@ -305,14 +259,14 @@ def cap_feed_items(items, *, time_key="occurred_at"):
     return sorted(entries + groups, key=key, reverse=True)
 
 
-def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id=None):
+def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id, time_filter):
     """Event branch of the feed, including complete tally groups (#2661).
 
     Exclude bans when loading all types to avoid duplicates with bans feed.
     The document-type filter runs in the query, before the cap, so older
     matches are not cut off by newer events of other types.
     """
-    events_qs = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+    events_qs = events_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt, time_filter=time_filter))
     if include_all:
         events_qs = events_qs.exclude(document_type__system_type="ban")
     if document_type_id:
@@ -322,7 +276,7 @@ def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id
         .select_related("document_type", "client", "created_by")
         .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
     )
-    groups = build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id)
+    groups = build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id, time_filter=time_filter)
     return [
         {"type": "event", "occurred_at": e.occurred_at, "recorded_at": e.created_at, "object": e} for e in events
     ] + [{"type": "tally_group", "occurred_at": group["start"], "object": group} for group in groups]
@@ -338,11 +292,11 @@ def activity_person_label(activity):
     return ""
 
 
-def _feed_activities(facility, start_dt, end_dt, user, include_all):
+def _feed_activities(facility, window, user, include_all):
     """Activity-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``)."""
     from core.services.dashboard.activity import activity_target_prefetch
 
-    activities_qs = activities_for_feed_read(facility, user).filter(**window_lookups(start_dt, end_dt))
+    activities_qs = activities_for_feed_read(facility, user).filter(**window)
     # In mixed feed: exclude 'created' activities (redundant with first-class object cards)
     if include_all:
         activities_qs = activities_qs.exclude(verb=Activity.Verb.CREATED)
@@ -359,28 +313,24 @@ def _feed_activities(facility, start_dt, end_dt, user, include_all):
     return items
 
 
-def _feed_workitems(facility, start_dt, end_dt):
+def _feed_workitems(facility, window):
     """WorkItem-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``)."""
     workitems = (
         workitems_for_read(facility)
-        .filter(created_at__gte=start_dt, created_at__lte=end_dt)
+        .filter(**window)
         .select_related("client", "assigned_to")
         .order_by("-created_at")[:FEED_MAX_PER_TYPE]
     )
     return [{"type": "workitem", "occurred_at": wi.created_at, "object": wi} for wi in workitems]
 
 
-def _feed_bans(facility, start_dt, end_dt, user, *, exclude_tally=False):
+def _feed_bans(facility, window, user, *, exclude_tally=False):
     """Ban-Zweig des Feeds (Refs #1892, Extraktion aus ``build_feed_items``)."""
     bans_qs = events_for_feed_read(facility, user)
     if exclude_tally:
         bans_qs = bans_qs.exclude(created_via=Event.CreatedVia.TALLY)
     bans = (
-        bans_qs.filter(
-            document_type__system_type="ban",
-            occurred_at__gte=start_dt,
-            occurred_at__lte=end_dt,
-        )
+        bans_qs.filter(document_type__system_type="ban", **window)
         .select_related("document_type", "client", "created_by")
         .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
     )
@@ -401,23 +351,21 @@ def build_feed_items(facility, target_date, feed_type, time_filter=None, user=No
     bleiben nur Zweig-Auswahl, Merge und Sortierung.
     """
     start_dt, end_dt = get_time_range(target_date, time_filter)
+    window = window_lookups(start_dt, end_dt, time_filter=time_filter)
+    created = window_lookups(start_dt, end_dt, "created_at", time_filter=time_filter)
     include_all = feed_type == "" or feed_type == "all"
 
     events_list = (
-        _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id)
+        _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id, time_filter)
         if feed_type == "events" or include_all
         else []
     )
     activities_list = (
-        _feed_activities(facility, start_dt, end_dt, user, include_all)
-        if feed_type == "activities" or include_all
-        else []
+        _feed_activities(facility, window, user, include_all) if feed_type == "activities" or include_all else []
     )
-    workitems_list = _feed_workitems(facility, start_dt, end_dt) if feed_type == "workitems" or include_all else []
+    workitems_list = _feed_workitems(facility, created) if feed_type == "workitems" or include_all else []
     bans_list = (
-        _feed_bans(facility, start_dt, end_dt, user, exclude_tally=include_all)
-        if feed_type == "bans" or include_all
-        else []
+        _feed_bans(facility, window, user, exclude_tally=include_all) if feed_type == "bans" or include_all else []
     )
 
     return cap_feed_items(events_list + activities_list + workitems_list + bans_list)

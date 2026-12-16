@@ -6,7 +6,7 @@ import signal
 import subprocess
 import sys
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
 
@@ -167,11 +167,11 @@ The suite runs with ``--timeout=120``, less than the longest wait plus a test.
 def wait_clear_of_shift_boundary(e2e_env, facility_name="Hauptstelle"):
     """Sleep past a shift change that the following test steps could straddle.
 
-    Shift windows include both ends, and the event form stores whole minutes:
-    an event recorded during the boundary minute belongs to both shifts. A
-    boundary shortly ahead would move the running shift in the middle of a
-    test. Waits at most ``SHIFT_BOUNDARY_LEAD`` plus one minute, and only near
-    a start or end of one of the facility's active time filters.
+    Shift windows are half-open ``[start, end)``: at the boundary instant the
+    incoming shift is already running. A boundary shortly ahead would move the
+    running shift in the middle of a test, for example between two page loads.
+    Waits at most ``SHIFT_BOUNDARY_LEAD``, and only shortly before a start or
+    end of one of the facility's active time filters.
     """
     boundaries = django_shell(
         e2e_env,
@@ -182,14 +182,17 @@ def wait_clear_of_shift_boundary(e2e_env, facility_name="Hauptstelle"):
     # An empty answer would turn the helper into a silent no-op.
     assert boundaries, f"no active time filters for facility {facility_name!r}"
     now = timezone.localtime()
+    now_utc = now.astimezone(UTC)
     waits = [0.0]
     for boundary in boundaries:
         wall_clock = datetime.strptime(boundary, "%H:%M:%S").time()
         for offset in (-1, 0, 1):
-            instant = datetime.combine(now.date() + timedelta(days=offset), wall_clock, now.tzinfo)
-            clear_at = instant + timedelta(minutes=1, seconds=1)
-            if instant - SHIFT_BOUNDARY_LEAD <= now < clear_at:
-                waits.append((clear_at - now).total_seconds())
+            local = datetime.combine(now.date() + timedelta(days=offset), wall_clock, now.tzinfo)
+            # Subtract in UTC: same-zone arithmetic ignores offset changes. A repeated time has two instants.
+            for fold in (0, 1):
+                instant = local.replace(fold=fold).astimezone(UTC)
+                if instant - SHIFT_BOUNDARY_LEAD <= now_utc < instant:
+                    waits.append((instant - now_utc).total_seconds())
     time.sleep(max(waits))
 
 

@@ -5,6 +5,7 @@ from django.db.models import Count
 from core.models import Client, Event
 from core.modules import module_enabled
 from core.services.events import enrich_events_with_preview, get_time_range
+from core.services.events.feed import window_lookups
 from core.services.workitem_visibility import readable_person_filter, workitems_for_read
 
 
@@ -19,7 +20,7 @@ def _build_shift_metadata(time_filter, start_dt, end_dt):
     return shift_label, shift_range
 
 
-def _collect_stats(facility, visible_events, time_range):
+def _collect_stats(facility, visible_events, time_range, *, time_filter=None):
     """Aggregate counters for the shift (events, activities, workitems, bans, clients)."""
     events_total = visible_events.count()
 
@@ -29,16 +30,16 @@ def _collect_stats(facility, visible_events, time_range):
         .order_by("-count")
     )
 
-    workitems_new = workitems_for_read(facility).filter(created_at__range=time_range).count()
+    created = window_lookups(*time_range, "created_at", time_filter=time_filter)
+    updated = window_lookups(*time_range, "updated_at", time_filter=time_filter)
+    workitems_new = workitems_for_read(facility).filter(**created).count()
 
-    workitems_completed = workitems_for_read(facility).filter(status="done", updated_at__range=time_range).count()
+    workitems_completed = workitems_for_read(facility).filter(status="done", **updated).count()
 
     bans_new = visible_events.filter(document_type__system_type="ban").count()
 
     clients_new = (
-        Client.objects.for_facility(facility)
-        .filter(is_deleted=False, is_active=True, created_at__range=time_range)
-        .count()
+        Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True, **created).count()
         if module_enabled(facility, "clients")
         else 0
     )
@@ -53,7 +54,7 @@ def _collect_stats(facility, visible_events, time_range):
     }
 
 
-def _collect_highlights(facility, visible_events, time_range, user):
+def _collect_highlights(facility, visible_events, time_range, user, *, time_filter=None):
     """Combine crisis/ban events and urgent tasks into a sorted highlights list."""
     crisis_events = (
         visible_events.filter(document_type__system_type="crisis")
@@ -69,7 +70,9 @@ def _collect_highlights(facility, visible_events, time_range, user):
 
     urgent_tasks = (
         workitems_for_read(facility)
-        .filter(priority__in=["urgent", "important"], created_at__range=time_range)
+        .filter(
+            priority__in=["urgent", "important"], **window_lookups(*time_range, "created_at", time_filter=time_filter)
+        )
         .select_related("client", "assigned_to")
         .order_by("-created_at")[:10]
     )
@@ -119,11 +122,11 @@ def build_handover_summary(facility, target_date, time_filter, user):
         readable_person_filter(facility),
         facility=facility,
         is_deleted=False,
-        occurred_at__range=time_range,
+        **window_lookups(*time_range, time_filter=time_filter),
     )
 
-    stats = _collect_stats(facility, visible_events, time_range)
-    highlights = _collect_highlights(facility, visible_events, time_range, user)
+    stats = _collect_stats(facility, visible_events, time_range, time_filter=time_filter)
+    highlights = _collect_highlights(facility, visible_events, time_range, user, time_filter=time_filter)
 
     return {
         "shift_label": shift_label,

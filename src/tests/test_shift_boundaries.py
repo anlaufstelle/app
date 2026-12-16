@@ -1,0 +1,181 @@
+"""One owner per boundary in consecutive shifts, including the two clock changes."""
+
+import csv
+from collections import Counter
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+from django.contrib.contenttypes.models import ContentType
+
+from core.models import Activity, Client, DocumentType, Event, TimeFilter, WorkItem
+from core.services.case.handover import build_handover_summary
+from core.services.case.handover_note import Shift, current_shift, is_shift_editable, save_note
+from core.services.events import build_feed_items, build_tally_summary, current_tally_context, get_time_range
+from core.services.events.list_filters import filter_occurrence_window
+from core.services.system.export import export_events_csv
+from core.services.zeitstrom_filters import resolve_zeitstrom_state
+from core.services.zeitstrom_watch import _feed_projection
+
+pytestmark = pytest.mark.django_db
+
+BERLIN = ZoneInfo("Europe/Berlin")
+DAY = date(2026, 6, 22)
+TICK = timedelta(microseconds=1)
+
+
+def _shift(facility, start, end, **kwargs):
+    return TimeFilter.objects.create(facility=facility, label=str(start), start_time=start, end_time=end, **kwargs)
+
+
+# The running shift is the first match in sort order: only with the outgoing
+# shift first does a closed end show up at the boundary.
+@pytest.mark.parametrize("outgoing_first", [True, False], ids=["outgoing-first", "incoming-first"])
+@pytest.mark.parametrize(
+    ("start", "change", "end", "boundary"),
+    [
+        (time(22), time(8), time(16), datetime(2026, 6, 22, 6, tzinfo=UTC)),
+        (time(8), time(16), time(22), datetime(2026, 6, 22, 14, tzinfo=UTC)),
+        (time(16), time(22), time(8), datetime(2026, 6, 22, 20, tzinfo=UTC)),
+        (time(22), time(0), time(8), datetime(2026, 6, 21, 22, tzinfo=UTC)),
+        (time(20), time(2, 45), time(9), datetime(2026, 3, 29, 1, 45, tzinfo=UTC)),
+        (time(20), time(2, 45), time(9), datetime(2026, 10, 25, 1, 45, tzinfo=UTC)),
+    ],
+    ids=["08", "16", "22", "midnight", "spring-gap", "autumn-second-hour"],
+)
+def test_consecutive_shifts_share_one_instant(
+    facility, staff_user, doc_type_contact, start, change, end, boundary, outgoing_first
+):
+    outgoing = _shift(facility, start, change, sort_order=1 if outgoing_first else 2)
+    incoming = _shift(facility, change, end, sort_order=2 if outgoing_first else 1)
+    day = boundary.astimezone(BERLIN).date()
+    previous = day - timedelta(days=1) if start > change else day
+    before, after = Shift(previous, outgoing), Shift(day, incoming)
+    records = [
+        Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment)
+        for moment in (boundary - TICK, boundary, boundary + TICK)
+    ]
+
+    assert get_time_range(previous, outgoing)[1].astimezone(UTC) == boundary
+    assert get_time_range(day, incoming)[0].isoformat() == boundary.astimezone(BERLIN).isoformat()
+    assert current_shift(facility, now=boundary - TICK) == before
+    assert current_shift(facility, now=boundary) == after
+    assert current_shift(facility, now=boundary + TICK) == after
+    handover = resolve_zeitstrom_state({"view": "uebergabe"}, facility, today=day, now=boundary)
+    assert Shift(handover.target_date, handover.time_filter) == before
+    assert handover.live_context.time_filter == incoming
+
+    for shift, expected in ((before, records[:1]), (after, records[1:])):
+        shift_day, window = shift.shift_date, shift.time_filter
+        feed = build_feed_items(facility, shift_day, "events", window, staff_user)
+        assert {item["object"].pk for item in feed} == {item.pk for item in expected}
+        for day_window in (True, False):
+            queryset = filter_occurrence_window(
+                Event.objects.for_facility(facility), shift_day, shift_day, window, day_window=day_window
+            )
+            assert set(queryset) == set(expected)
+
+
+def test_repeated_hour_only_moves_a_shared_start_and_preserves_a_saved_note(facility, other_facility, staff_user):
+    day = date(2026, 10, 25)
+    start = time(2, 45)
+    incoming = _shift(facility, start, time(9))
+    _shift(other_facility, time(22), start)
+    outgoing = _shift(facility, time(20), start, is_active=False)
+    shift = Shift(day, incoming)
+    first = datetime(2026, 10, 25, 0, 45, tzinfo=UTC)
+    second = first + timedelta(hours=1)
+
+    assert get_time_range(day, incoming)[0].astimezone(UTC) == first
+    note = save_note(facility, shift, staff_user, "Morning", now=first)
+    deadline = note.editable_until
+    outgoing.is_active = True
+    outgoing.save(update_fields=["is_active"])
+    assert get_time_range(day, incoming)[0].astimezone(UTC) == second
+    assert current_shift(facility, now=first) == Shift(day - timedelta(days=1), outgoing)
+    assert current_shift(facility, now=second) == shift
+    note.refresh_from_db()
+    assert note.window_start == first
+    assert note.editable_until == deadline
+    assert is_shift_editable(facility, shift, now=deadline - TICK)
+    assert not is_shift_editable(facility, shift, now=deadline)
+
+
+def test_feed_watch_tally_and_handover_assign_all_cards_to_the_starting_shift(facility, staff_user, client_identified):
+    morning = _shift(facility, time(8), time(16))
+    late = _shift(facility, time(16), time(22))
+    boundary = datetime(2026, 6, 22, 16, tzinfo=BERLIN)
+    contact = DocumentType.objects.create(facility=facility, name="Contact", tally_enabled=True)
+    ban = DocumentType.objects.create(
+        facility=facility, name="Ban", system_type=DocumentType.SystemType.BAN, min_contact_stage="identified"
+    )
+    Event.objects.create(
+        facility=facility,
+        document_type=contact,
+        occurred_at=boundary,
+        is_anonymous=True,
+        created_via=Event.CreatedVia.TALLY,
+    )
+    Event.objects.create(facility=facility, document_type=contact, occurred_at=boundary)
+    Event.objects.create(facility=facility, document_type=ban, client=client_identified, occurred_at=boundary)
+    Activity.objects.create(
+        facility=facility,
+        actor=staff_user,
+        verb=Activity.Verb.UPDATED,
+        occurred_at=boundary,
+        target_type=ContentType.objects.get_for_model(client_identified),
+        target_id=client_identified.pk,
+    )
+    task = WorkItem.objects.create(
+        facility=facility,
+        created_by=staff_user,
+        item_type=WorkItem.ItemType.TASK,
+        title="Task",
+        priority="urgent",
+        status="done",
+    )
+    WorkItem.objects.filter(pk=task.pk).update(created_at=boundary, updated_at=boundary)
+    Client.objects.filter(pk=client_identified.pk).update(created_at=boundary)
+
+    for shift, now, count in ((morning, boundary - TICK, 0), (late, boundary, 1)):
+        state = resolve_zeitstrom_state({}, facility, today=DAY, now=now)
+        assert state.time_filter == shift
+        expected = Counter(["event", "tally_group", "ban", "activity", "workitem"] * count)
+        feed = build_feed_items(facility, DAY, "all", shift, staff_user)
+        assert Counter(item["type"] for item in feed) == expected
+        assert Counter(kind for kind, _ in _feed_projection(facility, staff_user, state)) == expected
+        summary = build_tally_summary(facility, staff_user, context=state.live_context)
+        assert summary["tally_total"] == count
+        assert [row["count"] for row in summary["rows"]] == [count]
+        handover = build_handover_summary(facility, DAY, shift, staff_user)
+        assert handover["stats"]["events_total"] == 3 * count
+        for key in ("workitems_new", "workitems_completed", "clients_new", "bans_new"):
+            assert handover["stats"][key] == count
+        assert Counter(item["type"] for item in handover["highlights"]) == Counter(["ban", "task"] * count)
+
+
+def test_calendar_export_and_tally_keep_the_last_microsecond(facility, admin_user, doc_type_contact):
+    for start, end in ((8, 16), (16, 22), (22, 8)):
+        _shift(facility, time(start), time(end))
+    last = datetime.combine(DAY, time.max, BERLIN)
+    boundaries = [datetime.combine(DAY, time(hour), BERLIN) for hour in (8, 16, 22)]
+    for moment in [*boundaries, last, last + TICK]:
+        Event.objects.create(
+            facility=facility,
+            document_type=doc_type_contact,
+            occurred_at=moment,
+            created_via=Event.CreatedVia.TALLY,
+            is_anonymous=True,
+        )
+    rows = list(csv.reader(export_events_csv(facility, DAY, DAY, user=admin_user)))
+    assert [row[:2] for row in rows[2:]] == [["22.06.2026", t] for t in ("23:59", "22:00", "16:00", "08:00")]
+    context = current_tally_context(facility, time_filters=(), now=last)
+    assert build_tally_summary(facility, admin_user, context=context)["tally_total"] == 4
+    assert build_handover_summary(facility, DAY, None, admin_user)["stats"]["events_total"] == 4
+
+
+def test_wall_clock_helper_excludes_both_day_and_night_ends():
+    for start, end in ((time(8), time(16)), (time(16), time(22)), (time(22), time(8))):
+        shift = TimeFilter(start_time=start, end_time=end)
+        assert shift.covers_time(start)
+        assert not shift.covers_time(end)

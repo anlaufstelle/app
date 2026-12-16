@@ -63,7 +63,9 @@ def test_list_day_window_can_switch_day_and_clear_only_time(
 
 
 @pytest.mark.parametrize("route", ["event_list", "activity_list"])
-def test_day_window_keeps_both_shift_bounds(client, staff_user, facility, doc_type_contact, client_identified, route):
+def test_day_window_includes_only_the_shift_start(
+    client, staff_user, facility, doc_type_contact, client_identified, route
+):
     day = date(2026, 10, 24)
     night = TimeFilter.objects.create(facility=facility, label="Nacht", start_time=time(20), end_time=time(2, 45))
     # UTC arithmetic: adding to a fold=1 wall time would land in the first 02:xx hour.
@@ -81,9 +83,9 @@ def test_day_window_keeps_both_shift_bounds(client, staff_user, facility, doc_ty
     )
     assert response.status_code == 200
     if route == "event_list":
-        assert {item.pk for item in response.context["events"]} == {item.pk for item in events[1:4]}
+        assert {item.pk for item in response.context["events"]} == {item.pk for item in events[1:3]}
     else:
-        assert {item.pk for item in response.context["page"]} == {item.pk for item in activities[1:4]}
+        assert {item.pk for item in response.context["page"]} == {item.pk for item in activities[1:3]}
 
 
 def _activity(facility, actor, target, moment):
@@ -130,9 +132,9 @@ def test_day_window_lists_match_the_zeitstrom_at_the_window_end(
     end = get_time_range(day, shift)[1].astimezone(UTC)
     if shift is None:
         # The whole day ends at 23:59:59.999999; the next midnight is the first moment after it.
-        moments = {"last": end.replace(microsecond=0), "after": end + timedelta(microseconds=1)}
+        moments = {"last": end, "after": end + timedelta(microseconds=1)}
     else:
-        moments = {"last": end, "after": end + timedelta(seconds=1)}
+        moments = {"last": end - timedelta(microseconds=1), "after": end}
     records = {
         name: (
             Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment),
@@ -318,8 +320,8 @@ def test_day_window_shift_on_dst_change_uses_the_feed_instants(
     start = datetime.fromisoformat(utc_start).replace(tzinfo=UTC)
     end = datetime.fromisoformat(utc_end).replace(tzinfo=UTC)
     second = timedelta(seconds=1)
-    inside = [start, end - timedelta(minutes=30), end]
-    outside = [start - second, end + second]
+    inside = [start, end - timedelta(minutes=30), end - timedelta(microseconds=1)]
+    outside = [start - second, end, end + second]
     created = {
         moment: Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment)
         for moment in inside + outside
