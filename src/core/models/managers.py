@@ -281,6 +281,19 @@ class AttachmentManager(FacilityScopedManager):
         return AttachmentQuerySet(self.model, using=self._db)
 
 
+class _AnyOf(models.Lookup):
+    """``lhs = ANY(rhs)`` for an array expression on the right-hand side.
+
+    Unlike ``array @> ARRAY[lhs]``, PostgreSQL estimates the selectivity of this
+    form from the column statistics instead of a fixed fraction of the rows.
+    """
+
+    def as_sql(self, compiler, connection):
+        lhs, lhs_params = self.process_lhs(compiler, connection)
+        rhs, rhs_params = self.process_rhs(compiler, connection)
+        return f"{lhs} = ANY({rhs})", (*lhs_params, *rhs_params)
+
+
 class EventQuerySet(FacilityScopedQuerySet):
     """QuerySet with sensitivity-based visibility filter for events."""
 
@@ -301,9 +314,8 @@ class EventQuerySet(FacilityScopedQuerySet):
             return self.none()
         # Keep RLS checks on the small type set instead of repeating its join per event.
         visible_types = DocumentType.objects.filter(sensitivity__in=allowed_sensitivities_for_user(user)).values("pk")
-        return self.alias(_visible_type_ids=ArraySubquery(visible_types)).filter(
-            _visible_type_ids__contains=[models.F("document_type_id")]
-        )
+        # ``= ANY`` is estimated from column statistics, so a list page can stop on the date index (#3151).
+        return self.filter(_AnyOf(models.F("document_type_id"), ArraySubquery(visible_types)))
 
 
 class EventManager(FacilityScopedManager):

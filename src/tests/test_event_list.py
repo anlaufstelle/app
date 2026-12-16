@@ -11,6 +11,7 @@ from django.utils import timezone
 from core.models import AuditLog, Case, DocumentType, Event, TimeFilter, User
 from core.services.dashboard.search import event_search_queryset
 from core.services.events.feed import build_feed_items
+from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
 
 pytestmark = pytest.mark.django_db
 
@@ -191,6 +192,174 @@ def test_shift_filter_statements_carry_plain_range_bounds(client, staff_user, fa
         assert '"core_event"."occurred_at" >=' in sql
         upper = "<" if "tstzmultirange" in sql else "<="
         assert f'"core_event"."occurred_at" {upper} ' in sql
+
+
+def _plan_nodes(node, in_init_plan=False):
+    """Yield ``(node, in_init_plan)`` for an EXPLAIN JSON plan tree."""
+    in_init_plan = in_init_plan or node.get("Parent Relationship") == "InitPlan"
+    yield node, in_init_plan
+    for child in node.get("Plans", []):
+        yield from _plan_nodes(child, in_init_plan)
+
+
+def _rows_read(node):
+    """Rows a scan node read: returned plus dropped by its filter or recheck, over all loops.
+
+    EXPLAIN reports these counts as averages per loop.
+    """
+    per_loop = sum(
+        node.get(key, 0) for key in ("Actual Rows", "Rows Removed by Filter", "Rows Removed by Index Recheck")
+    )
+    return per_loop * node["Actual Loops"]
+
+
+def _page_query_plan(request, role, visible_count, rls_role=None, check_page=True):
+    """Render the first contacts page for ``role`` and EXPLAIN ANALYZE its page query.
+
+    2,000 contacts: every tenth of a high type, three in ten of an elevated type,
+    the rest normal. The expected page follows from the role rule. The plan runs
+    as the connecting owner or, with ``rls_role``, under that NOSUPERUSER role
+    subject to RLS. The page query also runs for real under the same role and must
+    return the expected page. ``check_page=False`` leaves out all checks of the
+    response and the returned page, for a caller that is expected to fail on the
+    plan only. Returns the plan nodes as from :func:`_plan_nodes`.
+    """
+    import json
+
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    from core.services.compliance import user_can_see_document_type
+
+    client, facility = request.getfixturevalue("client"), request.getfixturevalue("facility")
+    shown, user = request.getfixturevalue("doc_type_contact"), request.getfixturevalue(role)
+    high = DocumentType.objects.create(facility=facility, name="High", sensitivity=DocumentType.Sensitivity.HIGH)
+    elevated = DocumentType.objects.create(
+        facility=facility, name="Elevated", sensitivity=DocumentType.Sensitivity.ELEVATED
+    )
+    types = [high, *[elevated] * 3, *[shown] * 6]
+    start = timezone.now() - timedelta(days=400)
+    events = Event.objects.bulk_create(
+        Event(
+            facility=facility,
+            document_type=types[index % 10],
+            occurred_at=start + timedelta(hours=4 * index),
+            created_by=request.getfixturevalue("staff_user"),
+        )
+        for index in range(2000)
+    )
+    with connection.cursor() as cursor:
+        cursor.execute("ANALYZE core_event, core_documenttype, core_client")
+    with CaptureQueriesContext(connection) as captured:
+        response = list_response(client, user)
+    visible = [event.pk for event in reversed(events) if user_can_see_document_type(user, event.document_type)]
+    if check_page:
+        assert len(visible) == visible_count
+        assert response.context["events"].paginator.count == visible_count
+        assert event_ids(response) == set(visible[:25])
+    page_sql = next(
+        query["sql"]
+        for query in captured.captured_queries
+        if query["sql"].startswith('SELECT "core_event"."id" FROM "core_event"') and " LIMIT " in query["sql"]
+    )
+    if rls_role:
+        plan_cursor = as_rls_role(rls_role, facility_id=facility.pk)
+    else:
+        plan_cursor = connection.cursor()
+    with plan_cursor as cursor:
+        if check_page:
+            cursor.execute(page_sql)
+            assert [row[0] for row in cursor.fetchall()] == visible[:25]
+        cursor.execute("EXPLAIN (ANALYZE, FORMAT JSON) " + page_sql)
+        raw = cursor.fetchone()[0]
+    return list(_plan_nodes((json.loads(raw) if isinstance(raw, str) else raw)[0]["Plan"]))
+
+
+def _assert_one_type_scan(nodes):
+    """The visible types are scanned once per statement, in an uncorrelated InitPlan (#2825)."""
+    type_scans = [
+        (node, in_init_plan) for node, in_init_plan in nodes if node.get("Relation Name") == "core_documenttype"
+    ]
+    assert len(type_scans) == 1
+    type_scan, in_init_plan = type_scans[0]
+    assert in_init_plan
+    assert type_scan["Actual Loops"] == 1
+
+
+def _event_rows_read(nodes):
+    return sum(_rows_read(node) for node, _ in nodes if node.get("Relation Name") == "core_event")
+
+
+class PageReadLimitExceeded(AssertionError):
+    """The page query read more contacts than cutting one page on the index needs."""
+
+
+def _assert_reads_about_one_page(nodes):
+    rows = _event_rows_read(nodes)
+    if not rows < 200:
+        raise PageReadLimitExceeded(f"the page query read {rows:g} contacts, the limit is below 200")
+
+
+def test_page_read_limit_counts_dropped_rows_over_all_loops():
+    """Returned rows alone, one loop alone or either kind of dropped row left out stay below the limit."""
+    plan = {
+        "Node Type": "Nested Loop",
+        "Actual Rows": 500,
+        "Actual Loops": 1,
+        "Plans": [
+            {"Relation Name": "core_client", "Actual Rows": 500, "Actual Loops": 1},
+            {
+                "Relation Name": "core_event",
+                "Actual Rows": 30,
+                "Rows Removed by Filter": 25,
+                "Rows Removed by Index Recheck": 15,
+                "Actual Loops": 3,
+            },
+        ],
+    }
+    nodes = list(_plan_nodes(plan))
+    assert _event_rows_read(nodes) == (30 + 25 + 15) * 3
+    with pytest.raises(PageReadLimitExceeded):
+        _assert_reads_about_one_page(nodes)
+
+
+# Staff see normal and elevated contacts, the assistant sees normal contacts only.
+_VISIBLE_CONTACTS = pytest.mark.parametrize(
+    ("role", "visible_count"), [("staff_user", 1800), ("assistant_user", 1200)], ids=["staff_user", "assistant_user"]
+)
+
+
+@_VISIBLE_CONTACTS
+def test_page_query_stops_after_the_visible_page(request, role, visible_count):
+    """The sensitivity gate must not hide the facility/date index from the page query (#3151).
+
+    The planner estimated the array containment of the visible types at a fixed
+    0.5 percent of the rows, read every contact of the facility and only then cut
+    the page. The page query reads about one page of contacts instead, for staff
+    and for the assistant, who does not see the elevated contacts either.
+    """
+    nodes = _page_query_plan(request, role, visible_count)
+    _assert_reads_about_one_page(nodes)
+    _assert_one_type_scan(nodes)
+
+
+@_VISIBLE_CONTACTS
+def test_page_query_scans_the_visible_types_once_under_rls(request, role, visible_count, rls_test_role):  # noqa: F811
+    _assert_one_type_scan(_page_query_plan(request, role, visible_count, rls_test_role))
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=PageReadLimitExceeded,
+    reason=(
+        "Open limit of #3151: the facility_isolation policy compares facility_id::text with a setting, "
+        "the planner estimates it at about 1 percent and reads every contact of the facility before the page cut"
+    ),
+)
+@_VISIBLE_CONTACTS
+def test_page_query_stops_after_the_visible_page_under_rls(request, role, visible_count, rls_test_role):  # noqa: F811
+    # Page contents are checked by the tests above; only the read limit may fail here.
+    _assert_reads_about_one_page(_page_query_plan(request, role, visible_count, rls_test_role, check_page=False))
 
 
 @pytest.mark.parametrize("preset", ["this_week", "last_month"])
