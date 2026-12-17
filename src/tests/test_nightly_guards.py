@@ -115,6 +115,7 @@ SEED_DETERMINING_FILES = [
     "src/core/services/dynamic_protection.py",
     "src/core/services/file_vault/vault.py",
     "src/core/services/events/fields.py",
+    "src/core/services/events/feed.py",
     "src/core/demo.py",
     "src/core/constants.py",
 ]
