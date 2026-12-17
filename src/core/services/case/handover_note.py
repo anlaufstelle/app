@@ -135,9 +135,10 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
             if bester is None or kandidat_start < bester[0]:
                 bester = (kandidat_start, kandidat)
     if bester is None:
-        # Das eigene Zeitfenster ist inzwischen inaktiv/geloescht und es gibt
-        # keinen spaeteren Beginn im Suchfenster — der Folgetag bleibt die
-        # ehrliche Antwort statt einer erfundenen Schicht.
+        # Either this shift's own window is inactive or deleted by now and no
+        # later start lies in the search range, or every active window is
+        # empty (start == end). The following day remains the honest answer
+        # instead of an invented shift.
         return Shift(shift.shift_date + timedelta(days=1), None)
     return bester[1]
 

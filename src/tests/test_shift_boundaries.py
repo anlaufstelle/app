@@ -267,12 +267,60 @@ def test_midday_empty_window_does_not_end_the_morning_shift(client, facility, st
     assert note.editable_until == datetime(2026, 6, 22, 20, tzinfo=UTC)
 
 
-def test_only_empty_window_is_still_selectable_but_never_automatic(client, facility, staff_user):
+def test_only_empty_window_is_selectable_and_automatic(client, facility, staff_user):
     empty = _shift(facility, time(9), time(9))
     now = datetime(2026, 6, 22, 10, tzinfo=UTC)
     assert _handover_shift(client, staff_user, now, time_filter=str(empty.pk)) == Shift(DAY, empty)
-    assert _handover_shift(client, staff_user, now) == Shift(DAY, None)
+    assert _handover_shift(client, staff_user, now) == Shift(DAY, empty)
     assert next_shift(facility, Shift(DAY, empty)) == Shift(DAY + timedelta(days=1), None)
+
+
+# Expected: start of the window that ended last, and its day relative to DAY.
+@pytest.mark.parametrize(
+    ("empty_starts", "with_inactive_shift", "now", "expected_start", "expected_day"),
+    [
+        ([time(9)], False, datetime(2026, 6, 22, 6, 50, tzinfo=UTC), time(9), -1),
+        ([time(9)], False, datetime(2026, 6, 22, 10, 50, tzinfo=UTC), time(9), 0),
+        ([time(9), time(17)], False, datetime(2026, 6, 22, 6, 50, tzinfo=UTC), time(17), -1),
+        ([time(9), time(17)], False, datetime(2026, 6, 22, 10, 50, tzinfo=UTC), time(9), 0),
+        ([time(9), time(17)], False, datetime(2026, 6, 22, 15, 50, tzinfo=UTC), time(17), 0),
+        ([time(9)], True, datetime(2026, 6, 22, 6, 50, tzinfo=UTC), time(9), -1),
+        ([time(9)], True, datetime(2026, 6, 22, 14, 50, tzinfo=UTC), time(9), 0),
+    ],
+    ids=["one-before", "one-after", "two-before", "two-between", "two-after", "inactive-before", "inactive-after"],
+)
+def test_handover_page_keeps_the_last_note_when_every_active_window_is_empty(
+    client, facility, staff_user, empty_starts, with_inactive_shift, now, expected_start, expected_day
+):
+    windows = {start: _shift(facility, start, start, sort_order=order) for order, start in enumerate(empty_starts, 1)}
+    if with_inactive_shift:
+        _shift(facility, time(8), time(16), sort_order=0, is_active=False)
+    shift = Shift(DAY + timedelta(days=expected_day), windows[expected_start])
+    save_note(facility, shift, staff_user, "Stored message", now=now)
+    client.force_login(staff_user)
+
+    with patch("django.utils.timezone.now", return_value=now):
+        page = client.get(reverse("core:handover"))
+        html = page.content.decode()
+        assert page.context["handover_note_display"] == shift
+        assert 'data-testid="handover-note-previous"' in html
+        assert "Stored message" in html
+        assert html.count('name="note"') == 1
+        saved = client.post(
+            reverse("core:handover_note"),
+            {
+                "shift_date": shift.shift_date.isoformat(),
+                "time_filter": str(shift.time_filter.pk),
+                "display_date": shift.shift_date.isoformat(),
+                "display_time_filter": str(shift.time_filter.pk),
+                "note": "Updated message",
+            },
+        )
+        assert saved.status_code == 200
+        assert saved.context["handover_note_saved"]
+        reread = client.get(reverse("core:handover")).content.decode()
+    assert "Updated message" in reread
+    assert "Stored message" not in reread
 
 
 def test_a_frozen_note_deadline_stays_as_stored(facility, staff_user):

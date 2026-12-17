@@ -118,10 +118,12 @@ def _handover_filter(
     # als abgeschlossen (02:45 < 02:50 auf der Wanduhr, aber 01:45Z > 00:50Z).
     now_utc = now.astimezone(UTC)
     latest_completed = None
+    # A window without a duration must not displace a real shift. If no active
+    # window has one, keep the empty windows: without them the page would show
+    # the whole day and hide the note stored for the last window (#3261).
+    candidates = [item for item in time_filters if item.start_time != item.end_time] or time_filters
     for shift_date in (today - timedelta(days=2), today - timedelta(days=1), today):
-        for item in time_filters:
-            if item.start_time == item.end_time:
-                continue
+        for item in candidates:
             _, window_end = get_time_range(shift_date, item)
             window_end_utc = window_end.astimezone(UTC)
             if window_end_utc > now_utc:
