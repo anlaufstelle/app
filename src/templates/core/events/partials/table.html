@@ -41,6 +41,9 @@
             <div class="event-list-id">{% include "components/_list_id.html" with pk=event.pk url=detail_url label=id_label testid="event-detail-id-link" only %}</div>
             <div class="event-list-card">
                 {% include "components/_event_card.html" with time_only=event_list_time_only show_date=True show_client=True show_case=show_cases ignore_global_collapse=True id_detail_link=True %}
+                {% if event.pk in active_legal_hold_event_ids %}
+                <span class="hidden print:block" aria-hidden="true">{% translate "Aufbewahrungssperre (Legal Hold)" %} · {% translate "Schreibgeschützt" %}</span>
+                {% endif %}
             </div>
         </div>
     {% endfor %}

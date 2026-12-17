@@ -226,11 +226,12 @@ def test_other_feeds_keep_their_own_row_markup(client, lead_user, admin_user, sa
 CSS = (Path(__file__).resolve().parents[2] / "src/static/css/input.css").read_text()
 # Layout of base.html from md: sidebar ``md:ml-60`` and page padding ``md:px-8``.
 SIDEBAR, PAGE_PADDING = 240, 2 * 32
-WIDE = "(min-width: 1120px)"
-NARROW_DESKTOP = "(min-width: 768px) and (max-width: 1119.98px)"
-SIDE_BY_SIDE = "(min-width: 640px)"
-PHONE = "(max-width: 639.98px)"
-MOBILE = "(max-width: 767.98px)"
+WIDE = "(min-width: 70rem) and (min-width: 1120px)"
+TWO_LINES = "(width < 70rem), (width < 1120px)"
+NARROW_DESKTOP = "(min-width: 48rem) and (width < 70rem), (min-width: 48rem) and (width < 1120px)"
+SIDE_BY_SIDE = "(min-width: 40rem)"
+PHONE = "(width < 40rem)"
+MOBILE = "(width < 48rem)"
 
 
 def css_rules(text=CSS):
@@ -734,13 +735,18 @@ def test_one_line_grid_starts_only_where_its_tracks_fit():
     details = 1120 - SIDEBAR - PAGE_PADDING - frame - select - identifier - fixed - gaps - padding_right
     assert details >= 160, details
     for media, selector, _ in css_rules():
-        if selector.startswith(".event-list-") and "(min-width: 768px)" in media:
-            assert media == (NARROW_DESKTOP,), (media, selector)
+        if selector.startswith(".event-list-"):
+            assert not any("px" in query for query in media if query not in (WIDE, TWO_LINES, NARROW_DESKTOP))
+            if any("min-width: 48rem" in query for query in media):
+                assert media == (NARROW_DESKTOP,), (media, selector)
 
 
 def test_select_and_id_never_take_a_line_of_their_own():
     """Refs #3318: side by side from 640 px; below, one 44 px target beside each of the two lines."""
-    assert rule(".event-list-row-bulk", (SIDE_BY_SIDE,))["grid-template-columns"] == "44px 72px minmax(0,1fr)"
+    assert (
+        rule(".event-list-row-bulk", (SIDE_BY_SIDE,))["grid-template-columns"]
+        == "max(44px,2.75rem) 4.5rem minmax(0,1fr)"
+    )
     assert rule(".event-list-row-bulk > .event-list-id", (SIDE_BY_SIDE,)) == {
         "grid-column-start": "2",
         "grid-row-start": "1",
@@ -754,21 +760,21 @@ def test_select_and_id_never_take_a_line_of_their_own():
     assert phone["padding-top"] == phone["padding-bottom"] == "0"
     # The narrowest width with sidebar still leaves the two-line card room for type and person.
     card = 768 - SIDEBAR - PAGE_PADDING - 2 - 44 - 72
-    tracks = rule(".event-list-card .feed-row-header", (NARROW_DESKTOP,))["grid-template-columns"].split()
+    tracks = rule(".event-list-card .feed-row-header", (TWO_LINES,))["grid-template-columns"].split()
     fr_tracks = (card - 14 - sum(px(t) for t in tracks if t.endswith("px")) - 8 * (len(tracks) - 1)) / 2
     assert fr_tracks >= 100, fr_tracks
 
 
 def test_narrow_desktop_keeps_the_two_line_feed_and_the_sort_select():
-    assert rule(".event-list-card .feed-row-header", (NARROW_DESKTOP,))["grid-template-columns"] == (
+    assert rule(".event-list-card .feed-row-header", (TWO_LINES,))["grid-template-columns"] == (
         "3px 44px minmax(0,1fr) minmax(0,1fr) 16px"
     )
     assert rule(".event-list-card .feed-row-details", (NARROW_DESKTOP,)) == {
         "grid-column": "2 / span 2",
         "grid-row-start": "2",
     }
-    assert rule(".event-list-card .feed-row-edge", (NARROW_DESKTOP,))["grid-row"] == "span 2 / span 2"
-    select = rule("[data-list-frame]:has(.event-list-heading) [data-list-sort-select]", (NARROW_DESKTOP,))
+    assert rule(".event-list-card .feed-row-edge", (TWO_LINES,))["grid-row"] == "span 2 / span 2"
+    select = rule("[data-list-frame]:has(.event-list-heading) [data-list-sort-select]", (TWO_LINES,))
     assert select["display"] == "block"
 
 
@@ -820,7 +826,7 @@ def test_custom_columns_share_feed_type_sizes_and_insets():
             assert specificity(selector) < specificity(column), (selector, column)
     for column in ("time", "by"):
         assert rule(f'.event-feed-table td[data-feed-column="{column}"]')["font-size"] == "12px"
-    sm = ("(min-width: 640px)",)
+    sm = (SIDE_BY_SIDE,)
     cell = rule(":where(.event-feed-table > tbody > tr[data-pk] > td)", sm)["padding"].split()
     heading = rule(".event-feed-table > thead > tr > th", sm)
     assert heading["padding-left"] == heading["padding-right"] == cell[1] == "12px"
