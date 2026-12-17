@@ -106,14 +106,12 @@ def current_shift(facility, *, now=None) -> Shift:
 
 
 def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> Shift:
-    """Die Schicht, die unmittelbar nach *shift* beginnt.
+    """Return the shift with the earliest start strictly after this one.
 
-    Gesucht wird der frueheste Schichtbeginn, der **echt nach** dem Beginn von
-    *shift* liegt — ueber die Instants (UTC), nicht ueber Wanduhrzeiten. Damit
-    faellt die letzte Schicht eines Tages von selbst auf die erste des
-    Folgetags, und der Rueckfalltag verschiebt die Reihenfolge nicht.
-
-    Ohne Zeitfilter (Ganztags-Schicht) ist die naechste Schicht der Folgetag.
+    Order starts in UTC using the first occurrence of each local time so
+    a shared boundary in the repeated hour cannot reorder the shifts.
+    Check duration against the actual bounds. For a full day or no eligible
+    successor, return the next calendar day.
     """
     if shift.time_filter is None:
         return Shift(shift.shift_date + timedelta(days=1), None)
@@ -122,7 +120,7 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
     if not kandidaten:
         return Shift(shift.shift_date + timedelta(days=1), None)
 
-    start_utc = shift_window(shift)[0].astimezone(UTC)
+    start_order = shift_window(shift)[0].replace(fold=0).astimezone(UTC)
     best: tuple[datetime, Shift] | None = None
     for shift_date in (shift.shift_date, shift.shift_date + timedelta(days=1)):
         for time_filter in kandidaten:
@@ -130,11 +128,12 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
                 continue
             candidate = Shift(shift_date, time_filter)
             # A skipped spring hour can move the start to or past the end.
-            candidate_start, candidate_end = (bound.astimezone(UTC) for bound in shift_window(candidate))
-            if candidate_start <= start_utc or candidate_end <= candidate_start:
+            candidate_start, candidate_end = shift_window(candidate)
+            if candidate_end.astimezone(UTC) <= candidate_start.astimezone(UTC):
                 continue
-            if best is None or candidate_start < best[0]:
-                best = (candidate_start, candidate)
+            candidate_order = candidate_start.replace(fold=0).astimezone(UTC)
+            if candidate_order > start_order and (best is None or candidate_order < best[0]):
+                best = (candidate_order, candidate)
     if best is None:
         # No later shift with positive duration starts in the search range.
         return Shift(shift.shift_date + timedelta(days=1), None)

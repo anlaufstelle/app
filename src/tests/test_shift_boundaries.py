@@ -368,6 +368,15 @@ def _save_note_from_page(client, page, facility, shift, text, deadline):
     assert note.editable_until == deadline
 
 
+def _save_running_note(client, facility, staff_user, running, now, deadline):
+    with patch("django.utils.timezone.now", return_value=now.astimezone(UTC)):
+        client.force_login(staff_user)
+        params = {"date": running.shift_date.isoformat(), "time_filter": running.time_filter_id}
+        page = client.get(reverse("core:handover"), params)
+        assert page.context["handover_note_display"] == running
+        _save_note_from_page(client, page, facility, running, "Follow up", deadline)
+
+
 @pytest.mark.parametrize(
     ("windows", "start_time", "moment", "deadline"),
     [
@@ -403,12 +412,35 @@ def test_note_stays_open_when_a_shift_starts_in_the_spring_gap(
     window = compute_shift_window(facility, running)
     assert window.editable_until.astimezone(UTC) >= window.window_end.astimezone(UTC)
 
-    with patch("django.utils.timezone.now", return_value=now.astimezone(UTC)):
-        client.force_login(staff_user)
-        params = {"date": day.isoformat(), "time_filter": running.time_filter_id}
-        page = client.get(reverse("core:handover"), params)
-        assert page.context["handover_note_display"] == running
-        _save_note_from_page(client, page, facility, running, "Follow up", deadline)
+    _save_running_note(client, facility, staff_user, running, now, deadline)
+
+
+@pytest.mark.parametrize(
+    ("night_start", "shared_end", "end", "moment"),
+    [(time(22), time(2, 15), time(22), time(12)), (time(20), time(8), time(10), time(9))],
+    ids=["gap", "overlap"],
+)
+def test_note_deadline_follows_shift_order_in_the_repeated_hour(
+    client, facility, staff_user, night_start, shared_end, end, moment
+):
+    day = date(2026, 10, 25)
+    night = _shift(facility, night_start, time(2), sort_order=1)
+    shared = _shift(facility, time(2), shared_end, sort_order=2)
+    standalone = _shift(facility, time(2, 30), end, sort_order=3)
+    running = Shift(day, standalone)
+    now = datetime.combine(day, moment, BERLIN)
+    deadline = datetime(2026, 10, 26, 1, tzinfo=UTC)
+    assert current_shift(facility, now=now) == running
+
+    _save_running_note(client, facility, staff_user, running, now, deadline)
+
+    # The second 02:00 follows the first 02:30 in UTC, but precedes it on the roster.
+    previous = Shift(day - timedelta(days=1), night)
+    for windows in (None, [night, shared, standalone], [standalone, shared, night]):
+        assert next_shift(facility, previous, time_filters=windows) == Shift(day, shared)
+        assert next_shift(facility, Shift(day, shared), time_filters=windows) == running
+        assert next_shift(facility, running, time_filters=windows) == Shift(day, night)
+        assert compute_shift_window(facility, running, time_filters=windows).editable_until == deadline
 
 
 def test_next_shift_skips_a_window_that_collapses_to_one_instant_in_spring(facility):
