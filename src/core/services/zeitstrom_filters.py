@@ -120,6 +120,8 @@ def _handover_filter(
     latest_completed = None
     for shift_date in (today - timedelta(days=2), today - timedelta(days=1), today):
         for item in time_filters:
+            if item.start_time == item.end_time:
+                continue
             _, window_end = get_time_range(shift_date, item)
             window_end_utc = window_end.astimezone(UTC)
             if window_end_utc > now_utc:

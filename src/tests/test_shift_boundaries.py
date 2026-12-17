@@ -3,14 +3,17 @@
 import csv
 from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
+from django.core.exceptions import ValidationError
+from django.urls import reverse
 
 from core.models import Activity, Client, DocumentType, Event, TimeFilter, WorkItem
 from core.services.case.handover import build_handover_summary
-from core.services.case.handover_note import Shift, current_shift, is_shift_editable, save_note
+from core.services.case.handover_note import Shift, current_shift, is_shift_editable, next_shift, save_note
 from core.services.events import build_feed_items, build_tally_summary, current_tally_context, get_time_range
 from core.services.events.list_filters import filter_occurrence_window
 from core.services.system.export import export_events_csv
@@ -220,3 +223,86 @@ def test_empty_windows_neither_hold_time_nor_move_a_shared_start(
     feed = build_feed_items(facility, day, "events", regular, staff_user)
     assert {item["object"].pk for item in feed} == {record.pk}
     assert before.pk not in {item["object"].pk for item in feed}
+
+
+def _handover_shift(client, staff_user, now, **params):
+    with patch("django.utils.timezone.now", return_value=now):
+        client.force_login(staff_user)
+        response = client.get(reverse("core:handover"), {"view": "uebergabe", **params})
+    assert response.status_code == 200
+    return response.context["handover_note_display"]
+
+
+@pytest.mark.parametrize("empty_order", [0, 3, None], ids=["empty-first", "empty-last", "no-empty"])
+@pytest.mark.parametrize(
+    ("moment", "previous_day"),
+    [(time(0, 30), True), (time(0, 50), True), (time(1, 10), True), (time(1, 30), False), (time(2, 30), False)],
+)
+def test_autumn_handover_and_note_skip_empty_window(client, facility, staff_user, moment, previous_day, empty_order):
+    day = date(2026, 10, 25)
+    now = datetime.combine(day, moment, UTC)
+    first = Shift(day, _shift(facility, time(1), time(2, 15), sort_order=1))
+    regular = _shift(facility, time(2, 15), time(9), sort_order=2)
+    if empty_order is not None:
+        _shift(facility, time(2, 45), time(2, 45), sort_order=empty_order)
+
+    expected = Shift(date(2026, 10, 24), regular) if previous_day else first
+    assert _handover_shift(client, staff_user, now) == expected
+    note = save_note(facility, first, staff_user, "Follow up", now=now)
+    note.refresh_from_db()
+    assert note.window_end == datetime(2026, 10, 25, 1, 15, tzinfo=UTC)
+    assert note.editable_until == datetime(2026, 10, 25, 8, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("empty_order", [0, 3])
+def test_midday_empty_window_does_not_end_the_morning_shift(client, facility, staff_user, empty_order):
+    first = Shift(DAY, _shift(facility, time(8), time(16), sort_order=1))
+    late = _shift(facility, time(16), time(22), sort_order=2)
+    _shift(facility, time(12), time(12), sort_order=empty_order)
+    now = datetime(2026, 6, 22, 11, tzinfo=UTC)
+
+    assert _handover_shift(client, staff_user, now) == Shift(DAY - timedelta(days=1), late)
+    note = save_note(facility, first, staff_user, "Follow up", now=now)
+    note.refresh_from_db()
+    assert note.editable_until == datetime(2026, 6, 22, 20, tzinfo=UTC)
+
+
+def test_only_empty_window_is_still_selectable_but_never_automatic(client, facility, staff_user):
+    empty = _shift(facility, time(9), time(9))
+    now = datetime(2026, 6, 22, 10, tzinfo=UTC)
+    assert _handover_shift(client, staff_user, now, time_filter=str(empty.pk)) == Shift(DAY, empty)
+    assert _handover_shift(client, staff_user, now) == Shift(DAY, None)
+    assert next_shift(facility, Shift(DAY, empty)) == Shift(DAY + timedelta(days=1), None)
+
+
+def test_a_frozen_note_deadline_stays_as_stored(facility, staff_user):
+    day = date(2026, 10, 25)
+    first = Shift(day, _shift(facility, time(1), time(2, 15)))
+    _shift(facility, time(2, 15), time(9))
+    _shift(facility, time(2, 45), time(2, 45))
+    note = save_note(facility, first, staff_user, "Original", now=datetime(2026, 10, 25, 0, 30, tzinfo=UTC))
+    frozen = datetime(2026, 10, 25, 0, 45, tzinfo=UTC)
+    note.editable_until = frozen
+    note.save(update_fields=["editable_until"])
+
+    with pytest.raises(ValidationError):
+        save_note(facility, first, staff_user, "Updated", now=datetime(2026, 10, 25, 0, 50, tzinfo=UTC))
+    note.refresh_from_db()
+    assert note.editable_until == frozen
+
+
+@pytest.mark.parametrize("empty_order", [1, 3])
+def test_empty_window_sharing_a_start_never_wins_the_handover(client, facility, staff_user, empty_order):
+    day = date(2026, 10, 25)
+    first = Shift(day, _shift(facility, time(0), time(1), sort_order=0))
+    TimeFilter.objects.create(
+        facility=facility, label="Empty", start_time=time(2, 45), end_time=time(2, 45), sort_order=empty_order
+    )
+    regular = _shift(facility, time(2, 45), time(9), sort_order=2)
+    now = datetime(2026, 10, 25, 0, 50, tzinfo=UTC)
+
+    assert next_shift(facility, first) == Shift(day, regular)
+    assert _handover_shift(client, staff_user, now) == first
+    note = save_note(facility, first, staff_user, "Follow up", now=now)
+    note.refresh_from_db()
+    assert note.editable_until == datetime(2026, 10, 25, 8, tzinfo=UTC)

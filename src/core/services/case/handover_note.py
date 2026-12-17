@@ -126,6 +126,8 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
     bester: tuple[datetime, Shift] | None = None
     for shift_date in (shift.shift_date, shift.shift_date + timedelta(days=1)):
         for time_filter in kandidaten:
+            if time_filter.start_time == time_filter.end_time:
+                continue
             kandidat = Shift(shift_date, time_filter)
             kandidat_start = shift_window(kandidat)[0].astimezone(UTC)
             if kandidat_start <= start_utc:
