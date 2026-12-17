@@ -477,6 +477,16 @@
         // landet ausserhalb des Falls und fehlt im Fallverlauf.
         const previous = (wasNew && existing.data) || {};
         const occurredAt = opts.occurredAt || previous.occurredAt || (wasNew ? existing.occurredAt || "" : "");
+        // An unsent draft keeps the values of fields the form no longer offers,
+        // for example a field the person may no longer read after a fresh copy.
+        // They are the person's own input and go out with the next replay;
+        // dropping them would lose the input and empty the field on the server
+        // once it is editable again (Refs #3316).
+        const values = Object.assign(Object.create(null), formData);
+        const draft = existing && existing.localStatus !== "clean" ? existing.data && existing.data.formData : null;
+        for (const slug of Object.keys(draft || {})) {
+            if (!(slug in values)) values[slug] = draft[slug];
+        }
         // Refs #2720: Keep the server's edit permission across the edit. The
         // clean bundle record carries it as ``can_edit``; this envelope replaces
         // that record, so without the copy a background-rejected edit could not
@@ -488,7 +498,7 @@
         // and a new entry keeps the time of its first save.
         const createdAt = previous.createdAt || existingData.createdAt || existingData.created_at || "";
         const data = {
-            formData: formData,
+            formData: values,
             expectedUpdatedAt: token,
             canEdit: canEdit,
             createdAt: createdAt,

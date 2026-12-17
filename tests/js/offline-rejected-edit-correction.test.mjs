@@ -24,14 +24,16 @@ function onLine(value) {
     Object.defineProperty(window.navigator, "onLine", { configurable: true, value: value });
 }
 
-function bundle({ canEdit = true } = {}) {
+const DURATION = { slug: "dauer", name: "Dauer", field_type: "number" };
+
+function bundle({ canEdit = true, fields = [DURATION] } = {}) {
     return {
         client: { pk: PK_CLIENT, data_fields: {}, field_metadata: [] },
         document_types: [
             {
                 pk: "dt1",
                 name: "Counselling",
-                fields: [{ slug: "dauer", name: "Dauer", field_type: "number" }],
+                fields: fields,
             },
         ],
         events: [
@@ -310,6 +312,53 @@ describe("a background-rejected edit of an existing event", () => {
         // replay the token from before its own save and raise a conflict.
         expect(eventByPk(PK_OTHER).localStatus).toBe("clean");
         expect(eventByPk(PK_OTHER).can_edit_ui).toBe(false);
+    });
+
+    it("keeps a value whose field the form no longer offers and sends it with the correction", async () => {
+        const note = { slug: "notiz", name: "Notiz", field_type: "text" };
+        onLine(false);
+        await openPerson({ fields: [DURATION, note] });
+        component.startEdit(eventByPk(PK_EVENT));
+        component.editValues.dauer = "11";
+        component.editValues.notiz = "neu";
+        await component.saveEdit(eventByPk(PK_EVENT));
+        onLine(true);
+        vi.stubGlobal(
+            "fetch",
+            vi.fn(async () => rejection({ dauer: [{ message: "zu gross", code: "max_value" }] })),
+        );
+        await window.offlineEdit.replayAllModifiedEvents();
+        vi.unstubAllGlobals();
+        // The note becomes unreadable for the person, so the fresh copy no longer describes it.
+        await store.saveClientBundle(bundle());
+        await component.load();
+
+        const ev = eventByPk(PK_EVENT);
+        expect(ev.can_edit_ui).toBe(true);
+        component.startEdit(ev);
+        expect(component.editFields.map((field) => field.slug)).toEqual(["dauer"]);
+        component.editValues.dauer = "8";
+        onLine(false);
+        await component.saveEdit(ev);
+
+        expect((await store.getOfflineEvent(PK_EVENT)).data.formData).toMatchObject({ dauer: "8", notiz: "neu" });
+        onLine(true);
+        const post = vi.fn(async () => saved());
+        vi.stubGlobal("fetch", post);
+        await window.offlineEdit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+        const body = new URLSearchParams(String(post.mock.calls[0][1].body));
+        expect(body.get("dauer")).toBe("8");
+        expect(body.get("notiz")).toBe("neu");
+    });
+
+    it("does not carry server values of fields the form leaves out into a first edit", async () => {
+        onLine(false);
+        await openPerson();
+        const stored = await store.db.events.get(PK_EVENT);
+        expect(stored.localStatus).toBe("clean");
+        await window.offlineEdit.markEventModified(PK_EVENT, { dauer: "6" }, { clientPk: PK_CLIENT });
+        expect((await store.getOfflineEvent(PK_EVENT)).data.formData).toEqual({ dauer: "6" });
     });
 
     it("keeps a pending edit but disables editing after a hold is synchronized", async () => {
