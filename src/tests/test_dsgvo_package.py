@@ -117,7 +117,7 @@ class TestTemplateCurrentState:
             ("information-obligations", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
             ("deletion-concept", "1.2 (Softwarestand v0.99.13, 2026-12-06)"),
             ("employee-information-obligations", "1.4 (Softwarestand v0.99.15, 2026-12-16)"),
-            ("toms", "1.5 (Softwarestand v0.99.14, 2026-12-09)"),
+            ("toms", "1.6 (Softwarestand v0.99.15, 2026-12-17)"),
             ("processing-records", "1.5 (Softwarestand v0.99.15, 2026-12-16)"),
         ],
     )

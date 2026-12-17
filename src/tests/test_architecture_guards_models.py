@@ -895,21 +895,20 @@ class TestTenantModelScopeGuard:
         "dashboard/main.py:super_admin_dashboard_context:User": (
             "Super-Admin-Dashboard: deploymentweite Nutzerzahl ist der Zweck der Kachel."
         ),
-        "compliance/breach_detection.py:record_finding:User": (
-            "Reload einer serverseitig ermittelten ``user_id`` aus dem Scan-Finding — "
-            "kein Request-Input; die Facility steckt bereits im Finding."
+        "compliance/breach_detection.py:_record_candidates:User": (
+            "Reloads the account of a server-side facility finding by its resolved pk (Refs #3316)."
         ),
         "compliance/breach_detection.py:record_super_admin_login_alarm:User": (
             "Locks the signed-in system account's own row by its resolved pk; "
             "``role=SUPER_ADMIN`` is the selection, with or without an assigned facility (Refs #3316)."
         ),
+        "compliance/breach_detection.py:_sign_in_scopes:Facility": (
+            "Facilities whose own chain holds the account's failed sign-ins, read by the "
+            "breach cron to count those rows there; never a tenant view (Refs #3316)."
+        ),
         "compliance/breach_detection.py:_lock_finding_accounts:User": (
             "Locks the accounts of server-side system findings by pk before the duplicate check; "
-            "the ids come from the system chain, not from request input (Refs #3316)."
-        ),
-        "compliance/breach_detection.py:record_system_finding:User": (
-            "Reloads the system account of a server-side system finding; "
-            "``role=SUPER_ADMIN`` is the selection, with or without an assigned facility (Refs #3316)."
+            "both scans supply server-side account ids (Refs #3316)."
         ),
         "security/credentials.py:rotate_offline_salt:User": (
             "Signalfreies ``update()`` auf die EIGENE, bereits aufgeloeste PK des Users "
@@ -1023,11 +1022,16 @@ class TestTenantModelScopeGuard:
             "reason as the burst detector next to it. A warning an earlier release raised "
             "for the same account in a facility's chain counts as reported (Refs #3316)."
         ),
+        "compliance/breach_detection.py:_sign_in_alarm_exists:AuditLog": (
+            "Deduplicates sign-in alarms by kind and account across chains: an alarm a facility "
+            "or the system scan recorded before the account changed its role or facility "
+            "stands for the ongoing pattern for 24 hours (Refs #3316). Read by the breach cron, never a tenant view."
+        ),
         "compliance/breach_detection.py:_sign_in_scope:AuditLog": (
-            "System scan of sign-in failures: a system account's rows count by its current "
+            "The system scan finds candidates in all chains. A system account counts rows by its current "
             "role, in whichever chain an earlier release or a former role wrote them "
-            "(Refs #3316). Only the system scan passes ``None``; a facility's scan filters "
-            "by its facility and leaves these rows out."
+            "(Refs #3316). A facility's scan filters by its facility and adds only the "
+            "system chain's rows of its own accounts, such as a demoted system account's."
         ),
         "compliance/breach_detection.py:count_failed_webhook_deliveries:AuditLog": (
             "Exit code of the installation-wide breach cron: counts failed webhook "
@@ -1114,14 +1118,11 @@ class TestTenantModelScopeGuard:
             "Prueft Anker und Entsperrung zum ``user`` aus dem signierten Token — "
             "pre-auth, kein ``request.current_facility`` vorhanden."
         ),
-        "security/login_lockout.py:is_locked:AuditLog": (
-            "Fehlversuchs-/Entsperr-Zeilen des bereits aufgeloesten ``user`` im "
-            "Lockout-Fenster (Refs #1000) — pre-auth wie der User-Reload daneben."
-        ),
-        "user_access.py:_locked_user_ids:AuditLog": (
-            "Listen-Variante von ``is_locked`` fuer die Benutzerverwaltung: gefiltert "
-            "ueber ``user_id__in`` der bereits per ``manageable_users(facility)`` "
-            "gescopten Nutzerliste — die Facility steckt in der ID-Menge."
+        "security/login_lockout.py:_locked_among:AuditLog": (
+            "Failed-login and unlock rows of accounts the caller already resolved: the "
+            "``user`` of the login (pre-auth, Refs #1000) or the list of "
+            "``manageable_users(facility)``; ``user_id__in`` carries the facility. One "
+            "decision for list and detail (Refs #3316)."
         ),
         # --- Basis-QuerySets, die der Aufrufer scoped ------------------------
         "case/cases.py:cases_with_live_client:Case": (

@@ -50,6 +50,9 @@ def test_scan_detects_each_known_facility_less_account_and_deduplicates(super_ad
 
 @pytest.mark.parametrize("first_attempt_succeeds", [True, False])
 @override_settings(RATELIMIT_ENABLE=False, BREACH_NOTIFICATION_WEBHOOK_URL="https://webhook.example.org/")
+# The system scan sends its webhooks after the commit of the transaction
+# around it (Refs #3316); like the cron command, the test runs without one.
+@pytest.mark.django_db(transaction=True)
 def test_full_scan_delivers_existing_login_alarm(client, super_admin_user, first_attempt_succeeds):
     service = "core.services.compliance.breach_detection"
     with patch(f"{service}._post_webhook", side_effect=[first_attempt_succeeds, True]) as send:
@@ -132,18 +135,21 @@ def test_concurrent_failed_logins_do_not_deadlock_alarm_and_audit_foreign_key(rf
     from django.contrib.auth import authenticate
     from django.db import connection, connections
 
-    from core.services.compliance import breach_detection
-
     for _ in range(9):
         audit_event(AuditLog.Action.LOGIN_FAILED, user=super_admin_user, facility=None)
     alarm_started = Event()
     second_insert_started = Event()
-    original_record = breach_detection.audit_security_violation
+    first_inserted = False
 
-    def overlap_alarm(*args, **kwargs):
-        alarm_started.set()
-        assert second_insert_started.wait(5)
-        return original_record(*args, **kwargs)
+    def overlap_alarm(execute, sql, params, many, context):
+        nonlocal first_inserted
+        if sql.startswith('INSERT INTO "core_auditlog"'):
+            first_inserted = True
+        # Let the second failure take the chain just before the alarm does.
+        if first_inserted and "pg_advisory_xact_lock(" in sql:
+            alarm_started.set()
+            assert second_insert_started.wait(5)
+        return execute(sql, params, many, context)
 
     def signal_insert(execute, sql, params, many, context):
         if sql.startswith('INSERT INTO "core_auditlog"'):
@@ -155,19 +161,22 @@ def test_concurrent_failed_logins_do_not_deadlock_alarm_and_audit_foreign_key(rf
             with connection.cursor() as cursor:
                 cursor.execute("SET lock_timeout = '3s'")
             http_request = rf.post("/login/")
-            if second:
-                with connection.execute_wrapper(signal_insert):
-                    return authenticate(http_request, username=super_admin_user.username, password="wrong")
-            return authenticate(http_request, username=super_admin_user.username, password="wrong")
+            with connection.execute_wrapper(signal_insert if second else overlap_alarm):
+                return authenticate(http_request, username=super_admin_user.username, password="wrong")
         finally:
             connections.close_all()
 
-    with patch.object(breach_detection, "audit_security_violation", side_effect=overlap_alarm):
-        with ThreadPoolExecutor(max_workers=2) as workers:
-            first = workers.submit(failed_login)
-            assert alarm_started.wait(5)
-            second = workers.submit(failed_login, second=True)
-            assert first.result(timeout=8) is None
-            assert second.result(timeout=8) is None
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        first = workers.submit(failed_login)
+        assert alarm_started.wait(5)
+        second = workers.submit(failed_login, second=True)
+        assert first.result(timeout=8) is None
+        assert second.result(timeout=8) is None
     assert AuditLog.objects.filter(action=AuditLog.Action.SECURITY_VIOLATION, user=super_admin_user).count() == 1
     assert AuditLog.objects.filter(action=AuditLog.Action.LOGIN_FAILED, user=super_admin_user).count() == 11
+    rows = AuditLog.objects.filter(user=super_admin_user, facility=None)
+    alarm = rows.get(action=AuditLog.Action.SECURITY_VIOLATION, detail__kind="super_admin_bruteforce")
+    preceding = rows.filter(action=AuditLog.Action.LOGIN_FAILED, timestamp__lt=alarm.timestamp).order_by("timestamp")
+    assert preceding.count() == 11
+    assert alarm.prev_hash and alarm.prev_hash == preceding.last().entry_hash
+    assert alarm.detail["count"] == preceding.count()

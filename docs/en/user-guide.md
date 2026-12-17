@@ -1120,7 +1120,9 @@ The installed app behaves like a regular program and is accessible via the Start
 
 If a hold prevents a locally saved change from syncing, your draft stays on your device. Open `/offline/conflicts/` and check the notice under **Non-transferable**. Select **Try again** once the hold has been lifted. **Discard** removes your local change.
 
-**Offline tasks.** The task creation form offers locally prepared document types and their fields. Use those fields for details. The title is stored unencrypted.
+**Offline tasks.** The person’s record and the facility sync separately. With up-to-date copies, the account ID filter only matches visible accounts, even for local tasks. Choose “All” in the assignee filter to include tasks with hidden assignees. Records and forms already open may still show old names. Check the assignment online after a role change.
+
+The task creation form at `/workitems/new/` offers locally prepared document types and their fields. Use those fields for details. The title is stored unencrypted.
 
 “Last contact” in the person list and offline bundle, and the ordering of person suggestions, use only contacts that are not deleted and whose document type is visible to the current role. With no visible contact the value is empty. Contacts older than the bundle event list’s 90-day window still count toward this value.
 
@@ -1464,5 +1466,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- source-hash: 8597dcd09c6732e7ee12778c3b217e4e4c9f5d0e -->
-<!-- translation-date: 2026-12-16 -->
+<!-- source-hash: 89f7d6efe1fd46785133346bd77c82ea7f84d90b -->
+<!-- translation-date: 2026-12-17 -->

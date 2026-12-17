@@ -34,11 +34,14 @@ bounded and released by observation (``pg_locks``), never by a bare
 ``sleep``.
 """
 
+import html
+import re
 import threading
 import uuid
 
 import pytest
 from django.contrib import messages as message_levels
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages.storage.cookie import CookieStorage
 from django.db import connection, connections
@@ -77,6 +80,32 @@ _CONFIG_DELETE = AuditLog.Action.CONFIG_DELETE
 
 def _admin_request(rf, user, facility=None):
     request = rf.post("/admin/")
+    request.user = user
+    request.current_facility = facility
+    return request
+
+
+def _confirmation_request(rf, user, facility, pks):
+    """The confirming POST of the delete action for *pks*.
+
+    The confirmation page listed the accounts of *pks* the admin reached at
+    that moment and signed that listing into its form; only that listing
+    counts for the warning (Refs #3258).
+    """
+    page = rf.post("/admin/", {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(pk) for pk in pks]})
+    page.user = user
+    page.current_facility = facility
+    model_admin = UserAdmin(User, anlaufstelle_admin_site)
+    listed = model_admin.get_queryset(page).filter(pk__in=pks).values_list("pk", flat=True)
+    request = rf.post(
+        "/admin/",
+        {
+            "action": "delete_selected",
+            "post": "yes",
+            ACTION_CHECKBOX_NAME: [str(pk) for pk in pks],
+            _PROOF_FIELD: model_admin._selection_proof(page, listed),
+        },
+    )
     request.user = user
     request.current_facility = facility
     return request
@@ -379,12 +408,18 @@ class TestAdminBulkDeletionChecksThePermissionOnTheLockedRow:
 class TestAdminBulkDeletionOfTheChangelistSelection:
     """The changelist hands the delete action a selection built from the
     user admin's queryset. A facility admin no longer sees an account that a
-    super admin promoted to super admin, so the deletion drops it from the
-    selection as out of reach, whether the promotion committed before the
-    selection was read or while the deletion waited for its row locks."""
+    super admin promoted to super admin, so the deletion keeps it, whether
+    the promotion committed before the selection was read or while the
+    deletion waited for its row locks.
+
+    Changed requirement (Refs #3258): a chosen account that still exists
+    and has left the admin's reach counts as skipped, with the warning of
+    the other skipped targets and without its name. Before, the deletion
+    dropped it without a word. Chosen are the accounts the confirmation page
+    listed; the server notes that listing, so the request is built after it."""
 
     @pytest.mark.parametrize("promoted", ["before the selection", "before the row locks"])
-    def test_a_promoted_account_stays_out_of_the_deletion_without_a_warning(
+    def test_a_promoted_account_is_skipped_with_a_warning(
         self, rf, facility, admin_user, staff_user, monkeypatch, promoted
     ):
         other = User.objects.create_user(
@@ -416,6 +451,8 @@ class TestAdminBulkDeletionOfTheChangelistSelection:
             return original_facility_ids(objects)
 
         monkeypatch.setattr(admin_mixins, "_configuration_facility_ids", observed_facility_ids)
+        # The confirmation page lists both accounts; its confirmation posts them.
+        request = _confirmation_request(rf, admin_user, facility, [staff_user.pk, other.pk])
         if promoted == "before the selection":
             promote()
 
@@ -424,7 +461,6 @@ class TestAdminBulkDeletionOfTheChangelistSelection:
         def admin_deletion():
             try:
                 _session_pid()
-                request = _admin_request(rf, admin_user, facility)
                 request._messages = CookieStorage(request)
                 model_admin = UserAdmin(User, anlaufstelle_admin_site)
                 with translation.override("de"):
@@ -451,12 +487,340 @@ class TestAdminBulkDeletionOfTheChangelistSelection:
             assert observed["read_first"] == {staff_user.pk: User.Role.STAFF, other.pk: User.Role.STAFF}
         assert User.objects.get(pk=staff_user.pk).role == User.Role.SUPER_ADMIN
         assert _deletion_rows(staff_user.pk) == []
-        # The promoted account is out of reach, not a denied deletion.
-        assert outcome["notices"] == []
+        # The promoted account is skipped like a denied deletion; the warning
+        # does not name it.
+        assert outcome["notices"] == [
+            (message_levels.WARNING, "1 Benutzer nicht gelöscht: Die Berechtigung zum Löschen fehlt."),
+        ]
         assert not User.objects.filter(pk=other.pk).exists()
         assert _deletion_rows(other.pk) == [(facility.pk, "User")]
         chain = verify_chain(facility)
         assert chain.ok, chain.breaks
+
+
+@pytest.mark.django_db
+class TestAdminBulkDeletionWarnsOnlyAboutAccountsInReach:
+    """Refs #3258: the warning counts chosen accounts of the admin's own
+    facility only. An account of another facility in the posted selection
+    was never in reach; counting it would tell whether it exists."""
+
+    def test_a_posted_account_of_another_facility_is_neither_deleted_nor_counted(
+        self, rf, facility, admin_user, staff_user, second_facility_user
+    ):
+        request = _confirmation_request(rf, admin_user, facility, [staff_user.pk, second_facility_user.pk])
+        request._messages = CookieStorage(request)
+        model_admin = UserAdmin(User, anlaufstelle_admin_site)
+        with translation.override("de"):
+            model_admin.delete_queryset(
+                request, model_admin.get_queryset(request).filter(pk__in=[staff_user.pk, second_facility_user.pk])
+            )
+            notices = [(message.level, str(message.message)) for message in request._messages]
+
+        assert notices == []
+        assert not User.objects.filter(pk=staff_user.pk).exists()
+        assert User.objects.filter(pk=second_facility_user.pk).exists()
+        assert _deletion_rows(second_facility_user.pk) == []
+
+
+_USER_CHANGELIST = "/admin-mgmt/core/user/"
+_SKIPPED = (message_levels.WARNING, "1 Benutzer nicht gelöscht: Die Berechtigung zum Löschen fehlt.")
+_DELETED = (message_levels.SUCCESS, "Erfolgreich 1 Benutzer gelöscht.")
+
+
+_ASK_AGAIN = (
+    message_levels.WARNING,
+    "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut.",
+)
+
+
+# The form field of the confirmation page that carries the signed listing.
+_PROOF_FIELD = "_confirmed_selection"
+
+
+def _proof(page):
+    """The signed listing in the form of a confirmation page, as a browser posts it back; ``None`` without one."""
+    found = re.search(rf'<input type="hidden" name="{_PROOF_FIELD}" value="([^"]+)">', page.content.decode())
+    return html.unescape(found.group(1)) if found else None
+
+
+def _delete_action(client, pks, *, confirm=None):
+    """Post the delete action; *confirm* is the confirmation page whose form confirms it, or a proof string."""
+    data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(pk) for pk in pks]}
+    if confirm is not None:
+        data["post"] = "yes"
+        proof = confirm if isinstance(confirm, str) else _proof(confirm)
+        if proof is not None:
+            data[_PROOF_FIELD] = proof
+    return client.post(_USER_CHANGELIST, data, HTTP_ACCEPT_LANGUAGE="de")
+
+
+def _notices(response):
+    from django.contrib.messages import get_messages
+
+    return [(message.level, str(message.message)) for message in get_messages(response.wsgi_request)]
+
+
+def _logged_deletions(pk):
+    from django.contrib.admin.models import DELETION
+
+    return list(LogEntry.objects.filter(action_flag=DELETION, object_id=str(pk)).values_list("user_id", flat=True))
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("bulk", [True, False], ids=["bulk", "single"])
+def test_protected_field_template_deletion_reports_only_the_error(
+    client, admin_user, field_template, client_identified, bulk
+):
+    client_identified.data_json = {field_template.slug: "In use"}
+    client_identified.save(update_fields=["data_json"])
+    client.force_login(admin_user)
+    if bulk:
+        path = reverse("admin:core_fieldtemplate_changelist")
+        data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(field_template.pk)]}
+        page = client.post(path, data)
+        assert page.status_code == 200
+        proof = _proof(page)
+        assert proof
+        data[_PROOF_FIELD] = proof
+    else:
+        path = reverse("admin:core_fieldtemplate_delete", args=[field_template.pk])
+        data = {}
+    response = client.post(path, {**data, "post": "yes"})
+
+    assert response.status_code == 302
+    field_template.refresh_from_db()
+    notices = _notices(response)
+    assert [level for level, _ in notices] == [message_levels.ERROR]
+    assert field_template.slug in notices[0][1]
+    assert _logged_deletions(field_template.pk) == []
+    assert _deletion_rows(field_template.pk) == []
+
+
+@pytest.mark.django_db
+class TestAdminBulkDeletionConfirmedOverHttp:
+    """Refs #3258: the delete action through the user admin's URL.
+
+    The confirmation page lists the chosen accounts; a super admin promotes
+    one of them, with or without removing its facility, before the facility
+    admin confirms. The account stays and counts in the anonymous warning,
+    also when it was the only one chosen and Django's action finds nothing
+    left to delete. Only accounts the confirmation page listed count: an id
+    added to the confirming POST does not tell whether a hidden account
+    exists."""
+
+    @pytest.mark.parametrize(
+        "change",
+        [{"role": User.Role.SUPER_ADMIN}, {"role": User.Role.SUPER_ADMIN, "facility": None}],
+        ids=["promoted", "promoted-without-facility"],
+    )
+    @pytest.mark.parametrize("chosen", ["only-the-promoted", "with-another"])
+    def test_a_promoted_account_is_skipped_with_a_warning(
+        self, client, facility, admin_user, staff_user, change, chosen
+    ):
+        other = User.objects.create_user(
+            username="http-deletion-other", password="x" * 40, facility=facility, role=User.Role.STAFF
+        )
+        pks = [staff_user.pk] + ([other.pk] if chosen == "with-another" else [])
+        client.force_login(admin_user)
+        page = _delete_action(client, pks)
+        assert page.status_code == 200
+        assert {obj.pk for obj in page.context["queryset"]} == set(pks)
+        User.objects.filter(pk=staff_user.pk).update(**change)
+
+        response = _delete_action(client, pks, confirm=page)
+
+        assert response.status_code == 302
+        assert response["Location"] == _USER_CHANGELIST
+        if chosen == "with-another":
+            assert _notices(response) == [_SKIPPED, _DELETED]
+            assert not User.objects.filter(pk=other.pk).exists()
+            assert _logged_deletions(other.pk) == [admin_user.pk]
+            assert _deletion_rows(other.pk) == [(facility.pk, "User")]
+        else:
+            assert _notices(response) == [_SKIPPED]
+            assert User.objects.filter(pk=other.pk).exists()
+        assert User.objects.get(pk=staff_user.pk).role == User.Role.SUPER_ADMIN
+        assert _logged_deletions(staff_user.pk) == []
+        assert _deletion_rows(staff_user.pk) == []
+
+    def test_an_account_the_confirmation_page_did_not_list_is_not_counted(
+        self, client, facility, admin_user, staff_user
+    ):
+        hidden = User.objects.create_user(
+            username="http-deletion-hidden", password="x" * 40, facility=facility, role=User.Role.SUPER_ADMIN
+        )
+        client.force_login(admin_user)
+        page = _delete_action(client, [staff_user.pk])
+        assert page.status_code == 200
+
+        response = _delete_action(client, [staff_user.pk, hidden.pk], confirm=page)
+
+        assert response.status_code == 302
+        assert _notices(response) == [_DELETED]
+        assert not User.objects.filter(pk=staff_user.pk).exists()
+        assert User.objects.filter(pk=hidden.pk).exists()
+        assert _logged_deletions(hidden.pk) == []
+
+    @pytest.mark.parametrize("chosen", ["only-the-promoted", "with-another"])
+    def test_an_account_promoted_just_before_the_lock_is_neither_logged_nor_counted_as_deleted(
+        self, client, monkeypatch, facility, admin_user, staff_user, chosen
+    ):
+        """Django's action counts and logs before it deletes; the lock comes before both (Refs #3258)."""
+        other = User.objects.create_user(
+            username="http-deletion-late", password="x" * 40, facility=facility, role=User.Role.STAFF
+        )
+        pks = [staff_user.pk] + ([other.pk] if chosen == "with-another" else [])
+        client.force_login(admin_user)
+        page = _delete_action(client, pks)
+        original_facility_ids = admin_mixins._configuration_facility_ids
+        read_first: list[set] = []
+
+        def promote_after_the_first_read(objects):
+            # Runs right after the deletion read its rows and before it locks them.
+            if not read_first:
+                read_first.append({obj.pk for obj in objects})
+                User.objects.filter(pk=staff_user.pk).update(role=User.Role.SUPER_ADMIN)
+            return original_facility_ids(objects)
+
+        monkeypatch.setattr(admin_mixins, "_configuration_facility_ids", promote_after_the_first_read)
+
+        response = _delete_action(client, pks, confirm=page)
+
+        assert read_first == [set(pks)]
+        assert response.status_code == 302
+        assert response["Location"] == _USER_CHANGELIST
+        if chosen == "with-another":
+            assert _notices(response) == [_SKIPPED, _DELETED]
+            assert not User.objects.filter(pk=other.pk).exists()
+            assert _logged_deletions(other.pk) == [admin_user.pk]
+            assert _deletion_rows(other.pk) == [(facility.pk, "User")]
+        else:
+            assert _notices(response) == [_SKIPPED]
+            assert User.objects.filter(pk=other.pk).exists()
+        assert User.objects.get(pk=staff_user.pk).role == User.Role.SUPER_ADMIN
+        assert _logged_deletions(staff_user.pk) == []
+        assert _deletion_rows(staff_user.pk) == []
+
+    def test_a_posted_account_the_confirmation_page_did_not_list_is_not_deleted(
+        self, client, facility, admin_user, staff_user
+    ):
+        """Only the confirmed rows are deleted, also when a further reachable account is posted with them."""
+        unconfirmed = User.objects.create_user(
+            username="http-deletion-unconfirmed", password="x" * 40, facility=facility, role=User.Role.STAFF
+        )
+        client.force_login(admin_user)
+        page = _delete_action(client, [staff_user.pk])
+
+        response = _delete_action(client, [staff_user.pk, unconfirmed.pk], confirm=page)
+
+        assert response.status_code == 302
+        assert _notices(response) == [_DELETED]
+        assert not User.objects.filter(pk=staff_user.pk).exists()
+        assert User.objects.filter(pk=unconfirmed.pk).exists()
+        assert _logged_deletions(unconfirmed.pk) == []
+        assert _deletion_rows(unconfirmed.pk) == []
+
+    def test_a_confirmation_page_stays_valid_whatever_other_pages_were_opened_since(
+        self, client, facility, admin_user, staff_user
+    ):
+        """The listing is signed into the page's form, so no later page displaces it."""
+        others = [
+            User.objects.create_user(
+                username=f"http-deletion-page-{number}", password="x" * 40, facility=facility, role=User.Role.STAFF
+            )
+            for number in range(21)
+        ]
+        client.force_login(admin_user)
+        page = _delete_action(client, [staff_user.pk])
+        for other in others:
+            assert _delete_action(client, [other.pk]).status_code == 200
+        User.objects.filter(pk=staff_user.pk).update(role=User.Role.SUPER_ADMIN)
+
+        response = _delete_action(client, [staff_user.pk], confirm=page)
+
+        assert response.status_code == 302
+        assert _notices(response) == [_SKIPPED]
+        assert User.objects.filter(pk=staff_user.pk).exists()
+        assert _logged_deletions(staff_user.pk) == []
+
+    def test_confirmation_after_login_requires_current_csrf_and_new_selection(self, admin_user, staff_user):
+        session = HttpClient(enforce_csrf_checks=True, HTTP_ACCEPT_LANGUAGE="de")
+
+        def token(response):
+            assert response.status_code == 200
+            match = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', response.content.decode())
+            assert match
+            return match.group(1)
+
+        def login():
+            credentials = {
+                "username": admin_user.username,
+                "password": "testpass123",
+                "csrfmiddlewaretoken": token(session.get("/login/")),
+            }
+            assert session.post("/login/", credentials).status_code == 302
+            return token(session.get(_USER_CHANGELIST))
+
+        data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(staff_user.pk)], "csrfmiddlewaretoken": login()}
+        page = session.post(_USER_CHANGELIST, data)
+        old = token(page)
+        proof = _proof(page)
+        assert proof
+        assert session.post("/logout/", {"csrfmiddlewaretoken": old}).status_code == 302
+        current = login()
+
+        data.update({"post": "yes", _PROOF_FIELD: proof, "csrfmiddlewaretoken": old})
+        stale = session.post(_USER_CHANGELIST, data)
+        assert stale.status_code == 403
+        assert "403_csrf.html" in [template.name for template in stale.templates]
+
+        data["csrfmiddlewaretoken"] = current
+        fresh = session.post(_USER_CHANGELIST, data)
+        assert fresh.status_code == 200
+        assert _proof(fresh) and _proof(fresh) != proof
+        assert _ASK_AGAIN in _notices(fresh)
+        assert User.objects.filter(pk=staff_user.pk).exists()
+        assert _logged_deletions(staff_user.pk) == []
+
+    @pytest.mark.parametrize("proof", ["missing", "forged", "of another admin", "of another session"])
+    def test_without_a_valid_proof_nothing_is_deleted_and_the_page_asks_again(
+        self, client, facility, admin_user, staff_user, proof
+    ):
+        client.force_login(admin_user)
+        assert _delete_action(client, [staff_user.pk]).status_code == 200
+        data = {"action": "delete_selected", "post": "yes", ACTION_CHECKBOX_NAME: [str(staff_user.pk)]}
+        if proof == "forged":
+            data[_PROOF_FIELD] = "not-a-signed-listing"
+        elif proof == "of another session":
+            previous = HttpClient()
+            previous.force_login(admin_user)
+            previous_proof = _proof(_delete_action(previous, [staff_user.pk]))
+            assert previous_proof
+            data[_PROOF_FIELD] = previous_proof
+        elif proof == "of another admin":
+            another = User.objects.create_user(
+                username="http-deletion-admin", password="x" * 40, facility=facility, role=User.Role.FACILITY_ADMIN
+            )
+            another_client = HttpClient()
+            another_client.force_login(another)
+            listed_to_another = _proof(_delete_action(another_client, [staff_user.pk]))
+            assert listed_to_another
+            data[_PROOF_FIELD] = listed_to_another
+
+        asked_again = client.post(_USER_CHANGELIST, data, HTTP_ACCEPT_LANGUAGE="de")
+
+        assert asked_again.status_code == 200
+        assert _notices(asked_again) == [_ASK_AGAIN]
+        assert _proof(asked_again) is not None
+        assert {obj.pk for obj in asked_again.context["queryset"]} == {staff_user.pk}
+        assert User.objects.filter(pk=staff_user.pk).exists()
+        assert _logged_deletions(staff_user.pk) == []
+
+        response = _delete_action(client, [staff_user.pk], confirm=asked_again)
+        assert response.status_code == 302
+        assert _notices(response) == [_DELETED]
+        assert not User.objects.filter(pk=staff_user.pk).exists()
+        assert _logged_deletions(staff_user.pk) == [admin_user.pk]
 
 
 @pytest.mark.django_db

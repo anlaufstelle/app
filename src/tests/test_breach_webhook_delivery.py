@@ -29,12 +29,13 @@ class _Receiver:
 
     def __init__(self):
         self.fail = False
+        self.fail_for = None
         self.attempts = 0
         self.bodies: list[dict] = []
 
     def open(self, opener, req, *args, **kwargs):
         self.attempts += 1
-        if self.fail:
+        if self.fail or (self.fail_for and json.loads(req.data)["facility"] == self.fail_for):
             raise urllib.error.URLError("network unreachable")
         self.bodies.append(json.loads(req.data.decode("utf-8")))
         return None
@@ -97,7 +98,7 @@ def _latest_scan_marker():
     )
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 class TestFailedDeliveryIsVisible:
     def test_failed_delivery_fails_run_after_all_findings_are_recorded(
         self, facility, admin_user, staff_user, receiver, thresholds
@@ -345,15 +346,19 @@ class TestFailedDeliveryIsRetried:
         with django_assert_num_queries(0):
             assert pending.facility == facility
 
-    def test_system_retries_require_a_security_finding_of_the_expected_type_and_kind(self):
+    def test_system_retries_require_a_security_finding_of_the_expected_type(self):
+        """Changed requirement (Refs #3316): a stored system finding of any kind
+        that no attempt delivered is open, not only the login path's account
+        alarm; the run that stored it may have ended before its first delivery."""
         AuditLog.objects.create(
             action=A.SECURITY_VIOLATION, target_type="Facility", detail={"kind": "super_admin_bruteforce"}
         )
-        AuditLog.objects.create(
+        AuditLog.objects.create(action=A.LOGIN_FAILED, target_type="System", detail={"kind": "anonymous_login_burst"})
+        system = AuditLog.objects.create(
             action=A.SECURITY_VIOLATION, target_type="System", detail={"kind": "anonymous_login_burst"}
         )
 
-        assert _open_deliveries(None) == []
+        assert _open_deliveries(None) == [system]
 
     def test_no_retry_once_the_url_is_removed(self, facility, admin_user, receiver, thresholds, settings):
         receiver.fail = True
@@ -367,7 +372,9 @@ class TestFailedDeliveryIsRetried:
         assert receiver.attempts == 1
 
 
-@pytest.mark.django_db
+# The system scan sends its webhooks after the commit of the transaction
+# around it (Refs #3316); like the cron command, the test runs without one.
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("scope", ["facility", "system"])
 @pytest.mark.parametrize("error_type", [http.client.BadStatusLine, http.client.InvalidURL, TimeoutError, ValueError])
 def test_transport_failure_is_recorded_and_retried(
@@ -435,7 +442,7 @@ def test_failure_count_requires_a_webhook_delivery_audit_row(facility):
     assert count_failed_webhook_deliveries("scan-a") == 1
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_programming_error_is_not_treated_as_delivery_failure(facility, admin_user, receiver, thresholds, monkeypatch):
     def broken_transport(*args, **kwargs):
         raise TypeError("programming error")
@@ -446,7 +453,7 @@ def test_programming_error_is_not_treated_as_delivery_failure(facility, admin_us
         call_command("detect_breaches")
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("outer_scope", ["facility", "installation"])
 @pytest.mark.parametrize("own_failure", [False, True])
 def test_overlapping_scan_counts_only_its_own_deliveries(
@@ -479,7 +486,9 @@ def test_overlapping_scan_counts_only_its_own_deliveries(
             with pytest.raises(CommandError, match="Breach webhook delivery failed 1 time"):
                 call_command("detect_breaches", facility=second_facility.name)
             nested = False
-        receiver.fail = own_failure and current_facility.pk == facility.pk
+        # Delivery now follows the combined scan, independently of facility iteration order.
+        receiver.fail = False
+        receiver.fail_for = facility.name if own_failure else None
         return original_scan(current_facility, **kwargs)
 
     monkeypatch.setattr(detect_breaches, "run_all_detections", overlapping_scan)
@@ -494,7 +503,7 @@ def test_overlapping_scan_counts_only_its_own_deliveries(
     assert interleaved
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 def test_overlapping_failure_does_not_fail_scan_without_webhook(
     facility,
     second_facility,
@@ -522,7 +531,9 @@ def test_overlapping_failure_does_not_fail_scan_without_webhook(
     assert receiver.attempts == 1
 
 
-@pytest.mark.django_db
+# The system scan sends its webhooks after the commit of the transaction
+# around it (Refs #3316); like the cron command, the test runs without one.
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("scope", ["facility", "system"])
 @pytest.mark.parametrize(
     ("reason", "url", "dns", "transport_error"),

@@ -297,6 +297,8 @@ class TestRecordFindingAuditArgs:
         Ziel-ID muessen korrekt persistiert werden.
         """
         settings.BREACH_NOTIFICATION_WEBHOOK_URL = None
+        for _ in range(42):
+            AuditLog.objects.create(action=AuditLog.Action.LOGIN_FAILED, facility=facility, user=admin_user)
         entry = record_finding(
             facility,
             {
@@ -312,7 +314,7 @@ class TestRecordFindingAuditArgs:
         assert entry.target_id == str(facility.pk)  # mutmut_22
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 class TestRecordFindingWebhookPayload:
     def setup_method(self):
         _requires_postgres()

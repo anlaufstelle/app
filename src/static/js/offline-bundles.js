@@ -67,7 +67,7 @@
             // ``assigned_to`` mitspeichern — sonst fehlt der Overlay-
             // Render-Pfad die Anzeigenamen und der Create-Replay koennte
             // niemanden zuweisen.
-            assignable_users: bundle.assignable_users || [],
+            assignable_users: bundle.assignable_users,
             generatedAt: bundle.generated_at,
             expiresAt: bundle.expires_at,
             ttl: bundle.ttl,
@@ -234,6 +234,9 @@
             // editing it again would raise a conflict with itself.
             can_edit: localStatus === "dead" && data.canEdit === true,
             was_new: data.wasNew === true,
+            // Refs #3316: the values stay the person's own draft after the edit was
+            // sent (status "clean"), until a bundle replaces the record.
+            is_local_copy: true,
             last_error: data.lastError || "",
         };
     }
@@ -330,6 +333,29 @@
         };
     }
 
+    /*
+     * Refs #3316: whether the facility may name a task's assignee. The
+     * server's marker decides for the assignee the server copy itself names;
+     * any other assignee counts only while the server's current roster names
+     * it. Without that evidence no assignee id finds the task.
+     */
+    function _assigneeVisible(assigneePk, serverTask, roster) {
+        const assignee = String(assigneePk || "");
+        if (!assignee) return true;
+        if (
+            serverTask &&
+            assignee === String(serverTask.assigned_to_pk || "") &&
+            typeof serverTask.assigned_to_visible === "boolean"
+        ) {
+            return serverTask.assigned_to_visible;
+        }
+        return roster.has(assignee);
+    }
+
+    function _roster(users) {
+        return new Set(Array.isArray(users) ? users.map((user) => String(user.pk)) : []);
+    }
+
     function _workItemsHeld(envelope) {
         // Previous snapshots carry the same hold on any bundled task.
         return envelope.client?.workitems_held ?? Boolean(
@@ -346,9 +372,22 @@
      *   - offline NEU angelegte WorkItems (kein Bundle-Pendant): als neue Zeile
      *     mit ``localStatus:"new"`` VORNE einreihen (erscheinen sofort).
      */
-    function _mergeWorkItemOverlay(envelope, workitemRows) {
+    function _mergeWorkItemOverlay(envelope, workitemRows, facility) {
         const bundleWorkitems = envelope.workitems;
         const held = _workItemsHeld(envelope);
+        // Both readers have already checked expiry. An empty roster still counts (Refs #3316).
+        let users = envelope.assignable_users;
+        if (Array.isArray(facility?.assignableUsers)) {
+            const delta = Date.parse(facility.generatedAt) - Date.parse(envelope.generatedAt);
+            if (!Array.isArray(users) || delta > 0) {
+                users = facility.assignableUsers;
+            } else if (!delta) {
+                // Equal or unparseable times: require both rosters to name the account.
+                const listed = _roster(facility.assignableUsers);
+                users = users.filter(user => listed.has(String(user.pk)));
+            }
+        }
+        const nameable = _roster(users);
         const overlay = new Map();
         for (const row of workitemRows) {
             overlay.set(row.pk, normalizeOfflineWorkItemRecord(row));
@@ -356,7 +395,10 @@
         const merged = (bundleWorkitems || []).map((wi) => {
             const ov = overlay.get(wi.pk);
             if (!ov) {
-                return Object.assign({}, wi, { localStatus: "clean" });
+                return Object.assign({}, wi, {
+                    assigned_to_visible: _assigneeVisible(wi.assigned_to_pk, wi, nameable),
+                    localStatus: "clean",
+                });
             }
             overlay.delete(wi.pk);
             return Object.assign({}, wi, {
@@ -368,9 +410,11 @@
                 remind_at: ov.remind_at,
                 recurrence: ov.recurrence,
                 assigned_to_pk: ov.assigned_to_pk,
-                // A changed assignee comes from the roster, which holds only accounts
-                // the facility may name; an unchanged one keeps the server's marker (Refs #3316).
-                assigned_to_visible: ov.assigned_to_pk === (wi.assigned_to_pk || "") ? wi.assigned_to_visible : true,
+                // An unchanged assignee keeps the server's marker. A different one
+                // counts as visible only while the current roster names it: the
+                // local edit may keep a hidden assignee the server has since
+                // replaced (Refs #3316).
+                assigned_to_visible: _assigneeVisible(ov.assigned_to_pk, wi, nameable),
                 updated_at: ov.updated_at || wi.updated_at,
                 localStatus: ov.localStatus,
                 deadReason: ov.deadReason,
@@ -379,9 +423,11 @@
         });
         // Uebrig gebliebene Overlays = offline neu angelegte WorkItems ohne
         // Bundle-Pendant. Ersteller:in darf sie editieren (``can_edit:true``),
-        // Status defaultet auf "open".
+        // Status defaultet auf "open". Also a local edit of a task the server
+        // no longer lists: its assignee follows the roster (Refs #3316).
         const created = Array.from(overlay.values()).map((ov) =>
             Object.assign({}, ov, {
+                assigned_to_visible: _assigneeVisible(ov.assigned_to_pk, null, nameable),
                 status: "open",
                 active_legal_hold: held,
                 can_edit: !held && (ov.localStatus === "new" || ov.can_edit),
@@ -463,7 +509,7 @@
             // Refs #1398 (P3): Bundle-WorkItems mit dem Offline-Overlay (neu +
             // modifiziert/conflict/dead) zusammenfuehren, inkl. localStatus fuer
             // die Status-Badges.
-            workitems: _mergeWorkItemOverlay(envelope, workitemRows),
+            workitems: _mergeWorkItemOverlay(envelope, workitemRows, await getOfflineFacility()),
             // Refs #1398 (P3): zuweisbare Nutzer:innen fuers Create-Dropdown.
             assignableUsers: envelope.assignable_users || [],
             generatedAt: envelope.generatedAt,
@@ -681,6 +727,10 @@
      * (orphaned) und erscheinen ohne Pseudonym. Read-only (kein Purge).
      */
     async function listOfflineWorkItemsAggregated() {
+        // Personless and orphaned tasks name their assignee by the facility's
+        // roster; without a stored roster no assignee counts as visible (Refs #3316).
+        const facility = await getOfflineFacility();
+        const facilityRoster = _roster(facility?.assignableUsers);
         const allowPeople = await allowsCachedClients();
         const bundles = allowPeople ? await _validClientBundles() : new Map();
         const wiRows = await listDecrypted("events", (r) => _isWorkItemRow(r));
@@ -698,7 +748,7 @@
         }
         const out = [];
         for (const [clientPk, meta] of bundles) {
-            const merged = _mergeWorkItemOverlay(meta.envelope, byClient.get(clientPk) || []);
+            const merged = _mergeWorkItemOverlay(meta.envelope, byClient.get(clientPk) || [], facility);
             for (const wi of merged) {
                 out.push(
                     Object.assign({}, wi, {
@@ -715,6 +765,7 @@
             const wi = normalizeOfflineWorkItemRecord(r);
             out.push(
                 Object.assign({}, wi, {
+                    assigned_to_visible: _assigneeVisible(wi.assigned_to_pk, null, facilityRoster),
                     status: wi.status || "open",
                     can_edit: wi.localStatus === "new" || wi.can_edit,
                     clientPk: "",
@@ -730,6 +781,7 @@
                 const wi = normalizeOfflineWorkItemRecord(r);
                 out.push(
                     Object.assign({}, wi, {
+                        assigned_to_visible: _assigneeVisible(wi.assigned_to_pk, null, facilityRoster),
                         status: wi.status || "open",
                         can_edit: wi.localStatus === "new" || wi.can_edit,
                         clientPk: clientPk,
@@ -1081,7 +1133,7 @@
         const envelope = await crypto.encryptPayload({
             document_types: bundle.document_types || [],
             workitem_document_types: bundle.workitem_document_types || [],
-            assignable_users: bundle.assignable_users || [],
+            assignable_users: bundle.assignable_users,
             features: bundle.features || null,
             navigation: bundle.navigation || null,
             user_pk: bundle.user_pk || "",
@@ -1160,7 +1212,7 @@
             lastSynced: row.lastSynced,
             documentTypes: envelope.document_types || [],
             workitemDocumentTypes: envelope.workitem_document_types || [],
-            assignableUsers: envelope.assignable_users || [],
+            assignableUsers: envelope.assignable_users,
             features: envelope.features || null,
             navigation: envelope.navigation || null,
             userPk: envelope.user_pk || "",

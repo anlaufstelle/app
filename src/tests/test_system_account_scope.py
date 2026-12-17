@@ -7,7 +7,7 @@ from functools import partial
 from unittest.mock import PropertyMock, patch
 
 import pytest
-from django.db import connection, connections
+from django.db import OperationalError, connection, connections, transaction
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -219,6 +219,7 @@ def test_immediate_alarm_and_delivery_stay_global(
     system_account,
     admin_user,
     second_facility,
+    django_capture_on_commit_callbacks,
     rls_test_role,  # noqa: F811
 ):
     logs = AuditLog.objects.filter(user=system_account)
@@ -241,8 +242,11 @@ def test_immediate_alarm_and_delivery_stay_global(
         assert not is_locked(system_account)
         assert unlock(system_account, admin_user) is None
         with as_rls_role(rls_test_role, facility_id=""):
-            assert run_system_detections() == []
-            assert run_system_detections() == []
+            # Each scan sends after its commit (Refs #3316); the test's
+            # transaction stands in for that commit.
+            for _ in range(2):
+                with django_capture_on_commit_callbacks(execute=True):
+                    assert run_system_detections() == []
         send.assert_called_once()
         payload = send.call_args.args[0]
         assert payload["audit_id"] == str(alarm.pk)
@@ -376,6 +380,7 @@ def test_scan_reports_earlier_facility_rows_of_a_system_account_centrally(
     second_facility,
     staff_user,
     second_facility_user,
+    django_capture_on_commit_callbacks,
     rls_test_role,  # noqa: F811
 ):
     account = _earlier_release_rows(action, count, facility, promoted)
@@ -387,14 +392,19 @@ def test_scan_reports_earlier_facility_rows_of_a_system_account_centrally(
         for scope, member in ((facility, staff_user), (second_facility, second_facility_user)):
             with as_rls_role(rls_test_role, facility_id=scope.pk) as cursor:
                 cursor.execute("SELECT set_config('app.is_super_admin', '', false)")
-                warnings = run_all_detections(scope)
+                with django_capture_on_commit_callbacks(execute=True):
+                    warnings = run_all_detections(scope)
                 assert [(entry.detail["kind"], entry.user_id, entry.facility_id) for entry in warnings] == [
                     (kind, member.pk, scope.pk)
                 ]
                 assert not AuditLog.objects.filter(action=A.SECURITY_VIOLATION, user=account).exists()
         with as_rls_role(rls_test_role, facility_id=""):
-            central = run_system_detections()
-            assert run_system_detections() == []
+            # Each scan sends after its commit (Refs #3316); the test's
+            # transaction stands in for that commit.
+            with django_capture_on_commit_callbacks(execute=True):
+                central = run_system_detections()
+            with django_capture_on_commit_callbacks(execute=True):
+                assert run_system_detections() == []
         assert sorted((entry.detail["kind"], entry.detail["count"]) for entry in central) == sorted(
             [(kind, count)] + [(alarm, count) for alarm in ACCOUNT_ALARM[action]]
         )
@@ -513,18 +523,41 @@ def test_mass_export_of_a_system_account_still_warns_the_facility(facility, rls_
 
 @pytest.mark.django_db(transaction=True)
 def test_scan_and_immediate_alarm_report_once(system_account):
+    """The scan meets the immediate alarm at its decision and waits for the account lock (Refs #3316).
+
+    The immediate alarm stops at the duplicate check both paths use, holding
+    the account lock. Only then the scan starts; before it waits for that
+    lock it probes it without waiting, which proves that the two
+    transactions overlap. The immediate alarm continues after the probe.
+    """
     for _ in range(LOCKOUT_THRESHOLD):
         audit_event(A.LOGIN_FAILED, user=system_account, facility=None)
-    checked = threading.Barrier(2, timeout=2)
-    original = breach_detection._already_reported_system
+    at_the_decision = threading.Event()
+    probed = threading.Event()
+    observed: dict[str, object] = {}
+    original_check = breach_detection._sign_in_alarm_exists
+    original_lock = breach_detection._lock_finding_accounts
 
-    def check_together(finding):
-        reported = original(finding)
-        try:
-            checked.wait()
-        except threading.BrokenBarrierError:
-            pass
+    def check_while_the_scan_arrives(kind, user_id):
+        reported = original_check(kind, user_id)
+        if not at_the_decision.is_set():
+            at_the_decision.set()
+            observed["scan_arrived"] = probed.wait(timeout=30)
         return reported
+
+    def probe_before_locking(findings):
+        if at_the_decision.is_set() and not probed.is_set():
+            try:
+                with transaction.atomic(), connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT id FROM core_user WHERE id = %s FOR NO KEY UPDATE NOWAIT", [system_account.pk]
+                    )
+                observed["scan_found_the_account_locked"] = False
+            except OperationalError as exc:
+                assert exc.__cause__.sqlstate == "55P03"
+                observed["scan_found_the_account_locked"] = True
+            probed.set()
+        return original_lock(findings)
 
     def isolated(call):
         try:
@@ -534,14 +567,17 @@ def test_scan_and_immediate_alarm_report_once(system_account):
         finally:
             connections.close_all()
 
-    with patch.object(breach_detection, "_already_reported_system", side_effect=check_together):
-        with ThreadPoolExecutor(max_workers=2) as workers:
-            immediate = workers.submit(
-                isolated, partial(breach_detection.record_super_admin_login_alarm, system_account)
-            )
-            scan = workers.submit(isolated, run_system_detections)
-            immediate.result(timeout=15)
-            scan.result(timeout=15)
+    with (
+        patch.object(breach_detection, "_sign_in_alarm_exists", side_effect=check_while_the_scan_arrives),
+        patch.object(breach_detection, "_lock_finding_accounts", side_effect=probe_before_locking),
+        ThreadPoolExecutor(max_workers=2) as workers,
+    ):
+        immediate = workers.submit(isolated, partial(breach_detection.record_super_admin_login_alarm, system_account))
+        assert at_the_decision.wait(timeout=30)
+        scan = workers.submit(isolated, run_system_detections)
+        immediate.result(timeout=15)
+        assert scan.result(timeout=15) == []
+    assert observed == {"scan_arrived": True, "scan_found_the_account_locked": True}
     alarms = AuditLog.objects.filter(action=A.SECURITY_VIOLATION, user=system_account)
     assert list(alarms.values_list("facility_id", flat=True)) == [None]
 
@@ -626,3 +662,104 @@ def test_article_statistics_keep_counts_and_hide_system_names(
         authors = page.context["statistic"]["by_author"]
         assert [(row.label, row.articles) for row in authors] == [(str(lead_user), 1), ("—", 2)]
         assert str(system_account) not in page.content.decode()
+
+
+def _demoted_account(facility, action, central, *, username="private-demoted-name"):
+    """A system account writes *central* rows to the system chain and is then demoted."""
+    account = User.objects.create_user(username=username, role=User.Role.SUPER_ADMIN, facility=facility)
+    rows = [audit_event(action, user=account, facility=None) for _ in range(central)]
+    User.objects.filter(pk=account.pk).update(role=User.Role.STAFF)
+    return account, rows
+
+
+def _warnings(entries):
+    return [(entry.detail["kind"], entry.detail["count"], entry.user_id, entry.facility_id) for entry in entries]
+
+
+@pytest.mark.parametrize(("action", "count", "kind"), SIGN_IN_BURSTS)
+def test_central_failures_of_a_demoted_account_warn_its_facility(action, count, kind, facility, second_facility):
+    """Refs #3316: once demoted, the account's facility counts the rows it wrote centrally."""
+    account, _ = _demoted_account(facility, action, count)
+
+    assert run_system_detections() == []
+    assert _warnings(run_all_detections(second_facility)) == []
+    assert _warnings(run_all_detections(facility)) == [(kind, count, account.pk, facility.pk)]
+    assert run_all_detections(facility) == []
+    assert run_system_detections() == []
+
+
+def test_single_facility_scan_counts_central_failures_under_rls(
+    facility,
+    second_facility,
+    rls_test_role,  # noqa: F811
+):
+    account, _ = _demoted_account(facility, A.MFA_FAILED, 6)
+    for _ in range(4):
+        audit_event(A.MFA_FAILED, user=account, facility=facility)
+    rows = AuditLog.objects.filter(user=account, action=A.MFA_FAILED)
+    assert rows.filter(facility=None).count() == 6
+    with as_rls_role(rls_test_role, facility_id=second_facility.pk) as cursor:
+        cursor.execute("SELECT set_config('app.is_super_admin', '', false)")
+        assert rows.count() == 0
+        assert run_all_detections(second_facility) == []
+    with as_rls_role(rls_test_role, facility_id=facility.pk):
+        assert rows.count() == 4
+        assert _warnings(run_all_detections(facility)) == [("mfa_failure_burst", 10, account.pk, facility.pk)]
+        assert rows.count() == 4
+        assert run_system_detections() == []
+    assert run_all_detections(facility) == []
+
+
+@pytest.mark.django_db(transaction=True)
+def test_central_and_facility_failures_of_a_demoted_account_count_together(facility):
+    """Rows from before and after the demotion form one burst, in the short and the long window."""
+    account, _ = _demoted_account(facility, A.MFA_FAILED, 6)
+    for _ in range(4):
+        audit_event(A.MFA_FAILED, user=account, facility=facility)
+    assert _warnings(run_all_detections(facility)) == [("mfa_failure_burst", 10, account.pk, facility.pk)]
+
+    slow, central = _demoted_account(facility, A.MFA_FAILED, 25, username="private-slow-name")
+    later = [audit_event(A.WEBAUTHN_FAILED, user=slow, facility=facility) for _ in range(5)]
+    _backdate([*central, *later], hours=3)
+    (warning,) = run_all_detections(facility)
+    assert (warning.detail["kind"], warning.detail["count"], warning.detail["window_minutes"]) == (
+        "mfa_failure_burst",
+        30,
+        1440,
+    )
+    assert (warning.user_id, warning.facility_id) == (slow.pk, facility.pk)
+
+
+def test_a_central_alarm_before_the_demotion_is_not_repeated_by_the_facility(facility):
+    account = User.objects.create_user(username="private-alarmed-name", role=User.Role.SUPER_ADMIN, facility=facility)
+    for _ in range(10):
+        audit_event(A.MFA_FAILED, user=account, facility=None)
+    assert _warnings(run_system_detections()) == [("mfa_failure_burst", 10, account.pk, None)]
+    User.objects.filter(pk=account.pk).update(role=User.Role.STAFF)
+    audit_event(A.MFA_FAILED, user=account, facility=facility)
+
+    assert run_all_detections(facility) == []
+    assert run_system_detections() == []
+    alarms = AuditLog.objects.filter(action=A.SECURITY_VIOLATION, user=account)
+    assert list(alarms.values_list("facility_id", flat=True)) == [None]
+
+
+def test_a_facility_counts_no_rows_of_another_facility(facility, second_facility):
+    """Rows in another facility's chain and central rows of its accounts stay out."""
+    account, _ = _demoted_account(facility, A.MFA_FAILED, 9)
+    audit_event(A.MFA_FAILED, user=account, facility=second_facility)
+    other, _ = _demoted_account(second_facility, A.MFA_FAILED, 10, username="private-other-name")
+
+    assert run_all_detections(facility) == []
+    assert _warnings(run_all_detections(second_facility)) == [("mfa_failure_burst", 10, other.pk, second_facility.pk)]
+    assert run_system_detections() == []
+
+
+def test_central_failures_of_a_demoted_account_without_facility_alarm_centrally(facility, second_facility):
+    """No facility counts an account without one; its central rows stay with the system scan."""
+    account, _ = _demoted_account(None, A.MFA_FAILED, 10)
+
+    assert run_all_detections(facility) == []
+    assert run_all_detections(second_facility) == []
+    assert _warnings(run_system_detections()) == [("mfa_failure_burst", 10, account.pk, None)]
+    assert run_system_detections() == []

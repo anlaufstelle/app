@@ -24,6 +24,7 @@ from django.db import transaction
 
 from core.models import AuditLog, User
 from core.services.security.login_lockout import unlock
+from core.services.system import rls_bypass_for_read
 from core.signals.audit import _set_session_vars
 
 _SALT = "lockout-recovery.v1"
@@ -37,12 +38,15 @@ def _latest_failed_anchor(user) -> str:
     transportiert. (Frueher als ``int(uuid)`` round-getrippt: lief dank Djangos
     ``UUIDField``-Int-Coercion, brach aber den Typecheck und war verschleiert.)
     """
-    anchor = (
-        AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_FAILED)
-        .order_by("-timestamp", "-id")
-        .values_list("id", flat=True)
-        .first()
-    )
+    # Like the lockout check, find failed logins wherever they were written: a
+    # demoted system account has them in the system chain (Refs #3316).
+    with rls_bypass_for_read():
+        anchor = (
+            AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_FAILED)
+            .order_by("-timestamp", "-id")
+            .values_list("id", flat=True)
+            .first()
+        )
     return str(anchor) if anchor is not None else ""
 
 
@@ -86,8 +90,8 @@ def verify_recovery_token(token: str) -> User | None:
     except (User.DoesNotExist, ValueError):
         return None
 
-    # Anonyme Recovery-Requests starten mit leeren Facility-GUCs. ``core_user``
-    # ist RLS-frei, der folgende AuditLog-Anker-Read aber nicht (Refs #2111).
+    # Anonymous recovery requests start without a facility context; the unlock
+    # is written in the one of the account (Refs #2111).
     _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
 
     anchor_ts = None
@@ -99,20 +103,22 @@ def verify_recovery_token(token: str) -> User | None:
             anchor_pk = uuid.UUID(anchor_str)
         except ValueError:
             return None  # Malformer Anker -> Token nicht vertrauenswuerdig.
-        anchor_ts = (
-            AuditLog.objects.filter(pk=anchor_pk, user=user, action=AuditLog.Action.LOGIN_FAILED)
-            .values_list("timestamp", flat=True)
-            .first()
-        )
+        with rls_bypass_for_read():
+            anchor_ts = (
+                AuditLog.objects.filter(pk=anchor_pk, user=user, action=AuditLog.Action.LOGIN_FAILED)
+                .values_list("timestamp", flat=True)
+                .first()
+            )
         if anchor_ts is None:
             return None  # Anker verschwunden/fremd -> Token nicht vertrauenswuerdig.
 
-    last_unlock_ts = (
-        AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_UNLOCK)
-        .order_by("-timestamp")
-        .values_list("timestamp", flat=True)
-        .first()
-    )
+    with rls_bypass_for_read():
+        last_unlock_ts = (
+            AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_UNLOCK)
+            .order_by("-timestamp")
+            .values_list("timestamp", flat=True)
+            .first()
+        )
     # Verbraucht, sobald seit dem gebundenen Fehlversuch (bzw. ueberhaupt, wenn
     # keiner gebunden ist) eine Entsperrung stattgefunden hat.
     if last_unlock_ts is not None and (anchor_ts is None or last_unlock_ts > anchor_ts):

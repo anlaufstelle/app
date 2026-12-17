@@ -12159,6 +12159,10 @@ msgstr "Person wurde anonymisiert. Frühere Fassungen ihrer Ereignis-Dokumentati
 msgid "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
 msgstr "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
 
+#: src/core/admin/mixins.py:212
+msgid "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."
+msgstr "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."
+
 #: src/core/views/client_deletion.py:219
 msgid "Die Anonymisierung ist mit einem gleichzeitigen Vorgang zusammengetroffen und wurde nicht ausgeführt; die Person ist unverändert. Bitte erneut versuchen."
 msgstr "Die Anonymisierung ist mit einem gleichzeitigen Vorgang zusammengetroffen und wurde nicht ausgeführt; die Person ist unverändert. Bitte erneut versuchen."
@@ -15259,7 +15263,7 @@ msgstr "Zusammenführungen und Herabstufungen bitte einzeln prüfen."
 msgid "Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen."
 msgstr "Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen."
 
-#: src/core/services/list_bulk_actions.py:296
+#: src/core/services/list_bulk_actions.py:382
 msgid "Die Zuordnung hat sich geändert. Bitte erneut auswählen."
 msgstr "Die Zuordnung hat sich geändert. Bitte erneut auswählen."
 
@@ -17959,7 +17963,7 @@ msgstr "Übergabenotizen werden auch bei ausgeschaltetem Modul nach dieser Frist
 msgid "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
 msgstr "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
 
-#: src/templates/core/workitems/offline_create.html:12
+#: src/templates/core/workitems/offline_create.html:14
 msgid "Aktuelle Zuweisung"
 msgstr "Aktuelle Zuweisung"
 

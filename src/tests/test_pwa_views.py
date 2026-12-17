@@ -930,6 +930,8 @@ class TestPrecachedShellBumpGuard:
     # the facility switch (v90 above).
     # Refs #3318: the shared legal hold status template starts the details with
     # the hold note (v103 above, also for the precached styles.css).
+    # Refs #3316: the task filter changes only script contents. The templates and
+    # APP_SHELL entries still match this pin, and v103 has not shipped yet.
     _PINNED_SHELL_HASH = "2db74faf8ddf818d69ffaed65d1c157e471892dd2725507e7d6a20753dde98d7"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every

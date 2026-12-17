@@ -4,9 +4,12 @@ import logging
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import ProtectedError
+from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
@@ -299,14 +302,20 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
             readonly = (*readonly, "report_key")
         return readonly
 
-    def delete_model(self, request, obj):
-        """ProtectedError aus dem pre_delete-Signal abfangen und als Admin-Meldung anzeigen (Issue #356)."""
-        from django.db.models import ProtectedError
-
+    # Let the deletion transaction roll back Django's log before reporting the refusal.
+    def delete_view(self, request, object_id, extra_context=None):
         try:
-            super().delete_model(request, obj)
+            return super().delete_view(request, object_id, extra_context)
         except ProtectedError as exc:
             messages.error(request, str(exc.args[0]))
+            return redirect("admin:core_fieldtemplate_changelist")
+
+    def response_action(self, request, queryset, action_location=ActionLocation.CHANGE_LIST):
+        try:
+            return super().response_action(request, queryset, action_location)
+        except ProtectedError as exc:
+            messages.error(request, str(exc.args[0]))
+            return redirect("admin:core_fieldtemplate_changelist")
 
     def _bulk_set_active(self, request, queryset, *, is_active: bool) -> int:
         """Toggle selected templates atomically and audit only real changes.

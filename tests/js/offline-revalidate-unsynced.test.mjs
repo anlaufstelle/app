@@ -2,7 +2,7 @@
 // local edits wait. The stored copy may name an account the facility no
 // longer may see; `saveClientBundle` keeps every unsent edit (Refs #1353).
 import Dexie from "dexie";
-import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
 
@@ -24,7 +24,10 @@ beforeAll(async () => {
     await window.crypto_session.deriveSessionKey(PASSPHRASE, SALT);
     await importOfflineStoreModules();
     store = window.offlineStore;
+    window.offlineClient = store;
     await import("../../src/static/js/offline-form-fields.js");
+    await import("../../src/static/js/offline-edit.js");
+    await import("../../src/static/js/offline-client-view.js");
     await import("../../src/static/js/conflict-resolver.js");
     document.dispatchEvent(new Event("alpine:init"));
 });
@@ -34,6 +37,8 @@ beforeEach(async () => {
     await store.purgeAll();
     delete global.fetch;
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 function bundle(name) {
     return {
@@ -127,4 +132,65 @@ it("keeps the server's ETag while only locally created records wait", async () =
 
     expect(await store.revalidateCachedClient(PK)).toBe("refreshed");
     expect(await store.revalidateCachedClient(PK)).toBe("not-modified");
+});
+
+async function openView() {
+    const view = components.offlineClientView();
+    view.$el = document.createElement("div");
+    view._pk = PK;
+    await view.load();
+    expect(view.available).toBe(true);
+    return view;
+}
+
+it("shows only still readable fields after a conflict and a fresh bundle", async () => {
+    vi.spyOn(store, "applyClientRevocations").mockResolvedValue({ status: "ok" });
+    vi.spyOn(store, "isRevocationPending").mockResolvedValue(false);
+    const visible = { slug: "note", name: "Note", field_type: "text", show_in_read_views: true };
+    const hidden = { slug: "private", name: "Private", field_type: "text", show_in_read_views: false };
+    const before = bundle("Staff");
+    before.document_types = [{ pk: "contact", fields: [visible, hidden] }];
+    Object.assign(before.events[0], {
+        document_type_pk: "contact",
+        updated_at: before.generated_at,
+        can_edit: true,
+        data_fields: { note: "initial", private: "retained" },
+        hidden_read_slugs: ["private"],
+    });
+    await store.saveClientBundle(before, '"before"');
+    const view = await openView();
+    const event = view.data.events[0];
+    view.startEdit(event);
+    view.editValues.note = "local";
+
+    const after = bundle("Staff");
+    after.document_types = [{ pk: "contact", fields: [visible] }];
+    Object.assign(after.events[0], { document_type_pk: "contact", data_fields: { note: "server" } });
+    const serverState = { data_json: { note: "server" }, updated_at: after.generated_at };
+    global.fetch = serverWith(after, '"after"').mockResolvedValueOnce(
+        Response.json({ error: "conflict", server_state: serverState }, { status: 409 })
+    );
+    await view.saveEdit(event);
+
+    const reopened = await openView();
+    expect(reopened.data.documentTypes).toEqual(after.document_types);
+    const conflict = reopened.data.events[0];
+    expect(conflict.is_conflict).toBe(true);
+    expect(conflict.data_fields_pairs).toEqual([{ slug: "note", label: "Note", value_fmt: "local" }]);
+    expect((await store.getOfflineEvent(STORED)).data.formData).toEqual({ note: "local", private: "retained" });
+
+    const resolver = components.conflictResolver();
+    resolver.eventPk = STORED;
+    await resolver.load();
+    global.fetch.mockResolvedValueOnce(Response.json({}, { headers: { "X-Offline-Replay-Result": "saved" } }));
+    await resolver.keepLocal();
+    expect(resolver.resolved).toBe(true);
+    const posted = new URLSearchParams(global.fetch.mock.lastCall[1].body);
+    expect(posted.get("private")).toBe("retained");
+    expect(posted.get("note")).toBe("local");
+
+    // The sent draft stays stored until the next bundle and must not show the field again.
+    expect((await store.getOfflineEvent(STORED)).localStatus).toBe("clean");
+    const sent = (await openView()).data.events[0];
+    expect(sent.data_fields_pairs).toEqual([{ slug: "note", label: "Note", value_fmt: "local" }]);
 });

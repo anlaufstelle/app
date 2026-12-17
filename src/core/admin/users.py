@@ -8,6 +8,7 @@ from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
+from django.http import Http404
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
@@ -616,12 +617,19 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         target_pk = unquote(id)
         with transaction.atomic():
             before = self._locked_user(request, target_pk)
-            old_hash = before.password if before is not None else None
+            if before is None:
+                # Refs #3316: no locked target, no change. Django reads the
+                # account again without the lock; an account that came into
+                # reach since (a system account demoted meanwhile) would get
+                # a new password without the audit row. Django's answers for
+                # a missing object, before its view runs.
+                if not self.has_change_permission(request):
+                    raise PermissionDenied
+                raise Http404
+            old_hash = before.password
 
             response = super().user_change_password(request, id, form_url)
 
-            if old_hash is None:
-                return response
             # Innerhalb der Sperre gelesen: der Hash kann sich seit dem
             # Vorher-Read nur durch DIESEN Request geaendert haben.
             target = self.get_object(request, target_pk)
@@ -654,9 +662,9 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
 
         Spiegelt Djangos ``ModelAdmin.get_object`` (inkl. der Toleranz gegen
         ungueltige IDs) und bleibt ueber ``get_queryset`` facility-gescopt —
-        nur eben mit Zeilensperre. ``None`` bedeutet „nicht vorhanden oder
-        nicht sichtbar"; der nachfolgende ``super()``-Aufruf beantwortet
-        diesen Fall selbst mit 404/403.
+        nur eben mit Zeilensperre. ``None`` means "missing or out of
+        reach"; ``user_change_password`` refuses the request then, before
+        Django's view reads the account again (Refs #3316).
         """
         field = self.model._meta.pk
         try:

@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }} — Dokumentationssystem „Anlaufstelle"
 **Erstellt:** {{ date }}
-**Version:** 1.5 (Softwarestand v0.99.14, 2026-12-09)
+**Version:** 1.6 (Softwarestand v0.99.15, 2026-12-17)
 
 ---
 

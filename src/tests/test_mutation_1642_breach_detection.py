@@ -534,6 +534,8 @@ class TestRecordFinding:
         return {"kind": kind, "user_id": user.pk, "count": 42, "threshold": 20, "window_minutes": 60}
 
     def test_writes_security_violation_with_exact_fields(self, facility, admin_user, settings):
+        for _ in range(42):
+            _audit(A.LOGIN_FAILED, facility=facility, user=admin_user)
         settings.BREACH_NOTIFICATION_WEBHOOK_URL = None
         entry = record_finding(facility, self._finding(admin_user))
         assert entry is not None
@@ -548,6 +550,8 @@ class TestRecordFinding:
         assert entry.detail["window_minutes"] == 60
 
     def test_dedupe_returns_none_on_second_call(self, facility, admin_user, settings):
+        for _ in range(42):
+            _audit(A.LOGIN_FAILED, facility=facility, user=admin_user)
         settings.BREACH_NOTIFICATION_WEBHOOK_URL = None
         f = self._finding(admin_user)
         assert record_finding(facility, f) is not None
@@ -562,6 +566,7 @@ class TestRecordFinding:
         assert entry is not None
         assert entry.user_id is None
 
+    @pytest.mark.django_db(transaction=True)
     def test_webhook_payload_exact_keys_and_values(self, facility, admin_user, monkeypatch, settings):
         captured = {}
 
@@ -698,6 +703,7 @@ class TestRecordSystemFinding:
         assert record_system_finding(self._finding(source_ip="198.51.100.7")) is not None
         assert record_system_finding(self._finding(source_ip="198.51.100.8")) is not None
 
+    @pytest.mark.django_db(transaction=True)
     def test_webhook_payload_exact_keys_and_values(self, monkeypatch, settings):
         captured = {}
 

@@ -12076,6 +12076,10 @@ msgstr "Person has been anonymized. Earlier versions of their event documentatio
 msgid "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
 msgstr "%(count)d %(items)s not deleted: permission to delete them is missing."
 
+#: src/core/admin/mixins.py:212
+msgid "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."
+msgstr "The selection could not be confirmed. Please confirm the deletion again."
+
 #: src/core/views/client_deletion.py:219
 msgid "Die Anonymisierung ist mit einem gleichzeitigen Vorgang zusammengetroffen und wurde nicht ausgeführt; die Person ist unverändert. Bitte erneut versuchen."
 msgstr "The anonymization ran into a simultaneous operation and was not carried out; the person is unchanged. Please try again."
@@ -15176,7 +15180,7 @@ msgstr "Please review merges and downgrades individually."
 msgid "Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen."
 msgstr "The selection is invalid or has expired. Please select again."
 
-#: src/core/services/list_bulk_actions.py:296
+#: src/core/services/list_bulk_actions.py:382
 msgid "Die Zuordnung hat sich geändert. Bitte erneut auswählen."
 msgstr "The assignment has changed. Please select again."
 
@@ -17867,7 +17871,7 @@ msgstr "Handover notes are deleted after this period even when the module is dis
 msgid "Ausgeschaltete Module werden ausgeblendet. Vorhandene Daten bleiben erhalten und erscheinen beim Wiedereinschalten wieder."
 msgstr "Disabled modules are hidden. Existing data is kept and reappears when you enable the module again."
 
-#: src/templates/core/workitems/offline_create.html:12
+#: src/templates/core/workitems/offline_create.html:14
 msgid "Aktuelle Zuweisung"
 msgstr "Current assignee"
 

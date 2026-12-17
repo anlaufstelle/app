@@ -52,9 +52,23 @@ Deduplikation: Vor dem Anlegen eines neuen SECURITY_VIOLATION-Eintrags
 prueft die Funktion, ob fuer denselben Tatbestand (Action-Subtype +
 betroffener Subject + 24h-Fenster) bereits ein Eintrag existiert.
 
-Webhook delivery (Refs #2719): every attempt appends its own audit row; a
-failed delivery is retried by the next run inside the same 24-hour window,
-without a second SECURITY_VIOLATION row, and turns ``detect_breaches`` red.
+Sign-in alarms about a known account (1, 5, 6 and the system account alarm)
+are decided under the account's lock (Refs #3316). A scan only names
+candidates, read without regard to the account's role or facility, so a
+change during the run hides none. Under the lock the account as it is then
+decides which scope counts which of its rows; the burst is counted there
+from the rows as they are, and the alarm goes to that scope with that count,
+whichever scan named the candidate. One such alarm per kind and account
+stands for 24 hours, in whichever chain it was recorded; its count is not
+rewritten when the rows change.
+
+Webhook delivery (Refs #2719, #3316): one rule for every chain. A webhook is
+sent after the commit of its alarm. Every attempt appends its own audit row,
+written under the RLS context of the alarm's chain. A stored alarm that no
+attempt delivered stays open for 24 hours, whether an attempt failed or none
+was made, and the next scan of its chain sends it, without a second
+SECURITY_VIOLATION row. An alarm gets one attempt per run. A failed attempt
+turns ``detect_breaches`` red.
 """
 
 from __future__ import annotations
@@ -66,7 +80,9 @@ import logging
 import socket
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 from urllib.parse import urlparse
 
 from django.conf import settings
@@ -178,21 +194,38 @@ def _classify_windowed(
     return None
 
 
-def _sign_in_scope(facility):
+def _sign_in_scope(facility, *, candidates=False):
     """Sign-in rows of one facility's accounts, or of system accounts (Refs #3316).
 
-    The account's current role decides. The system scan counts a system
-    account's rows wherever they were written; a facility never counts them,
-    including rows an earlier release wrote to its chain.
+    For the final count under lock, each row belongs to exactly one scope.
+    The system scope counts a system account's rows
+    wherever they were written, and the system chain's rows of an account
+    without a facility. A facility counts the rows in its chain and the
+    system chain's rows of its other accounts, such as those an account
+    wrote as a system account before it was demoted; it never counts a
+    system account's rows, nor rows in another facility's chain.
+
+    Candidates may overlap. A full scan includes system accounts in the
+    facility step so their alarms need not wait for the system step. The
+    latter covers all chains regardless of role to catch accounts that
+    changed role or facility during the scan.
     """
     from core.models import User
 
+    if candidates and facility is None:
+        return AuditLog.objects.filter(user__isnull=False)
     if facility is None:
-        return AuditLog.objects.filter(user__role=User.Role.SUPER_ADMIN)
-    return AuditLog.objects.filter(facility=facility).exclude(user__role=User.Role.SUPER_ADMIN)
+        return AuditLog.objects.filter(
+            Q(user__role=User.Role.SUPER_ADMIN)
+            | Q(facility__isnull=True, user__isnull=False, user__facility__isnull=True)
+        )
+    rows = AuditLog.objects.filter(Q(facility=facility) | Q(facility__isnull=True, user__facility=facility))
+    return rows if candidates else rows.exclude(user__role=User.Role.SUPER_ADMIN)
 
 
-def _detect_user_action_burst(facility, *, action, kind, short_threshold, long_threshold, sign_in=False) -> list[dict]:
+def _detect_user_action_burst(
+    facility, *, action, kind, short_threshold, long_threshold, sign_in=False, user=None, candidates=False
+) -> list[dict]:
     """Pro-(bekanntem-)User-Burst einer Action ueber zwei Fenster (kurz + Langzeit).
 
     Eine einzige Aggregat-Query zaehlt beide Fenster (bedingtes ``Count`` ueber
@@ -206,12 +239,15 @@ def _detect_user_action_burst(facility, *, action, kind, short_threshold, long_t
     ``isinstance``-Weiche.
 
     ``sign_in`` selects the rows by :func:`_sign_in_scope` instead of the
-    facility's chain."""
+    facility's chain, ``candidates`` its candidate rows; ``user`` counts that
+    one account only."""
     actions = (action,) if isinstance(action, str) else tuple(action)
     short_minutes = _get_threshold("BREACH_DETECTION_WINDOW_MINUTES", 60)
     long_minutes = _get_threshold("BREACH_DETECTION_LONG_WINDOW_MINUTES", 1440)
     short_cutoff = _window_cutoff(short_minutes)
-    scope = _sign_in_scope(facility) if sign_in else AuditLog.objects.filter(facility=facility)
+    scope = _sign_in_scope(facility, candidates=candidates) if sign_in else AuditLog.objects.filter(facility=facility)
+    if user is not None:
+        scope = scope.filter(user=user)
     rows = (
         scope.filter(
             action__in=actions,
@@ -280,7 +316,7 @@ def _detect_facility_action_burst(
     return [finding] if finding is not None else []
 
 
-def detect_failed_login_burst(facility) -> list[dict]:
+def detect_failed_login_burst(facility, *, user=None, candidates=False) -> list[dict]:
     """Mehr als N failed-Login-Versuche pro (bekanntem) User im Fenster.
 
     Zwei Fenster (kurz + sekundaeres Langzeitfenster gegen low-and-slow,
@@ -293,10 +329,12 @@ def detect_failed_login_burst(facility) -> list[dict]:
         short_threshold=_get_threshold("BREACH_FAILED_LOGIN_THRESHOLD", 20),
         long_threshold=_get_threshold("BREACH_FAILED_LOGIN_THRESHOLD_LONG", 60),
         sign_in=True,
+        user=user,
+        candidates=candidates,
     )
 
 
-def detect_mfa_failure_burst(facility) -> list[dict]:
+def detect_mfa_failure_burst(facility, *, user=None, candidates=False) -> list[dict]:
     """Fehlversuche am ZWEITEN Faktor pro (bekanntem) User im Fenster (Refs #2033).
 
     Szenario A7: Wer bereits eine Passwort-Session gestohlen hat, steht nicht
@@ -332,6 +370,8 @@ def detect_mfa_failure_burst(facility) -> list[dict]:
         short_threshold=_get_threshold("BREACH_MFA_FAILURE_THRESHOLD", 10),
         long_threshold=_get_threshold("BREACH_MFA_FAILURE_THRESHOLD_LONG", 30),
         sign_in=True,
+        user=user,
+        candidates=candidates,
     )
 
 
@@ -393,7 +433,7 @@ def detect_mass_client_destruction(facility) -> list[dict]:
     )
 
 
-def detect_distributed_login_attack(facility) -> list[dict]:
+def detect_distributed_login_attack(facility, *, user=None, candidates=False) -> list[dict]:
     """Fehlversuche gegen EINEN Account von VIELEN distinkten Quell-IPs (Refs #1372).
 
     Victim-Lockout-/Distributed-Bruteforce-Signatur: der bewusst beibehaltene
@@ -402,9 +442,11 @@ def detect_distributed_login_attack(facility) -> list[dict]:
     Anzahl distinkter Quell-IPs pro (bekanntem) User im Fenster."""
     ip_threshold = _get_threshold("BREACH_DISTRIBUTED_LOGIN_IP_THRESHOLD", 10)
     minutes = _get_threshold("BREACH_DETECTION_WINDOW_MINUTES", 60)
+    scope = _sign_in_scope(facility, candidates=candidates)
+    if user is not None:
+        scope = scope.filter(user=user)
     rows = (
-        _sign_in_scope(facility)
-        .filter(
+        scope.filter(
             action=AuditLog.Action.LOGIN_FAILED,
             timestamp__gte=_window_cutoff(minutes),
         )
@@ -420,19 +462,23 @@ def detect_distributed_login_attack(facility) -> list[dict]:
     return findings
 
 
-def detect_super_admin_login_bursts(user=None) -> list[dict]:
+def detect_super_admin_login_bursts(user=None, *, candidates=False) -> list[dict]:
     """Find ten failures in fifteen minutes against known system admins.
 
     Like the other sign-in heuristics, the account's current role decides:
     failures still in a facility chain (written before the deploy or before a
-    promotion) count as well (Refs #3316).
+    promotion) count as well (Refs #3316). ``candidates`` reads every known
+    account's failures instead, whatever its role.
     """
+    from core.models import User
     from core.services.security.login_lockout import LOCKOUT_THRESHOLD, LOCKOUT_WINDOW
 
-    base = _sign_in_scope(None).filter(
+    base = _sign_in_scope(None, candidates=candidates).filter(
         action=AuditLog.Action.LOGIN_FAILED,
         timestamp__gte=timezone.now() - LOCKOUT_WINDOW,
     )
+    if not candidates:
+        base = base.filter(user__role=User.Role.SUPER_ADMIN)
     if user is not None:
         base = base.filter(user=user)
     return [
@@ -618,23 +664,15 @@ def _record_delivery(entry: AuditLog, delivered: bool, error_details: dict, run_
     )
 
 
-def _notify(entry: AuditLog, payload: dict, *, run_id: str | None = None) -> bool | None:
-    """Send the webhook for ``entry`` and record the outcome (Refs #2719).
+def _open_deliveries(facility, *, run_id: str | None = None) -> list[AuditLog]:
+    """Find the alarms of one chain that no webhook attempt delivered (Refs #2719, #3316).
 
-    Returns ``None`` without a configured URL — no attempt, no delivery row,
-    as before. A rejected URL counts as a failed delivery: the operator set an
-    address that cannot be reached.
-    """
-    if not _webhook_configured():
-        return None
-    error_details: dict = {}
-    delivered = _post_webhook(payload, error_details=error_details)
-    _record_delivery(entry, delivered, error_details, run_id)
-    return delivered
-
-
-def _open_deliveries(facility) -> list[AuditLog]:
-    """Find unacknowledged webhook deliveries in the requested scope.
+    One rule for a facility's chain and the system chain. A stored alarm
+    stays open until an attempt delivered it: after a failed attempt, and
+    also without any attempt, because the run that stored it may have ended
+    before its first delivery, the webhook may have been configured since,
+    and the login path stores its alarm for the scan to deliver. An alarm
+    that this run (``run_id``) attempted already is not open for it again.
 
     Bounded by the 24-hour dedup window of ``_already_reported``: inside it the
     finding row stands for the ongoing pattern and suppresses a new one; after
@@ -643,29 +681,28 @@ def _open_deliveries(facility) -> list[AuditLog]:
     """
     cutoff = timezone.now() - timedelta(hours=24)
     failed: set[str] = set()
-    delivered: set[str] = set()
-    for target_id, result in AuditLog.objects.filter(
+    settled: set[str] = set()
+    for target_id, result, attempt_run in AuditLog.objects.filter(
         facility=facility,
         action=AuditLog.Action.BREACH_SCAN_COMPLETED,
         target_type="AuditLog",
         detail__category=WEBHOOK_DELIVERY_CATEGORY,
         timestamp__gte=cutoff,
-    ).values_list("target_id", "detail__result"):
-        (delivered if result == WEBHOOK_DELIVERED else failed).add(target_id)
-    pending = failed - delivered
-    if facility is not None and not pending:
-        return []
-    eligible = Q(pk__in=pending)
-    if facility is None:
-        # The login path logs this finding immediately and leaves delivery to the scan.
-        eligible |= Q(target_type="System", detail__kind="super_admin_bruteforce") & ~Q(pk__in=delivered)
+    ).values_list("target_id", "detail__result", "detail__run_id"):
+        if result == WEBHOOK_DELIVERED or (run_id is not None and attempt_run == run_id):
+            settled.add(target_id)
+        elif result == WEBHOOK_FAILED:
+            failed.add(target_id)
+    # A previous failed delivery also identifies older findings without a kind.
+    findings = Q(target_type="System" if facility is None else "Facility", detail__has_key="kind")
     return list(
         AuditLog.objects.filter(
-            eligible,
+            findings | Q(pk__in=failed),
             facility=facility,
             action=AuditLog.Action.SECURITY_VIOLATION,
             timestamp__gte=cutoff,
         )
+        .exclude(pk__in=settled)
         .select_related("facility")
         .order_by("timestamp")
     )
@@ -689,14 +726,6 @@ def _payload_from_entry(entry: AuditLog) -> dict:
     return payload
 
 
-def _redeliver_open(facility, *, run_id: str | None = None) -> None:
-    """One more attempt per open delivery; no new SECURITY_VIOLATION row."""
-    if not _webhook_configured():
-        return
-    for entry in _open_deliveries(facility):
-        _notify(entry, _payload_from_entry(entry), run_id=run_id)
-
-
 def count_failed_webhook_deliveries(run_id: str) -> int:
     """Count only this command invocation's failed attempts (Refs #2719)."""
     return AuditLog.objects.filter(
@@ -708,51 +737,11 @@ def count_failed_webhook_deliveries(run_id: str) -> int:
 
 
 def record_finding(facility, finding: dict, *, run_id: str | None = None) -> AuditLog | None:
-    """Schreibt SECURITY_VIOLATION-AuditLog + Webhook (sofern konfiguriert).
-
-    Idempotent: deduplicate ueber 24h gegen denselben (kind, user)-
-    Tatbestand. Returns None, wenn bereits gemeldet.
-
-    Refs #901: nutzt den typed ``audit_security_violation``-Helper. Die
-    User-Referenz wird ueber einen leichten ``filter(pk=…).first()``-Lookup
-    aufgeloest — Findings sind selten genug, dass der Round-Trip
-    unproblematisch ist; der Helper akzeptiert ``user=None``, falls der
-    User zwischenzeitlich geloescht wurde.
-    """
-    from core.models import User
-
-    if _already_reported(facility, finding):
-        return None
-    user = User.objects.filter(pk=finding["user_id"]).first()
-    entry = audit_security_violation(
-        facility,
-        user,
-        target_type="Facility",
-        target_id=facility.pk,
-        reason=finding["kind"],
-        kind=finding["kind"],
-        count=finding["count"],
-        threshold=finding["threshold"],
-        window_minutes=finding["window_minutes"],
-    )
-    _notify(
-        entry,
-        {
-            "facility": facility.name,
-            "kind": finding["kind"],
-            "count": finding["count"],
-            "threshold": finding["threshold"],
-            "window_minutes": finding["window_minutes"],
-            "user_id": finding["user_id"],
-            "audit_id": str(entry.pk),
-            "timestamp": entry.timestamp.isoformat(),
-        },
-        run_id=run_id,
-    )
-    return entry
+    """Decide one candidate and send only its own webhook after commit."""
+    return _record_one(facility, finding, notify=True, run_id=run_id)
 
 
-def _lock_finding_accounts(findings) -> None:
+def _lock_finding_accounts(findings) -> dict:
     """Take the immediate alarm's account lock before the duplicate check (Refs #3316).
 
     The immediate alarm holds this lock from detection to its write, so a scan
@@ -760,9 +749,206 @@ def _lock_finding_accounts(findings) -> None:
     """
     from core.models import User
 
-    user_ids = sorted({finding["user_id"] for finding in findings if finding["user_id"] is not None})
-    if user_ids:
-        list(User.objects.select_for_update(no_key=True).filter(pk__in=user_ids).order_by("pk").values_list("pk"))
+    user_ids = {finding["user_id"] for finding in findings if finding["user_id"] is not None}
+    accounts = (
+        User.objects.select_for_update(no_key=True, of=("self",))
+        .prefetch_related("facility")
+        .filter(pk__in=user_ids)
+        .order_by("pk")
+    )
+    return {account.pk: account for account in accounts}
+
+
+# Heuristics that count an account's rows by :func:`_sign_in_scope`.
+SIGN_IN_KINDS = frozenset(
+    {"failed_login_burst", "mfa_failure_burst", "distributed_login_attack", "super_admin_bruteforce"}
+)
+_SIGN_IN_FAILURES = (
+    AuditLog.Action.LOGIN_FAILED,
+    AuditLog.Action.MFA_FAILED,
+    AuditLog.Action.WEBAUTHN_FAILED,
+)
+
+
+def _sign_in_scopes(kind: str, account) -> list:
+    """The scopes that count *account*'s rows for *kind* now, its own first (Refs #3316).
+
+    ``None`` is the system scan. It counts every row of a system account, and
+    the system chain's rows of an account without a facility; the account's
+    facility counts its other central rows. Rows in a facility's chain count
+    there, so that facility follows. The account alarm concerns system
+    accounts only.
+    """
+    from core.models import Facility, User
+
+    if account.role == User.Role.SUPER_ADMIN:
+        return [None]
+    if kind == "super_admin_bruteforce":
+        return []
+    short_minutes = _get_threshold("BREACH_DETECTION_WINDOW_MINUTES", 60)
+    long_minutes = _get_threshold("BREACH_DETECTION_LONG_WINDOW_MINUTES", 1440)
+    chains = (
+        AuditLog.objects.filter(
+            user=account,
+            facility__isnull=False,
+            action__in=_SIGN_IN_FAILURES,
+            timestamp__gte=_window_cutoff(max(short_minutes, long_minutes)),
+        )
+        .exclude(facility_id=account.facility_id)
+        .values("facility_id")
+    )
+    return [account.facility, *Facility.objects.filter(pk__in=chains).order_by("pk")]
+
+
+def _sign_in_burst(kind: str, scope, account) -> dict | None:
+    """Count *kind* for one account in one scope, from the rows as they are now."""
+    if kind == "super_admin_bruteforce":
+        findings = detect_super_admin_login_bursts(account) if scope is None else []
+    elif kind == "distributed_login_attack":
+        findings = detect_distributed_login_attack(scope, user=account)
+    elif kind == "mfa_failure_burst":
+        findings = detect_mfa_failure_burst(scope, user=account)
+    else:
+        findings = detect_failed_login_burst(scope, user=account)
+    return findings[0] if findings else None
+
+
+def _sign_in_alarm_exists(kind: str, user_id) -> bool:
+    """One sign-in alarm per kind and account stands for 24 hours, in any chain (Refs #3316).
+
+    Like an alarm in the same chain, it stands for the ongoing pattern
+    against the account: neither a changed count nor further attempts raise
+    a second one within the 24 hours, also not in the chain that reports the
+    account after a change of its role or facility. The alarm names the
+    account, not the individual attempts that were counted, so a
+    second alarm could not be told from a repeat of the first.
+    """
+    return AuditLog.objects.filter(
+        action=AuditLog.Action.SECURITY_VIOLATION,
+        user_id=user_id,
+        detail__kind=kind,
+        timestamp__gte=timezone.now() - timedelta(hours=24),
+    ).exists()
+
+
+def _write_alarm(scope, account, finding: dict) -> AuditLog:
+    """Write the SECURITY_VIOLATION row of a finding to its scope's chain."""
+    if scope is None:
+        return audit_security_violation(
+            None,
+            account,
+            target_type="System",
+            target_id=None,
+            reason=finding["kind"],
+            kind=finding["kind"],
+            count=finding["count"],
+            threshold=finding["threshold"],
+            window_minutes=finding["window_minutes"],
+            source_ip=finding.get("source_ip"),
+        )
+    return audit_security_violation(
+        scope,
+        account,
+        target_type="Facility",
+        target_id=scope.pk,
+        reason=finding["kind"],
+        kind=finding["kind"],
+        count=finding["count"],
+        threshold=finding["threshold"],
+        window_minutes=finding["window_minutes"],
+    )
+
+
+def _chain_order(scope) -> tuple:
+    """Sort key of a scope's chain lock, as every writer of several chains takes them (Refs #2019)."""
+    from core.services.audit.chain import advisory_lock_id
+
+    facility_id = scope.pk if scope is not None else None
+    return (advisory_lock_id(facility_id) or 0, str(facility_id))
+
+
+def _lock_chains(scopes) -> None:
+    """Take the chain lock of every scope in key order, before the transaction's first alarm row (Refs #3258).
+
+    The audit prune holds the chain lock of one chain and then needs SHARE
+    ROW EXCLUSIVE on ``core_auditlog`` to delete. After its first row a
+    writer holds ROW EXCLUSIVE there, so it must not wait for a further
+    chain lock: both would wait for each other. Writing a row takes its
+    chain lock again, which the transaction then holds already.
+    """
+    from core.services.audit.chain import advisory_lock_name
+
+    if connection.vendor != "postgresql":
+        return
+    chains = {scope.pk if scope is not None else None: scope for scope in scopes}
+    with connection.cursor() as cur:
+        for scope in sorted(chains.values(), key=_chain_order):
+            cur.execute(
+                "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                [advisory_lock_name(scope.pk if scope is not None else None)],
+            )
+
+
+def _record_candidates(by_scope, *, include_marker=False) -> list[AuditLog]:
+    """Decide both scans together, before writing to any chain (Refs #3316, #3258)."""
+    from core.models import User
+
+    candidates = {}
+    other = []
+    for scope, findings in by_scope.items():
+        for finding in findings:
+            if finding["kind"] in SIGN_IN_KINDS and finding["user_id"] is not None:
+                candidates[finding["kind"], finding["user_id"]] = finding
+            else:
+                other.append((scope, finding))
+
+    # Also the accounts of the other findings: their alarm rows reference them. An
+    # account change holds its account and then needs the chain lock (Refs #3316).
+    accounts = _lock_finding_accounts([*candidates.values(), *(finding for _, finding in other)])
+    sign_ins = []
+    for kind, user_id in candidates:
+        account = accounts.get(user_id)
+        if account is not None:
+            sign_ins.append((kind, account, _sign_in_scopes(kind, account)))
+
+    scopes = [scope for scope, _ in other]
+    # A facility can also count central failures after a demotion.
+    if include_marker or sign_ins:
+        scopes.append(None)
+    for _, _, destinations in sign_ins:
+        scopes.extend(destinations)
+    _lock_chains(scopes)
+
+    # The alarm records the snapshot of this final count. After a promotion, a writer
+    # in the former facility can still commit another failure before the alarm insert.
+    entries = []
+    for kind, account, destinations in sign_ins:
+        if _sign_in_alarm_exists(kind, account.pk):
+            continue
+        for scope in destinations:
+            burst = _sign_in_burst(kind, scope, account)
+            if burst is not None:
+                entries.append(_write_alarm(scope, account, burst))
+                break
+    for scope, finding in other:
+        if scope is None:
+            if not _already_reported_system(finding):
+                entries.append(_write_alarm(None, None, finding))
+        elif not _already_reported(scope, finding):
+            account = User.objects.filter(pk=finding["user_id"]).first()
+            entries.append(_write_alarm(scope, account, finding))
+    return entries
+
+
+def _record_one(scope, finding, *, notify, run_id):
+    # A sign-in decision may read and write a different chain.
+    with _chain_scope(None if finding["kind"] in SIGN_IN_KINDS else scope):
+        entries = _record_candidates({scope: [finding]})
+    if not entries:
+        return None
+    if notify:
+        transaction.on_commit(partial(_deliver_scan, (), entries, run_id=run_id))
+    return entries[0]
 
 
 def _already_reported_system(finding: dict) -> bool:
@@ -793,132 +979,176 @@ def _already_reported_system(finding: dict) -> bool:
 def record_system_finding(finding: dict, *, notify=True, run_id: str | None = None) -> AuditLog | None:
     """Record a facility-less finding, retaining a known target account.
 
-    Deduplicate by kind, account and source IP. Scheduled scans may notify
-    through the existing hardened webhook; immediate login alarms never do.
+    A finding about an account is decided under the account lock like every
+    sign-in alarm and goes to the scope that reports it now (Refs #3316).
+    Deduplicate anonymous findings by kind and source IP. Scheduled scans may
+    notify through the existing hardened webhook, after the commit; an
+    immediate login alarm never does, the next scan delivers it.
     """
-    from core.models import User
-
-    with transaction.atomic():
-        _lock_finding_accounts([finding])
-        if _already_reported_system(finding):
-            return None
-        user = (
-            User.objects.filter(pk=finding["user_id"], role=User.Role.SUPER_ADMIN).first()
-            if finding["user_id"] is not None
-            else None
-        )
-        entry = audit_security_violation(
-            None,
-            user,
-            target_type="System",
-            target_id=None,
-            reason=finding["kind"],
-            kind=finding["kind"],
-            count=finding["count"],
-            threshold=finding["threshold"],
-            window_minutes=finding["window_minutes"],
-            source_ip=finding.get("source_ip"),
-        )
-    if notify:
-        _notify(
-            entry,
-            {
-                "facility": None,
-                "kind": finding["kind"],
-                "count": finding["count"],
-                "threshold": finding["threshold"],
-                "window_minutes": finding["window_minutes"],
-                "user_id": finding["user_id"],
-                "source_ip": finding.get("source_ip"),
-                "audit_id": str(entry.pk),
-                "timestamp": entry.timestamp.isoformat(),
-            },
-            run_id=run_id,
-        )
-    return entry
+    return _record_one(None, finding, notify=notify, run_id=run_id)
 
 
-def run_all_detections(facility, *, run_id: str | None = None) -> list[AuditLog]:
-    """Fuehrt alle facility-gescopten Heuristiken aus, schreibt Findings, gibt
-    geschriebene Eintraege zurueck. Die installationsweiten (facility-losen)
-    Heuristiken laufen separat ueber ``run_system_detections``."""
-    # Refs #2719: retry before detecting, so a delivery that fails in this
-    # run gets its next attempt in the next run, not twice in one run.
-    _redeliver_open(facility, run_id=run_id)
-    new_entries: list[AuditLog] = []
-    for detector in (
-        detect_failed_login_burst,
-        detect_mfa_failure_burst,
-        detect_mass_export,
-        detect_mass_delete,
-        detect_mass_client_destruction,
-        detect_distributed_login_attack,
-    ):
-        for finding in detector(facility):
-            entry = record_finding(facility, finding, run_id=run_id)
-            if entry is not None:
-                new_entries.append(entry)
-    return new_entries
+def run_all_detections(facility, *, run_id: str | None = None, collect=None) -> list[AuditLog]:
+    """Scan a facility alone, or as one step of a full scan, which passes ``collect``.
 
+    In a full scan each detector commits its alarms before the next runs.
+    If a later detector fails, the rows may have left the short window by
+    the next run, which would then never warn (Refs #3316).
+    Inside an outer transaction the candidates are only collected, for one
+    decision at the end. The chains in ``collect`` get their open alarms
+    delivered by the system scan.
+    """
+    from core.services.system import rls_bypass_for_read
 
-def _run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
-    """Reine Detection-Schleife (ohne GUC-Handling) — der ``facility=NULL``-Read
-    UND die facility-losen Writes muessen im ``app.is_super_admin``-Scope laufen
-    (siehe ``run_system_detections``)."""
-    # Account heuristics with ``None`` read the system accounts' rows in every chain.
-    findings = (
-        *detect_anonymous_login_bursts(),
-        *detect_super_admin_login_bursts(),
-        *detect_failed_login_burst(None),
-        *detect_mfa_failure_burst(None),
-        *detect_distributed_login_attack(None),
-    )
-    # Account locks come before any write to the system chain, in the same
-    # order as an immediate alarm takes them (Refs #3316).
-    _lock_finding_accounts(findings)
-    _redeliver_open(None, run_id=run_id)
-    new_entries: list[AuditLog] = []
-    for finding in findings:
-        entry = record_system_finding(finding, run_id=run_id)
-        if entry is not None:
-            new_entries.append(entry)
-    return new_entries
-
-
-def run_system_detections(*, run_id: str | None = None) -> list[AuditLog]:
-    """Fuehrt die installationsweiten (facility-losen) Heuristiken aus (Refs #1368).
-
-    Einmal pro Scan-Lauf, NICHT je Facility. Setzt den ``app.is_super_admin``-
-    GUC, damit die ``facility=None``-AuditLog-Zeilen (Fehlversuche gegen
-    unbekannte Usernames) unter RLS sichtbar sind (Read) und der facility-lose
-    SECURITY_VIOLATION geschrieben werden kann — dieselbe sanktionierte Bypass-
-    Mechanik wie im ``/system/``-Bereich (Migration 0085). Unter einer
-    SUPERUSER/BYPASSRLS-Cron-Rolle ist das GUC-Setzen ein harmloser No-Op.
-
-    Der Bypass wird — analog zu ``chain._system_chain_latest_link_raw`` — TRANSAKTIONS-
-    LOKAL (``SET LOCAL``/``is_local=true``) innerhalb einer ``transaction.atomic``
-    gesetzt und im ``finally`` auf den Vorwert zurueckgesetzt. So bleibt das
-    Superuser-GUC NICHT auf einer (gepoolten) Connection stehen — ``run_system_
-    detections`` ist eine exportierte Funktion und koennte kuenftig auf einer
-    Web-/Test-Connection laufen (latenter Privilege-Leak sonst). Read UND Writes
-    laufen bewusst INNERHALB des GUC-Scopes, sonst saehen die ``facility=NULL``-
-    Reads unter RLS nichts."""
-    if connection.vendor != "postgresql":
-        # Ohne Postgres kein RLS/GUC — direkt ausfuehren.
-        return _run_system_detections(run_id=run_id)
-
-    with connection.cursor() as cur:
-        cur.execute("SELECT current_setting('app.is_super_admin', true)")
-        previous = cur.fetchone()[0] or ""
-    with transaction.atomic(), connection.cursor() as cur:
-        if _webhook_configured():
-            # Overlapping scans must read delivery state after the first scan commits.
-            cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", ["system-breach-delivery"])
-        cur.execute("SELECT set_config('app.is_super_admin', 'true', true)")
+    sign_in_detectors = (detect_failed_login_burst, detect_mfa_failure_burst, detect_distributed_login_attack)
+    mass_detectors = (detect_mass_export, detect_mass_delete, detect_mass_client_destruction)
+    if collect is not None and transaction.get_autocommit():
+        entries: list[AuditLog] = []
+        first_error = None
         try:
-            return _run_system_detections(run_id=run_id)
+            for detect_sign_in in sign_in_detectors:
+                # A system account can be a candidate here, but only the system chain can warn about it.
+                with rls_bypass_for_read():
+                    found = detect_sign_in(facility, candidates=True)
+                if found:
+                    with _chain_scope(None):
+                        entries.extend(_record_candidates({facility: found}))
+        except Exception as exc:
+            # Keep the sign-in sequence fail-fast, but still check every independent mass alarm.
+            first_error = exc
+        for detect_mass in mass_detectors:
+            try:
+                found = detect_mass(facility)
+                if found:
+                    with _chain_scope(facility):
+                        entries.extend(_record_candidates({facility: found}))
+            except Exception as exc:
+                if first_error is None:
+                    first_error = exc
+        if first_error is not None:
+            raise first_error
+        collect[facility] = []
+        for entry in entries:
+            # The account may have moved to a facility that this run does not scan.
+            collect.setdefault(entry.facility, [])
+        return entries
+
+    # An outer transaction needs all its chain locks before the first insert.
+    with rls_bypass_for_read():
+        findings = [finding for detect_sign_in in sign_in_detectors for finding in detect_sign_in(facility)]
+    for detect_mass in mass_detectors:
+        findings.extend(detect_mass(facility))
+    if collect is not None:
+        collect[facility] = findings
+        return []
+    with _chain_scope(None):
+        entries = _record_candidates({facility: findings})
+    transaction.on_commit(partial(_deliver_scan, (facility,), entries, run_id=run_id))
+    return entries
+
+
+def _run_system_detections(*, run_id: str | None = None, collected=None) -> list[AuditLog]:
+    """Complete the candidates under the system RLS context before taking any account locks."""
+    # Only the combined scan needs to cover accounts that left a facility since its scan.
+    full_scan = collected is not None
+    system = [
+        *detect_anonymous_login_bursts(),
+        *detect_super_admin_login_bursts(candidates=full_scan),
+        *detect_failed_login_burst(None, candidates=full_scan),
+        *detect_mfa_failure_burst(None, candidates=full_scan),
+        *detect_distributed_login_attack(None, candidates=full_scan),
+    ]
+    return _record_candidates({**(collected or {}), None: system}, include_marker=full_scan)
+
+
+# Serialises the system scans while a webhook is configured; the same key
+# across releases (Refs #2719).
+SYSTEM_DELIVERY_LOCK = "system-breach-delivery"
+
+
+@contextmanager
+def _chain_scope(scope):
+    """Use one transaction-local RLS context and restore the caller's even inside an outer transaction."""
+    if connection.vendor != "postgresql":
+        with transaction.atomic():
+            yield
+        return
+    setting, value = ("app.is_super_admin", "true") if scope is None else ("app.current_facility_id", str(scope.pk))
+    with transaction.atomic(), connection.cursor() as cur:
+        cur.execute("SELECT current_setting(%s, true)", [setting])
+        previous = cur.fetchone()[0] or ""
+        cur.execute("SELECT set_config(%s, %s, true)", [setting, value])
+        try:
+            yield
         finally:
-            # is_local=true: gilt fuer die laufende Transaktion; wird beim Commit
-            # ohnehin verworfen — der explizite Restore spiegelt das chain.py-
-            # Save/Restore-Muster und haelt den Vorwert waehrend der Transaktion.
-            cur.execute("SELECT set_config('app.is_super_admin', %s, true)", [previous])
+            if not connection.needs_rollback:
+                cur.execute("SELECT set_config(%s, %s, true)", [setting, previous])
+
+
+def _delivery_lock(scope) -> str:
+    """Name of the session lock that serialises the webhook deliveries of one chain."""
+    return SYSTEM_DELIVERY_LOCK if scope is None else f"facility-breach-delivery-{scope.pk}"
+
+
+def _deliver(scope, *, run_id: str | None = None, only=None) -> None:
+    """Send the webhooks of one chain's open alarms: the one delivery rule (Refs #3316).
+
+    Runs after the commit of the alarms, so no account or chain lock is
+    held: an immediate alarm or an administrative change of an account does
+    not wait for a webhook request. One attempt per stored alarm that no
+    attempt delivered yet and that this run did not attempt, new or older;
+    ``only`` limits the attempts to those alarms. A session lock per chain
+    keeps overlapping runs apart without a transaction: the second reads
+    the delivery state after the first recorded its attempts, so no alarm is
+    sent twice. It is taken while this session holds no other lock, and
+    only a chain lock follows it. Each attempt records its outcome in its
+    own short transaction under the chain's RLS context, so no request
+    holds a chain lock either.
+    """
+    serialised = connection.vendor == "postgresql"
+    if serialised:
+        with connection.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))", [_delivery_lock(scope)])
+    try:
+        with _chain_scope(scope):
+            queue = _open_deliveries(scope, run_id=run_id)
+        for entry in queue:
+            if only is not None and entry.pk not in only:
+                continue
+            error_details: dict = {}
+            # The first delivery sends what a retry sends: the stored entry.
+            delivered = _post_webhook(_payload_from_entry(entry), error_details=error_details)
+            with _chain_scope(scope):
+                _record_delivery(entry, delivered, error_details, run_id)
+    finally:
+        if serialised:
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", [_delivery_lock(scope)])
+
+
+def _deliver_scan(scopes, entries, *, run_id: str | None) -> None:
+    """Catch up scanned chains and deliver only the new alarms handed to other chains."""
+    if not _webhook_configured():
+        return
+    queues: dict = dict.fromkeys(scopes)
+    for entry in entries:
+        if entry.facility not in scopes:
+            queues.setdefault(entry.facility, set()).add(entry.pk)
+    for scope, only in queues.items():
+        _deliver(scope, run_id=run_id, only=only)
+
+
+def run_system_detections(*, run_id: str | None = None, collected=None) -> list[AuditLog]:
+    """Decide the system and any collected facility candidates together, then deliver after commit."""
+    with _chain_scope(None):
+        if connection.vendor == "postgresql" and _webhook_configured():
+            # Keep overlapping system scans serialised across releases (Refs #2719).
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", [SYSTEM_DELIVERY_LOCK])
+        if collected is None:
+            entries = _run_system_detections(run_id=run_id)
+        else:
+            entries = _run_system_detections(run_id=run_id, collected=collected)
+    scopes = (*(collected or {}), None)
+    transaction.on_commit(partial(_deliver_scan, scopes, entries, run_id=run_id))
+    return entries

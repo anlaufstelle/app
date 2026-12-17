@@ -1,10 +1,14 @@
 # Offline snapshot keys — lifetime, revocation check and demo bootstrap
 
-This excerpt translates the offline key lifetime, revocation check and demo key addenda of the German source.
+This excerpt translates the offline key lifetime, revocation check, task assignment and demo key addenda of the German source.
 
 **Offline key and revocation check** (#2528). The non-extractable `CryptoKey` derived from the password and server salt remains stored in browser IndexedDB across tab, browser and device restarts. “Non-extractable” prevents export through WebCrypto; protecting the stored key against access to the browser profile depends on **device encryption and screen locking**, which are mandatory for offline devices. Derivation freezes an absolute deadline using the facility's `session_absolute_hours` (default 12 hours). Activity and navigation never extend it. The app checks on load, before decryption/storage/replay, on tab return and every 60 seconds. At expiry it removes the key and displays “Offline key expired — please sign in online”; unsent work stays encrypted and becomes readable after another online sign-in with the same password and salt. The idle window still applies separately. Missing or invalid expiry metadata blocks access; bundles without valid `expiresAt` are expired. An observed backwards device clock locks the key, but clock manipulation remains a residual risk. A powered-off app cannot remotely delete the key.
 
 An HTTP/network/processing error fetching revocations (including 500/429), or an invalid response structure, pauses queue and edit replay: “Synchronization is waiting for the revocation check”. The blocking state is stored in local IndexedDB. Each replay run also requires its own fresh, structurally valid, successfully applied and persisted revocation check; an earlier approval never authorizes a later run or another tab, even when metadata writes and fallback deletion both fail. Missing or unreadable metadata blocks replay; recovery from a read failure also requires another successful check. The next sync sequence checks again, as does a direct save from the offline client record. A failed check preserves unsent work in encrypted form. Existing idempotency keys remain intact, and the server gates (422 for revoked people, 409 for status conflicts) remain authoritative. Device encryption does not replace these server checks.
+
+## Offline task assignments
+
+The person and facility snapshots keep separate `assignable_users` lists (#3316). Each task in a person snapshot (schema 5) also carries `assigned_to_visible`. The account ID filter requires `assigned_to_visible: true`. If the account IDs match, the server task’s boolean value applies. If the IDs differ or the server value is missing, the newer list according to `generatedAt` applies, including for local-only tasks. Only snapshots that can be decrypted, have not expired and contain an account list count. If the timestamps match, are missing or cannot be parsed, both valid lists must include the ID. If only one list is valid, that list decides. For tasks without a person or a valid person snapshot, only the facility list can apply. Without a valid list, there is no match. An HTTP 304 leaves the corresponding snapshot unchanged. A facility sync updates neither the person snapshot nor the choices in an open task form.
 
 ## Addendum: Demo key after starting the demo
 
@@ -14,5 +18,5 @@ Seed and offline bootstrap use the same runtime constant in `core.demo`. Every a
 
 <!-- translation-source: docs/adr/022-offline-snapshot-keys.md -->
 <!-- translation-version: v0.99.14 -->
-<!-- translation-date: 2026-12-06 -->
-<!-- source-hash: 72555855f2083d96fe4ee3fb57bf8e2fb19354b0 -->
+<!-- translation-date: 2026-12-17 -->
+<!-- source-hash: 5f6e21603f474c2717107a978f114dbc0ad2e8f7 -->

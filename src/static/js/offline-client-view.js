@@ -303,7 +303,13 @@
                             const isRejectedEdit = isDead && ev.deadReason === "invalid" && ev.was_new !== true;
                             const mayEdit = isDead ? isRejectedEdit && ev.can_edit === true : ev.can_edit || isUnsynced;
                             const hidden = new Set(ev.hidden_read_slugs || []);
-                            const readSlugs = Object.keys(fields).filter((slug) => !hidden.has(slug) && metadata.get(slug)?.show_in_read_views !== false);
+                            // A local draft can outlive the permission to read one of its fields.
+                            const isLocal = ev.is_local_copy === true || isUnsynced || isConflict || isDead;
+                            const readSlugs = Object.keys(fields).filter((slug) => {
+                                if (hidden.has(slug)) return false;
+                                const show = metadata.get(slug)?.show_in_read_views;
+                                return isLocal ? show === true : show !== false;
+                            });
                             return Object.assign({}, ev, {
                                 // Alpine treats an undefined dotted x-bind as a present disabled attribute.
                                 active_legal_hold: Boolean(ev.active_legal_hold),

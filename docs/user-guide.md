@@ -1123,7 +1123,9 @@ Die installierte App verhält sich wie ein normales Programm und ist über das S
 
 Lehnt der Server eine bereits lokal gespeicherte Änderung beim Abgleich wegen einer Sperre ab, bleibt der Entwurf auf dem Gerät. Öffnen Sie `/offline/conflicts/` und prüfen Sie den Hinweis unter **Nicht übertragbar**. Wählen Sie **Erneut versuchen** erst, wenn die Sperre aufgehoben wurde. **Verwerfen** entfernt Ihre lokale Änderung.
 
-**Offline-Aufgaben.** In der Aufgabenanlage sind die lokal vorbereiteten Dokumentationstypen mit ihren Feldern auswählbar. Erfassen Sie Details in den vorgesehenen Feldern. Der Titel wird unverschlüsselt gespeichert.
+**Offline-Aufgaben.** Die Personenakte und die Einrichtung werden getrennt abgeglichen. Bei aktuellen Kopien findet der Filter nach Konto-ID auch lokale Aufgaben nur über sichtbare Konten. Wählen Sie unter „Zugewiesen an“ die Option „Alle“, um auch Aufgaben mit verborgener Zuweisung zu sehen. Bereits geöffnete Akten und Formulare können noch alte Namen zeigen. Prüfen Sie nach einem Rollenwechsel die Zuweisung online.
+
+In der Aufgabenanlage unter `/workitems/new/` sind die lokal vorbereiteten Dokumentationstypen mit ihren Feldern auswählbar. Erfassen Sie Details in den vorgesehenen Feldern. Der Titel wird unverschlüsselt gespeichert.
 
 „Letzter Kontakt“ in Personenliste und Offline-Bundle sowie die Reihenfolge der Personenauswahl berücksichtigen nur nicht gelöschte Kontakte, deren Dokumentationstyp für die eigene Rolle sichtbar ist. Ohne sichtbaren Kontakt bleibt der Wert leer. Auch Kontakte vor dem 90-Tage-Fenster der Bundle-Ereignisliste zählen für diesen Wert.
 

@@ -185,3 +185,69 @@ class TestAdminPasswordChangeAtomicity:
         staff_user.refresh_from_db()
         assert staff_user.password == old_hash
         assert _credential_entries(staff_user).count() == 0
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAdminPasswordChangeOfAnAccountDemotedMeanwhile:
+    """Refs #3316: a facility admin does not reach a system account assigned
+    to the facility. The locked read finds no target; a second connection
+    demotes the account and commits before the password form is processed.
+    The account came into reach without the lock, so the request must not
+    change it: a change there would skip the audit row."""
+
+    def test_the_request_is_refused_and_the_password_stays(self, client, admin_user, facility, monkeypatch):
+        import threading
+
+        from django.db import connections
+        from django.http import Http404
+
+        from core.admin.users import UserAdmin
+        from core.models import User
+
+        system_account = User.objects.create_user(
+            username="assigned-system-account",
+            role=User.Role.SUPER_ADMIN,
+            facility=facility,
+            password="Startwert-5521-ab",
+        )
+        old_hash = system_account.password
+        observed: dict[str, object] = {}
+        original_locked_user = UserAdmin._locked_user
+
+        def demote():
+            try:
+                User.objects.filter(pk=system_account.pk).update(role=User.Role.STAFF)
+                observed["demotion"] = "committed"
+            except Exception as exc:  # noqa: BLE001 - the outcome is asserted below
+                observed["demotion"] = type(exc).__name__
+            finally:
+                connections.close_all()
+
+        def locked_user_then_demotion(self, request, object_id):
+            locked = original_locked_user(self, request, object_id)
+            observed["locked"] = locked
+            demoting = threading.Thread(target=demote)
+            demoting.start()
+            demoting.join(timeout=30)
+            return locked
+
+        monkeypatch.setattr(UserAdmin, "_locked_user", locked_user_then_demotion)
+        client.force_login(admin_user)
+
+        try:
+            response = client.post(
+                _password_url(system_account),
+                {"password1": NEW_PASSWORD, "password2": NEW_PASSWORD, "usable_password": "true"},
+            )
+            outcome = response.status_code
+        except Http404:
+            outcome = 404
+
+        assert observed["locked"] is None
+        assert observed["demotion"] == "committed"
+        assert outcome == 404
+        system_account.refresh_from_db()
+        assert system_account.role == User.Role.STAFF
+        assert system_account.password == old_hash
+        assert not system_account.check_password(NEW_PASSWORD)
+        assert _credential_entries(system_account).count() == 0

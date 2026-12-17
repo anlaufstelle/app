@@ -11,13 +11,19 @@ gibt es genau **einen** Ort, an dem das passieren muss:
 ``core/admin_site.AnlaufstelleAdminSite``.
 """
 
+import dataclasses
+import functools
 import logging
 
 from django.contrib import messages
+from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.utils import model_ngettext, unquote
+from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
 from django.db.models import Q
+from django.utils.html import format_html
+from django.utils.text import smart_split, unescape_string_literal
 from django.utils.translation import gettext as _
 
 from core.models import Facility, User
@@ -174,6 +180,56 @@ class AdminReadAuditMixin:
         return super().get_search_results(request, queryset, search_term)
 
 
+# Form field and signing salt of the proof which rows the confirmation page of
+# the delete action listed (Refs #3258).
+_SELECTION_PROOF = "_confirmed_selection"
+_SELECTION_PROOF_SALT = "core.admin.bulk-deletion.listed-rows"
+_CONFIRMATION_MARKER = b'<input type="hidden" name="post" value="yes">'
+
+
+def _bulk_deletion_of_the_confirmed_rows(delete_selected):
+    """Django's delete action, bound to the rows its confirmation page listed (Refs #3258).
+
+    The confirmation page carries a signed proof of the rows it listed. The
+    confirmed deletion takes its locks first and hands Django only the rows
+    that are locked, still within the admin's reach and among the listed
+    ones. Django counts, logs and reports exactly the rows it then deletes;
+    a row promoted out of reach before the lock is neither logged nor
+    counted as deleted, and a posted row the page did not list stays. Listed
+    rows that left the admin's reach count in one warning, also when none is
+    left to delete. Without a valid proof nothing is deleted and the page
+    asks again.
+    """
+
+    @functools.wraps(delete_selected)
+    def action(modeladmin, request, queryset):
+        if not request.POST.get("post"):
+            return modeladmin._confirmation_page(delete_selected, request, queryset)
+        confirmed = modeladmin._confirmed_selection(request)
+        if confirmed is None:
+            modeladmin.message_user(
+                request,
+                _("Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."),
+                messages.WARNING,
+            )
+            request.POST = request.POST.copy()
+            del request.POST["post"]
+            return modeladmin._confirmation_page(delete_selected, request, queryset)
+        with transaction.atomic():
+            objects, skipped = modeladmin._lock_bulk_deletion(request, queryset.filter(pk__in=confirmed))
+            modeladmin._warn_skipped(request, skipped)
+            request._locked_bulk_deletion = objects
+            try:
+                response = delete_selected(
+                    modeladmin, request, queryset.model._base_manager.filter(pk__in=[obj.pk for obj in objects])
+                )
+            finally:
+                del request._locked_bulk_deletion
+        return response
+
+    return action
+
+
 class AdminWriteAuditMixin:
     """Audit admin mutations atomically, including bulk deletion and inlines."""
 
@@ -226,6 +282,92 @@ class AdminWriteAuditMixin:
             # exist; the view's transaction, with its log entry, rolled back.
             return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
 
+    def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
+        actions = super().get_actions(request, action_location=action_location)
+        deletion = actions.get("delete_selected")
+        if deletion is not None:
+            actions["delete_selected"] = dataclasses.replace(
+                deletion, func=_bulk_deletion_of_the_confirmed_rows(deletion.func)
+            )
+        return actions
+
+    def _selection_salt(self, request):
+        # Signing protects integrity but leaves the payload readable. Keep the session key out of it.
+        facility = getattr(request, "current_facility", None)
+        session = getattr(request, "session", None)
+        return ":".join(
+            (
+                _SELECTION_PROOF_SALT,
+                self.opts.label,
+                str(request.user.pk),
+                str(getattr(facility, "pk", "")),
+                getattr(session, "session_key", None) or "",
+            )
+        )
+
+    def _selection_proof(self, request, pks):
+        return signing.dumps(sorted(map(str, pks)), salt=self._selection_salt(request), compress=True)
+
+    def _confirmed_selection(self, request):
+        """Return the signed selection from this administrator's confirmation page."""
+        try:
+            rows = signing.loads(request.POST.get(_SELECTION_PROOF, ""), salt=self._selection_salt(request))
+        except signing.BadSignature:
+            return None
+        return {self.model._meta.pk.to_python(value) for value in rows}
+
+    def _bind_confirmation(self, request, response, pks):
+        """Put the proof of the listed rows into the form of Django's confirmation page."""
+        if not hasattr(response, "add_post_render_callback"):
+            return
+
+        def add_proof(rendered):
+            field = format_html('<input type="hidden" name="{}" value="{}">', _SELECTION_PROOF, proof).encode()
+            rendered.content = rendered.content.replace(_CONFIRMATION_MARKER, field + _CONFIRMATION_MARKER)
+
+        proof = self._selection_proof(request, pks)
+        response.add_post_render_callback(add_proof)
+
+    def _confirmation_page(self, delete_selected, request, queryset):
+        response = delete_selected(self, request, queryset)
+        if response is not None:
+            self._bind_confirmation(request, response, [obj.pk for obj in queryset])
+        return response
+
+    def _listed_selection(self, request):
+        """The confirmed rows of a confirmed deletion, empty without a valid proof."""
+        if request.method != "POST" or not request.POST.get("post"):
+            return set()
+        return self._confirmed_selection(request) or set()
+
+    def _chosen_rows_out_of_reach(self, request, read_first, kept):
+        """Count chosen rows that still exist but left the admin's queryset (Refs #3258).
+
+        Chosen are the rows the deletion read first and the rows the
+        confirmation page listed, both within the admin's queryset when they
+        were read; the action's queryset drops a row that left it before the
+        deletion reads it. Only the server's listing counts, so the key of a
+        row the admin never reached tells nothing about that row. A row still
+        in the admin's queryset left only the selection's filter and is no
+        skipped target.
+        """
+        chosen = (read_first | self._listed_selection(request)) - kept
+        if not chosen:
+            return 0
+        candidates = set(self.model._base_manager.filter(pk__in=chosen).values_list("pk", flat=True))
+        candidates.difference_update(self.get_queryset(request).filter(pk__in=candidates).values_list("pk", flat=True))
+        return len(candidates)
+
+    def _warn_skipped(self, request, skipped):
+        """One warning for the skipped targets of a bulk deletion, naming none of them."""
+        if skipped:
+            self.message_user(
+                request,
+                _("%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt.")
+                % {"count": skipped, "items": model_ngettext(self.opts, skipped)},
+                messages.WARNING,
+            )
+
     # Refs #3258: the lock order of every admin deletion, shared with the
     # audit prune, the event import, the anonymisation, the approval of
     # retention proposals and the MFA bulk action: protection gates, the
@@ -271,13 +413,16 @@ class AdminWriteAuditMixin:
         self._audit_admin_write(request, obj, "delete", [], target_id=target_id)
         super().delete_model(request, obj)
 
-    @transaction.atomic
-    def delete_queryset(self, request, queryset):
-        from core.services.audit.chain import advisory_lock_id, advisory_lock_name
+    def _lock_bulk_deletion(self, request, queryset):
+        """Take the locks of a bulk deletion up to its rows; return the rows to delete and the skipped count.
 
-        objects = list(queryset.order_by("pk"))
+        The caller's transaction holds the locks. The returned rows are
+        locked, read again under the lock and may be deleted by the admin;
+        until that transaction ends no other session changes or deletes them.
+        """
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
+        objects = list(queryset.order_by("pk"))
         protection_facilities = _configuration_facility_ids(objects)
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True)
@@ -301,19 +446,23 @@ class AdminWriteAuditMixin:
         # The object permission on the row as it is now, as in the single
         # deletion: the selection page checked it on the row it read first.
         # A row the admin may no longer delete stays, before any chain lock.
-        # A selection built from the admin's queryset, as the changelist
-        # builds it, has already dropped a row that left that queryset (an
-        # account promoted to super admin for a facility admin) without a
-        # warning.
+        # So does a chosen row that left the admin's queryset (an account
+        # promoted to super admin for a facility admin); both count as
+        # skipped, in one warning that names none of them (Refs #3258).
         denied = {obj.pk for obj in objects if not self.has_delete_permission(request, obj)}
-        if denied:
-            objects = [obj for obj in objects if obj.pk not in denied]
-            self.message_user(
-                request,
-                _("%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt.")
-                % {"count": len(denied), "items": model_ngettext(self.opts, len(denied))},
-                messages.WARNING,
-            )
+        skipped = len(denied) + self._chosen_rows_out_of_reach(request, set(selected), {obj.pk for obj in objects})
+        return [obj for obj in objects if obj.pk not in denied], skipped
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        from core.services.audit.chain import advisory_lock_id, advisory_lock_name
+
+        # The confirmed delete action took these locks before Django counted
+        # and logged the rows, and reported the skipped ones (Refs #3258).
+        objects = getattr(request, "_locked_bulk_deletion", None)
+        if objects is None:
+            objects, skipped = self._lock_bulk_deletion(request, queryset)
+            self._warn_skipped(request, skipped)
         for obj in objects:
             obj._admin_deletion_locked = True
         facility_ids = {obj.pk if isinstance(obj, Facility) else getattr(obj, "facility_id", None) for obj in objects}
@@ -419,16 +568,21 @@ class AccountNameAdminMixin:
         hidden = self._read_only_accounts(request, obj, fields)
         return fields + [self._masked_account(name) for name in sorted(hidden)]
 
-    def visible_account_search(self, request, queryset, search_term, relations):
-        """Search account names only where the facility may see them."""
+    def visible_account_match(self, request, term, relations):
+        """Match one search word in account names only where the facility may see them."""
         facility = getattr(request, "current_facility", None)
-        condition = None
+        condition = Q()
         for relation in relations:
-            match = visible_account_q(relation + "__", facility) & Q(
-                **{relation + "__username__icontains": search_term}
-            )
-            condition = match if condition is None else condition | match
-        return queryset.filter(condition)
+            condition |= visible_account_q(relation + "__", facility) & Q(**{relation + "__username__icontains": term})
+        return condition
+
+
+def search_terms(search_term):
+    """The words of an admin search, split and unquoted as Django's admin search does."""
+    for term in smart_split(search_term):
+        if term.startswith(('"', "'")) and term[0] == term[-1]:
+            term = unescape_string_literal(term)
+        yield term
 
 
 class RoleBasedPermissionMixin(AdminReadAuditMixin, AdminWriteAuditMixin):

@@ -167,12 +167,19 @@ def test_immediate_alarm_does_not_scan_another_accounts_burst(super_admin_user):
 
 @pytest.mark.parametrize("assigned", [True, False])
 def test_system_finding_does_not_associate_a_non_system_account(staff_user, assigned):
-    """A global finding naming a staff account records no account association.
+    """A global account alarm naming a staff account records nothing.
 
     x_record_system_finding__mutmut_6.
+
+    Changed requirement (Refs #3316): the system scan now checks under the
+    account lock whether the account is still its own to report. Before, it
+    recorded the alarm without the account and sent the account's id by
+    webhook all the same; now it leaves the account to its facility. The
+    alarm still never names a non-system account.
     """
     if not assigned:
         User.objects.filter(pk=staff_user.pk).update(facility=None)
+    _failures(staff_user, LOCKOUT_THRESHOLD, facility=None)
     finding = {
         "kind": "super_admin_bruteforce",
         "user_id": staff_user.pk,
@@ -183,10 +190,8 @@ def test_system_finding_does_not_associate_a_non_system_account(staff_user, assi
 
     entry = breach_detection.record_system_finding(finding, notify=False)
 
-    assert entry is not None
-    assert entry.user_id is None
-    assert entry.facility_id is None
-    assert _alarms().get().user_id is None
+    assert entry is None
+    assert not _alarms().exists()
 
 
 def test_immediate_alarm_retains_detection_metadata_without_a_webhook(super_admin_user, settings):

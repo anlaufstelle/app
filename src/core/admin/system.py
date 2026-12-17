@@ -9,7 +9,7 @@ from django.db import transaction
 from django.db.models import Q
 from unfold.admin import ModelAdmin
 
-from core.admin.mixins import AccountNameAdminMixin, FacilityScopedAdminMixin
+from core.admin.mixins import AccountNameAdminMixin, FacilityScopedAdminMixin, search_terms
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.facility_settings import SettingsAdminForm
 from core.models import AuditLog, Settings, StatisticsSnapshot
@@ -54,13 +54,19 @@ class AuditLogAdmin(AccountNameAdminMixin, FacilityScopedAdminMixin, ModelAdmin)
         if self._names_all_accounts(request) or not search_term:
             return super().get_search_results(request, queryset, search_term)
         # Refs #3316: hidden names and the detail of their rows find nothing.
+        # As in Django's search, every word has to match one of the fields.
         facility = getattr(request, "current_facility", None)
         shown = (Q(user__isnull=True) | visible_account_q("user__", facility)) & (
             Q(actor__isnull=True) | visible_account_q("actor__", facility)
         )
-        matches = self.visible_account_search(request, queryset, search_term, ("user", "actor"))
-        others = queryset.filter(Q(target_type__icontains=search_term) | (Q(detail__icontains=search_term) & shown))
-        return (matches | others).distinct(), True
+        for term in search_terms(search_term):
+            queryset = queryset.filter(
+                self.visible_account_match(request, term, ("user", "actor"))
+                | Q(target_type__icontains=term)
+                | (Q(detail__icontains=term) & shown)
+            )
+        # Every lookup follows a foreign key: no row matches twice.
+        return queryset, False
 
     def has_add_permission(self, request):
         return False

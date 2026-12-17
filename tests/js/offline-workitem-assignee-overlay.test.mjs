@@ -83,3 +83,43 @@ it("keeps the marker of an unchanged assignee and clears it for a new one", asyn
         [MOVED]: [VISIBLE, true, "modified"],
     });
 });
+
+function bundleWith(workitems) {
+    return {
+        client: { pk: PK, pseudonym: "Falke", is_active: true, last_contact: null },
+        cases: [],
+        events: [],
+        workitems,
+        document_types: [],
+        assignable_users: [{ pk: VISIBLE, name: "Team" }],
+        generated_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 3600_000).toISOString(),
+        ttl: 3600,
+        schema_version: store.BUNDLE_SCHEMA_VERSION,
+    };
+}
+
+it("keeps a hidden local assignee hidden after the server assigned someone else", async () => {
+    const GONE = "99";
+    await store.saveClientBundle(bundleWith([serverTask(KEPT), serverTask(MOVED)]));
+    // The form keeps the hidden assignee of a task edited only in its title.
+    await store.saveOfflineEdit(localEdit(KEPT, HIDDEN));
+    // An account picked from an earlier roster that the facility may no longer name.
+    await store.saveOfflineEdit(localEdit(MOVED, GONE));
+    // A second server copy: meanwhile the task went to an account the facility may name.
+    const reassigned = Object.assign(serverTask(KEPT), { assigned_to_pk: VISIBLE, assigned_to_visible: true });
+    const moved = Object.assign(serverTask(MOVED), { assigned_to_pk: VISIBLE, assigned_to_visible: true });
+    await store.saveClientBundle(bundleWith([reassigned, moved]));
+
+    const tasks = Object.fromEntries(
+        (await store.listOfflineWorkItemsAggregated()).map((task) => [
+            task.pk,
+            [task.assigned_to_pk, task.assigned_to_visible, task.localStatus],
+        ])
+    );
+
+    expect(tasks).toEqual({
+        [KEPT]: [HIDDEN, false, "modified"],
+        [MOVED]: [GONE, false, "modified"],
+    });
+});

@@ -5,14 +5,16 @@ Facilities und schreibt SECURITY_VIOLATION-AuditLog-Eintraege fuer
 neue Findings. Geeignet als Cron-Job (z.B. stuendlich).
 """
 
+from functools import partial
 from uuid import uuid4
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from core.models import AuditLog, Facility
 from core.services.audit import audit_event
 from core.services.compliance import run_all_detections, run_system_detections
-from core.services.compliance.breach_detection import count_failed_webhook_deliveries
+from core.services.compliance.breach_detection import _chain_scope, _webhook_configured, count_failed_webhook_deliveries
 
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
@@ -27,7 +29,12 @@ class Command(BaseCommand):
             "--facility",
             type=str,
             default=None,
-            help="Limit auf eine einzelne Facility per Name.",
+            help=(
+                "Check a single facility, given by name. This selects whose log is checked, not who is warned: "
+                "a sign-in warning goes to the place responsible for the account, its current facility first. "
+                "If an account reached the threshold in both logs after a move, the former facility gets no "
+                "second warning of its own, even if the run was started for it."
+            ),
         )
 
     def handle(self, *args, **options):
@@ -59,24 +66,20 @@ class Command(BaseCommand):
                 raise CommandError(f"Facility '{facility_name}' not found.")
 
         total = 0
+        collected: dict | None = None if facility_name else {}
         for facility in facilities:
-            entries = run_all_detections(facility, run_id=run_id)
+            entries = run_all_detections(facility, run_id=run_id, collect=collected)
             total += len(entries)
             for entry in entries:
-                self.stdout.write(
-                    f"  [{facility.name}] {entry.detail.get('kind')} - count={entry.detail.get('count')} "
-                    f"(audit_id={entry.pk})"
-                )
+                self._report(entry)
 
         # Refs #1368: installationsweite Heuristiken (Bursts gegen unbekannte
         # Usernames haben keine Facility) — einmal pro Lauf, nicht je Facility.
         # Nur beim Voll-Lauf (ohne ``--facility``-Einschraenkung).
         if not facility_name:
-            for entry in run_system_detections(run_id=run_id):
+            for entry in run_system_detections(run_id=run_id, collected=collected):
                 total += 1
-                self.stdout.write(
-                    f"  [system] {entry.detail.get('kind')} - count={entry.detail.get('count')} (audit_id={entry.pk})"
-                )
+                self._report(entry)
 
         if total == 0:
             self.stdout.write(self.style.SUCCESS("Keine neuen Breach-Findings."))
@@ -84,32 +87,52 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(f"{total} neue Breach-Finding(s) — siehe Audit-Log."))
 
         processed = facilities.count()
-        # Refs #2719: every finding is recorded first; a failed webhook delivery
-        # then turns the run red instead of ending as a quiet log warning.
-        failed_deliveries = count_failed_webhook_deliveries(run_id)
         self.stdout.write(
             f"Run coverage: processed={processed}, skipped=0, failed=0, system_scan={not bool(facility_name)}."
         )
-        # Refs #2583: a filtered scan omits the system heuristics and cannot prove cron health.
-        if not facility_name:
-            audit_event(
-                AuditLog.Action.BREACH_SCAN_COMPLETED,
-                user=None,
-                facility=None,
-                target_type="BreachScanRun",
-                detail={
-                    "run_id": run_id,
-                    "facilities": processed,
-                    "findings": total,
-                    "job_run": {
-                        "scope": "installation",
-                        "status": "failed" if failed_deliveries else "success",
-                        "processed": processed,
-                        "skipped": 0,
-                        "failed": 0,
+        finish = partial(self._finish, run_id, processed=processed, findings=total, full_scan=not facility_name)
+        if _webhook_configured():
+            # The webhooks follow the commit of their alarms; the run's result
+            # follows them, so it reports no success before they were sent
+            # (Refs #3316). Without an outer transaction that is now.
+            transaction.on_commit(finish)
+        else:
+            finish()
+
+    def _report(self, entry):
+        """Name the chain that recorded the alarm, not the scan that found its candidate (Refs #3316)."""
+        chain = entry.facility.name if entry.facility_id is not None else "system"
+        self.stdout.write(
+            f"  [{chain}] {entry.detail.get('kind')} - count={entry.detail.get('count')} (audit_id={entry.pk})"
+        )
+
+    @staticmethod
+    def _finish(run_id, *, processed, findings, full_scan):
+        # Refs #2719: every finding is recorded first; a failed webhook delivery
+        # then turns the run red instead of ending as a quiet log warning.
+        # The command's transaction-local RLS bypass can expire before this callback.
+        with _chain_scope(None):
+            failed_deliveries = count_failed_webhook_deliveries(run_id)
+            # Refs #2583: a filtered scan omits the system heuristics and cannot prove cron health.
+            if full_scan:
+                audit_event(
+                    AuditLog.Action.BREACH_SCAN_COMPLETED,
+                    user=None,
+                    facility=None,
+                    target_type="BreachScanRun",
+                    detail={
+                        "run_id": run_id,
+                        "facilities": processed,
+                        "findings": findings,
+                        "job_run": {
+                            "scope": "installation",
+                            "status": "failed" if failed_deliveries else "success",
+                            "processed": processed,
+                            "skipped": 0,
+                            "failed": 0,
+                        },
                     },
-                },
-            )
+                )
         if failed_deliveries:
             raise CommandError(
                 f"Breach webhook delivery failed {failed_deliveries} time(s); the findings are in the audit log. "

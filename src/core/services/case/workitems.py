@@ -590,7 +590,7 @@ def _apply_status_transition(workitem, new_status, user, *, auto_assign: bool) -
     return True
 
 
-def _maybe_duplicate_recurring(workitem, user, new_status) -> None:
+def _maybe_duplicate_recurring(workitem, user, new_status, locked_assignees=None) -> None:
     """Falls Statuswechsel auf DONE + Recurrence != NONE: Folgeaufgabe anlegen.
 
     Refs #906: Beide Pfade (Single + Bulk) brauchen dieselbe Bedingung —
@@ -601,7 +601,37 @@ def _maybe_duplicate_recurring(workitem, user, new_status) -> None:
         return
     if not workitem.recurrence or workitem.recurrence == WorkItem.Recurrence.NONE:
         return
-    duplicate_recurring_workitem(workitem, user)
+    # An account that becomes eligible after the audit write was not locked.
+    # Never try to acquire a new account lock while holding the chain.
+    copy_assignee = locked_assignees is None or workitem.assigned_to_id in locked_assignees
+    duplicate_recurring_workitem(workitem, user, copy_assignee=copy_assignee)
+
+
+def _lock_follow_up_assignees(workitems, new_status) -> set[int]:
+    """After clients and tasks, lock eligible assignees before the first audit row (Refs #3316).
+
+    All locked tasks belong to the actor's facility. Take the account locks
+    in the same key order as the alarm scan, before either needs the chain.
+    """
+    if new_status != WorkItem.Status.DONE:
+        return set()
+    assignee_ids = {
+        item.assigned_to_id
+        for item in workitems
+        if item.status != WorkItem.Status.DONE
+        and item.assigned_to_id is not None
+        and item.recurrence not in (None, "", WorkItem.Recurrence.NONE)
+        and item.recurrence_duplicated_at is None
+    }
+    if not assignee_ids:
+        return set()
+    return set(
+        assignable_workitem_users(workitems[0].facility_id)
+        .select_for_update(no_key=True)
+        .filter(pk__in=assignee_ids)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
 
 
 def _locked_workitems(workitems, user, *, protect_dynamic=False):
@@ -1098,6 +1128,7 @@ def update_workitem_status(workitem, new_status, user, *, expected_updated_at=No
     assert_linked_clients_unheld(locked.facility_id, [locked.client_id])
     check_version_conflict(locked, expected_updated_at, require_token=require_version_token)
     old_status = locked.status
+    locked_assignees = _lock_follow_up_assignees([locked], new_status)
 
     if not _apply_status_transition(locked, new_status, user, auto_assign=True):
         return locked
@@ -1134,16 +1165,17 @@ def update_workitem_status(workitem, new_status, user, *, expected_updated_at=No
             action=Activity.Action.WORKITEM_REOPENED,
         )
 
-    _maybe_duplicate_recurring(locked, user, new_status)
+    _maybe_duplicate_recurring(locked, user, new_status, locked_assignees)
     return locked
 
 
 @transaction.atomic
-def duplicate_recurring_workitem(workitem, user):
+def duplicate_recurring_workitem(workitem, user, *, copy_assignee=True):
     """Create a follow-up WorkItem for a recurring task (Refs #266, #596).
 
-    Copies relevant fields (title, data_json, priority, assigned_to, client,
-    item_type, facility, recurrence, remind_at, due_time) and bumps ``due_date`` by the
+    Copies the assignee only if eligible and ``copy_assignee`` is true.
+    Copies title, data_json, priority, client, item_type, facility,
+    recurrence, remind_at and due_time, and bumps ``due_date`` by the
     recurrence interval. If the source has no ``due_date`` the interval is
     applied to today so the new item still has a valid deadline.
 
@@ -1203,7 +1235,7 @@ def duplicate_recurring_workitem(workitem, user):
         offset = source.due_date - source.remind_at
         new_remind_at = new_due_date - offset
 
-    assignee_id = source.assigned_to_id
+    assignee_id = source.assigned_to_id if copy_assignee else None
     if assignee_id is not None:
         assignee_id = (
             assignable_workitem_users(source.facility_id)
@@ -1263,8 +1295,10 @@ def bulk_update_workitem_status(workitems, user, status):
     if status not in valid_statuses:
         raise ValueError(f"Invalid status: {status}")
 
+    locked = _locked_workitems(workitems, user, protect_dynamic=status == WorkItem.Status.DONE)
+    locked_assignees = _lock_follow_up_assignees(locked, status)
     count = 0
-    for workitem in _locked_workitems(workitems, user, protect_dynamic=status == WorkItem.Status.DONE):
+    for workitem in locked:
         # Refs #906: gemeinsame Transition-Logik mit dem Single-Pfad. Bulk
         # uebernimmt kein Auto-Assign (Designentscheidung, Refs #593).
         if not _apply_status_transition(workitem, status, user, auto_assign=False):
@@ -1274,7 +1308,7 @@ def bulk_update_workitem_status(workitems, user, status):
         # Refs #593 / #596: Recurrence-Duplikation auch im Bulk-Pfad,
         # Idempotenz via ``recurrence_duplicated_at``-Marker in
         # ``duplicate_recurring_workitem``.
-        _maybe_duplicate_recurring(workitem, user, status)
+        _maybe_duplicate_recurring(workitem, user, status, locked_assignees)
         count += 1
     return count
 

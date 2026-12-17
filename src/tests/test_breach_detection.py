@@ -157,7 +157,7 @@ class TestRecordFinding:
         assert second == []
 
 
-@pytest.mark.django_db
+@pytest.mark.django_db(transaction=True)
 class TestWebhook:
     """Webhook-Stub bei gesetzter URL — wir mocken den HTTP-Call."""
 
@@ -170,15 +170,20 @@ class TestWebhook:
         # A5.2: _post_webhook nutzt build_opener(...).open statt urlopen.
         monkeypatch.setattr("urllib.request.OpenerDirector.open", _fake_open)
         settings.BREACH_NOTIFICATION_WEBHOOK_URL = None
-        record_finding(
-            facility,
-            {
-                "kind": "failed_login_burst",
-                "user_id": admin_user.pk,
-                "count": 99,
-                "threshold": 20,
-                "window_minutes": 60,
-            },
+        for _ in range(99):
+            _create_audit(facility, admin_user, AuditLog.Action.LOGIN_FAILED)
+        assert (
+            record_finding(
+                facility,
+                {
+                    "kind": "failed_login_burst",
+                    "user_id": admin_user.pk,
+                    "count": 99,
+                    "threshold": 20,
+                    "window_minutes": 60,
+                },
+            )
+            is not None
         )
         assert called == []
 
@@ -194,15 +199,20 @@ class TestWebhook:
         # Refs #772 — DNS-Lookup mocken, damit der Test offline laeuft.
         monkeypatch.setattr("socket.gethostbyname", lambda host: "93.184.216.34")
         settings.BREACH_NOTIFICATION_WEBHOOK_URL = "https://example.com/webhook"
-        record_finding(
-            facility,
-            {
-                "kind": "failed_login_burst",
-                "user_id": admin_user.pk,
-                "count": 99,
-                "threshold": 20,
-                "window_minutes": 60,
-            },
+        for _ in range(99):
+            _create_audit(facility, admin_user, AuditLog.Action.LOGIN_FAILED)
+        assert (
+            record_finding(
+                facility,
+                {
+                    "kind": "failed_login_burst",
+                    "user_id": admin_user.pk,
+                    "count": 99,
+                    "threshold": 20,
+                    "window_minutes": 60,
+                },
+            )
+            is not None
         )
         assert called == ["https://example.com/webhook"]
 

@@ -16,13 +16,10 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Max
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 
@@ -30,8 +27,9 @@ from core.models import AuditLog, User
 from core.models import EncryptedTOTPDevice as TOTPDevice
 from core.services.audit import audit_event
 from core.services.form_state import require_form_state, sign_form_state
-from core.services.security import LOCKOUT_THRESHOLD, LOCKOUT_WINDOW, is_locked, send_invite_email, unlock
+from core.services.security import is_locked, send_invite_email, unlock
 from core.services.security.credentials import RevocationReason, revoke_credentials
+from core.services.security.login_lockout import locked_user_ids
 from core.services.security.mfa import mfa_change_transaction, revoke_mfa_sessions
 
 logger = logging.getLogger(__name__)
@@ -105,28 +103,8 @@ def get_manageable_user(facility, pk) -> User:
 
 
 def _locked_user_ids(users: list[User]) -> set[int]:
-    """Konservativer Listenstatus wie ``is_locked(user)`` ohne IP, in zwei Queries."""
-    user_ids = [user.pk for user in users]
-    if not user_ids:
-        return set()
-    cutoff = timezone.now() - LOCKOUT_WINDOW
-    last_unlocks = dict(
-        AuditLog.objects.filter(user_id__in=user_ids, action=AuditLog.Action.LOGIN_UNLOCK)
-        .values("user_id")
-        .annotate(timestamp=Max("timestamp"))
-        .values_list("user_id", "timestamp")
-    )
-    counts: dict[int, int] = {}
-    failures = AuditLog.objects.filter(
-        user_id__in=user_ids,
-        action=AuditLog.Action.LOGIN_FAILED,
-        timestamp__gte=cutoff,
-    ).values_list("user_id", "timestamp")
-    for user_id, timestamp in failures:
-        last_unlock: datetime | None = last_unlocks.get(user_id)
-        if last_unlock is None or timestamp > last_unlock:
-            counts[user_id] = counts.get(user_id, 0) + 1
-    return {user_id for user_id, count in counts.items() if count >= LOCKOUT_THRESHOLD}
+    """Listenstatus wie ``is_locked(user)`` ohne IP: dieselbe Entscheidung (Refs #3316)."""
+    return locked_user_ids(users)
 
 
 def list_user_access(facility) -> list[UserAccessRow]:

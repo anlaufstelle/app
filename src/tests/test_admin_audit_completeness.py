@@ -172,6 +172,17 @@ def test_admin_update_has_single_audit(admin_client, super_admin_user, facility,
     assert changed in entry.detail["changed_fields"]
 
 
+def confirmed_deletion(admin_client, model, pk):
+    from tests.test_admin_deletion_lock_order import _proof
+
+    data = {"action": "delete_selected", "_selected_action": str(pk)}
+    page = admin_client.post(admin_url(model), data)
+    assert page.status_code == 200
+    proof = _proof(page)
+    assert proof
+    return {**data, "post": "yes", "_confirmed_selection": proof}
+
+
 @pytest.mark.parametrize("model", [m for m in WRITE_MODELS if m != "settings"])
 @pytest.mark.parametrize("bulk", [False, True])
 def test_admin_deletion_has_single_audit(admin_client, super_admin_user, facility, doc_type_contact, model, bulk):
@@ -192,9 +203,7 @@ def test_admin_deletion_has_single_audit(admin_client, super_admin_user, facilit
         obj = cls.objects.create(**data)
     pk = str(obj.pk)
     if bulk:
-        response = admin_client.post(
-            admin_url(model), {"action": "delete_selected", "_selected_action": pk, "post": "yes"}
-        )
+        response = admin_client.post(admin_url(model), confirmed_deletion(admin_client, model, pk))
     else:
         response = admin_client.post(admin_url(model, "delete", pk), {"post": "yes"})
     assert response.status_code == 302
@@ -300,13 +309,12 @@ def test_generic_delete_failure_rolls_back_mutation(admin_client, facility, bulk
     from core.models import FieldTemplate
 
     obj = FieldTemplate.objects.create(facility=facility, name="Keep on failure", field_type="text")
+    if bulk:
+        selection = confirmed_deletion(admin_client, "fieldtemplate", obj.pk)
     with patch("core.services.audit.audit_event", side_effect=RuntimeError("Audit unavailable")):
         with pytest.raises(RuntimeError, match="Audit unavailable"):
             if bulk:
-                admin_client.post(
-                    admin_url("fieldtemplate"),
-                    {"action": "delete_selected", "_selected_action": str(obj.pk), "post": "yes"},
-                )
+                admin_client.post(admin_url("fieldtemplate"), selection)
             else:
                 admin_client.post(admin_url("fieldtemplate", "delete", obj.pk), {"post": "yes"})
     assert FieldTemplate.objects.filter(pk=obj.pk).exists()

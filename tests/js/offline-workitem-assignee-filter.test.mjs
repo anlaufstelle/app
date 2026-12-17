@@ -27,8 +27,10 @@ const TASKS = [
     task("hidden-task", HIDDEN, false),
     task("visible-task", VISIBLE, true),
     task("open-task", null, false),
-    // Created offline: the assignee comes from the roster and has no marker.
-    { ...task("local-task", VISIBLE, undefined), localStatus: "new" },
+    // Created offline: the store marks an assignee the roster names as visible.
+    { ...task("local-task", VISIBLE, true), localStatus: "new" },
+    // Without the store's marker no assignee id finds a task.
+    { ...task("unmarked-task", VISIBLE, undefined), localStatus: "new" },
 ];
 
 beforeAll(async () => {
@@ -68,5 +70,11 @@ it("finds the tasks of a visible assignee by its id", async () => {
 });
 
 it("keeps the hidden assignee's task in the unfiltered list", async () => {
-    expect(await found("?assigned_to=all")).toEqual(["hidden-task", "local-task", "open-task", "visible-task"]);
+    expect(await found("?assigned_to=all")).toEqual([
+        "hidden-task",
+        "local-task",
+        "open-task",
+        "unmarked-task",
+        "visible-task",
+    ]);
 });

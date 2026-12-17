@@ -195,3 +195,18 @@ it("keeps stale person tasks out of the offline view when the facility disables 
     expect(component.canCreateWorkItem).toBe(true);
     delete window.offlineStore;
 });
+
+it.each(["new", "modified", "conflict", "dead"])("requires current read permission for %s fields", async localStatus => {
+    const fields = [{ slug: "hidden", show_in_read_views: false }, { slug: "unspecified" }];
+    const data = { hidden: "hidden", unspecified: "unknown", removed: "removed" };
+    window.offlineClient = { getOfflineClient: async () => ({
+        documentTypes: [{ pk: "contact", fields }],
+        events: [{ pk: "event", localStatus, document_type_pk: "contact", data_fields: data }],
+    }) };
+    const component = factory();
+    component.$el = document.createElement("div");
+    component._pk = "client";
+    await component.load();
+    expect(component.data.events[0].data_fields_pairs).toEqual([]);
+    expect(component.data.events[0].has_data_fields).toBe(false);
+});

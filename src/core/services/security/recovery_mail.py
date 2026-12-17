@@ -49,13 +49,16 @@ COOLDOWN_REASON = "mail_cooldown"
 
 
 def unlock_mail_anchor(user) -> str:
-    """Snapshot the unlock preceding a delivery, including the initial empty state."""
-    latest_unlock = (
-        AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_UNLOCK)
-        .order_by("-timestamp", "-id")
-        .values_list("id", flat=True)
-        .first()
-    )
+    """Match the link check: an unlock in any chain ends this account's cooldown."""
+    from core.services.system import rls_bypass_for_read
+
+    with rls_bypass_for_read():
+        latest_unlock = (
+            AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_UNLOCK)
+            .order_by("-timestamp", "-id")
+            .values_list("id", flat=True)
+            .first()
+        )
     return str(latest_unlock or "")
 
 

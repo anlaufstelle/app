@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- **Anmeldungen von Systemkonten** (#3316) — Auch mit zugeordneter Einrichtung stehen Anmelde-, Schlüssel-, Sudo-, Zwei-Faktor- und Drosselungsereignisse samt Warnungen im Systemprotokoll. Ansichten, Hinweise, Suche, Filter, Datenauskunft und Admin der Einrichtung nennen Systemkonten nicht beim Namen, auch nach späterem Rollenwechsel; Offline-Akten übernehmen das beim nächsten Abgleich.
+- **Anmeldungen von Systemkonten** (#3316) — Anmelde-, Sudo-, Zwei-Faktor- und Drosselungsereignisse sowie Schlüsselabrufe von Systemkonten stehen im Systemprotokoll, die Aufgabenliste verbirgt ihre Namen. Nach einem Rollen- oder Einrichtungswechsel wirkt der Entsperrlink; `detect_breaches` warnt nur die zuständige Stelle und holt offene Webhooks nur für geprüfte Protokolle nach.
 
 ### Changed
 
@@ -20,7 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
-- **Anonymisierung neben laufenden Protokolleinträgen** (#3258) — Die Anonymisierung einer Person bricht neben Protokolleinträgen nicht mehr mit Datenbankfehler ab, die Protokollbereinigung nicht mehr neben Dokumentation, Import, MFA-Aktion und Admin-Sammellöschung. Scheitert eine Anonymisierung doch, meldet es der Papierkorb; die Sammellöschung prüft das Löschrecht auch bei gleichzeitigem Rechtewechsel.
+- **Offline-Aufgaben** (#3316) — Bei aktuellen Offline-Kopien findet der Filter nach Konto-ID auch lokal angelegte oder bearbeitete Aufgaben nicht mehr über ein verborgenes Konto. Beim Aktualisieren der Personenakte bleiben noch nicht übertragene Änderungen erhalten.
+- **Anonymisierung neben laufenden Protokolleinträgen** (#3258) — Anonymisierung und Protokollbereinigung vermeiden Blockaden mit parallelen Protokolleinträgen, `detect_breaches` solche mit Kontoänderungen, der Papierkorb zeigt Fehler an. Die Sammellöschung zählt nur bestätigte und gelöschte Konten und meldet fehlende Rechte ohne Namen, die Historie einer Feldvorlage bleibt bei abgewiesener Löschung unverändert.
 - **Datenschutzdokumente und Zeitbudget** (#3317) — Verarbeitungsverzeichnis, DSFA und Informationspflichten für Beschäftigte folgen dem Modul „Zeitbudget“: Ausgeschaltet entfallen die Angaben, gespeicherte Budgets und Abrechnungskennzeichen erscheinen als Bestandsdaten, der Settings-Hash zeigt den Zustand. **System → VVT** nennt dieselben Zustände und die Voraussetzung der „Zeitauswertung“.
 - **Kontakte beim Schichtwechsel** (#3261) — Ein Eintrag genau am Wechsel zweier Schichten zählt nur zur beginnenden Schicht – ein Kontakt um 16:00 Uhr erscheint bei den Standardschichten nur im Spätdienst. Die automatische Übergabe und die Frist neuer Übergabenotizen überspringen Zeitfenster mit gleicher Start- und Endzeit, die Übergabe nur, solange es ein aktives Fenster mit Dauer gibt.
 - **Healthcheck bei Datenbankausfall** (#3312) — Ein anonymer Aufruf von `/health/` meldet eine nicht erreichbare Datenbank jetzt mit HTTP 503 und `{"status":"error"}` statt einer HTML-Fehlerseite mit HTTP 500. Monitoring, das den Status-Wert auswertet, erhält damit auch in diesem Fall eine verwertbare Antwort.

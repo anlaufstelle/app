@@ -303,12 +303,12 @@ class TestEnforceMfaBulkAgainstAnAccountDeletion:
     """
 
     def test_both_end_without_a_deadlock_and_both_chains_stay_intact(self, rf, super_admin_user, gemischte_facilities):
-        klein, gross, user_klein, user_gross = gemischte_facilities
-        accounts = [user_gross, user_klein]
+        small, large, small_user, large_user = gemischte_facilities
+        accounts = [large_user, small_user]
         # Precondition: the append-only trigger rejects the deletion of an
         # account that an audit row still names.
         assert not AuditLog.objects.filter(Q(user__in=accounts) | Q(actor__in=accounts)).exists()
-        for facility in (klein, gross):
+        for facility in (small, large):
             assert verify_chain(facility).ok
 
         held = threading.Event()
@@ -320,7 +320,7 @@ class TestEnforceMfaBulkAgainstAnAccountDeletion:
             try:
                 with transaction.atomic():
                     list(
-                        User.objects.filter(pk=user_gross.pk)
+                        User.objects.filter(pk=large_user.pk)
                         .select_for_update(no_key=True)
                         .values_list("pk", flat=True)
                     )
@@ -374,6 +374,6 @@ class TestEnforceMfaBulkAgainstAnAccountDeletion:
                 )
             ) == [(account.facility_id, "User")]
         assert not AuditLog.objects.filter(action=ACCESS_UPDATED).exists()
-        for facility in (klein, gross):
+        for facility in (small, large):
             chain = verify_chain(facility)
             assert chain.ok, chain.breaks

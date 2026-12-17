@@ -20,6 +20,7 @@ fuer einen Pre-Release-Pilot mit <30 Usern und MFA-Pflicht-Option.
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -108,22 +109,52 @@ def is_locked(user, ip_address=None) -> bool:
         # denselben User warten, bis diese Transaktion committet.
         User.objects.select_for_update().filter(pk=user.pk).first()
 
-        cutoff = timezone.now() - LOCKOUT_WINDOW
-        last_unlock = (
-            AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_UNLOCK).order_by("-timestamp").first()
-        )
+        return user.pk in _locked_among([user.pk], ip_address)
 
-        qs = AuditLog.objects.filter(
-            user=user,
-            action=AuditLog.Action.LOGIN_FAILED,
-            timestamp__gte=cutoff,
-        )
-        if ip_address is not None:
-            # N9 (Refs #1446): Sperre nur je (User, Quell-IP).
-            qs = qs.filter(ip_address=ip_address)
-        if last_unlock is not None:
-            qs = qs.filter(timestamp__gt=last_unlock.timestamp)
-        return qs.count() >= LOCKOUT_THRESHOLD
+
+def locked_user_ids(users) -> set:
+    """The accounts among *users* that :func:`is_locked` without an IP reports as locked.
+
+    One decision for the list and the detail of the user administration
+    (Refs #3316). Failed logins count wherever they were written, including
+    the system chain a demoted system account wrote to, which the facility's
+    row level security hides; the read covers *users* only. System accounts
+    are never locked.
+    """
+    user_ids = [user.pk for user in users if not getattr(user, "is_super_admin", False)]
+    if not user_ids:
+        return set()
+    with transaction.atomic(), rls_bypass_for_read():
+        return _locked_among(user_ids)
+
+
+def _locked_among(user_ids, ip_address=None) -> set:
+    """Accounts among *user_ids* at the threshold; the caller provides the read bypass.
+
+    A failure counts within ``LOCKOUT_WINDOW`` and after the account's last
+    ``LOGIN_UNLOCK``; with ``ip_address`` only failures from that source.
+    """
+    cutoff = timezone.now() - LOCKOUT_WINDOW
+    last_unlocks = dict(
+        AuditLog.objects.filter(user_id__in=user_ids, action=AuditLog.Action.LOGIN_UNLOCK)
+        .values("user_id")
+        .annotate(timestamp=Max("timestamp"))
+        .values_list("user_id", "timestamp")
+    )
+    failures = AuditLog.objects.filter(
+        user_id__in=user_ids,
+        action=AuditLog.Action.LOGIN_FAILED,
+        timestamp__gte=cutoff,
+    )
+    if ip_address is not None:
+        # N9 (Refs #1446): Sperre nur je (User, Quell-IP).
+        failures = failures.filter(ip_address=ip_address)
+    counts: dict = {}
+    for user_id, timestamp in failures.values_list("user_id", "timestamp"):
+        last_unlock = last_unlocks.get(user_id)
+        if last_unlock is None or timestamp > last_unlock:
+            counts[user_id] = counts.get(user_id, 0) + 1
+    return {user_id for user_id, count in counts.items() if count >= LOCKOUT_THRESHOLD}
 
 
 def unlock(user, unlocked_by, ip_address=None, trigger: str = "admin") -> AuditLog | None:
