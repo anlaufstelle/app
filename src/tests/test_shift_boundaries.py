@@ -296,9 +296,19 @@ def test_midday_empty_window_does_not_end_the_morning_shift(client, facility, st
     assert current_shift(facility, now=now) == first
     chosen = _handover_shift(client, staff_user, now, time_filter=str(empty.pk))
     assert chosen == Shift(DAY, empty)
-    note = save_note(facility, chosen, staff_user, "Explicit choice", now=now)
-    note.refresh_from_db()
-    assert note.editable_until == datetime(2026, 6, 22, 22, tzinfo=BERLIN)
+    saved = save_note(facility, chosen, staff_user, "Explicit choice", now=now)
+    selected = get_note(facility, chosen)
+    assert selected.pk == saved.pk
+    assert selected.time_filter == empty
+    assert decrypt_note(selected) == "Explicit choice"
+    assert selected.editable_until == datetime(2026, 6, 22, 22, tzinfo=BERLIN)
+
+    morning = get_note(facility, first)
+    assert morning.pk == note.pk
+    assert morning.time_filter == first.time_filter
+    assert decrypt_note(morning) == "Follow up"
+    assert morning.editable_until == note.editable_until
+    assert morning.updated_at == note.updated_at
 
 
 def test_only_empty_window_is_selectable_and_automatic(client, facility, staff_user):
