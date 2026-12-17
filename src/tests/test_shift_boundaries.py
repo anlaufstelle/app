@@ -234,6 +234,24 @@ def test_empty_windows_neither_hold_time_nor_move_a_shared_start(
     assert before.pk not in {item["object"].pk for item in feed}
 
 
+@pytest.mark.parametrize("empty_order", [0, 2], ids=["empty-first", "night-first"])
+def test_empty_window_does_not_hide_the_night_shift_in_the_repeated_hour(facility, empty_order):
+    day = date(2026, 10, 25)
+    change = time(2, 45)
+    night = _shift(facility, time(20), change, sort_order=1)
+    TimeFilter.objects.create(
+        facility=facility, label="Empty", start_time=change, end_time=change, sort_order=empty_order
+    )
+    morning = _shift(facility, change, time(9), sort_order=3)
+    active = list(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
+    boundary = datetime(2026, 10, 25, 1, 45, tzinfo=UTC)
+
+    for windows in (None, active):
+        assert get_time_range(day, morning, time_filters=windows)[0].astimezone(UTC) == boundary
+    assert current_shift(facility, now=boundary - TICK) == Shift(day - timedelta(days=1), night)
+    assert current_shift(facility, now=boundary) == Shift(day, morning)
+
+
 def _handover_shift(client, staff_user, now, **params):
     with patch("django.utils.timezone.now", return_value=now):
         client.force_login(staff_user)
