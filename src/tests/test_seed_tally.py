@@ -7,7 +7,7 @@ tally form: ``created_via=tally``, anonymous, no person, only on types that
 """
 
 import random
-from datetime import UTC, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from io import StringIO
 from unittest import mock
 from urllib.parse import parse_qsl
@@ -34,7 +34,7 @@ pytest.importorskip("magic", reason="The seed command needs libmagic for its fil
 
 from core.seed.activities import seed_activities  # noqa: E402
 from core.seed.events import seed_events_bulk  # noqa: E402
-from core.seed.tally import _time_in_shift  # noqa: E402
+from core.seed.tally import TODAY_SHARE, _past_moment, _time_in_shift, seed_tally_events  # noqa: E402
 from core.services.events import build_tally_summary  # noqa: E402
 from core.services.events.feed import get_time_range  # noqa: E402
 from core.services.events.list_filters import (  # noqa: E402
@@ -449,7 +449,7 @@ def test_time_in_shift_stops_before_the_end_minute(start, end, last, edge):
     shift = TimeFilter(start_time=start, end_time=end)
     pick = min if edge == "first" else max
     with mock.patch("core.seed.tally.random.randint", side_effect=pick):
-        moment = _time_in_shift(datetime(2026, 6, 22).date(), shift)
+        moment = _time_in_shift(date(2026, 6, 22), [shift])
     assert timezone.localtime(moment).time() == (start if edge == "first" else last)
 
 
@@ -467,7 +467,7 @@ def test_time_in_shift_draws_whole_minutes_inside_a_window_with_seconds(start, e
     shift = TimeFilter(start_time=start, end_time=end)
     pick = min if edge == "first" else max
     with mock.patch("core.seed.tally.random.randint", side_effect=pick):
-        moment = timezone.localtime(_time_in_shift(datetime(2026, 6, 22).date(), shift))
+        moment = timezone.localtime(_time_in_shift(date(2026, 6, 22), [shift]))
     assert moment.time() == (first if edge == "first" else last)
     assert shift.covers_time(moment)
 
@@ -498,3 +498,164 @@ def test_empty_shift_interval_is_not_used_for_past_events(tally_setup, with_regu
     assert past
     if regular is not None:
         assert all(regular.covers_time(timezone.localtime(e.occurred_at)) for e in past)
+
+
+AUTUMN_CHANGE_DAY = date(2026, 10, 25)
+SPRING_CHANGE_DAY = date(2026, 3, 29)
+
+
+def _stored_past_moments(setup, day):
+    """Choose the last eligible shift and read the past events back in UTC."""
+    now = datetime.combine(day + timedelta(days=1), time(10), UTC)
+    random.seed(1234)
+    with (
+        _clock(now),
+        mock.patch("core.seed.tally.SHIFT_WINDOW_SHARE", 1.0),
+        mock.patch("core.seed.tally.random.choice", side_effect=lambda options: options[-1]),
+        mock.patch("core.seed.events.weighted_days_ago", return_value=1),
+        mock.patch("core.seed.events.random_time_of_day", return_value=(18, 34)),
+    ):
+        count = seed_tally_events(setup["facility"], setup["users"], CFG, now=now)
+    stored = Event.objects.filter(facility=setup["facility"], created_via=TALLY)
+    past = [event.occurred_at for event in stored if timezone.localtime(event.occurred_at).date() == day]
+    assert len(past) == count - round(count * TODAY_SHARE) > 0
+    return past
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("second", [0, 10])
+def test_past_tally_after_autumn_night_shift_starts_at_second_occurrence(tally_setup, second):
+    facility = tally_setup["facility"]
+    boundary = time(2, 45, second)
+    TimeFilter.objects.filter(facility=facility).update(start_time=time(20), end_time=boundary, sort_order=1)
+    morning = TimeFilter.objects.create(
+        facility=facility, label="Morning", start_time=boundary, end_time=time(9), sort_order=2
+    )
+    start, end = get_time_range(AUTUMN_CHANGE_DAY, morning)
+    assert start.astimezone(UTC) == datetime(2026, 10, 25, 1, 45, second, tzinfo=UTC)
+    assert end.astimezone(UTC) == datetime(2026, 10, 25, 8, tzinfo=UTC)
+
+    with mock.patch("core.seed.tally.random.randint", side_effect=min):
+        past = _stored_past_moments(tally_setup, AUTUMN_CHANGE_DAY)
+    assert set(past) == {datetime(2026, 10, 25, 1, 46 if second else 45, tzinfo=UTC)}
+
+
+def _all_moments(day, windows):
+    """Walk every random index of the last eligible window in draw order."""
+    with (
+        mock.patch("core.seed.tally.random.choice", side_effect=lambda options: options[-1]),
+        mock.patch("core.seed.tally.random.randint", return_value=0) as draw,
+    ):
+        if _time_in_shift(day, windows) is None:
+            draw.assert_not_called()
+            return []
+        low, high = draw.call_args.args
+        assert low == 0
+        draw.side_effect = range(high + 1)
+        return [_time_in_shift(day, windows).astimezone(UTC) for _ in range(high + 1)]
+
+
+def _minutes(start, count):
+    return [start + timedelta(minutes=offset) for offset in range(count)]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("day", "start", "end", "utc_start", "utc_end", "first", "count"),
+    [
+        (SPRING_CHANGE_DAY, time(1, 59, 30), time(3), time(0, 59, 30), time(1), None, 0),
+        (SPRING_CHANGE_DAY, time(1, 30), time(3, 30), time(0, 30), time(1, 30), time(0, 30), 60),
+        (AUTUMN_CHANGE_DAY, time(2, 15, 10), time(2, 15, 50), time(0, 15, 10), time(1, 15, 50), time(0, 16), 60),
+        (date(2026, 6, 22), time(9, 0, 10), time(9, 0, 50), time(7, 0, 10), time(7, 0, 50), None, 0),
+    ],
+)
+def test_past_tally_draws_real_minutes_or_uses_opening_hours(
+    tally_setup, day, start, end, utc_start, utc_end, first, count
+):
+    window = tally_setup["time_filter"]
+    window.start_time, window.end_time = start, end
+    window.save()
+    lower, upper = (bound.astimezone(UTC) for bound in get_time_range(day, window))
+    assert lower == datetime.combine(day, utc_start, UTC)
+    assert upper == datetime.combine(day, utc_end, UTC)
+    candidates = _all_moments(day, [window])
+    past = _stored_past_moments(tally_setup, day)
+    if first is None:
+        assert upper - lower < timedelta(minutes=1)
+        assert not candidates
+        assert {timezone.localtime(moment).time() for moment in past} == {time(18, 34)}
+    else:
+        assert candidates == _minutes(datetime.combine(day, first, UTC), count)
+        assert lower <= candidates[0] <= candidates[-1] < upper
+        assert set(past) <= set(candidates)
+
+
+@pytest.mark.django_db
+def test_autumn_change_day_draws_inside_a_shift_in_the_repeated_hour(tally_setup):
+    facility = tally_setup["facility"]
+    first = tally_setup["time_filter"]
+    first.start_time, first.end_time, first.sort_order = time(1), time(2, 15), 1
+    first.save()
+    second = TimeFilter.objects.create(
+        facility=facility, label="Second", start_time=time(2, 15), end_time=time(2, 45), sort_order=2
+    )
+    start, end = get_time_range(AUTUMN_CHANGE_DAY, second)
+    assert start.astimezone(UTC) == datetime(2026, 10, 25, 1, 15, tzinfo=UTC)
+    assert end.astimezone(UTC) == datetime(2026, 10, 25, 1, 45, tzinfo=UTC)
+    assert _all_moments(AUTUMN_CHANGE_DAY, [first]) == _minutes(datetime(2026, 10, 24, 23, tzinfo=UTC), 135)
+    candidates = _all_moments(AUTUMN_CHANGE_DAY, [first, second])
+    assert candidates == _minutes(start.astimezone(UTC), 30)
+    assert set(_stored_past_moments(tally_setup, AUTUMN_CHANGE_DAY)) <= set(candidates)
+
+
+@pytest.mark.django_db
+def test_spring_change_day_draws_only_from_windows_that_hold_time_that_day(tally_setup):
+    day_shift = tally_setup["time_filter"]
+    day_shift.sort_order = 1
+    day_shift.save()
+    skipped = TimeFilter.objects.create(
+        facility=tally_setup["facility"], label="Bridge", start_time=time(2, 45), end_time=time(3, 15), sort_order=2
+    )
+    start, end = get_time_range(SPRING_CHANGE_DAY, skipped)
+    assert start.astimezone(UTC) == datetime(2026, 3, 29, 1, 45, tzinfo=UTC)
+    assert end.astimezone(UTC) == datetime(2026, 3, 29, 1, 15, tzinfo=UTC)
+    assert not _all_moments(SPRING_CHANGE_DAY, [skipped])
+    lower, upper = get_time_range(SPRING_CHANGE_DAY, day_shift)
+    assert all(lower <= moment < upper for moment in _stored_past_moments(tally_setup, SPRING_CHANGE_DAY))
+
+
+@pytest.mark.parametrize("second", [0, 10])
+def test_autumn_night_shift_includes_both_hours_until_the_shared_boundary(second):
+    night = TimeFilter(pk=1, start_time=time(20), end_time=time(2, 45, second))
+    morning = TimeFilter(pk=2, start_time=night.end_time, end_time=time(9))
+    evening = _minutes(datetime(2026, 10, 25, 19, tzinfo=UTC), 240)
+    early = _minutes(datetime(2026, 10, 24, 22, tzinfo=UTC), 226 if second else 225)
+    assert _all_moments(AUTUMN_CHANGE_DAY, [morning, night]) == evening + early
+    first = datetime(2026, 10, 25, 1, 46 if second else 45, tzinfo=UTC)
+    assert _all_moments(AUTUMN_CHANGE_DAY, [night, morning]) == _minutes(first, 374 if second else 375)
+
+
+@pytest.mark.parametrize("day", [date(2026, 6, 22), date(2026, 12, 1)])
+def test_regular_days_preserve_the_seeded_draw_order(day):
+    windows = [
+        TimeFilter(start_time=time(9, 0, 10), end_time=time(17, 0, 10)),
+        TimeFilter(start_time=time(20), end_time=time(2, 45, 10)),
+    ]
+    random.seed(1234)
+    expected = [
+        "12:00",
+        "14:44",
+        "15:33",
+        "09:16",
+        "08:50",
+        "21:16",
+        "16:13",
+        "22:07",
+        "20:35",
+        "13:24",
+        "00:44",
+        "00:06",
+    ]
+    assert [_past_moment(day, windows) for _ in expected] == [
+        timezone.make_aware(datetime.combine(day, time.fromisoformat(value))) for value in expected
+    ]

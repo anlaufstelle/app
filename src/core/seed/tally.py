@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from core.models import DocumentType, Event, FieldTemplate, TimeFilter, User
 from core.seed.constants import EVENT_TYPE_WEIGHTS
+from core.services.events.feed import get_time_range
 from core.services.events.tally import (
     TallyEligibility,
     current_tally_context,
@@ -70,32 +71,57 @@ def _local_datetime(day, hour: int, minute: int) -> datetime:
     return timezone.make_aware(datetime.combine(day, time(hour, minute)))
 
 
-def _ceil_minute(value: time) -> int:
-    microseconds = ((value.hour * 60 + value.minute) * 60 + value.second) * 1_000_000 + value.microsecond
-    return -(-microseconds // 60_000_000)
+def _ceil_minute(moment: datetime) -> datetime:
+    whole = moment.replace(second=0, microsecond=0)
+    return whole if whole == moment else whole + timedelta(minutes=1)
 
 
-def _whole_minutes(time_filter: TimeFilter) -> tuple[int, int]:
-    """First whole minute in ``[start, end)`` and the number of whole minutes, midnight overlap included."""
-    first = _ceil_minute(time_filter.start_time)
-    stop = _ceil_minute(time_filter.end_time) + (1440 if time_filter.start_time > time_filter.end_time else 0)
-    return first, max(0, stop - first)
+def _time_in_shift(day, time_filters: list[TimeFilter]) -> datetime | None:
+    """Draw a shift, then a whole minute of that shift on the chosen local day.
 
-
-def _time_in_shift(day, time_filter: TimeFilter) -> datetime:
-    """A whole-minute moment inside ``time_filter`` on ``day`` (wall clock, midnight overlap included)."""
-    first, count = _whole_minutes(time_filter)
-    minute_of_day = (first + random.randint(0, count - 1)) % 1440
-    return _local_datetime(day, minute_of_day // 60, minute_of_day % 60)
+    Use the same UTC spans for eligibility and sampling. A repeated hour can
+    give a seconds-only window real minutes, and a spring gap can remove all
+    of them. For overnight shifts draw the evening before the morning, as
+    on a regular shift starting before midnight.
+    """
+    day_start, day_end = (
+        timezone.make_aware(datetime.combine(value, time.min)).astimezone(UTC)
+        for value in (day, day + timedelta(days=1))
+    )
+    choices = []
+    for window in time_filters:
+        dates = [day]
+        if window.start_time > window.end_time:
+            dates.append(day - timedelta(days=1))
+        spans = []
+        for shift_date in dates:
+            start, end = (
+                moment.astimezone(UTC) for moment in get_time_range(shift_date, window, time_filters=time_filters)
+            )
+            first = _ceil_minute(max(start, day_start))
+            stop = _ceil_minute(min(end, day_end))
+            if first < stop:
+                spans.append((first, (stop - first) // timedelta(minutes=1)))
+        if spans:
+            choices.append(spans)
+    if not choices:
+        return None
+    spans = random.choice(choices)
+    index = random.randint(0, sum(count for _, count in spans) - 1)
+    for first, count in spans:
+        if index < count:
+            return timezone.localtime(first + timedelta(minutes=index))
+        index -= count
+    raise AssertionError("Minute index outside the selected shift")
 
 
 def _past_moment(day, time_filters: list[TimeFilter]) -> datetime:
     from core.seed.events import random_time_of_day
 
-    # Both branches draw one random number first, so the stream does not depend on the shift setup.
-    inside = random.random() < SHIFT_WINDOW_SHARE
-    if inside and time_filters:
-        return _time_in_shift(day, random.choice(time_filters))
+    if random.random() < SHIFT_WINDOW_SHARE and time_filters:
+        moment = _time_in_shift(day, time_filters)
+        if moment is not None:
+            return moment
     hour, minute = random_time_of_day()
     return _local_datetime(day, hour, minute)
 
@@ -149,8 +175,6 @@ def seed_tally_events(
     local_now = timezone.localtime(now)
     time_filters = list(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
     live_window_start = current_tally_context(facility, time_filters=time_filters, now=local_now).window_start
-    # A window without a whole minute inside (equal ends, or seconds only) holds no moment to draw.
-    shift_windows = [window for window in time_filters if _whole_minutes(window)[1]]
     weights_table = EVENT_TYPE_WEIGHTS.get(package, {})
     weights = [weights_table.get(e.document_type.slug, 5) for e in eligibilities]
 
@@ -167,7 +191,8 @@ def seed_tally_events(
                 occurred = _seed_day_moment(live_window_start, now)
             else:
                 days_ago = max(1, weighted_days_ago(cfg["zeitraum_days"]))
-                occurred = min(_past_moment(local_now.date() - timedelta(days=days_ago), shift_windows), now)
+                past_day = local_now.date() - timedelta(days=days_ago)
+                occurred = min(_past_moment(past_day, time_filters), now)
             batch.append(
                 Event(
                     facility=facility,
