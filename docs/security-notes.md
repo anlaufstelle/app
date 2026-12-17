@@ -2388,7 +2388,7 @@ Das ist dieselbe Grenze wie bei jedem anderen Widerrufspfad — die Zustellung s
 
 ## Konten ohne Einrichtung: Wurzel-Guard statt 66 Einzelstellen (Issue #2090)
 
-**Der Zustand ist legitim, nicht verboten.** `User.facility` ist `null=True` ([`user.py`](../src/core/models/user.py)): `super_admin` trägt die Bindung **per Design** nicht (so legt sie `manage.py create_super_admin` an, so steht sie im Seed), und die Benutzerverwaltung kann sie jedem Konto entziehen. Ihn wegzudefinieren (`null=False`) wäre keine Härtung, sondern bräche die Ersteinrichtung.
+**Der Zustand ist legitim, nicht verboten.** `User.facility` ist `null=True` ([`user.py`](../src/core/models/user.py)): `manage.py create_super_admin` legt ein Systemkonto ohne Einrichtung an. In der Benutzerverwaltung kann die Systemadministration einem `super_admin` eine Einrichtung zuordnen und jedem Konto die Zuordnung wieder entziehen. An- und Abmeldungen eines `super_admin` werden auch mit Zuordnung im Systemprotokoll erfasst. Ihn wegzudefinieren (`null=False`) wäre keine Härtung, sondern bräche die Ersteinrichtung.
 
 **Der Befund.** Ohne Wurzel-Guard wäre der Zustand für jede **andere** Rolle ein Minenfeld: `FacilityScopeMiddleware` setzt `request.current_facility = None`; liefe der Request danach weiter, zerfiele die Anwendung in zwei Fehlerklassen:
 

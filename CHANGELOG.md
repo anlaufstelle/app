@@ -6,26 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+Fachkräfte finden sich in der Ereignisliste leichter zurecht und können im Zeitstrom und bei der Übergabe besser nachvollziehen, welche Kontakte zu ihrer Schicht zählen, und die Datenschutzdokumente zeigen nun, welche Angaben zum Zeitbudget eine Einrichtung auch nach dem Abschalten des Moduls aufbewahrt.
+
 ### Erforderliche Betreiber-Aktionen
 
-- Keine.
+- **Schichtende auf Minute 59 prüfen** (#3261) — Die Endzeit gehört nicht mehr zur Schicht: Bei 08:00–15:59 und 16:00–21:59 Uhr erscheint ein Kontakt genau um 15:59 Uhr im Zeitstrom nur unter „Ganzer Tag“, nicht mehr wie in v0.99.14 im Frühdienst. Sollen die Schichten lückenlos anschließen, stellen Sie unter `/config/time-filters/` die Endzeit jeweils auf den Beginn der Folgeschicht (16:00 und 22:00 Uhr, beim Nachtdienst 08:00 statt 07:59 Uhr); die Standardschichten sind bereits so eingestellt.
+- **Datenschutzdokumente neu erzeugen** (#3317, falls betroffen) — Einrichtungen mit ausgeschaltetem oder ruhendem Modul „Zeitbudget“, die Verarbeitungsverzeichnis, DSFA oder Informationspflichten für Beschäftigte bereits weitergegeben haben, erzeugen die Dokumente unter `/gdpr/` neu und ersetzen die alte Fassung.
 
 ### Security
 
-- **Anmeldungen von Systemkonten** (#3316) — Anmeldung, Sudo, 2FA, Drosselung und Schlüsselabrufe von Systemkonten stehen im Systemprotokoll; die Aufgabenliste verbirgt ihre Namen. Je Konto und Art erhält in 24 Stunden nur die zuständige Stelle eine Anmeldewarnung, keine zweite für die frühere Einrichtung; offene Webhooks holt der Voll-Lauf oder ein Lauf für die speichernde Einrichtung nach.
+- **Systemkonten mit Einrichtung** (#3316) — An- und Abmeldungen, Sudo-Bestätigungen, Zwei-Faktor-Anmeldungen und eigene Änderungen am zweiten Faktor, Drosselungen und Abrufe des Offline-Schlüssels stehen im Systemprotokoll. Nach einer Hochstufung sehen Einrichtungen online den Namen auch bei früheren Aufgaben, in der Datenauskunft und in der Änderungshistorie von Konten nicht mehr.
+- **Konten und Feldvorlagen löschen** (#3258) — Bei der Sammellöschung prüft die Verwaltung die Rechte erneut, zählt nur bestätigte und tatsächlich gelöschte Konten und meldet fehlende Rechte ohne Namensnennung. Lehnt sie die Löschung einer Feldvorlage ab, steht in deren Historie kein falscher Löschvermerk.
 
 ### Changed
 
-- **Ereignisliste in der Darstellung des Zeitstroms** (#3318) — Auf breiten Bildschirmen steht jedes Ereignis samt ID und Sperrhinweis in einer Zeile unter den Spaltenüberschriften; eine eigene Spaltenauswahl übernimmt Schrift und Markierung des Zeitstroms und zeigt die Sperre auch bei verlinkter ID. Auf Smartphones lesen Screenreader den Namen der erfassenden Person auch in sortierten Listen vor.
+- **Ereignisliste wie der Zeitstrom** (#3318) — Auf breiten Bildschirmen stehen Ereignis, ID und Sperrhinweis in einer Zeile; auch bei eigener Spaltenauswahl übernimmt die Liste Schrift und Randmarkierung des Zeitstroms und zeigt die Sperre bei verlinkter ID. Auf Smartphones lesen Screenreader den Namen der erfassenden Person auch in sortierten Listen vor.
+- **Anmeldewarnungen, Entsperrlink und Webhooks** (#3316) — Auch nach Einrichtungswechsel oder Rückstufung wirkt der Entsperrlink und gibt es je Konto und Art in 24 Stunden höchstens eine Anmeldewarnung, bei Systemkonten im Systemprotokoll. Webhooks gehen erst nach allen Prüfungen hinaus; offene holt binnen 24 Stunden ein Voll-Lauf oder einer für die speichernde Einrichtung unter derselben `audit_id` nach.
 
 ### Fixed
 
-- **Offline-Aufgaben** (#3316) — Bei aktuellen Offline-Kopien findet der Filter nach Konto-ID auch lokal angelegte oder bearbeitete Aufgaben nicht mehr über ein verborgenes Konto. Beim Aktualisieren der Personenakte bleiben noch nicht übertragene Änderungen erhalten.
-- **Anonymisierung neben laufenden Protokolleinträgen** (#3258) — Anonymisierung und Protokollbereinigung vermeiden Blockaden mit parallelen Protokolleinträgen, `detect_breaches` solche mit Kontoänderungen, der Papierkorb zeigt Fehler an. Die Sammellöschung zählt nur bestätigte und gelöschte Konten und meldet fehlende Rechte ohne Namen, die Historie einer Feldvorlage bleibt bei abgewiesener Löschung unverändert.
-- **Datenschutzdokumente und Zeitbudget** (#3317) — Verarbeitungsverzeichnis, DSFA und Informationspflichten für Beschäftigte folgen dem Modul „Zeitbudget“: Ausgeschaltet entfallen die Angaben, gespeicherte Budgets und Abrechnungskennzeichen erscheinen als Bestandsdaten, der Settings-Hash zeigt den Zustand. **System → VVT** nennt dieselben Zustände und die Voraussetzung der „Zeitauswertung“.
-- **Kontakte beim Schichtwechsel** (#3261) — Ein Eintrag genau am Wechsel zweier Schichten zählt nur zur beginnenden Schicht – ein Kontakt um 16:00 Uhr erscheint bei den Standardschichten nur im Spätdienst. Die automatische Übergabe und die Frist neuer Übergabenotizen überspringen Zeitfenster mit gleicher Start- und Endzeit, die Übergabe nur, solange es ein aktives Fenster mit Dauer gibt.
-- **Healthcheck bei Datenbankausfall** (#3312) — Ein anonymer Aufruf von `/health/` meldet eine nicht erreichbare Datenbank jetzt mit HTTP 503 und `{"status":"error"}` statt einer HTML-Fehlerseite mit HTTP 500. Monitoring, das den Status-Wert auswertet, erhält damit auch in diesem Fall eine verwertbare Antwort.
-- **Fokus beim Wechsel des 2FA-Verfahrens** (#2957) — Nach dem Wechsel zwischen Authenticator-App und Backup-Code steht der Cursor auch in Firefox im neuen Eingabefeld. Ein inzwischen an anderer Stelle gesetzter Fokus bleibt erhalten.
+- **Kontakte beim Schichtwechsel** (#3261) — Im Standardplan fällt ein Kontakt um 16:00 Uhr nur noch in den Spätdienst – in Zeitstrom, Strichliste, Übergabe und Schichtfilter der Ereignisliste. Fenster mit gleicher Start- und Endzeit zählen für die Frist neuer Übergabenotizen nicht, für die automatische Übergabe nur ohne aktive Schicht mit Dauer.
+- **Offline-Akten nach dem Update** (#3316) — Der nächste erfolgreiche Online-Abgleich erneuert alte Offline-Akten; wer sie zuerst offline öffnet, muss sie neu mitnehmen – ausstehende Änderungen bleiben in beiden Fällen erhalten. Mit aktuellen Kopien findet der Filter nach Konto-ID lokale Aufgaben nicht über verborgene Konten, und die Akte zeigt bei Kontaktentwürfen nur freigegebene Felder.
+- **Anonymisierung und Protokollbereinigung** (#3258) — Anonymisierung und Protokollbereinigung sind besser vor Blockaden durch gleichzeitige Protokolleinträge geschützt, die Prüfung auf Datenschutzvorfälle vor Blockaden durch Kontoänderungen. Bricht eine Anonymisierung wegen einer gegenseitigen Sperre ab, bittet der Papierkorb um einen neuen Versuch.
+- **Zeitbudget in den Datenschutzdokumenten** (#3317) — Die Dokumente beschreiben das aktive Modul; ist es inaktiv, nennen sie nur noch vorhandene Bestandsdaten wie Budgets oder Abrechnungskennzeichen. Der Settings-Hash berücksichtigt Zustand und Datenarten; **System → VVT** erläutert die Zustände und die Voraussetzungen der „Zeitauswertung“.
+- **Wechsel des zweiten Faktors** (#2957) — Beim Wechsel zwischen Authenticator-App und Backup-Code steht der Cursor auch in Firefox im neuen Eingabefeld. Wer den Fokus inzwischen selbst verschoben hat, behält ihn am gewählten Ort.
+- **Datenbankausfall erkennen** (#3312) — Ist die Datenbank schon zu Beginn der Anfrage nicht erreichbar, erhält die Überwachung bei einem anonymen GET auf `/health/` jetzt HTTP 503 mit `{"status":"error"}` statt einer HTML-Fehlerseite mit HTTP 500; bei einem späteren Ausfall während der Jobprüfung erhält sie mit gültigem `X-Health-Token` HTTP 503 und JSON mit `"stale_jobs": null`.
 
 ## [0.99.14] - 2026-12-15
 

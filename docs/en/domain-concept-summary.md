@@ -345,6 +345,12 @@ The largest collective pre-release to date — the configurability milestones M0
 
 ### Unreleased
 
+- **Shift changes.** A shift no longer includes its end time: a contact at 16:00 counts only towards the late shift in the default schedule. For continuous cover, set each shift’s end to the next shift’s start, not a minute earlier. New handover notes skip shifts with identical start and end times when calculating the editing deadline.
+- **Event list and sign-in.** On wide screens, the event, its ID and any legal hold notice share one row. On phones, screen readers also announce who recorded the event in sorted lists. Switching between an authenticator app and a backup code puts the cursor in the new field in Firefox too.
+- **Offline records.** After the update, let the next online sync refresh saved client records. If you open an old record offline first, take it offline again. Pending edits survive either way. With up-to-date copies, filtering by a hidden account’s ID no longer returns local tasks. In local contact drafts, the offline record shows only fields marked for display.
+- **Accounts and alerts.** System accounts use the system audit log for sign-in activity even when assigned to a facility. Moving or demoting an account does not trigger a second sign-in alert of the same kind within 24 hours, and the unlock link keeps working. Bulk deletion counts only confirmed accounts actually deleted.
+- **Privacy and operations.** Facilities with time budgets off or suspended should replace previously distributed records of processing activities, impact assessments and staff privacy notices via `/gdpr/`. The documents now identify retained time budget data. An early database outage returns HTTP 503 and JSON at `/health/`. If the database fails during the background job check, a request with a valid `X-Health-Token` returns HTTP 503 and JSON with `"stale_jobs": null`. See the [changelog](../../CHANGELOG.md) for upgrade steps and webhook retries.
+
 ### v0.99.14 (2026-12-15)
 
 - **Case files.** Staff can review contacts, episodes and outcome goals in one column and assign a contact to an episode, a goal and a milestone in one step. Closing a case keeps its details visible to authorized staff and protects them from edits until the case is reopened.
