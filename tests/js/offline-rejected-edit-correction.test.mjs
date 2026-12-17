@@ -352,13 +352,56 @@ describe("a background-rejected edit of an existing event", () => {
         expect(body.get("notiz")).toBe("neu");
     });
 
-    it("does not carry server values of fields the form leaves out into a first edit", async () => {
+    it("carries nothing into a first edit or an edit that was already sent", async () => {
         onLine(false);
-        await openPerson();
-        const stored = await store.db.events.get(PK_EVENT);
-        expect(stored.localStatus).toBe("clean");
+        const server = bundle();
+        server.events[0].data_fields = { dauer: "5", notiz: "alt" };
+        await store.saveClientBundle(server);
+        expect((await store.db.events.get(PK_EVENT)).localStatus).toBe("clean");
         await window.offlineEdit.markEventModified(PK_EVENT, { dauer: "6" }, { clientPk: PK_CLIENT });
         expect((await store.getOfflineEvent(PK_EVENT)).data.formData).toEqual({ dauer: "6" });
+
+        // A sent edit stays a clean envelope until a fresh copy replaces it.
+        await store.saveOfflineEdit({
+            pk: PK_OTHER,
+            clientPk: PK_CLIENT,
+            localStatus: "clean",
+            data: { formData: { dauer: "7", notiz: "alt" }, expectedUpdatedAt: TOKEN, documentTypePk: "dt1" },
+        });
+        await window.offlineEdit.markEventModified(PK_OTHER, { dauer: "6" }, { clientPk: PK_CLIENT });
+        expect((await store.getOfflineEvent(PK_OTHER)).data.formData).toEqual({ dauer: "6" });
+    });
+
+    it("keeps no file marker that a conflict resolution left in a draft", async () => {
+        onLine(false);
+        await openPerson();
+        await store.saveOfflineEdit({
+            pk: PK_EVENT,
+            clientPk: PK_CLIENT,
+            localStatus: "modified",
+            data: {
+                formData: { dauer: "11", notiz: "neu", stichworte: ["a", "b"], anhang: { name: "befund.pdf" } },
+                expectedUpdatedAt: TOKEN,
+                documentTypePk: "dt1",
+                canEdit: true,
+            },
+        });
+        await store.markEventDead(PK_EVENT, "invalid", JSON.stringify({ dauer: ["max_value"] }));
+        await window.offlineEdit.markEventModified(PK_EVENT, { dauer: "8" }, { clientPk: PK_CLIENT });
+        expect((await store.getOfflineEvent(PK_EVENT)).data.formData).toEqual({
+            dauer: "8",
+            notiz: "neu",
+            stichworte: ["a", "b"],
+        });
+
+        onLine(true);
+        const post = vi.fn(async () => saved());
+        vi.stubGlobal("fetch", post);
+        await window.offlineEdit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+        const body = new URLSearchParams(String(post.mock.calls[0][1].body));
+        expect(body.has("anhang")).toBe(false);
+        expect(body.getAll("stichworte")).toEqual(["a", "b"]);
     });
 
     it("keeps a pending edit but disables editing after a hold is synchronized", async () => {

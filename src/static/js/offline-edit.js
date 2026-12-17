@@ -485,7 +485,7 @@
         const values = Object.assign(Object.create(null), formData);
         const draft = existing && existing.localStatus !== "clean" ? existing.data && existing.data.formData : null;
         for (const slug of Object.keys(draft || {})) {
-            if (!(slug in values)) values[slug] = draft[slug];
+            if (!(slug in values) && _isFormValue(draft[slug])) values[slug] = draft[slug];
         }
         // Refs #2720: Keep the server's edit permission across the edit. The
         // clean bundle record carries it as ``can_edit``; this envelope replaces
@@ -599,6 +599,13 @@
      * aus replayNewEvent/replayModifiedEvent extrahiert (dort identische
      * Schleifen), damit der WorkItem-Track sie mitnutzt — verhaltensneutral.
      */
+    // A value the replay can send as form data. A file marker, which a conflict
+    // resolution can leave in a draft, is an object and is never sent.
+    function _isFormValue(value) {
+        const plain = (item) => ["string", "number", "boolean"].includes(typeof item);
+        return plain(value) || (Array.isArray(value) && value.every(plain));
+    }
+
     function _appendFormFields(form, fd, workitem = false) {
         for (const [key, value] of Object.entries(fd || {})) {
             if (workitem && key === "description") continue;
