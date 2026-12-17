@@ -181,7 +181,7 @@ def test_wall_clock_helper_excludes_both_day_and_night_ends():
         assert not shift.covers_time(end)
 
 
-# Rows that predate the package check can still hold windows without a duration.
+# Stored rows can contain windows without a duration.
 @pytest.mark.parametrize("empty_count", [1, 2], ids=["one-empty", "two-empty"])
 @pytest.mark.parametrize(
     "day",
@@ -214,6 +214,7 @@ def test_empty_windows_neither_hold_time_nor_move_a_shared_start(
         for empty in empties:
             empty_start, empty_end = get_time_range(day, empty, time_filters=window_list)
             assert empty_start == empty_end
+            assert empty_start.astimezone(UTC) == empty_end.astimezone(UTC) == start
     assert current_shift(facility, now=inside) == Shift(day, regular)
     assert current_tally_context(facility, now=inside).time_filter == regular
     feed = build_feed_items(facility, day, "events", regular, staff_user)
