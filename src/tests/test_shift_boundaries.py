@@ -13,7 +13,16 @@ from django.urls import reverse
 
 from core.models import Activity, Client, DocumentType, Event, TimeFilter, WorkItem
 from core.services.case.handover import build_handover_summary
-from core.services.case.handover_note import Shift, current_shift, is_shift_editable, next_shift, save_note
+from core.services.case.handover_note import (
+    Shift,
+    compute_shift_window,
+    current_shift,
+    decrypt_note,
+    get_note,
+    is_shift_editable,
+    next_shift,
+    save_note,
+)
 from core.services.events import build_feed_items, build_tally_summary, current_tally_context, get_time_range
 from core.services.events.list_filters import filter_occurrence_window
 from core.services.system.export import export_events_csv
@@ -321,6 +330,79 @@ def test_handover_page_keeps_the_last_note_when_every_active_window_is_empty(
         reread = client.get(reverse("core:handover")).content.decode()
     assert "Updated message" in reread
     assert "Stored message" not in reread
+
+
+def _save_note_from_page(client, page, facility, shift, text, deadline):
+    html = page.content.decode()
+    assert html.count('name="note"') == 1
+    form = next(part for part in html.split("</form>") if 'name="note"' in part)
+    fields = {
+        "shift_date": shift.shift_date.isoformat(),
+        "time_filter": str(shift.time_filter.pk),
+        "display_date": shift.shift_date.isoformat(),
+        "display_time_filter": str(shift.time_filter.pk),
+    }
+    for name, value in fields.items():
+        assert f'<input type="hidden" name="{name}" value="{value}">' in form
+    saved = client.post(reverse("core:handover_note"), {**fields, "note": text})
+    assert saved.status_code == 200
+    assert saved.context["handover_note_saved"]
+    note = get_note(facility, shift)
+    assert decrypt_note(note) == text
+    assert note.shift_date == shift.shift_date
+    assert note.time_filter == shift.time_filter
+    assert note.editable_until == deadline
+
+
+@pytest.mark.parametrize(
+    ("windows", "start_time", "moment", "deadline"),
+    [
+        (
+            [(time(2, 45), time(3, 15)), (time(3, 15), time(3, 35)), (time(3, 35), time(3, 35))],
+            time(3, 15),
+            time(3, 25),
+            datetime(2026, 3, 30, 1, 15, tzinfo=UTC),
+        ),
+        (
+            [(time(2, 45), time(3, 15)), (time(3, 15), time(3, 35))],
+            time(3, 15),
+            time(3, 25),
+            datetime(2026, 3, 30, 1, 15, tzinfo=UTC),
+        ),
+        (
+            [(time(1), time(2, 30)), (time(2, 30), time(3)), (time(3), time(1))],
+            time(3),
+            time(3, 45),
+            datetime(2026, 3, 30, 0, 30, tzinfo=UTC),
+        ),
+    ],
+    ids=["with-empty", "without-empty", "night-shift"],
+)
+def test_note_stays_open_when_a_shift_starts_in_the_spring_gap(
+    client, facility, staff_user, windows, start_time, moment, deadline
+):
+    day = date(2026, 3, 29)
+    now = datetime.combine(day, moment, BERLIN)
+    shifts = {start: _shift(facility, start, end, sort_order=i) for i, (start, end) in enumerate(windows)}
+    running = Shift(day, shifts[start_time])
+    assert current_shift(facility, now=now) == running
+    window = compute_shift_window(facility, running)
+    assert window.editable_until.astimezone(UTC) >= window.window_end.astimezone(UTC)
+
+    with patch("django.utils.timezone.now", return_value=now.astimezone(UTC)):
+        client.force_login(staff_user)
+        params = {"date": day.isoformat(), "time_filter": running.time_filter_id}
+        page = client.get(reverse("core:handover"), params)
+        assert page.context["handover_note_display"] == running
+        _save_note_from_page(client, page, facility, running, "Follow up", deadline)
+
+
+def test_next_shift_skips_a_window_that_collapses_to_one_instant_in_spring(facility):
+    day = date(2026, 3, 29)
+    first = _shift(facility, time(1), time(2, 30), sort_order=1)
+    _shift(facility, time(2, 30), time(3, 30), sort_order=2)
+    night = _shift(facility, time(3, 30), time(1), sort_order=3)
+    assert next_shift(facility, Shift(day, first)) == Shift(day, night)
 
 
 def test_a_frozen_note_deadline_stays_as_stored(facility, staff_user):

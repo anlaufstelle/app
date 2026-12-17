@@ -123,24 +123,22 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
         return Shift(shift.shift_date + timedelta(days=1), None)
 
     start_utc = shift_window(shift)[0].astimezone(UTC)
-    bester: tuple[datetime, Shift] | None = None
+    best: tuple[datetime, Shift] | None = None
     for shift_date in (shift.shift_date, shift.shift_date + timedelta(days=1)):
         for time_filter in kandidaten:
             if time_filter.start_time == time_filter.end_time:
                 continue
-            kandidat = Shift(shift_date, time_filter)
-            kandidat_start = shift_window(kandidat)[0].astimezone(UTC)
-            if kandidat_start <= start_utc:
+            candidate = Shift(shift_date, time_filter)
+            # A skipped spring hour can move the start to or past the end.
+            candidate_start, candidate_end = (bound.astimezone(UTC) for bound in shift_window(candidate))
+            if candidate_start <= start_utc or candidate_end <= candidate_start:
                 continue
-            if bester is None or kandidat_start < bester[0]:
-                bester = (kandidat_start, kandidat)
-    if bester is None:
-        # Either this shift's own window is inactive or deleted by now and no
-        # later start lies in the search range, or every active window is
-        # empty (start == end). The following day remains the honest answer
-        # instead of an invented shift.
+            if best is None or candidate_start < best[0]:
+                best = (candidate_start, candidate)
+    if best is None:
+        # No later shift with positive duration starts in the search range.
         return Shift(shift.shift_date + timedelta(days=1), None)
-    return bester[1]
+    return best[1]
 
 
 def editable_until(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> datetime:
