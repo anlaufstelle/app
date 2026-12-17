@@ -285,13 +285,20 @@ def test_autumn_handover_and_note_skip_empty_window(client, facility, staff_user
 def test_midday_empty_window_does_not_end_the_morning_shift(client, facility, staff_user, empty_order):
     first = Shift(DAY, _shift(facility, time(8), time(16), sort_order=1))
     late = _shift(facility, time(16), time(22), sort_order=2)
-    _shift(facility, time(12), time(12), sort_order=empty_order)
+    empty = _shift(facility, time(12), time(12), sort_order=empty_order)
     now = datetime(2026, 6, 22, 11, tzinfo=UTC)
 
     assert _handover_shift(client, staff_user, now) == Shift(DAY - timedelta(days=1), late)
     note = save_note(facility, first, staff_user, "Follow up", now=now)
     note.refresh_from_db()
     assert note.editable_until == datetime(2026, 6, 22, 20, tzinfo=UTC)
+
+    assert current_shift(facility, now=now) == first
+    chosen = _handover_shift(client, staff_user, now, time_filter=str(empty.pk))
+    assert chosen == Shift(DAY, empty)
+    note = save_note(facility, chosen, staff_user, "Explicit choice", now=now)
+    note.refresh_from_db()
+    assert note.editable_until == datetime(2026, 6, 22, 22, tzinfo=BERLIN)
 
 
 def test_only_empty_window_is_selectable_and_automatic(client, facility, staff_user):
