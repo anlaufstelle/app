@@ -107,12 +107,10 @@ class TestNextShift:
         assert next_shift(facility, schicht, time_filters=[]) == Shift(date(2026, 6, 16), None)
 
     def test_ohne_treffer_im_suchfenster_faellt_naechste_schicht_auf_den_folgetag(self, monkeypatch, facility, tf):
-        """Toetet mutmut_{43,44,45,46,47,48} — dieselben sechs Varianten wie
-        oben, aber am ZWEITEN Vorkommen der Zeile (Rueckfall NACH der Suche,
-        wenn kein Kandidat echt spaeter startet als die eigene Schicht).
-        ``shift_window`` wird auf einen festen Wert gepatcht, damit JEDER
-        Kandidat exakt auf ``start_utc`` faellt und beim ``<=``-Filter
-        uebersprungen wird — ``bester`` bleibt garantiert ``None``."""
+        """Pins mutmut_{43,44,45,46,47,48} at the second fallback, after the
+        search for a later shift. With ``shift_window`` fixed, every
+        ``candidate_order`` equals ``start_order``, so the strict ``>``
+        comparison leaves ``best`` as ``None``."""
         schicht = Shift(date(2026, 6, 15), tf)
         fixer_start = _berlin(2026, 6, 15, 8, 0)
         fixer_end = _berlin(2026, 6, 15, 16, 0)

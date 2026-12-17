@@ -36,7 +36,7 @@
 | Zeitbudget | Fallbudget und Kennzeichnung als abrechenbar; Budgets von Wirkungszielen und Meilensteinen nur mit dem Modul „Wirkungsziele“; bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten | Nein |
 {% end time_budget %}
 {% time_budget retained %}
-| Zeitbudget (Bestandsdaten) | {{ time_budget_records }}, gespeichert aus einer früheren Nutzung; das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist; neue Angaben werden nicht erfasst | Nein |
+| Zeitbudget (Bestandsdaten) | {{ time_budget_records }}, gespeichert aus einer früheren Nutzung; das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist; neue Angaben speichert der Server nicht | Nein |
 {% end time_budget %}
 | Sensible Felder | Felder, die die Einrichtung als verschlüsselt konfiguriert (z. B. Krisen- oder Gesundheitsnotizen) | Ja (Fernet) |
 | Sperrvermerk (Art. 18) | Kennzeichen, Rechtsgrund (Art. 18 Abs. 1 lit. a–d), Zeitpunkt, setzende Person | Nein |

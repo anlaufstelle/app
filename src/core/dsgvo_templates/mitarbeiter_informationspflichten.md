@@ -39,7 +39,7 @@ Das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle
 oder „Personen“ ausgeschaltet ist: Die Dauer dient weder Fallbudgets noch dem
 Bericht „Zeitauswertung“ nach Kontaktart und Fallbezug.
 {{ time_budget_records }} aus einer früheren Nutzung bleiben als Bestandsdaten
-gespeichert; neue werden nicht erfasst.
+gespeichert; neue Angaben dieser Art speichert der Server nicht.
 {% end time_budget %}
 Berechtigte Rollen können Dauer und erfassende Person in der
 Ereignisliste nebeneinander anzeigen und die Liste nach der erfassenden Person

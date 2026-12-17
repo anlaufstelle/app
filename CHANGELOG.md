@@ -12,11 +12,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- **Anmeldungen von Systemkonten** (#3316) — Anmelde-, Sudo-, Zwei-Faktor- und Drosselungsereignisse sowie Schlüsselabrufe von Systemkonten stehen im Systemprotokoll, die Aufgabenliste verbirgt ihre Namen. Nach einem Rollen- oder Einrichtungswechsel wirkt der Entsperrlink; `detect_breaches` warnt nur die zuständige Stelle und holt offene Webhooks nur für geprüfte Protokolle nach.
+- **Anmeldungen von Systemkonten** (#3316) — Anmeldung, Sudo, 2FA, Drosselung und Schlüsselabrufe von Systemkonten stehen im Systemprotokoll; die Aufgabenliste verbirgt ihre Namen. Je Konto und Art erhält in 24 Stunden nur die zuständige Stelle eine Anmeldewarnung, keine zweite für die frühere Einrichtung; offene Webhooks holt der Voll-Lauf oder ein Lauf für die speichernde Einrichtung nach.
 
 ### Changed
 
-- **Ereignisliste in der Darstellung des Zeitstroms** (#3318) — Auf breiten Bildschirmen steht jedes Ereignis samt ID und Sperrhinweis in einer Zeile unter den Spaltenüberschriften. Eine eigene Spaltenauswahl folgt Schrift und Markierung des Zeitstroms und zeigt die Sperre auch bei verlinkter ID. Auf Smartphones lesen Screenreader „Erfasst von“ mit, auch in sortierter Liste.
+- **Ereignisliste in der Darstellung des Zeitstroms** (#3318) — Auf breiten Bildschirmen steht jedes Ereignis samt ID und Sperrhinweis in einer Zeile unter den Spaltenüberschriften; eine eigene Spaltenauswahl übernimmt Schrift und Markierung des Zeitstroms und zeigt die Sperre auch bei verlinkter ID. Auf Smartphones lesen Screenreader den Namen der erfassenden Person auch in sortierten Listen vor.
 
 ### Fixed
 

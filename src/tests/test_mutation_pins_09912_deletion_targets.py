@@ -1,19 +1,17 @@
 """Pins for the article branch of ``annotate_deletion_targets`` (``core.services.deletion``).
 
-Source: historical survivors of the 0.99.12 checkpoint, review groups D3–D5
-of ``3100-deletion/varianten.tsv`` (Refs #3100). The test classes group the
-variants by scenario; 157 (review group D5) sits with the per-role titles and
-64 (review group D4) with the editorial lookup of the lead. The existing
+Source: historical survivors of the 0.99.12 checkpoint (Refs #3100).
+The test classes group the variants by scenario. The existing
 sensitivity test resolves one published article in one facility for four
 roles. These pins add the cases it does not separate:
 
 * no actor and an actor of another facility get the neutral label and no
-  article, even for a lead (D3);
+  article, even for a lead (52, 55);
 * the staff sees the published title, the lead the newer draft title; an
-  archived article stays hidden from the staff (D4: 60, 168; D5: 157);
+  archived article stays hidden from the staff (60, 168, 157);
 * a soft-deleted article and an article of an unknown protection level stay
   neutral for the lead, an unpublished draft gets the edit link, and the
-  request after an article is still annotated (D5: 63, 172, 185; D4: 64).
+  request after an article is still annotated (63, 172, 185, 64).
 """
 
 import pytest
@@ -56,7 +54,7 @@ def foreign_lead(other_facility):
 
 
 class TestActorOutsideTheFacility:
-    """D3: ``annotate_deletion_targets`` 52 and 55."""
+    """``annotate_deletion_targets`` 52 and 55."""
 
     def test_request_without_actor_stays_neutral(self, facility, published):
         """Mutant 52 (``articles = None``) fails on the lookup, 55 (``or``) on the
@@ -71,7 +69,7 @@ class TestActorOutsideTheFacility:
 
 
 class TestRevisionPerRole:
-    """``annotate_deletion_targets`` 60 and 168 (review group D4), 157 (review group D5)."""
+    """``annotate_deletion_targets`` 60, 168 and 157."""
 
     def test_staff_sees_published_title_and_lead_the_draft_title(self, facility, lead_user, staff_user, published):
         """Mutant 168 shows the draft title to the staff, 157 drops ``target_article``."""
@@ -104,7 +102,7 @@ class TestRevisionPerRole:
 
 
 class TestEditorialLookupOfTheLead:
-    """``annotate_deletion_targets`` 63, 172 and 185 (review group D5), 64 (review group D4)."""
+    """``annotate_deletion_targets`` 63, 172, 185 and 64."""
 
     def test_soft_deleted_article_stays_neutral_for_the_lead(self, facility, lead_user, published):
         """Mutant 63 drops ``deleted_at__isnull`` and resolves the trashed article."""

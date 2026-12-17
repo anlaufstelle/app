@@ -31,7 +31,7 @@ RETAINED = (
     "Bei ausgeschaltetem Zeitbudget, auch wenn es ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: "
 )
 RESTING_REASON = "weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist"
-NOTHING_NEW = "neue Angaben werden nicht erfasst"
+NOTHING_NEW = "neue Angaben speichert der Server nicht"
 EARLIER_USE = "aus einer früheren Nutzung"
 
 

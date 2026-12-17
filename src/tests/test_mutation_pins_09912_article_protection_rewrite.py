@@ -1,7 +1,7 @@
 """Pins for ``_rewrite_article_revisions`` (``core.services.dynamic_protection``).
 
-Source: historical survivors of the 0.99.12 checkpoint (Refs #3100), review
-``3100-config/abgleich.md``, priority A. A field of an article type becomes
+Source: historical survivors of the 0.99.12 checkpoint (Refs #3100). A field of
+an article type becomes
 encrypted through the field template service; the service rewrites the
 stored article revisions.
 

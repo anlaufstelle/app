@@ -22,7 +22,7 @@ Die Software „Anlaufstelle" dient der Dokumentation von Kontakten mit begleite
 - Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt
 {% end time_budget %}
 {% time_budget retained %}
-- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt; das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: {{ time_budget_records }} aus einer früheren Nutzung bleiben als Bestandsdaten gespeichert und folgen den Löschregeln der Fälle und Kontakte, zu denen sie gehören; soweit hier Einträge der Kontakthistorie genannt sind, folgen diese zudem den Fristen für frühere Fassungen (§ 2.3); neue Angaben dieser Art werden nicht erfasst, der Bericht „Zeitauswertung“ nach Kontaktart und Fallbezug steht nicht zur Verfügung
+- Kontaktdauer, sofern der Dokumentationstyp sie erfasst, und erfassende Person je Kontakt; das Modul „Zeitbudget“ ist ausgeschaltet oder ruht, weil das Modul „Fälle“ oder „Personen“ ausgeschaltet ist: {{ time_budget_records }} aus einer früheren Nutzung bleiben als Bestandsdaten gespeichert und folgen den Löschregeln der Fälle und Kontakte, zu denen sie gehören; soweit hier Einträge der Kontakthistorie genannt sind, folgen diese zudem den Fristen für frühere Fassungen (§ 2.3); neue Angaben dieser Art speichert der Server nicht; der Bericht „Zeitauswertung“ nach Kontaktart und Fallbezug steht nicht zur Verfügung
 {% end time_budget %}
 - Zielbezug: Zuordnung einzelner Kontakte zu Wirkungszielen und Meilensteinen eines Falls; neue Zuordnungen nur mit dem Modul „Wirkungsziele“, bereits gespeicherte bleiben beim Ausschalten dieses Moduls erhalten
 

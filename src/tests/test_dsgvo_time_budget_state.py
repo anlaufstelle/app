@@ -423,7 +423,7 @@ class TestDisabledWithRecords:
         assert _named_records("processing-records", body) == "Fallbudgets"
         for word in ("Wirkungszielen", "Meilensteinen", "abrechenbar", "Kontakthistorie"):
             assert word not in row, word
-        assert "neue Angaben werden nicht erfasst" in row
+        assert "neue Angaben speichert der Server nicht" in row
         assert row.endswith("| Nein |")
         assert "Auswertung dokumentierter Kontaktzeiten" not in _section(body, "### 1.1", "### 1.2")
 

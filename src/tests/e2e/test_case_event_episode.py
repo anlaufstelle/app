@@ -48,6 +48,11 @@ def _activate(locator, mode):
         locator.click()
 
 
+def _wait_until_settled(page):
+    """htmx binds swapped-in forms only once the swap has settled. Submitted earlier, they reload the whole page."""
+    expect(page.locator(".htmx-added, .htmx-settling")).to_have_count(0)
+
+
 @pytest.mark.parametrize("mode", ["mouse", "keyboard", "touch"])
 def test_episode_card_actions_keep_open_and_update_lists(browser, _staff_storage_state, base_url, scene, mode):
     case_id, contact_id, episode_id = scene
@@ -85,6 +90,7 @@ def test_episode_card_actions_keep_open_and_update_lists(browser, _staff_storage
         form = card.locator(f"#episode-{episode_id}-assign")
         choice = form.get_by_role("combobox", name="Kontakt", exact=True)
         expect(form).to_be_hidden()
+        _wait_until_settled(page)
         _activate(add, mode)
         expect(choice).to_be_focused()
         choice.select_option(value=contact_id)
@@ -111,12 +117,14 @@ def test_episode_card_actions_keep_open_and_update_lists(browser, _staff_storage
         expect(toggle).to_contain_text("0 Kontakte · 0 Min. erfasst")
         expect(toggle).to_have_attribute("aria-expanded", "true")
         expect(contacts).to_be_focused()
+        _wait_until_settled(page)
 
         contacts.get_by_role("combobox", name="Nicht zugeordneten Kontakt der Person hinzufügen").select_option(
             value=contact_id
         )
         contacts.get_by_role("button", name="Zuordnen", exact=True).click()
         expect(add).to_be_visible()
+        _wait_until_settled(page)
         _activate(add, mode)
         choice.select_option(value=contact_id)
         _activate(form.get_by_role("button", name="Zuordnen", exact=True), mode)

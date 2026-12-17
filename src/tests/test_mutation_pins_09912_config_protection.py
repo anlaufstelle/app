@@ -1,7 +1,6 @@
 """Pins for configuration services around article values and protection levels.
 
-Source: historical survivors of the 0.99.12 checkpoint (Refs #3100), review
-``3100-config/abgleich.md``, priority A:
+Source: historical survivors of the 0.99.12 checkpoint (Refs #3100):
 
 * ``field_template_delete_blockers`` 31–36: after the assignment was removed,
   only an older article revision holds a value of the template. The delete

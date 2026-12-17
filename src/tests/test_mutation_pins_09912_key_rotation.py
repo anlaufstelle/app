@@ -1,9 +1,8 @@
 """Pins for the key rotation paths of ``core.services.file_vault.rotation``.
 
-Source: historical survivors of the 0.99.12 checkpoint (Refs #3100), file
-vault review ``3100-vault/zuordnung.tsv``. The existing rotation tests use one
-valid entry per path and leave personal notes and saved views out of the
-contention count. These pins add:
+Source: historical survivors of the 0.99.12 checkpoint (Refs #3100). The existing
+rotation tests use one valid entry per path and leave personal notes and saved
+views out of the contention count. These pins add:
 
 * a skipped entry (plaintext, unreadable token, nothing to rotate) placed
   before valid entries: the run goes on and counts every valid entry;

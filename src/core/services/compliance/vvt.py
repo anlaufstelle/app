@@ -191,7 +191,7 @@ PROCESSING_ACTIVITIES = [
                 "Meilensteinen, Kennzeichnungen von Kontakten als abrechenbar, Einträge der "
                 "Kontakthistorie zur Kennzeichnung als abrechenbar und Feldnamen der "
                 "Kennzeichnung als abrechenbar ohne gespeicherten Wert in redigierten Einträgen "
-                "der Kontakthistorie; neue Angaben werden nicht erfasst"
+                "der Kontakthistorie; neue Angaben speichert der Server nicht"
             ),
             # Refs #3232: the events list shows "Erfasst von" by default, a duration
             # field as a column and filters by recorder; nothing prevents monitoring.
