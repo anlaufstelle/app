@@ -339,19 +339,8 @@ def test_handover_page_keeps_the_last_note_when_every_active_window_is_empty(
         assert page.context["handover_note_display"] == shift
         assert 'data-testid="handover-note-previous"' in html
         assert "Stored message" in html
-        assert html.count('name="note"') == 1
-        saved = client.post(
-            reverse("core:handover_note"),
-            {
-                "shift_date": shift.shift_date.isoformat(),
-                "time_filter": str(shift.time_filter.pk),
-                "display_date": shift.shift_date.isoformat(),
-                "display_time_filter": str(shift.time_filter.pk),
-                "note": "Updated message",
-            },
-        )
-        assert saved.status_code == 200
-        assert saved.context["handover_note_saved"]
+        deadline = datetime.combine(shift.shift_date + timedelta(days=1), time.max, BERLIN)
+        _save_note_from_page(client, page, facility, shift, "Updated message", deadline)
         reread = client.get(reverse("core:handover")).content.decode()
     assert "Updated message" in reread
     assert "Stored message" not in reread
