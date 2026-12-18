@@ -140,10 +140,11 @@ def test_the_purpose_follows_the_language_of_the_page():
     with translation.override("de"):
         german = str(activity["purpose"])
     general, _, time_budget = german.partition(f" {ACTIVE}")
+    time_budget_sentence = f"{ACTIVE}{time_budget}"
     with translation.override("en"):
         english = str(activity["purpose"])
-        translated = (translation.gettext(general), translation.gettext(f"{ACTIVE}{time_budget}"))
+        translated = (translation.gettext(general), translation.gettext(time_budget_sentence))
 
     assert time_budget
-    assert translated[0] != general and translated[1] != f"{ACTIVE}{time_budget}"
+    assert translated[0] != general and translated[1] != time_budget_sentence
     assert english == " ".join(translated)

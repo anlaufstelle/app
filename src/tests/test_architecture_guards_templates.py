@@ -1,5 +1,6 @@
 """Architecture-Guards — Template-Guards (CSP, Alpine, SVG-A11y, i18n, Kommentare) (Refs #929)."""
 
+import ast
 import base64
 import hashlib
 import json
@@ -9,6 +10,8 @@ from typing import NamedTuple
 
 import pytest
 from django.template.base import Lexer, TokenType
+
+from tests.test_i18n_fstring_extraction_guard import TRANSLATION_CALLABLES, _called_name
 
 pytestmark = pytest.mark.architecture
 
@@ -934,19 +937,59 @@ class TestSvgAccessibilityGuard:
 
 
 class TestNoFStringInGettextCallsGuard:
-    """``_(f"…")`` und ``gettext_lazy(f"…")`` sind unbrauchbar fuer gettext.
+    """An f-string literal must never be the message of a gettext call.
 
-    Der Extraktor sieht nur den fertig interpolierten Laufzeit-String,
-    nicht den stabilen Quellstring mit Platzhaltern. Damit landen weder
-    Variants in der ``.po``-Datei, noch koennen Uebersetzer eine sinnvolle
-    Vorlage erkennen. Stattdessen ``_("…%(name)s…") % {"name": value}``
-    nutzen (Refs #662).
+    The runtime looks up the interpolated text, which is never in the
+    catalogue, and extraction depends on the xgettext version: 0.21 takes
+    the raw f-string literal as msgid, 0.23 skips it. The same source tree
+    then yields different catalogues on different machines. Use
+    ``_("...%(name)s...") % {"name": value}`` or pass a variable instead
+    (Refs #662, #3317).
+
+    The check parses every module under ``src`` (tests included, the
+    catalogue gate extracts them too) and inspects calls by name or by
+    attribute, so ``translation.gettext(f"...")`` is caught as well.
     """
 
-    _SRC_DIR = Path("src/core")
-    # Greift ``_(f"…")`` und ``gettext(_lazy)?(f"…")`` mit ein- oder doppelten
-    # Anfuehrungszeichen, ueber whitespace (auch newline) hinweg.
-    _PATTERN = re.compile(r"\b(?:gettext(?:_lazy)?|_)\(\s*f[\"\']", re.IGNORECASE)
+    _SRC_DIR = Path("src")
+    _SKIPPED_PARTS = frozenset({"__pycache__", "node_modules", "media", "staticfiles"})
+    # Keyword -> (positional indexes, keyword names) of the message arguments
+    # (context, singular, plural), mirroring the xgettext keyword specs.
+    _SINGLE = ((0,), ("message",))
+    _PLURAL = ((0, 1), ("singular", "plural"))
+    _CONTEXT = ((0, 1), ("context", "message"))
+    _CONTEXT_PLURAL = ((0, 1, 2), ("context", "singular", "plural"))
+    _MESSAGE_ARGS = {
+        "_": _SINGLE,
+        "gettext": _SINGLE,
+        "gettext_lazy": _SINGLE,
+        "gettext_noop": _SINGLE,
+        "ngettext": _PLURAL,
+        "ngettext_lazy": _PLURAL,
+        "pgettext": _CONTEXT,
+        "pgettext_lazy": _CONTEXT,
+        "npgettext": _CONTEXT_PLURAL,
+        "npgettext_lazy": _CONTEXT_PLURAL,
+    }
+
+    @classmethod
+    def _fstring_lines(cls, source: str) -> list[int]:
+        lines = []
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.Call):
+                continue
+            name = _called_name(node)
+            if name not in cls._MESSAGE_ARGS:
+                continue
+            positions, keywords = cls._MESSAGE_ARGS[name]
+            arguments = [node.args[index] for index in positions if index < len(node.args)]
+            arguments += [keyword.value for keyword in node.keywords if keyword.arg in keywords]
+            if any(isinstance(argument, ast.JoinedStr) for argument in arguments):
+                lines.append(node.lineno)
+        return lines
+
+    def test_every_translation_callable_has_message_arguments(self):
+        assert set(self._MESSAGE_ARGS) == TRANSLATION_CALLABLES
 
     @pytest.mark.parametrize(
         ("source", "matched"),
@@ -956,29 +999,39 @@ class TestNoFStringInGettextCallsGuard:
             ('_(f"{value}")', True),
             ("gettext(\n f'{value}')", True),
             ('translation.gettext_lazy(F"{value}")', True),
+            ('translation.gettext(f"{value}")', True),
+            ('gettext_noop(f"{value}")', True),
+            ('pgettext("context", f"{value}")', True),
+            ('translation.pgettext_lazy(f"{context}", "message")', True),
+            ('ngettext("one", f"{count} many", count)', True),
+            ('translation.ngettext_lazy(singular=f"{value}", plural="many", number=count)', True),
+            ('npgettext("context", "one", f"{count} many", count)', True),
+            ('ngettext("one", "many", f"{count}")', False),
+            ('gettext(value) + f"{suffix}"', False),
+            ('translation.somegettext(f"{value}")', False),
+            ('logger.info(f"{value}")', False),
+            ('_("%(name)s") % {"name": f"{value}"}', False),
         ],
     )
-    def test_gettext_pattern_matches_translation_calls_only(self, source, matched):
-        assert bool(self._PATTERN.search(source)) is matched
+    def test_gettext_check_flags_translation_calls_only(self, source, matched):
+        assert bool(self._fstring_lines(source)) is matched
 
     def test_no_fstring_in_gettext_calls(self):
         if not self._SRC_DIR.exists():
-            pytest.skip(f"{self._SRC_DIR} nicht vorhanden")
-        violations = []
-        for py_file in self._SRC_DIR.rglob("*.py"):
-            # Tests selbst duerfen f-Strings auch in gettext-Aufrufen demoen.
-            if "/tests/" in str(py_file):
-                continue
-            source = py_file.read_text(errors="ignore")
-            for match in self._PATTERN.finditer(source):
-                line = source[: match.start()].count("\n") + 1
-                violations.append(f"{py_file.relative_to(self._SRC_DIR.parent)}:{line}")
+            pytest.skip(f"{self._SRC_DIR} missing")
+        modules = [
+            path for path in sorted(self._SRC_DIR.rglob("*.py")) if not self._SKIPPED_PARTS.intersection(path.parts)
+        ]
+        assert modules
+        violations = [
+            f"{path}:{line}" for path in modules for line in self._fstring_lines(path.read_text(encoding="utf-8"))
+        ]
         assert not violations, (
-            "f-Strings in ``_(...)`` sind unbrauchbar fuer gettext: der Extraktor "
-            "sieht nur den interpolierten Laufzeit-String. Bitte auf "
-            '``_("...%(name)s...") % {"name": value}`` umstellen '
-            "(Refs #662).\n"
-            f"Betroffen: {violations}"
+            "f-string literals in gettext calls: the runtime looks up the interpolated "
+            "text, and xgettext 0.21 extracts the raw literal as msgid while 0.23 skips it. "
+            'Use ``_("...%(name)s...") % {"name": value}`` or a variable '
+            "(Refs #662, #3317).\n"
+            f"Offending calls: {violations}"
         )
 
 
