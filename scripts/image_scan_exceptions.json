@@ -60,6 +60,13 @@
       "expires": "2027-01-15"
     },
     {
+      "vulnerability": "CVE-2026-38754",
+      "image": "caddy",
+      "package": "busybox",
+      "reason": "Alpine package busybox 1.37.0-r31 in the upstream caddy:2-alpine image (built 2026-11-05); fixed in 1.37.0-r33. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. The container starts caddy run in exec form without entrypoint, shell or healthcheck, so ash does not run in operation (image configuration checked on amd64 of the exact digest). No caddy:2-alpine build with the fix as of 2026-12-18 (Refs #3244).",
+      "expires": "2027-01-15"
+    },
+    {
       "vulnerability": "CVE-2026-140044",
       "image": "caddy",
       "package": "busybox-binsh",
@@ -67,10 +74,24 @@
       "expires": "2027-01-15"
     },
     {
+      "vulnerability": "CVE-2026-38754",
+      "image": "caddy",
+      "package": "busybox-binsh",
+      "reason": "Alpine package busybox-binsh 1.37.0-r31 in the upstream caddy:2-alpine image (built 2026-11-05); fixed in 1.37.0-r33. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. The container starts caddy run in exec form without entrypoint, shell or healthcheck, so ash does not run in operation (image configuration checked on amd64 of the exact digest). No caddy:2-alpine build with the fix as of 2026-12-18 (Refs #3244).",
+      "expires": "2027-01-15"
+    },
+    {
       "vulnerability": "CVE-2026-140044",
       "image": "caddy",
       "package": "ssl_client",
       "reason": "Alpine package ssl_client 1.37.0-r31 in the upstream caddy:2-alpine image (built 2026-11-05); Alpine ships 1.37.0-r32. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only caddy run (checked on amd64 and arm64 of the exact digest). No caddy:2-alpine build with the fix as of 2026-12-09 (Refs #3244).",
+      "expires": "2027-01-15"
+    },
+    {
+      "vulnerability": "CVE-2026-38754",
+      "image": "caddy",
+      "package": "ssl_client",
+      "reason": "Alpine package ssl_client 1.37.0-r31 in the upstream caddy:2-alpine image (built 2026-11-05); fixed in 1.37.0-r33. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. The container starts caddy run in exec form without entrypoint, shell or healthcheck, so ash does not run in operation (image configuration checked on amd64 of the exact digest). No caddy:2-alpine build with the fix as of 2026-12-18 (Refs #3244).",
       "expires": "2027-01-15"
     },
     {
@@ -289,6 +310,13 @@
       "expires": "2027-01-15"
     },
     {
+      "vulnerability": "CVE-2026-38754",
+      "image": "redis",
+      "package": "busybox",
+      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (image configuration checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-18 still ships busybox 1.37.0-r30 (Refs #3244).",
+      "expires": "2027-01-15"
+    },
+    {
       "vulnerability": "CVE-2026-140044",
       "image": "redis",
       "package": "busybox-binsh",
@@ -296,10 +324,24 @@
       "expires": "2027-01-15"
     },
     {
+      "vulnerability": "CVE-2026-38754",
+      "image": "redis",
+      "package": "busybox-binsh",
+      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (image configuration checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-18 still ships busybox 1.37.0-r30 (Refs #3244).",
+      "expires": "2027-01-15"
+    },
+    {
       "vulnerability": "CVE-2026-140044",
       "image": "redis",
       "package": "ssl_client",
       "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No redis:8-alpine build with the fix as of 2026-12-07 (Refs #2931).",
+      "expires": "2027-01-15"
+    },
+    {
+      "vulnerability": "CVE-2026-38754",
+      "image": "redis",
+      "package": "ssl_client",
+      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (image configuration checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-18 still ships busybox 1.37.0-r30 (Refs #3244).",
       "expires": "2027-01-15"
     }
   ]

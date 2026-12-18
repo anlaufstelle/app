@@ -17,6 +17,7 @@ Fachkräfte finden sich in der Ereignisliste leichter zurecht und können im Zei
 
 - **Systemkonten mit Einrichtung** (#3316) — An- und Abmeldungen, Sudo-Bestätigungen, Zwei-Faktor-Anmeldungen und eigene Änderungen am zweiten Faktor, Drosselungen und Abrufe des Offline-Schlüssels stehen im Systemprotokoll. Nach einer Hochstufung sehen Einrichtungen online den Namen auch bei früheren Aufgaben, in der Datenauskunft und in der Änderungshistorie von Konten nicht mehr.
 - **Konten und Feldvorlagen löschen** (#3258) — Bei der Sammellöschung prüft die Verwaltung die Rechte erneut, zählt nur bestätigte und tatsächlich gelöschte Konten und meldet fehlende Rechte ohne Namensnennung. Lehnt sie die Löschung einer Feldvorlage ab, steht in deren Historie kein falscher Löschvermerk.
+- **BusyBox in Caddy und Redis** (#3244) — Für CVE-2026-38754 in BusyBox gibt es noch keine korrigierten Images von Caddy und Redis. Bis 15.01.2027 gilt dafür eine Scan-Ausnahme, weil die Shell in beiden Diensten keine fremde Eingabe verarbeitet.
 
 ### Changed
 
