@@ -81,6 +81,6 @@ Templates included:
 | `async-pdf-evaluation.md` (dev-only) | _Historical_ — async PDF queue evaluation, superseded by [ADR-010](../adr/010-sync-pdf-generation.md) |
 
 <!-- translation-source: docs/README.md -->
-<!-- translation-version: v0.99.14 -->
+<!-- translation-version: v0.99.15 -->
 <!-- source-hash: 5bc2fab0a6e264c2faf0358bd1433358c85ac428 -->
 <!-- translation-date: 2026-12-13 -->

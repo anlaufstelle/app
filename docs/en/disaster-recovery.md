@@ -36,6 +36,6 @@ The preserved previous database is never dropped automatically; remove it with `
 If anchor installation or media activation fails after the database switch, the database already contains the backup, while media and the anchor may still differ. The error reports the reached `phase`, active and previous database, media, staging, previous media path, anchor and signed set. Validated media staging remains available. Keep `web` and `cron` stopped, fix the cause, and repeat `sudo ./scripts/ops/restore.sh --yes` with the same signed DB and media archives. Do not start `web` first. The repeat builds a new verified database and staging directory, installs the anchor again and activates media through maintenance containers. Further preserved databases may result. Wait for the final success message. Verify the imported anchor in [step 4b (DE)](../disaster-recovery.md#schritt-4b--audit-hwm-zurückspielen-und-kette-prüfen), then run migrations in step 5. Start the stack only if both succeed. Keep public access blocked until the smoke checks in section 7 pass. Then clean up leftover staging and preserved databases using the logged paths. This is a recovery path, not a shared transaction across PostgreSQL, media and the anchor. If media rollback itself fails, inspect both reported media paths manually.
 
 <!-- translation-source: docs/disaster-recovery.md -->
-<!-- translation-version: v0.99.14 -->
+<!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-06 -->
 <!-- source-hash: 7a7a57d895c0982f15fa01466c038de5287ef746 -->

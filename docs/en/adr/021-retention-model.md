@@ -66,6 +66,6 @@ Clarifies the "legal hold as a freeze marker" point of the decision: an active h
 [the German references](../../adr/021-retention-modell.md#references).
 
 <!-- translation-source: docs/adr/021-retention-modell.md -->
-<!-- translation-version: v0.99.14 -->
+<!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-10 -->
 <!-- source-hash: 851e62284c8012fd3fd351cf11f4e4f9563533c1 -->

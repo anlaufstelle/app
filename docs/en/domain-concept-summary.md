@@ -345,6 +345,8 @@ The largest collective pre-release to date — the configurability milestones M0
 
 ### Unreleased
 
+### v0.99.15 (2026-12-18)
+
 - **Shift changes.** A shift no longer includes its end time: a contact at 16:00 counts only towards the late shift in the default schedule. For continuous cover, set each shift’s end to the next shift’s start, not a minute earlier. New handover notes skip shifts with identical start and end times when calculating the editing deadline.
 - **Event list and sign-in.** On wide screens, the event, its ID and any legal hold notice share one row. On phones, screen readers also announce who recorded the event in sorted lists. Switching between an authenticator app and a backup code puts the cursor in the new field in Firefox too.
 - **Offline records.** After the update, let the next online sync refresh saved client records. If you open an old record offline first, take it offline again. Pending edits survive either way. With up-to-date copies, filtering by a hidden account’s ID no longer returns local tasks. In local contact drafts, the offline record shows only fields marked for display.
@@ -430,6 +432,6 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Quick exit joins the glossary**: a header-bar action (button + keyboard shortcut) on every signed-in page that hides the content, ends the session and opens a neutral page, kept distinct from the separate opt-in privacy screen shown on window or tab switch.
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
-<!-- translation-version: v0.99.14 -->
+<!-- translation-version: v0.99.15 -->
 <!-- source-hash: 02b7b85ee968bee8e3f616d3b1b4c431387c353f -->
 <!-- translation-date: 2026-12-10 -->

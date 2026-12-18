@@ -17,6 +17,6 @@ The person and facility snapshots keep separate `assignable_users` lists (#3316)
 Seed and offline bootstrap use the same runtime constant in `core.demo`. Every authenticated page after a successful demo start receives the public password data constant for the external auth bootstrap script until the browser confirms an available key through the CSRF-protected confirmation endpoint; there is no inline script literal. For demo bootstrap requests, the existing salt endpoint rechecks the mode and password match while retaining auditing and rate limiting. Outside `DEMO_MODE`, neither the data constant nor a demo bootstrap flag is created.
 
 <!-- translation-source: docs/adr/022-offline-snapshot-keys.md -->
-<!-- translation-version: v0.99.14 -->
+<!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-17 -->
 <!-- source-hash: 5f6e21603f474c2717107a978f114dbc0ad2e8f7 -->
