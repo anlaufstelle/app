@@ -1093,7 +1093,7 @@ Both confirmation pages are available only to the application support of the own
 
 #### Deletion Protection for Existing Data
 
-Fields that already have values stored in events, clients or cases **cannot simply be deleted**. Attempting to remove a field template triggers a protection mechanism that checks for stored values. If the field really has to go, a data migration must run first to clean up the values or move them into another field.
+Fields that already have values stored in events, clients, cases, episodes, tasks or knowledge articles **cannot simply be deleted**. Attempting to remove a field template triggers a protection mechanism that checks for stored values. If the field really has to go, a data migration must run first to clean up the values or move them into another field.
 
 > **Pragmatic alternative:** Rather than deleting, deactivate the field template (**Deactivate** in the field template overview with its confirmation page, or the **Active** switch on the field template; the assignment to the document type has no active flag of its own) -- existing data is preserved, new events/clients/cases will no longer be offered the field.
 
@@ -2868,5 +2868,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 25e7f9a73e72a807a12a9e30b6b0e54cadbffbaf -->
+<!-- source-hash: 049c298c7e203e7ffc6ef4614d3a7b804b972698 -->
 <!-- translation-date: 2026-12-20 -->

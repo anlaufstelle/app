@@ -1103,7 +1103,7 @@ Beide Bestätigungsseiten stehen nur der Anwendungsbetreuung der eigenen Einrich
 
 #### Löschschutz bei bestehenden Daten
 
-Felder, zu denen bereits Werte in Ereignissen, Personen oder Fällen existieren, können **nicht ohne Weiteres gelöscht** werden. Beim Versuch, eine Feldvorlage zu entfernen, greift ein Schutzmechanismus, der auf gespeicherte Werte prüft. Wird das Feld dennoch benötigt zu entfernen, muss vorher eine Daten-Migration laufen, die die Werte aufräumt oder in ein anderes Feld überführt.
+Felder, zu denen bereits Werte in Ereignissen, Personen, Fällen, Episoden, Aufgaben oder Wissensartikeln existieren, können **nicht ohne Weiteres gelöscht** werden. Beim Versuch, eine Feldvorlage zu entfernen, greift ein Schutzmechanismus, der auf gespeicherte Werte prüft. Wird das Feld dennoch benötigt zu entfernen, muss vorher eine Daten-Migration laufen, die die Werte aufräumt oder in ein anderes Feld überführt.
 
 > **Pragmatische Alternative:** Statt zu löschen, die Feldvorlage deaktivieren (**Deaktivieren** in der Feldvorlagen-Übersicht mit Bestätigungsseite oder Schalter **Aktiv** an der Feldvorlage; die Zuordnung zum Dokumentationstyp hat kein eigenes Aktiv-Flag) — bestehende Daten bleiben erhalten, neue Ereignisse/Personen/Fälle bekommen das Feld nicht mehr angeboten.
 
