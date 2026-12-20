@@ -302,7 +302,7 @@ class TestFieldTemplateBulkFacilityLockOrder:
         """Die Key-Funktion wird gegenlaeufig zur facility_id-Ordnung gestubbt."""
         klein, gross, ft_in_klein, ft_in_gross = gemischte_vorlagen
         schluessel = {klein.pk: 4711, gross.pk: 42}
-        monkeypatch.setattr("core.admin.documents.advisory_lock_id", lambda fid: schluessel[fid])
+        monkeypatch.setattr("core.services.audit.chain.advisory_lock_id", lambda fid: schluessel[fid])
 
         reihenfolge = self._lock_reihenfolge(monkeypatch, rf, super_admin_user, [ft_in_gross, ft_in_klein])
 
@@ -315,7 +315,7 @@ class TestFieldTemplateBulkFacilityLockOrder:
         self, rf, super_admin_user, gemischte_vorlagen, monkeypatch
     ):
         klein, gross, ft_in_klein, ft_in_gross = gemischte_vorlagen
-        monkeypatch.setattr("core.admin.documents.advisory_lock_id", lambda fid: 99)
+        monkeypatch.setattr("core.services.audit.chain.advisory_lock_id", lambda fid: 99)
 
         reihenfolge = self._lock_reihenfolge(monkeypatch, rf, super_admin_user, [ft_in_gross, ft_in_klein])
 

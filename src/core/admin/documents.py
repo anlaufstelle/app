@@ -18,7 +18,7 @@ from core.admin_site import anlaufstelle_admin_site
 from core.forms.config import FieldTemplateForm
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, QuickTemplate, TimeFilter
 from core.services.audit import log_audit_event
-from core.services.audit.chain import advisory_lock_id
+from core.services.audit.chain import lock_chains
 from core.services.dynamic_protection import lock_dynamic_protection, lock_dynamic_protection_many
 
 logger = logging.getLogger(__name__)
@@ -326,8 +326,11 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
         Validate report bindings before the conditional bulk update; unrelated
         model validation/normalization remains unnecessary (Refs #2023, #2574).
 
-        Audit locks have their own namespace. Sort their acquisition by their
-        actual keys, retaining row order within each facility for hash ties.
+        Audit locks have their own namespace. Take all of them in the order of
+        their actual keys before the first audit row: after that row this
+        action holds ROW EXCLUSIVE on ``core_auditlog`` and waiting for another
+        chain could close a cycle with the alarm scan and the audit prune
+        (Refs #3331). The rows follow the same order.
         The row lock stays ``FOR NO KEY UPDATE``: the toggle changes no key
         column, so referencing inserts keep their deferred FK checks free.
         """
@@ -347,8 +350,8 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
                 activating_ids = [obj.pk for obj in affected]
                 for obj in affected:
                     validate_report_key_activation(obj, obj.report_key, is_active=True, activating_ids=activating_ids)
-            lock_ids = {fid: (advisory_lock_id(fid) or 0) for fid in {obj.facility_id for obj in affected}}
-            affected.sort(key=lambda obj: (lock_ids[obj.facility_id], str(obj.facility_id)))
+            chain_order = lock_chains({obj.facility_id for obj in affected})
+            affected.sort(key=lambda obj: chain_order.index(obj.facility_id))
             updated = FieldTemplate.objects.filter(
                 pk__in=[obj.pk for obj in affected],
                 is_active=not is_active,
