@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Security
+
+- **django-otp 1.8.1** (#3337) — Die Bibliothek für Authenticator-App und Backup-Codes ist auf dem aktuellen Stand. Ihre Sicherheitskorrekturen betreffen mitgelieferte Verwaltungsseiten und Anmeldeformulare, die Anlaufstelle nicht einsetzt; Anmeldung und eingerichtete Geräte bleiben unverändert.
+
 ## [0.99.15] - 2026-12-18
 
 Fachkräfte finden sich in der Ereignisliste leichter zurecht und können im Zeitstrom und bei der Übergabe besser nachvollziehen, welche Kontakte zu ihrer Schicht zählen, und die Datenschutzdokumente zeigen nun, welche Angaben zum Zeitbudget eine Einrichtung auch nach dem Abschalten des Moduls aufbewahrt.

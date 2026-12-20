@@ -29,7 +29,7 @@ django-csp>=4.0
 # before raising the upper bound.
 sentry-sdk[django]>=2.75.0,<2.76
 pyclamd>=0.4.0
-django-otp>=1.7.5
+django-otp>=1.8.1
 # Passkeys/WebAuthn als zweiter Faktor (ADR-032, Refs #1492). Zieht
 # webauthn>=3,<4 (duo-labs py_webauthn) + cbor2/pyOpenSSL/pyasn1 transitiv;
 # die cryptography-Anforderung (>=49) wird von unserem Pin (>=50) erfuellt.
