@@ -233,7 +233,8 @@ importScripts("/static/js/url-patterns.js");
 // Refs #3203: v101 refreshes the shared legal hold status template.
 // v102 updates task date limits and preserves unsynced creations across rejected edits.
 // Refs #3318: v103 refreshes the unhashed precached styles.css with the event list feed rows.
-const CACHE_NAME = "anlaufstelle-v103";
+// Refs #2080: v104 opens the cache generation of 0.99.16; v103 has shipped with 0.99.15.
+const CACHE_NAME = "anlaufstelle-v104";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
