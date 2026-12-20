@@ -608,6 +608,8 @@ The first visit leads to sudo-mode re-authentication. Confirm the signed-in acco
 
 Bulk deletion applies to the selection on the confirmation page. If you sign out and sign back in, CSRF protection rejects the old form with HTTP 403. No accounts are deleted. Reopen the user list and start the bulk deletion there. If the CSRF token is current but the selection is from a previous session, the application asks you to confirm it again. The success message and the deletion log count only deleted accounts. If you lose permission to delete some of the accounts, the warning gives their number without naming them.
 
+An account can only be deleted as long as no protected entry refers to it. This concerns the audit log and the event history, legal holds the account created, and knowledge articles under an active legal hold. When you delete a single account, the interface gives the reason. Bulk deletion skips such accounts, reports their number and deletes the others. Deactivate these accounts instead. If new entries referring to a selected account keep arriving during the deletion, it stops without any change and asks you to try again.
+
 Here you can manage:
 
 | Area | Path in Admin | Description |
@@ -2868,5 +2870,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 049c298c7e203e7ffc6ef4614d3a7b804b972698 -->
+<!-- source-hash: 96348379d7ffe56e4eab7544e1c4a1cfe48b52f5 -->
 <!-- translation-date: 2026-12-20 -->

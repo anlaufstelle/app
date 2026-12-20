@@ -609,6 +609,8 @@ Der Aufruf führt zunächst zur Re-Authentifizierung im Sudo-Modus. Bestätigen 
 
 Bei der Sammellöschung gilt die Auswahl auf der Bestätigungsseite. Wenn Sie sich abmelden und erneut anmelden, weist der CSRF-Schutz das alte Formular mit HTTP 403 ab. Es wird nichts gelöscht. Öffnen Sie die Benutzerliste erneut und starten Sie die Sammellöschung von dort. Ist das CSRF-Token aktuell, stammt die Auswahl aber aus einer früheren Sitzung, fordert die Anwendung Sie erneut zur Bestätigung auf. Die Erfolgsmeldung und das Löschprotokoll zählen nur gelöschte Konten. Entfällt inzwischen die Berechtigung für einzelne Konten, meldet die Oberfläche deren Anzahl ohne Namen.
 
+Ein Konto lässt sich nur löschen, solange kein geschützter Eintrag darauf verweist. Das betrifft Audit-Log und Ereignis-Historie, selbst angelegte Aufbewahrungssperren und Wissensartikel unter aktiver Aufbewahrungssperre. Beim Löschen eines einzelnen Kontos nennt die Oberfläche den Grund. Bei der Sammellöschung überspringt sie solche Konten, meldet ihre Anzahl und löscht die übrigen. Deaktivieren Sie diese Konten stattdessen. Kommen während des Löschens laufend neue Einträge hinzu, die auf ein ausgewähltes Konto verweisen, bricht die Löschung ohne Änderung ab und bittet um einen neuen Versuch.
+
 Hier können Sie verwalten:
 
 | Bereich | Pfad im Admin | Beschreibung |
