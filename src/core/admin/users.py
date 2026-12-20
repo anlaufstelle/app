@@ -15,7 +15,7 @@ from unfold.admin import ModelAdmin
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from unfold.widgets import UnfoldAdminSelectWidget
 
-from core.admin.account_references import undeletable_accounts
+from core.admin.account_references import AccountReferences, undeletable_accounts
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.user_access import deletion_approval_field, resolve_deletion_approval
@@ -474,6 +474,9 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         if self._is_protected_super_admin(request, obj):
             return False
         return super().has_delete_permission(request, obj)
+
+    def deletion_references(self, pks):
+        return AccountReferences(pks)
 
     def undeletable_reasons(self, request, pks):
         return undeletable_accounts(pks, acting_pk=request.user.pk)

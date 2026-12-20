@@ -110,37 +110,14 @@ class DeletionRefusedError(Exception):
     """The rows have to stay; the message tells the admin why and what to do instead (Refs #3331)."""
 
 
-def _lock_rewritten_records(model, pks):
-    """Lock the records whose reference to the rows *pks* their deletion clears.
+class DeletionReferences:
+    """The rows a deletion writes besides its targets; none, unless an admin provides a subclass (Refs #3331)."""
 
-    Refs #3258: deleting an account sets ``created_by`` and the other
-    references of persons, cases, events, episodes and work items to NULL.
-    That update came after the chain locks, while the audit prune locks the
-    same records before the chain lock of their facility. The records are
-    locked here, before any chain lock, in the order of the prune: by model
-    as in ``DYNAMIC_DATA_MODELS``, by primary key within a model. They come
-    before the rows to delete, as in the approval of retention proposals,
-    which locks its target records and then the accounts of the reviewers.
-    Not the key lock: the deletion changes no key column of these records.
-    """
-    from django.db.models import SET_NULL, Q
+    def lock_before_targets(self):
+        """Lock the rows that come before the targets in the shared lock order."""
 
-    from core.services.dynamic_records import DYNAMIC_DATA_MODELS
-
-    if not pks:
-        return
-    for record_model in DYNAMIC_DATA_MODELS:
-        condition = Q()
-        for field in record_model._meta.concrete_fields:
-            if field.is_relation and field.related_model is model and field.remote_field.on_delete is SET_NULL:
-                condition |= Q(**{f"{field.name}__in": pks})
-        if condition:
-            list(
-                record_model._base_manager.filter(condition)
-                .order_by("pk")
-                .select_for_update(no_key=True)
-                .values_list("pk", flat=True)
-            )
+    def lock_after_targets(self):
+        """Lock the rows that come after the targets and before the chain locks."""
 
 
 class AdminReadAuditMixin:
@@ -280,6 +257,10 @@ class AdminWriteAuditMixin:
         super().save_model(request, obj, form, change)
         if action in self.admin_audit_save_actions and changed_fields is not None:
             self._audit_admin_write(request, obj, action, changed_fields)
+
+    def deletion_references(self, pks):
+        """The rows the deletion of *pks* writes besides them and has to lock before its chain locks."""
+        return DeletionReferences()
 
     def undeletable_reasons(self, request, pks):
         """Tell for each of the rows *pks* that has to stay why, as a message by primary key (Refs #3331).
@@ -431,11 +412,13 @@ class AdminWriteAuditMixin:
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True, skip_missing=True)
         model = type(obj)
-        _lock_rewritten_records(model, [obj.pk])
+        references = self.deletion_references([obj.pk])
+        references.lock_before_targets()
         # Refs #3258: lock the row before the chain lock of the audit row, in
         # the order its writers use. Not the key lock: foreign key checks of
         # writers that hold a chain lock need a key share lock on the row.
         locked = list(model._base_manager.filter(pk=obj.pk).select_for_update(no_key=True).values_list("pk", flat=True))
+        references.lock_after_targets()
         # Read the row again under the lock, within the admin's reach: another
         # deletion may have committed while this one waited, and a second
         # audit row for it would record a deletion that never happened.
@@ -494,13 +477,15 @@ class AdminWriteAuditMixin:
         # row that is gone or no longer matches is neither deleted nor audited.
         model = queryset.model
         selected = [obj.pk for obj in objects]
-        _lock_rewritten_records(model, selected)
+        references = self.deletion_references(selected)
+        references.lock_before_targets()
         locked = list(
             model._base_manager.filter(pk__in=selected)
             .order_by("pk")
             .select_for_update(no_key=True)
             .values_list("pk", flat=True)
         )
+        references.lock_after_targets()
         objects = list(queryset.filter(pk__in=locked).order_by("pk"))
         # The object permission on the row as it is now, as in the single
         # deletion: the selection page checked it on the row it read first.

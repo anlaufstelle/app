@@ -7,8 +7,8 @@ of the race reaches the same rows in a different way:
 * it walks the episodes of a person by case, while the deletion locks them by
   primary key, or it writes the cases of a person after the person's task;
 * it names the account only after the deletion read the records to lock;
-* it writes a rectification request, which the deletion does not lock in
-  advance although it clears two references there;
+* it writes a rectification request, a quick template or a visit, rows the
+  deletion clears or removes outside the five kinds of records;
 * it removes the facility whose protection gate the deletion waits for.
 
 The order all sides have to share: protection gates, persons, cases, events,
@@ -43,6 +43,8 @@ from core.models import (
     DocumentType,
     Episode,
     Facility,
+    QuickTemplate,
+    RecentClientVisit,
     RectificationRequest,
     User,
     WorkItem,
@@ -52,7 +54,7 @@ from core.services.audit.chain import advisory_lock_name, verify_chain
 from core.services.case.workitems import bulk_assign_workitems, update_workitem_status
 from core.services.client import anonymize_client_now
 from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
-from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _proof
+from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _proof, _template_form
 from tests.test_audit_prune_lock_order_writers import _expired_rows
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
@@ -60,6 +62,7 @@ pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
 DELETION = "deletion"
 ANONYMISATION = "anonymisation"
 STATUS_CHANGE = "status change"
+TEMPLATE_CHANGE = "template change"
 PRUNE = "prune"
 FACILITY_DELETION = "facility deletion"
 
@@ -273,6 +276,61 @@ class TestRectificationRequests:
         assert results == {ANONYMISATION: "anonymised", DELETION: "deleted"}
         rectification.refresh_from_db()
         assert getattr(rectification, f"{reference}_id") is None
+        person.refresh_from_db()
+        assert person.anonymized_at is not None
+        _assert_deleted(bulk, account, other_account)
+
+
+class TestRecordsOutsideThePersonHierarchy:
+    """Finding 6: rows the deletion clears or removes in tables it did not lock in advance."""
+
+    @both_deletions
+    def test_saving_a_quick_template_the_account_created(
+        self, facility, admin_user, account, other_account, delete_accounts, bulk
+    ):
+        document_type = DocumentType.objects.create(facility=facility, name="Contact")
+        template = QuickTemplate.objects.create(
+            facility=facility, document_type=document_type, name="Before", created_by=account
+        )
+        browser = HttpClient()
+        browser.force_login(admin_user)
+        form = _template_form(template, active=True) | {"name": "After"}
+        path = reverse("core:config_quick_template_update", args=[template.pk])
+
+        results = run_sessions(
+            Session(
+                TEMPLATE_CHANGE,
+                lambda: browser.post(path, form).status_code,
+                park_after=_is_update_of("core_quicktemplate"),
+            ),
+            Session(DELETION, lambda: delete_accounts(bulk)),
+        )
+
+        assert results == {TEMPLATE_CHANGE: 302, DELETION: "deleted"}
+        template.refresh_from_db()
+        assert (template.name, template.created_by_id) == ("After", None)
+        assert AuditLog.objects.filter(action=AuditLog.Action.CONFIG_UPDATE, target_id=str(template.pk)).count() == 1
+        _assert_deleted(bulk, account, other_account)
+
+    @both_deletions
+    def test_anonymising_a_person_the_account_visited(
+        self, facility, admin_user, account, other_account, delete_accounts, bulk
+    ):
+        """The visit goes with the account; the anonymisation removes it before its audit row."""
+        person = _person_in_trash(facility, "Visited")
+        RecentClientVisit.objects.create(user=account, client=person, facility=facility)
+
+        results = run_sessions(
+            Session(
+                ANONYMISATION,
+                lambda: anonymize_client_now(person, admin_user) and "anonymised",
+                park_after=lambda sql, params: sql.startswith('DELETE FROM "core_recentclientvisit"'),
+            ),
+            Session(DELETION, lambda: delete_accounts(bulk)),
+        )
+
+        assert results == {ANONYMISATION: "anonymised", DELETION: "deleted"}
+        assert not RecentClientVisit.objects.exists()
         person.refresh_from_db()
         assert person.anonymized_at is not None
         _assert_deleted(bulk, account, other_account)
