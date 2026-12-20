@@ -203,7 +203,12 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
         # Refs #3258: not the key lock; an audit writer that holds the chain
         # lock of one of these accounts needs a key share lock on the account
         # for the foreign key check of its row.
-        betroffen = list(queryset.select_for_update(no_key=True).filter(mfa_required=False).order_by("pk"))
+        # Refs #3346: only the account rows. The changelist loads the facility
+        # along; for a super admin that is a LEFT JOIN, and PostgreSQL refuses
+        # a lock on its nullable side.
+        betroffen = list(
+            queryset.select_for_update(no_key=True, of=("self",)).filter(mfa_required=False).order_by("pk")
+        )
         # Umsortieren auf die Lock-Key-Ordnung: je Facility EIN Lookup, nicht
         # je Konto. ``None`` (Nicht-PostgreSQL) faellt auf 0 — dort nimmt
         # ``assign_chain_fields`` gar keinen Lock, die Ordnung ist dann

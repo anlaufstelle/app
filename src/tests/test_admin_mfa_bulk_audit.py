@@ -24,6 +24,9 @@ import threading
 import uuid
 
 import pytest
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.messages import constants as message_levels
+from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db import connection, connections, transaction
 from django.db.models import Q
@@ -33,7 +36,7 @@ from core.admin import users as users_admin
 from core.admin.users import UserAdmin, enforce_mfa_for_selected_users
 from core.admin_site import anlaufstelle_admin_site
 from core.models import AuditLog, Facility, User
-from core.services.audit.chain import advisory_lock_id, verify_chain
+from core.services.audit.chain import advisory_lock_id, advisory_lock_name, verify_chain
 from tests.test_audit_prune_lock_order_writers import (
     _DELETION,
     _JOIN_TIMEOUT,
@@ -283,6 +286,121 @@ class TestEnforceMfaBulkFacilityLockOrder:
 
         keys = [advisory_lock_id(fid) for fid in reihenfolge]
         assert keys == sorted(keys), f"Advisory-Lock-Keys nicht aufsteigend erworben: {keys}"
+
+
+_USER_CHANGELIST = "/admin-mgmt/core/user/"
+
+
+def _post_action(client, accounts):
+    """Post the bulk action through the changelist URL, as a browser does."""
+    data = {"action": "enforce_mfa_for_selected_users", ACTION_CHECKBOX_NAME: [str(a.pk) for a in accounts]}
+    return client.post(_USER_CHANGELIST, data, HTTP_ACCEPT_LANGUAGE="de")
+
+
+def _notices(response):
+    return [(message.level, str(message.message)) for message in get_messages(response.wsgi_request)]
+
+
+def _row_locks(statements):
+    """Index and SQL of every statement that locks account rows."""
+    return [
+        (index, sql)
+        for index, sql in enumerate(statements)
+        if sql.startswith("SELECT") and 'FROM "core_user"' in sql and "FOR NO KEY UPDATE" in sql
+    ]
+
+
+@pytest.fixture
+def account_without_facility(db):
+    return User.objects.create_user(username="u_without_facility", role=User.Role.STAFF, facility=None)
+
+
+@pytest.mark.postgres
+class TestEnforceMfaBulkOverHttp:
+    """Refs #3346: the action through the user admin's URL.
+
+    The changelist shows the facility and therefore loads it along. For a
+    super admin that is a LEFT JOIN, and PostgreSQL refuses a row lock on its
+    nullable side. A plain ``User.objects`` queryset has no join and hides
+    the error, so these tests take the queryset the changelist builds and
+    assert the join in the executed statement.
+    """
+
+    def test_super_admin_reaches_accounts_of_every_facility_and_of_none(
+        self, client, super_admin_user, gemischte_facilities, account_without_facility
+    ):
+        small, large, small_user, large_user = gemischte_facilities
+        accounts = [small_user, account_without_facility, large_user]
+        client.force_login(super_admin_user)
+
+        with CaptureQueriesContext(connection) as ctx:
+            response = _post_action(client, accounts)
+
+        assert response.status_code == 302
+        assert response["Location"] == _USER_CHANGELIST
+        assert _notices(response) == [(message_levels.SUCCESS, "MFA für 3 Nutzende verpflichtend gesetzt.")]
+        for account in accounts:
+            account.refresh_from_db()
+            assert account.mfa_required is True
+            entry = _entries(account).get()
+            # ``None`` is the system chain.
+            assert entry.facility_id == account.facility_id
+            assert entry.actor_id == super_admin_user.pk
+            assert entry.target_id == str(account.pk)
+            assert entry.detail["changed_fields"] == ["mfa_required"]
+        for facility in (small, large, None):
+            chain = verify_chain(facility)
+            assert chain.ok, chain.breaks
+
+        statements = [query["sql"] for query in ctx.captured_queries]
+        [(locked_at, lock)] = _row_locks(statements)
+        assert 'LEFT OUTER JOIN "core_facility"' in lock, "Precondition: the changelist loads the nullable facility"
+        assert lock.endswith('ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE OF "core_user"')
+        # Accounts, then every chain lock in key order, then the first audit row.
+        after = statements[locked_at + 1 :]
+        first_entry = next(i for i, sql in enumerate(after) if sql.startswith('INSERT INTO "core_auditlog"'))
+        chain_locks = [sql for sql in after[:first_entry] if "pg_advisory_xact_lock" in sql]
+        expected = sorted((small.pk, large.pk, None), key=lambda fid: (advisory_lock_id(fid), str(fid)))
+        # The audit writer takes the lock of its own chain once more.
+        assert len(chain_locks) >= len(expected)
+        for sql, facility_id in zip(chain_locks, expected, strict=False):
+            # Quoted: the name of the system chain is a prefix of the small facility's.
+            assert f"'{advisory_lock_name(facility_id)}'" in sql
+
+    def test_facility_admin_reaches_only_accounts_of_the_own_facility(
+        self, client, admin_user, staff_user, lead_user, second_facility_user, account_without_facility
+    ):
+        """Ids of foreign accounts slipped into the POST change and log nothing."""
+        own = [staff_user, lead_user]
+        out_of_reach = [second_facility_user, account_without_facility]
+        client.force_login(admin_user)
+
+        response = _post_action(client, own + out_of_reach)
+
+        assert response.status_code == 302
+        assert _notices(response) == [(message_levels.SUCCESS, "MFA für 2 Nutzende verpflichtend gesetzt.")]
+        for account in own:
+            account.refresh_from_db()
+            assert account.mfa_required is True
+            entry = _entries(account).get()
+            assert (entry.facility_id, entry.actor_id) == (admin_user.facility_id, admin_user.pk)
+        for account in out_of_reach:
+            account.refresh_from_db()
+            assert account.mfa_required is False
+            assert not _entries(account).exists()
+
+    def test_facility_admin_posting_only_a_foreign_account_changes_nothing(
+        self, client, admin_user, second_facility_user
+    ):
+        client.force_login(admin_user)
+
+        response = _post_action(client, [second_facility_user])
+
+        assert response.status_code == 302
+        assert message_levels.SUCCESS not in [level for level, _text in _notices(response)]
+        second_facility_user.refresh_from_db()
+        assert second_facility_user.mfa_required is False
+        assert not AuditLog.objects.filter(action=ACCESS_UPDATED).exists()
 
 
 @pytest.mark.postgres
