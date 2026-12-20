@@ -842,6 +842,12 @@ class TestAppImageAppliesDebianSecurityFixes:
         run = _final_stage_apt_run()
         assert run.rfind("rm -rf /var/lib/apt/lists/*") > run.rfind("apt-get install"), run
 
+    @pytest.mark.parametrize("guide", ["docs/admin-guide.md", "docs/en/admin-guide.md"])
+    def test_documented_local_build_never_reuses_a_cached_final_stage(self, guide):
+        text = (REPO_ROOT / guide).read_text(encoding="utf-8")
+        builds = re.findall(r"^docker build .*$", text, re.MULTILINE)
+        assert builds == ["docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local ."]
+
     def test_release_build_never_reuses_a_cached_final_stage(self):
         workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text())
         build = next(s for s in workflow["jobs"]["build-and-push"]["steps"] if s.get("id") == "build")
