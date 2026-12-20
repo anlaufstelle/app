@@ -22,6 +22,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
+from django.shortcuts import redirect
 from django.utils.html import format_html
 from django.utils.text import smart_split, unescape_string_literal
 from django.utils.translation import gettext as _
@@ -103,6 +104,10 @@ def _mask_history_accounts(response, facility_id):
 
 class DeletionTargetGoneError(Exception):
     """The row to delete is gone, or out of the admin's reach, since it was read."""
+
+
+class DeletionRefusedError(Exception):
+    """The rows have to stay; the message tells the admin why and what to do instead (Refs #3331)."""
 
 
 def _lock_rewritten_records(model, pks):
@@ -215,16 +220,19 @@ def _bulk_deletion_of_the_confirmed_rows(delete_selected):
             request.POST = request.POST.copy()
             del request.POST["post"]
             return modeladmin._confirmation_page(delete_selected, request, queryset)
-        with transaction.atomic():
-            objects, skipped = modeladmin._lock_bulk_deletion(request, queryset.filter(pk__in=confirmed))
-            modeladmin._warn_skipped(request, skipped)
-            request._locked_bulk_deletion = objects
-            try:
-                response = delete_selected(
-                    modeladmin, request, queryset.model._base_manager.filter(pk__in=[obj.pk for obj in objects])
-                )
-            finally:
-                del request._locked_bulk_deletion
+        try:
+            with transaction.atomic():
+                objects = modeladmin._lock_bulk_deletion(request, queryset.filter(pk__in=confirmed))
+                request._locked_bulk_deletion = objects
+                try:
+                    response = delete_selected(
+                        modeladmin, request, queryset.model._base_manager.filter(pk__in=[obj.pk for obj in objects])
+                    )
+                finally:
+                    del request._locked_bulk_deletion
+        except DeletionRefusedError as refusal:
+            modeladmin.message_user(request, str(refusal), messages.ERROR)
+            return None
         return response
 
     return action
@@ -273,14 +281,51 @@ class AdminWriteAuditMixin:
         if action in self.admin_audit_save_actions and changed_fields is not None:
             self._audit_admin_write(request, obj, action, changed_fields)
 
+    def undeletable_reasons(self, request, pks):
+        """Tell for each of the rows *pks* that has to stay why, as a message by primary key (Refs #3331).
+
+        The deletion asks before its locks and again behind them.
+        """
+        return {}
+
+    def report_undeletable(self, request, undeletable):
+        """Decide about the chosen rows of a bulk deletion that have to stay, *undeletable* as above.
+
+        An admin that gives reasons implements this: report them, and the
+        deletion goes on with the other rows, or raise
+        :class:`DeletionRefusedError`, and nothing is deleted.
+        """
+        raise NotImplementedError
+
+    def get_deleted_objects(self, objs, request):
+        """List on the confirmation page what the deletion removes, without the rows that have to stay.
+
+        Django offers no confirmation as soon as one listed row is under
+        ``PROTECT``, which would refuse the whole selection for it.
+        """
+        undeletable = self.undeletable_reasons(request, [obj.pk for obj in objs])
+        return super().get_deleted_objects([obj for obj in objs if obj.pk not in undeletable], request)
+
     def delete_view(self, request, object_id, extra_context=None):
         try:
+            obj = self.get_object(request, unquote(object_id))
+            if obj is not None and self.has_delete_permission(request, obj):
+                self._refuse_undeletable(request, obj)
             return super().delete_view(request, object_id, extra_context)
         except DeletionTargetGoneError:
             # Refs #3258: the row went away between the confirmation page and
             # the lock. The answer of the admin for an object that does not
             # exist; the view's transaction, with its log entry, rolled back.
             return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+        except DeletionRefusedError as refusal:
+            self.message_user(request, str(refusal), messages.ERROR)
+            change_page = f"{self.admin_site.name}:{self.opts.app_label}_{self.opts.model_name}_change"
+            return redirect(change_page, object_id)
+
+    def _refuse_undeletable(self, request, obj):
+        reason = self.undeletable_reasons(request, [obj.pk]).get(obj.pk)
+        if reason is not None:
+            raise DeletionRefusedError(reason)
 
     def get_actions(self, request, action_location=ActionLocation.CHANGE_LIST):
         actions = super().get_actions(request, action_location=action_location)
@@ -379,6 +424,7 @@ class AdminWriteAuditMixin:
 
     def _lock_deletion_target(self, request, obj):
         """Take the locks of a single deletion and return the row as it is now."""
+        from core.services.audit.chain import lock_chains
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
         protection_facilities = _configuration_facility_ids([obj])
@@ -402,6 +448,10 @@ class AdminWriteAuditMixin:
             raise DeletionTargetGoneError(obj.pk)
         if not self.has_delete_permission(request, current):
             raise PermissionDenied
+        # An audit row naming the account needs the chain lock of its facility.
+        # Behind that lock the answer holds until the deletion is committed.
+        lock_chains([getattr(self._audit_facility(current, "delete"), "pk", None)])
+        self._refuse_undeletable(request, current)
         return current
 
     @transaction.atomic
@@ -417,15 +467,21 @@ class AdminWriteAuditMixin:
         super().delete_model(request, obj)
 
     def _lock_bulk_deletion(self, request, queryset):
-        """Take the locks of a bulk deletion up to its rows; return the rows to delete and the skipped count.
+        """Take the locks of a bulk deletion, report the rows it passes over and return the rows to delete.
 
         The caller's transaction holds the locks. The returned rows are
         locked, read again under the lock and may be deleted by the admin;
         until that transaction ends no other session changes or deletes them.
+        They come in the order of their chain locks.
         """
+        from core.services.audit.chain import lock_chains
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
         objects = list(queryset.order_by("pk"))
+        undeletable = self.undeletable_reasons(
+            request, [obj.pk for obj in objects if self.has_delete_permission(request, obj)]
+        )
+        objects = [obj for obj in objects if obj.pk not in undeletable]
         protection_facilities = _configuration_facility_ids(objects)
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True, skip_missing=True)
@@ -453,27 +509,33 @@ class AdminWriteAuditMixin:
         # promoted to super admin for a facility admin); both count as
         # skipped, in one warning that names none of them (Refs #3258).
         denied = {obj.pk for obj in objects if not self.has_delete_permission(request, obj)}
-        skipped = len(denied) + self._chosen_rows_out_of_reach(request, set(selected), {obj.pk for obj in objects})
-        return [obj for obj in objects if obj.pk not in denied], skipped
-
-    @transaction.atomic
-    def delete_queryset(self, request, queryset):
-        from core.services.audit.chain import lock_chains
-
-        # The confirmed delete action took these locks before Django counted
-        # and logged the rows, and reported the skipped ones (Refs #3258).
-        objects = getattr(request, "_locked_bulk_deletion", None)
-        if objects is None:
-            objects, skipped = self._lock_bulk_deletion(request, queryset)
-            self._warn_skipped(request, skipped)
-        for obj in objects:
-            obj._admin_deletion_locked = True
+        skipped = len(denied) + self._chosen_rows_out_of_reach(
+            request, set(selected), {obj.pk for obj in objects} | undeletable.keys()
+        )
+        objects = [obj for obj in objects if obj.pk not in denied]
         # Refs #3258: every chain lock in key order BEFORE the first audit row
         # (see ``lock_chains``). The rows are deleted in that order too.
         chains = {obj.pk: getattr(self._audit_facility(obj, "delete"), "pk", None) for obj in objects}
         chain_order = lock_chains(chains.values())
-        objects.sort(key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)))
+        # Ask again behind the chain locks, as in ``_lock_deletion_target``.
+        undeletable |= self.undeletable_reasons(request, list(chains))
+        self._warn_skipped(request, skipped)
+        if undeletable:
+            self.report_undeletable(request, undeletable)
+        return sorted(
+            (obj for obj in objects if obj.pk not in undeletable),
+            key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)),
+        )
+
+    @transaction.atomic
+    def delete_queryset(self, request, queryset):
+        # The confirmed delete action took these locks before Django counted
+        # and logged the rows, and reported the skipped ones (Refs #3258).
+        objects = getattr(request, "_locked_bulk_deletion", None)
+        if objects is None:
+            objects = self._lock_bulk_deletion(request, queryset)
         for obj in objects:
+            obj._admin_deletion_locked = True
             self.delete_model(request, obj)
 
     @transaction.atomic

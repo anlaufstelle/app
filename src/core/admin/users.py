@@ -4,7 +4,7 @@ import secrets
 import string
 
 from django.contrib import admin, messages
-from django.contrib.admin.utils import unquote
+from django.contrib.admin.utils import model_ngettext, unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -15,6 +15,7 @@ from unfold.admin import ModelAdmin
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from unfold.widgets import UnfoldAdminSelectWidget
 
+from core.admin.account_references import undeletable_accounts
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.user_access import deletion_approval_field, resolve_deletion_approval
@@ -473,6 +474,21 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         if self._is_protected_super_admin(request, obj):
             return False
         return super().has_delete_permission(request, obj)
+
+    def undeletable_reasons(self, request, pks):
+        return undeletable_accounts(pks, acting_pk=request.user.pk)
+
+    def report_undeletable(self, request, undeletable):
+        """Pass over the accounts that have to stay and count them in one warning (Refs #3331)."""
+        self.message_user(
+            request,
+            gettext(
+                "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder "
+                "Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
+            )
+            % {"count": len(undeletable), "items": model_ngettext(self.opts, len(undeletable))},
+            messages.WARNING,
+        )
 
     def save_model(self, request, obj, form, change):
         """Token-basierter Invite-Flow beim User-Anlegen.

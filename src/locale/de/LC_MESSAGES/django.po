@@ -12159,6 +12159,23 @@ msgstr "Person wurde anonymisiert. Frühere Fassungen ihrer Ereignis-Dokumentati
 msgid "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
 msgstr "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
 
+#: src/core/admin/account_references.py
+msgid "Dieses Konto lässt sich nicht löschen, weil Protokoll- oder Verlaufseinträge darauf verweisen. Deaktivieren Sie es stattdessen."
+msgstr "Dieses Konto lässt sich nicht löschen, weil Protokoll- oder Verlaufseinträge darauf verweisen. Deaktivieren Sie es stattdessen."
+
+#: src/core/admin/account_references.py
+msgid "Dieses Konto lässt sich nicht löschen, weil es eine Aufbewahrungssperre angelegt hat. Deaktivieren Sie es stattdessen."
+msgstr "Dieses Konto lässt sich nicht löschen, weil es eine Aufbewahrungssperre angelegt hat. Deaktivieren Sie es stattdessen."
+
+#: src/core/admin/account_references.py
+msgid "Dieses Konto lässt sich nicht löschen, weil für einen seiner Wissensartikel eine aktive Aufbewahrungssperre besteht. Deaktivieren Sie es stattdessen."
+msgstr "Dieses Konto lässt sich nicht löschen, weil für einen seiner Wissensartikel eine aktive Aufbewahrungssperre besteht. Deaktivieren Sie es stattdessen."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
+msgstr "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
+
 #: src/core/admin/mixins.py:212
 msgid "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."
 msgstr "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."
