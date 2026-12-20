@@ -355,13 +355,9 @@ audit-js:
 # in scripts/scan_images.py) scans the app image under its digest for amd64 and
 # arm64 and the third-party images of docker-compose.prod.yml on the platforms
 # their index publishes (amd64 mandatory, a missing arm64 is reported).
-# Usage: make scan-images                          builds the app image and scans it
-#        make scan-images LOCAL_APP_IMAGE=<ref>    scans an image of the local Docker
-#        make scan-images APP_IMAGE=ghcr.io/anlaufstelle/app@sha256:<digest>
-# The local build matches the release workflow (fresh base images, no cached
-# final stage) for the platforms the local builder supports (amd64 mandatory,
-# Refs #3379). Every run downloads the vulnerability database again; one older
-# than 12 hours, a failed build, an invalid APP_IMAGE, a scanner/database/
+# Usage: make scan-images APP_IMAGE=ghcr.io/anlaufstelle/app@sha256:<digest>
+# Without APP_IMAGE only the third-party images are scanned (the summary names
+# the app image as not scanned). An invalid APP_IMAGE, a scanner/database/
 # registry error or a coverage gap (OS packages, Go detection for supercronic):
 # exit 2; a finding at or above IMAGE_SCAN_LEVEL without a valid exception
 # (scripts/image_scan_exceptions.json): exit 1. In the app image a finding
@@ -373,22 +369,9 @@ audit-js:
 # outside a Git checkout), which the pre-tag check compares (Refs #3121).
 IMAGE_SCAN_LEVEL ?= high
 IMAGE_SCAN_DIR ?= $(HOME)/.cache/anlaufstelle-image-scan
-APP_IMAGE_OPTION = $(if $(APP_IMAGE),--app-image "$(APP_IMAGE)",$(if $(LOCAL_APP_IMAGE),--local-app-image "$(LOCAL_APP_IMAGE)",--build-app-image))
 scan-images:
-	$(PYTHON) scripts/scan_images.py $(APP_IMAGE_OPTION) --level $(IMAGE_SCAN_LEVEL) --out-dir "$(IMAGE_SCAN_DIR)" \
+	$(PYTHON) scripts/scan_images.py --app-image "$(APP_IMAGE)" --level $(IMAGE_SCAN_LEVEL) --out-dir "$(IMAGE_SCAN_DIR)" \
 		--source-commit "$$(git rev-parse HEAD 2>/dev/null)"
-
-# One command for the whole supply chain (Refs #3379): the full image scan with the app image options
-# above, pip-audit, audit-js and a preview (grace periods and exceptions ending within 14 days, unrated
-# findings with a fix in the app image, newer supercronic and vendor images). Ends with one line per
-# part; a red part does not stop the others. ``scan-preview`` repeats only the preview over the last report.
-.PHONY: supply-chain scan-preview
-supply-chain:
-	$(PYTHON) scripts/supply_chain.py $(APP_IMAGE_OPTION) --level $(IMAGE_SCAN_LEVEL) --out-dir "$(IMAGE_SCAN_DIR)" \
-		--source-commit "$$(git rev-parse HEAD 2>/dev/null)"
-
-scan-preview:
-	$(PYTHON) scripts/supply_chain_preview.py --report "$(IMAGE_SCAN_DIR)/image-scan-report.json"
 
 # --timeout-method=thread wie bei ``test-e2e`` (Refs #1606): harter Kill des
 # Workers gegen den Greenlet-Endlos-Dreher bei totem Chromium — unter -n 2 auf

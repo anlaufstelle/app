@@ -135,9 +135,9 @@ def test_image_initializes_anchor_volume_with_the_maintenance_user():
     """Docker volume initialization needs an existing, correctly owned target."""
     import shlex
 
-    # Docker joins lines that end with a backslash before it reads the instruction.
-    dockerfile = (ROOT / "Dockerfile").read_text().replace("\\\n", " ")
-    commands = [line.removeprefix("RUN ") for line in dockerfile.splitlines() if line.startswith("RUN ")]
+    commands = [
+        line.removeprefix("RUN ") for line in (ROOT / "Dockerfile").read_text().splitlines() if line.startswith("RUN ")
+    ]
     assert any(
         "/data" in shlex.split(command.split("&&")[0]) and "chown -R appuser:appuser /media /data" in command
         for command in commands

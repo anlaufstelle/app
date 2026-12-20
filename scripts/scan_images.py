@@ -12,29 +12,16 @@ How it scans
 * Trivy runs as a container image pinned by digest (``TRIVY_IMAGE``; the
   environment variable ``IMAGE_SCAN_TRIVY_IMAGE`` may replace it, but must be
   pinned by digest as well).
-* Every run downloads the vulnerability database again: a state left in the
-  cache of the output directory is deleted first, and a database this run did
-  not download is refused. The scans then use exactly that database
-  (``--skip-db-update``). A database older than ``MAX_DB_AGE_HOURS`` is
-  refused. Trivy version, database timestamps and age are part of the report.
-* The published app image is given by digest (``--app-image
-  <repo>@sha256:<digest>``). It is scanned once per platform (default
-  ``linux/amd64`` and ``linux/arm64``); the architecture Trivy reports must
-  match the platform. ``--require-app-image`` (release workflow) accepts only
-  this form and turns a missing app image into exit 2.
-* Before the release the image exists only locally. ``--build-app-image``
-  (``make scan-images``, gate ``image-scan``) builds it from this source tree
-  as the release workflow does: base images pulled again, final stage with its
-  Debian upgrade never from the cache. It is built for the requested platforms
-  the local builder supports; ``linux/amd64`` is mandatory, a missing
-  ``linux/arm64`` is reported as "cannot be built here (not scanned)". The
-  built image is removed after the scan. ``--local-app-image <ref>`` scans an
-  image that already exists in the local Docker instead; the summary names its
-  build time, because its Debian packages are as old as that. The decision rule is
-  that of the published app image; the report marks the app image as local, and
-  a local image is refused for the run kinds of the release workflow.
-* Without any of these options only the third-party images are scanned, and
-  the summary says that the app image was not scanned.
+* The vulnerability database is downloaded once per run; the scans then use
+  exactly that database (``--skip-db-update``). Trivy version and database
+  timestamps are part of the report.
+* The app image is given by digest (``--app-image <repo>@sha256:<digest>``).
+  It is scanned once per platform (default ``linux/amd64`` and
+  ``linux/arm64``); the architecture Trivy reports must match the platform.
+  Without ``--app-image`` (local release gates run before the image is built)
+  only the third-party images are scanned, and the summary says that the app
+  image was not scanned. ``--require-app-image`` (release workflow) turns a
+  missing app image into exit 2.
 * Third-party images are read from ``docker-compose.prod.yml``; every one must
   be pinned by digest, and the file must name at least one. They are scanned on
   those requested platforms their index publishes (looked up with
@@ -72,9 +59,8 @@ Decision rule
 * Exit 1: at least one blocking finding or an expired exception.
 * Exit 2: the check is incomplete — exceptions file unusable (see below),
   app image given without a valid digest or
-  missing despite ``--require-app-image``, app image not buildable or not
-  present locally, database not downloaded by this run or too old, scanner
-  image not pinned, no third-party image in the compose file, failed index lookup or a
+  missing despite ``--require-app-image``, scanner image not
+  pinned, no third-party image in the compose file, failed index lookup or a
   mandatory platform not published, docker/Trivy, database or registry error,
   unusable scanner output, wrong architecture, no ``os-pkgs`` result with at
   least one package, or no Go detection for
@@ -98,8 +84,7 @@ expired entry fails the gate even if the finding is gone; an entry without
 image or package or with a longer runtime makes the check incomplete (exit 2).
 
 Reports: ``image-scan-report.json`` (machine-readable), ``image-scan-summary.txt``
-(short text) and the raw Trivy output per scan in ``--out-dir``. The reports of
-an earlier run are deleted at the start, so an incomplete run leaves none. Both name the
+(short text) and the raw Trivy output per scan in ``--out-dir``. Both name the
 run kind (``--run-kind``: ``local``, ``dry-run`` for the dry run of the release
 workflow before the tag push, ``release``) and the scanned source commit
 (``--source-commit``, a full SHA; a malformed value is exit 2). The pre-tag
@@ -115,7 +100,6 @@ Usage::
 from __future__ import annotations
 
 import argparse
-import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -123,7 +107,6 @@ import os
 import re
 import subprocess  # noqa: S404
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -148,20 +131,8 @@ GRACE_MAX_SEVERITY = "high"
 # which would make every identifier look newer than the image. An older build
 # date gives no grace period (the finding blocks as before) and is reported.
 EARLIEST_BUILD_DATE = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
-# Trivy publishes a new database several times a day. An older one means that the
-# download returned a stale copy, and findings of the last hours would be missing.
-MAX_DB_AGE_HOURS = 12
 DEFAULT_PLATFORMS = ("linux/amd64", "linux/arm64")
-# Platform every image must be scanned on, whatever else it is published or buildable for.
-MANDATORY_PLATFORM = "linux/amd64"
-LOCAL_RUN = "local"
-RUN_KINDS = (LOCAL_RUN, "dry-run", "release")
-# Repository of the images this script builds, and the stage whose Debian
-# packages must come from the mirrors instead of a cached layer.
-LOCAL_BUILD_REPOSITORY = "anlaufstelle-image-scan"
-PACKAGE_STAGE = "final"
-REPORT_JSON = "image-scan-report.json"
-REPORT_TEXT = "image-scan-summary.txt"
+RUN_KINDS = ("local", "dry-run", "release")
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 SEVERITIES = ("low", "medium", "high", "critical")
 SUPERCRONIC = "usr/local/bin/supercronic"
@@ -239,60 +210,6 @@ def published_platforms(ref: str) -> set[str]:
     return platforms
 
 
-def buildable_platforms() -> set[str]:
-    """Platforms the local builder supports (``docker buildx inspect``; native ones carry a ``*``)."""
-    raw = _docker(["buildx", "inspect"], "builder lookup")
-    listed = re.findall(r"^Platforms:\s*(.+)$", raw, re.MULTILINE)
-    return {name.strip().rstrip("*") for line in listed for name in line.split(",")}
-
-
-def build_app_image(platform: str) -> str:
-    """Build the app image of this source tree for one platform; returns its local tag.
-
-    ``--pull`` and the uncached final stage match the release workflow. With a
-    cached ``apt-get upgrade`` layer the scan would judge Debian packages of the
-    day that layer was built, not the ones the release ships.
-    """
-    tag = f"{LOCAL_BUILD_REPOSITORY}:{_clock():%Y%m%dT%H%M%S}-{os.getpid()}-{platform.split('/')[1]}"
-    options = ["--platform", platform, "--load", "--pull", "--no-cache-filter", PACKAGE_STAGE, "--tag", tag]
-    build_arg = ["--build-arg", "DJANGO_SECRET_KEY=build-only-collectstatic"]
-    _docker(["buildx", "build", *options, *build_arg, str(ROOT)], f"build of the app image for {platform}")
-    return tag
-
-
-def local_image(ref: str) -> tuple[str, str]:
-    """Image ID and platform of an image in the local Docker."""
-    raw = _docker(["image", "inspect", ref], f"lookup of the local image {ref}")
-    try:
-        data = json.loads(raw)[0]
-        return data["Id"], f"{data['Os']}/{data['Architecture']}"
-    except (json.JSONDecodeError, IndexError, KeyError, TypeError) as exc:
-        raise IncompleteScanError(f"local image {ref}: unusable inspect output ({exc!r})") from exc
-
-
-def _repository(ref: str) -> str:
-    """Repository of a tagged or digested reference; a registry port is not a tag."""
-    return re.sub(r":[^:/]+$", "", ref.split("@", 1)[0])
-
-
-def _remove_built_image(ref: str) -> None:
-    """Remove a tag this run created; a failure leaves the image behind but does not change the result."""
-    try:
-        _docker(["image", "rm", ref], f"removal of {ref}")
-    except IncompleteScanError as exc:
-        print(f"note: the scanned build stays in the local Docker — {exc}", file=sys.stderr)
-
-
-@contextlib.contextmanager
-def image_archive(ref: str, path: Path) -> Iterator[Path]:
-    """The local image as an archive for the scanner, which gets no access to the Docker socket."""
-    try:
-        _docker(["image", "save", "--output", str(path), ref], f"export of the local image {ref}")
-        yield path
-    finally:
-        path.unlink(missing_ok=True)
-
-
 def _is_set(value: object) -> bool:
     """A field counts as set only as a non-blank string; str(None) would read as "None"."""
     return isinstance(value, str) and bool(value.strip())
@@ -332,10 +249,8 @@ class Trivy:
         self.image = image
         self.cache_dir = cache_dir
 
-    def _run(self, *args: str, mounts: tuple[str, ...] = ()) -> str:
+    def _run(self, *args: str) -> str:
         cmd = ["run", "--rm", "-v", f"{self.cache_dir}:/trivy-cache"]
-        for mount in mounts:
-            cmd += ["-v", mount]
         docker_config = Path(os.environ.get("DOCKER_CONFIG", Path.home() / ".docker")) / "config.json"
         if docker_config.is_file():
             # Registry credentials for private images (e.g. right after the release push).
@@ -344,8 +259,6 @@ class Trivy:
         return _docker(cmd, f"trivy {args[0]}")
 
     def download_db(self) -> None:
-        # Trivy skips the download while the cached state counts as current.
-        self._run("clean", "--cache-dir", "/trivy-cache", "--vuln-db")
         self._run("image", "--cache-dir", "/trivy-cache", "--download-db-only")
 
     def version(self) -> dict:
@@ -373,23 +286,6 @@ class Trivy:
             "--platform",
             platform,
             ref,
-        )
-
-    def scan_archive(self, archive: Path) -> str:
-        """Scan an image exported with ``docker image save``; it holds a single platform."""
-        return self._run(
-            "image",
-            "--cache-dir",
-            "/trivy-cache",
-            "--skip-db-update",
-            "--scanners",
-            "vuln",
-            "--list-all-pkgs",
-            "--format",
-            "json",
-            "--input",
-            "/app-image.tar",
-            mounts=(f"{archive.resolve()}:/app-image.tar:ro",),
         )
 
 
@@ -494,29 +390,6 @@ def _timestamp(value: object, now: dt.datetime) -> dt.datetime | None:
     return stamp
 
 
-def database_age_hours(version: dict, started: dt.datetime, now: dt.datetime) -> float:
-    """Age of the vulnerability database in hours; refuses one that is too old or not from this run."""
-    db = version["VulnerabilityDB"]
-    updated, downloaded = _timestamp(db.get("UpdatedAt"), now), _timestamp(db.get("DownloadedAt"), now)
-    if updated is None or downloaded is None:
-        raise IncompleteScanError(
-            f"vulnerability database has no usable timestamps (updated {db.get('UpdatedAt')!r}, "
-            f"downloaded {db.get('DownloadedAt')!r})"
-        )
-    if downloaded < started:
-        raise IncompleteScanError(
-            f"vulnerability database was not downloaded by this run (downloaded {db['DownloadedAt']}, "
-            f"run started {started.isoformat(timespec='seconds')})"
-        )
-    age = now - updated
-    if age > dt.timedelta(hours=MAX_DB_AGE_HOURS):
-        raise IncompleteScanError(
-            f"vulnerability database is older than {MAX_DB_AGE_HOURS} hours (updated {db['UpdatedAt']}) — "
-            "the download returned a stale copy, scan again later"
-        )
-    return round(age.total_seconds() / 3600, 1)
-
-
 def grace_until(published: object, created: object, now: dt.datetime) -> dt.date | None:
     """Last day of the grace period of a finding, or ``None`` when it has none.
 
@@ -611,39 +484,20 @@ def _blocking_line(finding: dict) -> str:
     return f"{_line(finding)} — {FIX_STATUS_UNKNOWN} ({detail})"
 
 
-def _app_image_lines(report: dict) -> list[str]:
-    """What the app image of this report is, unless it is the published one."""
-    app = report["app_image"]
-    if not app["scanned"]:
-        return [f"app image: {app['note']}"]
-    if app["source"] == "registry":
-        return []
-    if app["source"] == "local-build":
-        kind = "local build by this run"
-    else:
-        scans = [scan for scan in report["scans"] if scan["role"] == "app"]
-        refs = sorted({scan["reference"] for scan in scans})
-        built = sorted({str(scan["image_created"] or "not recorded") for scan in scans})
-        kind = f"local image {', '.join(refs)}, not built by this run, build time {', '.join(built)}"
-    reason = "cannot be built here" if app["source"] == "local-build" else "is not in the local image"
-    lines = [f"app image: {kind}, not the published image"]
-    return lines + [f"app image: {platform} {reason} (not scanned)" for platform in app["not_scanned"]]
-
-
 def summary_text(report: dict) -> str:
     scope = "" if report["app_image"]["scanned"] else " (third-party images only)"
     lines = [
         f"Image scan: {report['result'].upper()}{scope}",
         f"Run: {report['run']['kind']}, source commit {report['run']['source_commit'] or 'not recorded'}",
         f"Scanner: trivy {report['scanner']['version']} ({report['scanner']['image']})",
-        f"Database: updated {report['database']['updated_at']}, downloaded {report['database'].get('downloaded_at')}, "
-        f"age {report['database']['age_hours']} hours (at most {MAX_DB_AGE_HOURS})",
+        f"Database: updated {report['database']['updated_at']}, downloaded {report['database'].get('downloaded_at')}",
         f"Scan time: {report['started_at']} – {report['finished_at']}",
         f"Threshold: {report['threshold']}",
         f"Grace period (third-party, up to {GRACE_MAX_SEVERITY}, with fix, published after the image build): "
         f"{report['grace_days']} days after publication",
     ]
-    lines += _app_image_lines(report)
+    if not report["app_image"]["scanned"]:
+        lines.append(f"app image: {report['app_image']['note']}")
     lines += [f"{n['reference']}: not published for {n['platform']} (not scanned)" for n in report["not_published"]]
     for scan in report["scans"]:
         lines.append(
@@ -669,51 +523,26 @@ def summary_text(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _check_app_image_options(args: argparse.Namespace) -> None:
-    """One source for the app image at most; a local one never stands in for the published image."""
-    if not (args.build_app_image or args.local_app_image):
-        return
-    if args.build_app_image and args.local_app_image:
-        raise IncompleteScanError("local app image: --build-app-image and --local-app-image exclude each other")
-    if args.app_image or args.require_app_image or args.run_kind != LOCAL_RUN:
-        raise IncompleteScanError(
-            "a local app image is not the published one: not together with --app-image or --require-app-image, "
-            f"and only with --run-kind {LOCAL_RUN}"
-        )
-
-
-def _clear_reports(out_dir: Path) -> None:
-    """Delete the reports of an earlier run; this run would otherwise leave them behind when incomplete."""
-    for path in [out_dir / REPORT_JSON, out_dir / REPORT_TEXT, *out_dir.glob("trivy-[0-9]*.json")]:
-        path.unlink(missing_ok=True)
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Vulnerability scan of the app image and the compose images.")
     parser.add_argument("--app-image", default="", help="app image as <repo>@sha256:<digest>; empty = not scanned")
     parser.add_argument(
         "--require-app-image", action="store_true", help="fail if no app image is given (release workflow)"
     )
-    parser.add_argument("--build-app-image", action="store_true", help="build the app image locally and scan it")
-    parser.add_argument("--local-app-image", default="", help="scan this image of the local Docker as the app image")
     parser.add_argument("--out-dir", required=True, type=Path, help="directory for the reports")
     parser.add_argument("--compose", type=Path, default=COMPOSE_FILE)
     parser.add_argument("--exceptions", type=Path, default=EXCEPTIONS_FILE)
     parser.add_argument("--level", choices=SEVERITIES, default="high", help="lowest blocking severity")
     parser.add_argument("--platform", action="append", dest="platforms", help="repeatable; default amd64 + arm64")
-    parser.add_argument("--run-kind", choices=RUN_KINDS, default=LOCAL_RUN, help="what the scan is for")
+    parser.add_argument("--run-kind", choices=RUN_KINDS, default="local", help="what the scan is for")
     parser.add_argument("--source-commit", default="", help="full SHA of the scanned source tree; empty = not recorded")
     args = parser.parse_args(argv)
     platforms = tuple(args.platforms or DEFAULT_PLATFORMS)
     now = _clock()
     today = now.date()
     started = now.isoformat(timespec="seconds")
-    _clear_reports(args.out_dir)
 
-    built: list[str] = []
-    app_not_scanned: list[str] = []
     try:
-        _check_app_image_options(args)
         if args.source_commit and COMMIT_RE.fullmatch(args.source_commit) is None:
             raise IncompleteScanError(f"source commit {args.source_commit!r} is not a full lowercase commit SHA")
         trivy_image = os.environ.get("IMAGE_SCAN_TRIVY_IMAGE") or TRIVY_IMAGE
@@ -737,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
         not_published: list[dict] = []
         for role, ref in images:
             published = published_platforms(ref)
-            required = set(platforms) if role == "app" else {MANDATORY_PLATFORM} & set(platforms)
+            required = set(platforms) if role == "app" else {"linux/amd64"} & set(platforms)
             missing = sorted(required - published)
             if missing:
                 raise IncompleteScanError(f"{ref} is not published for {', '.join(missing)}")
@@ -749,55 +578,30 @@ def main(argv: list[str] | None = None) -> int:
         args.out_dir.mkdir(parents=True, exist_ok=True)
         cache = args.out_dir / "trivy-cache"
         cache.mkdir(exist_ok=True)
-        targets = [(role, ref, *parse_digest_ref(ref, role), p) for role, ref, scanned in plan for p in scanned]
-        local_refs = [args.local_app_image] if args.local_app_image else []
-        if args.build_app_image:
-            supported = buildable_platforms()
-            if MANDATORY_PLATFORM in platforms and MANDATORY_PLATFORM not in supported:
-                raise IncompleteScanError(f"the local builder cannot build the app image for {MANDATORY_PLATFORM}")
-            for platform in platforms:
-                if platform in supported:
-                    built.append(build_app_image(platform))
-            local_refs = built
-        if local_refs:
-            local_targets = []
-            for ref in local_refs:
-                image_id, platform = local_image(ref)
-                local_targets.append(("app", ref, _repository(ref), image_id, platform))
-            app_not_scanned = [p for p in platforms if p not in {target[-1] for target in local_targets}]
-            if MANDATORY_PLATFORM in app_not_scanned:
-                raise IncompleteScanError(f"no local app image for {MANDATORY_PLATFORM}")
-            targets = local_targets + targets
         trivy = Trivy(trivy_image, cache.resolve())
         trivy.download_db()
         version = trivy.version()
-        age_hours = database_age_hours(version, now, _clock())
         scans: list[dict] = []
-        for role, ref, repo, digest, platform in targets:
-            if ref in local_refs:
-                with image_archive(ref, args.out_dir / f"app-image-{os.getpid()}.tar") as archive:
-                    raw = trivy.scan_archive(archive)
-            else:
+        for role, ref, scan_platforms in plan:
+            repo, digest = parse_digest_ref(ref, role)
+            for platform in scan_platforms:
                 raw = trivy.scan(ref, platform)
-            raw_name = f"trivy-{len(scans):02d}-{repo.replace('/', '_')}-{platform.split('/')[1]}.json"
-            (args.out_dir / raw_name).write_text(raw, encoding="utf-8")
-            scan = {
-                "role": role,
-                "reference": ref,
-                "repository": repo,
-                "digest": digest,
-                "platform": platform,
-                "architecture": platform.split("/")[1],
-                "raw_report": raw_name,
-            } | analyse(raw, ref, role, platform)
-            decide(scan, exceptions, args.level, now)
-            scans.append(scan)
+                raw_name = f"trivy-{len(scans):02d}-{repo.replace('/', '_')}-{platform.split('/')[1]}.json"
+                (args.out_dir / raw_name).write_text(raw, encoding="utf-8")
+                scan = {
+                    "role": role,
+                    "reference": ref,
+                    "repository": repo,
+                    "digest": digest,
+                    "platform": platform,
+                    "architecture": platform.split("/")[1],
+                    "raw_report": raw_name,
+                } | analyse(raw, ref, role, platform)
+                decide(scan, exceptions, args.level, now)
+                scans.append(scan)
     except IncompleteScanError as exc:
         print(f"ERROR: image scan incomplete — {exc}", file=sys.stderr)
         return 2
-    finally:
-        for ref in built:
-            _remove_built_image(ref)
 
     expired = [
         f"{e['vulnerability']} ({e['image']}) expired on {e['expires'].isoformat()}"
@@ -807,13 +611,6 @@ def main(argv: list[str] | None = None) -> int:
     results = {s["result"] for s in scans}
     overall = "incomplete" if "incomplete" in results else "fail" if ("fail" in results or expired) else "pass"
     db = version["VulnerabilityDB"]
-    if args.app_image:
-        app_image = {"scanned": True, "source": "registry"}
-    elif local_refs:
-        source = "local-build" if args.build_app_image else "local-image"
-        app_image = {"scanned": True, "source": source, "not_scanned": app_not_scanned}
-    else:
-        app_image = {"scanned": False, "note": APP_NOT_SCANNED}
     report = {
         "result": overall,
         "run": {"kind": args.run_kind, "source_commit": args.source_commit or None},
@@ -834,16 +631,15 @@ def main(argv: list[str] | None = None) -> int:
             "updated_at": db.get("UpdatedAt"),
             "next_update": db.get("NextUpdate"),
             "downloaded_at": db.get("DownloadedAt"),
-            "age_hours": age_hours,
         },
-        "app_image": app_image,
+        "app_image": {"scanned": True} if args.app_image else {"scanned": False, "note": APP_NOT_SCANNED},
         "not_published": not_published,
         "expired_exceptions": expired,
         "scans": scans,
     }
-    (args.out_dir / REPORT_JSON).write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    (args.out_dir / "image-scan-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     summary = summary_text(report)
-    (args.out_dir / REPORT_TEXT).write_text(summary, encoding="utf-8")
+    (args.out_dir / "image-scan-summary.txt").write_text(summary, encoding="utf-8")
     print(summary, end="")
     for scan in scans:
         for finding in scan["blocking"]:

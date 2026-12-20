@@ -357,7 +357,6 @@ direkte Mutationsrunner-Aufrufe verwenden dieselbe Default-Kette.
 | `make deps-lock` | Lock-Files aus `requirements*.in` neu erzeugen (pip-tools)        |
 | `make deps-check` | Prüft, ob Lock-Files aktuell zu `.in` sind (Drift-Detektion)     |
 | `make audit-js`  | `npm audit` gegen `package-lock.json` — blockierendes JS-Advisory-Gate ab Schweregrad `AUDIT_LEVEL` (Default `moderate`), Teil von `make ci`; braucht Zugang zur npm-Registry (Refs #1968) |
-| `make supply-chain` | Voller Image-Scan mit lokal gebautem App-Image, `pip-audit`, `make audit-js` und Vorschau auf Fristen und neue Fassungen; endet mit einer Zeile je Teil, braucht Docker und Netz (Refs #3379) |
 | `make dev`       | Datenbank starten, migrieren und Server starten (kombiniert)      |
 | `make clean`     | Generierte Artefakte löschen (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `src/staticfiles`) — `src/media/` bleibt unangetastet (Datenverlustrisiko) |
 

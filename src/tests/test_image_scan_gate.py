@@ -36,11 +36,8 @@ PLATFORMS = ("linux/amd64", "linux/arm64")
 VALID_UNTIL = (dt.datetime.now(dt.UTC).date() + dt.timedelta(days=30)).isoformat()
 ABSENT = object()  # marks a field that is left out of an exceptions entry
 
-# The stub keeps the database state in the mounted cache directory like Trivy does: a download is
-# skipped while the cached state counts as current, and only ``clean --vuln-db`` removes it.
 STUB = r"""#!/usr/bin/env python3
-import datetime, json, os, shutil, sys
-from pathlib import Path
+import json, os, sys
 argv = sys.argv[1:]
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps(argv) + "\n")
@@ -57,86 +54,35 @@ if argv[:3] == ["buildx", "imagetools", "inspect"]:
     manifests.append({"digest": "sha256:" + "e" * 64, "platform": {"os": "unknown", "architecture": "unknown"}})
     sys.stdout.write(json.dumps({"mediaType": "application/vnd.oci.image.index.v1+json", "manifests": manifests}))
     sys.exit(0)
-if argv[:2] == ["buildx", "inspect"]:
-    sys.stdout.write("Name: default\nDriver: docker\n\nNodes:\nName: default\n")
-    sys.stdout.write("Platforms: " + os.environ.get("STUB_BUILD_PLATFORMS", "linux/amd64, linux/amd64/v2") + "\n")
-    sys.exit(0)
-if argv[:2] == ["buildx", "build"]:
-    if os.environ.get("STUB_BUILD_EXIT"):
-        sys.stderr.write("ERROR: failed to solve: apt-get upgrade\n")
-        sys.exit(int(os.environ["STUB_BUILD_EXIT"]))
-    sys.exit(0)
-if argv[:2] == ["image", "inspect"]:
-    if os.environ.get("STUB_LOCAL_MISSING"):
-        sys.stderr.write("Error: No such image\n")
-        sys.exit(1)
-    arch = "arm64" if argv[-1].endswith("arm64") else "amd64"
-    sys.stdout.write(json.dumps([{"Id": "sha256:" + "f" * 64, "Os": "linux", "Architecture": arch}]))
-    sys.exit(0)
-if argv[:2] == ["image", "rm"]:
-    sys.exit(0)
-if argv[:2] == ["image", "save"]:
-    Path(argv[argv.index("--output") + 1]).write_text(argv[-1])
-    sys.exit(0)
-mounts = [argv[i + 1].split(":") for i, a in enumerate(argv) if a == "-v"]
-cache = Path(next(m[0] for m in mounts if m[1] == "/trivy-cache"))
-metadata = cache / "db" / "metadata.json"
-if "clean" in argv:
-    if "--vuln-db" in argv and not os.environ.get("STUB_CLEAN_IS_NOOP"):
-        shutil.rmtree(cache / "db", ignore_errors=True)
-    sys.exit(0)
 if "--download-db-only" in argv:
     code = int(os.environ.get("STUB_DB_EXIT", "0"))
     if code:
         sys.stderr.write("FATAL failed to download vulnerability DB\n")
-    elif not metadata.exists():
-        metadata.parent.mkdir(parents=True)
-        db = json.loads(os.environ["STUB_VERSION"]).get("VulnerabilityDB")
-        if db and not db["DownloadedAt"]:
-            db["DownloadedAt"] = datetime.datetime.now(datetime.timezone.utc).isoformat()
-        metadata.write_text(json.dumps(db))
     sys.exit(code)
 if "version" in argv:
     if os.environ.get("STUB_BINARY_OUTPUT"):
         sys.stdout.buffer.write(b"\xff\xfe not utf-8")
         sys.exit(0)
-    version = json.loads(os.environ["STUB_VERSION"])
-    version["VulnerabilityDB"] = json.loads(metadata.read_text())
-    sys.stdout.write(json.dumps(version))
+    sys.stdout.write(os.environ["STUB_VERSION"])
     sys.exit(0)
 code = int(os.environ.get("STUB_SCAN_EXIT", "0"))
 if code:
     sys.stderr.write("FATAL image scan error: unable to inspect the image\n")
     sys.exit(code)
-scans = json.loads(open(os.environ["STUB_SCANS"]).read())
-if "--input" in argv:
-    archive = next(m[0] for m in mounts if m[1] == argv[argv.index("--input") + 1])
-    arch = "arm64" if Path(archive).read_text().endswith("arm64") else "amd64"
-    sys.stdout.write(scans["local|linux/" + arch])
-    sys.exit(0)
 platform = argv[argv.index("--platform") + 1]
+scans = json.loads(open(os.environ["STUB_SCANS"]).read())
 sys.stdout.write(scans.get(argv[-1] + "|" + platform, scans.get("*")))
 """
 
-DB_AGE = dt.timedelta(hours=1, minutes=30)
-
-
-def _version(now: dt.datetime | None = None, *, age: dt.timedelta = DB_AGE) -> dict:
-    """``trivy version`` output for a database of the given age.
-
-    ``now`` is the frozen clock of an in-process run. Without it (subprocess on the real clock) the stub
-    fills in the time of the download.
-    """
-    base = now or dt.datetime.now(dt.UTC)
-    return {
-        "Version": "0.0.0-stub",
-        "VulnerabilityDB": {
-            "Version": 2,
-            "UpdatedAt": (base - age).isoformat(),
-            "NextUpdate": (base - age + dt.timedelta(hours=24)).isoformat(),
-            "DownloadedAt": now.isoformat() if now else None,
-        },
-    }
+VERSION = {
+    "Version": "0.0.0-stub",
+    "VulnerabilityDB": {
+        "Version": 2,
+        "UpdatedAt": "2026-11-05T06:00:00Z",
+        "NextUpdate": "2026-11-06T06:00:00Z",
+        "DownloadedAt": "2026-11-05T07:00:00Z",
+    },
+}
 
 
 TRIVY_STATUS = object()  # default: the Status Trivy reports for the given FixedVersion
@@ -212,7 +158,7 @@ def _compose_images() -> list[str]:
     return sorted({i for i in images if "anlaufstelle/app" not in i})
 
 
-def _stub_env(tmp_path, *, scans=None, env=None, trivy=TRIVY, exceptions=None, indexes=None, now=None):
+def _stub_env(tmp_path, *, scans=None, env=None, trivy=TRIVY, exceptions=None, indexes=None):
     """Stub ``docker`` and its input files; returns the environment and the exceptions file."""
     tools = tmp_path / "bin"
     tools.mkdir(exist_ok=True)
@@ -221,7 +167,6 @@ def _stub_env(tmp_path, *, scans=None, env=None, trivy=TRIVY, exceptions=None, i
     stub.chmod(0o755)
     scans_file = tmp_path / "scans.json"
     default = {f"{ref}|{p}": _report(ref, p) for ref in [APP, *_compose_images()] for p in PLATFORMS}
-    default |= {f"local|{p}": _report(APP, p) for p in PLATFORMS}
     scans_file.write_text(json.dumps(default | (scans or {})))
     exc_file = tmp_path / "exceptions.json"
     exc_file.write_text(json.dumps({"exceptions": exceptions or []}))
@@ -234,7 +179,7 @@ def _stub_env(tmp_path, *, scans=None, env=None, trivy=TRIVY, exceptions=None, i
         "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}",
         "STUB_LOG": str(log),
         "STUB_SCANS": str(scans_file),
-        "STUB_VERSION": json.dumps(_version(now)),
+        "STUB_VERSION": json.dumps(VERSION),
         **({"IMAGE_SCAN_TRIVY_IMAGE": trivy} if trivy else {}),
         **(env or {}),
     }
@@ -291,13 +236,12 @@ class TestCoverage:
         assert all(TRIVY in c for c in calls if c[0] == "run"), "every scanner call runs the pinned image"
 
     def test_report_records_tool_db_time_digest_architecture_and_role(self, tmp_path):
-        version = _version()
-        result, _, out = _run(tmp_path, env={"STUB_VERSION": json.dumps(version)})
+        result, _, out = _run(tmp_path)
         assert result.returncode == 0, result.stderr
         report = json.loads((out / "image-scan-report.json").read_text())
         assert report["scanner"]["version"] == "0.0.0-stub"
         assert report["scanner"]["image"] == TRIVY
-        assert report["database"]["updated_at"] == version["VulnerabilityDB"]["UpdatedAt"]
+        assert report["database"]["updated_at"] == "2026-11-05T06:00:00Z"
         assert report["started_at"] and report["finished_at"]
         assert report["result"] == "pass"
         roles = {(s["reference"], s["platform"]): s for s in report["scans"]}
@@ -768,31 +712,18 @@ class TestWiring:
         phony = " ".join(re.findall(r"^\.PHONY:(.*)$", text, re.MULTILINE)).split()
         assert "scan-images" in phony
         recipe = _recipe("scan-images")
-        assert "scripts/scan_images.py" in recipe and "$(APP_IMAGE_OPTION)" in recipe
+        assert "scripts/scan_images.py" in recipe and "$(APP_IMAGE)" in recipe
         assert "|| true" not in recipe
         # The pre-tag check accepts a local scan only for the commit it names (Refs #3121).
         assert '--source-commit "$$(git rev-parse HEAD 2>/dev/null)"' in recipe
 
-    @pytest.mark.parametrize(
-        ("variables", "expected", "absent"),
-        [
-            ([], ["--build-app-image"], ["--app-image", "--local-app-image"]),
-            ([f"APP_IMAGE={APP}"], ["--app-image", APP], ["--build-app-image", "--local-app-image"]),
-            (["LOCAL_APP_IMAGE=app:dev"], ["--local-app-image", "app:dev"], ["--build-app-image", "--app-image"]),
-        ],
-    )
-    def test_make_target_always_names_an_app_image(self, variables, expected, absent):
-        result = subprocess.run(  # noqa: S603
-            ["make", "-n", "--no-print-directory", "scan-images", "PYTHON=python", *variables],  # noqa: S607
-            capture_output=True,
-            text=True,
-            cwd=REPO_ROOT,
-            timeout=60,
-            check=True,
-        )
-        words = result.stdout.replace('"', "").split()
-        assert all(word in words for word in expected), result.stdout
-        assert not any(word in words for word in absent), result.stdout
+    def test_release_gates_list_the_scan(self):
+        gates = REPO_ROOT / "dev-ops" / "release" / "release-gates.sh"
+        if not gates.exists():
+            pytest.skip("dev-ops/ nicht im Public-Snapshot — Guard nur im Dev-Repo relevant")
+        text = gates.read_text(encoding="utf-8")
+        line = next(ln for ln in text.splitlines() if ln.startswith("gate ") and "scan_images.py" in ln)
+        assert '"${APP_IMAGE:-}"' in line
 
     def test_release_workflow_scans_the_built_digest_before_signing(self):
         workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text())
@@ -841,12 +772,6 @@ class TestAppImageAppliesDebianSecurityFixes:
     def test_package_lists_are_removed_in_the_same_layer(self):
         run = _final_stage_apt_run()
         assert run.rfind("rm -rf /var/lib/apt/lists/*") > run.rfind("apt-get install"), run
-
-    @pytest.mark.parametrize("guide", ["docs/admin-guide.md", "docs/en/admin-guide.md"])
-    def test_documented_local_build_never_reuses_a_cached_final_stage(self, guide):
-        text = (REPO_ROOT / guide).read_text(encoding="utf-8")
-        builds = re.findall(r"^docker build .*$", text, re.MULTILINE)
-        assert builds == ["docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local ."]
 
     def test_release_build_never_reuses_a_cached_final_stage(self):
         workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text())
@@ -929,8 +854,7 @@ class TestPackageCoverage:
         assert calls == []
 
 
-def _release_gates(tmp_path: Path, env: dict) -> tuple[str, list[str]]:
-    """Run the gate script with stub tools; returns its output and the arguments of the image scan."""
+def _release_gates(tmp_path: Path, env: dict) -> str:
     gates = REPO_ROOT / "dev-ops" / "release" / "release-gates.sh"
     if not gates.exists():
         pytest.skip("dev-ops/ nicht im Public-Snapshot — Guard nur im Dev-Repo relevant")
@@ -940,61 +864,30 @@ def _release_gates(tmp_path: Path, env: dict) -> tuple[str, list[str]]:
     (repo / "dev-ops" / "release" / "release-gates.sh").write_text(gates.read_text(encoding="utf-8"))
     tools = tmp_path / "gate-tools"
     tools.mkdir()
-    log = tmp_path / "python.log"
-    stubs = {
-        "python": f'printf "%s\\t" "$@" >> "{log}"; echo >> "{log}"',
-        "git": f'[ "$1 $2" = "rev-parse HEAD" ] && echo {GATE_COMMIT}',
-        "pip-audit": ":",
-        "msgfmt": ":",
-        "make": ":",
-    }
-    for name, body in stubs.items():
-        (tools / name).write_text(f"#!/bin/sh\n{body}\nexit 0\n")
-        (tools / name).chmod(0o755)
+    for stub in ("python", "pip-audit", "msgfmt", "make"):
+        (tools / stub).write_text("#!/bin/sh\nexit 0\n")
+        (tools / stub).chmod(0o755)
     result = subprocess.run(  # noqa: S603
         ["bash", str(repo / "dev-ops" / "release" / "release-gates.sh")],  # noqa: S607
         capture_output=True,
         text=True,
-        env={
-            **os.environ,
-            "PYTHON": str(tools / "python"),
-            "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}",
-            "APP_IMAGE": "",
-            "LOCAL_APP_IMAGE": "",
-            **env,
-        },
+        env={**os.environ, "PYTHON": str(tools / "python"), "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}", **env},
         timeout=60,
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    calls = [line.rstrip("\t").split("\t") for line in log.read_text().splitlines()]
-    return result.stdout, next(call for call in calls if call[0] == "scripts/scan_images.py")
-
-
-GATE_COMMIT = "d" * 40
+    return result.stdout
 
 
 class TestReleaseGatesResult:
-    """The local gate scans what the release workflow scans: the app image is always part of it (Refs #3379)."""
+    def test_result_line_marks_the_partial_scan_without_app_image(self, tmp_path):
+        out = _release_gates(tmp_path, {"APP_IMAGE": ""})
+        assert "  ✓ image-scan (third-party images only)" in out.splitlines()
 
-    def test_gate_builds_and_scans_the_app_image_for_the_current_commit(self, tmp_path):
-        out, args = _release_gates(tmp_path, {})
+    def test_result_line_is_plain_with_app_image(self, tmp_path):
+        out = _release_gates(tmp_path, {"APP_IMAGE": APP})
         assert "  ✓ image-scan" in out.splitlines()
         assert "third-party images only" not in out
-        assert "--build-app-image" in args
-        assert args[args.index("--source-commit") + 1] == GATE_COMMIT
-
-    @pytest.mark.parametrize(
-        ("variable", "option", "ref"),
-        [("APP_IMAGE", "--app-image", APP), ("LOCAL_APP_IMAGE", "--local-app-image", "a:b")],
-        ids=["published", "local"],
-    )
-    def test_gate_scans_a_given_app_image_instead(self, tmp_path, variable, option, ref):
-        out, args = _release_gates(tmp_path, {variable: ref})
-        assert "  ✓ image-scan" in out.splitlines()
-        assert args[args.index(option) + 1] == ref
-        assert "--build-app-image" not in args
-        assert args[args.index("--source-commit") + 1] == GATE_COMMIT
 
 
 def _postgres() -> str:
@@ -1196,7 +1089,7 @@ class TestGracePeriodForThirdPartyFixes:
             scans[f"{control_ref}|linux/amd64"] = _report(
                 control_ref, "linux/amd64", vulns=[_control()], created=BUILT_RAW
             )
-        env, exc_file = _stub_env(tmp_path, scans=scans, exceptions=exceptions, now=now)
+        env, exc_file = _stub_env(tmp_path, scans=scans, exceptions=exceptions)
         for key, value in env.items():
             monkeypatch.setenv(key, value)
         module = _load_module()
@@ -1391,209 +1284,3 @@ class TestGracePeriodForThirdPartyFixes:
         assert module.GRACE_DAYS == 14
         assert module.GRACE_DAYS < module.MAX_EXCEPTION_DAYS
         assert module.GRACE_MAX_SEVERITY == "high"
-
-
-def _cached_database(out: Path, *, updated: dt.datetime, downloaded: dt.datetime) -> None:
-    """The cache an earlier run left in the output directory."""
-    metadata = out / "trivy-cache" / "db" / "metadata.json"
-    metadata.parent.mkdir(parents=True)
-    state = {"UpdatedAt": updated.isoformat(), "DownloadedAt": downloaded.isoformat()}
-    state["NextUpdate"] = (updated + dt.timedelta(hours=24)).isoformat()
-    metadata.write_text(json.dumps({"Version": 2} | state))
-
-
-class TestFreshDatabase:
-    """Every run judges with a database it downloaded itself, at most 12 hours old (Refs #3379).
-
-    Four local scans of one day reused the state of the evening before: the cache lies in the output
-    directory, and Trivy skips the download while the cached state counts as current.
-    """
-
-    def _main(self, tmp_path, monkeypatch, *, age: dt.timedelta, now: dt.datetime = SCAN_TIME):
-        env, exc_file = _stub_env(tmp_path, env={"STUB_VERSION": json.dumps(_version(now, age=age))})
-        for key, value in env.items():
-            monkeypatch.setenv(key, value)
-        module = _load_module()
-        monkeypatch.setattr(module, "_clock", lambda: now)
-        out = tmp_path / "out"
-        code = module.main(["--app-image", APP, "--out-dir", str(out), "--exceptions", str(exc_file)])
-        calls = [json.loads(line) for line in Path(env["STUB_LOG"]).read_text().splitlines()]
-        return code, calls, out
-
-    def test_database_is_reloaded_although_the_cache_holds_a_current_state(self, tmp_path):
-        now = dt.datetime.now(dt.UTC)
-        stale = now - dt.timedelta(hours=10)
-        _cached_database(tmp_path / "out", updated=stale, downloaded=now - dt.timedelta(hours=9))
-        version = _version()
-        result, _, out = _run(tmp_path, env={"STUB_VERSION": json.dumps(version)})
-        assert result.returncode == 0, result.stdout + result.stderr
-        database = json.loads((out / "image-scan-report.json").read_text())["database"]
-        assert database["updated_at"] == version["VulnerabilityDB"]["UpdatedAt"]
-        assert dt.datetime.fromisoformat(database["downloaded_at"]) >= now
-
-    def test_database_of_an_earlier_run_is_never_accepted(self, tmp_path):
-        """Even a young state does not count when this run did not download it."""
-        now = dt.datetime.now(dt.UTC)
-        _cached_database(tmp_path / "out", updated=now - dt.timedelta(hours=2), downloaded=now - dt.timedelta(hours=1))
-        result, calls, out = _run(tmp_path, env={"STUB_CLEAN_IS_NOOP": "1"})
-        assert result.returncode == 2
-        assert "not downloaded by this run" in result.stderr
-        assert _scan_calls(calls) == []
-
-    def test_database_of_exactly_twelve_hours_is_accepted_and_its_age_reported(self, tmp_path, monkeypatch):
-        code, _, out = self._main(tmp_path, monkeypatch, age=dt.timedelta(hours=12))
-        assert code == 0
-        assert json.loads((out / "image-scan-report.json").read_text())["database"]["age_hours"] == 12.0
-        line = next(
-            ln for ln in (out / "image-scan-summary.txt").read_text().splitlines() if ln.startswith("Database:")
-        )
-        assert line.endswith(", age 12.0 hours (at most 12)"), line
-
-    def test_database_older_than_twelve_hours_is_incomplete_before_scanning(self, tmp_path, monkeypatch, capsys):
-        code, calls, out = self._main(tmp_path, monkeypatch, age=dt.timedelta(hours=12, seconds=1))
-        assert code == 2
-        assert "older than 12 hours" in capsys.readouterr().err
-        assert _scan_calls(calls) == []
-        assert not (out / "image-scan-report.json").exists()
-
-    def test_database_from_the_future_is_unusable(self, tmp_path, monkeypatch, capsys):
-        code, calls, _ = self._main(tmp_path, monkeypatch, age=dt.timedelta(hours=-1))
-        assert code == 2
-        assert "no usable timestamps" in capsys.readouterr().err
-        assert _scan_calls(calls) == []
-
-    def test_incomplete_run_leaves_no_report_of_an_earlier_run(self, tmp_path):
-        out = tmp_path / "out"
-        out.mkdir()
-        for name in ("image-scan-report.json", "image-scan-summary.txt", "trivy-00-postgres-amd64.json"):
-            (out / name).write_text("Image scan: PASS")
-        (out / "notes.txt").write_text("kept")
-        result, _, _ = _run(tmp_path, env={"STUB_DB_EXIT": "1"})
-        assert result.returncode == 2
-        assert [p.name for p in out.iterdir() if p.is_file()] == ["notes.txt"]
-
-
-def _supercronic_finding(platform: str) -> str:
-    report = json.loads(_report(APP, platform))
-    go = next(r for r in report["Results"] if r.get("Type") == "gobinary")
-    go["Vulnerabilities"] = [_vuln("HIGH", cve="CVE-2026-97044", pkg="stdlib", fixed="1.27.5")]
-    return json.dumps(report)
-
-
-class TestLocalAppImage:
-    """Before the release the app image exists only locally: the gate builds it like the release
-    workflow (fresh base image, no cached package layer) and scans it under the same rules (Refs #3379)."""
-
-    def _local(self, tmp_path, *args, **kwargs):
-        return _run(tmp_path, *args, app="", **kwargs)
-
-    def test_build_is_scanned_and_marked_as_a_local_build(self, tmp_path):
-        result, calls, out = self._local(tmp_path, "--build-app-image")
-        assert result.returncode == 0, result.stdout + result.stderr
-        summary = (out / "image-scan-summary.txt").read_text()
-        assert summary.splitlines()[0] == "Image scan: PASS"
-        assert "app image: local build by this run, not the published image" in summary
-        report = json.loads((out / "image-scan-report.json").read_text())
-        assert report["app_image"] == {"scanned": True, "source": "local-build", "not_scanned": ["linux/arm64"]}
-        app = [s for s in report["scans"] if s["role"] == "app"]
-        assert [(s["platform"], s["digest"]) for s in app] == [("linux/amd64", "sha256:" + "f" * 64)]
-        assert len(report["scans"]) == 1 + 2 * len(_compose_images())
-
-    def test_build_pulls_the_base_and_never_reuses_the_package_layer(self, tmp_path):
-        """A cached ``apt-get upgrade`` layer of two weeks hid the difference to the release image."""
-        _, calls, _ = self._local(tmp_path, "--build-app-image")
-        builds = [c for c in calls if c[:2] == ["buildx", "build"]]
-        assert len(builds) == 1
-        build = builds[0]
-        assert "--pull" in build and "--load" in build
-        assert build[build.index("--no-cache-filter") + 1] == "final"
-        assert build[build.index("--platform") + 1] == "linux/amd64"
-        assert build[-1] == str(REPO_ROOT)
-
-    def test_unbuildable_arm64_is_reported_as_not_scanned(self, tmp_path):
-        _, _, out = self._local(tmp_path, "--build-app-image")
-        assert (
-            "app image: linux/arm64 cannot be built here (not scanned)" in (out / "image-scan-summary.txt").read_text()
-        )
-
-    def test_both_platforms_are_built_where_the_builder_supports_them(self, tmp_path):
-        result, calls, out = self._local(
-            tmp_path, "--build-app-image", env={"STUB_BUILD_PLATFORMS": "linux/amd64*, linux/arm64, linux/arm/v7"}
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        report = json.loads((out / "image-scan-report.json").read_text())
-        assert [s["platform"] for s in report["scans"] if s["role"] == "app"] == ["linux/amd64", "linux/arm64"]
-        assert report["app_image"]["not_scanned"] == []
-
-    def test_missing_amd64_builder_is_incomplete(self, tmp_path):
-        result, calls, _ = self._local(tmp_path, "--build-app-image", env={"STUB_BUILD_PLATFORMS": "linux/arm64"})
-        assert result.returncode == 2
-        assert "linux/amd64" in result.stderr
-        assert not [c for c in calls if c[:2] == ["buildx", "build"]]
-
-    def test_finding_in_the_local_build_blocks_without_the_partial_scan_marker(self, tmp_path):
-        scans = {"local|linux/amd64": _supercronic_finding("linux/amd64")}
-        result, _, out = self._local(tmp_path, "--build-app-image", scans=scans)
-        assert result.returncode == 1
-        summary = (out / "image-scan-summary.txt").read_text()
-        assert summary.splitlines()[0] == "Image scan: FAIL"
-        assert "BLOCKING CVE-2026-97044 [high] stdlib 3.0.0 in /usr/local/bin/supercronic fixed in 1.27.5" in summary
-
-    def test_failed_build_is_incomplete_and_removes_nothing(self, tmp_path):
-        result, calls, out = self._local(tmp_path, "--build-app-image", env={"STUB_BUILD_EXIT": "1"})
-        assert result.returncode == 2
-        assert "failed to solve" in result.stderr
-        assert not (out / "image-scan-report.json").exists()
-
-    @pytest.mark.parametrize("env", [{}, {"STUB_SCAN_EXIT": "1"}])
-    def test_built_image_and_archive_are_removed_after_the_scan(self, tmp_path, env):
-        _, calls, out = self._local(tmp_path, "--build-app-image", env=env)
-        build = next(c for c in calls if c[:2] == ["buildx", "build"])
-        tag = build[build.index("--tag") + 1]
-        assert [c[-1] for c in calls if c[:2] == ["image", "rm"]] == [tag]
-        assert not list(out.glob("*.tar"))
-
-    def test_given_local_image_is_scanned_but_neither_built_nor_removed(self, tmp_path):
-        result, calls, out = self._local(tmp_path, "--local-app-image", "registry.test/app:dev-amd64")
-        assert result.returncode == 0, result.stdout + result.stderr
-        assert not [c for c in calls if c[:2] in (["buildx", "build"], ["image", "rm"])]
-        summary = (out / "image-scan-summary.txt").read_text()
-        assert summary.splitlines()[0] == "Image scan: PASS"
-        assert "app image: local image registry.test/app:dev-amd64, not built by this run" in summary
-        report = json.loads((out / "image-scan-report.json").read_text())
-        assert report["app_image"]["source"] == "local-image"
-        assert [s["platform"] for s in report["scans"] if s["role"] == "app"] == ["linux/amd64"]
-
-    @pytest.mark.parametrize(
-        ("created", "shown"),
-        [("2026-12-06T09:30:00.123456789Z", "2026-12-06T09:30:00.123456789Z"), (None, "not recorded")],
-    )
-    def test_given_local_image_names_its_build_time(self, tmp_path, created, shown):
-        """An image built days ago carries the Debian packages of that day; the reader has to see that."""
-        scans = {"local|linux/amd64": _report(APP, "linux/amd64", created=created)}
-        _, _, out = self._local(tmp_path, "--local-app-image", "app:dev", scans=scans)
-        summary = (out / "image-scan-summary.txt").read_text().splitlines()
-        line = next(ln for ln in summary if ln.startswith("app image:"))
-        origin = f"local image app:dev, not built by this run, build time {shown}"
-        assert line == f"app image: {origin}, not the published image"
-
-    def test_missing_local_image_is_incomplete(self, tmp_path):
-        result, _, _ = self._local(tmp_path, "--local-app-image", "app:gone", env={"STUB_LOCAL_MISSING": "1"})
-        assert result.returncode == 2
-        assert "No such image" in result.stderr
-
-    @pytest.mark.parametrize(
-        "args",
-        [
-            ["--build-app-image", "--local-app-image", "app:dev"],
-            ["--build-app-image", "--app-image", APP],
-            ["--build-app-image", "--require-app-image"],
-            ["--build-app-image", "--run-kind", "dry-run"],
-            ["--local-app-image", "app:dev", "--run-kind", "release"],
-        ],
-    )
-    def test_local_image_never_stands_in_for_the_published_one(self, tmp_path, args):
-        result, calls, _ = self._local(tmp_path, *args)
-        assert result.returncode == 2
-        assert "local app image" in result.stderr
-        assert calls == []

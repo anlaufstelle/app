@@ -1512,21 +1512,21 @@
     "rationale": "The release strip list excludes docs/dev; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_image_scan_gate.py::TestReleaseGatesResult::test_gate_builds_and_scans_the_app_image_for_the_current_commit",
+    "nodeid": "src/tests/test_image_scan_gate.py::TestReleaseGatesResult::test_result_line_is_plain_with_app_image",
     "profile": "public",
     "reason": "dev-ops/ nicht im Public-Snapshot — Guard nur im Dev-Repo relevant",
     "exclusion": "dev-ops",
     "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_image_scan_gate.py::TestReleaseGatesResult::test_gate_scans_a_given_app_image_instead[local]",
+    "nodeid": "src/tests/test_image_scan_gate.py::TestReleaseGatesResult::test_result_line_marks_the_partial_scan_without_app_image",
     "profile": "public",
     "reason": "dev-ops/ nicht im Public-Snapshot — Guard nur im Dev-Repo relevant",
     "exclusion": "dev-ops",
     "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
-    "nodeid": "src/tests/test_image_scan_gate.py::TestReleaseGatesResult::test_gate_scans_a_given_app_image_instead[published]",
+    "nodeid": "src/tests/test_image_scan_gate.py::TestWiring::test_release_gates_list_the_scan",
     "profile": "public",
     "reason": "dev-ops/ nicht im Public-Snapshot — Guard nur im Dev-Repo relevant",
     "exclusion": "dev-ops",
@@ -1741,13 +1741,6 @@
     "reason": "dev-ops/deploy/deploy-dev.sh nicht im Public-Snapshot (Refs #1987)",
     "exclusion": "deploy/deploy-dev.sh",
     "rationale": "The release strip list excludes deploy/deploy-dev.sh; this node checks that excluded artifact."
-  },
-  {
-    "nodeid": "src/tests/test_ops_deploy_dev.py::test_manual_image_build_uses_fresh_base_and_package_layer",
-    "profile": "public",
-    "reason": "docs/dev/dev-deployment.md nicht im Public-Snapshot (Refs #3379)",
-    "exclusion": "docs/dev",
-    "rationale": "The release strip list excludes docs/dev; this node checks that excluded artifact."
   },
   {
     "nodeid": "src/tests/test_ops_deploy_dev.py::test_never_path_aborts_when_the_third_party_pull_fails",

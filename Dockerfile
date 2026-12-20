@@ -1,27 +1,4 @@
-# Stage 1: Compile supercronic, the cron daemon of the ``cron`` sidecar (Refs #794)
-# It runs in the foreground, logs to stdout/stderr, ends cleanly on SIGTERM and
-# needs no setuid. Built here instead of downloaded, because the vendor binaries
-# carry the Go standard library of their release day (Refs #3379).
-# To raise the version, set both pins; checksum of the source archive:
-#   curl -fsSL https://codeload.github.com/aptible/supercronic/tar.gz/refs/tags/<version> | sha256sum
-# go.sum inside the archive pins the Go modules; ``go build`` checks them.
-# The stage compiles on the build platform for the target platform, without
-# emulation. The classic builder sets none of the platform variables: ``linux``
-# then selects the host and Go compiles for it. That builder also ignores
-# ``ADD --checksum`` silently, hence the explicit check.
-FROM --platform=${BUILDPLATFORM:-linux} golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS supercronic
-ARG TARGETOS
-ARG TARGETARCH
-ENV SUPERCRONIC_VERSION=v0.2.52
-ENV SUPERCRONIC_SHA256=09b7111d0dbd9c468bffec56602576eca7b1629d78884ba7a8c20791cdbd0da6
-WORKDIR /src
-RUN wget -q -O /tmp/supercronic.tar.gz "https://codeload.github.com/aptible/supercronic/tar.gz/refs/tags/${SUPERCRONIC_VERSION}" \
-    && echo "${SUPERCRONIC_SHA256}  /tmp/supercronic.tar.gz" | sha256sum -c - \
-    && tar -xzf /tmp/supercronic.tar.gz --strip-components=1 \
-    && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
-        go build -trimpath -ldflags "-X main.Version=${SUPERCRONIC_VERSION}" -o /out/supercronic .
-
-# Stage 2: Build Python wheels
+# Stage 1: Build Python wheels
 # Base-Images per Digest gepinnt (Refs #1373): der Tag bleibt lesbar, der
 # @sha256 friert die Manifest-Liste (multi-arch) ein — ein umgehaengtes Tag
 # (Index-/Registry-MITM) kann so keinen anderen Inhalt unterschieben.
@@ -34,7 +11,19 @@ COPY requirements.txt .
 # Hier — am Download/Wheel-Bau — sitzt die Integritaetsgarantie der App-Deps.
 RUN pip wheel --no-cache-dir --require-hashes --wheel-dir /build/wheels -r requirements.txt
 
-# Stage 3: Compile Tailwind CSS
+# supercronic — Cron-Daemon des ``cron``-Sidecars (Refs #794, C-26).
+# Container-tauglicher Ersatz fuer cron/crond: laeuft im Vordergrund, loggt
+# nach stdout/stderr, beendet auf SIGTERM sauber und braucht kein setuid.
+# Das Binary wird versions- UND sha256-gepinnt geladen; die Pins und die
+# Verifikation stehen in ``deploy/fetch_supercronic.py`` (dieselbe
+# Integritaetsgarantie wie ``pip wheel --require-hashes`` eine Zeile darueber).
+# TARGETARCH liefert buildx pro Zielplattform (linux/amd64, linux/arm64 —
+# siehe .github/workflows/release.yml); Default fuer plain ``docker build``.
+ARG TARGETARCH
+COPY deploy/fetch_supercronic.py /build/fetch_supercronic.py
+RUN python /build/fetch_supercronic.py --arch "${TARGETARCH:-amd64}" --output /build/supercronic
+
+# Stage 2: Compile Tailwind CSS
 FROM node:26-alpine@sha256:233761595746769ebfdb6090f44fc7cdf818ae0ce62d2b37e0367723b9823e36 AS node
 WORKDIR /build
 COPY package.json package-lock.json tailwind.config.js ./
@@ -47,7 +36,7 @@ COPY src/static/js/ src/static/js/
 COPY src/static/css/input.css src/static/css/input.css
 RUN npm ci && npx @tailwindcss/cli -i src/static/css/input.css -o src/static/css/styles.css --minify
 
-# Stage 4: Runtime
+# Stage 3: Runtime
 FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS final
 
 # WeasyPrint + libmagic (file-upload magic-bytes validation, Refs #610) system dependencies
@@ -83,10 +72,11 @@ COPY --from=builder /build/wheels /tmp/wheels
 RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/* && rm -rf /tmp/wheels \
     && pip uninstall -y pip
 
-# Only the ``cron`` sidecar starts supercronic. For the web container it is about
-# 16 MB of dead weight, but a second image would cost more in operation and
-# release work than the space is worth (Refs #794).
-COPY --from=supercronic /out/supercronic /usr/local/bin/supercronic
+# supercronic-Binary aus dem Builder uebernehmen (dort gegen den sha256-Pin
+# verifiziert, Mode 0755). Nur der ``cron``-Sidecar startet es; fuer den
+# web-Container ist es totes Gewicht von ~16 MB, aber ein zweites Image
+# waere mehr Betriebs-/Release-Aufwand als der Platz wert (Refs #794).
+COPY --from=builder /build/supercronic /usr/local/bin/supercronic
 
 # Copy application code
 COPY src/ ./

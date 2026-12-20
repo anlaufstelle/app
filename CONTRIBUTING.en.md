@@ -353,7 +353,6 @@ cleanup; direct mutation-runner calls use the same fallback chain.
 | `make deps-lock` | Regenerate lock files from `requirements*.in` (pip-tools)         |
 | `make deps-check` | Verify lock files match `.in` (drift detection)                  |
 | `make audit-js`  | `npm audit` against `package-lock.json` — blocking JS advisory gate from severity `AUDIT_LEVEL` (default `moderate`) upwards, part of `make ci`; needs access to the npm registry (Refs #1968) |
-| `make supply-chain` | Full image scan with a locally built app image, `pip-audit`, `make audit-js` and a preview of deadlines and new versions; ends with one line per part, needs Docker and network access (Refs #3379) |
 | `make dev`       | Start database, run migrations, and start server (combined)       |
 | `make clean`     | Remove generated artefacts (`__pycache__`, `*.pyc`, `.pytest_cache`, `.ruff_cache`, `.mypy_cache`, `src/staticfiles`) — `src/media/` is left untouched (data loss risk) |
 
@@ -1082,4 +1081,4 @@ src/
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-09 -->
-<!-- source-hash: 23777c72e64e8056ad3e38618ddb235e713c32f5 -->
+<!-- source-hash: 635ffa269039a1ba492919eda7535f511520fb42 -->
