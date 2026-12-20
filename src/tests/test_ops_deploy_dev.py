@@ -364,6 +364,19 @@ def test_release_checkliste_nennt_offline_key_salt_endpoint() -> None:
     assert "POST-only" in line
 
 
+def test_manual_image_build_uses_fresh_base_and_package_layer() -> None:
+    """A cached package layer ships outdated Debian packages to dev (Refs #3379)."""
+    guide = REPO_ROOT / "docs/dev/dev-deployment.md"
+    if not guide.exists():
+        pytest.skip("docs/dev/dev-deployment.md nicht im Public-Snapshot (Refs #3379)")
+    fresh_build = "docker build --pull --no-cache-filter final --build-arg APP_VERSION=<version>"
+
+    assert fresh_build in " ".join(guide.read_text(encoding="utf-8").split())
+    script = _script_text()
+    assert fresh_build in script
+    assert "'--pull --no-cache-filter final --build-arg APP_VERSION=<version>'" in script
+
+
 def test_deploy_script_hat_gueltige_bash_syntax() -> None:
     if not SCRIPT.exists():
         pytest.skip("dev-ops/deploy/deploy-dev.sh nicht im Public-Snapshot (Refs #1987)")
