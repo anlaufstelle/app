@@ -370,7 +370,9 @@ class ChainAcknowledgements:
         HMAC covers the acknowledged break, unlike the row id, which a
         restore may change. The observed predecessor is kept as well, so a
         gap acknowledged again after it grew stays distinguishable from the
-        first acknowledgement once the audit rows have expired.
+        first acknowledgement. The prune keeps the acknowledgement rows
+        (Refs #3255); the anchor still tells them apart if rows are removed
+        past the prune.
         """
         entries: dict[str, dict] = {}
         for row in self.rows:
