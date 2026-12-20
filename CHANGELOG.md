@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- **PostgreSQL-Image aktualisiert** (#3379) — Das neue Image für PostgreSQL 18.7 enthält Korrekturen für Kerberos (CVE-2026-137717) und curl. Für CVE-2026-124747 in BusyBox gibt es noch keine korrigierten Images von PostgreSQL, Redis, ClamAV und Caddy.
 - **django-otp 1.8.1** (#3337) — Die Bibliothek für Authenticator-App und Backup-Codes ist auf dem aktuellen Stand. Ihre Sicherheitskorrekturen betreffen mitgelieferte Verwaltungsseiten und Anmeldeformulare, die Anlaufstelle nicht einsetzt; Anmeldung und eingerichtete Geräte bleiben unverändert.
 
 ### Changed
