@@ -104,7 +104,8 @@ class ConfigurationSelectionAdminMixin(FacilityScopedAdminMixin):
     @transaction.atomic
     def delete_queryset(self, request, queryset):
         selection = list(queryset.order_by("pk").values_list("pk", "facility_id"))
-        lock_dynamic_protection_many({facility_id for _pk, facility_id in selection}, exclusive=True)
+        # Rows of a facility that is gone by now are not read again below (Refs #3331).
+        lock_dynamic_protection_many({facility_id for _pk, facility_id in selection}, exclusive=True, skip_missing=True)
         locked = list(
             queryset.filter(pk__in=[pk for pk, _facility_id in selection])
             .order_by("pk")

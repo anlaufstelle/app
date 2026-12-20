@@ -373,6 +373,9 @@ class AdminWriteAuditMixin:
     # retention proposals and the MFA bulk action: protection gates, the
     # records the deletion rewrites, the rows to delete in primary-key order,
     # every chain lock in key order, and only then the first audit row.
+    # A facility that disappears while the deletion waits for its gate took
+    # its rows along; they are missing when the rows are read again, and the
+    # deletion answers as for any row that is gone (Refs #3331).
 
     def _lock_deletion_target(self, request, obj):
         """Take the locks of a single deletion and return the row as it is now."""
@@ -380,7 +383,7 @@ class AdminWriteAuditMixin:
 
         protection_facilities = _configuration_facility_ids([obj])
         if protection_facilities:
-            lock_dynamic_protection_many(protection_facilities, exclusive=True)
+            lock_dynamic_protection_many(protection_facilities, exclusive=True, skip_missing=True)
         model = type(obj)
         _lock_rewritten_records(model, [obj.pk])
         # Refs #3258: lock the row before the chain lock of the audit row, in
@@ -425,7 +428,7 @@ class AdminWriteAuditMixin:
         objects = list(queryset.order_by("pk"))
         protection_facilities = _configuration_facility_ids(objects)
         if protection_facilities:
-            lock_dynamic_protection_many(protection_facilities, exclusive=True)
+            lock_dynamic_protection_many(protection_facilities, exclusive=True, skip_missing=True)
         # Refs #3258: lock the rows in primary-key order before the chain
         # locks below; a writer of one of them holds its row and then waits
         # for the chain lock of its audit row. Not the key lock (see
