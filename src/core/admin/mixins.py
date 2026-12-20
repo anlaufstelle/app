@@ -119,6 +119,17 @@ class DeletionReferences:
     def lock_after_targets(self):
         """Lock the rows that come after the targets and before the chain locks."""
 
+    def complete(self):
+        """Read the rows again behind the chain locks: is every one of them locked?"""
+        return True
+
+
+class _ReferenceAddedError(Exception):
+    """A row started to refer to a target after the deletion had read the rows to lock."""
+
+
+_DELETION_LOCK_ATTEMPTS = 3
+
 
 class AdminReadAuditMixin:
     """Require a successful audit before super-admin content is returned."""
@@ -403,37 +414,78 @@ class AdminWriteAuditMixin:
     # its rows along; they are missing when the rows are read again, and the
     # deletion answers as for any row that is gone (Refs #3331).
 
+    def _lock_rows_and_chains(self, model, pks, read_again):
+        """Take every lock of a deletion after its gates; return the rows to delete in chain order.
+
+        *read_again* gets the keys of the rows that are locked by then and
+        returns those to delete, as they are now. Not the key lock on them:
+        foreign key checks of writers that hold a chain lock need a key share
+        lock on the row (Refs #3258).
+
+        A record may start to refer to a target after the deletion read what
+        to lock. Behind the chain locks such a record must not be locked any
+        more: its other writers hold it and then wait for a chain. The rows
+        are therefore read again at the end. With a new one among them the
+        savepoint is rolled back, which releases the locks of this attempt,
+        and the locks start over with that row included. After
+        ``_DELETION_LOCK_ATTEMPTS`` the deletion is refused (Refs #3331).
+        """
+        from core.services.audit.chain import lock_chains
+
+        for _attempt in range(_DELETION_LOCK_ATTEMPTS):
+            try:
+                with transaction.atomic():
+                    references = self.deletion_references(pks)
+                    references.lock_before_targets()
+                    locked = list(
+                        model._base_manager.filter(pk__in=pks)
+                        .order_by("pk")
+                        .select_for_update(no_key=True)
+                        .values_list("pk", flat=True)
+                    )
+                    references.lock_after_targets()
+                    objects = read_again(locked)
+                    # Every chain lock in key order BEFORE the first audit row (see ``lock_chains``).
+                    chains = {obj.pk: getattr(self._audit_facility(obj, "delete"), "pk", None) for obj in objects}
+                    chain_order = lock_chains(chains.values())
+                    if not references.complete():
+                        raise _ReferenceAddedError
+                    return sorted(objects, key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)))
+            except _ReferenceAddedError:
+                continue
+        raise DeletionRefusedError(
+            _(
+                "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die "
+                "Auswahl verweisen. Bitte versuchen Sie es erneut."
+            )
+        )
+
     def _lock_deletion_target(self, request, obj):
         """Take the locks of a single deletion and return the row as it is now."""
-        from core.services.audit.chain import lock_chains
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
         protection_facilities = _configuration_facility_ids([obj])
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True, skip_missing=True)
-        model = type(obj)
-        references = self.deletion_references([obj.pk])
-        references.lock_before_targets()
-        # Refs #3258: lock the row before the chain lock of the audit row, in
-        # the order its writers use. Not the key lock: foreign key checks of
-        # writers that hold a chain lock need a key share lock on the row.
-        locked = list(model._base_manager.filter(pk=obj.pk).select_for_update(no_key=True).values_list("pk", flat=True))
-        references.lock_after_targets()
-        # Read the row again under the lock, within the admin's reach: another
-        # deletion may have committed while this one waited, and a second
-        # audit row for it would record a deletion that never happened.
-        # A row that left the admin's queryset counts as gone: for the user
-        # admin that includes an account promoted to super admin, which a
-        # facility admin no longer sees. Only a change of the permission that
-        # keeps the row in the queryset reaches the check below.
-        current = self.get_queryset(request).filter(pk__in=locked).first()
-        if current is None:
-            raise DeletionTargetGoneError(obj.pk)
-        if not self.has_delete_permission(request, current):
-            raise PermissionDenied
+
+        def read_again(locked):
+            # Read the row again under the lock, within the admin's reach: another
+            # deletion may have committed while this one waited, and a second
+            # audit row for it would record a deletion that never happened.
+            # A row that left the admin's queryset counts as gone: for the user
+            # admin that includes an account promoted to super admin, which a
+            # facility admin no longer sees. Only a change of the permission that
+            # keeps the row in the queryset reaches the check below.
+            current = self.get_queryset(request).filter(pk__in=locked).first()
+            if current is None:
+                raise DeletionTargetGoneError(obj.pk)
+            if not self.has_delete_permission(request, current):
+                raise PermissionDenied
+            return [current]
+
+        [current] = self._lock_rows_and_chains(type(obj), [obj.pk], read_again)
         # An audit row naming the account needs the chain lock of its facility.
         # Behind that lock the answer holds until the deletion is committed.
-        lock_chains([getattr(self._audit_facility(current, "delete"), "pk", None)])
         self._refuse_undeletable(request, current)
         return current
 
@@ -457,7 +509,6 @@ class AdminWriteAuditMixin:
         until that transaction ends no other session changes or deletes them.
         They come in the order of their chain locks.
         """
-        from core.services.audit.chain import lock_chains
         from core.services.dynamic_protection import lock_dynamic_protection_many
 
         objects = list(queryset.order_by("pk"))
@@ -468,49 +519,35 @@ class AdminWriteAuditMixin:
         protection_facilities = _configuration_facility_ids(objects)
         if protection_facilities:
             lock_dynamic_protection_many(protection_facilities, exclusive=True, skip_missing=True)
-        # Refs #3258: lock the rows in primary-key order before the chain
-        # locks below; a writer of one of them holds its row and then waits
-        # for the chain lock of its audit row. Not the key lock (see
-        # ``_lock_deletion_target``). The rows read first bound the deletion:
-        # a row that only matches the selection since then is not deleted.
-        # Under the lock the selection is read again within that bound, so a
-        # row that is gone or no longer matches is neither deleted nor audited.
-        model = queryset.model
+        # Refs #3258: the rows read first bound the deletion: a row that only
+        # matches the selection since then is not deleted. Under the lock the
+        # selection is read again within that bound, so a row that is gone or
+        # no longer matches is neither deleted nor audited.
         selected = [obj.pk for obj in objects]
-        references = self.deletion_references(selected)
-        references.lock_before_targets()
-        locked = list(
-            model._base_manager.filter(pk__in=selected)
-            .order_by("pk")
-            .select_for_update(no_key=True)
-            .values_list("pk", flat=True)
-        )
-        references.lock_after_targets()
-        objects = list(queryset.filter(pk__in=locked).order_by("pk"))
-        # The object permission on the row as it is now, as in the single
-        # deletion: the selection page checked it on the row it read first.
-        # A row the admin may no longer delete stays, before any chain lock.
-        # So does a chosen row that left the admin's queryset (an account
-        # promoted to super admin for a facility admin); both count as
-        # skipped, in one warning that names none of them (Refs #3258).
-        denied = {obj.pk for obj in objects if not self.has_delete_permission(request, obj)}
-        skipped = len(denied) + self._chosen_rows_out_of_reach(
-            request, set(selected), {obj.pk for obj in objects} | undeletable.keys()
-        )
-        objects = [obj for obj in objects if obj.pk not in denied]
-        # Refs #3258: every chain lock in key order BEFORE the first audit row
-        # (see ``lock_chains``). The rows are deleted in that order too.
-        chains = {obj.pk: getattr(self._audit_facility(obj, "delete"), "pk", None) for obj in objects}
-        chain_order = lock_chains(chains.values())
+        skipped = 0
+
+        def read_again(locked):
+            # The object permission on the row as it is now, as in the single
+            # deletion: the selection page checked it on the row it read first.
+            # A row the admin may no longer delete stays, before any chain lock.
+            # So does a chosen row that left the admin's queryset (an account
+            # promoted to super admin for a facility admin); both count as
+            # skipped, in one warning that names none of them (Refs #3258).
+            nonlocal skipped
+            objects = list(queryset.filter(pk__in=locked).order_by("pk"))
+            allowed = [obj for obj in objects if self.has_delete_permission(request, obj)]
+            skipped = (len(objects) - len(allowed)) + self._chosen_rows_out_of_reach(
+                request, set(selected), {obj.pk for obj in objects} | undeletable.keys()
+            )
+            return allowed
+
+        objects = self._lock_rows_and_chains(queryset.model, selected, read_again)
         # Ask again behind the chain locks, as in ``_lock_deletion_target``.
-        undeletable |= self.undeletable_reasons(request, list(chains))
+        undeletable |= self.undeletable_reasons(request, [obj.pk for obj in objects])
         self._warn_skipped(request, skipped)
         if undeletable:
             self.report_undeletable(request, undeletable)
-        return sorted(
-            (obj for obj in objects if obj.pk not in undeletable),
-            key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)),
-        )
+        return [obj for obj in objects if obj.pk not in undeletable]
 
     @transaction.atomic
     def delete_queryset(self, request, queryset):

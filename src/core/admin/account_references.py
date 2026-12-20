@@ -181,3 +181,6 @@ class AccountReferences(DeletionReferences):
 
     def lock_after_targets(self):
         self._lock(sorted(self._removed, key=lambda model: model._meta.label))
+
+    def complete(self):
+        return all(pks <= self._rows[model] for model, pks in self._read().items())

@@ -54,7 +54,7 @@ from core.services.audit.chain import advisory_lock_name, verify_chain
 from core.services.case.workitems import bulk_assign_workitems, update_workitem_status
 from core.services.client import anonymize_client_now
 from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
-from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _proof, _template_form
+from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _delete_action, _notices, _proof, _template_form
 from tests.test_audit_prune_lock_order_writers import _expired_rows
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
@@ -334,6 +334,58 @@ class TestRecordsOutsideThePersonHierarchy:
         person.refresh_from_db()
         assert person.anonymized_at is not None
         _assert_deleted(bulk, account, other_account)
+
+
+class TestReferencesThatKeepComing:
+    """The account gets one more task in every attempt, always after the deletion read what to lock."""
+
+    @pytest.mark.parametrize("additions", [2, 3], ids=["third attempt succeeds", "third attempt fails"])
+    @both_deletions
+    def test_the_deletion_starts_over_at_most_three_times(
+        self, facility, admin_user, super_admin_user, account, other_account, additions, bulk
+    ):
+        tasks = [
+            WorkItem.objects.create(facility=facility, title=f"Task {number}", created_by=admin_user)
+            for number in range(additions)
+        ]
+        browser = HttpClient(HTTP_ACCEPT_LANGUAGE="de")
+        browser.force_login(super_admin_user)
+        pks = [account.pk, other_account.pk]
+        page = _delete_action(browser, pks) if bulk else None
+        remaining, attempts = list(tasks), []
+
+        def assign_before_the_account_lock(execute, sql, params, many, context):
+            if _is_row_lock_on("core_user")(sql, params) and "NO KEY" in sql:
+                attempts.append("attempt")
+                if remaining:
+                    task = remaining.pop()
+                    assert run_in_another_session(lambda: bulk_assign_workitems([task], admin_user, account)) == 1
+            return execute(sql, params, many, context)
+
+        def delete():
+            with connection.execute_wrapper(assign_before_the_account_lock):
+                if bulk:
+                    return _notices(_delete_action(browser, pks, confirm=page))
+                path = reverse("admin:core_user_delete", args=[account.pk])
+                return _notices(browser.post(path, {"post": "yes"}))
+
+        results = run_sessions(Session(DELETION, delete))
+
+        assert len(attempts) == 3 and not remaining
+        if additions == 2:
+            assert [level for level, _text in results[DELETION]] == [message_levels.SUCCESS]
+            assert set(WorkItem.objects.values_list("assigned_to_id", flat=True)) == {None}
+            _assert_deleted(bulk, account, other_account)
+        else:
+            refusal = (
+                "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die "
+                "Auswahl verweisen. Bitte versuchen Sie es erneut."
+            )
+            assert results == {DELETION: [(message_levels.ERROR, refusal)]}
+            assert User.objects.filter(pk__in=pks).count() == 2
+            assert set(WorkItem.objects.values_list("assigned_to_id", flat=True)) == {account.pk}
+            assert not AuditLog.objects.filter(action=AuditLog.Action.CONFIG_DELETE).exists()
+            assert not LogEntry.objects.exists()
 
 
 class TestTheFacilityDisappears:

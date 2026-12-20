@@ -103,6 +103,11 @@ class ConfigurationSelectionAdminMixin(FacilityScopedAdminMixin):
 
     @transaction.atomic
     def delete_queryset(self, request, queryset):
+        if getattr(request, "_locked_bulk_deletion", None) is not None:
+            # The confirmed action took the gates, the rows and the chain locks
+            # before Django got here; no row lock may follow them (Refs #3331).
+            super().delete_queryset(request, queryset)
+            return
         selection = list(queryset.order_by("pk").values_list("pk", "facility_id"))
         # Rows of a facility that is gone by now are not read again below (Refs #3331).
         lock_dynamic_protection_many({facility_id for _pk, facility_id in selection}, exclusive=True, skip_missing=True)
