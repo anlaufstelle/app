@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- **PostgreSQL-Image aktualisiert** (#3379) — Das neue Image für PostgreSQL 18.7 enthält Korrekturen für Kerberos (CVE-2026-137717) und curl. Für CVE-2026-124747 in BusyBox gibt es noch keine korrigierten Images von PostgreSQL, Redis, ClamAV und Caddy.
+- **Cron-Dienst und PostgreSQL-Image aktualisiert** (#3379) — Der Cron-Dienst im App-Image ist jetzt mit Go 1.27.5 gebaut und damit frei von sechs Schwachstellen der Go-Bibliothek (CVE-2026-97044, -97047 bis -97050, -97053). Das Image für PostgreSQL 18.7 korrigiert Kerberos (CVE-2026-137717) und curl; für CVE-2026-124747 in BusyBox fehlen noch korrigierte Fremdimages.
 - **django-otp 1.8.1** (#3337) — Die Bibliothek für Authenticator-App und Backup-Codes ist auf dem aktuellen Stand. Ihre Sicherheitskorrekturen betreffen mitgelieferte Verwaltungsseiten und Anmeldeformulare, die Anlaufstelle nicht einsetzt; Anmeldung und eingerichtete Geräte bleiben unverändert.
 
 ### Changed
