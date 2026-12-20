@@ -7,7 +7,7 @@ from django.contrib import admin, messages
 from django.contrib.admin.utils import unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection, transaction
+from django.db import transaction
 from django.http import Http404
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -21,7 +21,7 @@ from core.forms.user_access import deletion_approval_field, resolve_deletion_app
 from core.models import AuditLog, User
 from core.models.user import SessionRevocationError
 from core.services.audit import audit_event
-from core.services.audit.chain import advisory_lock_id, advisory_lock_name
+from core.services.audit.chain import lock_chains
 from core.services.security import is_locked as user_is_locked
 from core.services.security import send_invite_email
 from core.services.security import unlock as unlock_user
@@ -209,21 +209,10 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
         betroffen = list(
             queryset.select_for_update(no_key=True, of=("self",)).filter(mfa_required=False).order_by("pk")
         )
-        # Umsortieren auf die Lock-Key-Ordnung: je Facility EIN Lookup, nicht
-        # je Konto. ``None`` (Nicht-PostgreSQL) faellt auf 0 — dort nimmt
-        # ``assign_chain_fields`` gar keinen Lock, die Ordnung ist dann
-        # gleichgueltig und bleibt ueber den Tie-Break trotzdem deterministisch.
-        lock_ids = {fid: (advisory_lock_id(fid) or 0) for fid in {obj.facility_id for obj in betroffen}}
-        betroffen.sort(key=lambda obj: (lock_ids[obj.facility_id], str(obj.facility_id)))
-        # Refs #3258: every chain lock in that order BEFORE the first audit
-        # row. The audit prune holds the chain lock of its facility and then
-        # needs SHARE ROW EXCLUSIVE on ``core_auditlog``; after its first
-        # audit row this action holds ROW EXCLUSIVE there and must not wait
-        # for another chain lock.
-        if connection.vendor == "postgresql":
-            with connection.cursor() as cursor:
-                for facility_id in sorted(lock_ids, key=lambda fid: (lock_ids[fid], str(fid))):
-                    cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [advisory_lock_name(facility_id)])
+        # Refs #3258: every chain lock BEFORE the first audit row, in key order
+        # (see ``lock_chains``). The accounts are processed in that order too.
+        chain_order = lock_chains({obj.facility_id for obj in betroffen})
+        betroffen.sort(key=lambda obj: chain_order.index(obj.facility_id))
         for user in betroffen:
             user.mfa_required = True
             # Refs #2172: Der Bulk-Pfad besitzt bereits seinen direkten,

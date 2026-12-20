@@ -20,7 +20,7 @@ from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.utils import model_ngettext, unquote
 from django.core import signing
 from django.core.exceptions import PermissionDenied
-from django.db import connection, transaction
+from django.db import transaction
 from django.db.models import Q
 from django.utils.html import format_html
 from django.utils.text import smart_split, unescape_string_literal
@@ -455,7 +455,7 @@ class AdminWriteAuditMixin:
 
     @transaction.atomic
     def delete_queryset(self, request, queryset):
-        from core.services.audit.chain import advisory_lock_id, advisory_lock_name
+        from core.services.audit.chain import lock_chains
 
         # The confirmed delete action took these locks before Django counted
         # and logged the rows, and reported the skipped ones (Refs #3258).
@@ -465,24 +465,11 @@ class AdminWriteAuditMixin:
             self._warn_skipped(request, skipped)
         for obj in objects:
             obj._admin_deletion_locked = True
-        facility_ids = {obj.pk if isinstance(obj, Facility) else getattr(obj, "facility_id", None) for obj in objects}
-        lock_ids = {fid: advisory_lock_id(fid) or 0 for fid in facility_ids}
-        objects.sort(
-            key=lambda obj: (
-                lock_ids[obj.pk if isinstance(obj, Facility) else getattr(obj, "facility_id", None)],
-                str(obj.pk),
-            )
-        )
-        # Refs #3258: every chain lock in key order BEFORE the first audit
-        # row. The audit prune holds the chain lock of its facility and then
-        # needs SHARE ROW EXCLUSIVE on ``core_auditlog``; after its first
-        # audit row this deletion holds ROW EXCLUSIVE there and must not wait
-        # for another chain lock.
-        chain_ids = {getattr(self._audit_facility(obj, "delete"), "pk", None) for obj in objects}
-        if connection.vendor == "postgresql":
-            with connection.cursor() as cursor:
-                for facility_id in sorted(chain_ids, key=lambda fid: (advisory_lock_id(fid) or 0, str(fid))):
-                    cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [advisory_lock_name(facility_id)])
+        # Refs #3258: every chain lock in key order BEFORE the first audit row
+        # (see ``lock_chains``). The rows are deleted in that order too.
+        chains = {obj.pk: getattr(self._audit_facility(obj, "delete"), "pk", None) for obj in objects}
+        chain_order = lock_chains(chains.values())
+        objects.sort(key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)))
         for obj in objects:
             self.delete_model(request, obj)
 
