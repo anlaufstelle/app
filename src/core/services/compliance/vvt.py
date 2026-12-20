@@ -339,13 +339,16 @@ PROCESSING_ACTIVITIES = [
             ),
         ],
         # Facility and system chains have separate periods; held targets survive pruning.
+        # Refs #3255: chain break acknowledgements are kept for the same purpose
+        # and on the same legal basis as this activity; only their period differs.
         "retention_period": _(
             "Standardmäßig 24 Monate je Einrichtung; Einträge ohne Einrichtung ebenfalls "
             "24 Monate installationsweit (AUDITLOG_SYSTEM_RETENTION_MONTHS). Jeweils 0 = aus. "
             "Der tägliche Aufbewahrungslauf lässt Audit-Zeilen mit Einrichtung zu Zielen "
             "unter aktivem Legal Hold "
             "stehen. Sicherheitsverstöße, System-Marker des Aufbewahrungslaufs, Nachweise der "
-            "Historien-Redaktion (Ereignis-Historie) und herausgegebener Berichtszeiträume bleiben dauerhaft. "
+            "Historien-Redaktion (Ereignis-Historie) und herausgegebener Berichtszeiträume sowie "
+            "Anerkennungen von Audit-Kettenbrüchen bleiben dauerhaft. "
             "Die Audit-Frist gilt unabhängig von der Lebensdauer der Fachdaten; "
             "Anonymisierung redigiert die Audit-Zeilen nicht."
         ),

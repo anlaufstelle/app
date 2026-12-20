@@ -33,6 +33,7 @@ from django.test import override_settings
 from core.admin.mixins import AdminReadAuditMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import AuditLog, DeletionRequest, DocumentType, User
+from core.retention.audit_pruning import PRUNE_EXEMPT_ACTIONS
 from core.services.client import render_document
 from core.services.compliance.sensitivity import ROLE_MAX_SENSITIVITY, SENSITIVITY_RANK
 from core.services.compliance.vvt import PROCESSING_ACTIVITIES
@@ -524,6 +525,98 @@ class TestDeletionConceptAuditLog:
         assert AUDIT_WITHOUT_FACILITY in residual
         employees = _flat(render_document("employee-information-obligations", facility)[0])
         assert AUDIT_WITHOUT_FACILITY in _section(employees, "Reguläre Audit-Log-Einträge", "Sitzungen enden")
+
+
+# ---------------------------------------------------------------------------
+# Retention texts name the permanently kept chain break acknowledgement
+# (Refs #3255). Only the technical retention is pinned here; purpose and legal
+# basis wording of the documents is deliberately not asserted.
+# ---------------------------------------------------------------------------
+
+ACKNOWLEDGEMENT_ACTION = AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED
+SECURITY_NOTES_DE = REPO_ROOT / "docs" / "security-notes.md"
+SECURITY_NOTES_EN = REPO_ROOT / "docs" / "en" / "security-notes.md"
+THREAT_MODEL_DE = REPO_ROOT / "docs" / "threat-model.md"
+THREAT_MODEL_EN = REPO_ROOT / "docs" / "en" / "threat-model.md"
+ADR_007_DE = REPO_ROOT / "docs" / "adr" / "007-auditlog-append-only.md"
+ADR_021_DE = REPO_ROOT / "docs" / "adr" / "021-retention-modell.md"
+RUNBOOK_DE = REPO_ROOT / "docs" / "ops-runbook.md"
+RUNBOOK_EN = REPO_ROOT / "docs" / "en" / "ops-runbook.md"
+
+
+def _doc_block(path: Path, start: str) -> str:
+    """The paragraph, list item or table row of a document that begins with ``start``."""
+    text = path.read_text(encoding="utf-8")
+    begin = text.index(start)
+    end = text.find("\n\n", begin)
+    return _flat(text[begin : end if end != -1 else len(text)])
+
+
+@pytest.mark.django_db
+def test_vvt_template_names_the_acknowledgement_retention_for_both_chains(facility):
+    assert ACKNOWLEDGEMENT_ACTION in PRUNE_EXEMPT_ACTIONS
+    vvt = _flat(render_document("processing-records", facility)[0])
+    audit_deadlines = _section(vvt, "### 3.4 Löschfristen", "---")
+    assert "Anerkennung eines Audit-Kettenbruchs" in audit_deadlines
+    assert "Einrichtungsketten" in audit_deadlines
+    assert "Kette ohne Einrichtung" in audit_deadlines
+    assert "nur der benannte Bruch" in audit_deadlines
+    # The other permanent exceptions stay listed next to it.
+    assert "Sicherheitsverstöße" in audit_deadlines
+    assert "Historien-Redaktion" in audit_deadlines
+
+
+@pytest.mark.architecture
+class TestAuditExemptionDocsNameTheAcknowledgement:
+    def test_premise_the_acknowledgement_is_exempt_in_the_code(self):
+        assert ACKNOWLEDGEMENT_ACTION in PRUNE_EXEMPT_ACTIONS
+        assert ACKNOWLEDGEMENT_ACTION.name == "AUDIT_CHAIN_BREAK_ACKNOWLEDGED"
+
+    def test_security_notes_exemption_list_names_it(self):
+        item = _doc_block(SECURITY_NOTES_DE, "3. **Dauerhaft bei `SECURITY_VIOLATION`**")
+        assert "`AUDIT_CHAIN_BREAK_ACKNOWLEDGED`" in item
+
+    def test_security_notes_do_not_let_the_justification_expire(self):
+        de = _doc_block(SECURITY_NOTES_DE, "| [`AuditLog.detail`]")
+        assert "nach der regulären Aufbewahrungsfrist gelöscht" not in de
+        assert "dauerhaft" in de[de.index("`justification`") :]
+        en = _doc_block(SECURITY_NOTES_EN, "Anonymization clears dynamic")
+        assert "after the regular retention period" not in en
+        assert "permanently" in en[en.index("`justification`") :]
+
+    def test_threat_model_names_it_in_the_exemptions_and_the_residual_data(self):
+        row = _doc_block(THREAT_MODEL_DE, "| **D** AuditLog-Tabelle wächst unbegrenzt")
+        assert "`AUDIT_CHAIN_BREAK_ACKNOWLEDGED`" in row
+        residual = _doc_block(THREAT_MODEL_DE, "- **Audit-Log-Restdaten überleben die Art.-17-Löschung**")
+        assert "Anerkennung" in residual
+
+    def test_threat_model_english_excerpt_has_no_exemption_list_to_extend(self):
+        # The excerpt covers key rotation and offline keys only; if it ever
+        # lists audit exemptions, it has to name the acknowledgement as well.
+        text = THREAT_MODEL_EN.read_text(encoding="utf-8")
+        if "PRUNE_EXEMPT" in text or "prune-exempt" in text:
+            assert "AUDIT_CHAIN_BREAK_ACKNOWLEDGED" in text
+
+    def test_adr_007_exemption_list_names_it(self):
+        bullet = _doc_block(ADR_007_DE, "- **Tombstones beim Pruning:**")
+        assert "`AUDIT_CHAIN_BREAK_ACKNOWLEDGED`" in bullet
+
+    def test_adr_021_counts_the_exempt_actions(self):
+        row = _doc_block(ADR_021_DE, "| **AuditLog** |").split(" | ")[2]
+        assert len(PRUNE_EXEMPT_ACTIONS) == 5
+        assert "fünf prune-exempte Aktionen" in row
+
+    def test_security_notes_and_runbook_do_not_let_the_acknowledgement_expire(self):
+        de = _doc_block(SECURITY_NOTES_DE, "- **AuditLog:**")
+        assert "Sie wirkt dauerhaft" in de
+        assert "nicht dauerhaft" not in de
+        en = _doc_block(SECURITY_NOTES_EN, "`verify_audit_chain` reports as a break")
+        assert "It is permanent" in en
+        assert "not permanent" not in en
+        runbook_de = _doc_block(RUNBOOK_DE, "**Hinweis Audit-Kette:**")
+        assert "bleibt dauerhaft erhalten" in runbook_de
+        runbook_en = _doc_block(RUNBOOK_EN, "**Note on the audit chain:**")
+        assert "kept permanently" in runbook_en
 
 
 # ---------------------------------------------------------------------------

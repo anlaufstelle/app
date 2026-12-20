@@ -1084,9 +1084,11 @@ class TestPruneWithAcknowledgedBreak:
         assert sorted(outcomes) == ["rejected", "written"]
         assert AuditLog.objects.filter(action=AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED).count() == 1
 
-    def test_anchor_keeps_an_acknowledgement_that_expired_from_the_audit_log(
+    def test_anchor_keeps_an_acknowledgement_whose_break_row_was_pruned(
         self, facility, settings_obj, super_admin_user, settings, tmp_path
     ):
+        # Refs #3255: the break row follows the regular period, the
+        # acknowledgement is kept; the anchor entry stays as it was.
         settings.AUDIT_HWM_PATH = str(tmp_path / "hwm.json")
         settings_obj.auditlog_retention_months = 12
         settings_obj.save()
@@ -1097,16 +1099,21 @@ class TestPruneWithAcknowledgedBreak:
         call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
 
         prune_auditlog(facility, settings_obj, now=now + timedelta(days=400))
-        assert not AuditLog.objects.filter(pk=ack.pk).exists()
+        assert not AuditLog.objects.filter(pk__in=[rows[0].pk, rows[2].pk]).exists()
+        assert AuditLog.objects.get(pk=ack.pk).entry_hash == ack.entry_hash
         call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
 
         entry = json.loads((tmp_path / "hwm.json").read_text())["chains"][str(facility.pk)]
         assert [item["ack_hash"] for item in entry["acknowledged"]] == [ack.entry_hash]
-        assert verify_chain(facility).acknowledged == []
+        after = verify_chain(facility)
+        assert after.ok is True, after.breaks
+        assert after.acknowledged == []
 
-    def test_anchored_acknowledgement_does_not_cover_a_break_once_it_expired(
+    def test_anchored_acknowledgement_keeps_covering_its_break_after_the_audit_period(
         self, facility, settings_obj, super_admin_user, settings, tmp_path
     ):
+        # Refs #3255: the acknowledgement outlives the regular period, so the
+        # nightly check with the external anchor stays green.
         settings.AUDIT_HWM_PATH = str(tmp_path / "hwm.json")
         settings_obj.auditlog_retention_months = 12
         settings_obj.save()
@@ -1115,33 +1122,164 @@ class TestPruneWithAcknowledgedBreak:
         _delete(rows[1])
         ack = _acknowledge(facility, rows[2], LINKAGE, super_admin_user)
         call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
-        anchored = (tmp_path / "hwm.json").read_bytes()
-        assert json.loads(anchored)["chains"][str(facility.pk)]["acknowledged"][0]["ack_hash"] == ack.entry_hash
+        anchored = json.loads((tmp_path / "hwm.json").read_text())["chains"][str(facility.pk)]
+        assert anchored["acknowledged"][0]["ack_hash"] == ack.entry_hash
 
-        prune_auditlog(facility, settings_obj, now=now + timedelta(days=5000))
-        with pytest.raises(SystemExit) as exc:
-            call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
+        assert prune_auditlog(facility, settings_obj, now=now + timedelta(days=5000)) == {"count": 2}
+        call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
 
-        assert exc.value.code == 1
-        assert verify_chain(facility).breaks == [(str(rows[2].pk), LINKAGE)]
-        assert (tmp_path / "hwm.json").read_bytes() == anchored
+        entry = json.loads((tmp_path / "hwm.json").read_text())["chains"][str(facility.pk)]
+        assert entry["acknowledged"] == anchored["acknowledged"]
+        checkpoint = AuditLog.objects.get(facility=facility, action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT)
+        assert entry["last_entry_hash"] != anchored["last_entry_hash"]
+        assert entry["last_entry_hash"] == checkpoint.entry_hash
+        after = verify_chain(facility)
+        assert after.ok is True, after.breaks
+        assert [(item.row_id, item.ack_id) for item in after.acknowledged] == [(str(rows[2].pk), str(ack.pk))]
 
-    def test_expired_acknowledgement_reopens_a_break_whose_row_is_kept(self, facility, settings_obj, super_admin_user):
-        # The acknowledgement follows the regular period. The break row is
-        # prune-exempt and outlives it: the break is open again (fail closed).
+    def test_acknowledgement_outlives_the_audit_period_and_keeps_its_break_acknowledged(
+        self, facility, settings_obj, super_admin_user
+    ):
+        # Refs #3255: the break row is prune-exempt, the acknowledgement is
+        # kept as well. Regular rows on both sides of it still expire.
         settings_obj.auditlog_retention_months = 12
         settings_obj.save()
         now = timezone.now()
         rows = self._chain(facility, now, [500, 499, 498, 2], exempt=(2,))
         _delete(rows[1])
         ack = _acknowledge(facility, rows[2], LINKAGE, super_admin_user)
+        neighbour = audit_event(AuditLog.Action.LOGIN, user=None, facility=facility)
+        assert ack.prev_hash == rows[3].entry_hash
+        assert neighbour.prev_hash == ack.entry_hash
 
         result = prune_auditlog(facility, settings_obj, now=now + timedelta(days=5000))
 
         assert result == {"count": 3}
-        assert not AuditLog.objects.filter(pk=ack.pk).exists()
+        assert not AuditLog.objects.filter(pk__in=[rows[0].pk, rows[3].pk, neighbour.pk]).exists()
+        kept = AuditLog.objects.get(pk=ack.pk)
+        assert (kept.entry_hash, kept.prev_hash, kept.timestamp, kept.detail) == (
+            ack.entry_hash,
+            ack.prev_hash,
+            ack.timestamp,
+            ack.detail,
+        )
+        assert list(
+            AuditLog.objects.filter(action=AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED).values_list("pk", flat=True)
+        ) == [ack.pk]
         assert AuditLog.objects.filter(pk=rows[2].pk).exists()
+        checkpoint = AuditLog.objects.get(facility=facility, action=AuditLog.Action.AUDIT_PRUNE_CHECKPOINT)
+        assert rows[3].entry_hash in checkpoint.detail["boundary_hashes"]
+        assert checkpoint.detail["boundary_hash"] == neighbour.entry_hash
+        after = verify_chain(facility)
+        assert after.ok is True, after.breaks
+        assert after.breaks == []
+        assert [(item.row_id, item.reason, item.ack_id) for item in after.acknowledged] == [
+            (str(rows[2].pk), LINKAGE, str(ack.pk))
+        ]
+
+    def test_kept_acknowledgement_does_not_cover_a_further_break(self, facility, settings_obj, super_admin_user):
+        settings_obj.auditlog_retention_months = 12
+        settings_obj.save()
+        now = timezone.now()
+        rows = self._chain(facility, now, [500, 499, 498, 2], exempt=(2,))
+        _delete(rows[1])
+        ack = _acknowledge(facility, rows[2], LINKAGE, super_admin_user)
+        assert prune_auditlog(facility, settings_obj, now=now + timedelta(days=5000)) == {"count": 2}
+        later = audit_event(AuditLog.Action.CLIENT_UPDATE, user=None, facility=facility, detail={"count": 1})
+        _edit(later)
+
+        after = verify_chain(facility)
+
+        assert AuditLog.objects.filter(pk=ack.pk).exists()
+        assert after.ok is False
+        assert after.breaks == [(str(later.pk), MISMATCH)]
+        assert [item.row_id for item in after.acknowledged] == [str(rows[2].pk)]
+
+    @pytest.mark.parametrize("same_chain", [True, False])
+    def test_further_break_keeps_the_nightly_check_and_the_anchor_red_after_the_audit_period(
+        self, facility, settings_obj, super_admin_user, settings, tmp_path, same_chain
+    ):
+        # Refs #3255: the kept acknowledgement covers neither another break of
+        # its own chain nor one in another chain; the anchor is not moved on.
+        settings.AUDIT_HWM_PATH = str(tmp_path / "hwm.json")
+        settings_obj.auditlog_retention_months = 12
+        settings_obj.save()
+        now = timezone.now()
+        rows = self._chain(facility, now, [500, 499, 498, 2], exempt=(2,))
+        _delete(rows[1])
+        ack = _acknowledge(facility, rows[2], LINKAGE, super_admin_user)
+        # The preview counts the same rows as the prune, without the acknowledgement.
+        later = now + timedelta(days=5000)
+        assert prune_auditlog(facility, settings_obj, now=later, dry_run=True) == {"count": 2}
+        assert prune_auditlog(facility, settings_obj, now=later) == {"count": 2}
+        # A further run finds nothing but exempt rows and leaves the chain alone.
+        assert prune_auditlog(facility, settings_obj, now=later) == {"count": 0}
+        call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
+        anchored = (tmp_path / "hwm.json").read_bytes()
+
+        chain = facility if same_chain else None
+        broken = audit_event(AuditLog.Action.CLIENT_UPDATE, user=None, facility=chain, detail={"count": 1})
+        _edit(broken)
+        with pytest.raises(SystemExit) as exc:
+            call_command("verify_audit_chain", stdout=StringIO(), stderr=StringIO())
+
+        assert exc.value.code == 1
+        assert (tmp_path / "hwm.json").read_bytes() == anchored
+        assert verify_chain(chain).breaks == [(str(broken.pk), MISMATCH)]
+        assert [item.ack_id for item in verify_chain(facility).acknowledged] == [str(ack.pk)]
+
+    def test_tampered_acknowledgement_still_covers_nothing_after_the_audit_period(
+        self, facility, settings_obj, super_admin_user
+    ):
+        settings_obj.auditlog_retention_months = 12
+        settings_obj.save()
+        now = timezone.now()
+        rows = self._chain(facility, now, [500, 499, 498, 2], exempt=(2,))
+        _delete(rows[1])
+        ack = _acknowledge(facility, rows[2], LINKAGE, super_admin_user)
+        with transaction.atomic(), bypass_replication_triggers():
+            AuditLog.objects.filter(pk=ack.pk).update(detail={**ack.detail, "justification": "changed"})
+
+        result = prune_auditlog(facility, settings_obj, now=now + timedelta(days=5000))
+
+        assert result["count"] == 0
+        assert result["integrity_break"] == str(rows[2].pk)
+        assert AuditLog.objects.filter(pk__in=[rows[0].pk, rows[3].pk, ack.pk]).count() == 3
         after = verify_chain(facility)
         assert after.ok is False
-        assert after.breaks == [(str(rows[2].pk), LINKAGE)]
+        assert (str(rows[2].pk), LINKAGE) in after.breaks
+        assert (str(ack.pk), MISMATCH) in after.breaks
         assert after.acknowledged == []
+
+    def test_system_chain_acknowledgement_outlives_the_installation_period(
+        self, facility, settings_obj, super_admin_user, settings
+    ):
+        # Refs #3255: the facility-less chain keeps its acknowledgement too;
+        # it covers nothing in a facility chain.
+        from core.retention.audit_pruning import prune_system_auditlog
+
+        settings.AUDITLOG_SYSTEM_RETENTION_MONTHS = 12
+        settings_obj.auditlog_retention_months = 12
+        settings_obj.save()
+        now = timezone.now()
+        rows = self._chain(None, now, [500, 499, 498, 2], exempt=(2,))
+        _delete(rows[1])
+        ack = _acknowledge(None, rows[2], LINKAGE, super_admin_user)
+        foreign = self._chain(facility, now, [500, 499, 498, 2], exempt=(2,))
+        _delete(foreign[1])
+
+        assert prune_system_auditlog(now=now + timedelta(days=5000)) == {"count": 2}
+        foreign_result = prune_auditlog(facility, settings_obj, now=now + timedelta(days=5000))
+
+        assert not AuditLog.objects.filter(pk__in=[rows[0].pk, rows[3].pk]).exists()
+        kept = AuditLog.objects.get(pk=ack.pk)
+        assert (kept.facility_id, kept.entry_hash) == (None, ack.entry_hash)
+        after = verify_chain(None)
+        assert after.ok is True, after.breaks
+        assert [(item.row_id, item.ack_id) for item in after.acknowledged] == [(str(rows[2].pk), str(ack.pk))]
+        assert foreign_result == {"count": 0, "integrity_break": str(foreign[2].pk)}
+        assert AuditLog.objects.filter(pk__in=[foreign[0].pk, foreign[3].pk]).count() == 2
+        foreign_after = verify_chain(facility)
+        assert foreign_after.ok is False
+        assert foreign_after.breaks == [(str(foreign[2].pk), LINKAGE)]
+        assert foreign_after.acknowledged == []

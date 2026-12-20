@@ -151,9 +151,14 @@ HMAC-Checkpoints dokumentieren auch die Kettengrenzen gehaltener Überlebender;
 Löschung und Checkpoint werden gemeinsam gespeichert.
 
 Dauerhaft ausgenommen sind Sicherheitsverstöße, System-Marker des Aufbewahrungslaufs,
-Kontrollpunkte der Audit-Bereinigung, Nachweise der Redaktion der Ereignis-Historie
-und Nachweise herausgegebener Berichtszeiträume. Diese Ausnahmen gelten auch für
-die Kette ohne Einrichtung. Audit wird bei Anonymisierung nicht mitredigiert;
+Kontrollpunkte der Audit-Bereinigung, Nachweise der Redaktion der Ereignis-Historie,
+Nachweise herausgegebener Berichtszeiträume und Anerkennungen von Audit-Kettenbrüchen.
+Diese Ausnahmen gelten auch für die Kette ohne Einrichtung. Eine Anerkennung belegt,
+dass die Systemverwaltung einen bestimmten Bruch einer Audit-Kette geprüft und mit
+Begründung anerkannt hat; sie dient demselben Zweck und beruht auf derselben
+Rechtsgrundlage wie das Audit-Log im Verarbeitungsverzeichnis, nur ihre Frist
+weicht ab. Bleibt sie erhalten, bleibt auch der Bruch anerkannt; jeder andere Bruch
+bleibt offen. Audit wird bei Anonymisierung nicht mitredigiert;
 bei abgeschalteter Frist, aktivem Hold oder Ausnahmen kann es unbefristet bleiben.
 
 ### 3.4 Sicherungsstände

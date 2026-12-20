@@ -99,11 +99,22 @@ logger = logging.getLogger(__name__)
 # unter Umstaenden ohne jeden Beleg stehen: genau die stille Veraenderung
 # append-only-geschuetzter Daten, gegen die die Trigger da sind. Das Detail
 # traegt Mengen, Zeitgrenzen und Chargen-UUIDs — keine Klient-PII.
+#
+# Refs #3255: AUDIT_CHAIN_BREAK_ACKNOWLEDGED is the only evidence that a
+# documented chain break was examined and accepted with a reason (Refs #3035).
+# If the regular period removed it, the same break would count as open again
+# and need a new acknowledgement. Keeping it changes neither what an
+# acknowledgement covers (only the break it names, in its own chain, if its
+# own hash authenticates) nor the chain check; its rows in both the facility
+# and the system chain are kept. The detail carries the break row id, reason
+# and fingerprint, the predecessor hash and the free-text justification; the
+# acting person and IP address are stored like in every audit row.
 PRUNE_EXEMPT_ACTIONS = (
     AuditLog.Action.SECURITY_VIOLATION,
     AuditLog.Action.RETENTION_RUN_COMPLETED,
     AuditLog.Action.AUDIT_PRUNE_CHECKPOINT,
     AuditLog.Action.EVENT_HISTORY_REDACTED,
+    AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED,
 )
 
 # Das vollstaendige Ausnahme-Praedikat: pauschale Aktionen ODER die eng gefasste
