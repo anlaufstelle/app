@@ -494,7 +494,7 @@ werden, wenn das Backup einen anderen Stand abbildet als die aktuelle
 `media:`-Volume. Bei reinem Image-Rollback ohne DB-Aenderung bleibt
 `media:` typischerweise gueltig — dann kein Medien-Restore noetig.
 
-**Hinweis Audit-Kette:** Meldet `verify_audit_chain` nach der Wiederherstellung einen Bruch an einer vorhandenen Zeile, den die Wiederherstellung erklärt, prüft und anerkennt ihn die Systemadministration. In den externen Anker kommt die Anerkennung erst mit dem nächsten grünen Prüflauf (nächtlich um 03:30 Uhr oder von Hand), und sie bleibt dauerhaft erhalten; Ablauf, Grenzen und nicht anerkennbare Brüche beschreibt [Kettenbruch anerkennen](admin-guide.md#kettenbruch-anerkennen-3035) im Admin-Handbuch.
+**Hinweis Audit-Kette:** Meldet `verify_audit_chain` nach der Wiederherstellung einen Bruch an einer vorhandenen Zeile, den die Wiederherstellung erklärt, prüft und anerkennt ihn die Systemadministration. In den externen Anker kommt die Anerkennung erst mit dem nächsten grünen Prüflauf (nächtlich um 03:30 Uhr oder von Hand), und sie gilt nicht auf Dauer; Ablauf, Grenzen und nicht anerkennbare Brüche beschreibt [Kettenbruch anerkennen](admin-guide.md#kettenbruch-anerkennen-3035) im Admin-Handbuch.
 
 ---
 

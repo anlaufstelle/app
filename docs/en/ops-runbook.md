@@ -494,7 +494,7 @@ reflects a different state than the current `media:` volume. On a pure
 image rollback without a DB change, `media:` typically remains
 valid — then no media restore is needed.
 
-**Note on the audit chain:** If `verify_audit_chain` reports a break at an existing row after the restore, and the restore explains it, the system administration reviews and acknowledges it. The acknowledgement reaches the external anchor only with the next green check run (nightly at 03:30 or by hand), and it is kept permanently; for the procedure, its limits and breaks that cannot be acknowledged see [Acknowledging a chain break](admin-guide.md#acknowledging-a-chain-break-3035) in the Admin Guide.
+**Note on the audit chain:** If `verify_audit_chain` reports a break at an existing row after the restore, and the restore explains it, the system administration reviews and acknowledges it. The acknowledgement reaches the external anchor only with the next green check run (nightly at 03:30 or by hand), and it does not last forever; for the procedure, its limits and breaks that cannot be acknowledged see [Acknowledging a chain break](admin-guide.md#acknowledging-a-chain-break-3035) in the Admin Guide.
 
 ---
 
@@ -3603,5 +3603,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-20 -->
-<!-- source-hash: 00c7e11b174ab9fa651761f66228dba31e004a32 -->
+<!-- translation-date: 2026-12-17 -->
+<!-- source-hash: 97411d91c1d398046febb8a9ce3221bbf59f4947 -->

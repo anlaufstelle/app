@@ -177,14 +177,11 @@ class TestEnforceMfaBulkActionAtomicity:
 # zwei parallele Laeufe — auch bei voellig disjunkten Zeilenmengen, denn die
 # Zeilensperren serialisieren dann nichts.
 #
-# ``order_by("pk")`` ordnet nur die Zeilensperren. Die Facility-Reihenfolge
-# ergibt sich daraus zufaellig. Der Vertrag lautet deshalb: Verarbeitung nach
-# ``(facility_id, pk)``, damit die Facility-Locks in stabiler, global gleicher
-# Reihenfolge genommen werden.
-#
-# Refs #3258: the row locks themselves follow the primary key alone, like
-# the admin deletion of accounts; only the processing is sorted by facility
-# lock key afterwards (``TestEnforceMfaBulkAgainstAnAccountDeletion``).
+# ``order_by("pk")`` orders only the row locks, like the admin deletion of
+# accounts (Refs #3258, ``TestEnforceMfaBulkAgainstAnAccountDeletion``); the
+# facility order that follows from it is arbitrary. The chain locks and the
+# processing are therefore sorted by ``(advisory_lock_id, facility_id)``: the
+# actual lock key, with the facility id as tie-break for colliding keys.
 
 _KLEINE_FACILITY_ID = uuid.UUID("00000000-0000-4000-8000-000000000001")
 _GROSSE_FACILITY_ID = uuid.UUID("ffffffff-ffff-4fff-8fff-ffffffffffff")

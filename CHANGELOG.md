@@ -14,14 +14,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **django-otp 1.8.1** (#3337) — Die Bibliothek für Authenticator-App und Backup-Codes ist auf dem aktuellen Stand. Ihre Sicherheitskorrekturen betreffen mitgelieferte Verwaltungsseiten und Anmeldeformulare, die Anlaufstelle nicht einsetzt; Anmeldung und eingerichtete Geräte bleiben unverändert.
 
-### Changed
-
-- **Anerkennung eines Kettenbruchs bleibt erhalten** (#3255) — Die Anerkennung eines Audit-Kettenbruchs ist von der Audit-Frist ausgenommen, sodass der Bruch auch nach dem Löschlauf anerkannt bleibt. Verarbeitungsverzeichnis, Löschkonzept, DSFA und Admin-Handbuch nennen die dauerhafte Aufbewahrung.
-
-### Fixed
-
-- **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten. Sie nennt wie bei Personen, Fällen und Ereignissen den Grund und verweist auf das Deaktivieren.
-
 ## [0.99.15] - 2026-12-18
 
 Fachkräfte finden sich in der Ereignisliste leichter zurecht und können im Zeitstrom und bei der Übergabe besser nachvollziehen, welche Kontakte zu ihrer Schicht zählen, und die Datenschutzdokumente zeigen nun, welche Angaben zum Zeitbudget eine Einrichtung auch nach dem Abschalten des Moduls aufbewahrt.
