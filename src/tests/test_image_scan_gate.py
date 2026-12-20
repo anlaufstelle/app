@@ -1558,6 +1558,19 @@ class TestLocalAppImage:
         assert report["app_image"]["source"] == "local-image"
         assert [s["platform"] for s in report["scans"] if s["role"] == "app"] == ["linux/amd64"]
 
+    @pytest.mark.parametrize(
+        ("created", "shown"),
+        [("2026-12-06T09:30:00.123456789Z", "2026-12-06T09:30:00.123456789Z"), (None, "not recorded")],
+    )
+    def test_given_local_image_names_its_build_time(self, tmp_path, created, shown):
+        """An image built days ago carries the Debian packages of that day; the reader has to see that."""
+        scans = {"local|linux/amd64": _report(APP, "linux/amd64", created=created)}
+        _, _, out = self._local(tmp_path, "--local-app-image", "app:dev", scans=scans)
+        summary = (out / "image-scan-summary.txt").read_text().splitlines()
+        line = next(ln for ln in summary if ln.startswith("app image:"))
+        origin = f"local image app:dev, not built by this run, build time {shown}"
+        assert line == f"app image: {origin}, not the published image"
+
     def test_missing_local_image_is_incomplete(self, tmp_path):
         result, _, _ = self._local(tmp_path, "--local-app-image", "app:gone", env={"STUB_LOCAL_MISSING": "1"})
         assert result.returncode == 2

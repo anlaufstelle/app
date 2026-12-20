@@ -29,7 +29,8 @@ How it scans
   the local builder supports; ``linux/amd64`` is mandatory, a missing
   ``linux/arm64`` is reported as "cannot be built here (not scanned)". The
   built image is removed after the scan. ``--local-app-image <ref>`` scans an
-  image that already exists in the local Docker instead. The decision rule is
+  image that already exists in the local Docker instead; the summary names its
+  build time, because its Debian packages are as old as that. The decision rule is
   that of the published app image; the report marks the app image as local, and
   a local image is refused for the run kinds of the release workflow.
 * Without any of these options only the third-party images are scanned, and
@@ -620,8 +621,10 @@ def _app_image_lines(report: dict) -> list[str]:
     if app["source"] == "local-build":
         kind = "local build by this run"
     else:
-        refs = sorted({scan["reference"] for scan in report["scans"] if scan["role"] == "app"})
-        kind = f"local image {', '.join(refs)}, not built by this run"
+        scans = [scan for scan in report["scans"] if scan["role"] == "app"]
+        refs = sorted({scan["reference"] for scan in scans})
+        built = sorted({str(scan["image_created"] or "not recorded") for scan in scans})
+        kind = f"local image {', '.join(refs)}, not built by this run, build time {', '.join(built)}"
     reason = "cannot be built here" if app["source"] == "local-build" else "is not in the local image"
     lines = [f"app image: {kind}, not the published image"]
     return lines + [f"app image: {platform} {reason} (not scanned)" for platform in app["not_scanned"]]
