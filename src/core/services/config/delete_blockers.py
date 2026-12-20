@@ -206,86 +206,90 @@ def delete_document_type(request, doc_type: DocumentType) -> None:
     filtert — ein Datensatz im Papierkorb blockiert also mit, ist im Fach-UI
     aber nicht mehr erreichbar. Ohne den Zusatz verlangt die Meldung einen
     Schritt, den niemand gehen kann.
+
+    The references are counted behind the protection gate, for the reason
+    given at :func:`delete_field_template` (Refs #3357).
     """
     if doc_type.entity_type == DocumentType.EntityType.KNOWLEDGE:
         from core.services.knowledge_schema import PROTECTED_KNOWLEDGE_SCHEMA
 
         raise ConfigDeleteBlocked([str(PROTECTED_KNOWLEDGE_SCHEMA)])
 
-    reasons: list[str] = []
+    with configuration_write(doc_type.facility_id):
+        reasons: list[str] = []
 
-    event_count = Event.objects.filter(document_type=doc_type).count()
-    if event_count:
-        reasons.append(
-            _("%(n)d Ereignis(se) verweisen auf diesen Dokumentationstyp und müssten zuerst entfernt werden.")
-            % {"n": event_count}
-        )
+        event_count = Event.objects.filter(document_type=doc_type).count()
+        if event_count:
+            reasons.append(
+                _("%(n)d Ereignis(se) verweisen auf diesen Dokumentationstyp und müssten zuerst entfernt werden.")
+                % {"n": event_count}
+            )
 
-    client_count = Client.objects.filter(document_type=doc_type).count()
-    if client_count:
-        reasons.append(
-            _append_trash_share(
-                ngettext(
-                    "%(n)d Person ist diesem Dokumentationstyp zugeordnet und müsste zuerst geändert werden.",
-                    "%(n)d Personen sind diesem Dokumentationstyp zugeordnet und müssten zuerst geändert werden.",
-                    client_count,
+        client_count = Client.objects.filter(document_type=doc_type).count()
+        if client_count:
+            reasons.append(
+                _append_trash_share(
+                    ngettext(
+                        "%(n)d Person ist diesem Dokumentationstyp zugeordnet und müsste zuerst geändert werden.",
+                        "%(n)d Personen sind diesem Dokumentationstyp zugeordnet und müssten zuerst geändert werden.",
+                        client_count,
+                    )
+                    % {"n": client_count},
+                    Client.objects.filter(document_type=doc_type, is_deleted=True).count(),
                 )
-                % {"n": client_count},
-                Client.objects.filter(document_type=doc_type, is_deleted=True).count(),
             )
-        )
 
-    case_count = Case.objects.filter(document_type=doc_type).count()
-    if case_count:
-        reasons.append(
-            _append_trash_share(
-                ngettext(
-                    "%(n)d Fall ist diesem Dokumentationstyp zugeordnet und müsste zuerst geändert werden.",
-                    "%(n)d Fälle sind diesem Dokumentationstyp zugeordnet und müssten zuerst geändert werden.",
-                    case_count,
+        case_count = Case.objects.filter(document_type=doc_type).count()
+        if case_count:
+            reasons.append(
+                _append_trash_share(
+                    ngettext(
+                        "%(n)d Fall ist diesem Dokumentationstyp zugeordnet und müsste zuerst geändert werden.",
+                        "%(n)d Fälle sind diesem Dokumentationstyp zugeordnet und müssten zuerst geändert werden.",
+                        case_count,
+                    )
+                    % {"n": case_count},
+                    Case.objects.filter(document_type=doc_type, is_deleted=True).count(),
+                    of_cases=True,
                 )
-                % {"n": case_count},
-                Case.objects.filter(document_type=doc_type, is_deleted=True).count(),
-                of_cases=True,
             )
-        )
 
-    # Refs #2068 (b): ``QuickTemplate.document_type`` ist seit dem
-    # Hygiene-Buendel PROTECT statt CASCADE. Vorher fielen die Schnellvorlagen
-    # still mit — samt ihrer von Hand gepflegten ``prefilled_data``, die sich
-    # aus dem Dokumentationstyp allein nicht rekonstruieren lassen. Ohne
-    # diesen Zaehler liefe der Loeschversuch jetzt in die generische
-    # ``ProtectedError``-Auffangzeile unten, die nur „N Objekte" nennt.
-    quick_template_count = QuickTemplate.objects.filter(document_type=doc_type).count()
-    if quick_template_count:
-        reasons.append(
-            ngettext(
-                "%(n)d Schnellvorlage verweist auf diesen Dokumentationstyp und müsste zuerst gelöscht werden.",
-                "%(n)d Schnellvorlagen verweisen auf diesen Dokumentationstyp und müssten zuerst gelöscht werden.",
-                quick_template_count,
+        # Refs #2068 (b): ``QuickTemplate.document_type`` ist seit dem
+        # Hygiene-Buendel PROTECT statt CASCADE. Vorher fielen die Schnellvorlagen
+        # still mit — samt ihrer von Hand gepflegten ``prefilled_data``, die sich
+        # aus dem Dokumentationstyp allein nicht rekonstruieren lassen. Ohne
+        # diesen Zaehler liefe der Loeschversuch jetzt in die generische
+        # ``ProtectedError``-Auffangzeile unten, die nur „N Objekte" nennt.
+        quick_template_count = QuickTemplate.objects.filter(document_type=doc_type).count()
+        if quick_template_count:
+            reasons.append(
+                ngettext(
+                    "%(n)d Schnellvorlage verweist auf diesen Dokumentationstyp und müsste zuerst gelöscht werden.",
+                    "%(n)d Schnellvorlagen verweisen auf diesen Dokumentationstyp und müssten zuerst gelöscht werden.",
+                    quick_template_count,
+                )
+                % {"n": quick_template_count}
             )
-            % {"n": quick_template_count}
+
+        if reasons:
+            raise ConfigDeleteBlocked(reasons)
+
+        name, target_type, target_id = doc_type.name, doc_type.__class__.__name__, str(doc_type.pk)
+        try:
+            doc_type.delete()
+        except ProtectedError as exc:  # pragma: no cover - Sicherheitsnetz gegen weitere PROTECT-Refs
+            blocked = _("Der Dokumentationstyp wird noch von %(n)d Objekt(en) referenziert.") % {
+                "n": len(exc.protected_objects)
+            }
+            raise ConfigDeleteBlocked([blocked]) from exc
+
+        log_audit_event(
+            request,
+            AuditLog.Action.CONFIG_DELETE,
+            target_type=target_type,
+            target_id=target_id,
+            detail={"name": name},
         )
-
-    if reasons:
-        raise ConfigDeleteBlocked(reasons)
-
-    name, target_type, target_id = doc_type.name, doc_type.__class__.__name__, str(doc_type.pk)
-    try:
-        doc_type.delete()
-    except ProtectedError as exc:  # pragma: no cover - Sicherheitsnetz gegen weitere PROTECT-Refs
-        blocked = _("Der Dokumentationstyp wird noch von %(n)d Objekt(en) referenziert.") % {
-            "n": len(exc.protected_objects)
-        }
-        raise ConfigDeleteBlocked([blocked]) from exc
-
-    log_audit_event(
-        request,
-        AuditLog.Action.CONFIG_DELETE,
-        target_type=target_type,
-        target_id=target_id,
-        detail={"name": name},
-    )
 
 
 def field_template_delete_blockers(field_template: FieldTemplate) -> list[str]:
@@ -299,11 +303,12 @@ def field_template_delete_blockers(field_template: FieldTemplate) -> list[str]:
     a) **DocumentTypeField-Zuordnungen** (``CASCADE``) — würden beim Delete
        still mitgelöscht, daher **vor** dem Delete prüfen.
     b) **Attachment-Referenzen** (``PROTECT``).
-    c) **Daten unter dem Slug** in ``Event``, ``Client`` **und** ``Case`` — das
-       ``pre_delete``-Signal (#356) würfe sonst eine ``ProtectedError``.
-       Personen/Fälle tragen seit M2 (Refs #1058) dieselben — auch
-       verschlüsselten — Werte unter demselben Slug; ohne diese Prüfung würden
-       Art.-9-nahe Restdaten verwaisen (Final-Review B).
+    c) **Data under the slug** in any carrier of dynamic data
+       (``DYNAMIC_DATA_MODELS``: persons, cases, events, episodes and work
+       items) and in the revisions of knowledge articles. The ``pre_delete``
+       signal (#356) would otherwise raise a ``ProtectedError``. All of them
+       carry the same values, also encrypted ones, under the same slug;
+       without this check sensitive values would be left behind orphaned.
     """
     reasons: list[str] = []
 
@@ -418,20 +423,26 @@ def delete_field_template(request, field_template: FieldTemplate) -> None:
     Es werden **alle** zutreffenden Gründe gesammelt (siehe
     :func:`field_template_delete_blockers`), nicht nur der erste. Alternative
     bleibt das Deaktivieren (:func:`set_field_template_active`).
-    """
-    reasons = field_template_delete_blockers(field_template)
-    if reasons:
-        raise ConfigDeleteBlocked(reasons)
 
-    name, target_type, target_id = field_template.name, field_template.__class__.__name__, str(field_template.pk)
-    field_template.delete()
-    log_audit_event(
-        request,
-        AuditLog.Action.CONFIG_DELETE,
-        target_type=target_type,
-        target_id=target_id,
-        detail={"name": name},
-    )
+    The reasons are collected behind the protection gate the deletion needs
+    anyway: a value saved before is counted, a later one waits until the
+    template is gone. Collected earlier, a value saved in between would only
+    meet the ``pre_delete`` signal and end in HTTP 500 (Refs #3357).
+    """
+    with configuration_write(field_template.facility_id):
+        reasons = field_template_delete_blockers(field_template)
+        if reasons:
+            raise ConfigDeleteBlocked(reasons)
+
+        name, target_type, target_id = field_template.name, field_template.__class__.__name__, str(field_template.pk)
+        field_template.delete()
+        log_audit_event(
+            request,
+            AuditLog.Action.CONFIG_DELETE,
+            target_type=target_type,
+            target_id=target_id,
+            detail={"name": name},
+        )
 
 
 def delete_field_group(request, group: FieldGroup) -> None:
