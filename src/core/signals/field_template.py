@@ -1,15 +1,9 @@
-"""Schutz vor FieldTemplate-Löschung, wenn Datensätze Werte unter diesem Slug tragen.
+"""Protect field templates whose slug still carries stored values.
 
-Hintergrund (Issue #356): `DocumentTypeField.field_template` ist `CASCADE`, d.h. beim
-Löschen eines `FieldTemplate` verschwindet die Feldzuordnung zum Dokumenttyp. Die
-tatsächlichen Werte bleiben aber in `data_json` unter dem Slug erhalten — und
-werden beim nächsten Edit stillschweigend verworfen. Um diesen Datenverlust zu
-verhindern, blockieren wir das Hard-Delete, sobald noch Datensätze mit Daten zu diesem
-Slug existieren. Als Alternative bleibt `is_active = False` (Soft-Delete).
-
-M2 (Refs #1058, Final-Review B): geprüft werden `Event`, `Client` **und** `Case` —
-seit den entitätsübergreifenden dynamischen Feldern tragen Personen und Fälle
-dieselben (auch verschlüsselten, Art.-9-nahen) Werte unter demselben Slug.
+``DocumentTypeField.field_template`` is ``CASCADE``: deleting a template removes
+its assignments, while the values stay in ``data_json`` under the slug and are
+silently dropped by the next edit (Refs #356). A hard delete is therefore refused
+while a record holds data under the slug; ``is_active = False`` is the alternative.
 """
 
 from django.db.models import ProtectedError
@@ -17,23 +11,26 @@ from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate, KnowledgeArticleRevision
+from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticleRevision
 
 
 @receiver(pre_delete, sender=FieldTemplate)
 def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
-    """Verhindere das Löschen einer FieldTemplate, wenn noch Events Daten enthalten.
+    """Refuse to delete a field template while records hold values under its slug.
 
-    Nur echte, direkt initiierte Löschungen einer FieldTemplate werden geprüft:
+    Checked are all carriers of dynamic data (``DYNAMIC_DATA_MODELS``: persons,
+    cases, events, episodes and work items, Refs #3357) and the revisions of
+    knowledge articles, each within the template's facility and including
+    records in the trash.
 
-    * ``instance.delete()`` → ``origin is instance``
-    * ``FieldTemplate.objects.filter(...).delete()`` → ``origin`` ist ein QuerySet
-      mit ``model is FieldTemplate``
+    Only deletions started on the template itself are checked:
 
-    Kaskaden-Löschungen (z.B. via ``Facility`` → ``FieldTemplate`` und
-    ``Facility`` → ``Event``) lassen wir ungeprüft passieren, da in diesem Fall
-    auch die referenzierenden Events mitgelöscht werden und kein Datenverlust
-    entsteht.
+    * ``instance.delete()``: ``origin is instance``
+    * ``FieldTemplate.objects.filter(...).delete()``: ``origin`` is a queryset
+      of ``FieldTemplate``
+
+    Cascades, such as the deletion of the facility, pass unchecked: they remove
+    the records holding the values as well, so no data is orphaned.
     """
     if not _is_direct_fieldtemplate_delete(instance, origin):
         return
@@ -41,6 +38,7 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
     if not instance.slug:
         return
 
+    from core.services.dynamic_records import DYNAMIC_DATA_MODELS
     from core.services.knowledge_schema import FIELD_TYPES, PROTECTED_KNOWLEDGE_SCHEMA
 
     if (
@@ -49,12 +47,8 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
     ):
         raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])
 
-    for model in (Event, Client, Case, KnowledgeArticleRevision):
-        has_data = model.objects.filter(
-            facility_id=instance.facility_id,
-            data_json__has_key=instance.slug,
-        ).exists()
-        if has_data:
+    for model in (*DYNAMIC_DATA_MODELS, KnowledgeArticleRevision):
+        if model.objects.for_facility(instance.facility_id).filter(data_json__has_key=instance.slug).exists():
             raise ProtectedError(
                 _(
                     "Feldvorlage „%(name)s“ kann nicht gelöscht werden — es existieren "

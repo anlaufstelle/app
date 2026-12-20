@@ -332,7 +332,7 @@ class TestProcessingActivitiesContent:
         assert "per LegalHold" not in retention
         assert "aktivem Legal Hold" in retention
         assert "AUDITLOG_SYSTEM_RETENTION_MONTHS" in retention
-        for exemption in ("Sicherheitsverstöße", "Ereignis-Historie", "Berichtszeiträume"):
+        for exemption in ("Sicherheitsverstöße", "Ereignis-Historie", "Berichtszeiträume", "Audit-Kettenbrüchen"):
             assert exemption in retention, exemption
         # The system chain has a separate period in the same regular run.
         assert "Einträge ohne Einrichtung" in retention
@@ -528,6 +528,7 @@ class TestAuditLogPruningRespectsLegalHolds:
             AuditLog.Action.RETENTION_RUN_COMPLETED,
             AuditLog.Action.AUDIT_PRUNE_CHECKPOINT,
             AuditLog.Action.EVENT_HISTORY_REDACTED,
+            AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED,
         }
 
     def test_daily_run_prunes_expired_entries_without_facility(self, facility, settings_obj):
