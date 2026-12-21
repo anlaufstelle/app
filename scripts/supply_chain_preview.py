@@ -137,7 +137,7 @@ def pinned_supercronic() -> str:
 
 
 def latest_supercronic() -> str:
-    request = urllib.request.Request(SUPERCRONIC_LATEST_URL, headers={"Accept": "application/vnd.github+json"})
+    request = urllib.request.Request(SUPERCRONIC_LATEST_URL, headers={"Accept": "application/vnd.github+json"})  # noqa: S310
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
             return str(json.load(response)["tag_name"])
