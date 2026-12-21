@@ -364,6 +364,11 @@ def build_inbox_sections(facility, user, params: QueryDict) -> dict[str, object]
     )
     facility_users = manageable_users(facility).order_by("last_name", "first_name", "username")
 
+    # Each card shows the removed fields of its type, too; read their templates once (Refs #3367).
+    from core.services.dynamic_data import prefetch_orphan_field_templates
+
+    prefetch_orphan_field_templates((*open_items, *in_progress_items, *done_items, *done_full_items))
+
     visible_pks = {str(wi.pk) for wi in (*open_items, *in_progress_items, *done_items, *done_full_items)}
     forbidden_ids = {pk for pk in params.getlist("forbidden") if pk in visible_pks}
 

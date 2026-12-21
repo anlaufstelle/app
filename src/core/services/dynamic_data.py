@@ -170,6 +170,12 @@ def resolve_orphan_field_templates(
     orphan_slugs = list(orphan_slugs)
     if not orphan_slugs:
         return {}
+    prefetched = getattr(document_type, PREFETCHED_ORPHAN_TEMPLATES, None)
+    if prefetched is not None:
+        facility_id, covered, templates = prefetched
+        if facility_id == document_type.facility_id and covered.issuperset(orphan_slugs):
+            wanted = set(orphan_slugs)
+            return {ft.slug: ft for ft in templates if ft.slug in wanted}
     return {
         ft.slug: ft
         for ft in FieldTemplate.objects.filter(
@@ -177,6 +183,43 @@ def resolve_orphan_field_templates(
             slug__in=orphan_slugs,
         )
     }
+
+
+#: Templates of removed fields a list page read for all its rows at once (Refs #3367).
+PREFETCHED_ORPHAN_TEMPLATES = "prefetched_orphan_templates"
+
+
+def prefetch_orphan_field_templates(records: Iterable[Any]) -> None:
+    """Read the templates of removed fields for a row list in one query per facility (Refs #3367).
+
+    List pages show the removed fields of every row (:func:`build_orphan_fields_display`);
+    without this each such row reads its templates again. Only rows whose type
+    assignments were prefetched (``prefetch_block_ordered_fields``) take part.
+    The templates land on each row's ``document_type`` with the slugs they
+    cover; :func:`resolve_orphan_field_templates` answers from them only for
+    those slugs of the same facility and reads the database otherwise.
+    """
+    from core.models import FieldTemplate
+
+    wanted: dict[int, tuple[Any, set[str]]] = {}
+    slugs_by_facility: dict[Any, set[str]] = {}
+    for record in records:
+        document_type = record.document_type
+        assignments = _prefetched_block_fields(document_type) if document_type is not None else None
+        if assignments is None or not record.data_json:
+            continue
+        slugs = set(record.data_json) - {dtf.field_template.slug for dtf in assignments}
+        if not slugs:
+            continue
+        wanted.setdefault(id(document_type), (document_type, set()))[1].update(slugs)
+        slugs_by_facility.setdefault(document_type.facility_id, set()).update(slugs)
+    templates = {
+        facility_id: list(FieldTemplate.objects.filter(facility_id=facility_id, slug__in=slugs))
+        for facility_id, slugs in slugs_by_facility.items()
+    }
+    for document_type, slugs in wanted.values():
+        facility_id = document_type.facility_id
+        setattr(document_type, PREFETCHED_ORPHAN_TEMPLATES, (facility_id, frozenset(slugs), templates[facility_id]))
 
 
 def orphan_gating_sensitivity(field_template: FieldTemplate | None) -> str:

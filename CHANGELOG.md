@@ -12,18 +12,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
-- **PostgreSQL-Image aktualisiert** (#3379) — Das neue Image für PostgreSQL 18.7 enthält Korrekturen für Kerberos (CVE-2026-137717) und curl. Für CVE-2026-124747 in BusyBox gibt es noch keine korrigierten Images von PostgreSQL, Redis, ClamAV und Caddy.
+- **Cron-Dienst und PostgreSQL-Image aktualisiert** (#3379) — Der Cron-Dienst im App-Image ist jetzt mit Go 1.27.5 gebaut und damit frei von sechs Schwachstellen der Go-Bibliothek (CVE-2026-97044, -97047 bis -97050, -97053). Das Image für PostgreSQL 18.7 korrigiert Kerberos (CVE-2026-137717) und curl; für CVE-2026-124747 in BusyBox fehlen noch korrigierte Fremdimages.
 - **django-otp 1.8.1** (#3337) — Die Bibliothek für Authenticator-App und Backup-Codes ist auf dem aktuellen Stand. Ihre Sicherheitskorrekturen betreffen mitgelieferte Verwaltungsseiten und Anmeldeformulare, die Anlaufstelle nicht einsetzt; Anmeldung und eingerichtete Geräte bleiben unverändert.
 
 ### Changed
 
 - **Texte der Verwaltungsoberfläche auf Deutsch** (#3338) — Mit dem Update von django-unfold erscheinen dessen eigene Texte in der Django-Administration auf Deutsch. In Auswahllisten steht „Wert auswählen“ statt „Select value“, und die Auswahlkästchen in den Listen tragen für Screenreader die Beschriftung „Datensatz auswählen“.
 - **Anerkennung eines Kettenbruchs bleibt erhalten** (#3255) — Die Anerkennung eines Audit-Kettenbruchs ist von der Audit-Frist ausgenommen, sodass der Bruch auch nach dem Löschlauf anerkannt bleibt. Verarbeitungsverzeichnis, Löschkonzept, DSFA und Admin-Handbuch nennen die dauerhafte Aufbewahrung.
+- **Aufgaben, Suche, Zeitstrom und Offline-Paket fragen seltener nach** (#3367) — Aufgabenliste, Ereignissuche, Aktivitäten im Zeitstrom und das Offline-Paket einer Person lesen Feldvorlagen, erfassende Konten und Fallziele einmal je Seite statt einmal je Zeile. Große Listen laden dadurch schneller.
 
 ### Fixed
 
+- **Konten löschen in der Django-Administration** (#3331) — Verweisen Protokoll, Verlauf oder eine Aufbewahrungssperre auf ein Konto, nennt die Oberfläche den Grund und rät zum Deaktivieren; die Sammellöschung überspringt es. Löschungen und Sammelaktionen sind besser vor Blockaden durch gleichzeitige Vorgänge geschützt.
 - **MFA-Pflicht für mehrere Konten** (#3346) — Die Systemadministration kann die Zwei-Faktor-Anmeldung in der Benutzerliste wieder für mehrere Konten auf einmal verpflichtend setzen, auch über Einrichtungen hinweg und für Konten ohne Einrichtung. Bisher brach die Aktion mit einem Serverfehler ab.
-- **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten. Sie nennt wie bei Personen, Fällen und Ereignissen den Grund und verweist auf das Deaktivieren.
+- **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten, und nennt den Grund. Wird in der Konfiguration während des Löschens ein Eintrag gespeichert, erscheint die übliche Ablehnung statt eines Serverfehlers.
+- **Vorschau bei Krisengesprächen in der Übergabe** (#3362) — Hervorgehobene Krisengespräche zeigen in der Übergabe wie Hausverbote die Vorschau, lassen sich aufklappen und verlinken auf den Eintrag. Es erscheinen nur Felder, die die Rolle lesen darf.
+
+### Docs
+
+- **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis und Systemansicht nennen für das Audit-Log dieselbe Rechtsgrundlage, der Verweis auf § 80 SGB X entfällt. Das Verzeichnis nennt die gespeicherten Angaben einer Anerkennung genauer; die Informationspflichten für Beschäftigte erklären, dass sie dauerhaft bleibt.
 
 ## [0.99.15] - 2026-12-18
 

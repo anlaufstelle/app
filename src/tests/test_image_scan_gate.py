@@ -842,6 +842,12 @@ class TestAppImageAppliesDebianSecurityFixes:
         run = _final_stage_apt_run()
         assert run.rfind("rm -rf /var/lib/apt/lists/*") > run.rfind("apt-get install"), run
 
+    @pytest.mark.parametrize("guide", ["docs/admin-guide.md", "docs/en/admin-guide.md"])
+    def test_documented_local_build_never_reuses_a_cached_final_stage(self, guide):
+        text = (REPO_ROOT / guide).read_text(encoding="utf-8")
+        builds = re.findall(r"^docker build .*$", text, re.MULTILINE)
+        assert builds == ["docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local ."]
+
     def test_release_build_never_reuses_a_cached_final_stage(self):
         workflow = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "release.yml").read_text())
         build = next(s for s in workflow["jobs"]["build-and-push"]["steps"] if s.get("id") == "build")
@@ -1557,6 +1563,19 @@ class TestLocalAppImage:
         report = json.loads((out / "image-scan-report.json").read_text())
         assert report["app_image"]["source"] == "local-image"
         assert [s["platform"] for s in report["scans"] if s["role"] == "app"] == ["linux/amd64"]
+
+    @pytest.mark.parametrize(
+        ("created", "shown"),
+        [("2026-12-06T09:30:00.123456789Z", "2026-12-06T09:30:00.123456789Z"), (None, "not recorded")],
+    )
+    def test_given_local_image_names_its_build_time(self, tmp_path, created, shown):
+        """An image built days ago carries the Debian packages of that day; the reader has to see that."""
+        scans = {"local|linux/amd64": _report(APP, "linux/amd64", created=created)}
+        _, _, out = self._local(tmp_path, "--local-app-image", "app:dev", scans=scans)
+        summary = (out / "image-scan-summary.txt").read_text().splitlines()
+        line = next(ln for ln in summary if ln.startswith("app image:"))
+        origin = f"local image app:dev, not built by this run, build time {shown}"
+        assert line == f"app image: {origin}, not the published image"
 
     def test_missing_local_image_is_incomplete(self, tmp_path):
         result, _, _ = self._local(tmp_path, "--local-app-image", "app:gone", env={"STUB_LOCAL_MISSING": "1"})

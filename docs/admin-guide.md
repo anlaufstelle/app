@@ -133,8 +133,10 @@ python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().
 Wer denselben Stand wie `docker-compose.prod.yml` ohne Registry-Zugriff verwenden möchte, baut das Image aus dem mitgelieferten `Dockerfile` im Installationsverzeichnis:
 
 ```bash
-docker build -t ghcr.io/anlaufstelle/app:local .
+docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local .
 ```
+
+Ohne `--no-cache-filter final` kommt die Schicht mit den Debian-Updates bei einem späteren Bau aus dem Cache, und das Image trägt alte Debian-Pakete. Die Option braucht Docker Buildx; ohne Buildx verwenden Sie stattdessen `--no-cache`.
 
 Setzen Sie anschließend `APP_VERSION='local'` in der `.env` und wiederholen Sie den Verschlüsselungsschlüssel-Schritt mit dem lokal gebauten Tag:
 
@@ -608,6 +610,8 @@ https://anlaufstelle.meine-einrichtung.de/admin-mgmt/
 Der Aufruf führt zunächst zur Re-Authentifizierung im Sudo-Modus. Bestätigen Sie dort das Passwort des angemeldeten Kontos; anschließend öffnet sich die Adminoberfläche.
 
 Bei der Sammellöschung gilt die Auswahl auf der Bestätigungsseite. Wenn Sie sich abmelden und erneut anmelden, weist der CSRF-Schutz das alte Formular mit HTTP 403 ab. Es wird nichts gelöscht. Öffnen Sie die Benutzerliste erneut und starten Sie die Sammellöschung von dort. Ist das CSRF-Token aktuell, stammt die Auswahl aber aus einer früheren Sitzung, fordert die Anwendung Sie erneut zur Bestätigung auf. Die Erfolgsmeldung und das Löschprotokoll zählen nur gelöschte Konten. Entfällt inzwischen die Berechtigung für einzelne Konten, meldet die Oberfläche deren Anzahl ohne Namen.
+
+Ein Konto lässt sich nur löschen, solange kein geschützter Eintrag darauf verweist. Das betrifft Audit-Log und Ereignis-Historie, selbst angelegte Aufbewahrungssperren und Wissensartikel unter aktiver Aufbewahrungssperre. Beim Löschen eines einzelnen Kontos nennt die Oberfläche den Grund. Bei der Sammellöschung überspringt sie solche Konten, meldet ihre Anzahl und löscht die übrigen. Deaktivieren Sie diese Konten stattdessen. Kommen während des Löschens laufend neue Einträge hinzu, die auf ein ausgewähltes Konto verweisen, bricht die Löschung ohne Änderung ab und bittet um einen neuen Versuch.
 
 Hier können Sie verwalten:
 
@@ -1105,13 +1109,13 @@ Beide Bestätigungsseiten stehen nur der Anwendungsbetreuung der eigenen Einrich
 
 Felder, zu denen bereits Werte in Ereignissen, Personen, Fällen, Episoden, Aufgaben oder Wissensartikeln existieren, können **nicht ohne Weiteres gelöscht** werden. Beim Versuch, eine Feldvorlage zu entfernen, greift ein Schutzmechanismus, der auf gespeicherte Werte prüft. Wird das Feld dennoch benötigt zu entfernen, muss vorher eine Daten-Migration laufen, die die Werte aufräumt oder in ein anderes Feld überführt.
 
-> **Pragmatische Alternative:** Statt zu löschen, die Feldvorlage deaktivieren (**Deaktivieren** in der Feldvorlagen-Übersicht mit Bestätigungsseite oder Schalter **Aktiv** an der Feldvorlage; die Zuordnung zum Dokumentationstyp hat kein eigenes Aktiv-Flag) — bestehende Daten bleiben erhalten, neue Ereignisse/Personen/Fälle bekommen das Feld nicht mehr angeboten.
+> **Pragmatische Alternative:** Statt zu löschen, die Feldvorlage deaktivieren (**Deaktivieren** in der Feldvorlagen-Übersicht mit Bestätigungsseite oder Schalter **Aktiv** an der Feldvorlage; die Zuordnung zum Dokumentationstyp hat kein eigenes Aktiv-Flag) — bestehende Daten bleiben erhalten, neue Ereignisse, Personen, Fälle, Episoden und Aufgaben bekommen das Feld nicht mehr angeboten.
 
 ##### Verwaiste Feldwerte („Nicht mehr zugeordnet")
 
 Wird lediglich die **Zuordnung** einer Feldvorlage zu einem Dokumentationstyp entfernt (**Entfernen** im Feld-Board und **Zuordnung entfernen** auf der Bestätigungsseite, nicht die Feldvorlage selbst gelöscht), bleiben die bereits erfassten Werte unter ihrem Slug in den Datensätzen (`data_json`) gespeichert. Solche Werte gelten als **verwaist**: Sie werden bei Personen, Fällen und Ereignissen in der Detailansicht in einer abgesetzten Sektion **„Nicht mehr zugeordnete Felder"** angezeigt und im DSGVO-Auskunfts-Export (Art. 15) unter einem eigenen Abschnitt ausgewiesen — sie verschwinden also nicht unbemerkt. Sichtbarkeit und Verschlüsselung eines verwaisten Werts richten sich weiterhin nach der zugehörigen Feldvorlage (die durch den Löschschutz erhalten bleibt, solange Daten unter ihrem Slug existieren): Ein einst als „hoch"/„erhöht" eingestuftes Feld bleibt auch verwaist entsprechend eingeschränkt sichtbar.
 
-Sollen verwaiste Werte endgültig **entfernt** werden (Datenminimierung, sobald sie fachlich nicht mehr gebraucht werden), dient der Wartungsbefehl **`purge_orphan_field_data`**. Er entfernt bei Personen, Fällen und Ereignissen genau die `data_json`-Schlüssel, die nicht (mehr) zur aktuellen Feldzuordnung ihres Typs gehören; zugeordnete Werte (auch verschlüsselte) bleiben unangetastet, Datensätze ohne Dokumentationstyp werden nur gezählt. `--dry-run` zeigt die Wirkung ohne zu schreiben. Wie die übrigen Wartungskommandos (z. B. `reencrypt_fields`, § 2.9) muss er mit der **Admin-DB-Rolle** laufen und bricht sonst mit einer klaren Meldung ab (Row-Level-Security). Ausführung: siehe `docs/ops-runbook.md` § 3.5.
+Sollen verwaiste Werte endgültig **entfernt** werden (Datenminimierung, sobald sie fachlich nicht mehr gebraucht werden), dient der Wartungsbefehl **`purge_orphan_field_data`**. Er entfernt bei Personen, Fällen, Ereignissen, Episoden und Aufgaben genau die `data_json`-Schlüssel, die nicht (mehr) zur aktuellen Feldzuordnung ihres Typs gehören; zugeordnete Werte (auch verschlüsselte) bleiben unangetastet, Datensätze ohne Dokumentationstyp werden nur gezählt. `--dry-run` zeigt die Wirkung ohne zu schreiben. Wie die übrigen Wartungskommandos (z. B. `reencrypt_fields`, § 2.9) muss er mit der **Admin-DB-Rolle** laufen und bricht sonst mit einer klaren Meldung ab (Row-Level-Security). Ausführung: siehe `docs/ops-runbook.md` § 3.5.
 
 **Geschützte Datensätze bleiben unverändert.** Zuerst gilt die Aufbewahrungssperre (Legal Hold): Ein gesperrter Datensatz behält seine Werte, Episoden über die Sperre ihres Falls, Aufgaben über die ihrer Person. Danach bleiben geschlossene Fälle und die Episoden geschlossener Fälle unverändert, auch im Papierkorb; nach dem Wiedereröffnen bereinigt der Befehl sie wieder. Kontakte eines geschlossenen Falls und alle übrigen nicht geschützten Datensätze bereinigt er weiterhin. Die Ausgabe nennt je Datensatzart neben bereinigten Datensätzen, entfernten Schlüsseln und übersprungenen Datei-Waisen die Zähler „N durch Aufbewahrungssperre geschützt“ und „N durch geschlossenen Fall geschützt“. Gezählt werden nur Datensätze, bei denen verwaiste Schlüssel zu entfernen wären; ein gesperrter Datensatz eines geschlossenen Falls zählt nur bei der Aufbewahrungssperre, und der zweite Zähler betrifft nur Fälle und Episoden. `--dry-run` zählt ebenso.
 

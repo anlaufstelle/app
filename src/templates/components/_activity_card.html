@@ -1,5 +1,5 @@
 {% load i18n core_tags %}
-{% activity_target_url activity as target_url %}
+{% activity_target_url activity target_loaded=target_loaded as target_url %}
 <div class="feed-row" data-testid="feed-activity-card" x-data="expandableActivityCard" x-init="applyGlobalCollapse" @zeitstrom-collapse-all.window="applyGlobalCollapse">
     <button type="button" @click="toggle" aria-expanded="false" :aria-expanded="expanded"
             aria-controls="activity-detail-{{ activity.pk }}" class="feed-row-header">
