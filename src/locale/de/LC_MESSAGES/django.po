@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:03+0100\n"
+"POT-Creation-Date: 2026-12-16 00:38+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -3614,11 +3614,11 @@ msgstr "Kontaktanlass, Themen, Vermittlungen"
 
 #: src/core/services/compliance/vvt.py:135
 msgid ""
-"Art. 6 Abs. 1 lit. c DSGVO i. V. m. Art. 32 und Art. 5 Abs. 2 DSGVO sowie "
-"Art. 6 Abs. 1 lit. f DSGVO"
+"DSGVO Art. 32 (Sicherheit der Verarbeitung) i.V.m. Art. 5 Abs. 2 "
+"(Rechenschaftspflicht). § 80 SGB X (Datensicherheit)."
 msgstr ""
-"Art. 6 Abs. 1 lit. c DSGVO i. V. m. Art. 32 und Art. 5 Abs. 2 DSGVO sowie "
-"Art. 6 Abs. 1 lit. f DSGVO"
+"DSGVO Art. 32 (Sicherheit der Verarbeitung) i.V.m. Art. 5 Abs. 2 "
+"(Rechenschaftspflicht). § 80 SGB X (Datensicherheit)."
 
 #: src/core/services/compliance/vvt.py:140
 msgid "Benutzerkennung (User-ID, Username)"
@@ -12158,27 +12158,6 @@ msgstr "Person wurde anonymisiert. Frühere Fassungen ihrer Ereignis-Dokumentati
 #, python-format
 msgid "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
 msgstr "%(count)d %(items)s nicht gelöscht: Die Berechtigung zum Löschen fehlt."
-
-#: src/core/admin/account_references.py
-msgid "Dieses Konto lässt sich nicht löschen, weil Protokoll- oder Verlaufseinträge darauf verweisen. Deaktivieren Sie es stattdessen."
-msgstr "Dieses Konto lässt sich nicht löschen, weil Protokoll- oder Verlaufseinträge darauf verweisen. Deaktivieren Sie es stattdessen."
-
-#: src/core/admin/account_references.py
-msgid "Dieses Konto lässt sich nicht löschen, weil es eine Aufbewahrungssperre angelegt hat. Deaktivieren Sie es stattdessen."
-msgstr "Dieses Konto lässt sich nicht löschen, weil es eine Aufbewahrungssperre angelegt hat. Deaktivieren Sie es stattdessen."
-
-#: src/core/admin/account_references.py
-msgid "Dieses Konto lässt sich nicht löschen, weil für einen seiner Wissensartikel eine aktive Aufbewahrungssperre besteht. Deaktivieren Sie es stattdessen."
-msgstr "Dieses Konto lässt sich nicht löschen, weil für einen seiner Wissensartikel eine aktive Aufbewahrungssperre besteht. Deaktivieren Sie es stattdessen."
-
-#: src/core/admin/users.py
-#, python-format
-msgid "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
-msgstr "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
-
-#: src/core/admin/mixins.py
-msgid "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die Auswahl verweisen. Bitte versuchen Sie es erneut."
-msgstr "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die Auswahl verweisen. Bitte versuchen Sie es erneut."
 
 #: src/core/admin/mixins.py:212
 msgid "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."

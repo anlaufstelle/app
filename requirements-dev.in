@@ -4,17 +4,14 @@ pip-tools>=7.7.0
 # Abhaengigkeits-Audit im schlanken CI-Audit-Job (Refs #2063).
 pip-audit>=2.10.1
 # Lizenzinventar des ausgelieferten Prod-Stacks im CI-Job (Refs #2063).
-# Keep 5.x: from 6.0 the default --from=mixed merges metadata and classifier
-# strings ("MIT; MIT License", full license texts), which the exact-match
-# allowlist in scripts/check_licenses.py rejects (Refs #3338).
-pip-licenses>=5.5.5,<6
+pip-licenses>=5.5.5
 # Dev-only Constraints (nur CI/Toolchain, nicht deployt) wegen CVEs, Refs #1596.
 # click zieht mutmut/pip-tools ein (CVE-2026-7246, Command-Injection in
 # click.edit()); idna kommt transitiv ueber requests (CVE-2026-45409, ReDoS in
 # idna.encode()).
 click>=8.5.1
 idna>=3.20
-pip>=26.3.1  # CVE-2026-13346 / GHSA-qwm4-qh6w-59xr (Refs #2116)
+pip>=26.3  # CVE-2026-13346 / GHSA-qwm4-qh6w-59xr (Refs #2116)
 pytest>=9.2.0
 pytest-django>=4.13.0
 # Migrations-Harness fuer MigratorTestCase (Refs #1479, TST-02) — direkte
@@ -29,7 +26,7 @@ requests>=2.33.1
 pytest-xdist>=3.5
 filelock==4.3.2
 mypy>=2.3.1
-django-stubs[compatible-mypy]>=6.1.3
+django-stubs[compatible-mypy]>=6.1.2
 # Mutation-Testing fuer core/services + core/forms (nightly, Refs #922/#923).
 mutmut==3.10.0
 

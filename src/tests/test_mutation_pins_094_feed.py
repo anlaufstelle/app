@@ -56,7 +56,7 @@ Nicht gepinnt (begruendet)
   ``__mutmut_35`` (``dt_fields.get(..., )``, impliziter ``None``-Default) —
   der Listen-Default ``[]`` faellt weg. ``dt_ids`` (Mengenbildung) und die
   Anreicherungsschleife laufen ueber DIESELBE Liste ``feed_items`` mit dem
-  identischen Praedikat ``item["type"] in _PREVIEW_ITEM_TYPES``, und ``dt_fields``
+  identischen Praedikat ``item["type"] in ("event", "ban")``, und ``dt_fields``
   ist eine Dict-Comprehension ueber genau ``dt_ids``. Fuer jedes in der
   Schleife bearbeitete Item ist ``event.document_type_id`` also garantiert
   Schluessel von ``dt_fields``; der Default wird nie ausgewertet. Bei einer

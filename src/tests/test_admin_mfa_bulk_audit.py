@@ -246,7 +246,7 @@ class TestEnforceMfaBulkFacilityLockOrder:
         klein, gross, user_klein, user_gross = gemischte_facilities
         # Bewusst gegenlaeufig zur UUID-Ordnung: kleine Facility -> grosser Key.
         schluessel = {klein.pk: 4711, gross.pk: 42}
-        monkeypatch.setattr("core.services.audit.chain.advisory_lock_id", lambda fid: schluessel[fid])
+        monkeypatch.setattr("core.admin.users.advisory_lock_id", lambda fid: schluessel[fid])
 
         reihenfolge = self._lock_reihenfolge(monkeypatch, rf, super_admin_user, [user_gross, user_klein])
 
@@ -268,7 +268,7 @@ class TestEnforceMfaBulkFacilityLockOrder:
         nicht zwischen zwei Laeufen dreht.
         """
         klein, gross, user_klein, user_gross = gemischte_facilities
-        monkeypatch.setattr("core.services.audit.chain.advisory_lock_id", lambda fid: 99)
+        monkeypatch.setattr("core.admin.users.advisory_lock_id", lambda fid: 99)
 
         reihenfolge = self._lock_reihenfolge(monkeypatch, rf, super_admin_user, [user_gross, user_klein])
 

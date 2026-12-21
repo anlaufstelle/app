@@ -108,14 +108,6 @@ TEMPLATE_ALLOWLIST.update(
             "title callbacks; these slots do not receive submitted values."
         ),
         (
-            "vendor/unfold/templates/unfold/helpers/app_rail.html",
-            "filter:safe",
-        ): (
-            "Compact sidebar rail (django-unfold 0.112, off by default; settings.UNFOLD does not enable it). "
-            "It renders the same app/model verbose-label titles as app_list.html and receives no "
-            "submitted values."
-        ),
-        (
             "vendor/unfold/templates/unfold/helpers/help_text.html",
             "filter:safe",
         ): (

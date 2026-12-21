@@ -462,14 +462,9 @@ def _build_event_preview_fields(event, field_templates, user):
     return preview_fields, expanded_fields
 
 
-#: Feed item types that carry an Event. ``crisis`` comes from the handover
-#: highlights (Refs #3362); field visibility is still checked per field.
-_PREVIEW_ITEM_TYPES = ("event", "ban", "crisis")
-
-
 def enrich_events_with_preview(feed_items, user):
-    """Attach preview_fields to each event, ban and crisis item in feed_items."""
-    dt_ids = {item["object"].document_type_id for item in feed_items if item["type"] in _PREVIEW_ITEM_TYPES}
+    """Attach preview_fields to each event/ban in feed_items."""
+    dt_ids = {item["object"].document_type_id for item in feed_items if item["type"] in ("event", "ban")}
     if not dt_ids:
         return
 
@@ -483,7 +478,7 @@ def enrich_events_with_preview(feed_items, user):
     }
 
     for item in feed_items:
-        if item["type"] not in _PREVIEW_ITEM_TYPES:
+        if item["type"] not in ("event", "ban"):
             continue
 
         event = item["object"]

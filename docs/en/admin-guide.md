@@ -610,8 +610,6 @@ The first visit leads to sudo-mode re-authentication. Confirm the signed-in acco
 
 Bulk deletion applies to the selection on the confirmation page. If you sign out and sign back in, CSRF protection rejects the old form with HTTP 403. No accounts are deleted. Reopen the user list and start the bulk deletion there. If the CSRF token is current but the selection is from a previous session, the application asks you to confirm it again. The success message and the deletion log count only deleted accounts. If you lose permission to delete some of the accounts, the warning gives their number without naming them.
 
-An account can only be deleted as long as no protected entry refers to it. This concerns the audit log and the event history, legal holds the account created, and knowledge articles under an active legal hold. When you delete a single account, the interface gives the reason. Bulk deletion skips such accounts, reports their number and deletes the others. Deactivate these accounts instead. If new entries referring to a selected account keep arriving during the deletion, it stops without any change and asks you to try again.
-
 Here you can manage:
 
 | Area | Path in Admin | Description |
@@ -1099,13 +1097,13 @@ Both confirmation pages are available only to the application support of the own
 
 Fields that already have values stored in events, clients, cases, episodes, tasks or knowledge articles **cannot simply be deleted**. Attempting to remove a field template triggers a protection mechanism that checks for stored values. If the field really has to go, a data migration must run first to clean up the values or move them into another field.
 
-> **Pragmatic alternative:** Rather than deleting, deactivate the field template (**Deactivate** in the field template overview with its confirmation page, or the **Active** switch on the field template; the assignment to the document type has no active flag of its own) -- existing data is preserved, new events, clients, cases, episodes and tasks will no longer be offered the field.
+> **Pragmatic alternative:** Rather than deleting, deactivate the field template (**Deactivate** in the field template overview with its confirmation page, or the **Active** switch on the field template; the assignment to the document type has no active flag of its own) -- existing data is preserved, new events/clients/cases will no longer be offered the field.
 
 ##### Orphaned Field Values ("No longer assigned")
 
 If only the **assignment** of a field template to a document type is removed (**Remove** in the field board and **Remove assignment** on the confirmation page, rather than the field template itself being deleted), the values already captured remain stored under their slug in the records (`data_json`). Such values are considered **orphaned**: for clients, cases and events they are shown in a separate **"No longer assigned fields"** section in the detail view and are listed in a dedicated section of the GDPR data access export (Art. 15) -- so they do not disappear unnoticed. The visibility and encryption of an orphaned value still follow its field template (which is kept alive by the deletion protection as long as data exists under its slug): a field once classified as "high"/"elevated" remains restricted in visibility even when orphaned.
 
-To finally **remove** orphaned values (data minimisation, once they are no longer needed), use the maintenance command **`purge_orphan_field_data`**. It removes, from clients, cases, events, episodes and tasks, exactly those `data_json` keys whose slug no longer belongs to the current field assignment of their type; assigned values (including encrypted ones) are left untouched, and records without a document type are only counted. `--dry-run` shows the effect without writing. Like the other maintenance commands (e.g. `reencrypt_fields`, § 2.9), it must run with the **admin DB role** and otherwise aborts with a clear message (Row Level Security). Execution: see `docs/ops-runbook.md` § 3.5.
+To finally **remove** orphaned values (data minimisation, once they are no longer needed), use the maintenance command **`purge_orphan_field_data`**. It removes, from clients, cases and events, exactly those `data_json` keys whose slug no longer belongs to the current field assignment of their type; assigned values (including encrypted ones) are left untouched, and records without a document type are only counted. `--dry-run` shows the effect without writing. Like the other maintenance commands (e.g. `reencrypt_fields`, § 2.9), it must run with the **admin DB role** and otherwise aborts with a clear message (Row Level Security). Execution: see `docs/ops-runbook.md` § 3.5.
 
 **Protected records stay unchanged.** The legal hold applies first: a held record keeps its values, episodes through the hold of their case, tasks through the hold of their person. After that, closed cases and the episodes of closed cases stay unchanged, including in the trash; once a case is reopened, the command cleans it again. Contacts of a closed case and all other unprotected records are still cleaned. For each record type, the output lists, next to cleaned records, removed keys and skipped orphaned file markers, the counters “N durch Aufbewahrungssperre geschützt” (protected by a legal hold) and “N durch geschlossenen Fall geschützt” (protected by a closed case). Only records with orphaned keys to remove are counted; a held record of a closed case counts only under the legal hold, and the second counter only concerns cases and episodes. `--dry-run` counts the same way.
 
@@ -2872,5 +2870,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 68f61b217cdd86c98ebfee6bfe681eeccdec6366 -->
+<!-- source-hash: 0cf4e7cc7526346219b43cfc403865f7d97f49fc -->
 <!-- translation-date: 2026-12-20 -->

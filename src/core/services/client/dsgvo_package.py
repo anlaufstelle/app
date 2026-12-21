@@ -150,7 +150,9 @@ def _backup_retention_days() -> int:
     return DEFAULT_BACKUP_RETENTION_DAYS
 
 
-def _settings_hash(settings_obj, document_type_overrides=(), time_budget_state="off", time_budget_records=()) -> str:
+def _settings_hash(
+    settings_obj, facility_name, document_type_overrides=(), time_budget_state="off", time_budget_records=()
+) -> str:
     """Refs #840 (C-73), erweitert Refs #1762: kurzer Hash der retention-
     relevanten Settings plus der abgeleiteten Dokumentationstyp-Ausnahmen.
 
@@ -163,6 +165,10 @@ def _settings_hash(settings_obj, document_type_overrides=(), time_budget_state="
     zusaetzlichen Settings-Felder sowie ``document_type_overrides`` im Hash
     wuerde eine inhaltlich geaenderte DSFA denselben Settings-Stempel tragen
     wie zuvor — der Aktualitaetsnachweis fuer Aufsichtspruefungen waere unwahr.
+
+    ``facility_name`` (Refs #3366): the name the documents show, from
+    ``PackageState.facility_name``. The full name in the settings may be
+    blank, and the documents then show the short name of the facility.
 
     ``document_type_overrides``: ordered (name, days) pairs of the document
     types with a ``retention_days`` of their own (row 4 in dsfa.md § 2.3). It
@@ -185,7 +191,8 @@ def _settings_hash(settings_obj, document_type_overrides=(), time_budget_state="
         "templates_hash": hashlib.sha256(
             b"".join(path.name.encode() + b"\0" + path.read_bytes() for path in sorted(TEMPLATE_DIR.glob("*.md")))
         ).hexdigest(),
-        "facility_full_name": getattr(settings_obj, "facility_full_name", "") or "",
+        # The key keeps its earlier name, so the hash of a facility with a full name stays the same (Refs #3366).
+        "facility_full_name": facility_name,
         "document_type_overrides": [list(pair) for pair in document_type_overrides],
         "time_budget_state": time_budget_state,
         "time_budget_records": list(time_budget_records),
@@ -242,14 +249,18 @@ def _format_document_type_overrides(overrides) -> str:
     return "; ".join(f"{name}: {days} Tage" for name, days in overrides)
 
 
-def _build_footer(settings_obj, document_type_overrides=(), time_budget_state="off", time_budget_records=()) -> str:
+def _build_footer(
+    settings_obj, facility_name, document_type_overrides=(), time_budget_state="off", time_budget_records=()
+) -> str:
     """Refs #840 (C-73): Versionsstempel-Footer fuer jedes gerenderte Dokument.
 
     Datum + Settings-Hash + Source-Code-Version (Commit-SHA, sofern gesetzt
     via #835). Aufsichts-Pruefungen erkennen so, ob das Paket aktuell ist.
     """
     commit = getattr(django_settings, "SOURCE_CODE_VERSION", "") or "n/a"
-    settings_hash = _settings_hash(settings_obj, document_type_overrides, time_budget_state, time_budget_records)
+    settings_hash = _settings_hash(
+        settings_obj, facility_name, document_type_overrides, time_budget_state, time_budget_records
+    )
     return (
         "\n\n---\n\n"
         f"<sub>Generiert: {timezone.now().isoformat(timespec='seconds')} · "
@@ -487,7 +498,9 @@ def render_document(slug, facility, state=None):
 
     # Refs #840 (C-73): Versionsstempel anhaengen — Datum + Settings-Hash +
     # Software-Version. Aufsichts-Pruefungen erkennen Aktualitaet.
-    content += _build_footer(settings_obj, document_type_overrides, time_budget_state, time_budget_records)
+    content += _build_footer(
+        settings_obj, state.facility_name, document_type_overrides, time_budget_state, time_budget_records
+    )
 
     return content, doc["filename"]
 

@@ -13,7 +13,7 @@ django-ratelimit>=4.1
 # Backend an — kein django-redis noetig. Bleibt bei leerem REDIS_URL
 # ungenutzt (dann greift der DatabaseCache-Fallback), muss aber im Image
 # liegen, weil docker-compose.prod.yml den Cache ab Werk auf Redis zeigt.
-redis>=8.2.1
+redis>=6.0
 # Major-Bump auf 50.0.0 wegen PYSEC-2026-3552 (pip-audit-Gate, v0.80.0-Schnitt);
 # 49.0.0 war mit #1129 verifiziert, der GHSA-537c-gmf6-5ccf-Fix kam mit 48.0.1.
 cryptography>=50.0.2,<51
@@ -23,7 +23,7 @@ python-dotenv>=1.2.3
 # 70.0 bewusst gezogen: CVE-2026-55073 (write_pdf() ignorierte den
 # uebergebenen url_fetcher in zwei Kanaelen), SSRF-/Export-Tests gegen 70.0 gruen.
 weasyprint>=70.0,<71
-django-unfold>=0.113.0
+django-unfold>=0.111.0
 django-csp>=4.0
 # Refs #2694: Production relies on the SDK's default scrubber. Verify it
 # before raising the upper bound.

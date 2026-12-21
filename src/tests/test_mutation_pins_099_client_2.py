@@ -37,7 +37,8 @@ AUSSCHLIESSLICH als empirischer Aequivalenz-Nachweis (bleiben unter den betroffe
 * ``_settings_hash``: der ``facility_full_name``-Fallback ``"XXXX"`` statt ``""``
   (``mutmut_17``) veraendert den Hash-Payload beobachtbar — ``equivalent`` sind der
   ``None``-Default (``mutmut_10``, von ``or ""`` maskiert) und die Codec-Grossschreibung
-  ``"UTF-8"`` (``mutmut_29``, byteidentisch).
+  ``"UTF-8"`` (``mutmut_29``, byteidentisch). Since Refs #3366 the displayed name is an
+  argument; the fallback and its two mutants no longer exist.
 * ``_document_type_retention_overrides``: sowohl der Verlust des DB-Filters
   ``retention_days__isnull=False`` (``mutmut_5``) als auch ``continue`` → ``break``
   (``mutmut_9``) sind ``equivalent`` — der DB-Filter bleibt in ``mutmut_9`` UNVERAENDERT
@@ -217,7 +218,7 @@ class TestLiftProcessingRestrictionMeldungen:
 class TestSettingsHashUndFooterInhalt:
     def test_settings_hash_preserves_an_empty_facility_name(self):
         """Pin the empty name and the complete package inputs without placeholders."""
-        baseline = _settings_hash(None)
+        baseline = _settings_hash(None, "")
 
         expected_payload = {
             **_retention_values(None),
@@ -245,7 +246,7 @@ class TestSettingsHashUndFooterInhalt:
         wird hier zur Klarheit trotzdem explizit gesetzt."""
         settings.SOURCE_CODE_VERSION = ""
 
-        footer = _build_footer(None)
+        footer = _build_footer(None, "")
 
         assert "Software-Version: n/a" in footer
 
@@ -253,7 +254,7 @@ class TestSettingsHashUndFooterInhalt:
         """Pins ``x__build_footer__mutmut_19``: der feste Footer-Trenner
         ``"\\n\\n---\\n\\n"`` (Bestandteil JEDES gerenderten DSGVO-Dokuments) traegt in
         der Mutante den mutmut-Marker ``XX`` am Anfang und Ende."""
-        footer = _build_footer(None)
+        footer = _build_footer(None, "")
 
         assert footer.startswith("\n\n---\n\n")
 
@@ -262,7 +263,7 @@ class TestSettingsHashUndFooterInhalt:
         bei gesetzter ``SOURCE_CODE_VERSION`` zeigte der Stempel ein Zeichen zu viel."""
         settings.SOURCE_CODE_VERSION = "abcdefghijklmnop"
 
-        footer = _build_footer(None)
+        footer = _build_footer(None, "")
 
         assert "Software-Version: abcdefgh ·" in footer
         assert "abcdefghi" not in footer

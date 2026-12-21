@@ -867,11 +867,11 @@ class TestRetentionInventory:
         from core.services.client.dsgvo_package import _settings_hash
 
         settings_obj, _ = Settings.objects.get_or_create(facility=facility)
-        baseline = _settings_hash(settings_obj)
+        baseline = _settings_hash(settings_obj, facility.name)
         for name in _settings_retention_fields():
             original = getattr(settings_obj, name)
             setattr(settings_obj, name, original + 1)
-            assert _settings_hash(settings_obj) != baseline, name
+            assert _settings_hash(settings_obj, facility.name) != baseline, name
             setattr(settings_obj, name, original)
 
     def test_dsfa_table_lists_every_retention_setting_with_its_count(self, facility):

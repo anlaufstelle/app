@@ -35,14 +35,16 @@ Die Mutmut-Survivors fallen in folgende Kategorien:
    Output-Format-Test (genau 8 Hex-Zeichen) und Algorithmus-Identität
    (Vergleich gegen bekannten SHA-256-Prefix bei kontrollierter
    Eingabe).
-6. **None/Empty-Handling** — ``getattr(..., "", "") or ""``: ein
-   ``facility_full_name=None`` muss zum gleichen Hash führen wie
-   ``facility_full_name=""``.
+6. **Displayed name** (Refs #3366) — ``_settings_hash`` takes the name the
+   documents show as an argument and no longer reads ``facility_full_name``.
+   The tests for a missing or ``None`` field were removed with that read; the
+   name shown without a full name is covered by ``TestPackageVersionStamp`` in
+   ``test_dsgvo_package.py``.
 7. **Document-Type-Overrides** (Refs #1762) — ``DocumentType.retention_days``
    ist kein einzelnes Settings-Feld, sondern pro Dokumentationstyp gesetzt
    (Zeile 4 in dsfa.md § 2.3, "Abweichende Frist einzelner
    Dokumentationstypen"). ``_settings_hash`` nimmt die dafür abgeleitete
-   Liste als zweites Argument entgegen; ändert sie sich, muss sich der Hash
+   Liste als eigenes Argument entgegen; ändert sie sich, muss sich der Hash
    ändern.
 """
 
@@ -56,7 +58,12 @@ from types import SimpleNamespace
 import pytest
 
 from core.models import Settings
-from core.services.client import _settings_hash
+from core.services.client import dsgvo_package
+
+
+def _settings_hash(settings_obj, **kwargs):
+    """Hash of a facility whose documents show the full name of ``settings_obj`` (Refs #3366)."""
+    return dsgvo_package._settings_hash(settings_obj, settings_obj.facility_full_name, **kwargs)
 
 
 def _make_stub(**overrides):
@@ -294,19 +301,6 @@ class TestSettingsHash:
         )
         assert _settings_hash(stub_full) == _settings_hash(stub_missing)
 
-    def test_missing_facility_full_name_defaults_to_empty_string(self):
-        """Default ``""`` für ``facility_full_name``.
-
-        Killt Mutationen am String-Default (z.B. ``""`` → ``"n/a"``).
-        """
-        stub_empty = _make_stub(facility_full_name="")
-        stub_missing = SimpleNamespace(
-            retention_anonymous_days=90,
-            retention_identified_days=365,
-            retention_qualified_days=3650,
-        )
-        assert _settings_hash(stub_empty) == _settings_hash(stub_missing)
-
     def test_missing_activities_field_defaults_to_threesixfive(self):
         """Default-Konstante 365 (retention_activities_days, Refs #1762)."""
         stub_full = _make_stub(retention_activities_days=365)
@@ -345,28 +339,6 @@ class TestSettingsHash:
             facility_full_name="Anlaufstelle Musterstadt",
         )
         assert _settings_hash(stub_full) == _settings_hash(stub_missing)
-
-    # ------------------------------------------------------------------
-    # None / "or"-Branch
-    # ------------------------------------------------------------------
-
-    def test_none_facility_full_name_treated_as_empty(self):
-        """``None`` und ``""`` müssen identischen Hash ergeben.
-
-        Killt Mutationen am ``getattr(...) or ""``-Branch (z.B. ``or``
-        → ``and``: ``None and ""`` ist ``None`` → JSON null → anderer
-        Hash).
-        """
-        h_none = _settings_hash(_make_stub(facility_full_name=None))
-        h_empty = _settings_hash(_make_stub(facility_full_name=""))
-        assert h_none == h_empty, f"None und Leerstring müssen identisch hashen, sind aber {h_none} vs {h_empty}"
-
-    def test_none_facility_full_name_different_from_nonempty(self):
-        """``None`` muss anderen Hash ergeben als ein realer Name —
-        sonst hätte der ``or ""``-Default das eigentliche Feld verworfen."""
-        h_none = _settings_hash(_make_stub(facility_full_name=None))
-        h_real = _settings_hash(_make_stub(facility_full_name="Echt"))
-        assert h_none != h_real
 
     # ------------------------------------------------------------------
     # Encoding: Unicode-Reproduzierbarkeit

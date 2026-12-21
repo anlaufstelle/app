@@ -7,8 +7,8 @@ from unittest import mock
 import pytest
 from django.test import Client as DjangoClient
 
-from core.models import AuditLog, Settings
-from core.services.client import _document_type_retention_overrides, get_document_list, render_document
+from core.models import AuditLog, Facility, Settings
+from core.services.client import DOCUMENTS, _document_type_retention_overrides, get_document_list, render_document
 
 # Refs #1775: Zeilen der Fristen-Tabelle in dsfa.md § 2.3
 # ("| # | Frist | Wert | Einstellung | Wirkung bei Ablauf |"). Nur diese eine
@@ -555,6 +555,10 @@ class TestDSGVORateLimit:
         assert client.get("/gdpr/toms/").status_code == 429
 
 
+def _footer_hash(content: str) -> str:
+    return re.search(r"Settings-Hash: ([0-9a-f]{8})", content).group(1)
+
+
 # Refs #840 (C-73): Versionsstempel-Footer in jedem gerenderten Dokument.
 class TestPackageVersionStamp:
     def test_footer_contains_settings_hash_and_software_version(self, facility, settings):
@@ -599,6 +603,41 @@ class TestPackageVersionStamp:
         h_before = re.search(r"Settings-Hash: ([0-9a-f]{8})", content_before).group(1)
         h_after = re.search(r"Settings-Hash: ([0-9a-f]{8})", content_after).group(1)
         assert h_before != h_after, "Dokumentationstyp-Override muss Fussnoten-Hash aendern (Refs #1762)."
+
+    @pytest.mark.parametrize("settings_row", ["blank full name", "no settings row"])
+    def test_renaming_a_facility_without_a_full_name_changes_every_hash(self, facility, settings_row):
+        """Refs #3366: without a full name the documents show the short name, so it belongs in the hash."""
+        if settings_row == "no settings row":
+            Settings.objects.filter(facility=facility).delete()
+        else:
+            Settings.objects.filter(facility=facility).update(facility_full_name="")
+
+        def names_and_hashes(name):
+            Facility.objects.filter(pk=facility.pk).update(name=name)
+            contents = [render_document(slug, Facility.objects.get(pk=facility.pk))[0] for slug in DOCUMENTS]
+            assert all(name in content for content in contents)
+            return {_footer_hash(content) for content in contents}
+
+        before = names_and_hashes("Kontaktladen Nord")
+        after = names_and_hashes("Kontaktladen Süd")
+
+        assert len(before) == len(after) == 1
+        assert before != after
+        assert names_and_hashes("Kontaktladen Nord") == before
+
+    def test_the_hash_follows_only_the_displayed_name(self, facility):
+        """Refs #3366: a short name behind a full name, or the same name from the other field, changes nothing."""
+
+        def package_hash(name, full_name):
+            Facility.objects.filter(pk=facility.pk).update(name=name)
+            Settings.objects.filter(facility=facility).update(facility_full_name=full_name)
+            return _footer_hash(render_document("toms", Facility.objects.get(pk=facility.pk))[0])
+
+        shown = package_hash("Kurzname A", "Anlaufstelle Musterstadt")
+
+        assert package_hash("Kurzname B", "Anlaufstelle Musterstadt") == shown
+        assert package_hash("Anlaufstelle Musterstadt", "") == shown
+        assert package_hash("Kurzname B", "") != shown
 
     def test_backup_retention_changes_footer_hash(self, facility, monkeypatch):
         content_before, _ = render_document("deletion-concept", facility)
