@@ -26,6 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten, und nennt den Grund. Wird in der Konfiguration während des Löschens ein Eintrag gespeichert, erscheint die übliche Ablehnung statt eines Serverfehlers.
 - **Vorschau bei Krisengesprächen in der Übergabe** (#3362) — Hervorgehobene Krisengespräche zeigen in der Übergabe wie Hausverbote die Vorschau, lassen sich aufklappen und verlinken auf den Eintrag. Es erscheinen nur Felder, die die Rolle lesen darf.
 
+### Docs
+
+- **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis und Systemansicht nennen für das Audit-Log dieselbe Rechtsgrundlage, der Verweis auf § 80 SGB X entfällt. Das Verzeichnis nennt die gespeicherten Angaben einer Anerkennung genauer; die Informationspflichten für Beschäftigte erklären, dass sie dauerhaft bleibt.
+
 ## [0.99.15] - 2026-12-18
 
 Fachkräfte finden sich in der Ereignisliste leichter zurecht und können im Zeitstrom und bei der Übergabe besser nachvollziehen, welche Kontakte zu ihrer Schicht zählen, und die Datenschutzdokumente zeigen nun, welche Angaben zum Zeitbudget eine Einrichtung auch nach dem Abschalten des Moduls aufbewahrt.
