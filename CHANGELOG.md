@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Anerkennung eines Kettenbruchs bleibt erhalten** (#3255) — Die Anerkennung eines Audit-Kettenbruchs ist von der Audit-Frist ausgenommen, sodass der Bruch auch nach dem Löschlauf anerkannt bleibt. Verarbeitungsverzeichnis, Löschkonzept, DSFA und Admin-Handbuch nennen die dauerhafte Aufbewahrung.
+- **Aufgaben, Suche, Zeitstrom und Offline-Paket fragen seltener nach** (#3367) — Aufgabenliste, Ereignissuche, Aktivitäten im Zeitstrom und das Offline-Paket einer Person lesen Feldvorlagen, erfassende Konten und Fallziele einmal je Seite statt einmal je Zeile. Große Listen laden dadurch schneller.
 
 ### Fixed
 

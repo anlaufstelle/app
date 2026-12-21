@@ -1,0 +1,340 @@
+"""List rows read their shared lookups once per page, not once per row (Refs #3367).
+
+Each check renders a list with few rows and again with more rows and compares
+the query counts: the count must not grow with the rows. Next to every count
+check sit the visibility checks of the same surface (role without read right,
+foreign facility, missing field template), which hold before and after the
+lookups were bundled.
+"""
+
+from __future__ import annotations
+
+import pytest
+from django.db import connection
+from django.template.loader import render_to_string
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Activity, Case, DocumentType, DocumentTypeField, Event, FieldTemplate, WorkItem
+from core.models import Client as ClientModel
+from core.services.dashboard import log_activity
+from core.services.events import build_feed_items
+from core.services.system.offline import _hidden_read_slugs, _visible_data_fields, build_client_offline_bundle
+from tests._factories import make_event
+
+pytestmark = pytest.mark.django_db
+
+INBOX = "core:workitem_inbox"
+INBOX_ALL = {"assigned_to": "all"}
+
+
+def _count_queries(client, url, params):
+    with CaptureQueriesContext(connection) as captured:
+        response = client.get(url, params)
+    assert response.status_code == 200
+    return len(captured), response.content.decode()
+
+
+@pytest.fixture
+def task_type(facility):
+    """Task type with one assigned field; the stored values add removed fields."""
+    doc_type = DocumentType.objects.create(
+        facility=facility, name="Task details", entity_type=DocumentType.EntityType.WORKITEM
+    )
+    assigned = FieldTemplate.objects.create(facility=facility, name="Current detail", slug="current", field_type="text")
+    DocumentTypeField.objects.create(document_type=doc_type, field_template=assigned, sort_order=0)
+    return doc_type
+
+
+@pytest.fixture
+def removed_field(facility):
+    """A field of this facility that is no longer assigned to the task type."""
+    return FieldTemplate.objects.create(facility=facility, name="Former detail", slug="former", field_type="text")
+
+
+def _make_tasks(facility, user, doc_type, count, data_json):
+    return [
+        WorkItem.objects.create(
+            facility=facility,
+            created_by=user,
+            assigned_to=user,
+            item_type=WorkItem.ItemType.TASK,
+            status=WorkItem.Status.OPEN,
+            title=f"Task {i}",
+            document_type=doc_type,
+            data_json=dict(data_json),
+        )
+        for i in range(count)
+    ]
+
+
+class TestTaskCardsRemovedFields:
+    """Task cards resolve removed fields once per page (``resolve_orphan_field_templates``)."""
+
+    def test_query_count_does_not_grow_with_the_cards(self, client, facility, staff_user, task_type, removed_field):
+        data = {"current": "Now", removed_field.slug: "Before"}
+        client.force_login(staff_user)
+        _make_tasks(facility, staff_user, task_type, 2, data)
+        _count_queries(client, reverse(INBOX), INBOX_ALL)
+        few, _ = _count_queries(client, reverse(INBOX), INBOX_ALL)
+
+        _make_tasks(facility, staff_user, task_type, 6, data)
+        many, content = _count_queries(client, reverse(INBOX), INBOX_ALL)
+
+        assert content.count("Former detail") == 8
+        assert many == few
+
+    def test_high_removed_field_stays_hidden_from_a_role_without_read_right(
+        self, client, facility, staff_user, lead_user, task_type, removed_field
+    ):
+        removed_field.sensitivity = DocumentType.Sensitivity.HIGH
+        removed_field.save()
+        _make_tasks(facility, staff_user, task_type, 3, {removed_field.slug: "Sealed value"})
+
+        client.force_login(staff_user)
+        _, staff_content = _count_queries(client, reverse(INBOX), INBOX_ALL)
+        client.force_login(lead_user)
+        _, lead_content = _count_queries(client, reverse(INBOX), INBOX_ALL)
+
+        assert "Former detail" in staff_content
+        assert "Sealed value" not in staff_content
+        assert lead_content.count("Sealed value") == 3
+
+    def test_missing_template_counts_as_high_even_with_a_foreign_namesake(
+        self, client, facility, second_facility, staff_user, lead_user, task_type
+    ):
+        """A slug without a template of this facility is gated as HIGH.
+
+        The other facility's normal template under the same slug does not apply.
+        """
+        FieldTemplate.objects.create(facility=second_facility, name="Foreign detail", slug="gone", field_type="text")
+        _make_tasks(facility, staff_user, task_type, 3, {"gone": "Unbound value"})
+
+        client.force_login(staff_user)
+        _, staff_content = _count_queries(client, reverse(INBOX), INBOX_ALL)
+        client.force_login(lead_user)
+        _, lead_content = _count_queries(client, reverse(INBOX), INBOX_ALL)
+
+        assert "Foreign detail" not in staff_content + lead_content
+        assert "Unbound value" not in staff_content
+        assert lead_content.count("Unbound value") == 3
+
+
+SEARCH = "core:search"
+CARD = 'data-testid="event-card-toggle"'
+
+
+def _make_events(facility, user, doc_type, person, count, data_json=None):
+    return [
+        make_event(
+            facility=facility,
+            client=person,
+            document_type=doc_type,
+            occurred_at=timezone.now(),
+            data_json=dict(data_json or {}),
+            created_by=user,
+        )
+        for _ in range(count)
+    ]
+
+
+class TestSearchEventCards:
+    """Event cards of the search page name their recording account without a read per card."""
+
+    def test_query_count_does_not_grow_with_the_cards(
+        self, client, facility, staff_user, doc_type_contact, client_identified
+    ):
+        params = {"q": client_identified.pseudonym, "type": "event"}
+        client.force_login(staff_user)
+        _make_events(facility, staff_user, doc_type_contact, client_identified, 2)
+        _count_queries(client, reverse(SEARCH), params)
+        few, _ = _count_queries(client, reverse(SEARCH), params)
+
+        _make_events(facility, staff_user, doc_type_contact, client_identified, 6)
+        many, content = _count_queries(client, reverse(SEARCH), params)
+
+        assert content.count(CARD) == 8
+        assert content.count(str(staff_user)) >= 8
+        assert many == few
+
+    def test_foreign_facility_and_role_without_read_right_stay_out(
+        self, client, facility, second_facility, staff_user, lead_user, client_identified, doc_type_contact
+    ):
+        sealed_type = DocumentType.objects.create(
+            facility=facility, name="Sealed contact", sensitivity=DocumentType.Sensitivity.HIGH
+        )
+        foreign_type = DocumentType.objects.create(facility=second_facility, name="Foreign contact")
+        foreign_person = ClientModel.objects.create(facility=second_facility, pseudonym=client_identified.pseudonym)
+        _make_events(facility, staff_user, doc_type_contact, client_identified, 1)
+        _make_events(facility, lead_user, sealed_type, client_identified, 1)
+        _make_events(second_facility, None, foreign_type, foreign_person, 1)
+        params = {"q": client_identified.pseudonym, "type": "event"}
+
+        client.force_login(staff_user)
+        _, staff_content = _count_queries(client, reverse(SEARCH), params)
+        client.force_login(lead_user)
+        _, lead_content = _count_queries(client, reverse(SEARCH), params)
+
+        assert staff_content.count(CARD) == 1
+        assert "Sealed contact" not in staff_content
+        assert lead_content.count(CARD) == 2
+        assert "Sealed contact" in lead_content
+        assert "Foreign contact" not in staff_content + lead_content
+
+
+def _log_case_activities(facility, user, person, count):
+    for i in range(count):
+        case = Case.objects.create(facility=facility, client=person, title=f"Case {i}", created_by=user)
+        log_activity(
+            facility=facility,
+            actor=user,
+            verb=Activity.Verb.UPDATED,
+            target=case,
+            action=Activity.Action.CASE_CLOSED,
+        )
+
+
+def _render_activity_feed(facility, user):
+    items = build_feed_items(facility, timezone.localdate(), "activities", user=user)
+    with CaptureQueriesContext(connection) as captured:
+        html = render_to_string("core/zeitstrom/partials/feed_list.html", {"feed_items": items})
+    return len(captured), html
+
+
+class TestTimelineActivityCards:
+    """Activity cards of the timeline link their loaded target without reading it again."""
+
+    def test_query_count_does_not_grow_with_the_cards(self, facility, staff_user, client_identified):
+        _log_case_activities(facility, staff_user, client_identified, 2)
+        _render_activity_feed(facility, staff_user)
+        few, _ = _render_activity_feed(facility, staff_user)
+
+        _log_case_activities(facility, staff_user, client_identified, 6)
+        many, html = _render_activity_feed(facility, staff_user)
+
+        assert html.count("/cases/") == 8
+        assert many == few
+
+    def test_trashed_case_keeps_no_link_on_a_loaded_target(self, facility, staff_user, client_identified):
+        from core.services.dashboard.activity import activity_target_prefetch
+        from core.templatetags.core_tags import activity_target_url
+
+        _log_case_activities(facility, staff_user, client_identified, 2)
+        trashed = Case.objects.get(title="Case 0")
+        Case.objects.filter(pk=trashed.pk).update(is_deleted=True)
+        activities = list(
+            Activity.objects.for_facility(facility)
+            .select_related("target_type")
+            .prefetch_related(activity_target_prefetch())
+            .order_by("occurred_at")
+        )
+
+        urls = {activity.target_id: activity_target_url(activity, target_loaded=True) for activity in activities}
+
+        assert urls[trashed.pk] == ""
+        live = Case.objects.get(title="Case 1")
+        assert urls[live.pk] == reverse("core:case_detail", args=[live.pk])
+
+    def test_role_without_case_right_and_foreign_facility_see_no_case_card(
+        self, facility, second_facility, staff_user, assistant_user, client_identified
+    ):
+        _log_case_activities(facility, staff_user, client_identified, 2)
+        foreign_person = ClientModel.objects.create(facility=second_facility, pseudonym="Foreign-01")
+        foreign_case = Case.objects.create(facility=second_facility, client=foreign_person, title="Foreign case")
+        log_activity(
+            facility=second_facility,
+            actor=None,
+            verb=Activity.Verb.UPDATED,
+            target=foreign_case,
+            action=Activity.Action.CASE_CLOSED,
+        )
+
+        _, assistant_html = _render_activity_feed(facility, assistant_user)
+        _, staff_html = _render_activity_feed(facility, staff_user)
+
+        assert "/cases/" not in assistant_html
+        assert staff_html.count("/cases/") == 2
+        assert str(foreign_case.pk) not in staff_html
+
+
+@pytest.fixture
+def offline_event_type(facility, second_facility):
+    """Event type with a normal, a high and a hidden-in-read-views field.
+
+    Stored values add a removed high field and a slug without a template of
+    this facility; another facility owns a normal template under that slug.
+    """
+    doc_type = DocumentType.objects.create(facility=facility, name="Offline contact")
+    for order, (slug, sensitivity, shown) in enumerate(
+        (("plain", "", True), ("sealed", DocumentType.Sensitivity.HIGH, True), ("quiet", "", False))
+    ):
+        field = FieldTemplate.objects.create(
+            facility=facility,
+            name=f"Field {slug}",
+            slug=slug,
+            field_type="text",
+            sensitivity=sensitivity,
+            show_in_read_views=shown,
+        )
+        DocumentTypeField.objects.create(document_type=doc_type, field_template=field, sort_order=order)
+    FieldTemplate.objects.create(
+        facility=facility,
+        name="Field former",
+        slug="former",
+        field_type="text",
+        sensitivity=DocumentType.Sensitivity.HIGH,
+    )
+    FieldTemplate.objects.create(facility=second_facility, name="Foreign gone", slug="gone", field_type="text")
+    return doc_type
+
+
+OFFLINE_DATA = {"plain": "p", "sealed": "s", "quiet": "q", "former": "f", "gone": "g"}
+
+
+def _bundle_queries(user, facility, person):
+    with CaptureQueriesContext(connection) as captured:
+        bundle = build_client_offline_bundle(user, facility, person)
+    return len(captured), bundle
+
+
+class TestOfflineBundleFieldDescriptions:
+    """The offline bundle reads field descriptions per documentation type, not per event."""
+
+    def test_query_count_does_not_grow_with_the_events(
+        self, facility, staff_user, client_identified, offline_event_type
+    ):
+        _make_events(facility, staff_user, offline_event_type, client_identified, 2, OFFLINE_DATA)
+        _bundle_queries(staff_user, facility, client_identified)
+        few, _ = _bundle_queries(staff_user, facility, client_identified)
+
+        _make_events(facility, staff_user, offline_event_type, client_identified, 6, OFFLINE_DATA)
+        many, bundle = _bundle_queries(staff_user, facility, client_identified)
+
+        assert len(bundle["events"]) == 8
+        assert many == few
+
+    @pytest.mark.parametrize(
+        ("role_fixture", "visible", "hidden_read"),
+        [
+            ("staff_user", {"plain": "p", "quiet": "q"}, ["quiet"]),
+            ("lead_user", OFFLINE_DATA, ["quiet"]),
+        ],
+    )
+    def test_event_fields_match_the_single_event_reading(
+        self, request, facility, staff_user, client_identified, offline_event_type, role_fixture, visible, hidden_read
+    ):
+        """Removed high fields and slugs without a template of this facility stay with lead and admin."""
+        user = request.getfixturevalue(role_fixture)
+        events = _make_events(facility, staff_user, offline_event_type, client_identified, 3, OFFLINE_DATA)
+
+        _, bundle = _bundle_queries(user, facility, client_identified)
+
+        assert len(bundle["events"]) == 3
+        for entry in bundle["events"]:
+            event = next(e for e in events if str(e.pk) == entry["pk"])
+            event = Event.objects.select_related("document_type").get(pk=event.pk)
+            assert entry["data_fields"] == visible
+            assert entry["data_fields"] == _visible_data_fields(user, event)
+            assert entry["hidden_read_slugs"] == hidden_read
+            assert entry["hidden_read_slugs"] == _hidden_read_slugs(user, event)

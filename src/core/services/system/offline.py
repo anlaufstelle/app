@@ -170,7 +170,41 @@ def _multifile_entry_count(entries) -> int:
     return sum(1 for e in entries if isinstance(e, dict) and e.get("id"))
 
 
-def _visible_data_fields(user, event) -> dict[str, Any]:
+class _BundleFields:
+    """Field descriptions of one bundle, read once instead of per record (Refs #3367).
+
+    Type assignments are read once per documentation type. The facility's
+    templates for every stored slug of the bundle's records come in one query,
+    limited to the bundle's facility. :meth:`templates` answers only for that
+    facility and those slugs; any other request returns ``None`` and the caller
+    reads the database as before.
+    """
+
+    def __init__(self, facility, records):
+        self.facility_id = facility.pk
+        self._slugs = frozenset(slug for record in records for slug in (record.data_json or {}))
+        self._templates = (
+            list(FieldTemplate.objects.for_facility(facility).filter(slug__in=self._slugs)) if self._slugs else []
+        )
+        self._assigned: dict[Any, dict[str, FieldTemplate]] = {}
+
+    def assigned(self, doc_type) -> dict[str, FieldTemplate]:
+        if doc_type.pk not in self._assigned:
+            self._assigned[doc_type.pk] = _assigned_field_templates(doc_type)
+        return self._assigned[doc_type.pk]
+
+    def templates(self, facility_id, slugs) -> dict[str, FieldTemplate] | None:
+        wanted = set(slugs)
+        if facility_id != self.facility_id or not wanted <= self._slugs:
+            return None
+        return {field.slug: field for field in self._templates if field.slug in wanted}
+
+
+def _assigned_field_templates(doc_type) -> dict[str, FieldTemplate]:
+    return {dtf.field_template.slug: dtf.field_template for dtf in doc_type.fields.select_related("field_template")}
+
+
+def _visible_data_fields(user, event, fields: _BundleFields | None = None) -> dict[str, Any]:
     """Return the event's data_json restricted to fields the user may see.
 
     Refs #1891: Gate-Prädikat (``_field_gate_sensitivity`` +
@@ -182,14 +216,14 @@ def _visible_data_fields(user, event) -> dict[str, Any]:
         return {}
     doc_type = event.document_type
     # Map slug → FieldTemplate so we can look up per-field sensitivity.
-    field_templates = {
-        dtf.field_template.slug: dtf.field_template for dtf in doc_type.fields.select_related("field_template")
-    }
+    field_templates = fields.assigned(doc_type) if fields is not None else _assigned_field_templates(doc_type)
     # Refs #1725: Auflösung der verwaisten Slugs — gleiche Auflösung wie
     # ``build_event_detail_context`` und der Konflikt-Diff (Details am
     # Gate-Helfer ``_field_gate_sensitivity``).
     orphan_slugs = [slug for slug in event.data_json if slug not in field_templates]
-    orphan_templates = resolve_orphan_field_templates(doc_type, orphan_slugs)
+    orphan_templates = fields.templates(doc_type.facility_id, orphan_slugs) if fields is not None else None
+    if orphan_templates is None:
+        orphan_templates = resolve_orphan_field_templates(doc_type, orphan_slugs)
     result: dict[str, Any] = {}
     file_vault_enabled = "file_vault" in getattr(user, "facility_features", ("file_vault",))
     for slug, value in event.data_json.items():
@@ -202,20 +236,26 @@ def _visible_data_fields(user, event) -> dict[str, Any]:
     return result
 
 
-def _hidden_read_slugs(user, owner) -> list[str]:
+def _hidden_read_slugs(user, owner, fields: _BundleFields | None = None) -> list[str]:
     """Keep hidden and orphaned values editable without a read-view fallback."""
     if not owner.data_json or owner.document_type is None or not user_can_see_document_type(user, owner.document_type):
         return []
-    return [
-        field.slug
-        for field in FieldTemplate.objects.for_facility(owner.facility_id).filter(
+    templates = fields.templates(owner.facility_id, owner.data_json) if fields is not None else None
+    candidates = (
+        FieldTemplate.objects.for_facility(owner.facility_id).filter(
             slug__in=owner.data_json or {}, show_in_read_views=False
         )
+        if templates is None
+        else [field for field in templates.values() if not field.show_in_read_views]
+    )
+    return [
+        field.slug
+        for field in candidates
         if user_can_see_field(user, owner.document_type.sensitivity, field.sensitivity)
     ]
 
 
-def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any]:
+def _serialize_event(user, event, *, held=False, features=None, fields: _BundleFields | None = None) -> dict[str, Any]:
     if features is None:
         features = facility_features(event.facility)
     # Online only staff and above see an event's case (event detail and event
@@ -244,8 +284,8 @@ def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any
         "goal_pk": str(event.goal_id) if event.goal_id and can_view_goals else None,
         "milestone_pk": str(event.milestone_id) if event.milestone_id and can_view_goals else None,
         "is_anonymous": event.is_anonymous,
-        "data_fields": _visible_data_fields(user, event),
-        "hidden_read_slugs": _hidden_read_slugs(user, event),
+        "data_fields": _visible_data_fields(user, event, fields),
+        "hidden_read_slugs": _hidden_read_slugs(user, event, fields),
         # Refs #1111: Spiegelt die Edit-Berechtigung aus ``EventUpdateView``
         # (Staff+ darf alles, Assistant nur eigene Events) in den Snapshot, damit
         # der Offline-Viewer die Edit-Affordanz nur dort zeigt, wo der Replay
@@ -261,12 +301,13 @@ def _serialize_event(user, event, *, held=False, features=None) -> dict[str, Any
     }
 
 
-def _serialize_case(user, case, *, held) -> dict[str, Any]:
+def _serialize_case(user, case, *, held, fields: _BundleFields | None = None) -> dict[str, Any]:
+    is_staff_or_above = getattr(user, "is_staff_or_above", False)
     return {
         "pk": str(case.pk),
         "title": case.title,
-        "hidden_read_slugs": _hidden_read_slugs(user, case) if getattr(user, "is_staff_or_above", False) else [],
-        "data_fields": _visible_data_fields(user, case) if getattr(user, "is_staff_or_above", False) else {},
+        "hidden_read_slugs": _hidden_read_slugs(user, case, fields) if is_staff_or_above else [],
+        "data_fields": _visible_data_fields(user, case, fields) if is_staff_or_above else {},
         "status": case.status,
         "active_legal_hold": held,
         "status_display": case.get_status_display(),
@@ -453,6 +494,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
     )
 
     cases = list(cases)
+    fields = _BundleFields(facility, [client, *events, *cases])
     held_case_ids = active_hold_case_ids(facility, cases) if cases else set()
     holds = set(
         active_legal_holds(
@@ -478,8 +520,8 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
             "contact_stage_display": client.get_contact_stage_display(),
             "age_cluster": client.age_cluster,
             "age_cluster_display": client.get_age_cluster_display(),
-            "data_fields": _visible_data_fields(user, client),
-            "hidden_read_slugs": _hidden_read_slugs(user, client),
+            "data_fields": _visible_data_fields(user, client, fields),
+            "hidden_read_slugs": _hidden_read_slugs(user, client, fields),
             "field_metadata": [
                 {**field, "name": translate_standard_field_label(field["name"])}
                 for field in (
@@ -497,7 +539,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
             "can_view_cases": is_staff_or_above and "cases" in features,
             "last_contact": isoformat_or_none(last_contact),
         },
-        "cases": [_serialize_case(user, c, held=c.pk in held_case_ids) for c in cases],
+        "cases": [_serialize_case(user, c, held=c.pk in held_case_ids, fields=fields) for c in cases],
         "workitems": [_serialize_workitem(user, w, held=person_held) for w in workitems],
         # Refs #1398: zuweisbare Nutzer:innen nur fuer Staff+ (nur sie legen
         # WorkItems an/weisen zu) — begrenzt die Roster-Exposition im Offline-Cache.
@@ -510,6 +552,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
                 event,
                 held=person_held or ("Case", event.case_id) in holds or ("Event", event.pk) in holds,
                 features=features,
+                fields=fields,
             )
             for event in events
         ],
