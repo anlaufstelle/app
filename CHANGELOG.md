@@ -23,7 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **MFA-Pflicht für mehrere Konten** (#3346) — Die Systemadministration kann die Zwei-Faktor-Anmeldung in der Benutzerliste wieder für mehrere Konten auf einmal verpflichtend setzen, auch über Einrichtungen hinweg und für Konten ohne Einrichtung. Bisher brach die Aktion mit einem Serverfehler ab.
 - **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten. Sie nennt wie bei Personen, Fällen und Ereignissen den Grund und verweist auf das Deaktivieren.
-- **Hash der Datenschutzdokumente** (#3366) — Der Settings-Hash berücksichtigt den angezeigten Namen der Einrichtung und ändert sich jetzt auch, wenn eine Einrichtung ohne vollständigen Namen umbenannt wird. Für diese Einrichtungen ändert er sich mit dem Update einmalig.
+- **Hash und Ablage der Datenschutzdokumente** (#3366) — Der Settings-Hash enthält nun auch den Kurznamen, wenn der vollständige Name fehlt, und ändert sich dort einmalig. `generate_dsgvo_package` legt je Lauf ein neues Verzeichnis `gdpr-package-…` an und überschreibt nichts mehr; Skripte müssen die Dateien dort abholen.
 
 ## [0.99.15] - 2026-12-18
 

@@ -54,7 +54,7 @@ Die zugrunde liegenden Verfahren betreffen Anhänge, Berichtigung, Suche, Falll�
 | Art. 5(1)(e) / Art. 17 Löschkonzept | [Löschkonzept](../src/core/dsgvo_templates/loeschkonzept.md) | [Träger] [Auditor] |
 | Art. 13/14 / § 26 BDSG Beschäftigten-Information | [Beschäftigten-Information](../src/core/dsgvo_templates/mitarbeiter_informationspflichten.md) | [Träger] |
 | TOM (Gesamtübersicht) | [TOM](../src/core/dsgvo_templates/toms.md) | [Träger] [Auditor] |
-| App-Feature „DSGVO-Paket" (Bündel-Download) | [`DSGVOPackageView`](../src/core/views/dsgvo.py) · [`generate_dsgvo_package`](../src/core/management/commands/generate_dsgvo_package.py) | [Träger] [Dev] |
+| App-Feature „DSGVO-Paket" | [`DSGVOPackageView`](../src/core/views/dsgvo.py) (Einzel-Downloads) · [`generate_dsgvo_package`](../src/core/management/commands/generate_dsgvo_package.py) (alle Dokumente; jeder Lauf legt unter `--output-dir` ein neues Verzeichnis `gdpr-package-<Kurzname>-<ID>-<Zeitpunkt in UTC>` an, frühere Pakete bleiben erhalten) | [Träger] [Dev] |
 
 ## D2. Öffentliche Demo-Instanz — Web-Analyse & Sitzungsaufzeichnung (Refs #1604)
 

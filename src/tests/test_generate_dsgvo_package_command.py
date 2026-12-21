@@ -1,11 +1,12 @@
 """Tests für den management-command `generate_dsgvo_package`.
 
-Minimale Coverage: Command erzeugt für eine Facility N Markdown-Dateien
-im angegebenen Output-Verzeichnis. Fehlerpfad: ungültiger Facility-Name
-→ CommandError.
+Every run writes its documents into a new package directory below the output
+directory (Refs #3366). An unknown facility name raises ``CommandError``.
 """
 
+import errno
 import re
+from pathlib import Path
 
 import pytest
 from django.core.management import CommandError, call_command
@@ -26,10 +27,33 @@ def _body_and_hash(content):
     return content[: match.start()], match["hash"]
 
 
+def _packages(output_dir):
+    """The visible package directories, oldest first for one facility."""
+    return sorted(path for path in output_dir.iterdir() if path.name.startswith("gdpr-package-"))
+
+
+def _only_package(output_dir):
+    """The one package a single run leaves behind, with nothing next to it."""
+    (package,) = output_dir.iterdir()
+    assert _packages(output_dir) == [package]
+    return package
+
+
+def _generate(facility, output_dir):
+    call_command("generate_dsgvo_package", facility=facility.name, output_dir=str(output_dir))
+
+
+def _tree(directory):
+    """Every path below ``directory``, hidden ones included, with the bytes of the files."""
+    return {
+        str(path.relative_to(directory)): path.read_bytes() if path.is_file() else None for path in directory.rglob("*")
+    }
+
+
 @pytest.mark.django_db
 class TestGenerateDsgvoPackageCommand:
     def test_writes_all_documents_to_output_dir(self, tmp_path, facility, settings_obj):
-        """Command erzeugt für jedes slug in DOCUMENTS eine Datei im Output."""
+        """Command erzeugt für jedes slug in DOCUMENTS eine Datei im Paket."""
         call_command(
             "generate_dsgvo_package",
             facility=facility.name,
@@ -37,11 +61,12 @@ class TestGenerateDsgvoPackageCommand:
         )
 
         # Jedes Slug aus DOCUMENTS produziert genau eine Datei.
-        files = sorted(p.name for p in tmp_path.iterdir())
+        package = _only_package(tmp_path)
+        files = sorted(p.name for p in package.iterdir())
         assert len(files) == len(DOCUMENTS), f"Erwartet: {len(DOCUMENTS)} Dateien, erhalten: {len(files)} ({files})"
 
         # Alle Dateien sind Markdown und nicht leer.
-        for path in tmp_path.iterdir():
+        for path in package.iterdir():
             assert path.suffix == ".md", f"Erwartet .md, erhalten: {path}"
             content = path.read_text(encoding="utf-8")
             assert content.strip(), f"{path.name} ist leer"
@@ -55,7 +80,7 @@ class TestGenerateDsgvoPackageCommand:
         )
 
         # Mindestens eine Datei muss den Facility-Namen enthalten.
-        any_contains = any(facility.name in p.read_text(encoding="utf-8") for p in tmp_path.iterdir())
+        any_contains = any(facility.name in p.read_text(encoding="utf-8") for p in _only_package(tmp_path).iterdir())
         assert any_contains, "Keine Datei enthält den Facility-Namen"
 
     def test_unknown_facility_raises_command_error(self, tmp_path):
@@ -79,29 +104,220 @@ class TestGenerateDsgvoPackageCommand:
         )
 
         assert target.exists()
-        assert list(target.iterdir()), "Output-Dir wurde angelegt, aber keine Dateien erzeugt"
+        assert list(_only_package(target).iterdir()), "Output-Dir wurde angelegt, aber keine Dateien erzeugt"
 
-    def test_overwrites_existing_files(self, tmp_path, facility, settings_obj):
-        """Beim zweiten Lauf werden bestehende Dateien überschrieben (nicht angehängt)."""
-        call_command(
-            "generate_dsgvo_package",
-            facility=facility.name,
-            output_dir=str(tmp_path),
-        )
-        first_files = sorted(p.name for p in tmp_path.iterdir())
-        first_sizes = {p.name: p.stat().st_size for p in tmp_path.iterdir()}
+    def test_a_second_run_adds_its_own_package(self, tmp_path, facility, settings_obj):
+        """Refs #3366: a run no longer overwrites the files of an earlier one; the newer package sorts last."""
+        _generate(facility, tmp_path)
+        first = _only_package(tmp_path)
+        before = _tree(first)
+        Settings.objects.filter(facility=facility).update(retention_anonymous_days=33)
 
-        call_command(
-            "generate_dsgvo_package",
-            facility=facility.name,
-            output_dir=str(tmp_path),
-        )
-        second_files = sorted(p.name for p in tmp_path.iterdir())
-        second_sizes = {p.name: p.stat().st_size for p in tmp_path.iterdir()}
+        _generate(facility, tmp_path)
 
-        assert first_files == second_files, "Datei-Menge unterscheidet sich zwischen Läufen"
-        # Gleicher Inhalt → gleiche Größe (kein Append)
-        assert first_sizes == second_sizes, "Dateigrößen weichen ab — Überschreiben oder Append?"
+        packages = _packages(tmp_path)
+        assert len(packages) == 2
+        assert packages[0] == first
+        assert _tree(first) == before
+        assert _tree(packages[1]).keys() == before.keys()
+        assert (packages[1] / "dsfa.md").read_bytes() != before["dsfa.md"]
+
+    def test_the_output_names_the_package_directory(self, tmp_path, capsys, facility, settings_obj):
+        _generate(facility, tmp_path)
+
+        assert f"{len(DOCUMENTS)} documents generated in {_only_package(tmp_path)}\n" in capsys.readouterr().out
+
+
+@pytest.mark.django_db
+class TestPackageAppearsAsAWhole:
+    """Refs #3366: a package becomes visible with its last document or not at all."""
+
+    @pytest.fixture
+    def fail_at(self, monkeypatch):
+        """Break off the write of the n-th document after half of its text."""
+        write_text = Path.write_text
+
+        def install(position, error):
+            writes = []
+
+            def failing(path, data, *args, **kwargs):
+                writes.append(path.name)
+                if len(writes) == position:
+                    write_text(path, data[: len(data) // 2], *args, **kwargs)
+                    raise error
+                return write_text(path, data, *args, **kwargs)
+
+            monkeypatch.setattr(Path, "write_text", failing)
+            return writes
+
+        return install
+
+    @pytest.mark.parametrize("position", range(1, len(DOCUMENTS) + 1))
+    def test_a_failed_write_leaves_the_existing_package_and_no_rest(
+        self, tmp_path, facility, settings_obj, fail_at, position
+    ):
+        _generate(facility, tmp_path)
+        before = _tree(tmp_path)
+        Settings.objects.filter(facility=facility).update(retention_anonymous_days=33)
+        writes = fail_at(position, OSError(errno.ENOSPC, "No space left on device"))
+
+        with pytest.raises(CommandError, match="No package written to .*No space left on device"):
+            _generate(facility, tmp_path)
+
+        assert len(writes) == position
+        assert _tree(tmp_path) == before
+
+    def test_an_interrupted_run_leaves_no_rest(self, tmp_path, facility, settings_obj, fail_at):
+        fail_at(3, KeyboardInterrupt())
+
+        with pytest.raises(KeyboardInterrupt):
+            _generate(facility, tmp_path)
+
+        assert _tree(tmp_path) == {}
+
+    def test_a_failed_rename_leaves_no_rest(self, tmp_path, monkeypatch, facility, settings_obj):
+        def failing(path, target):
+            raise OSError(errno.EIO, "Input/output error")
+
+        monkeypatch.setattr(Path, "rename", failing)
+
+        with pytest.raises(CommandError, match="Input/output error"):
+            _generate(facility, tmp_path)
+
+        assert _tree(tmp_path) == {}
+
+    def test_nothing_is_visible_while_the_documents_are_written(self, tmp_path, monkeypatch, facility, settings_obj):
+        write_text = Path.write_text
+        visible = []
+
+        def observed(path, *args, **kwargs):
+            result = write_text(path, *args, **kwargs)
+            visible.append([entry.name for entry in tmp_path.iterdir() if not entry.name.startswith(".")])
+            return result
+
+        monkeypatch.setattr(Path, "write_text", observed)
+        _generate(facility, tmp_path)
+
+        assert visible == [[]] * len(DOCUMENTS)
+        assert len(list(_only_package(tmp_path).iterdir())) == len(DOCUMENTS)
+
+
+@pytest.mark.django_db
+class TestRunsInOneOutputDirectory:
+    """Refs #3366: runs that share an output directory never share a package."""
+
+    @staticmethod
+    def _run_inside(monkeypatch, position, action):
+        """Call ``action`` once, after the n-th document of the outer run is written."""
+        write_text = Path.write_text
+        writes = []
+
+        def interleaved(path, *args, **kwargs):
+            result = write_text(path, *args, **kwargs)
+            writes.append(path.name)
+            if len(writes) == position:
+                action()
+            return result
+
+        monkeypatch.setattr(Path, "write_text", interleaved)
+
+    @pytest.mark.parametrize("position", [1, 4, len(DOCUMENTS)])
+    @pytest.mark.parametrize(
+        "names",
+        [
+            ("Café Süd", "Cafe Sud"),
+            ("../Haus: Nord/Ost", "Haus Nord Ost"),
+            ("Приют", "避难所"),
+            ("a" * 199 + "b", "a" * 199 + "c"),
+        ],
+        ids=["accents", "separators", "no latin letters", "long names"],
+    )
+    def test_overlapping_runs_of_two_facilities_do_not_mix(
+        self, tmp_path, monkeypatch, midday_clock, facility, second_facility, names, position
+    ):
+        for target, name, days in zip((facility, second_facility), names, (31, 62), strict=True):
+            target.name = name
+            target.save()
+            Settings.objects.update_or_create(facility=target, defaults={"retention_anonymous_days": days})
+        expected = {
+            target.pk: {
+                filename: _body_and_hash(content)
+                for content, filename in (render_document(slug, target) for slug in DOCUMENTS)
+            }
+            for target in (facility, second_facility)
+        }
+
+        self._run_inside(monkeypatch, position, lambda: _generate(second_facility, tmp_path))
+        _generate(facility, tmp_path)
+
+        packages = _packages(tmp_path)
+        assert sorted(tmp_path.iterdir()) == packages
+        assert len(packages) == 2
+        for target in (facility, second_facility):
+            (package,) = [path for path in packages if str(target.pk) in path.name]
+            written = {path.name: _body_and_hash(path.read_text(encoding="utf-8")) for path in package.iterdir()}
+            assert written == expected[target.pk]
+
+    def test_overlapping_runs_of_one_facility_give_two_whole_packages(
+        self, tmp_path, monkeypatch, facility, settings_obj
+    ):
+        def change_and_run():
+            Settings.objects.filter(facility=facility).update(retention_anonymous_days=33)
+            _generate(facility, tmp_path)
+
+        self._run_inside(monkeypatch, 4, change_and_run)
+        _generate(facility, tmp_path)
+
+        packages = _packages(tmp_path)
+        assert sorted(tmp_path.iterdir()) == packages
+        hashes = [
+            {_body_and_hash(path.read_text(encoding="utf-8"))[1] for path in package.iterdir()} for package in packages
+        ]
+        assert [len(list(package.iterdir())) for package in packages] == [len(DOCUMENTS)] * 2
+        assert [len(found) for found in hashes] == [1, 1]
+        assert hashes[0] != hashes[1]
+
+
+@pytest.mark.django_db
+class TestForeignFilesStay:
+    """Refs #3366: the command neither overwrites nor deletes what it did not create in this run."""
+
+    def test_loose_documents_and_other_entries_stay(self, tmp_path, facility, settings_obj):
+        # Earlier versions wrote the documents directly here; operators complete them by hand.
+        (tmp_path / "dsfa.md").write_text("Von Hand ergänzt", encoding="utf-8")
+        (tmp_path / "gdpr-package-notes").mkdir()
+        (tmp_path / "gdpr-package-notes" / "toms.md").write_text("Notiz", encoding="utf-8")
+        before = _tree(tmp_path)
+
+        _generate(facility, tmp_path)
+
+        after = _tree(tmp_path)
+        assert {path: after.get(path) for path in before} == before
+        assert len(_packages(tmp_path)) == 2
+
+    @pytest.mark.parametrize("taken", ["package", "package file", "partial directory"])
+    def test_a_taken_name_aborts_the_run(self, tmp_path, midday_clock, facility, settings_obj, taken):
+        """With the clock pinned, the second run asks for the names of the first one."""
+        _generate(facility, tmp_path)
+        package = _only_package(tmp_path)
+        if taken == "package":
+            (package / "notes.txt").write_text("Notiz", encoding="utf-8")
+        else:
+            for path in package.iterdir():
+                path.unlink()
+            package.rmdir()
+            if taken == "package file":
+                package.write_text("Notiz", encoding="utf-8")
+            else:
+                partial = tmp_path / f".{package.name}.partial"
+                partial.mkdir()
+                (partial / "notes.txt").write_text("Notiz", encoding="utf-8")
+        before = _tree(tmp_path)
+
+        with pytest.raises(CommandError, match="No package written to"):
+            _generate(facility, tmp_path)
+
+        assert _tree(tmp_path) == before
 
 
 @pytest.mark.django_db(transaction=True)
@@ -159,7 +375,10 @@ class TestGenerateDsgvoPackageUnderRls:
             with as_rls_role(rls_test_role, facility_id=context):
                 call_command("generate_dsgvo_package", facility=target.name, output_dir=str(output_dir))
 
-            written = {path.name: _body_and_hash(path.read_text(encoding="utf-8")) for path in output_dir.iterdir()}
+            written = {
+                path.name: _body_and_hash(path.read_text(encoding="utf-8"))
+                for path in _only_package(output_dir).iterdir()
+            }
             assert written == expected[target.pk], target.name
 
     @pytest.mark.parametrize("caller_context", ["none", "other facility"])
@@ -197,7 +416,10 @@ class TestGenerateDsgvoPackageUnderRls:
 
                 assert _facility_context() == value
 
-            written = {path.name: _body_and_hash(path.read_text(encoding="utf-8")) for path in output_dir.iterdir()}
+            written = {
+                path.name: _body_and_hash(path.read_text(encoding="utf-8"))
+                for path in _only_package(output_dir).iterdir()
+            }
             assert written == expected[target.pk], target.name
 
 
@@ -229,7 +451,9 @@ class TestOnePackageState:
         monkeypatch.setattr(command_module, "render_document", render_then_store_a_budget)
         call_command("generate_dsgvo_package", facility=facility.name, output_dir=str(tmp_path))
 
-        written = {path.name: _body_and_hash(path.read_text(encoding="utf-8")) for path in tmp_path.iterdir()}
+        written = {
+            path.name: _body_and_hash(path.read_text(encoding="utf-8")) for path in _only_package(tmp_path).iterdir()
+        }
         assert rendered == list(DOCUMENTS)
         assert len({digest for _, digest in written.values()}) == 1, written
         for body, _ in written.values():
@@ -247,7 +471,7 @@ class TestOnePackageState:
         call_command("generate_dsgvo_package", facility=facility.name, output_dir=str(tmp_path))
 
         assert reads == [facility.pk]
-        assert len(list(tmp_path.iterdir())) == len(DOCUMENTS)
+        assert len(list(_only_package(tmp_path).iterdir())) == len(DOCUMENTS)
 
     def test_the_settings_are_read_by_one_statement(self, tmp_path, facility, settings_obj):
         """Documents and hash take every settings value from the statement that reads the stored records."""
@@ -257,7 +481,7 @@ class TestOnePackageState:
         settings_reads = [query["sql"] for query in queries.captured_queries if "core_settings" in query["sql"]]
         assert len(settings_reads) == 1, settings_reads
         assert "EXISTS" in settings_reads[0]
-        assert len(list(tmp_path.iterdir())) == len(DOCUMENTS)
+        assert len(list(_only_package(tmp_path).iterdir())) == len(DOCUMENTS)
 
     def test_a_state_renders_only_its_own_facility(self, facility, second_facility):
         state = dsgvo_package.package_state(Facility.objects.get(pk=second_facility.pk))
@@ -308,7 +532,7 @@ class TestFacilityContextOfANestedRun:
             call_command("generate_dsgvo_package", facility=facility.name, output_dir=str(tmp_path))
 
             assert _facility_context() == value
-        assert len(list(tmp_path.iterdir())) == len(DOCUMENTS)
+        assert len(list(_only_package(tmp_path).iterdir())) == len(DOCUMENTS)
 
     def test_the_documents_still_follow_the_facility_of_the_run(self, tmp_path, facility, second_facility):
         Settings.objects.update_or_create(facility=facility, defaults={"feature_time_budget": True})
@@ -317,5 +541,5 @@ class TestFacilityContextOfANestedRun:
                 cursor.execute("SELECT set_config('app.current_facility_id', %s, true)", [str(second_facility.pk)])
             call_command("generate_dsgvo_package", facility=facility.name, output_dir=str(tmp_path))
 
-        written = (tmp_path / "verarbeitungsverzeichnis.md").read_text(encoding="utf-8")
+        written = (_only_package(tmp_path) / "verarbeitungsverzeichnis.md").read_text(encoding="utf-8")
         assert "| Zeitbudget |" in written

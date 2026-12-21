@@ -54,7 +54,7 @@ The underlying procedures cover attachments, rectification, search, case deletio
 | Art. 5(1)(e) / Art. 17 retention and deletion concept | [Deletion concept](../../src/core/dsgvo_templates/loeschkonzept.md) | [Operator] [Auditor] |
 | Arts. 13–14 / § 26 BDSG employee information | [Employee information](../../src/core/dsgvo_templates/mitarbeiter_informationspflichten.md) | [Operator] |
 | TOMs (overview) | [TOMs](../../src/core/dsgvo_templates/toms.md) | [Operator] [Auditor] |
-| App feature "GDPR package" (bundle download) | [`DSGVOPackageView`](../../src/core/views/dsgvo.py) · [`generate_dsgvo_package`](../../src/core/management/commands/generate_dsgvo_package.py) | [Operator] [Dev] |
+| App feature "GDPR package" | [`DSGVOPackageView`](../../src/core/views/dsgvo.py) (single downloads) · [`generate_dsgvo_package`](../../src/core/management/commands/generate_dsgvo_package.py) (all documents; every run creates a new directory `gdpr-package-<short name>-<ID>-<time in UTC>` below `--output-dir`, earlier packages are kept) | [Operator] [Dev] |
 
 ## D2. Public demo instance — web analytics & session recording (Refs #1604)
 
@@ -99,5 +99,5 @@ Definitions (PII, k-anonymity, k-anon retention, pseudonymization, legal hold, s
 
 <!-- translation-source: docs/datenschutz.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-11 -->
-<!-- source-hash: 39f5c11c941fa4a24d8f8e8eaa31094ff76ce750 -->
+<!-- translation-date: 2026-12-21 -->
+<!-- source-hash: 09f204277a75e11d9acef7fb80c51a55fddd5da6 -->
