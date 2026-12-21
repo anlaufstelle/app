@@ -1,8 +1,9 @@
 """Guards fuer den Cron-Sidecar und den Redis-Cache-Service (Refs #794, #795).
 
 Beide Features leben in Dateien, die keine Test-Suite sonst anfasst
-(``docker-compose.prod.yml``, ``deploy/crontab``, ``Dockerfile``). Sie tragen
-aber harte Betriebs- und DSGVO-Invarianten:
+(``docker-compose.prod.yml``, ``deploy/crontab``, ``Dockerfile``,
+``deploy/fetch_supercronic.py``). Sie tragen aber harte Betriebs- und
+DSGVO-Invarianten:
 
 * Die Jobs im Sidecar MUESSEN als BYPASSRLS-Admin-Rolle laufen, sonst filtert
   RLS sie auf 0 Zeilen bzw. sie brechen fail-loud ab (Refs #1016 A1.1) — die
@@ -21,10 +22,9 @@ gerade transitiv im Dev-Env liegt.
 
 from __future__ import annotations
 
-import hashlib
-import os
+import importlib.util
 import re
-import subprocess
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -36,6 +36,28 @@ COMPOSE_PROD = REPO_ROOT / "docker-compose.prod.yml"
 CRONTAB = REPO_ROOT / "deploy" / "crontab"
 DOCKERFILE = REPO_ROOT / "Dockerfile"
 RUNBOOK = REPO_ROOT / "docs" / "ops-runbook.md"
+
+
+@cache
+def _supercronic():
+    """``deploy/`` ist kein Python-Paket und liegt nicht auf dem PYTHONPATH
+    (der zeigt auf ``src/``) — das Build-Skript daher direkt ueber seinen Pfad
+    laden, statt es kuenstlich importierbar zu machen.
+
+    Bewusst *lazy* (nicht auf Modulebene): ``deploy/`` liegt ausserhalb von
+    ``src/`` und wird im mutmut-``mutants/``-Tree weggestrippt. Ein
+    Import-Zeit-Zugriff wuerde dort schon das Test-Listing sprengen und den
+    Mutation-Run auf null Mutanten bringen (Refs #1600, Guard in
+    ``test_architecture_guards_mutation_isolation.py``).
+    """
+    path = REPO_ROOT / "deploy" / "fetch_supercronic.py"
+    if not path.exists():  # pragma: no cover — nur im gestrippten mutants/-Tree
+        pytest.skip(f"{path} nicht vorhanden (gestrippter Baum)")
+    spec = importlib.util.spec_from_file_location("_fetch_supercronic", path)
+    assert spec is not None and spec.loader is not None, f"nicht ladbar: {path}"
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 # Der ausgelieferte Zeitplan, eingefroren gegen docs/ops-runbook.md § 3.1.
@@ -250,108 +272,75 @@ class TestRedisCacheService:
         assert "REDIS_URL: ${REDIS_URL-redis://${REDIS_PASSWORD:+:${REDIS_PASSWORD}@}redis:6379/1}" in block
 
 
-def _supercronic_stage() -> str:
-    """The Dockerfile stage that builds supercronic, without comment lines."""
-    text = DOCKERFILE.read_text(encoding="utf-8")
-    match = re.search(r"^FROM [^\n]* AS supercronic\n.*?(?=^FROM )", text, re.MULTILINE | re.DOTALL)
-    assert match is not None, "Dockerfile has no stage 'supercronic'"
-    return "\n".join(line for line in match.group().splitlines() if not line.lstrip().startswith("#"))
+class TestSupercronicPinning:
+    """``deploy/fetch_supercronic.py`` + Dockerfile-Verdrahtung."""
 
-
-def _pin(name: str) -> str:
-    match = re.search(rf"^ENV {name}=(\S+)$", _supercronic_stage(), re.MULTILINE)
-    assert match is not None, f"{name} is not pinned in the supercronic stage"
-    return match.group(1)
-
-
-class TestSupercronicBuild:
-    """supercronic is compiled in its own Dockerfile stage (Refs #3379)."""
-
-    PAYLOAD = b"source archive"
-
-    def _run_build_step(self, tmp_path: Path, checksum: str, **env: str) -> tuple[int, list[str]]:
-        """Run the real ``RUN`` instruction of the stage with stubs for the download, tar and the compiler.
-
-        Returns the exit code and the calls of ``tar`` and ``go``; checksum and shell logic are the shipped ones.
-        """
-        runs = re.findall(r"^RUN (.*?)(?<!\\)$", _supercronic_stage(), re.MULTILINE | re.DOTALL)
-        assert len(runs) == 1, "download, check and build belong into one instruction"
-        archive = tmp_path / "supercronic.tar.gz"
-        path = re.search(r"wget -q -O (\S+) ", runs[0])
-        assert path is not None, "download changed, the stubs no longer apply"
-        script = runs[0].replace("\\\n", " ").replace(path.group(1), str(archive))
-        tools, log = tmp_path / "bin", tmp_path / "calls.log"
-        tools.mkdir()
-        log.touch()
-        (tmp_path / "payload").write_bytes(self.PAYLOAD)
-        stubs = {
-            "wget": f'echo "$*" > "{tmp_path}/url"\ncp "{tmp_path}/payload" "{archive}"',
-            "tar": f'echo "tar" >> "{log}"',
-            "go": f'echo "go CGO_ENABLED=$CGO_ENABLED GOOS=$GOOS GOARCH=$GOARCH $*" >> "{log}"',
-        }
-        for name, body in stubs.items():
-            (tools / name).write_text(f"#!/bin/sh\n{body}\n")
-            (tools / name).chmod(0o755)
-        result = subprocess.run(
-            ["/bin/sh", "-c", script],
-            cwd=tmp_path,
-            env={
-                "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}",
-                "SUPERCRONIC_VERSION": _pin("SUPERCRONIC_VERSION"),
-                "SUPERCRONIC_SHA256": checksum,
-                **env,
-            },
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=30,
+    def test_version_and_checksums_are_pinned(self) -> None:
+        assert re.fullmatch(r"v\d+\.\d+\.\d+", _supercronic().SUPERCRONIC_VERSION)
+        assert set(_supercronic().SUPERCRONIC_SHA256) == {"amd64", "arm64"}, (
+            "Release-Workflow baut linux/amd64 + linux/arm64 — beide brauchen einen Pin"
         )
-        return result.returncode, log.read_text().splitlines()
+        for arch, digest in _supercronic().SUPERCRONIC_SHA256.items():
+            assert re.fullmatch(r"[0-9a-f]{64}", digest), f"kein sha256 fuer {arch}: {digest!r}"
 
-    def test_version_checksum_and_compiler_are_pinned(self) -> None:
-        assert re.fullmatch(r"v\d+\.\d+\.\d+", _pin("SUPERCRONIC_VERSION"))
-        assert re.fullmatch(r"[0-9a-f]{64}", _pin("SUPERCRONIC_SHA256"))
-        compiler = re.match(r"FROM \S+ golang:(\d+)\.(\d+)\.(\d+)-\S+@sha256:[0-9a-f]{64} AS", _supercronic_stage())
-        assert compiler is not None, "the Go image needs a full version and a digest"
-        assert tuple(int(part) for part in compiler.groups()) >= (1, 27, 5), (
-            "CVE-2026-97044 and five more findings in the Go standard library are fixed in 1.27.5"
+    def test_download_url_is_the_official_release_asset(self) -> None:
+        module = _supercronic()
+        assert module.download_url("amd64") == (
+            "https://github.com/aptible/supercronic/releases/download/"
+            f"{module.SUPERCRONIC_VERSION}/supercronic-linux-amd64"
         )
 
-    def test_tampered_archive_stops_the_build_before_unpacking(self, tmp_path: Path) -> None:
-        """A moved release tag or a manipulated download must not reach the compiler."""
-        code, calls = self._run_build_step(tmp_path, _pin("SUPERCRONIC_SHA256"))
-        assert code != 0
-        assert calls == []
-
-    @pytest.mark.parametrize("arch", ["amd64", "arm64", ""])
-    def test_matching_archive_is_compiled_for_the_target(self, tmp_path: Path, arch: str) -> None:
-        """Without TARGETARCH (classic builder) Go gets an empty value and compiles for the host."""
-        target = {"TARGETOS": "linux" if arch else "", "TARGETARCH": arch}
-        code, calls = self._run_build_step(tmp_path, hashlib.sha256(self.PAYLOAD).hexdigest(), **target)
-        assert code == 0
-        assert calls[0] == "tar"
-        version = _pin("SUPERCRONIC_VERSION")
-        assert calls[1:] == [
-            f"go CGO_ENABLED=0 GOOS={target['TARGETOS']} GOARCH={arch} build -trimpath "
-            f"-ldflags -X main.Version={version} -o /out/supercronic ."
-        ]
-        url = (tmp_path / "url").read_text()
-        assert f"https://codeload.github.com/aptible/supercronic/tar.gz/refs/tags/{version}" in url
-
-    def test_stage_declares_the_target_and_works_in_both_builders(self) -> None:
-        """The classic builder sets no BUILDPLATFORM and ignores ``ADD --checksum`` without a message."""
-        stage = _supercronic_stage()
-        assert stage.startswith("FROM --platform=${BUILDPLATFORM:-linux} "), "emulated or no build otherwise"
-        assert re.search(r"^ARG TARGETOS$", stage, re.MULTILINE)
-        assert re.search(r"^ARG TARGETARCH$", stage, re.MULTILINE), "arm64 would get the binary of the build host"
-        assert "ADD " not in stage
-
-    def test_module_check_against_go_sum_stays_on(self) -> None:
-        for switch in ("GONOSUMDB", "GONOSUMCHECK", "GOSUMDB", "GOFLAGS", "GOINSECURE", "GOPRIVATE", "-mod=mod"):
-            assert switch not in _supercronic_stage()
-
-    def test_image_contains_the_compiled_binary(self) -> None:
+    def test_dockerfile_builds_and_copies_the_pinned_binary(self) -> None:
         text = DOCKERFILE.read_text(encoding="utf-8")
-        final = text[text.index(" AS final\n") :]
-        assert "COPY --from=supercronic /out/supercronic /usr/local/bin/supercronic" in final
-        assert text.count("/usr/local/bin/supercronic") == 1
+        assert "deploy/fetch_supercronic.py" in text
+        assert "ARG TARGETARCH" in text, "ohne TARGETARCH zieht der arm64-Build das amd64-Binary"
+        assert "COPY --from=builder /build/supercronic /usr/local/bin/supercronic" in text
+
+    def test_fetch_rejects_a_tampered_artifact(self, tmp_path: Path) -> None:
+        """Kern der Zusage: ein umgehaengtes Release-Tag / MITM bricht den Build ab."""
+
+        class _FakeResponse:
+            def read(self) -> bytes:
+                return b"not-the-pinned-binary"
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        target = tmp_path / "supercronic"
+        with pytest.raises(SystemExit, match="sha256-Mismatch"):
+            _supercronic().fetch("amd64", target, opener=lambda url: _FakeResponse())
+        assert not target.exists(), "beschaedigtes Artefakt darf nicht liegen bleiben"
+
+    def test_fetch_rejects_unpinned_architecture(self, tmp_path: Path) -> None:
+        with pytest.raises(SystemExit, match="Checksumme"):
+            _supercronic().fetch("riscv64", tmp_path / "supercronic", opener=lambda url: None)
+
+    def test_fetch_writes_executable_on_checksum_match(self, tmp_path: Path) -> None:
+        import hashlib
+
+        payload = b"pretend-supercronic"
+        digest = hashlib.sha256(payload).hexdigest()
+
+        class _FakeResponse:
+            def read(self) -> bytes:
+                return payload
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+        module = _supercronic()
+        target = tmp_path / "nested" / "supercronic"
+        original = module.SUPERCRONIC_SHA256["amd64"]
+        module.SUPERCRONIC_SHA256["amd64"] = digest
+        try:
+            module.fetch("amd64", target, opener=lambda url: _FakeResponse())
+        finally:
+            module.SUPERCRONIC_SHA256["amd64"] = original
+        assert target.read_bytes() == payload
+        assert target.stat().st_mode & 0o111, "Binary muss ausfuehrbar sein"

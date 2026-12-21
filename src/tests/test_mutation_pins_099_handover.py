@@ -31,7 +31,7 @@ Drei Themen:
   Queries, ohne eines der drei Felder mindestens eine zusätzliche Query je betroffenem
   Objekt (empirisch am unveränderten Code verifiziert, siehe Testkommentare).
 
-Zwei Mutanten sind **equivalent** (kein Pin):
+Vier Mutanten sind **equivalent** (kein Pin):
 
 * ``x__collect_highlights__mutmut_104/105`` (Dict-Schlüssel ``"occurred_at"`` in der
   lokalen ``event_highlights``-Liste umbenannt): der Schlüssel wird von
@@ -39,11 +39,13 @@ Zwei Mutanten sind **equivalent** (kein Pin):
   gelesen (die Funktion liest ausschließlich ``item["type"]`` und ``item["object"]``) und
   ``event_highlights`` selbst wird nach dem Enrich-Aufruf verworfen — die Umbenennung ist
   für jeden Aufrufer unsichtbar.
-
-``x__collect_highlights__mutmut_115/116`` (Filter ``if h["type"] in ("crisis", "ban")``
-auf ``("XXcrisisXX"/"CRISIS", "ban")`` verengt) galten hier als equivalent, solange
-``enrich_events_with_preview`` Krisen-Highlights übersprang. Seit #3362 reichert sie
-sie an; ``test_handover_crisis_preview.py`` pinnt beide über die Vorschaufelder.
+* ``x__collect_highlights__mutmut_115/116`` (Filter ``if h["type"] in ("crisis", "ban")``
+  auf ``("XXcrisisXX"/"CRISIS", "ban")`` verengt, sodass Krisen-Highlights aus
+  ``event_highlights`` herausfallen): ``enrich_events_with_preview`` filtert intern
+  selbst noch einmal auf ``item["type"] in ("event", "ban")`` — "crisis" besteht diesen
+  zweiten Filter so oder so nie. Ob ein Krisen-Highlight also überhaupt an
+  ``enrich_events_with_preview`` übergeben wird, ändert nichts: es bekommt in BEIDEN
+  Fällen kein ``preview_fields``/``expanded_fields`` gesetzt.
 """
 
 from __future__ import annotations

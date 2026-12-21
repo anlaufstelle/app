@@ -98,8 +98,6 @@ Unterauftragsverarbeiter in ihrem AVV beziehungsweise in dessen § 6.
   Namen und der IP-Adresse) werden nach {{ auditlog_system_retention_months }}
   Monaten installationsweit bereinigt (0 = aus). Ein aktiver Legal Hold
   schützt Audit-Zeilen zu gesperrten Personen, Fällen und Ereignissen.
-  Die Anerkennung eines Audit-Kettenbruchs bleibt dauerhaft gespeichert, mit der
-  Person, die sie erteilt hat, ihrer IP-Adresse und der Begründung.
 - Sitzungen enden nach den konfigurierten Inaktivitäts- und Absolutfristen;
   abgelaufene Datenbank-Sitzungen werden täglich bereinigt.
 - MFA-Geräte und Wiederherstellungscodes bestehen bis Widerruf, Verbrauch oder

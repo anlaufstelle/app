@@ -361,6 +361,6 @@ def test_admin_guide_documents_registry_lookup_and_local_build_path() -> None:
     en = (REPO_ROOT / "docs" / "en" / "admin-guide.md").read_text(encoding="utf-8")
     for text in (de, en):
         assert "docker manifest inspect ghcr.io/anlaufstelle/app:<tag>" in text
-        assert "docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local ." in text
+        assert "docker build -t ghcr.io/anlaufstelle/app:local ." in text
         assert "docker run --rm --entrypoint python ghcr.io/anlaufstelle/app:local" in text
         assert "ghcr.io/anlaufstelle/app:v0.96.0" not in text

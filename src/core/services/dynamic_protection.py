@@ -160,13 +160,8 @@ def lock_dynamic_protection(facility_id, *, exclusive=False):
     lock_dynamic_protection_many([facility_id], exclusive=exclusive)
 
 
-def lock_dynamic_protection_many(facility_ids, *, exclusive=False, skip_missing=False):
-    """Acquire all gates by actual advisory key without locking FK target rows.
-
-    A facility deleted before its gate was free raises ``ValidationError``.
-    With *skip_missing* it is passed over instead, for callers that read their
-    rows again behind the gates and find them gone with it (Refs #3331).
-    """
+def lock_dynamic_protection_many(facility_ids, *, exclusive=False):
+    """Acquire all gates by actual advisory key without locking FK target rows."""
     if not connection.in_atomic_block:
         raise transaction.TransactionManagementError("Dynamic protection requires an enclosing transaction")
     facility_ids = sorted({UUID(str(value)) for value in facility_ids})
@@ -183,7 +178,7 @@ def lock_dynamic_protection_many(facility_ids, *, exclusive=False, skip_missing=
         for _key, facility_id in sorted(keys):
             cursor.execute(gate_query, [str(facility_id)])
             cursor.execute("SELECT id FROM core_facility WHERE id = %s", [facility_id])
-            if cursor.fetchone() is None and not skip_missing:
+            if cursor.fetchone() is None:
                 raise ValidationError(_("Die Einrichtung ist nicht mehr vorhanden."))
 
 

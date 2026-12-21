@@ -59,8 +59,7 @@ def event_search_queryset(facility, user, query):
         .filter(is_deleted=False, document_type__sensitivity__in=allowed_sens)
         .filter(readable_person_filter(facility))
         .filter(Q(client__pseudonym__ilike=query) | Q(search_text__ilike=query))
-        # Each card names its recording account (Refs #3367).
-        .select_related("document_type", "client", "created_by")
+        .select_related("document_type", "client")
     )
 
 

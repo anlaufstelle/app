@@ -8,7 +8,8 @@ change that judgement or can be fixed already (Refs #3379):
   within ``--days`` days (default 14, the last day included),
 * findings of the app image without a severity that already have a fix: they do not block yet, but
   may as soon as the database rates them,
-* a newer supercronic release than the pin in the ``Dockerfile``, which Dependabot does not know,
+* a newer supercronic release than the pin in ``deploy/fetch_supercronic.py``, which Dependabot does
+  not know,
 * newer vendor builds of the pinned images, with the Dependabot branch that proposes them. A fully
   specified tag (``18.7-alpine3.25``) never moves to the next version, so its rolling tag
   (``18-alpine``) is compared as well. The branches are read from this clone as of the last
@@ -45,7 +46,6 @@ SUPERCRONIC_LATEST_URL = "https://api.github.com/repos/aptible/supercronic/relea
 TIMEOUT_SECONDS = 30
 # Files with digest pins, besides the compose file and the scanner image of scan_images.py.
 DOCKERFILES = ("Dockerfile", "deploy/postgres/Dockerfile")
-SUPERCRONIC_PIN_RE = re.compile(r"^ENV SUPERCRONIC_VERSION=(\S+)$", re.MULTILINE)
 FROM_RE = re.compile(r"^FROM\s+(?:--\S+\s+)*(?P<ref>\S+@sha256:[0-9a-f]{64})", re.MULTILINE)
 FULL_TAG_RE = re.compile(r"^(?P<line>\d+(?:\.\d+)*)\.\d+(?P<variant>-[a-z]+)\d+(?:\.\d+)*$")
 
@@ -127,17 +127,11 @@ def unrated_app_findings(report: dict) -> list[str]:
 
 
 def pinned_supercronic() -> str:
-    try:
-        match = SUPERCRONIC_PIN_RE.search((ROOT / "Dockerfile").read_text(encoding="utf-8"))
-    except OSError as exc:
-        raise NotCheckableError(f"supercronic version in the Dockerfile ({exc})") from exc
-    if match is None:
-        raise NotCheckableError("supercronic version in the Dockerfile (no SUPERCRONIC_VERSION)")
-    return match.group(1)
+    return _load(ROOT / "deploy" / "fetch_supercronic.py", "fetch_supercronic_for_preview").SUPERCRONIC_VERSION
 
 
 def latest_supercronic() -> str:
-    request = urllib.request.Request(SUPERCRONIC_LATEST_URL, headers={"Accept": "application/vnd.github+json"})  # noqa: S310
+    request = urllib.request.Request(SUPERCRONIC_LATEST_URL, headers={"Accept": "application/vnd.github+json"})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
             return str(json.load(response)["tag_name"])
@@ -155,7 +149,7 @@ def newer_supercronic() -> list[str]:
     pinned, latest = pinned_supercronic(), latest_supercronic()
     if _version(latest) <= _version(pinned):
         return []
-    return [f"supercronic {latest} is available, pinned is {pinned}; raise version and checksum in the Dockerfile"]
+    return [f"supercronic {latest} is available, pinned is {pinned}; check the Go version of its binaries first"]
 
 
 def pinned_images() -> list[str]:
