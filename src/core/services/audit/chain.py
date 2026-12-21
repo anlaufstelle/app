@@ -230,6 +230,30 @@ def advisory_lock_id(facility_id) -> int | None:
         return cur.fetchone()[0]
 
 
+def lock_chains(facility_ids) -> list:
+    """Take the chain locks of *facility_ids* in key order and return the ids in that order (Refs #3331).
+
+    ``None`` stands for the system chain. A transaction that writes audit
+    rows to several chains calls this before its FIRST audit row. From that
+    row on it holds ROW EXCLUSIVE on ``core_auditlog`` and must not wait for
+    another chain lock: the audit prune holds the lock of its chain and then
+    needs SHARE ROW EXCLUSIVE on the table, so both would wait for each other
+    (Refs #3258). Writing a row takes the lock of its chain again, which the
+    transaction then holds already.
+
+    The order is the one of the actual lock keys, see
+    :func:`advisory_lock_id`; colliding keys fall back to the facility id.
+    The locks last until the transaction, or the savepoint they were taken
+    in, ends. Databases other than PostgreSQL have no chain lock.
+    """
+    ordered = sorted(set(facility_ids), key=lambda facility_id: (advisory_lock_id(facility_id) or 0, str(facility_id)))
+    if connection.vendor == "postgresql":
+        with connection.cursor() as cur:
+            for facility_id in ordered:
+                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [advisory_lock_name(facility_id)])
+    return ordered
+
+
 def assign_chain_fields(instance) -> None:
     """Setzt ``prev_hash``/``entry_hash`` (und sichert streng monoton steigende
     Zeitstempel pro Facility) fuer eine neue ``AuditLog``-Zeile.
@@ -346,7 +370,9 @@ class ChainAcknowledgements:
         HMAC covers the acknowledged break, unlike the row id, which a
         restore may change. The observed predecessor is kept as well, so a
         gap acknowledged again after it grew stays distinguishable from the
-        first acknowledgement once the audit rows have expired.
+        first acknowledgement. The prune keeps the acknowledgement rows
+        (Refs #3255); the anchor still tells them apart if rows are removed
+        past the prune.
         """
         entries: dict[str, dict] = {}
         for row in self.rows:

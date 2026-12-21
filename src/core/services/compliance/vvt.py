@@ -318,9 +318,7 @@ PROCESSING_ACTIVITIES = [
             "Aufbewahrungslauf (siehe Speicherfrist)."
         ),
         "legal_basis": _(
-            "DSGVO Art. 32 (Sicherheit der Verarbeitung) i.V.m. Art. 5 "
-            "Abs. 2 (Rechenschaftspflicht). § 80 SGB X "
-            "(Datensicherheit)."
+            "Art. 6 Abs. 1 lit. c DSGVO i. V. m. Art. 32 und Art. 5 Abs. 2 DSGVO sowie Art. 6 Abs. 1 lit. f DSGVO"
         ),
         "data_categories": [
             _("Benutzerkennung (User-ID, Username)"),

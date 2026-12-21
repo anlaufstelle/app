@@ -12,12 +12,12 @@
   "devDependencies": {
     "@alpinejs/csp": "3.17.6",
     "@tailwindcss/cli": "^4.3.5",
-    "chart.js": "4.6.2",
+    "chart.js": "4.6.3",
     "dexie": "4.4.7",
     "esbuild": "0.28.2",
-    "fake-indexeddb": "6.2.8",
+    "fake-indexeddb": "6.2.9",
     "htmx.org": "2.0.11",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "tailwindcss": "^4.3.5",
     "vitest": "5.1.2"
   },
