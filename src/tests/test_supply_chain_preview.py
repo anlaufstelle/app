@@ -158,6 +158,20 @@ class TestSupercronic:
         assert code == 0
         assert (f"supercronic {latest} is available, pinned is v0.2.51" in out) is newer
 
+    def test_pin_is_read_from_the_dockerfile(self, preview):
+        dockerfile = (REPO_ROOT / "Dockerfile").read_text(encoding="utf-8")
+        assert f"\nENV SUPERCRONIC_VERSION={preview.pinned_supercronic()}\n" in dockerfile
+
+    def test_missing_pin_is_not_checkable(self, preview, tmp_path, capsys, monkeypatch):
+        monkeypatch.setattr(preview, "ROOT", tmp_path)
+        monkeypatch.setattr(preview, "newer_vendor_images", lambda not_checkable: [])
+        for content in (None, "FROM scratch\n"):
+            if content is not None:
+                (tmp_path / "Dockerfile").write_text(content)
+            code, out = _run(preview, tmp_path, capsys, _report())
+            assert code == 2
+            assert "not checkable: supercronic version in the Dockerfile" in out
+
     def test_network_error_is_not_checkable(self, tmp_path, capsys, monkeypatch):
         module = _load(PREVIEW, "supply_chain_preview_network")
 

@@ -583,10 +583,11 @@ then “warning” with a pointer to the cron logs.
 daemonize themselves away (the container would have no foreground process), log to
 syslog instead of stdout (no `docker compose -f docker-compose.prod.yml logs`), and need setuid bits that
 collide with `no-new-privileges` + `cap_drop: ALL`. supercronic is a
-statically linked Go binary that addresses exactly these points. It gets
-pinned by version and sha256 into the image
-([`deploy/fetch_supercronic.py`](https://github.com/anlaufstelle/app/blob/main/deploy/fetch_supercronic.py),
-verified in the Docker builder).
+statically linked Go binary that addresses exactly these points. The image build
+compiles it in its own stage of the
+[`Dockerfile`](https://github.com/anlaufstelle/app/blob/main/Dockerfile) from the
+vendor's source archive; version, sha256 of the archive and Go image are pinned
+there. A differing checksum aborts the build.
 
 **DB role:** All jobs in the sidecar run as the **admin role** (BYPASSRLS) — the
 service sets `POSTGRES_USER=${POSTGRES_ADMIN_USER}` for this. Outside of an
@@ -3608,4 +3609,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-20 -->
-<!-- source-hash: a6eac6cd2550886d6ab1f78f5cfdf8e97b701bac -->
+<!-- source-hash: 74908add64a57279481595889f6f4d0973e84722 -->

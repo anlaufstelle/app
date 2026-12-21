@@ -133,8 +133,10 @@ python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().
 Wer denselben Stand wie `docker-compose.prod.yml` ohne Registry-Zugriff verwenden möchte, baut das Image aus dem mitgelieferten `Dockerfile` im Installationsverzeichnis:
 
 ```bash
-docker build -t ghcr.io/anlaufstelle/app:local .
+docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local .
 ```
+
+Ohne `--no-cache-filter final` kommt die Schicht mit den Debian-Updates bei einem späteren Bau aus dem Cache, und das Image trägt alte Debian-Pakete. Die Option braucht Docker Buildx; ohne Buildx verwenden Sie stattdessen `--no-cache`.
 
 Setzen Sie anschließend `APP_VERSION='local'` in der `.env` und wiederholen Sie den Verschlüsselungsschlüssel-Schritt mit dem lokal gebauten Tag:
 

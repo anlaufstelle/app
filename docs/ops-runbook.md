@@ -585,10 +585,11 @@ Verweis auf die Cron-Logs.
 daemonisieren sich weg (Container haette keinen Vordergrundprozess), loggen nach
 Syslog statt stdout (kein `docker compose -f docker-compose.prod.yml logs`) und brauchen setuid-Bits, die
 mit `no-new-privileges` + `cap_drop: ALL` kollidieren. supercronic ist ein
-statisch gelinktes Go-Binary, das genau diese Punkte adressiert. Es kommt
-versions- und sha256-gepinnt ins Image
-([`deploy/fetch_supercronic.py`](https://github.com/anlaufstelle/app/blob/main/deploy/fetch_supercronic.py),
-im Docker-Builder verifiziert).
+statisch gelinktes Go-Binary, das genau diese Punkte adressiert. Der Image-Build
+übersetzt es in einer eigenen Stufe des
+[`Dockerfile`](https://github.com/anlaufstelle/app/blob/main/Dockerfile) aus dem
+Quellarchiv des Herstellers; Version, sha256 des Archivs und Go-Image sind dort
+gepinnt. Eine abweichende Prüfsumme bricht den Build ab.
 
 **DB-Rolle:** Alle Jobs im Sidecar laufen als **Admin-Rolle** (BYPASSRLS) — der
 Service setzt dafuer `POSTGRES_USER=${POSTGRES_ADMIN_USER}`. Ausserhalb eines

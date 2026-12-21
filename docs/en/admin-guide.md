@@ -135,8 +135,10 @@ python3 -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().
 Anyone who wants the same state as `docker-compose.prod.yml` without registry access builds the image from the delivered `Dockerfile` in the installation directory:
 
 ```bash
-docker build -t ghcr.io/anlaufstelle/app:local .
+docker build --pull --no-cache-filter final -t ghcr.io/anlaufstelle/app:local .
 ```
+
+Without `--no-cache-filter final`, the layer with the Debian updates comes from the cache in a later build, and the image carries outdated Debian packages. The option requires Docker Buildx; without Buildx, use `--no-cache` instead.
 
 Then set `APP_VERSION='local'` in the `.env` file and repeat the encryption key step with the locally built tag:
 
@@ -2870,5 +2872,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 4c08eef6dc3cab3f7384ea3e1ad08c5e476e2821 -->
+<!-- source-hash: 68f61b217cdd86c98ebfee6bfe681eeccdec6366 -->
 <!-- translation-date: 2026-12-20 -->
