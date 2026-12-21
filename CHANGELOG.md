@@ -24,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Konten löschen in der Django-Administration** (#3331) — Verweisen Protokoll, Verlauf oder eine Aufbewahrungssperre auf ein Konto, nennt die Oberfläche den Grund und rät zum Deaktivieren; die Sammellöschung überspringt es. Löschungen und Sammelaktionen sind besser vor Blockaden durch gleichzeitige Vorgänge geschützt.
 - **MFA-Pflicht für mehrere Konten** (#3346) — Die Systemadministration kann die Zwei-Faktor-Anmeldung in der Benutzerliste wieder für mehrere Konten auf einmal verpflichtend setzen, auch über Einrichtungen hinweg und für Konten ohne Einrichtung. Bisher brach die Aktion mit einem Serverfehler ab.
 - **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten, und nennt den Grund. Wird in der Konfiguration während des Löschens ein Eintrag gespeichert, erscheint die übliche Ablehnung statt eines Serverfehlers.
+- **Vorschau bei Krisengesprächen in der Übergabe** (#3362) — Hervorgehobene Krisengespräche zeigen in der Übergabe wie Hausverbote die Vorschau, lassen sich aufklappen und verlinken auf den Eintrag. Es erscheinen nur Felder, die die Rolle lesen darf.
 
 ## [0.99.15] - 2026-12-18
 
