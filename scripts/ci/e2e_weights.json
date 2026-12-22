@@ -141,6 +141,7 @@
   "test_offline_dst_fold.py": 37.746,
   "test_offline_edit_conflict.py": 72.454,
   "test_offline_form_relogin_replay.py": 22.829,
+  "test_offline_late_person_answer.py": 23.799,
   "test_offline_login_bootstrap.py": 45.945,
   "test_offline_min_modules_load.py": 3.824,
   "test_offline_multidevice.py": 11.39,

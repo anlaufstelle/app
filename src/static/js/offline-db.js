@@ -85,6 +85,14 @@
     // Refs #1520/#1499: das Facility-Bundle ist ein Singleton (genau eine
     // Facility pro Session) -> fixer Primaerkey, kein pk-Fan-out.
     const FACILITY_ROW_KEY = "self";
+    // Refs #3349: a person request leaves a plaintext control row in `meta`
+    // (key = prefix + person ID + random value, value = start time) until its
+    // answer is stored or dropped. Removing the copy deletes these rows for the
+    // person, and an answer whose row is gone is not stored (offline-bundles.js).
+    // Rows of answers that never arrived (closed tab) are removed after an hour
+    // by `purgeExpired`; a later answer to such a request is only discarded.
+    const CLIENT_REQUEST_PREFIX = "clientRequest:";
+    const CLIENT_REQUEST_MAX_AGE_MS = 60 * 60 * 1000;
 
     if (typeof Dexie === "undefined") {
         // eslint-disable-next-line no-console
@@ -388,6 +396,13 @@
         // (#1351-M8).
         // Drafts with updatedAt < cutoff
         await db.drafts.where("updatedAt").below(cutoff).delete();
+        // Refs #3349: request markers left behind by answers that never arrived.
+        const requestCutoff = ts - CLIENT_REQUEST_MAX_AGE_MS;
+        await db.meta
+            .where("key")
+            .startsWith(CLIENT_REQUEST_PREFIX)
+            .filter((row) => !(row.value && row.value.startedAt > requestCutoff))
+            .delete();
         // F-04 (#1110): Klientel-/Case-/Event-Bundles tragen `expiresAt` im
         // verschluesselten Envelope des `clients`-Records (kein Index). Jeden
         // abgelaufenen Bundle-Spiegel (clients/cases/clean-events) verwerfen —
@@ -404,6 +419,9 @@
      * Ein Decrypt-Fehler (Key rotiert/Salt gewechselt) ist selbst ein
      * Invalidierungsgrund -> Auto-Discard. Bundles ohne `expiresAt`
      * (Altdaten vor diesem Feld) bleiben unangetastet.
+     *
+     * Refs #3349: decrypting runs outside a transaction. A copy stored again
+     * in the meantime is newer than the one checked here and stays.
      */
     async function purgeExpiredBundles(now) {
         const crypto = _crypto();
@@ -428,7 +446,7 @@
                 // Refs #1838: removeOfflineClient lebt in offline-bundles.js — Aufloesung
                 // zur Callzeit ueber die Fassade (Duck-Typing-Muster des Bestands;
                 // der Aufruf passiert nie waehrend des Parse).
-                await window.offlineStore.removeOfflineClient(row.pk, { force: true });
+                await window.offlineStore.removeOfflineClient(row.pk, { force: true, expected: row });
                 continue;
             }
             if (_isExpired(envelope.expiresAt, ts)) {
@@ -436,7 +454,7 @@
                 // Arbeit — ohne force bleiben modified/new/conflict/dead
                 // Events erhalten, nur der Server-Spiegel (clients/cases/
                 // clean-events) faellt weg.
-                await window.offlineStore.removeOfflineClient(row.pk);
+                await window.offlineStore.removeOfflineClient(row.pk, { expected: row });
             }
         }
     }
@@ -713,7 +731,7 @@
     //      Hosentraeger, deckt exotische Timer-Unterdrueckung ab).
     // Ein spaeter injiziertes Skript findet weder den Slot noch die
     // Primitive; die Fassade selbst traegt NIE Krypto-Interna (vitest-Pins:
-    // offline-store-split.test.mjs). Der Slot traegt NUR die 14 von den
+    // offline-store-split.test.mjs). Der Slot traegt NUR die 15 von den
     // Schwestern tatsaechlich destrukturierten Schluessel und ist
     // eingefroren — wer ihn abgreift, bekommt nicht mehr als noetig und
     // kann ihn nicht als Schmuggelpfad mutieren.
@@ -731,6 +749,7 @@
         _UNSYNCED_EVENT_STATUS,
         FACILITY_ROW_KEY,
         FACILITY_BUNDLE_SCHEMA_VERSION,
+        CLIENT_REQUEST_PREFIX,
         putEncrypted,
         getDecrypted,
         listDecrypted,

@@ -701,7 +701,11 @@ describe("legal holds during offline work", () => {
         });
         expect(feed.find(e => e.pk === PK_OTHER).active_legal_hold).not.toBe(true);
         expect(component.data.workitems[0].can_edit_ui).toBe(false);
-        await store.saveClientBundle(original);
+        // The lifted hold arrives with a later server copy; an older one is
+        // no longer stored over a newer copy (Refs #3349).
+        const lifted = bundle();
+        lifted.assignable_users = original.assignable_users;
+        await store.saveClientBundle(lifted);
         await component.load();
         expect(component.canCreateWorkItem).toBe(true);
         expect(eventByPk(PK_EVENT).can_edit_ui).toBe(true);

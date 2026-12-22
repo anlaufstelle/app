@@ -40,6 +40,8 @@ const EXPECTED_FACADE_KEYS = [
     "listOfflineEventsAggregated",
     "listOfflineWorkItemsAggregated",
     "removeOfflineClient",
+    "beginClientRequest",
+    "endClientRequest",
     "isClientOffline",
     "countOfflineClients",
     "revalidateCachedClient",

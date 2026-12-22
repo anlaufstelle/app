@@ -21,6 +21,8 @@ it("reports a hanging registration after saving the bundle while revocation is s
         countOfflineClients: async () => 1,
         isClientOffline: async () => true,
         getOfflineClient: async () => ({}),
+        beginClientRequest: async () => "clientRequest:one:test",
+        endClientRequest: async () => {},
         saveClientBundle: async () => { phases.savedAt = Date.now(); return {}; },
     });
     vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => {

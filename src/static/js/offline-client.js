@@ -51,6 +51,59 @@
         }
     }
 
+    async function _fetchAndStore(store, clientPk) {
+        const currentCount = await store.countOfflineClients();
+        const already = await store.isClientOffline(clientPk);
+        // Refs #1828: das Limit lebt nur noch in offline-store.js
+        // (window.offlineStore.MAX_OFFLINE_CLIENTS) statt als zweite Kopie hier.
+        if (!already && currentCount >= store.MAX_OFFLINE_CLIENTS) {
+            const err = new Error(
+                "Offline-Cache-Limit erreicht (" + store.MAX_OFFLINE_CLIENTS + " Klientel)."
+            );
+            err.name = "OfflineLimitError";
+            throw err;
+        }
+
+        const csrf = _csrfFromMeta();
+        const headers = { Accept: "application/json" };
+        if (csrf) headers["X-CSRFToken"] = csrf;
+
+        // Refs #3349: marker before the request, see offline-bundles.js. If it
+        // cannot be stored (full device), the server is still asked and its
+        // refusal is reported; a copy is not stored without a marker.
+        let request = null;
+        let markerError = null;
+        try {
+            request = await store.beginClientRequest(clientPk);
+        } catch (error) {
+            markerError = error;
+        }
+        try {
+            const response = await fetch(_bundleUrl(clientPk), {
+                method: "GET",
+                credentials: "same-origin",
+                headers: headers,
+            });
+            if (!response.ok) {
+                const err = new Error("BundleFetchFailed:" + response.status);
+                err.name = "BundleFetchError";
+                err.status = response.status;
+                throw err;
+            }
+            if (markerError) throw markerError;
+            const bundle = await response.json();
+            // Refs #1410 (a): Content-ETag der Erst-Mitnahme mitspeichern, damit die
+            // spaetere periodische Revalidierung bedingt (If-None-Match) fragen und
+            // bei unveraendertem Bundle einen 304 (statt vollem Re-Download) bekommen
+            // kann.
+            const etag = response.headers.get("ETag");
+            const saveResult = await store.saveClientBundle(bundle, etag, request);
+            return { bundle: bundle, saveResult: saveResult };
+        } finally {
+            await store.endClientRequest(request);
+        }
+    }
+
     async function takeClientOffline(clientPk) {
         if (!window.crypto_session) {
             throw new Error("CryptoSessionNotLoaded");
@@ -73,40 +126,20 @@
         }
 
         const store = _store();
-        const currentCount = await store.countOfflineClients();
-        const already = await store.isClientOffline(clientPk);
-        // Refs #1828: das Limit lebt nur noch in offline-store.js
-        // (window.offlineStore.MAX_OFFLINE_CLIENTS) statt als zweite Kopie hier.
-        if (!already && currentCount >= store.MAX_OFFLINE_CLIENTS) {
-            const err = new Error(
-                "Offline-Cache-Limit erreicht (" + store.MAX_OFFLINE_CLIENTS + " Klientel)."
-            );
-            err.name = "OfflineLimitError";
+        let taken = await _fetchAndStore(store, clientPk);
+        // Refs #3349: the answer was discarded because the copy was invalidated
+        // after the request started or a newer copy is stored. One new request
+        // is authorized anew; if it is discarded as well, the caller shows its
+        // usual failure message.
+        if (taken.saveResult && taken.saveResult.stored === false) {
+            taken = await _fetchAndStore(store, clientPk);
+        }
+        if (taken.saveResult && taken.saveResult.stored === false) {
+            const err = new Error("BundleDiscarded");
+            err.name = "BundleDiscardedError";
             throw err;
         }
-
-        const csrf = _csrfFromMeta();
-        const headers = { Accept: "application/json" };
-        if (csrf) headers["X-CSRFToken"] = csrf;
-
-        const response = await fetch(_bundleUrl(clientPk), {
-            method: "GET",
-            credentials: "same-origin",
-            headers: headers,
-        });
-        if (!response.ok) {
-            const err = new Error("BundleFetchFailed:" + response.status);
-            err.name = "BundleFetchError";
-            err.status = response.status;
-            throw err;
-        }
-        const bundle = await response.json();
-        // Refs #1410 (a): Content-ETag der Erst-Mitnahme mitspeichern, damit die
-        // spaetere periodische Revalidierung bedingt (If-None-Match) fragen und
-        // bei unveraendertem Bundle einen 304 (statt vollem Re-Download) bekommen
-        // kann.
-        const etag = response.headers.get("ETag");
-        const saveResult = await store.saveClientBundle(bundle, etag);
+        const { bundle, saveResult } = taken;
         await _emitCountEvent();
         // Refs #2730: the bundle is saved; do not hold its notice behind the
         // exclusive revocation lock. The sync-orchestrator still checks and reports

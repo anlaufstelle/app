@@ -31,10 +31,77 @@
         _isQuotaError,
         FACILITY_ROW_KEY,
         FACILITY_BUNDLE_SCHEMA_VERSION,
+        CLIENT_REQUEST_PREFIX,
         listDecrypted,
         getDecrypted,
         _UNSYNCED_EVENT_STATUS,
     } = _internals;
+
+    /*
+     * Refs #3349: request markers. Every request for a person bundle first
+     * stores a marker (see CLIENT_REQUEST_PREFIX in offline-db.js). Each
+     * removal that invalidates the copy deletes all markers of the person in
+     * the same transaction, and `saveClientBundle` stores an answer only while
+     * the marker of its request still exists. IndexedDB orders transactions
+     * across tabs as well, so an answer requested before a 401/404/410, a
+     * revocation, the expiry cleanup, a removal by the user or a logout cannot
+     * bring the person back. A request started afterwards gets a new marker.
+     *
+     * A device without free storage cannot store a marker, but it can still
+     * delete. The marker therefore never decides whether the server is asked:
+     * without one the request is sent, a refusal removes the copy as usual,
+     * and only a new copy is not stored.
+     */
+    function _clientRequestPrefix(pk) {
+        return CLIENT_REQUEST_PREFIX + String(pk).toLowerCase() + ":";
+    }
+
+    // Rejects when the marker cannot be stored, on a full device with the same
+    // QuotaExceededError as `saveClientBundle`.
+    async function beginClientRequest(pk) {
+        const random = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+            byte.toString(16).padStart(2, "0")
+        ).join("");
+        const request = _clientRequestPrefix(pk) + random;
+        try {
+            await db.meta.put({ key: request, value: { startedAt: Date.now() } });
+        } catch (e) {
+            if (_isQuotaError(e)) {
+                const quotaErr = new Error("OfflineQuotaExceeded");
+                quotaErr.name = "QuotaExceededError";
+                throw quotaErr;
+            }
+            throw e;
+        }
+        return request;
+    }
+
+    // Drops the marker once the answer is handled. A marker left behind is
+    // removed by `purgeExpired`, so a failed delete is not reported.
+    async function endClientRequest(request) {
+        if (typeof request !== "string" || !request.startsWith(CLIENT_REQUEST_PREFIX)) return;
+        try {
+            await db.meta.delete(request);
+        } catch (_e) {
+            // left for purgeExpired
+        }
+    }
+
+    /*
+     * Refs #3349: server time of a copy in microseconds since the epoch. The
+     * server writes up to six fraction digits, Date.parse keeps three. A value
+     * that cannot be read gives null and decides nothing.
+     */
+    const SERVER_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6})\d*)?(?:Z|([+-])(\d{2}):(\d{2}))$/;
+
+    function _serverTimeMicros(value) {
+        const parts = typeof value === "string" ? SERVER_TIME.exec(value) : null;
+        if (!parts) return null;
+        const [, year, month, day, hour, minute, second, fraction = "", sign, offsetHours, offsetMinutes] = parts;
+        let seconds = Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) / 1000;
+        if (sign) seconds -= (sign === "-" ? -1 : 1) * (+offsetHours * 3600 + +offsetMinutes * 60);
+        return seconds * 1e6 + Number(fraction.padEnd(6, "0"));
+    }
 
     /*
      * Save a full offline client bundle produced by the server:
@@ -44,8 +111,14 @@
      * under the session key. The `clients` row also stores the list of
      * document types and workitems in its `data` envelope, so reading a
      * client is a single decrypt even for rarely-visited records.
+     *
+     * Refs #3349: `request` is the marker from `beginClientRequest`. With a
+     * marker, nothing is written once it is gone, and the result reports
+     * `stored: false`; the stored marker is used up by the write. An answer
+     * the server made before the stored copy is not written either; the
+     * stored copy keeps its ETag.
      */
-    async function saveClientBundle(bundle, etag = null) {
+    async function saveClientBundle(bundle, etag = null, request = null) {
         const crypto = _crypto();
         const pk = bundle.client && bundle.client.pk;
         if (!pk) throw new Error("MalformedBundle");
@@ -103,13 +176,31 @@
         // faelschlich als „vollstaendig" rendert). Innerhalb der Transaktion
         // ausschliesslich IDB-Operationen (kein WebCrypto-`await`, s.o.).
         let survivingEdits = 0;
+        let stored = true;
         try {
-            await db.transaction("rw", db.clients, db.cases, db.events, async () => {
+            await db.transaction("rw", db.clients, db.cases, db.events, db.meta, async () => {
+                // Refs #3349: the copy was invalidated after the request started.
+                if (request !== null && (!request.startsWith(_clientRequestPrefix(pk)) || !(await db.meta.get(request)))) {
+                    stored = false;
+                    return;
+                }
+                // Refs #3349: the server time of the copies decides, not the
+                // order in which the answers arrive.
+                const current = await db.clients.get(pk);
+                const storedAt = _serverTimeMicros(current && current.generatedAt);
+                const answerAt = _serverTimeMicros(bundle.generated_at);
+                if (storedAt !== null && answerAt !== null && storedAt > answerAt) {
+                    stored = false;
+                    return;
+                }
+                if (request !== null) await db.meta.delete(request);
+
                 // Remove stale per-client state in case of a re-sync (Refs
                 // #1353: Re-Take ist KEIN Sicherheits-Purge — ohne force
                 // ueberleben unsynced Events dieses Klienten). Joint via
                 // Dexie-Zone dieselbe Transaktion (nur IDB-Operationen).
-                await removeOfflineClient(pk);
+                // Replacing the copy keeps other running requests valid (Refs #3349).
+                await _removeClientRows(pk, false, false);
 
                 // Refs #1353 (Ueberschreib-Falle): Nach dem non-force-Remove
                 // koennen noch unsynced events-Rows dieses Klienten
@@ -146,11 +237,14 @@
                 // fetches the bundle in full and restores the record once the
                 // edit is sent or discarded (Refs #3316).
                 const skipsServerRecord = eventRows.some((row) => survivingUnsyncedPks.has(row.pk));
+                // Refs #3349: the server time, plaintext like the ETag and not
+                // indexed, so the next answer can be compared before a write.
                 await db.clients.put({
                     pk: pk,
                     lastSynced: now,
                     data: clientEnvelope,
                     etag: skipsServerRecord ? null : etag || null,
+                    generatedAt: typeof bundle.generated_at === "string" ? bundle.generated_at : null,
                 });
                 for (const row of caseRows) {
                     await db.cases.put(row);
@@ -178,7 +272,7 @@
         // Refs #1351/#1385 (M8/Task 4): Re-Take-Rueckmeldung — wie viele
         // ungesyncte Aenderungen dieses Klienten den (Re-)Sync ueberlebt
         // haben (Anzeige "<N> lokale Aenderungen beibehalten" im Aufrufer).
-        return { survivingEdits: survivingEdits };
+        return { survivingEdits: survivingEdits, stored: stored };
     }
 
     /*
@@ -464,7 +558,8 @@
             // purgeExpiredBundles, sonst blieben cases dieses Klienten als
             // verwaiste Chiffrate liegen (die pk wird ohne clients-Row nie
             // wieder besucht) (#576/F-03, Refs #1352).
-            await removeOfflineClient(pk, { force: true });
+            // A copy stored again while this one was decrypted stays (Refs #3349).
+            await removeOfflineClient(pk, { force: true, expected: row });
             return null;
         }
 
@@ -478,7 +573,8 @@
         // (revalidateCachedClients) bzw. ein erneutes "Offline mitnehmen"
         // schreibt ohnehin ein frisches Bundle mit aktueller Version.
         if (_isSchemaMismatch(envelope.schemaVersion)) {
-            await removeOfflineClient(pk);
+            // A running request brings the current version (Refs #3349).
+            await removeOfflineClient(pk, { invalidate: false, expected: row });
             return null;
         }
 
@@ -488,7 +584,7 @@
         // faellt weg, unsynced Events dieses Klienten bleiben erhalten und
         // sind hier bewusst NICHT Teil von "so tun, als sei nichts gecacht".
         if (_isExpired(envelope.expiresAt)) {
-            await removeOfflineClient(pk);
+            await removeOfflineClient(pk, { expected: row });
             return includeStatus ? {unavailableReason: "expired"} : null;
         }
 
@@ -831,9 +927,31 @@
      * Altdaten) — unsynced Events bleiben erhalten. Mit `{force: true}`
      * gilt weiterhin das alte Verhalten: restlos alles weg, fuer die vier
      * oben genannten erlaubten Loeschgruende.
+     *
+     * Refs #3349: one transaction, which by default also deletes the request
+     * markers of the person, so no answer requested before is stored.
+     * `invalidate: false` keeps them where the copy only has an old layout.
+     * With `expected` (a clients row read before), nothing is removed unless
+     * the stored row is still that one.
      */
     async function removeOfflineClient(pk, opts) {
         const force = !!(opts && opts.force);
+        const invalidate = !(opts && opts.invalidate === false);
+        const expected = opts && opts.expected;
+        const tables = [db.clients, db.cases, db.events];
+        if (invalidate) tables.push(db.meta);
+        await db.transaction("rw", tables, async () => {
+            if (expected) {
+                const current = await db.clients.get(pk);
+                if (!current || JSON.stringify(current.data) !== JSON.stringify(expected.data)) return;
+            }
+            await _removeClientRows(pk, force, invalidate);
+        });
+    }
+
+    // Runs inside the caller's transaction; `saveClientBundle` replaces the
+    // copy without invalidating other running requests.
+    async function _removeClientRows(pk, force, invalidate) {
         await db.clients.delete(pk);
         await db.cases.where("clientPk").equals(pk).delete();
         if (force) {
@@ -844,6 +962,9 @@
                 .equals(pk)
                 .filter((e) => !e.localStatus || e.localStatus === "clean")
                 .delete();
+        }
+        if (invalidate) {
+            await db.meta.where("key").startsWith(_clientRequestPrefix(pk)).delete();
         }
     }
 
@@ -975,7 +1096,36 @@
         return _hasUnsyncedEvents(pk);
     }
 
+    /*
+     * Refs #3349: the marker is stored before the stored ETag is read. An
+     * answer discarded because the copy was invalidated in the meantime or is
+     * newer than the answer gives "discarded"; it does not count as refreshed.
+     * Without a marker a new copy is not stored and gives "error", as when the
+     * copy itself cannot be written.
+     */
     async function revalidateCachedClient(pk) {
+        return _revalidateWithRequest(pk, false);
+    }
+
+    // The batch refreshes only copies that are still stored once the marker
+    // exists: a person removed while earlier persons were fetched stays
+    // removed ("missing", not counted).
+    async function _revalidateWithRequest(pk, storedOnly) {
+        let request = null;
+        try {
+            request = await beginClientRequest(pk);
+        } catch (_e) {
+            // No marker, e.g. a full device: ask the server all the same.
+        }
+        try {
+            if (storedOnly && !(await db.clients.get(pk))) return "missing";
+            return await _revalidateCachedClient(pk, request);
+        } finally {
+            await endClientRequest(request);
+        }
+    }
+
+    async function _revalidateCachedClient(pk, request) {
         // Refs #1410 (a): gespeicherten Content-ETag lesen und als
         // ``If-None-Match`` mitschicken. Trifft er serverseitig, antwortet der
         // Endpoint 304 (kein Body) und wir sparen die volle Bundle-Uebertragung.
@@ -1045,13 +1195,15 @@
         // edit, as when the person is taken offline again (Refs #1353).
 
         if (response.ok) {
+            // `saveClientBundle` without a marker would store the copy unchecked.
+            if (request === null) return "error";
             try {
                 const bundle = await response.json();
                 // Refs #1410 (a): neuen ETag mitspeichern, damit die naechste
                 // Revalidierung wieder bedingt fragen kann.
                 const newEtag = response.headers.get("ETag");
-                await saveClientBundle(bundle, newEtag);
-                return "refreshed";
+                const saved = await saveClientBundle(bundle, newEtag, request);
+                return saved.stored ? "refreshed" : "discarded";
             } catch (_e) {
                 return "error";
             }
@@ -1067,7 +1219,7 @@
         let ratelimited = false;
         let archived = false;
         for (const row of rows) {
-            const result = await revalidateCachedClient(row.pk);
+            const result = await _revalidateWithRequest(row.pk, true);
             if (result === "archived") {
                 // Refs #2067: der erste Treffer hat den GESAMTEN lokalen
                 // Bestand gewiped — jede weitere Runde liefe gegen bereits
@@ -1301,6 +1453,9 @@
         listOfflineEventsAggregated: listOfflineEventsAggregated,
         listOfflineWorkItemsAggregated: listOfflineWorkItemsAggregated,
         removeOfflineClient: removeOfflineClient,
+        // Refs #3349 — request markers for person requests
+        beginClientRequest: beginClientRequest,
+        endClientRequest: endClientRequest,
         isClientOffline: isClientOffline,
         countOfflineClients: countOfflineClients,
         // F-10 (#1110) — Re-Validierung gegen den Server beim Online-Kontakt
