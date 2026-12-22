@@ -6,7 +6,15 @@ it. The deletion of such an account used to end in the error of the database.
 Now the admin gets an answer that points at the deactivation: one message for
 a single account, one counting warning for a bulk deletion, which goes on with
 the other accounts.
+
+Only the system administration, which sees every facility, learns the reason.
+A facility admin gets one answer for every reason: the entries may be those
+of a facility the account has left, and row level security hides them.
 """
+
+import html
+import re
+import uuid
 
 import pytest
 from django.contrib import messages as message_levels
@@ -19,14 +27,18 @@ from core.admin.mixins import DeletionRefusedError
 from core.admin.users import UserAdmin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import (
+    Activity,
     AuditLog,
+    Case,
     Client,
     DocumentType,
+    Episode,
     Event,
     EventHistory,
     KnowledgeArticle,
     KnowledgeArticleRevision,
     LegalHold,
+    PersonalNote,
     Settings,
     User,
 )
@@ -40,6 +52,7 @@ from tests.test_admin_deletion_lock_order import (
     _deletion_rows,
     _logged_deletions,
     _notices,
+    _proof,
 )
 from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
 
@@ -57,6 +70,7 @@ _HELD_ARTICLE = (
     "Dieses Konto lässt sich nicht löschen, weil für einen seiner Wissensartikel eine aktive "
     "Aufbewahrungssperre besteht. Deaktivieren Sie es stattdessen."
 )
+_NO_REASON = "Dieses Konto lässt sich nicht löschen. Deaktivieren Sie es stattdessen."
 
 
 def _passed_over(count):
@@ -64,6 +78,13 @@ def _passed_over(count):
         message_levels.WARNING,
         f"{count} Benutzer nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder "
         "Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen.",
+    )
+
+
+def _passed_over_without_reason(count):
+    return (
+        message_levels.WARNING,
+        f"{count} Benutzer nicht gelöscht. Deaktivieren Sie solche Konten stattdessen.",
     )
 
 
@@ -138,31 +159,37 @@ def _assert_kept(account):
     assert _deletion_rows(account.pk) == []
 
 
+@pytest.fixture(params=["admin_user", "super_admin_user"])
+def administrator(request):
+    return request.getfixturevalue(request.param)
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("evidence", _EVIDENCE)
 class TestProtectedRecordsKeepTheAccount:
     @pytest.mark.parametrize("method", ["get", "post"])
-    def test_a_single_deletion_is_refused_with_the_reason(
-        self, client, facility, admin_user, lead_user, evidence, method
+    def test_a_single_deletion_is_refused_and_the_system_administration_learns_why(
+        self, client, facility, administrator, lead_user, evidence, method
     ):
         account = _account(facility, "named-account")
         name_account, reason = _EVIDENCE[evidence]
         name_account(facility, lead_user, account)
-        client.force_login(admin_user)
+        client.force_login(administrator)
 
         response = getattr(client, method)(_delete_path(account), {"post": "yes"}, HTTP_ACCEPT_LANGUAGE="de")
 
         assert response.status_code == 302
         assert response["Location"] == reverse("admin:core_user_change", args=[account.pk])
-        assert _notices(response) == [(message_levels.ERROR, reason)]
+        expected = reason if administrator.is_super_admin else _NO_REASON
+        assert _notices(response) == [(message_levels.ERROR, expected)]
         _assert_kept(account)
 
     def test_a_bulk_deletion_passes_over_the_account_and_deletes_the_other(
-        self, client, facility, admin_user, lead_user, evidence
+        self, client, facility, administrator, lead_user, evidence
     ):
         account, other = _account(facility, "named-account"), _account(facility, "other-account")
         _EVIDENCE[evidence][0](facility, lead_user, account)
-        client.force_login(admin_user)
+        client.force_login(administrator)
         page = _delete_action(client, [account.pk, other.pk])
         # The page lists what the deletion removes and can be confirmed.
         listed = str(page.context["deletable_objects"])
@@ -171,10 +198,11 @@ class TestProtectedRecordsKeepTheAccount:
         response = _delete_action(client, [account.pk, other.pk], confirm=page)
 
         assert response.status_code == 302 and response["Location"] == _USER_CHANGELIST
-        assert _notices(response) == [_passed_over(1), _DELETED]
+        passed_over = _passed_over if administrator.is_super_admin else _passed_over_without_reason
+        assert _notices(response) == [passed_over(1), _DELETED]
         _assert_kept(account)
         assert not User.objects.filter(pk=other.pk).exists()
-        assert _logged_deletions(other.pk) == [admin_user.pk]
+        assert _logged_deletions(other.pk) == [administrator.pk]
         assert _deletion_rows(other.pk) == [(facility.pk, "User")]
 
 
@@ -192,18 +220,19 @@ class TestWhatDoesNotKeepAnAccount:
         assert not User.objects.filter(pk=account.pk).exists()
         assert KnowledgeArticle.objects.get(pk=hold.target_id).created_by_id is None
 
-    def test_a_selection_of_nothing_but_kept_accounts_only_warns(self, client, facility, admin_user):
+    def test_a_selection_named_after_the_confirmation_page_only_warns(self, client, facility, admin_user):
+        """Accounts that have to stay from the start are not up for confirmation, see below."""
         accounts = [_account(facility, f"named-account-{number}") for number in range(2)]
-        for account in accounts:
-            _audit_row(facility, user=account)
         client.force_login(admin_user)
         pks = [account.pk for account in accounts]
         page = _delete_action(client, pks)
+        for account in accounts:
+            _audit_row(facility, user=account)
 
         response = _delete_action(client, pks, confirm=page)
 
         assert response.status_code == 302
-        assert _notices(response) == [_passed_over(2)]
+        assert _notices(response) == [_passed_over_without_reason(2)]
         for account in accounts:
             _assert_kept(account)
 
@@ -235,39 +264,178 @@ class TestWhatDoesNotKeepAnAccount:
         request = rf.post("/admin/")
         request.user, request.current_facility = own, facility
 
-        with pytest.raises(DeletionRefusedError, match=_RECORDED):
+        with pytest.raises(DeletionRefusedError, match=_NO_REASON):
             UserAdmin(User, anlaufstelle_admin_site).delete_model(request, own)
 
         _assert_kept(own)
 
 
+@pytest.mark.django_db
+class TestTheConfirmationPageNamesWhatStays:
+    """Before the confirmation the person learns which chosen accounts stay, and why."""
+
+    _CONFIRMED = '<input type="hidden" name="post" value="yes">'
+
+    @pytest.fixture
+    def browser(self, client, super_admin_user):
+        client.force_login(super_admin_user)
+        return client
+
+    @staticmethod
+    def _kept(page):
+        """The text of the notice, line by line; empty without one."""
+        found = re.search(r'<section id="kept-rows".*?</section>', page.content.decode(), re.DOTALL)
+        text = html.unescape(re.sub(r"<[^>]*>", "", found.group())) if found else ""
+        return [line.strip() for line in text.splitlines() if line.strip()]
+
+    def test_the_accounts_that_stay_are_named_with_their_reasons(self, browser, facility, lead_user):
+        recorded, holder, other = (_account(facility, name) for name in ("<recorded>", "holder", "other-account"))
+        _EVIDENCE["audit actor"][0](facility, lead_user, recorded)
+        _EVIDENCE["hold creator"][0](facility, lead_user, holder)
+
+        page = _delete_action(browser, [recorded.pk, holder.pk, other.pk])
+
+        kept = self._kept(page)
+        assert kept[0] == "Folgende Objekte werden nicht gelöscht:"
+        assert sorted(kept[1:]) == [f"<recorded>: {_RECORDED}", f"holder: {_HOLD_CREATOR}"]
+        assert reverse("admin:core_user_change", args=[holder.pk]) in page.content.decode()
+        assert self._CONFIRMED in page.content.decode()
+
+    def test_without_an_account_to_delete_there_is_nothing_to_confirm(self, browser, facility):
+        accounts = [_account(facility, f"named-account-{number}") for number in range(2)]
+        for account in accounts:
+            _audit_row(facility, user=account)
+
+        page = _delete_action(browser, [account.pk for account in accounts])
+
+        kept = self._kept(page)
+        assert kept[0] == "Keines der ausgewählten Objekte lässt sich löschen."
+        assert sorted(kept[1:]) == [f"named-account-{number}: {_RECORDED}" for number in range(2)]
+        assert self._CONFIRMED not in page.content.decode()
+        assert _proof(page) is None
+
+    def test_a_selection_without_such_an_account_shows_no_notice(self, browser, facility):
+        page = _delete_action(browser, [_account(facility, "other-account").pk])
+
+        assert self._kept(page) == []
+        assert self._CONFIRMED in page.content.decode()
+
+
+def _hidden_client(facility, account):
+    return Client.objects.create(facility=facility, pseudonym="Former facility", created_by=account)
+
+
+def _hidden_episode(facility, account):
+    person = Client.objects.create(facility=facility, pseudonym="Former facility")
+    case = Case.objects.create(facility=facility, client=person, title="Counselling")
+    return Episode.objects.create(case=case, title="First weeks", started_at=timezone.localdate(), created_by=account)
+
+
+def _hidden_activity(facility, account):
+    target = Client.objects.create(facility=facility, pseudonym="Former facility")
+    return Activity.objects.create(facility=facility, actor=account, verb=Activity.Verb.CREATED, target=target)
+
+
+_HIDDEN = {
+    "person": _hidden_client,
+    "episode, a record without a facility of its own": _hidden_episode,
+    "activity": _hidden_activity,
+    "personal note, which would go with the account": lambda facility, account: PersonalNote.objects.create(
+        facility=facility, owner=account, body=[]
+    ),
+    "audit row": lambda facility, account: _audit_row(facility, user=account),
+    "audit row of the system chain": lambda facility, account: _audit_row(None, user=account),
+    "legal hold": lambda facility, account: _hold(
+        facility, account, target_type="Client", target_id=uuid.UUID(int=account.pk)
+    ),
+}
+
+
 @pytest.mark.django_db(transaction=True)
 class TestRowsTheFacilityCannotSee:
-    """Row level security hides the audit rows of another facility and of the system chain."""
+    """Row level security hides the rows of a facility the account has left, and those of the system chain.
 
-    @pytest.mark.parametrize("chain", ["former facility", "system"])
-    def test_hidden_audit_rows_keep_the_account_as_well(
+    The deletion cannot clear the account there, and the foreign key kept the
+    account with an error 500. The answer of the facility admin does not tell
+    that such rows exist: it is the same as for a row of the own facility.
+    """
+
+    @pytest.mark.parametrize("kind", _HIDDEN)
+    def test_a_hidden_row_keeps_the_account_without_a_reason(
         self,
         client,
         facility,
         second_facility,
         admin_user,
         rls_test_role,  # noqa: F811
-        chain,
+        kind,
     ):
         account, other = _account(facility, "moved-account"), _account(facility, "other-account")
-        _audit_row(second_facility if chain == "former facility" else None, user=account)
+        hidden = _HIDDEN[kind](second_facility, account)
+        own_record = Client.objects.create(facility=facility, pseudonym="Own facility", created_by=other)
         client.force_login(admin_user)
 
         with as_rls_role(rls_test_role):
+            question = client.get(_delete_path(account), HTTP_ACCEPT_LANGUAGE="de")
             single = client.post(_delete_path(account), {"post": "yes"}, HTTP_ACCEPT_LANGUAGE="de")
             page = _delete_action(client, [account.pk, other.pk])
             bulk = _delete_action(client, [account.pk, other.pk], confirm=page)
 
-        assert _notices(single) == [(message_levels.ERROR, _RECORDED)]
-        assert _notices(bulk)[-2:] == [_passed_over(1), _DELETED]
+        for response in (question, single):
+            assert response.status_code == 302
+            assert _notices(response)[-1] == (message_levels.ERROR, _NO_REASON)
+        assert f">moved-account</a>: {_NO_REASON}<" in page.content.decode()
+        assert _notices(bulk)[-2:] == [_passed_over_without_reason(1), _DELETED]
         _assert_kept(account)
+        assert type(hidden).objects.filter(pk=hidden.pk).exists()
+        # A row of the own facility does not keep the other account.
         assert not User.objects.filter(pk=other.pk).exists()
+        own_record.refresh_from_db()
+        assert own_record.created_by_id is None
+
+    def test_one_number_counts_every_account_that_stays(
+        self,
+        client,
+        facility,
+        second_facility,
+        admin_user,
+        rls_test_role,  # noqa: F811
+    ):
+        """The number does not tell hidden rows from visible ones, or one kind of row from another."""
+        accounts = [_account(facility, f"account-{number}") for number in range(4)]
+        _audit_row(facility, user=accounts[0])
+        _audit_row(second_facility, user=accounts[1])
+        _hidden_client(second_facility, accounts[2])
+        client.force_login(admin_user)
+        pks = [account.pk for account in accounts]
+
+        with as_rls_role(rls_test_role):
+            page = _delete_action(client, pks)
+            response = _delete_action(client, pks, confirm=page)
+
+        assert page.content.decode().count(_NO_REASON) == 3
+        assert _notices(response) == [_passed_over_without_reason(3), _DELETED]
+        assert set(User.objects.filter(pk__in=pks)) == set(accounts[:3])
+
+    def test_the_system_administration_deletes_the_account_with_its_records_everywhere(
+        self,
+        client,
+        facility,
+        second_facility,
+        super_admin_user,
+        rls_test_role,  # noqa: F811
+    ):
+        account = _account(facility, "moved-account")
+        hidden = _hidden_client(second_facility, account)
+        client.force_login(super_admin_user)
+
+        with as_rls_role(rls_test_role):
+            response = client.post(_delete_path(account), {"post": "yes"}, HTTP_ACCEPT_LANGUAGE="de")
+
+        assert [level for level, _text in _notices(response)] == [message_levels.SUCCESS]
+        assert not User.objects.filter(pk=account.pk).exists()
+        hidden.refresh_from_db()
+        assert hidden.created_by_id is None
 
 
 @pytest.mark.django_db(transaction=True)
@@ -298,7 +466,8 @@ class TestAnAuditRowWrittenWhileTheDeletionTakesItsLocks:
         results = run_sessions(Session("deletion", delete))
 
         assert written == [account.pk]
-        assert results == {"deletion": [_passed_over(1), _DELETED] if bulk else [(message_levels.ERROR, _RECORDED)]}
+        kept = [_passed_over_without_reason(1), _DELETED] if bulk else [(message_levels.ERROR, _NO_REASON)]
+        assert results == {"deletion": kept}
         _assert_kept(account)
         assert User.objects.filter(pk=other.pk).exists() is not bulk
         person.refresh_from_db()

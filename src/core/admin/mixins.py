@@ -368,7 +368,16 @@ class AdminWriteAuditMixin:
     def _confirmation_page(self, delete_selected, request, queryset):
         response = delete_selected(self, request, queryset)
         if response is not None:
-            self._bind_confirmation(request, response, [obj.pk for obj in queryset])
+            pks = [obj.pk for obj in queryset]
+            self._bind_confirmation(request, response, pks)
+            # ``get_deleted_objects`` left these rows out of the list. The page
+            # names them, and it offers no confirmation without any other row
+            # (``admin/core/delete_selected_confirmation.html``, Refs #3331).
+            undeletable = self.undeletable_reasons(request, pks)
+            response.context_data |= {
+                "kept_rows": [(obj, undeletable[obj.pk]) for obj in queryset if obj.pk in undeletable],
+                "nothing_to_delete": len(undeletable) == len(pks),
+            }
         return response
 
     def _listed_selection(self, request):

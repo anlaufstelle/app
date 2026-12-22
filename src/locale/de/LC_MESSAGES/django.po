@@ -12209,9 +12209,26 @@ msgstr "Dieses Konto lässt sich nicht löschen, weil für einen seiner Wissensa
 msgid "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
 msgstr "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
 
+#: src/core/admin/users.py
+msgid "Dieses Konto lässt sich nicht löschen. Deaktivieren Sie es stattdessen."
+msgstr "Dieses Konto lässt sich nicht löschen. Deaktivieren Sie es stattdessen."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "%(count)d %(items)s nicht gelöscht. Deaktivieren Sie solche Konten stattdessen."
+msgstr "%(count)d %(items)s nicht gelöscht. Deaktivieren Sie solche Konten stattdessen."
+
 #: src/core/admin/mixins.py
 msgid "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die Auswahl verweisen. Bitte versuchen Sie es erneut."
 msgstr "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die Auswahl verweisen. Bitte versuchen Sie es erneut."
+
+#: src/templates/admin/core/delete_selected_confirmation.html
+msgid "Folgende Objekte werden nicht gelöscht:"
+msgstr "Folgende Objekte werden nicht gelöscht:"
+
+#: src/templates/admin/core/delete_selected_confirmation.html
+msgid "Keines der ausgewählten Objekte lässt sich löschen."
+msgstr "Keines der ausgewählten Objekte lässt sich löschen."
 
 #: src/core/admin/mixins.py:212
 msgid "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."

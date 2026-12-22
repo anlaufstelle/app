@@ -12126,9 +12126,26 @@ msgstr "This account cannot be deleted because one of its knowledge articles is 
 msgid "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
 msgstr "%(count)d %(items)s not deleted: protected entries refer to them (audit log, history or legal hold). Deactivate such accounts instead."
 
+#: src/core/admin/users.py
+msgid "Dieses Konto lässt sich nicht löschen. Deaktivieren Sie es stattdessen."
+msgstr "This account cannot be deleted. Deactivate it instead."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "%(count)d %(items)s nicht gelöscht. Deaktivieren Sie solche Konten stattdessen."
+msgstr "%(count)d %(items)s not deleted. Deactivate such accounts instead."
+
 #: src/core/admin/mixins.py
 msgid "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die Auswahl verweisen. Bitte versuchen Sie es erneut."
 msgstr "The deletion was not carried out: new entries referring to the selection were added while it was running. Please try again."
+
+#: src/templates/admin/core/delete_selected_confirmation.html
+msgid "Folgende Objekte werden nicht gelöscht:"
+msgstr "The following objects will not be deleted:"
+
+#: src/templates/admin/core/delete_selected_confirmation.html
+msgid "Keines der ausgewählten Objekte lässt sich löschen."
+msgstr "None of the selected objects can be deleted."
 
 #: src/core/admin/mixins.py:212
 msgid "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut."

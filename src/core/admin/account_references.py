@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from django.db.models import CASCADE, SET_NULL, Exists, OuterRef, Q
+from django.db.models import CASCADE, SET_NULL, Count, Exists, OuterRef, Q, Subquery
 from django.utils.translation import gettext as _
 
 from core.admin.mixins import DeletionReferences
@@ -78,6 +78,35 @@ def undeletable_accounts(pks, acting_pk):
             remaining = User.objects.filter(pk__in=set(pks) - messages.keys())
             messages.update(dict.fromkeys(remaining.filter(condition).values_list("pk", flat=True), message))
     return messages
+
+
+def accounts_named_out_of_sight(pks):
+    """The accounts among *pks* that rows name which the session does not see (Refs #3331).
+
+    Row level security hides the rows of a facility the account has left from
+    the facility administrator. The deletion cannot clear the account there,
+    and in the end the foreign key refuses it. Every kind of row counts, also
+    those that would go with the account.
+
+    The database counts the rows as the session sees them and then in every
+    facility, each time in one statement.
+    """
+
+    def rows_by_account():
+        return {pk: rows for pk, *rows in User.objects.filter(pk__in=pks).values_list("pk", *_row_counts())}
+
+    visible = rows_by_account()
+    with rls_bypass_for_read():
+        return {pk for pk, rows in rows_by_account().items() if rows != visible.get(pk)}
+
+
+def _row_counts():
+    """The number of rows naming the account of the outer query, one count for each field that refers to accounts."""
+    for relation in User._meta.get_fields(include_hidden=True):
+        if relation.auto_created and not relation.concrete:
+            name = relation.field.name
+            rows = relation.related_model._base_manager.filter(**{name: OuterRef("pk")}).order_by()
+            yield Subquery(rows.values(name).annotate(naming=Count("pk")).values("naming"))
 
 
 # The records that stay, in lock order; the models not named here follow by

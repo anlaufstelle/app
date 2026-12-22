@@ -1,0 +1,25 @@
+{% extends "admin/delete_selected_confirmation.html" %}
+{% load i18n admin_urls unfold %}
+
+{% block content %}
+    {% if kept_rows or nothing_to_delete %}
+        <section id="kept-rows" class="border border-base-200 mb-4 p-4 rounded-default shadow-xs dark:border-base-800">
+            <h2 class="font-semibold text-font-important-light dark:text-font-important-dark">
+                {% if nothing_to_delete %}{% trans "Keines der ausgewählten Objekte lässt sich löschen." %}{% else %}{% trans "Folgende Objekte werden nicht gelöscht:" %}{% endif %}
+            </h2>
+            {% if kept_rows %}
+                <ul class="leading-relaxed mt-2">
+                    {% for obj, reason in kept_rows %}
+                        <li><a href="{% url opts|admin_urlname:'change' obj.pk|admin_urlquote %}">{{ obj }}</a>: {{ reason }}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+    {% endif %}
+    {% if nothing_to_delete %}
+        {% url opts|admin_urlname:'changelist' as changelist_url %}
+        {% component "unfold/components/button.html" with href=changelist_url variant="default" %}{% trans "Zurück zur Liste" %}{% endcomponent %}
+    {% else %}
+        {{ block.super }}
+    {% endif %}
+{% endblock %}

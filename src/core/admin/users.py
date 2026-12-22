@@ -16,7 +16,7 @@ from unfold.admin import ModelAdmin
 from unfold.forms import AdminPasswordChangeForm, UserChangeForm, UserCreationForm
 from unfold.widgets import UnfoldAdminSelectWidget
 
-from core.admin.account_references import AccountReferences, undeletable_accounts
+from core.admin.account_references import AccountReferences, accounts_named_out_of_sight, undeletable_accounts
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.user_access import deletion_approval_field, resolve_deletion_approval
@@ -578,17 +578,26 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         return AccountReferences(pks)
 
     def undeletable_reasons(self, request, pks):
-        return undeletable_accounts(pks, acting_pk=request.user.pk)
+        reasons = undeletable_accounts(pks, acting_pk=request.user.pk)
+        if request.user.is_super_admin:
+            return reasons
+        # The entries may be those of a facility the account has left. One
+        # answer for every reason, so that it tells nothing about such entries.
+        answer = gettext("Dieses Konto lässt sich nicht löschen. Deaktivieren Sie es stattdessen.")
+        return dict.fromkeys(reasons.keys() | accounts_named_out_of_sight(pks), answer)
 
     def report_undeletable(self, request, undeletable):
         """Pass over the accounts that have to stay and count them in one warning (Refs #3331)."""
-        self.message_user(
-            request,
-            gettext(
+        if request.user.is_super_admin:
+            warning = gettext(
                 "%(count)d %(items)s nicht gelöscht: Geschützte Einträge verweisen darauf (Protokoll, Verlauf oder "
                 "Aufbewahrungssperre). Deaktivieren Sie solche Konten stattdessen."
             )
-            % {"count": len(undeletable), "items": model_ngettext(self.opts, len(undeletable))},
+        else:
+            warning = gettext("%(count)d %(items)s nicht gelöscht. Deaktivieren Sie solche Konten stattdessen.")
+        self.message_user(
+            request,
+            warning % {"count": len(undeletable), "items": model_ngettext(self.opts, len(undeletable))},
             messages.WARNING,
         )
 
