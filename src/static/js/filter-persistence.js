@@ -398,10 +398,28 @@
     return table && table.matches && table.matches(LIST_TABLE) ? table : null;
   }
 
-  // The sort selection of phones has no button of its own: it sends its form.
+  // Sorting drops the selection where the selection bar says so (#3368). It goes at once, not
+  // with the response: a reload that fails keeps the rows, and none may stay selected.
+  function dropSelection(control) {
+    var frame = control.closest("[data-list-frame]");
+    if (!frame || !frame.querySelector("[data-list-sort-hint]")) return;
+    var checked = frame.querySelectorAll("[data-list-bulk-item]:checked");
+    checked.forEach(function (box) { box.checked = false; });
+    if (checked.length) checked[0].dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  document.addEventListener("click", function (event) {
+    // A modified click opens another tab; this list keeps its order and its selection.
+    if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    var link = event.target && event.target.closest ? event.target.closest("[data-list-sort-link]") : null;
+    if (link) dropSelection(link);
+  });
+
+  // The sort selection has no button of its own: it sends its form.
   document.addEventListener("change", function (event) {
     var select = event.target;
     if (select && select.matches && select.matches("[data-list-sort-select]") && select.form) {
+      dropSelection(select);
       select.form.requestSubmit();
     }
   });

@@ -2,7 +2,7 @@
 // reloading list is marked busy, a failed reload keeps the rows and offers the
 // same request again, and a removed chip hands focus to a control that stays.
 
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 beforeAll(async () => {
     await import("../../src/static/js/filter-persistence.js");
@@ -89,4 +89,91 @@ it("moves focus to the header field after the search chip and to the filter butt
     document.getElementById("header").focus();
     fire("htmx:afterSettle", table());
     expect(document.activeElement.id).toBe("header");
+});
+
+// Refs #3368: sorting drops the selection of the contact list at once. A reload that
+// fails keeps the rows, and none of them may still be selected for the next bulk action.
+describe("sorting with a selection", () => {
+    const HINT = '<span id="bulk-events-sort-hint" data-list-sort-hint>Sortieren hebt die Auswahl auf.</span>';
+    let factory;
+    let selection;
+
+    beforeAll(async () => {
+        vi.stubGlobal("Alpine", { data: (name, create) => { if (name === "listBulkSelect") factory = create; } });
+        await import("../../src/static/js/alpine/dashboards.js");
+        document.dispatchEvent(new Event("alpine:init"));
+    });
+
+    function mount(hint) {
+        table().innerHTML = `<div data-list-bulk-region>
+            <form id="bulk-form">${hint}</form>
+            <a id="heading" data-list-sort-link href="#sorted">Zeit</a>
+            <input type="checkbox" name="selected" value="a" form="bulk-form" data-list-bulk-item checked>
+            <input type="checkbox" name="selected" value="b" form="bulk-form" data-list-bulk-item checked>
+            <input type="checkbox" name="selected" value="c" form="bulk-form" data-list-bulk-item>
+          </div>`;
+        selection = factory();
+        selection.$el = table().querySelector("[data-list-bulk-region]");
+        table().querySelectorAll("[data-list-bulk-item]").forEach((box) => {
+            box.getClientRects = () => [{}];
+            box.addEventListener("change", () => selection.syncSelection());
+        });
+        document.getElementById("client-filters").requestSubmit = vi.fn();
+        selection.init();
+    }
+    const sent = () => new FormData(document.getElementById("bulk-form")).getAll("selected");
+    const select = () => document.querySelector("[data-list-sort-select]");
+    const heading = () => document.getElementById("heading");
+
+    it("clears it with the sort field before the request and leaves focus there", () => {
+        mount(HINT);
+        expect(sent()).toEqual(["a", "b"]);
+        select().focus();
+        const form = document.getElementById("client-filters");
+        form.requestSubmit = vi.fn(() => expect(sent()).toEqual([]));
+        select().dispatchEvent(new Event("change", { bubbles: true }));
+        expect(form.requestSubmit).toHaveBeenCalledOnce();
+        expect(sent()).toEqual([]);
+        expect(selection.selected).toEqual([]);
+        expect(document.activeElement).toBe(select());
+    });
+
+    it("sends only rows chosen after sorting", () => {
+        mount(HINT);
+        select().dispatchEvent(new Event("change", { bubbles: true }));
+        document.querySelector('[value="c"]').checked = true;
+        selection.syncSelection();
+        expect(sent()).toEqual(["c"]);
+        expect(selection.selected).toEqual(["c"]);
+    });
+
+    it("clears it with a column heading, but not when that opens another tab", () => {
+        mount(HINT);
+        for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { button: 1 }]) {
+            heading().dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+        }
+        expect(sent()).toEqual(["a", "b"]);
+        heading().click();
+        expect(sent()).toEqual([]);
+        expect(selection.selected).toEqual([]);
+    });
+
+    it("describes the sort controls with the hint only while rows are selected", () => {
+        mount(HINT);
+        for (const control of [select(), heading()]) {
+            expect(control.getAttribute("aria-describedby")).toBe("bulk-events-sort-hint");
+        }
+        selection.clear();
+        for (const control of [select(), heading()]) {
+            expect(control.hasAttribute("aria-describedby")).toBe(false);
+        }
+    });
+
+    it("leaves lists without the hint as they are", () => {
+        mount("");
+        expect(select().hasAttribute("aria-describedby")).toBe(false);
+        select().dispatchEvent(new Event("change", { bubbles: true }));
+        heading().click();
+        expect(sent()).toEqual(["a", "b"]);
+    });
 });

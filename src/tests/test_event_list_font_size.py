@@ -1,15 +1,16 @@
 """Event list layout at different browser default font sizes and in print (Refs #3318)."""
 
 import re
+from pathlib import Path
 
 import pytest
 
-from core.models import LegalHold
+from core.models import LegalHold, PersonalListColumns
 from tests import test_event_list_feed_layout as layout
 from tests.test_a11y_board_navigation import TreeParser, find
 
 
-@pytest.fixture(params=[12, 14, 16, 20, 24, 32])
+@pytest.fixture(params=[12, 14, 16, 20, 24, 28, 32])
 def rem(request, monkeypatch):
     size = request.param
     breakpoints = {key: width // layout.REM * size for key, width in layout.BREAKPOINTS.items()}
@@ -39,14 +40,116 @@ def test_event_list_has_exactly_one_sort_control(rem):
         assert cascade.rendered(heading, width) == (width >= one_line), width
 
 
-def test_one_line_tracks_leave_room_for_the_details(rem):
-    """The tracks are fixed in px, the sidebar (15rem), page padding (2 x 2rem) and row controls follow the font."""
+def sort_controls(root, width):
+    """The kinds of sort control laid out at ``width``: the select with its button, the headings."""
+    cascade = layout.Cascade(root)
+    select = find(root, "data-list-sort-select", "")
+    (button,) = [node for node in root.iter("button") if layout.normalized(node.text or "") == "Sortieren"]
+    headings = [node for node in root.iter("a") if node.get("data-testid") == "list-sort-header"]
+    assert headings
+    shown = {cascade.rendered(node, width) for node in headings}
+    assert len(shown) == 1, width
+    # Without JavaScript the button sends the select, so both come and go together.
+    assert cascade.rendered(select, width) == cascade.rendered(button, width), width
+    return (["select"] if cascade.rendered(select, width) else []) + (["headings"] if shown == {True} else [])
+
+
+@pytest.mark.django_db
+def test_one_sort_control_at_every_width_with_and_without_selection(client, lead_user, sample_event, rem):
+    root = layout.page(client, lead_user)
+    one_line = one_line_from(rem)
+    widths = (320, 576, 640, 700, 767, 768, 1024, 1119, 1120, 1280, 48 * rem - 0.01, 48 * rem)
+    for selected in (False, True):
+        if selected:
+            find(root, "data-list-bulk-item", "").set("checked", "")
+        for width in (*widths, 70 * rem - 0.01, 70 * rem, one_line - 0.01, one_line, one_line + 400):
+            expected = ["select"] if width < one_line else ["headings"]
+            assert sort_controls(root, width) == expected, (selected, width)
+
+
+@pytest.mark.django_db
+def test_custom_columns_offer_one_sort_control_with_and_without_selection(client, lead_user, sample_event, rem):
+    """The table head is laid out from 40rem, whatever the px width or md."""
+    PersonalListColumns.objects.create(
+        facility=lead_user.facility,
+        owner=lead_user,
+        list_kind="events",
+        columns=["own:base:occurred_at", "own:base:document_type", "own:base:id"],
+    )
+    root = layout.page(client, lead_user)
+    for selected in (False, True):
+        if selected:
+            find(root, "data-list-bulk-item", "").set("checked", "")
+        for width in (320, 639, 640, 700, 767, 768, 1280, 40 * rem - 0.01, 40 * rem, 48 * rem - 0.01, 48 * rem):
+            expected = ["select"] if width < 40 * rem else ["headings"]
+            assert sort_controls(root, width) == expected, (selected, width)
+
+
+@pytest.mark.django_db
+def test_selection_leaves_only_the_sort_field_of_the_toolbar_above_the_bar(client, lead_user, sample_event, rem):
+    root = layout.page(client, lead_user)
+    toolbar = find(root, "data-list-toolbar", "")
+    find(root, "data-list-bulk-item", "").set("checked", "")
+    cascade = layout.Cascade(root)
+    filters = find(toolbar, "data-filter-panel-toggle", "")
+    label = next(node for node in toolbar.iter("label") if node.get("for") == "list-sort")
+    bar = find(root, "data-list-selbar", "")
+    for width in (320, 576, 767, 768, 1024, 48 * rem - 0.01, 48 * rem, one_line_from(rem) - 0.01):
+        assert cascade.rendered(bar, width), width
+        assert cascade.rendered(label, width), width
+        # On phones the bar is a sheet and the toolbar stays; from md the bar takes its place.
+        assert cascade.rendered(filters, width) == (width < max(768, 48 * rem)), width
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("columns", [None, ["own:base:occurred_at", "own:base:id"]], ids=["default", "custom"])
+def test_selection_bar_says_that_sorting_clears_the_selection(client, lead_user, sample_event, columns):
+    if columns:
+        PersonalListColumns.objects.create(
+            facility=lead_user.facility, owner=lead_user, list_kind="events", columns=columns
+        )
+    root = layout.page(client, lead_user)
+    bar = find(root, "data-list-selbar", "")
+    hint = find(bar, "data-list-sort-hint", "")
+    assert layout.normalized(hint.text) == "Sortieren hebt die Auswahl auf."
+    assert [node.get("id") for node in root.iter() if node.get("id") == hint.get("id")] == ["bulk-events-sort-hint"]
+
+
+@pytest.mark.django_db
+def test_other_lists_carry_no_sort_hint(client, lead_user, client_identified, case_open, deletion_request):
+    for name in ("client_list", "case_list", "deletion_request_list", "knowledge_editorial"):
+        root = layout.page(client, lead_user, f"core:{name}")
+        assert not [node for node in root.iter() if node.get("data-list-sort-hint") is not None], name
+
+
+def one_line_tracks():
     tracks = layout.rule(".event-list-row .feed-row-header", (layout.WIDE,))["grid-template-columns"]
-    tracks = re.sub(r"minmax\(0,(\d+px)\)", r"\1", tracks).split()
+    return re.sub(r"minmax\(0,(\d+px)\)", r"\1", tracks).split()
+
+
+def test_one_line_tracks_leave_room_for_the_details(rem):
+    """The tracks are fixed in px; sidebar, page padding, row controls and gaps follow the font.
+
+    The page itself grows no further than the maximum width in base.html.
+    """
+    base = (Path(__file__).resolve().parents[1] / "templates/base.html").read_text()
+    (page_limit,) = re.findall(r'class="max-w-\[(\d+)px\] mx-auto px-4 [^"]*\bmd:px-8\b[^"]*" data-page-content', base)
+    tracks = one_line_tracks()
     fixed = sum(layout.px(track) for track in tracks if track.endswith("px"))
+    page = min(int(page_limit), one_line_from(rem) - 15 * rem) - 2 * 2 * rem - 2
     controls = max(44, 2.75 * rem) + 4.5 * rem
-    details = one_line_from(rem) - 19 * rem - 2 - controls - fixed - 12 * (len(tracks) - 1) - 0.875 * rem
+    details = page - controls - fixed - 0.75 * rem * (len(tracks) - 1) - 0.875 * rem
     assert details >= 160, details
+
+
+def test_heading_links_do_not_reach_into_the_next_column(rem):
+    """A sort link is at least 2.75rem wide, the time track is 52px at every font size."""
+    _edge, time, *others = [layout.px(track) for track in one_line_tracks() if track.endswith("px")]
+    assert all(2.75 * rem <= track for track in (*others, 4.5 * rem)), others
+    limits = active_rules(".event-list-heading .feed-row-time > a", one_line_from(rem))
+    capped = limits.get("min-width") == "min(2.75rem, 100%)"
+    link = min(2.75 * rem, time) if capped else 2.75 * rem
+    assert link <= time + 0.75 * rem, link
 
 
 def active_rules(selector, width):

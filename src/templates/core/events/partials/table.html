@@ -6,7 +6,7 @@
 {% if filter_form_oob %}{% include "core/events/partials/filter_form.html" %}{% endif %}
 {% list_bulk_config 'events' as bulk %}
 <div data-list-bulk-region x-data="listBulkSelect">
-{% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
+{% include "components/_list_bulk_toolbar.html" with bulk=bulk sort_hint=1 %}
 {% include "components/_list_filter_chips.html" %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}

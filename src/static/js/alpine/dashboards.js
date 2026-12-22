@@ -28,6 +28,17 @@ document.addEventListener("alpine:init", () => {
                 master.checked = all;
                 master.indeterminate = this.selected.length > 0 && !all;
             });
+            this.describeSorting();
+        },
+        // Lists that drop the selection when sorted say so at the sort controls, too (#3368).
+        describeSorting() {
+            const hint = this.region().querySelector("[data-list-sort-hint]");
+            const frame = this.region().closest("[data-list-frame]");
+            if (!hint || !frame) return;
+            frame.querySelectorAll("[data-list-sort-select], [data-list-sort-link]").forEach((control) => {
+                if (this.selected.length) control.setAttribute("aria-describedby", hint.id);
+                else control.removeAttribute("aria-describedby");
+            });
         },
         toggleAll(event) {
             this.boxes().forEach((box) => { box.checked = event.target.checked; });

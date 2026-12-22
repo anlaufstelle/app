@@ -461,7 +461,7 @@ Delivering dynamic person or case values produces one `LIST_COLUMN_READ` entry p
 
 ### Working on several entries
 
-Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. Select rows on the **current page**. **Select all on this page** is a checkbox in the table header; on Contacts, Deletion requests and smartphones it is a line above the entries. As soon as at least one row is selected, the selection bar appears with the number of selected entries, **Deselect all**, the hint “Applies to this page. A review page appears before execution.”, the action selection and **Review selection**. On desktop it takes the place of the toolbar above the list; on smartphones it is a sheet at the bottom edge and the toolbar stays visible. Choose the action and review the preview. There is no selection of every matching record across pages. Filtering, pagination and refreshed lists clear the selection; it is not stored in the browser. Individual checkboxes, preview and confirmation work without JavaScript; page-wide selection and the live counter require JavaScript.
+Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. Select rows on the **current page**. **Select all on this page** is a checkbox in the table header; on Contacts, Deletion requests and smartphones it is a line above the entries. As soon as at least one row is selected, the selection bar appears with the number of selected entries, **Deselect all**, the hint “Applies to this page. A review page appears before execution.”, the action selection and **Review selection**. On desktop it takes the place of the toolbar above the list; on smartphones it is a sheet at the bottom edge and the toolbar stays visible. On Contacts, the **Sort order** selection stays above the selection bar at medium widths. Sorting clears the selection there; the selection bar says so. Choose the action and review the preview. There is no selection of every matching record across pages. Filtering, pagination and refreshed lists clear the selection; it is not stored in the browser. Individual checkboxes, preview and confirmation work without JavaScript; page-wide selection and the live counter require JavaScript.
 
 | List | Action | Permission |
 |---|---|---|
@@ -1485,5 +1485,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: eff24e8ba9d19f6fb635e37ae476d7757f68598a -->
+<!-- source-hash: 2c27cb2340ce7ecc750c896298be6dee9981d7f2 -->
 <!-- translation-date: 2026-12-22 -->

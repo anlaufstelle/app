@@ -321,26 +321,30 @@ HARMLESS_UTILITIES = {
     "border",
     "break-words",
     "fixed",
+    "flex-1",
     "flex-wrap",
     "font-bold",
     "font-medium",
     "font-mono",
+    "font-normal",
     "font-semibold",
     "italic",
     "list-decimal",
     "list-disc",
+    "list-none",
     "outline-hidden",
     "relative",
     "rounded",
     "self-stretch",
     "sr-only",
+    "static",
     "truncate",
     "underline",
     "uppercase",
 }
 HARMLESS_UTILITY_FAMILIES = re.compile(
-    r"-?(bg|border|bottom|col-span|col-start|cursor|divide|focus-visible:outline|gap|h|inset|items|justify|leading"
-    r"|max-h|max-w|min-h|min-w|ml|mt|mx|opacity|outline|overflow|p|pb|pl|pr|pt|px|py|ring|rounded|row-span|row-start"
+    r"-?(basis|bg|border|bottom|col-span|col-start|cursor|divide|focus-visible:outline|gap|h|inset|items|justify|leading"
+    r"|max-h|max-w|mb|min-h|min-w|ml|mt|mx|opacity|outline|overflow|p|pb|pl|pr|pt|px|py|ring|rounded|row-span|row-start"
     r"|shadow|space-y|text|top|tracking|w|z)-.+"
 )
 # Classes in the markup that only name an element: no utility and no rule in input.css.

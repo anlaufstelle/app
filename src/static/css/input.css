@@ -718,6 +718,39 @@
         align-items: center;
     }
 }
+/* Custom event columns (#3368): the table shows its head from sm on, so the select ends there, not at md. */
+@media (min-width: 40rem) {
+    [data-list-frame]:has(.event-feed-table) [data-list-sort-select],
+    [data-list-frame]:has(.event-feed-table) [data-list-sort-select] ~ noscript > button {
+        display: none;
+    }
+}
+/* The time track stays 52px at every font size; its sort link must not reach into the type (#3368). */
+.event-list-heading .feed-row-time > a {
+    min-width: min(2.75rem, 100%);
+}
+/* With selected rows the event list keeps its sort control (#3368). Where the bar is a sheet,
+   the toolbar stays whole; above that, up to the one-line grid, only the sort field is left of
+   it and forms the first line of the selection bar. */
+@media (width < 48rem) {
+    [data-list-frame]:has(.event-list-heading, .event-feed-table):has([data-list-bulk-item]:checked) > [data-list-toolbar] {
+        display: flex;
+    }
+}
+@media (min-width: 48rem) and (min-width: 768px) and (width < 70rem), (min-width: 48rem) and (min-width: 768px) and (width < 1120px) {
+    [data-list-frame]:has(.event-list-heading):has([data-list-bulk-item]:checked) > [data-list-toolbar] {
+        display: flex;
+        border-bottom: 0;
+        border-radius: 9px 9px 0 0;
+        background: var(--accent-light);
+    }
+    [data-list-frame]:has(.event-list-heading):has([data-list-bulk-item]:checked) > [data-list-toolbar] > :not([data-list-sort-select], [for="list-sort"], noscript) {
+        display: none;
+    }
+    [data-list-frame]:has(.event-list-heading) [data-list-selbar] {
+        border-radius: 0;
+    }
+}
 
 .htmx-indicator {
     opacity: 0;

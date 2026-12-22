@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 07:54+0100\n"
+"POT-Creation-Date: 2026-12-22 11:01+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19633,3 +19633,7 @@ msgstr "not stated"
 #, python-format
 msgid "Letzter Restore-Test: %(timestamp)s; Umfang: %(scope)s; Notiz: %(note)s"
 msgstr "Last restore test: %(timestamp)s; scope: %(scope)s; note: %(note)s"
+
+#: src/templates/components/_list_bulk_toolbar.html:11
+msgid "Sortieren hebt die Auswahl auf."
+msgstr "Sorting clears the selection."
