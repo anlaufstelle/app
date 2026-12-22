@@ -12,6 +12,7 @@ change holds the account and then needs the chain lock for its audit row; a
 scan that holds the chain lock must not wait for the account any more.
 """
 
+import re
 import threading
 from unittest.mock import patch
 
@@ -149,6 +150,12 @@ def test_a_nested_command_locks_facility_and_system_chains_before_writing(facili
     assert observed == [dict.fromkeys(names, True)]
 
 
+def _run_outcomes():
+    """Status and number of failed steps of every full scan; a failed one is marked as such (Refs #3360)."""
+    markers = AuditLog.objects.filter(target_type="BreachScanRun").order_by("timestamp")
+    return [(marker.detail["job_run"]["status"], marker.detail["job_run"]["failed"]) for marker in markers]
+
+
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("stage", ["scan", "write"])
 def test_a_failure_in_a_later_facility_preserves_the_first_mass_alarm(facility, second_facility, settings, stage):
@@ -177,7 +184,7 @@ def test_a_failure_in_a_later_facility_preserves_the_first_mass_alarm(facility, 
     with patch.object(breach_detection, name, fail_later), pytest.raises(RuntimeError, match="Second facility"):
         call_command("detect_breaches", stdout=StringIO())
     assert visited[0] == first and visited[-1] == second
-    assert not AuditLog.objects.filter(target_type="BreachScanRun").exists()
+    assert _run_outcomes() == [("failed", 1)]
     alarms = AuditLog.objects.filter(action=AuditLog.Action.SECURITY_VIOLATION)
     assert list(alarms.values_list("facility_id", "detail__kind", "detail__count")) == [(first.pk, "mass_delete", 2)]
 
@@ -197,7 +204,11 @@ def test_a_failure_in_a_later_facility_preserves_the_first_mass_alarm(facility, 
     "failing", ["later facility", "mass scan of the same facility", "system scan", "next sign-in", "next mass"]
 )
 def test_an_aborted_full_scan_keeps_the_alarms_it_found(facility, second_facility, settings, role, failing):
-    """An hour later the failures and exports are outside the short window. Only the aborted run can warn."""
+    """An hour later the failures and exports are outside the short window. Only the aborted run can warn.
+
+    Changed requirement (Refs #3360): the failing step stops no other, so the
+    run stores every alarm and sends it before it ends with the error.
+    """
     from datetime import timedelta
     from io import StringIO
 
@@ -213,14 +224,14 @@ def test_an_aborted_full_scan_keeps_the_alarms_it_found(facility, second_facilit
     for number in range(20):
         audit_event(A.LOGIN_FAILED, user=account, facility=chain, ip_address=f"192.0.2.{number + 1}")
     destination = None if role == User.Role.SUPER_ADMIN else first.pk
-    expected = [("failed_login_burst", 20, account.pk, destination)]
-    if failing != "next sign-in":
-        expected.extend(
-            [
-                ("distributed_login_attack", 20, account.pk, destination),
-                ("mfa_failure_burst", 10, account.pk, destination),
-            ]
-        )
+    expected = [
+        ("failed_login_burst", 20, account.pk, destination),
+        ("distributed_login_attack", 20, account.pk, destination),
+        ("mfa_failure_burst", 10, account.pk, destination),
+    ]
+    if role == User.Role.SUPER_ADMIN:
+        # From the system scan, which follows the failed step.
+        expected.append(("super_admin_bruteforce", 20, account.pk, None))
     if failing == "next mass":
         exporter = User.objects.create_user(username="exporter", role=User.Role.STAFF, facility=first)
         for _ in range(10):
@@ -236,7 +247,8 @@ def test_an_aborted_full_scan_keeps_the_alarms_it_found(facility, second_facilit
     original = getattr(breach_detection, name)
 
     def fail(*args, **kwargs):
-        if args == scopes:
+        # The scan for candidates, not the final count of one account under the lock.
+        if args == scopes and kwargs.get("user") is None:
             raise RuntimeError("Scan aborted")
         return original(*args, **kwargs)
 
@@ -249,8 +261,9 @@ def test_an_aborted_full_scan_keeps_the_alarms_it_found(facility, second_facilit
         call_command("detect_breaches", stdout=StringIO())
     stored = list(alarms.values_list("detail__kind", "detail__count", "user", "facility"))
     assert stored == sorted(expected)
-    assert deliver.call_count == 0
-    assert not AuditLog.objects.filter(target_type="BreachScanRun").exists()
+    sent = [call.args[0]["audit_id"] for call in deliver.call_args_list]
+    assert sorted(sent) == sorted(str(alarm.pk) for alarm in alarms)
+    assert _run_outcomes() == [("failed", 1)]
 
     later = timezone.now() + timedelta(minutes=61)
     with (
@@ -260,12 +273,12 @@ def test_an_aborted_full_scan_keeps_the_alarms_it_found(facility, second_facilit
         call_command("detect_breaches", stdout=StringIO())
         call_command("detect_breaches", stdout=StringIO())
     assert list(alarms.values_list("detail__kind", "detail__count", "user", "facility")) == stored
-    sent = [call.args[0]["audit_id"] for call in deliver.call_args_list]
-    assert sorted(sent) == sorted(str(alarm.pk) for alarm in alarms)
+    deliver.assert_not_called()
 
 
 @pytest.mark.django_db(transaction=True)
 def test_a_failed_distributed_login_scan_preserves_the_export_alarm(facility, settings):
+    """Changed requirement (Refs #3360): the failing run sends the stored alarm itself, not the next one."""
     from datetime import timedelta
     from io import StringIO
 
@@ -286,9 +299,10 @@ def test_a_failed_distributed_login_scan_preserves_the_export_alarm(facility, se
     ):
         call_command("detect_breaches", stdout=StringIO())
     assert error.value is failure
-    assert not AuditLog.objects.filter(target_type="BreachScanRun").exists()
-    deliver.assert_not_called()
+    # The distributed sign-in detector fails in the facility and in the system scan.
+    assert _run_outcomes() == [("failed", 3)]
     alarm = AuditLog.objects.get(action=A.SECURITY_VIOLATION)
+    assert [call.args[0]["audit_id"] for call in deliver.call_args_list] == [str(alarm.pk)]
     assert (alarm.facility, alarm.user, alarm.detail["kind"], alarm.detail["count"]) == (
         facility,
         exporter,
@@ -304,7 +318,7 @@ def test_a_failed_distributed_login_scan_preserves_the_export_alarm(facility, se
     ):
         call_command("detect_breaches", stdout=StringIO())
         call_command("detect_breaches", stdout=StringIO())
-    assert [call.args[0]["audit_id"] for call in deliver.call_args_list] == [str(alarm.pk)]
+    deliver.assert_not_called()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -427,6 +441,7 @@ def test_a_password_change_of_an_exporting_account_costs_no_alarm(
 
 @pytest.mark.django_db(transaction=True)
 def test_every_account_of_a_finding_locks_in_key_order_before_any_chain(facility, settings):
+    """Changed requirement (Refs #3360): each detector of a filtered scan commits on its own, so per transaction."""
     settings.BREACH_EXPORT_THRESHOLD = settings.BREACH_FAILED_LOGIN_THRESHOLD = 2
     accounts = [
         _account_with_rows("first-export", facility, A.EXPORT),
@@ -437,14 +452,26 @@ def test_every_account_of_a_finding_locks_in_key_order_before_any_chain(facility
         alarms = breach_detection.run_all_detections(facility)
 
     assert {alarm.user for alarm in alarms} == set(accounts)
-    statements = [query["sql"] for query in queries.captured_queries]
-    account_locks = [index for index, sql in enumerate(statements) if 'FROM "core_user"' in sql and "FOR NO KEY" in sql]
-    first_chain = next(index for index, sql in enumerate(statements) if "pg_advisory_xact_lock(hashtext(" in sql)
-    assert len(account_locks) == 1
-    assert account_locks[0] < first_chain
-    (locking,) = [statements[index] for index in account_locks]
-    assert all(str(account.pk) in locking for account in accounts)
-    assert 'ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE' in locking
+    transactions: list[list[str]] = [[]]
+    for query in queries.captured_queries:
+        if query["sql"] == "BEGIN":
+            transactions.append([])
+        transactions[-1].append(query["sql"])
+    deciding = [steps for steps in transactions if any("pg_advisory_xact_lock(hashtext(" in sql for sql in steps)]
+    locked = []
+    for statements in deciding:
+        account_locks = [
+            index for index, sql in enumerate(statements) if 'FROM "core_user"' in sql and "FOR NO KEY" in sql
+        ]
+        first_chain = next(index for index, sql in enumerate(statements) if "pg_advisory_xact_lock(hashtext(" in sql)
+        assert len(account_locks) == 1
+        assert account_locks[0] < first_chain
+        (locking,) = [statements[index] for index in account_locks]
+        assert 'ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE' in locking
+        in_clause = re.search(r'"core_user"\."id" IN \(([^)]*)\)', locking)
+        locked.append({int(pk) for pk in in_clause.group(1).split(",")})
+    first_export, then_sign_in, last_export = accounts
+    assert locked == [{then_sign_in.pk}, {first_export.pk, last_export.pk}]
 
 
 @pytest.mark.django_db(transaction=True)

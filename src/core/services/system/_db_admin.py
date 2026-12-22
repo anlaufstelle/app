@@ -176,9 +176,11 @@ def rls_bypass_for_read():
     Setzt das GUC — analog zu
     :func:`core.services.compliance.breach_detection.run_system_detections`
     (Refs #1368) — ``SET LOCAL`` (transaktionslokal) innerhalb eines
-    ``transaction.atomic()``-Blocks und stellt im ``finally`` den Vorwert
+    ``transaction.atomic()``-Blocks und stellt danach den Vorwert
     wieder her, damit die Erhoehung nicht auf einer (potenziell
-    wiederverwendeten) Connection stehen bleibt. No-op auf Nicht-PostgreSQL
+    wiederverwendeten) Connection stehen bleibt. After an error the rollback
+    of the block restores it: a statement in the aborted transaction would
+    replace the error with its own (Refs #3360). No-op auf Nicht-PostgreSQL
     (SQLite-Tests).
 
     NUR fuer lesende Zugriffe gedacht — wer zusaetzlich facility-lose Zeilen
@@ -194,10 +196,8 @@ def rls_bypass_for_read():
         previous = cur.fetchone()[0] or ""
     with transaction.atomic(), connection.cursor() as cur:
         cur.execute("SELECT set_config('app.is_super_admin', 'true', true)")
-        try:
-            yield
-        finally:
-            cur.execute("SELECT set_config('app.is_super_admin', %s, true)", [previous])
+        yield
+        cur.execute("SELECT set_config('app.is_super_admin', %s, true)", [previous])
 
 
 def current_connection_owns(table: str) -> bool:

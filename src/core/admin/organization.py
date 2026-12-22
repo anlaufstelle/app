@@ -2,6 +2,7 @@
 
 from django import forms
 from django.contrib import admin
+from django.db import OperationalError, transaction
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
@@ -9,8 +10,12 @@ from core.admin.mixins import DeletionReferences, SuperAdminOnlyAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import Facility, Organization, User
 from core.packages.catalog import PACKAGE_INFO, list_packages
+from core.services.audit.chain import lock_chains
 from core.services.facility import ensure_settings_for_facility
 from core.services.facility_bootstrap import ensure_facility_baseline
+
+# After that many attempts a save under a new name waits for the key lock where it is (Refs #3360).
+_RENAME_LOCK_ATTEMPTS = 5
 
 
 def _package_choices():
@@ -110,6 +115,36 @@ class FacilityAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
             form.base_fields.pop("package", None)
         return form
 
+    @staticmethod
+    def _lock_row_and_chain(obj):
+        """Lock the facility row and then its chain before the ``UPDATE``; tell whether the name changes.
+
+        Facility rows come before chain locks, as for every other writer
+        (Refs #3359), here without the key lock, so that others can still
+        refer to the facility (Refs #3360). Only a new name needs the key
+        lock. An audit entry waits for it at COMMIT while it holds the chain
+        lock, and an upload refers to the row before it asks for the chain
+        lock, so waiting for the key lock closes a cycle on either side of the
+        chain lock. If somebody refers to the row right now, both locks are
+        therefore given back until that transaction is over.
+        """
+        row = Facility.objects.filter(pk=obj.pk)
+        for attempts_left in reversed(range(_RENAME_LOCK_ATTEMPTS)):
+            try:
+                with transaction.atomic():
+                    renamed = obj.name != row.select_for_update(no_key=True).values_list("name", flat=True).get()
+                    lock_chains([obj.pk])
+                    if renamed:
+                        row.select_for_update(nowait=attempts_left > 0).values_list("pk", flat=True).get()
+                    return renamed
+            except OperationalError as exc:
+                if not attempts_left or getattr(exc.__cause__, "sqlstate", None) != "55P03":
+                    raise
+            with transaction.atomic():
+                row.select_for_update().values_list("pk", flat=True).get()
+                transaction.set_rollback(True)
+
+    @transaction.atomic
     def save_model(self, request, obj, form, change):
         """Sichert Einstellungen und Grundausstattung der Einrichtung (Refs #1884, #1970).
 
@@ -167,6 +202,10 @@ class FacilityAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
         nimmt die halb angelegte Einrichtung wieder mit — besser als eine
         Einrichtung, die es gibt, in der aber nichts dokumentiert werden kann.
         """
+        if change and not self._lock_row_and_chain(obj):
+            # Deferred, the unchanged name stays out of the UPDATE. Listed there, it takes the
+            # key lock on the row, because the table has a BEFORE UPDATE trigger (Refs #3360).
+            del obj.name
         super().save_model(request, obj, form, change)
         ensure_settings_for_facility(obj)
         if not change:

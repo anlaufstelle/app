@@ -1023,8 +1023,7 @@ class TestTenantModelScopeGuard:
         ),
         "compliance/breach_detection.py:_already_reported_system:AuditLog": (
             "Deduplicates the installation-wide (``facility=None``) findings, for the same "
-            "reason as the burst detector next to it. A warning an earlier release raised "
-            "for the same account in a facility's chain counts as reported (Refs #3316)."
+            "reason as the burst detector next to it."
         ),
         "compliance/breach_detection.py:_sign_in_alarm_exists:AuditLog": (
             "Deduplicates sign-in alarms by kind and account across chains: an alarm a facility "

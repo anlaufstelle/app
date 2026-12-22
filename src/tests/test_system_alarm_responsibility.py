@@ -598,13 +598,13 @@ def test_promoted_account_alarm_uses_the_last_count_snapshot(
         finally:
             connections.close_all()
 
-    def count_during_promotion(kind, scope, account):
+    def count_during_promotion(kind, scope, account, now=None):
         if kind != "super_admin_bruteforce":
-            return count(kind, scope, account)
+            return count(kind, scope, account, now)
         if commit_before_count:
             resume.set()
             writer.result(timeout=5)
-        burst = count(kind, scope, account)
+        burst = count(kind, scope, account, now)
         if commit_before_count:
             return burst
         resume.set()

@@ -14,7 +14,13 @@ from django.db import transaction
 from core.models import AuditLog, Facility
 from core.services.audit import audit_event
 from core.services.compliance import run_all_detections, run_system_detections
-from core.services.compliance.breach_detection import _chain_scope, _webhook_configured, count_failed_webhook_deliveries
+from core.services.compliance.breach_detection import (
+    _chain_scope,
+    _independent_step,
+    _webhook_configured,
+    count_failed_webhook_deliveries,
+    raise_first_error,
+)
 
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
@@ -67,8 +73,14 @@ class Command(BaseCommand):
 
         total = 0
         collected: dict | None = None if facility_name else {}
+        # A failing detector or facility stops no other step: the run checks the rest, sends
+        # what it stored and then ends with its first error (Refs #3360). Inside an outer
+        # transaction no statement could follow an error, so there it ends the run at once.
+        errors: list | None = [] if transaction.get_autocommit() else None
+        processed = 0
         for facility in facilities:
-            entries = run_all_detections(facility, run_id=run_id, collect=collected)
+            processed += 1
+            entries = run_all_detections(facility, run_id=run_id, collect=collected, errors=errors)
             total += len(entries)
             for entry in entries:
                 self._report(entry)
@@ -77,20 +89,23 @@ class Command(BaseCommand):
         # Usernames haben keine Facility) — einmal pro Lauf, nicht je Facility.
         # Nur beim Voll-Lauf (ohne ``--facility``-Einschraenkung).
         if not facility_name:
-            for entry in run_system_detections(run_id=run_id, collected=collected):
+            for entry in run_system_detections(run_id=run_id, collected=collected, errors=errors):
                 total += 1
                 self._report(entry)
 
-        if total == 0:
-            self.stdout.write(self.style.SUCCESS("Keine neuen Breach-Findings."))
-        else:
+        if total:
             self.stdout.write(self.style.WARNING(f"{total} neue Breach-Finding(s) — siehe Audit-Log."))
+        elif not errors:
+            self.stdout.write(self.style.SUCCESS("Keine neuen Breach-Findings."))
 
-        processed = facilities.count()
+        failed_steps = len(errors or ())
         self.stdout.write(
-            f"Run coverage: processed={processed}, skipped=0, failed=0, system_scan={not bool(facility_name)}."
+            f"Run coverage: processed={processed}, skipped=0, failed={failed_steps}, "
+            f"system_scan={not bool(facility_name)}."
         )
-        finish = partial(self._finish, run_id, processed=processed, findings=total, full_scan=not facility_name)
+        finish = partial(
+            self._finish, run_id, processed=processed, findings=total, full_scan=not facility_name, errors=errors
+        )
         if _webhook_configured():
             # The webhooks follow the commit of their alarms; the run's result
             # follows them, so it reports no success before they were sent
@@ -107,34 +122,43 @@ class Command(BaseCommand):
         )
 
     @staticmethod
-    def _finish(run_id, *, processed, findings, full_scan):
-        # Refs #2719: every finding is recorded first; a failed webhook delivery
-        # then turns the run red instead of ending as a quiet log warning.
-        # The command's transaction-local RLS bypass can expire before this callback.
-        with _chain_scope(None):
-            failed_deliveries = count_failed_webhook_deliveries(run_id)
-            # Refs #2583: a filtered scan omits the system heuristics and cannot prove cron health.
-            if full_scan:
-                audit_event(
-                    AuditLog.Action.BREACH_SCAN_COMPLETED,
-                    user=None,
-                    facility=None,
-                    target_type="BreachScanRun",
-                    detail={
-                        "run_id": run_id,
-                        "facilities": processed,
-                        "findings": findings,
-                        "job_run": {
-                            "scope": "installation",
-                            "status": "failed" if failed_deliveries else "success",
-                            "processed": processed,
-                            "skipped": 0,
-                            "failed": 0,
+    def _finish(run_id, *, processed, findings, full_scan, errors):
+        """Record the outcome of the run, then end it with its first error, if any.
+
+        A failed step marks a full scan as failed at once, with the number of
+        failed steps; without a marker the overview would report the job only
+        hours later, as overdue (Refs #3360).
+        """
+        failed_steps = len(errors or ())
+        with _independent_step(errors):
+            # Refs #2719: every finding is recorded first; a failed webhook delivery
+            # then turns the run red instead of ending as a quiet log warning.
+            # The command's transaction-local RLS bypass can expire before this callback.
+            with _chain_scope(None):
+                failed_deliveries = count_failed_webhook_deliveries(run_id)
+                # Refs #2583: a filtered scan omits the system heuristics and cannot prove cron health.
+                if full_scan:
+                    audit_event(
+                        AuditLog.Action.BREACH_SCAN_COMPLETED,
+                        user=None,
+                        facility=None,
+                        target_type="BreachScanRun",
+                        detail={
+                            "run_id": run_id,
+                            "facilities": processed,
+                            "findings": findings,
+                            "job_run": {
+                                "scope": "installation",
+                                "status": "failed" if failed_deliveries or failed_steps else "success",
+                                "processed": processed,
+                                "skipped": 0,
+                                "failed": failed_steps,
+                            },
                         },
-                    },
+                    )
+            if failed_deliveries:
+                raise CommandError(
+                    f"Breach webhook delivery failed {failed_deliveries} time(s); the findings are in the audit log. "
+                    "Check BREACH_NOTIFICATION_WEBHOOK_URL and the cron egress network (ops runbook section 6.5b)."
                 )
-        if failed_deliveries:
-            raise CommandError(
-                f"Breach webhook delivery failed {failed_deliveries} time(s); the findings are in the audit log. "
-                "Check BREACH_NOTIFICATION_WEBHOOK_URL and the cron egress network (ops runbook section 6.5b)."
-            )
+        raise_first_error(errors)

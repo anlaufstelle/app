@@ -138,13 +138,13 @@ def test_overlapping_filtered_scans_report_and_deliver_one_deletion_alarm(facili
     for _ in range(2):
         audit_event(A.DELETE, user=None, facility=facility)
     ready = threading.Barrier(2, timeout=8)
-    lock_chains = breach_detection._lock_chains
+    lock_chains = breach_detection.lock_chains
 
-    def overlap(scopes):
+    def overlap(facility_ids):
         # Both runs detected the deletions before either one takes the chain lock.
-        assert scopes == [facility]
+        assert facility_ids == {facility.pk}
         ready.wait()
-        return lock_chains(scopes)
+        return lock_chains(facility_ids)
 
     def scan():
         try:
@@ -155,7 +155,7 @@ def test_overlapping_filtered_scans_report_and_deliver_one_deletion_alarm(facili
             connections.close_all()
 
     with (
-        patch.object(breach_detection, "_lock_chains", side_effect=overlap),
+        patch.object(breach_detection, "lock_chains", side_effect=overlap),
         patch.object(breach_detection, "_post_webhook", return_value=True) as send,
         ThreadPoolExecutor(max_workers=2) as pool,
     ):
