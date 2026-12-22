@@ -47,10 +47,11 @@ filtern. Eine Leistungs- oder Verhaltenskontrolle einzelner Mitarbeitender ist
 organisatorisch untersagt; die Anwendung verhindert sie technisch nicht.
 
 Rechtsgrundlagen sind Art. 6 Abs. 1 lit. b DSGVO in Verbindung mit § 26 BDSG
-für Zwecke des Beschäftigungsverhältnisses sowie Art. 6 Abs. 1 lit. c und
-Art. 32 DSGVO für gesetzliche Nachweis- und Sicherheitsmaßnahmen. Soweit eine
-andere Rechtsgrundlage erforderlich ist, ergänzt die Einrichtung sie vor
-Ausgabe dieser Information.
+für Zwecke des Beschäftigungsverhältnisses sowie Art. 6 Abs. 1 lit. c DSGVO
+in Verbindung mit Art. 32 und Art. 5 Abs. 2 DSGVO für gesetzliche Nachweis-
+und Sicherheitsmaßnahmen und Art. 6 Abs. 1 lit. f DSGVO für das Audit-Log.
+Soweit eine andere Rechtsgrundlage erforderlich ist, ergänzt die Einrichtung
+sie vor Ausgabe dieser Information.
 
 ## 3. Datenkategorien
 
