@@ -144,10 +144,15 @@ def rls_test_role(request, django_db_blocker):
 def as_rls_role(role_name, facility_id=None):
     """Switch zur Non-Superuser-Rolle und optional ``app.current_facility_id``.
 
+    Clears ``app.is_super_admin``: a value left by an earlier request of the same
+    connection would open every facility. A test of the super admin branch sets it
+    inside the block.
+
     ``RESET ROLE`` im finally — wenn der Test failt, wird der DB-User
     nicht in der falschen Rolle stecken gelassen.
     """
     with connection.cursor() as cur:
+        cur.execute("SELECT set_config('app.is_super_admin', '', false)")
         if facility_id is not None:
             cur.execute(
                 "SELECT set_config('app.current_facility_id', %s, false)",
@@ -256,6 +261,24 @@ class TestRLSCrossTenantIsolation:
     zusammen — die Rolle muss session-weit aktiv sein, bevor der erste
     SELECT laeuft.
     """
+
+    def test_role_ignores_a_leftover_super_admin_setting(
+        self, rls_test_role, facility_a_with_data, facility_b_with_data
+    ):
+        """A super admin request leaves ``app.is_super_admin`` set on the connection.
+
+        The helper must clear it, otherwise the super admin branch of the policies opens every
+        facility and an isolation test below no longer shows the facility scope.
+        """
+        with connection.cursor() as cur:
+            cur.execute("SELECT set_config('app.is_super_admin', 'true', false)")
+        try:
+            with as_rls_role(rls_test_role, facility_id=facility_a_with_data.pk) as cur:
+                cur.execute("SELECT pseudonym FROM core_client")
+                assert cur.fetchall() == [("A-Client",)]
+        finally:
+            with connection.cursor() as cur:
+                cur.execute("SELECT set_config('app.is_super_admin', '', false)")
 
     def test_cross_tenant_client_returns_zero_rows(self, rls_test_role, facility_a_with_data, facility_b_with_data):
         # app.current_facility_id auf Facility A — RLS-Policy filtert

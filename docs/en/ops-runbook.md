@@ -2267,12 +2267,12 @@ make supply-chain                                                      # scan, p
 
 ## 9. Row Level Security (RLS)
 
-PostgreSQL RLS on all facility-scoped tables (currently
-**29**, enforced test-derived —
+PostgreSQL RLS on all facility-scoped tables (enforced
+test-derived —
 [`test_rls.py`](../../src/tests/test_rls.py)) protects
 against cross-facility leaks (defense-in-depth below the Django scoping
-layer). The set of tables grows with every new facility-scoped model; a fixed
-number here therefore goes stale regularly — the derivation in `test_rls.py` is
+layer). The set of tables grows with every new facility-scoped model; this
+section therefore states no fixed number — the derivation in `test_rls.py` is
 the source of truth. Every policy compares `facility_id` against the session
 variable `app.current_facility_id`, which the
 [`FacilityScopeMiddleware`](../../src/core/middleware/facility_scope.py) sets per
@@ -3621,4 +3621,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-22 -->
-<!-- source-hash: 4efe7197ea9db823b1c95a263a501be0a5b00482 -->
+<!-- source-hash: 83e4313a64b75fb68bc6a8636d98466ed3e7db95 -->

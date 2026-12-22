@@ -2290,12 +2290,12 @@ make supply-chain                                                      # Scan, p
 
 ## 9. Row Level Security (RLS)
 
-PostgreSQL-RLS ist auf allen facility-gescopten Tabellen (derzeit
-**29**, per Test ableitungsbasiert erzwungen —
+PostgreSQL-RLS ist auf allen facility-gescopten Tabellen (per Test
+ableitungsbasiert erzwungen —
 [`test_rls.py`](../src/tests/test_rls.py)) gegen Cross-Facility-Leaks
 abgesichert (Defense-in-Depth unterhalb der Django-Scoping-Schicht). Die
-Tabellenmenge waechst mit jedem neuen facility-gescopten Model; eine feste
-Zahl hier veraltet deshalb regelmaessig — die Ableitung in `test_rls.py` ist
+Tabellenmenge waechst mit jedem neuen facility-gescopten Model; deshalb steht
+hier keine feste Zahl — die Ableitung in `test_rls.py` ist
 die Wahrheitsquelle. Jede Policy vergleicht `facility_id` gegen die Session-
 Variable `app.current_facility_id`, die von der
 [`FacilityScopeMiddleware`](../src/core/middleware/facility_scope.py) pro

@@ -107,3 +107,7 @@ Decision 2 sagt, `app.is_super_admin` werde vor jedem Request „explizit auf `'
 ## Nachtrag 2026-10-06: Öffentliche Bootstrap-Anleitung (Refs #2500)
 
 Der Referenztext „docs/dev-deployment.md § Production-Bootstrap“ meint `docs/dev/dev-deployment.md` (dev-only); diese Datei wird nicht ausgeliefert. Die öffentliche Anleitung steht in [docs/admin-guide.md](../admin-guide.md), „Erstinstallation“. Beleg für den Bootstrap ohne Default-Konto: `src/core/management/commands/create_super_admin.py`, `Command`; automatisierte Erstinstallation: `scripts/initial-setup.sh`.
+
+## Nachtrag (2026-12-21): Einrichtungsvergleich in den Policies (Refs #3340)
+
+Das SQL in Decision 2 zeigt den Stand der Migration `0085`. Seit [`0264_rls_facility_uuid_compare.py`](../../src/core/migrations/0264_rls_facility_uuid_compare.py) lautet der Vergleich der Einrichtung `facility_id = (SELECT NULLIF(current_setting('app.current_facility_id', true), '')::uuid)`. Der OR-Branch für `app.is_super_admin` ist unverändert. Begründung und Muster für neue Tabellen: [ADR-005 Nachtrag (2026-12-21)](005-facility-scoping-and-rls.md#nachtrag-2026-12-21-einrichtungsvergleich-als-uuid-refs-3340).

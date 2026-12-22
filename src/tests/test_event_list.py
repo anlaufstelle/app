@@ -348,17 +348,14 @@ def test_page_query_scans_the_visible_types_once_under_rls(request, role, visibl
     _assert_one_type_scan(_page_query_plan(request, role, visible_count, rls_test_role))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=PageReadLimitExceeded,
-    reason=(
-        "Open limit of #3151: the facility_isolation policy compares facility_id::text with a setting, "
-        "the planner estimates it at about 1 percent and reads every contact of the facility before the page cut"
-    ),
-)
 @_VISIBLE_CONTACTS
 def test_page_query_stops_after_the_visible_page_under_rls(request, role, visible_count, rls_test_role):  # noqa: F811
-    # Page contents are checked by the tests above; only the read limit may fail here.
+    """The facility policy must not hide the facility/date index from the page query either (#3340).
+
+    A policy that compares ``facility_id::text`` with the setting is estimated at about one
+    percent of the rows; the page query then reads every contact of the facility.
+    """
+    # Page contents are checked by the tests above.
     _assert_reads_about_one_page(_page_query_plan(request, role, visible_count, rls_test_role, check_page=False))
 
 

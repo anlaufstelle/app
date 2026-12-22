@@ -111,11 +111,12 @@ def _assert_join_scoped_tables_declared(
 ) -> None:
     candidates = _join_scoped_candidates(model_registry)
     missing = sorted(set(candidates) - join_scoped_tables)
-    details = ", ".join(f"{table} (FK auf {', '.join(sorted(candidates[table]))})" for table in missing)
+    details = ", ".join(f"{table} (FK to {', '.join(sorted(candidates[table]))})" for table in missing)
     assert not missing, (
-        f"JOIN-gescopte Modelle ohne RLS-Deklaration: {details}. "
-        "Neue RLS-Migration nach dem Muster src/core/migrations/0047_postgres_rls_setup.py anlegen "
-        "und die Tabelle in JOIN_SCOPED_TABLES aufnehmen."
+        f"Join-scoped models without an RLS declaration: {details}. "
+        "Add an RLS migration with the pattern of docs/adr/005-facility-scoping-and-rls.md (addendum 2026-12-21, "
+        "comparison as in src/core/migrations/0264_rls_facility_uuid_compare.py) "
+        "and list the table in JOIN_SCOPED_TABLES."
     )
 
 
@@ -154,7 +155,7 @@ class TestRLSJoinScopeArchitectureGuard:
                 app_label = "rls_guard_fixture"
                 db_table = "fixture_join"
 
-        with pytest.raises(AssertionError, match=r"fixture_join.*0047_postgres_rls_setup\.py"):
+        with pytest.raises(AssertionError, match=r"fixture_join.*0264_rls_facility_uuid_compare\.py"):
             _assert_join_scoped_tables_declared(
                 model_registry=(FixtureFacility, FixtureDirect, FixtureJoin),
                 join_scoped_tables=frozenset(),

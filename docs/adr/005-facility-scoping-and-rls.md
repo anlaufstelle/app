@@ -68,6 +68,8 @@ Mit Einführung des 5-Rollen-Modells ([ADR-018](018-rollenmodell-superadmin.md))
   )
   ```
 
+  Der Vergleich der Einrichtung lautet seit Migration `0264` anders, der OR-Branch ist unverändert: [Nachtrag (2026-12-21)](#nachtrag-2026-12-21-einrichtungsvergleich-als-uuid-refs-3340).
+
 - Die [`FacilityScopeMiddleware`](../../src/core/middleware/facility_scope.py) setzt **pro Request** entweder `app.current_facility_id` (für facility-gebundene User) oder `app.is_super_admin='true'` (für `super_admin`). Beides ist eine Postgres-Session-Variable, gesetzt via `SELECT set_config('app.is_super_admin', 'true', false)` (transaction-scoped via `false`-Flag, oder session-scoped — siehe Middleware).
 
 - **Always-Reset-Pattern (Pool-Leak-Schutz):** Vor jedem Request wird `app.is_super_admin` explizit auf `'false'` zurückgesetzt — auch wenn der vorige Request auf der gleichen DB-Connection ein `super_admin`-Request war. Damit kann ein lecker Pool-Connection nicht ausversehen einem nachfolgenden facility-User Cross-Tenant-Sicht geben. Der Test [`src/tests/test_rls.py`](../../src/tests/test_rls.py) verifiziert das Reset-Verhalten.
@@ -115,8 +117,60 @@ Der Guard läuft als `pytest`-Test (Marker `architecture`) und ist damit ohne Ma
 
 Vier Stellen dieser ADR beschreiben einen älteren Stand. Der Ist-Stand:
 
-- **Verbindliche Checkliste für neue Models** (Decision): `EXPECTED_TABLES` in [`test_rls.py`](../../src/tests/test_rls.py) wird nicht mehr von Hand erweitert, sondern abgeleitet (#1096). Tabellen mit direktem `facility`-FK erkennt `_direct_scoped_tables()` aus der Model-Registry, abzüglich der Auth-Grenze `NOT_RLS_SCOPED` (heute nur `core_user`; `core_facility` und `core_organization` tragen keinen `facility`-FK und fallen gar nicht erst darunter). Von Hand gepflegt wird nur `JOIN_SCOPED_TABLES` für transitiv gescopte Tabellen; `test_all_models_referencing_direct_scope_are_declared` meldet einen vergessenen Eintrag. Verbindlich bleibt die **RLS-Migration** je neuer Tabelle (`ENABLE`/`FORCE ROW LEVEL SECURITY`, `facility_isolation`-Policy mit Super-Admin-Zweig, Muster [`0180_rls_shifthandovernote.py`](../../src/core/migrations/0180_rls_shifthandovernote.py)). Fehlt sie, schlagen `test_expected_tables_equals_live_db_rls_set` und die Policy-Tests in `test_rls.py` fehl.
+- **Verbindliche Checkliste für neue Models** (Decision): `EXPECTED_TABLES` in [`test_rls.py`](../../src/tests/test_rls.py) wird nicht mehr von Hand erweitert, sondern abgeleitet (#1096). Tabellen mit direktem `facility`-FK erkennt `_direct_scoped_tables()` aus der Model-Registry, abzüglich der Auth-Grenze `NOT_RLS_SCOPED` (heute nur `core_user`; `core_facility` und `core_organization` tragen keinen `facility`-FK und fallen gar nicht erst darunter). Von Hand gepflegt wird nur `JOIN_SCOPED_TABLES` für transitiv gescopte Tabellen; `test_all_models_referencing_direct_scope_are_declared` meldet einen vergessenen Eintrag. Verbindlich bleibt die **RLS-Migration** je neuer Tabelle (`ENABLE`/`FORCE ROW LEVEL SECURITY`, `facility_isolation`-Policy mit Super-Admin-Zweig, Muster im [Nachtrag (2026-12-21)](#nachtrag-2026-12-21-einrichtungsvergleich-als-uuid-refs-3340)). Fehlt sie, schlagen `test_expected_tables_equals_live_db_rls_set` und die Policy-Tests in `test_rls.py` fehl.
 - **`set_config(…, false)`** (Update 2026-05-10): Das dritte Argument `is_local=false` macht den Wert **session**-gebunden, nicht transaktionsgebunden. Die Middleware setzt ihn deshalb bei jedem Request neu ([`FacilityScopeMiddleware.__call__`](../../src/core/middleware/facility_scope.py)).
 - **Always-Reset-Wert:** Beide Variablen werden bei jedem Request auf `''` zurückgesetzt, nicht auf `'false'`: `app.current_facility_id` auf `''` ohne Einrichtungskontext, `app.is_super_admin` auf `''` für alle außer `super_admin`. Die Policies prüfen `= 'true'`, ein leerer Wert neutralisiert den Bypass also genauso. Dieselbe Korrektur gilt für [ADR-018](018-rollenmodell-superadmin.md#nachtrag-2026-10-06-reset-wert-der-rls-variablen-refs-2499).
 - **„Auf SQLite (dev/test) fehlt der RLS-Backstop“** (Update 2026-08-01): falsch. Nach [ADR-004](004-postgresql-only.md) laufen alle Umgebungen auf PostgreSQL (`django.db.backends.postgresql` in `settings/base.py`), auch Tests. Den Backstop prüfen die Tests unter der Rolle `rls_test_role`. Richtig bleibt: Für `core_user`, `core_facility` und `core_organization` gibt es auf **keiner** Umgebung einen RLS-Backstop.
 - **Owner-Trennung:** RLS trägt nur, solange die Runtime-Rolle weder Superuser noch BYPASSRLS noch Owner der Tabellen ist. Seit [ADR-033](033-runtime-owner-role-separation.md) ist die Runtime-Rolle kein Owner mehr und kann `FORCE ROW LEVEL SECURITY` und die Append-Only-Trigger nicht per DDL abschalten. Owner ist die BYPASSRLS-Wartungs-Rolle ([ADR-020 Nachtrag](020-three-role-postgres-model.md#nachtrag-2026-10-06-ownership-seit-adr-033-rotation-und-entsperrung-refs-2449)).
+
+## Nachtrag (2026-12-21): Einrichtungsvergleich als uuid (Refs #3340)
+
+Bis Migration `0263` verglichen alle Policies `facility_id::text` mit `app.current_facility_id`. Für diesen Ausdruck führt PostgreSQL keine Statistik. Unter der Anwendungsrolle schätzte der Planer deshalb rund 1 % der Zeilen; bei 2.000 Kontakten las die Seitenabfrage der Kontaktliste den ganzen Bestand. Migration [`0264_rls_facility_uuid_compare.py`](../../src/core/migrations/0264_rls_facility_uuid_compare.py) vergleicht in allen 37 Policies die uuid-Spalte selbst:
+
+```sql
+facility_id = (SELECT NULLIF(current_setting('app.current_facility_id', true), '')::uuid)
+OR current_setting('app.is_super_admin', true) = 'true'
+```
+
+Die Unterabfrage wertet PostgreSQL einmal je Abfrage aus, nicht je geprüfter Zeile. Der Super-Admin-Zweig, der NULL-Zweig im `WITH CHECK` von `core_auditlog`, Befehl und Rollen der Policies sind unverändert.
+
+| Wert von `app.current_facility_id` | Wirkung des Vergleichs |
+|---|---|
+| nicht gesetzt oder leer | `NULLIF` ergibt NULL, keine Zeile passt |
+| ID einer Einrichtung | Zeilen dieser Einrichtung |
+| keine UUID | Abbruch mit SQLSTATE `22P02`, sobald eine Zeile geprüft wird; sonst 0 Zeilen |
+
+Ohne gültige Einrichtung gibt der Vergleich keine Zeile frei und lässt keinen Schreibvorgang zu. Einzige Ausnahme bleibt der NULL-Zweig von `core_auditlog`: Einträge ohne Einrichtung, etwa aus der Zeit vor einer Anmeldung, sind bei jedem Wert schreibbar, aber ohne Super-Admin-Zweig nicht lesbar. [`test_rls_facility_uuid_policies.py`](../../src/tests/test_rls_facility_uuid_policies.py) prüft Lesen, Ändern, Löschen und Einfügen in allen 37 Tabellen.
+
+**Warum der Abbruch:** Die Anwendung schreibt nur die ID einer Einrichtung oder den leeren Text in die Variable. Ein anderer Wert ist ein Programmierfehler. Bisher sah er immer aus wie eine leere Einrichtung; jetzt fällt er auf, sobald es Zeilen zu prüfen gibt.
+
+**Schätzung:** Beim Planen kennt PostgreSQL das Ergebnis der Unterabfrage nicht. Der Planer rechnet deshalb für jede Einrichtung mit dem Durchschnitt, also dem Bestand geteilt durch die Zahl der Einrichtungen. Für große Einrichtungen ist das zu niedrig, für kleine zu hoch.
+
+**Gemessen** unter der Anwendungsrolle in einer Datenbank mit einer großen (21.000 Kontakte) und einer kleinen Einrichtung (200 Kontakte), Median der Datenbankzeit in ms, Fachkraft:
+
+| Abfrage | groß: Text | groß: uuid | klein: Text | klein: uuid |
+|---|---|---|---|---|
+| Alle sichtbaren Kontakte zählen | 6,7 | 1,8 | 7,4 | 3,7 |
+| Kontaktliste, erste Seite | 51 | 36 | 22 | 23 |
+| Kontaktliste, letzte Seite | 63 | 52 | 22 | 23 |
+| Suche, häufiges Wort | 158 | 103 | 19 | 18 |
+| Suche, Person | 159 | 83 | 20 | 19 |
+| Zeitstrom, heute | 54 | 58 | 40 | 41 |
+
+Der Zeitstrom der großen Einrichtung brauchte in zwei Messungen 7 bis 20 % mehr Datenbankzeit (3 bis 10 ms). Einige seiner kleinen Abfragen lesen jetzt alle Personen statt einzelner.
+
+**Warum die Unterabfrage:** Ohne sie wertet PostgreSQL Variable und Umwandlung je geprüfter Zeile aus. Das Zählen von 21.000 Kontakten dauerte in einer weiteren Messung mit zwei gleich großen Einrichtungen 25,5 ms, mit Unterabfrage 5,2 ms und mit dem früheren Textvergleich 13,6 ms.
+
+**Muster für neue Tabellen** mit eigener `facility_id`:
+
+```sql
+ALTER TABLE core_beispiel ENABLE ROW LEVEL SECURITY;
+ALTER TABLE core_beispiel FORCE ROW LEVEL SECURITY;
+CREATE POLICY facility_isolation ON core_beispiel
+    USING (
+        facility_id = (SELECT NULLIF(current_setting('app.current_facility_id', true), '')::uuid)
+        OR current_setting('app.is_super_admin', true) = 'true'
+    );
+```
+
+Transitiv gescopte Tabellen setzen denselben Vergleich in die Unterabfrage auf die Elterntabelle, siehe `JOIN_TABLES` in `0264`. Die älteren RLS-Migrationen (etwa `0047` und `0180`) enthalten den Textvergleich und sind keine Vorlage mehr. Eine Kopie davon meldet `test_policies_compare_the_facility_column_as_uuid`, einen Vergleich ohne Unterabfrage `test_policies_read_the_facility_setting_once_per_statement`, beide in `test_rls_facility_uuid_policies.py`.
