@@ -676,7 +676,7 @@ release-gates:
 release-preflight:
 	bash dev-ops/release/release-preflight.sh
 
-# Rehearsal of a release cut (Refs #3381): release commit, export, local tags, gates and pre-tag check
+# Rehearsal of a release cut (Refs #3381): release commit, export, gates, local tags and pre-tag check
 # in fresh clones without a remote; pushes nothing. dev-ops/release/cut/README.md explains the parameters.
 #   make release-rehearsal VERSION=X.Y.Z ISSUE=<release ticket> PREVIOUS_CUT=<folder of the previous cut>
 #   REHEARSAL_DIR=<new folder>, PUBLIC_REPO=<public history> and UNTIL=commit|export|gates are optional.
