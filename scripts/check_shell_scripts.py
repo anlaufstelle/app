@@ -21,7 +21,8 @@ def main() -> int:
             "add .venv/bin to PATH."
         )
         return 1
-    scripts = sorted((args.root / "scripts").rglob("*.sh"))
+    # dev-ops/ is missing in the public tree; rglob on a missing folder yields nothing.
+    scripts = sorted(path for folder in ("scripts", "dev-ops") for path in (args.root / folder).rglob("*.sh"))
     scripts += [path for name in ("docker-entrypoint.sh", "docker-migrate.sh") if (path := args.root / name).exists()]
     if not scripts:
         print("No shell scripts found; refusing an empty ShellCheck gate.")

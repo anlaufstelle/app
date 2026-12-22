@@ -690,6 +690,13 @@ class TestIncompleteScanIsNeverGreen:
         result, _, _ = _run(tmp_path, scans={f"{APP}|linux/amd64": raw})
         assert result.returncode == 2
 
+    def test_every_trivy_run_over_an_image_has_its_own_timeout(self, tmp_path):
+        """Trivy gives up after five minutes by default."""
+        _, calls, _ = _run(tmp_path, "--build-app-image", app="")
+        runs = [c for c in calls if c[0] == "run" and "image" in c]
+        assert any("--input" in c for c in runs) and any("--download-db-only" in c for c in runs)
+        assert {c[c.index("--timeout") + 1] if "--timeout" in c else None for c in runs} == {"30m"}
+
     def test_missing_docker_fails(self, tmp_path):
         result, _, _ = _run(tmp_path, env={"PATH": str(tmp_path / "empty")})
         assert result.returncode == 2
@@ -1106,6 +1113,38 @@ class TestRunContext:
         assert result.returncode == 2
         assert "source commit" in result.stderr
         assert calls == []
+
+    def _local_run(self, tmp_path, head, status):
+        """A local run with a git that reports the given state of the working tree."""
+        tools = tmp_path / "bin"
+        tools.mkdir()
+        (tools / "git").write_text(
+            f"#!/bin/sh\ncase \"$*\" in *rev-parse*) echo {head} ;; *status*) printf '{status}' ;; esac\n"
+        )
+        (tools / "git").chmod(0o755)
+        result, _, out = _run(tmp_path, "--build-app-image", "--source-commit", self.SHA, app="")
+        assert result.returncode == 0, result.stdout + result.stderr
+        run = json.loads((out / "image-scan-report.json").read_text())["run"]
+        return run, (out / "image-scan-summary.txt").read_text().splitlines()[1]
+
+    def test_local_run_from_a_clean_tree_records_the_commit(self, tmp_path):
+        run, line = self._local_run(tmp_path, self.SHA, "")
+        assert run == {"kind": "local", "source_commit": self.SHA}
+        assert line == f"Run: local, source commit {self.SHA}"
+
+    @pytest.mark.parametrize(
+        ("head", "status", "reason"),
+        [
+            ("c" * 40, " M Dockerfile\\n", "working tree has uncommitted changes on top of " + "c" * 40),
+            ("d" * 40, "", f"working tree is at {'d' * 40}, not at {'c' * 40}"),
+        ],
+        ids=["edited", "other commit"],
+    )
+    def test_local_run_never_names_a_commit_it_did_not_scan(self, tmp_path, head, status, reason):
+        """The image is built from the working tree; the pre-tag check trusts the commit in the report."""
+        run, line = self._local_run(tmp_path, head, status)
+        assert run == {"kind": "local", "source_commit": None, "deviation": reason}
+        assert line == f"Run: local, source commit not recorded: {reason}"
 
     def test_report_names_the_platforms_and_the_exceptions_it_was_scanned_with(self, tmp_path):
         """The pre-tag check compares these with the conditions of the release scan (Refs #3121)."""

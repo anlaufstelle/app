@@ -17,6 +17,8 @@ How it scans
   not download is refused. The scans then use exactly that database
   (``--skip-db-update``). A database older than ``MAX_DB_AGE_HOURS`` is
   refused. Trivy version, database timestamps and age are part of the report.
+* Trivy gets ``TRIVY_TIMEOUT`` per run; its own default of five minutes is too
+  short for the large images on a busy host.
 * The published app image is given by digest (``--app-image
   <repo>@sha256:<digest>``). It is scanned once per platform (default
   ``linux/amd64`` and ``linux/arm64``); the architecture Trivy reports must
@@ -102,9 +104,11 @@ Reports: ``image-scan-report.json`` (machine-readable), ``image-scan-summary.txt
 an earlier run are deleted at the start, so an incomplete run leaves none. Both name the
 run kind (``--run-kind``: ``local``, ``dry-run`` for the dry run of the release
 workflow before the tag push, ``release``) and the scanned source commit
-(``--source-commit``, a full SHA; a malformed value is exit 2). The pre-tag
-check of the release process accepts a scan only for the candidate commit it
-names.
+(``--source-commit``, a full SHA; a malformed value is exit 2). A local run
+reads the compose file, the exceptions and the build context from the working
+tree. It records the commit only when the tree is exactly that commit; otherwise
+the report says why no commit is recorded. The pre-tag check of the release
+process accepts a scan only for the candidate commit it names.
 
 Usage::
 
@@ -151,6 +155,9 @@ EARLIEST_BUILD_DATE = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
 # Trivy publishes a new database several times a day. An older one means that the
 # download returned a stale copy, and findings of the last hours would be missing.
 MAX_DB_AGE_HOURS = 12
+# Per Trivy run (database download, one image on one platform). Trivy itself gives up after five minutes, which a
+# large image on a busy host exceeds; the run then ends as incomplete although nothing is wrong.
+TRIVY_TIMEOUT = "30m"
 DEFAULT_PLATFORMS = ("linux/amd64", "linux/arm64")
 # Platform every image must be scanned on, whatever else it is published or buildable for.
 MANDATORY_PLATFORM = "linux/amd64"
@@ -219,6 +226,20 @@ def _docker(cmd: list[str], what: str) -> str:
         tail = "\n".join(proc.stderr.strip().splitlines()[-5:])
         raise IncompleteScanError(f"{what} exited with {proc.returncode}: {tail}")
     return proc.stdout
+
+
+def tree_deviation(commit: str) -> str:
+    """Why the working tree is not exactly ``commit``; empty if it is."""
+    try:
+        head, status = (
+            subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout  # noqa: S603, S607
+            for args in (["rev-parse", "HEAD"], ["status", "--porcelain", "--untracked-files=all"])
+        )
+    except (OSError, subprocess.CalledProcessError) as exc:
+        return f"working tree not comparable with {commit} ({type(exc).__name__})"
+    if head.strip() != commit:
+        return f"working tree is at {head.strip()}, not at {commit}"
+    return f"working tree has uncommitted changes on top of {commit}" if status else ""
 
 
 def published_platforms(ref: str) -> set[str]:
@@ -346,7 +367,7 @@ class Trivy:
     def download_db(self) -> None:
         # Trivy skips the download while the cached state counts as current.
         self._run("clean", "--cache-dir", "/trivy-cache", "--vuln-db")
-        self._run("image", "--cache-dir", "/trivy-cache", "--download-db-only")
+        self._run("image", "--cache-dir", "/trivy-cache", "--timeout", TRIVY_TIMEOUT, "--download-db-only")
 
     def version(self) -> dict:
         raw = self._run("version", "--cache-dir", "/trivy-cache", "--format", "json")
@@ -365,6 +386,8 @@ class Trivy:
             "--cache-dir",
             "/trivy-cache",
             "--skip-db-update",
+            "--timeout",
+            TRIVY_TIMEOUT,
             "--scanners",
             "vuln",
             "--list-all-pkgs",
@@ -382,6 +405,8 @@ class Trivy:
             "--cache-dir",
             "/trivy-cache",
             "--skip-db-update",
+            "--timeout",
+            TRIVY_TIMEOUT,
             "--scanners",
             "vuln",
             "--list-all-pkgs",
@@ -634,7 +659,8 @@ def summary_text(report: dict) -> str:
     scope = "" if report["app_image"]["scanned"] else " (third-party images only)"
     lines = [
         f"Image scan: {report['result'].upper()}{scope}",
-        f"Run: {report['run']['kind']}, source commit {report['run']['source_commit'] or 'not recorded'}",
+        f"Run: {report['run']['kind']}, source commit {report['run']['source_commit'] or 'not recorded'}"
+        + (f": {report['run']['deviation']}" if report["run"].get("deviation") else ""),
         f"Scanner: trivy {report['scanner']['version']} ({report['scanner']['image']})",
         f"Database: updated {report['database']['updated_at']}, downloaded {report['database'].get('downloaded_at')}, "
         f"age {report['database']['age_hours']} hours (at most {MAX_DB_AGE_HOURS})",
@@ -804,6 +830,9 @@ def main(argv: list[str] | None = None) -> int:
         for e in exceptions
         if e["expires"] < today
     ]
+    # The release workflow scans a fresh checkout; only a local run can start from an edited tree. Asked after the
+    # scans, so an edit during the run counts as well.
+    deviation = tree_deviation(args.source_commit) if args.source_commit and args.run_kind == LOCAL_RUN else ""
     results = {s["result"] for s in scans}
     overall = "incomplete" if "incomplete" in results else "fail" if ("fail" in results or expired) else "pass"
     db = version["VulnerabilityDB"]
@@ -816,7 +845,8 @@ def main(argv: list[str] | None = None) -> int:
         app_image = {"scanned": False, "note": APP_NOT_SCANNED}
     report = {
         "result": overall,
-        "run": {"kind": args.run_kind, "source_commit": args.source_commit or None},
+        "run": {"kind": args.run_kind, "source_commit": None if deviation else args.source_commit or None}
+        | ({"deviation": deviation} if deviation else {}),
         "threshold": args.level,
         # The conditions of the scan, for the pre-tag check (Refs #3121): the requested platforms and the
         # exceptions file it read. The gate decision above does not depend on these fields.

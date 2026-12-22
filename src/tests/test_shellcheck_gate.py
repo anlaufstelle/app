@@ -67,6 +67,27 @@ def test_shellcheck_reports_script_errors(tmp_path):
     assert "SC1073" in result.stdout
 
 
+@pytest.mark.parametrize("folders", [("scripts",), ("scripts", "dev-ops")])
+def test_shellcheck_covers_every_folder_that_exists(tmp_path, folders):
+    """The public tree has no dev-ops/; the guard must work with and without it."""
+    for folder in folders:
+        (tmp_path / folder).mkdir(parents=True)
+        (tmp_path / folder / "tool.sh").write_text("#!/bin/bash\n")
+    executable = tmp_path / "shellcheck"
+    executable.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
+    executable.chmod(0o755)
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/check_shell_scripts.py"), "--root", str(tmp_path)],
+        env={**os.environ, "PATH": str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    checked = [line for line in result.stdout.splitlines() if line.endswith(".sh")]
+    assert sorted(checked) == sorted(str(tmp_path / folder / "tool.sh") for folder in folders)
+
+
 def test_existing_guard_requires_shellcheck(monkeypatch):
     from tests.test_architecture_guards_ops import TestShippedShellScriptsSyntax
 
