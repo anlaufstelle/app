@@ -1272,6 +1272,10 @@ EXPECTATIONS = (
     E("core:workitem_fields_partial", "partials-htmx", get=STAFF_PLUS),
     E("core:client_fields_partial", "partials-htmx", get=STAFF_PLUS),
     E("core:event_fields_partial", "partials-htmx", get=ASSISTANT_PLUS),
+    # Refs #3343: searches of the contacts filter. People follow the list itself,
+    # cases stay with the roles that see the case filter.
+    E("core:event_filter_clients", "partials-htmx", get=ASSISTANT_PLUS),
+    E("core:event_filter_cases", "partials-htmx", get=STAFF_PLUS),
     # Strichlisten-„+1" (Refs #1349/#1906): document_type kommt in Query/POST
     # statt als URL-kwarg: GET-Leerrequests liefern 404, POST-Leerrequests seit
     # #1909 wegen des zwingenden Idempotenz-Schlüssels bereits 400. Scoping/IDOR
@@ -1494,8 +1498,14 @@ MUTATION_PROBE_DATA = {
 # several modules (a person's file download needs People and Files). A new
 # module adds one row here; its routes follow from the name prefixes.
 MODULE_ROUTES: dict[str, tuple[str, ...]] = {
-    "clients": ("core:client_", "core:offline_client_", "core:offline_bundle", "core:rectification_create"),
-    "cases": ("core:case_", "core:cases_for_client"),
+    "clients": (
+        "core:client_",
+        "core:offline_client_",
+        "core:offline_bundle",
+        "core:rectification_create",
+        "core:event_filter_clients",
+    ),
+    "cases": ("core:case_", "core:cases_for_client", "core:event_filter_cases"),
     "episodes": ("core:episode_", "core:quick_template_episode_case"),
     "goals": ("core:goal_", "core:milestone_"),
     "workitems": ("core:workitem_", "core:offline_workitem_", "core:zeitstrom_focus_box_partial"),

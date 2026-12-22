@@ -33,7 +33,8 @@ def named_options(facility, staff_user, client_identified, doc_type_contact):
     """Real option lists whose ``str()`` differs from the displayed attribute."""
     case = Case.objects.create(facility=facility, client=client_identified, title="Winter housing")
     shift = TimeFilter.objects.create(facility=facility, label="Early", start_time=time(6), end_time=time(14))
-    options = event_list_options(facility, staff_user)
+    # Refs #3343: person and case options hold only the record a filter link requests.
+    options = event_list_options(facility, staff_user, {"client": str(client_identified.pk), "case": str(case.pk)})
     return {
         "options": options,
         "case": case,

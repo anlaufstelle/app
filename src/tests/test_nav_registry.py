@@ -110,7 +110,8 @@ NAV_ROUTE_PREFIXES = (
 # The audit chain check of the system area adds its page and the acknowledgement (#3035, +2).
 # The quick-exit state for the offline views adds one route (#3098): 240 -> 241.
 # The combined case contact assignment adds one route (#3206).
-_EXPECTED_TOTAL_PATTERNS = 245
+# The person and case searches of the contacts filter add two routes (#3343): 245 -> 247.
+_EXPECTED_TOTAL_PATTERNS = 247
 
 
 def _prefixed_route_names() -> dict[str, str]:

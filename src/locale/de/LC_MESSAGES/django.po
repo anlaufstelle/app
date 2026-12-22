@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 03:50+0100\n"
+"POT-Creation-Date: 2026-12-22 05:39+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -14071,6 +14071,22 @@ msgstr "Personen werden gesucht …"
 #: src/templates/components/_client_autocomplete.html:71
 msgid "Die Personensuche ist fehlgeschlagen. Bitte erneut versuchen."
 msgstr "Die Personensuche ist fehlgeschlagen. Bitte erneut versuchen."
+
+#: src/templates/core/events/partials/filter_form.html:47
+msgid "Fälle werden gesucht …"
+msgstr "Fälle werden gesucht …"
+
+#: src/templates/core/events/partials/filter_form.html:47
+msgid "Die Fallsuche ist fehlgeschlagen. Bitte erneut versuchen."
+msgstr "Die Fallsuche ist fehlgeschlagen. Bitte erneut versuchen."
+
+#: src/templates/core/events/partials/filter_form.html:47
+msgid "Kein Fall ausgewählt. Bitte einen Treffer aus der Liste wählen."
+msgstr "Kein Fall ausgewählt. Bitte einen Treffer aus der Liste wählen."
+
+#: src/templates/components/_filter_autocomplete.html:51
+msgid "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
+msgstr "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
 
 #: src/templates/components/_client_autocomplete.html:72
 #: src/templates/core/events/create.html:266

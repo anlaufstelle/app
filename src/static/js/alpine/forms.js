@@ -766,6 +766,96 @@ document.addEventListener("alpine:init", () => {
     );
 
     /**
+     * Person or case choice of a list filter (Refs #3343, components/_filter_autocomplete.html).
+     * The base search against the filter's own endpoint, which answers ``{id, label}``.
+     * Ids come from ``data-field-id`` and stay the same across the out-of-band swap of the
+     * filter form, so htmx can restore the focus. Selecting or clearing fires ``change`` on
+     * the hidden filter value; the filter panel's ``hx-trigger`` turns it into the list request.
+     *
+     * Unlike the form autocompletes, typed text is only a search: the hidden value keeps the
+     * applied choice, as the list does, until a hit is chosen or the field is emptied.
+     * Leaving the field without a choice shows the applied choice again.
+     */
+    Alpine.data("filterAutocomplete", () =>
+        _createAutocomplete({
+            _appliedLabel: "",
+            _searchPending: false,
+            init() {
+                const fieldId = this.$el.dataset.fieldId;
+                this.listboxId = `${fieldId}-list`;
+                this.inputId = `${fieldId}-search`;
+                this._initCommon();
+                this._appliedLabel = this.query;
+                this._continueTyping();
+            },
+            get hasSelection() {
+                return this.selectedId !== "";
+            },
+            get searchesBesideChoice() {
+                return this.hasSelection && this.query !== this._appliedLabel;
+            },
+            /** A response replaced the form while the user was typing: go on with the carried-over text. */
+            _continueTyping() {
+                const input = document.activeElement;
+                if (input?.id !== this.inputId || !input.value.trim() || input.value === this.query) return;
+                this.query = input.value;
+                this.fetchResults();
+            },
+            setQuery(event) {
+                const text = event.target.value;
+                if (this.hasSelection && !text.trim()) {
+                    this.clearSelection();
+                    return;
+                }
+                this.resetSearch();
+                this.query = text;
+                this._justSelected = false;
+                this._searchPending = true;
+            },
+            onInput() {
+                // The debounced search is void after a choice, clearing, Escape or leaving the field.
+                if (!this._searchPending) return;
+                this._searchPending = false;
+                this.fetchResults();
+            },
+            afterSelect(item) {
+                this.query = item.label;
+                this._applyFilter();
+            },
+            clearSelection() {
+                this.resetSearch();
+                this.query = "";
+                this.selectedId = "";
+                // Keep keyboard focus in the field without opening the hit list.
+                this._justSelected = true;
+                this.$refs.clientInput.focus();
+                this._applyFilter();
+            },
+            /** Escape closes an open hit list only; the filter panel reacts to the next press. */
+            closeHits(event) {
+                if (!this.show || this.searchState === "error") return;
+                event.preventDefault();
+                event.stopPropagation();
+                this._searchPending = false;
+                this.resetSearch();
+            },
+            leaveField(event) {
+                if (event.currentTarget.contains(event.relatedTarget)) return;
+                this.resetSearch();
+                this._searchPending = false;
+                this.query = this._appliedLabel;
+            },
+            _applyFilter() {
+                this._searchPending = false;
+                this._appliedLabel = this.query;
+                const value = this.$refs.filterValue;
+                value.value = this.selectedId;
+                value.dispatchEvent(new Event("change", { bubbles: true }));
+            },
+        }),
+    );
+
+    /**
      * Quick-Date-Buttons (Heute / Morgen / Nächste Woche / In 2 Wochen).
      *
      * Refs #709: Im ``@alpinejs/csp``-Build sind Method-Calls mit String-

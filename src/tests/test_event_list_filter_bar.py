@@ -333,14 +333,15 @@ def test_panel_holds_the_selects_and_labels_them(client, staff_user, sample_even
         for t, a, anc in form_items(page)
         if t in {"input", "select"} and any(x[1].get("data-filter-panel") is not None for x in anc)
     ]
-    names = {a["name"] for a in in_panel if a.get("type") != "hidden"}
+    names = {a["name"] for a in in_panel if a.get("name") and a.get("type") != "hidden"}
     # Refs #2946: "q" is the search field for use without JavaScript (inside <noscript>).
+    # Refs #3343: person and case are search fields; the value travels in a hidden input.
+    assert {a["name"] for a in in_panel if a.get("type") == "hidden"} >= {"client", "case"}
+    assert {a["id"] for a in in_panel if a.get("role") == "combobox"} == {"event-client-search", "event-case-search"}
     assert names == {
         "q",
         "doc_type",
         "doc_type.not",
-        "client",
-        "case",
         "created_by",
         "created_by.not",
         "time_filter",

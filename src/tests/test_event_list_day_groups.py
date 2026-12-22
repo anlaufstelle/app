@@ -122,8 +122,9 @@ def test_page_query_budget_adds_one_grouped_query(client, staff_user, sample_eve
         )
     list_response(client, staff_user)
     # Ban eligibility, column preference and saved choices each add one page-independent read.
-    # The effective legal holds of the page add one more (#3169).
-    with TestCase().assertNumQueries(27) as captured:
+    # The effective legal holds of the page add one more (#3169). Person and case choices
+    # are searched on demand, not loaded as option lists (#3343).
+    with TestCase().assertNumQueries(25) as captured:
         response = client.get(reverse("core:event_list"), {"page": str(page_number)})
         assert len(response.context["events"]) == 5
     assert sum('FROM "core_personallistcolumns"' in query["sql"] for query in captured) == 1

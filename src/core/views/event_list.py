@@ -2,7 +2,9 @@
 
 from urllib.parse import urlencode
 
+from django.http import JsonResponse
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.views import View
 
 from core.modules import module_enabled
@@ -18,6 +20,8 @@ from core.services.events.list_filters import (
     event_list_queryset,
     event_list_url_params,
     resolve_event_list_filters,
+    search_event_filter_cases,
+    search_event_filter_clients,
 )
 from core.services.field_filters import field_filter_controls, filterable_fields
 from core.services.list_columns import column_configuration, list_column_context
@@ -29,7 +33,15 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.services.system.bans import can_filter_active_bans
-from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, PaginatedListMixin
+from core.utils.ratelimit import ratelimit
+from core.views.mixins import (
+    AssistantOrAboveRequiredMixin,
+    CasesRequiredMixin,
+    ClientsRequiredMixin,
+    HTMXPartialMixin,
+    PaginatedListMixin,
+    StaffRequiredMixin,
+)
 
 
 class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPartialMixin, View):
@@ -43,7 +55,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
             return response
         facility = request.current_facility
         column_config = column_configuration(request, "events")
-        options = {key: list(values) for key, values in event_list_options(facility, request.user).items()}
+        options = {key: list(values) for key, values in event_list_options(facility, request.user, request.GET).items()}
         filters = resolve_event_list_filters(request.GET, facility, request.user, options=options)
         document_type = next(
             (item for item in options["document_types"] if str(item.pk) == filters.get("doc_type")), None
@@ -84,6 +96,8 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 "filters": filters,
                 "day_window": list_day_window("core:event_list", request.list_ordering_params, options["time_filters"]),
                 "show_cases": request.user.is_staff_or_above and module_enabled(facility, "cases"),
+                "selected_client": options["clients"][0] if filters.get("client") else None,
+                "selected_case": options["cases"][0] if filters.get("case") else None,
                 "pagination_params": urlencode(
                     preserve_ordering(request, preserve_saved_selection(request, event_list_url_params(filters))),
                     doseq=True,
@@ -101,3 +115,25 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 "result_count_oob": self.is_htmx(),
             }
         )
+
+
+# Refs #3343: the person and case choices of the contacts filter are searched
+# here instead of being rendered as complete option lists. Both endpoints
+# return the same records the filter accepts, at most 30 per request; the rate
+# limit mirrors the person autocomplete of the forms.
+class EventFilterClientSearchView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
+    """JSON search of the people selectable in the contacts filter."""
+
+    @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
+    def get(self, request):
+        people = search_event_filter_clients(request.current_facility, request.GET.get("q", "").strip())
+        return JsonResponse([{"id": str(person.pk), "label": person.pseudonym} for person in people], safe=False)
+
+
+class EventFilterCaseSearchView(StaffRequiredMixin, CasesRequiredMixin, View):
+    """JSON search of the cases selectable in the contacts filter."""
+
+    @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
+    def get(self, request):
+        cases = search_event_filter_cases(request.current_facility, request.user, request.GET.get("q", "").strip())
+        return JsonResponse([{"id": str(case.pk), "label": case.title} for case in cases], safe=False)

@@ -70,7 +70,9 @@ def test_get_form_has_labels_and_all_filters(client, staff_user, sample_event):
 @pytest.mark.parametrize("role,expected", [("assistant_user", False), ("staff_user", True)])
 def test_case_filter_and_card_follow_role(client, request, role, expected, sample_event):
     html = Elements(list_response(client, request.getfixturevalue(role)).content)
-    assert bool(html.find("select", name="case")) is expected
+    # Refs #3343: the case filter is a search field carrying its value in a hidden input.
+    assert bool(html.find("input", name="case")) is expected
+    assert bool(html.find("input", id="event-case-search")) is expected
     assert not html.find("table")
     assert html.find("div", **{"aria-label": "Ereignisse"})
 
@@ -289,7 +291,8 @@ def test_compact_filter_bar_and_safe_url_persistence(client, staff_user, sample_
     assert html.find("span", id="event-filters-spinner")
     # Refs #2822: structured-filter type IDs stay out of automatic browser persistence.
     persisted = {"time_filter", "range", "anonymous"}
-    controls = [a for t, a in html.filter_tags if t in {"input", "select"}]
+    # Refs #3343: the text fields of the person and case search carry no name; their hidden value does.
+    controls = [a for t, a in html.filter_tags if t in {"input", "select"} and a.get("name")]
     assert {a["name"] for a in controls if "data-filter-persist-exclude" not in a} == persisted
     for control in controls:
         if control["name"] in {"mine", "doc_type.not", "created_by.not"}:

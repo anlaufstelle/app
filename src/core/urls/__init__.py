@@ -88,7 +88,7 @@ from core.views.event_deletion import (
     DeletionRequestReviewView,
     DeletionRequestWithdrawView,
 )
-from core.views.event_list import EventListView
+from core.views.event_list import EventFilterCaseSearchView, EventFilterClientSearchView, EventListView
 from core.views.events import (
     EventCreateView,
     EventDeleteView,
@@ -444,6 +444,8 @@ urlpatterns = [
     path("partials/workitems/fields/", WorkItemFieldsPartialView.as_view(), name="workitem_fields_partial"),
     path("partials/clients/fields/", ClientFieldsPartialView.as_view(), name="client_fields_partial"),
     path("partials/events/fields/", EventFieldsPartialView.as_view(), name="event_fields_partial"),
+    path("partials/events/filter/clients/", EventFilterClientSearchView.as_view(), name="event_filter_clients"),
+    path("partials/events/filter/cases/", EventFilterCaseSearchView.as_view(), name="event_filter_cases"),
     path("partials/tally/increment/", TallyIncrementView.as_view(), name="tally_increment"),
     path("partials/tally/undo/", TallyUndoView.as_view(), name="tally_undo"),
     path("partials/timeline/feed/", ZeitstromFeedPartialView.as_view(), name="zeitstrom_feed_partial"),

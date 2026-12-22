@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- **Person und Fall im Ereignisfilter per Suchfeld** (#3343) — Im Filter der Ereignisliste wählt man Person und Fall über ein Suchfeld mit höchstens 30 Treffern statt aus einer Liste aller Einträge; die Seite bleibt so auch in großen Einrichtungen klein. Direkt aufgerufene Filterlinks zeigen den Namen der Auswahl, das Kreuz neben dem Feld hebt sie auf.
 - **Texte der Verwaltungsoberfläche auf Deutsch** (#3338) — Mit dem Update von django-unfold erscheinen dessen eigene Texte in der Django-Administration auf Deutsch. In Auswahllisten steht „Wert auswählen“ statt „Select value“, und die Auswahlkästchen in den Listen tragen für Screenreader die Beschriftung „Datensatz auswählen“.
 - **Anerkennung eines Kettenbruchs bleibt erhalten** (#3255) — Die Anerkennung eines Audit-Kettenbruchs ist von der Audit-Frist ausgenommen, sodass der Bruch auch nach dem Löschlauf anerkannt bleibt. Verarbeitungsverzeichnis, Löschkonzept, DSFA und Admin-Handbuch nennen die dauerhafte Aufbewahrung.
 - **Aufgaben, Episoden, Suche, Zeitstrom und Offline-Paket fragen seltener nach** (#3367) — Aufgabenliste, Episoden eines Falls, Ereignissuche, Aktivitäten im Zeitstrom und das Offline-Paket einer Person lesen Feldvorlagen, erfassende Konten und verlinkte Fälle einmal je Seite statt einmal je Zeile. Große Listen laden dadurch schneller.

@@ -38,22 +38,14 @@ form must set settle:0 itself, or the replaced controls stay unbound for the set
             {% endfor %}
         </select></div>
     {% if "clients" in features %}
-    <div class="min-w-0"><label for="event-client" class="block text-xs text-ink-soft mb-1">{% translate "Person" %}</label>
-        <select id="event-client" name="client" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
-            <option value="">{% translate "Alle Personen" %}</option>
-            {% for item in clients %}
-            <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.client %}selected{% endif %}>{{ item.pseudonym }}</option>
-            {% endfor %}
-        </select></div>
+    {% translate "Person" as client_label %}{% translate "Alle Personen" as client_placeholder %}{% translate "Personen werden gesucht …" as client_loading %}{% translate "Die Personensuche ist fehlgeschlagen. Bitte erneut versuchen." as client_error %}{% translate "Keine Person mit diesem Pseudonym gefunden." as client_empty %}{% translate "Keine Person ausgewählt. Bitte einen Treffer aus der Liste wählen." as client_unconfirmed %}
+    {% url "core:event_filter_clients" as client_search_url %}
+    {% include "components/_filter_autocomplete.html" with name="client" field_id="event-client" label=client_label search_url=client_search_url selected_id=filters.client selected_label=selected_client.pseudonym placeholder=client_placeholder loading_text=client_loading error_text=client_error empty_text=client_empty unconfirmed_text=client_unconfirmed only %}
 {% endif %}
 {% if show_cases %}
-    <div class="min-w-0"><label for="event-case" class="block text-xs text-ink-soft mb-1">{% translate "Fall" %}</label>
-        <select id="event-case" name="case" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">
-            <option value="">{% translate "Alle Fälle" %}</option>
-            {% for item in cases %}
-            <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == filters.case %}selected{% endif %}>{{ item.title }}</option>
-            {% endfor %}
-        </select></div>
+    {% translate "Fall" as case_label %}{% translate "Alle Fälle" as case_placeholder %}{% translate "Fälle werden gesucht …" as case_loading %}{% translate "Die Fallsuche ist fehlgeschlagen. Bitte erneut versuchen." as case_error %}{% translate "Kein Fall gefunden." as case_empty %}{% translate "Kein Fall ausgewählt. Bitte einen Treffer aus der Liste wählen." as case_unconfirmed %}
+    {% url "core:event_filter_cases" as case_search_url %}
+    {% include "components/_filter_autocomplete.html" with name="case" field_id="event-case" label=case_label search_url=case_search_url selected_id=filters.case selected_label=selected_case.title placeholder=case_placeholder loading_text=case_loading error_text=case_error empty_text=case_empty unconfirmed_text=case_unconfirmed only %}
 {% endif %}
     <div class="min-w-0"><label for="event-created_by" class="block text-xs text-ink-soft mb-1">{% translate "Erfasst von" %}</label>
         <select id="event-created_by" name="created_by" data-filter-persist-exclude class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft">

@@ -77,6 +77,7 @@
   "test_event_list.py": 24.548,
   "test_event_list_cards_roles.py": 57.68,
   "test_event_list_day_groups.py": 56.408,
+  "test_event_list_filter_search.py": 10.813,
   "test_event_min_contact_level_client_retained.py": 3.208,
   "test_export_statistics.py": 18.946,
   "test_facility_modules.py": 24.267,

@@ -72,12 +72,17 @@ def test_client_options_include_only_live_active_local_clients(facility, staff_u
     x_event_list_options__mutmut_27, x_event_list_options__mutmut_28,
     x_event_list_options__mutmut_29.
     """
-    Client.objects.create(facility=facility, pseudonym="A deleted", is_deleted=True)
-    Client.objects.create(facility=facility, pseudonym="B inactive", is_active=False)
-    Client.objects.create(facility=second_facility, pseudonym="C foreign")
+    deleted = Client.objects.create(facility=facility, pseudonym="A deleted", is_deleted=True)
+    inactive = Client.objects.create(facility=facility, pseudonym="B inactive", is_active=False)
+    foreign = Client.objects.create(facility=second_facility, pseudonym="C foreign")
     live = Client.objects.create(facility=facility, pseudonym="Z live")
 
-    assert {person.pk for person in event_list_options(facility, staff_user)["clients"]} == {live.pk}
+    # Refs #3343: options resolve only the requested person instead of listing all of them.
+    def resolved(person):
+        return [item.pk for item in event_list_options(facility, staff_user, {"client": str(person.pk)})["clients"]]
+
+    assert resolved(live) == [live.pk]
+    assert resolved(deleted) == resolved(inactive) == resolved(foreign) == []
 
 
 def test_local_case_options_load_titles_without_followup_sql(facility, staff_user, client_identified, foreign_case):
@@ -86,9 +91,12 @@ def test_local_case_options_load_titles_without_followup_sql(facility, staff_use
     x_event_list_options__mutmut_40, x_event_list_options__mutmut_39.
     """
     cases = [Case.objects.create(facility=facility, client=client_identified, title=f"Case {i}") for i in range(3)]
-    loaded = list(event_list_options(facility, staff_user)["cases"])
+    # Refs #3343: options resolve only the requested case instead of listing all of them.
+    loaded = [
+        item for case in cases for item in event_list_options(facility, staff_user, {"case": str(case.pk)})["cases"]
+    ]
     assert {case.pk for case in loaded} == {case.pk for case in cases}
-    assert foreign_case.pk not in {case.pk for case in loaded}
+    assert event_list_options(facility, staff_user, {"case": str(foreign_case.pk)})["cases"] == []
     followup_sql = []
 
     def record(execute, sql, params, many, context):

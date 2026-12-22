@@ -642,7 +642,7 @@ def saved_filter_preview(kind, state, facility, user):
     if kind == "events":
         from core.services.events.list_filters import event_list_active_filters, event_list_options
 
-        options = {key: list(value) for key, value in event_list_options(facility, user).items()}
+        options = {key: list(value) for key, value in event_list_options(facility, user, state).items()}
         fields = next(iter(_field_blocks(state, facility, user)))[1]
         chips = event_list_active_filters(
             _relative_params(state), options, base_url=reverse("core:event_list"), fields=fields

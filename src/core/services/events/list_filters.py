@@ -5,14 +5,15 @@ from urllib.parse import urlencode
 from uuid import UUID
 
 from django.db.models import Count, F, Field, Max, Min, Value
-from django.db.models.functions import TruncDate
+from django.db.models.functions import Collate, TruncDate
 from django.db.models.lookups import PostgresOperatorLookup
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from psycopg.types.multirange import Multirange
 from psycopg.types.range import Range
 
-from core.models import Client, DocumentType, Event, TimeFilter
+from core.constants import PERSON_LIST_COLLATION
+from core.models import Case, Client, DocumentType, Event, TimeFilter
 from core.modules import module_enabled
 from core.services.case import cases_with_live_client
 from core.services.compliance import allowed_sensitivities_for_user
@@ -38,20 +39,64 @@ FIXED_EXCLUSIONS = {
 }
 
 
-def event_list_options(facility, user):
-    """Return tenant-scoped filter choices without document contents."""
+# Upper bound of one person or case search of the contacts filter (#3343).
+FILTER_CHOICE_LIMIT = 30
+
+
+def event_filter_clients(facility):
+    """People the contacts filter can select: active, not in the trash, module enabled."""
+    if not module_enabled(facility, "clients"):
+        return Client.objects.none()
+    return Client.objects.for_facility(facility).filter(is_deleted=False, is_active=True)
+
+
+def event_filter_cases(facility, user):
+    """Cases the contacts filter can select: live cases of live people, staff roles only."""
+    if not (user.is_staff_or_above and module_enabled(facility, "cases")):
+        return Case.objects.none()
+    return cases_with_live_client().for_facility(facility)
+
+
+def search_event_filter_clients(facility, query):
+    """At most ``FILTER_CHOICE_LIMIT`` selectable people whose pseudonym contains the query."""
+    queryset = event_filter_clients(facility)
+    if query:
+        queryset = queryset.filter(pseudonym__ilike=query)
+    return queryset.only("id", "pseudonym").order_by(Collate("pseudonym", PERSON_LIST_COLLATION), "pk")[
+        :FILTER_CHOICE_LIMIT
+    ]
+
+
+def search_event_filter_cases(facility, user, query):
+    """At most ``FILTER_CHOICE_LIMIT`` selectable cases whose title contains the query."""
+    queryset = event_filter_cases(facility, user)
+    if query:
+        queryset = queryset.filter(title__ilike=query)
+    return queryset.only("id", "title").order_by(Collate("title", PERSON_LIST_COLLATION), "pk")[:FILTER_CHOICE_LIMIT]
+
+
+def _requested(queryset, params, key, *fields):
+    """Load only the record a filter link asks for; nothing for missing or malformed IDs."""
+    try:
+        identifier = UUID(str(params.get(key, "")))
+    except (ValueError, TypeError, AttributeError):
+        return []
+    return list(queryset.filter(pk=identifier).only("id", *fields))
+
+
+def event_list_options(facility, user, params=None):
+    """Return tenant-scoped filter choices without document contents.
+
+    People and cases are searched through their own endpoints (#3343); here
+    they hold only the selectable record requested in ``params``, so filter
+    validation and chip names resolve without loading every person and case.
+    """
     return {
         "document_types": DocumentType.objects.for_facility(facility)
         .filter(entity_type=DocumentType.EntityType.EVENT, sensitivity__in=allowed_sensitivities_for_user(user))
         .only("id", "name", "sensitivity", "is_active", "facility_id", "system_type"),
-        "clients": Client.objects.for_facility(facility)
-        .filter(is_deleted=False, is_active=True)
-        .only("id", "pseudonym")
-        if module_enabled(facility, "clients")
-        else (),
-        "cases": cases_with_live_client().for_facility(facility).only("id", "title")
-        if user.is_staff_or_above and module_enabled(facility, "cases")
-        else [],
+        "clients": _requested(event_filter_clients(facility), params, "client", "pseudonym") if params else [],
+        "cases": _requested(event_filter_cases(facility, user), params, "case", "title") if params else [],
         "creators": manageable_users(facility).only("id", "username", "display_name", "first_name", "last_name"),
         "time_filters": TimeFilter.objects.for_facility(facility),
     }
@@ -60,7 +105,7 @@ def event_list_options(facility, user):
 def resolve_event_list_filters(params, facility, user, *, today=None, options=None):
     """Normalize invalid, missing and inaccessible IDs identically."""
     today = today or timezone.localdate()
-    options = options if options is not None else event_list_options(facility, user)
+    options = options if options is not None else event_list_options(facility, user, params)
     state = resolve_list_period(params, today=today)
     day_window = selected_list_day(params)
     if day_window:

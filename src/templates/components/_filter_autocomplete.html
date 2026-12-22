@@ -1,0 +1,75 @@
+{% load i18n %}
+{% comment %}Refs #3343: search field of a person or case filter, modeled on
+components/_client_autocomplete.html. The list renders no option per record;
+the field searches ``search_url`` (at most 30 hits) and keeps the choice in the
+hidden input ``name``. Parameters: ``name``, ``field_id`` (stable id prefix:
+htmx restores the focus by id after the out-of-band swap of the filter form),
+``label``, ``search_url``, ``selected_id``/``selected_label`` (resolved on the
+server; empty for unknown or unreadable values), ``placeholder``,
+``loading_text``, ``error_text``, ``empty_text``, ``unconfirmed_text``.
+Selecting, clearing or emptying the field fires ``change`` on the hidden input;
+the text field stops its own ``change`` so typing alone never filters. Until then
+the applied choice stays in force, and leaving the field shows it again.{% endcomment %}
+<div class="min-w-0" x-data="filterAutocomplete" @focusout="leaveField"
+     data-field-id="{{ field_id }}"
+     data-initial-pseudonym="{{ selected_label|default:'' }}"
+     data-initial-client-id="{{ selected_id|default:'' }}"
+     data-autocomplete-url="{{ search_url }}">
+    <label for="{{ field_id }}-search" class="block text-xs text-ink-soft mb-1">{{ label }}</label>
+    <div class="relative">
+        <div class="flex min-w-0 items-center gap-1">
+            <input type="text" x-ref="clientInput" id="{{ field_id }}-search" value="{{ selected_label|default:'' }}"
+                   :value="query" @input="setQuery"
+                   @input.debounce.150ms="onInput"
+                   @focus="onFocus"
+                   @change.stop=""
+                   @keydown.arrow-down.prevent="moveHighlightDown"
+                   @keydown.arrow-up.prevent="moveHighlightUp"
+                   @keydown.enter.prevent="confirmHighlight"
+                   @keydown.escape="closeHits"
+                   @click.away="hideResults"
+                   placeholder="{{ placeholder }}"
+                   role="combobox"
+                   aria-expanded="false"
+                   :aria-expanded="ariaExpanded"
+                   aria-autocomplete="list"
+                   aria-controls="{{ field_id }}-list"
+                   :aria-activedescendant="activeDescendant"
+                   class="w-full min-h-[44px] md:min-h-0 bg-surface border border-subtle rounded-[10px] px-3 py-2 text-[13px] text-ink-soft"
+                   autocomplete="off">
+            <button type="button" x-show="hasSelection"{% if not selected_id %} x-cloak{% endif %} @click="clearSelection"
+                    data-filter-autocomplete-clear="{{ name }}"
+                    aria-label="{% translate 'Auswahl löschen' %}: {{ label }}" title="{% translate 'Auswahl löschen' %}"
+                    class="inline-flex shrink-0 items-center justify-center min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 rounded-[10px] text-ink-soft hover:bg-accent-light">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <input type="hidden" id="{{ field_id }}" name="{{ name }}" value="{{ selected_id|default:'' }}" :value="selectedId" x-ref="filterValue" data-filter-persist-exclude>
+        <p x-show="unconfirmedQuery" x-cloak class="mt-1 text-sm text-yellow-700">{{ unconfirmed_text }}</p>
+        <p x-show="searchesBesideChoice" x-cloak data-filter-autocomplete-applied class="mt-1 text-sm text-ink-muted">{% translate "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird." %}</p>
+        <div x-show="hasVisibleResults" x-cloak id="{{ field_id }}-list" role="listbox" aria-label="{{ label }}" @mousedown.prevent=""
+             class="absolute z-10 mt-1 w-full bg-surface border border-subtle rounded-[10px] shadow-lg max-h-60 overflow-auto">
+            <template x-for="(c, idx) in enrichedResults" :key="c.id">
+                <button type="button"
+                        :data-idx="idx"
+                        :id="c.optionId"
+                        tabindex="-1"
+                        @mousedown.prevent=""
+                        @click="selectByEvent"
+                        @mouseenter="highlightByEvent"
+                        role="option"
+                        :aria-selected="c.isHighlighted"
+                        :class="c.highlightClass"
+                        class="w-full text-left px-3 py-2 min-h-[44px] md:min-h-0 text-[13px] text-ink hover:bg-accent-light">
+                    <span x-text="c.label"></span>
+                </button>
+            </template>
+        </div>
+        <p x-show="searchState === 'loading'" x-cloak role="status" class="mt-1 text-sm text-ink-muted">{{ loading_text }}</p>
+        <div x-show="searchState === 'error'" x-cloak role="alert" class="mt-1 text-sm text-red-600">
+            <p>{{ error_text }}</p>
+            <button type="button" @mousedown.prevent="" @click="fetchResults" class="min-h-[44px] text-accent hover:underline">{% translate "Wiederholen" %}</button>
+        </div>
+        <p x-show="noMatches" x-cloak class="absolute z-10 mt-1 w-full bg-surface border border-subtle rounded-[10px] shadow-lg px-3 py-2 text-[13px] text-ink-muted">{{ empty_text }}</p>
+    </div>
+</div>

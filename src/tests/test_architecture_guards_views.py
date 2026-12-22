@@ -336,6 +336,8 @@ class TestRateLimitOnSensitiveGetEndpoints:
     eine Probing-Surface bilden:
 
     - ``ClientAutocompleteView`` — leakt Pseudonyme bei iteriertem Spam
+    - ``EventFilterClientSearchView``/``EventFilterCaseSearchView`` — the same
+      for the person and case searches of the contacts filter (#3343)
 
     Bewusst nicht in der Liste:
     - ``OfflineKeySaltView`` ist POST-only — abgedeckt durch
@@ -353,6 +355,8 @@ class TestRateLimitOnSensitiveGetEndpoints:
     # Liste sensibler GET-Endpoints. Format: (datei, klasse).
     _SENSITIVE_GET_VIEWS = (
         ("clients.py", "ClientAutocompleteView"),
+        ("event_list.py", "EventFilterClientSearchView"),
+        ("event_list.py", "EventFilterCaseSearchView"),
         # Refs #1084 (S3): teure/sensible GET-Endpoints — DSGVO-Dokument-
         # Rendering und Attachment-Entschluesselung laufen pro Request.
         # M24/AP4 (Refs #1738): ``get`` liegt seit der Owner-Generik EINMAL in
