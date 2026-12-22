@@ -13,7 +13,12 @@ from core.models import AuditLog, DocumentType, Episode
 from core.modules import ensure_module_enabled
 from core.services.audit import audit_event
 from core.services.case.state_contract import CASE_WRITE_GONE_MESSAGE, lock_case_for_write
-from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
+from core.services.config import prefetch_block_ordered_fields
+from core.services.dynamic_data import (
+    clean_dynamic_data,
+    prefetch_orphan_field_templates,
+    resolve_entity_document_type,
+)
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.entity_details import require_confirmed_type_loss
 from core.services.form_state import require_form_state, sign_form_state
@@ -23,9 +28,16 @@ logger = logging.getLogger(__name__)
 
 def episode_cards_context(case, user, events, selected_contact_id=None, *, include_candidates=False):
     """Use the case file's visible contacts with their already resolved duration_minutes."""
-    episodes = list(case.episodes.filter(is_deleted=False).order_by("-started_at", "pk"))
+    episodes = list(
+        case.episodes.filter(is_deleted=False)
+        .select_related("document_type")
+        .prefetch_related(prefetch_block_ordered_fields())
+        .order_by("-started_at", "pk")
+    )
     if not episodes:
         return {"episodes": episodes, "episodes_running": 0}
+    # Each card shows the removed fields of its type, too; read their templates once (Refs #3367).
+    prefetch_orphan_field_templates(episodes)
 
     contacts = list(events)
     show_total = "time_budget" in user.facility_features
