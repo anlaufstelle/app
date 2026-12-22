@@ -24,7 +24,7 @@ export CI_LOCK CI_LOCK_TIMEOUT
 # Lauf dann am Laufen, ohne dass jemand das Rezept patchen muss.
 AUDIT_LEVEL ?= moderate
 
-.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check commit-check scan-images
+.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh release-rehearsal ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check commit-check scan-images
 
 .PHONY: i18n-check i18n-update
 
@@ -675,6 +675,18 @@ release-gates:
 # Read-only-Preflight vor Release-Beginn
 release-preflight:
 	bash dev-ops/release/release-preflight.sh
+
+# Rehearsal of a release cut (Refs #3381): release commit, export, local tags, gates and pre-tag check
+# in fresh clones without a remote; pushes nothing. dev-ops/release/cut/README.md explains the parameters.
+#   make release-rehearsal VERSION=X.Y.Z ISSUE=<release ticket> PREVIOUS_CUT=<folder of the previous cut>
+#   REHEARSAL_DIR=<new folder>, PUBLIC_REPO=<public history> and UNTIL=commit|export|gates are optional.
+# Start it through the docker group and never under the CI lock, which the steps take themselves.
+REHEARSAL_DIR ?= $(or $(XDG_STATE_HOME),$(HOME)/.local/state)/anlaufstelle-rehearsal/v$(VERSION)-$(shell date -u +%Y%m%dT%H%M%SZ)
+release-rehearsal:
+	@[ -n "$(VERSION)" ] && [ -n "$(ISSUE)" ] && [ -n "$(PREVIOUS_CUT)" ] \
+		|| { echo "release-rehearsal: VERSION=X.Y.Z, ISSUE=<number> and PREVIOUS_CUT=<folder> are required"; exit 2; }
+	bash dev-ops/release/cut/rehearse.sh --dir "$(REHEARSAL_DIR)" --version "$(VERSION)" --issue "$(ISSUE)" \
+		--dev-repo "$(CURDIR)" --previous "$(PREVIOUS_CUT)" $(if $(PUBLIC_REPO),--public-repo "$(PUBLIC_REPO)") $(if $(UNTIL),--until "$(UNTIL)")
 
 # Read-only check right before the tag push (Refs #3121): recent green scan of
 # the third-party images for the candidate commit, installed packages equal the
