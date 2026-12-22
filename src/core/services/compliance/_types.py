@@ -46,6 +46,24 @@ class ComplianceCategory(StrEnum):
         }[self]
 
 
+class RestoreMediaScope(StrEnum):
+    """What a restore proof says about media (Refs #3342).
+
+    Stored as ``detail["media_scope"]`` of a ``RESTORE_VERIFIED`` entry and
+    passed by ``scripts/ops/restore-drill.sh``; the values are therefore fixed.
+    """
+
+    MEDIA_VERIFIED = "media_verified"
+    NO_ATTACHMENTS = "no_attachments"
+
+    @property
+    def display(self) -> str:
+        return {
+            self.MEDIA_VERIFIED: _("Medien geprüft"),
+            self.NO_ATTACHMENTS: _("keine Anhänge im Satz"),
+        }[self]
+
+
 @dataclass(frozen=True)
 class ComplianceCheck:
     """One card with stable category/status values and translated display text."""

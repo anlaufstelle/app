@@ -181,6 +181,9 @@ SU_USER="${POSTGRES_SUPERUSER:-postgres}"
 
 DRILL_FAILED=0
 DRILL_UNDETERMINED=0
+# Set only by check_drill_attachments (step 6). Empty means: nothing was checked,
+# and mark_restore_verified rejects an empty scope.
+DRILL_MEDIA_SCOPE=""
 HWM_DRILL_CONTAINER_PATH="/tmp/audit_hwm-drill-$$.json"
 MEDIA_TMP_DIR=""
 MEDIA_LIST_FILE=""
@@ -536,9 +539,19 @@ fi
 # demselben Zeitstempel. Ein fehlendes Medien-Archiv ist nur zulaessig, wenn
 # das authentifizierte Manifest keinen Medien-Hash enthaelt und damit einen
 # DB-only-Satz beschreibt.
+#
+# The scope for the proof (Refs #3342) follows from the attachment rows, not from
+# the archive: backup.sh also archives a media directory without attachments, and
+# then no attachment has been checked against a file.
 check_drill_attachments() {
-    backup_attachment_rows psql_su -d "$DRILL_DB" \
-        | python3 "${SCRIPT_DIR}/lib/check_attachments.py" "$1"
+    local rows
+    rows="$(backup_attachment_rows psql_su -d "$DRILL_DB")" || return 1
+    if [[ -z "$rows" ]]; then
+        DRILL_MEDIA_SCOPE="no_attachments"
+        return 0
+    fi
+    python3 "${SCRIPT_DIR}/lib/check_attachments.py" "$1" <<<"$rows" || return 1
+    DRILL_MEDIA_SCOPE="media_verified"
 }
 if [[ "$DRILL_FORMAT" == "prod" ]]; then
     LATEST_MEDIA="$MEDIA_FILE"
@@ -611,7 +624,7 @@ fi
 # gruen und widersprach dem Exit-Code des Skripts.
 if [[ "$DRILL_FAILED" -eq 0 && "$DRILL_UNDETERMINED" -eq 0 && ${#DRILL_SKIPPED[@]} -eq 0 ]]; then
     NOTE="Restore-Drill $(date -u +%Y-%m-%dT%H:%MZ) gegen ${LATEST_DB##*/} -> ${DRILL_DB}"
-    if dc exec -T web python manage.py mark_restore_verified --note "$NOTE" >/dev/null 2>&1; then
+    if dc exec -T web python manage.py mark_restore_verified --note "$NOTE" --media-scope "$DRILL_MEDIA_SCOPE" >/dev/null 2>&1; then
         ok "Schritt 7: Restore-Test im AuditLog dokumentiert (mark_restore_verified)"
     else
         fail "Schritt 7: mark_restore_verified fehlgeschlagen — Compliance-Check bleibt unknown (wahrscheinlich weil der web-Container nicht laeuft oder nicht healthy ist; siehe Runbook)"

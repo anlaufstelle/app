@@ -23,6 +23,7 @@ set -uo pipefail
 DRILL_FAILED=0
 DRILL_UNDETERMINED=0
 DRILL_SKIPPED=()
+DRILL_MEDIA_SCOPE=no_attachments
 LATEST_DB=/backup/anlaufstelle_2026-09-23_120000.sql.gz.enc
 DRILL_DB=anlaufstelle_restore_drill
 dc() {

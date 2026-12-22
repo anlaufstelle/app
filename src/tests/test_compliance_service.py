@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
+from django.utils.translation import override
 
 from core.models import AuditLog, Facility, Settings
 from core.models.user import User
@@ -376,6 +377,34 @@ class TestRestoreChecks:
             AuditLog.objects.filter(pk=old.pk).update(timestamp=timezone.now() - timedelta(days=400))
         checks = compliance._restore_checks()
         assert checks[0].status == compliance.ComplianceStatus.CRITICAL
+
+    @pytest.mark.parametrize(
+        ("detail", "german", "english"),
+        [
+            ({"media_scope": "media_verified"}, "Medien geprüft", "media checked"),
+            ({"media_scope": "no_attachments"}, "keine Anhänge im Satz", "no attachments in the set"),
+            ({}, "nicht angegeben", "not stated"),
+            ({"media_scope": "unknown-value"}, "nicht angegeben", "not stated"),
+        ],
+    )
+    @pytest.mark.parametrize(("age_days", "status"), [(1, "ok"), (120, "warning"), (400, "critical")])
+    def test_card_names_the_media_scope_without_changing_its_status(self, detail, german, english, age_days, status):
+        AuditLog.objects.filter(action=AuditLog.Action.RESTORE_VERIFIED).delete()
+        entry = AuditLog.objects.create(
+            action=AuditLog.Action.RESTORE_VERIFIED,
+            facility=None,
+            target_type="RestoreVerification",
+            detail={"note": "Drill", **detail},
+        )
+        day = f"{entry.timestamp:%Y-%m-%d}"
+        with patch("core.services.compliance._clock.now", return_value=entry.timestamp + timedelta(days=age_days)):
+            card = compliance._restore_checks()[0]
+            with override("en"):
+                english_card = compliance._restore_checks()[0]
+
+        assert card.status == english_card.status == status
+        assert card.detail == f"Letzter Restore-Test: {day}; Umfang: {german}; Notiz: Drill"
+        assert english_card.detail == f"Last restore test: {day}; scope: {english}; note: Drill"
 
 
 @pytest.mark.django_db

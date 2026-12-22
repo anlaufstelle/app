@@ -182,6 +182,7 @@ elif [[ "$*" == *" exec -T db psql "* ]]; then
         printf 'auditlog is immutable\\n' >&2
         exit 1
     elif [[ "$*" == *"SELECT json_build_array(facility_id"* ]]; then
+        [[ "${TEST_ATTACHMENT_QUERY_FAIL:-0}" != "1" ]] || exit 1
         [[ -z "${ATTACHMENT_ROWS:-}" ]] || printf '%s\\n' "$ATTACHMENT_ROWS"
     elif [[ "$*" == *"SELECT COUNT(*)"* ]]; then
         printf '1\\n'

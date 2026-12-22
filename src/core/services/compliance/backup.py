@@ -16,7 +16,7 @@ from django.utils.translation import gettext as _
 from core.models import AuditLog
 from core.services import ops_thresholds
 from core.services.compliance import _clock
-from core.services.compliance._types import ComplianceCategory, ComplianceCheck, ComplianceStatus
+from core.services.compliance._types import ComplianceCategory, ComplianceCheck, ComplianceStatus, RestoreMediaScope
 
 
 def _demo_mode() -> bool:
@@ -127,6 +127,14 @@ def _backup_checks() -> list[ComplianceCheck]:
     ]
 
 
+def _media_scope_display(value: object) -> str:
+    """Name the media scope of a proof; anything but a fixed value claims nothing."""
+    for scope in RestoreMediaScope:
+        if value == scope:
+            return scope.display
+    return _("nicht angegeben")
+
+
 def _restore_checks() -> list[ComplianceCheck]:
     """Letzter dokumentierter Restore-Test (AuditLog ``RESTORE_VERIFIED``)."""
     if _demo_mode():
@@ -151,8 +159,9 @@ def _restore_checks() -> list[ComplianceCheck]:
             )
         ]
     age_days = (_clock.now() - entry.timestamp).days
-    detail = _("Letzter Restore-Test: %(timestamp)s; Notiz: %(note)s") % {
+    detail = _("Letzter Restore-Test: %(timestamp)s; Umfang: %(scope)s; Notiz: %(note)s") % {
         "timestamp": f"{entry.timestamp:%Y-%m-%d}",
+        "scope": _media_scope_display(entry.detail.get("media_scope")),
         "note": entry.detail.get("note") or "—",
     }
     if age_days <= 90:

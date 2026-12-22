@@ -279,6 +279,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
         "(Refs #2129: quota_exceeded), or webhook failure "
         "(Refs #2719: scheme/hostname/unresolvable/not_global/address/transport); fixed slugs"
     ),
+    "media_scope": "Media scope of a restore proof (media_verified/no_attachments), fixed slugs (Refs #3342)",
     "break_row_id": "ID of the audit row whose chain break is acknowledged (Refs #3035)",
     "break_reason": "Fixed reason text of the acknowledged chain break from verify_chain (Refs #3035)",
     "break_fingerprint": "SHA-256 digest pinning the acknowledged break to the row as it was (Refs #3035)",

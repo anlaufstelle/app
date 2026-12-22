@@ -1798,8 +1798,8 @@ sudo bash /opt/anlaufstelle/scripts/ops/restore-drill.sh --dev     # force the d
 | 3b | In prod mode, exactly compare these six tables between the throwaway DB and the authenticated manifest; every mismatch is `FAIL`. Only the dev branch still performs an exact comparison with the live DB. This step runs before the writing audit-chain check and compliance marker. |
 | 4 | RLS policy check — `SELECT COUNT(*) FROM pg_class WHERE relname LIKE 'core_%' AND relrowsecurity = true` must yield `>= 18` (a conservative floor in the script; the actual count is higher, see section 9) |
 | 5 | `auditlog_immutable` trigger exists AND blocks a raw UPDATE. If both the audit target in the manifest and the actual count in `core_auditlog` are 0, the check is `NICHT PRUEFBAR`: this demonstrates neither a broken trigger nor that the trigger works. The drill remains `OFFEN`, exits with code 1, and does not run step 7. |
-| 6 | `--prod` only: verify the media archive matching the selected database backup via HMAC, probe-extract it into a host temporary directory in one pass, and compare the Tar listing produced during extraction with the extracted result; output `Medien: N Dateien, M Bytes, HMAC ok`. The target needs roughly twice the archive size free beforehand; `TMPDIR=/path/with/space` redirects the step to another filesystem. A missing matching archive is a valid database-only case reported as `INFO` only when the authenticated manifest contains no media hash. The trap cleans up the temporary directory and throwaway database. |
-| 7 | **On full success (all steps including 3b and 6):** `mark_restore_verified` in the web container → compliance marker |
+| 6 | `--prod` only: verify the media archive matching the selected database backup via HMAC, probe-extract it into a host temporary directory in one pass, and compare the Tar listing produced during extraction with the extracted result; output `Medien: N Dateien, M Bytes, HMAC ok`. The target needs roughly twice the archive size free beforehand; `TMPDIR=/path/with/space` redirects the step to another filesystem. A missing matching archive is a valid database-only case reported as `INFO` only when the authenticated manifest contains no media hash and the restored database has no attachments; otherwise it is a `FAIL`. The trap cleans up the temporary directory and throwaway database. |
+| 7 | **On full success (all steps including 3b and 6):** `mark_restore_verified` in the web container → compliance marker with the scope checked in step 6 (`--media-scope`) |
 
 **Break in the chain check:** Nothing is acknowledged in the throwaway database. If the check of the running installation shows the same explained break, the system administration reviews and acknowledges it there ([Acknowledging a chain break](admin-guide.md#acknowledging-a-chain-break-3035)).
 
@@ -1812,12 +1812,24 @@ Output: one `OK`, `FAIL`, `SKIP`, or `NICHT PRUEFBAR` entry per step. Exit codes
 - ≤ 180 days → `warning`
 - older → `critical` (GDPR Art. 32(1)(c) violated — restorability no longer demonstrated).
 
+The card also names the **scope** of the proof (Refs #3342). It is stored as its own value `media_scope` in the AuditLog entry and does not change the colour:
+
+| Scope on the card | Value | Meaning |
+|---|---|---|
+| “media checked” | `media_verified` | The media archive passed the HMAC check and a probe extraction; it contained the file for every attachment of the restored database. The drill does not check whether the files can be decrypted and opened. |
+| “no attachments in the set” | `no_attachments` | The restored database contained no attachments. This does not demonstrate that media can be restored, even if the set includes a media archive without attachments. |
+| “not stated” | – | The entry was set by hand without `--media-scope` or is older than this information. It says nothing about media. |
+
+If the database has attachments and the media archive or one of the files is missing, the drill ends with `FAIL` and writes no proof.
+
 Without a drill ever having run, the dashboard stays at `unknown`. It can still be updated manually (e.g. after a documented out-of-band restore):
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance \
     mark_restore_verified --note "Out-of-band restore $(date +%Y-%m-%d)"
 ```
+
+Only add `--media-scope media_verified` or `--media-scope no_attachments` if exactly that was checked during this restore; the command rejects other values.
 
 **Host cron suggestion (not installed automatically):** The backup files are
 mode `0600` (only the manifest `0640`, no permission for others) and owned by the backup account (recommended: root). Therefore, put this one-liner in the **host's
@@ -3608,5 +3620,5 @@ Check lock-file drift     make deps-check
 
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-20 -->
-<!-- source-hash: c79aebe161f2e8aa71287e17064e9339610b1fc9 -->
+<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 4efe7197ea9db823b1c95a263a501be0a5b00482 -->

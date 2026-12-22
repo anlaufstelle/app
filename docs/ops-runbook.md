@@ -1816,8 +1816,8 @@ sudo bash /opt/anlaufstelle/scripts/ops/restore-drill.sh --dev     # Dev-Format 
 | 3b | Im Prod-Format exakter Zeilenabgleich dieser sechs Tabellen zwischen Wegwerf-DB und authentifiziertem Manifest; jede Abweichung ist `FAIL`. Nur der Dev-Zweig vergleicht weiterhin exakt gegen die Live-DB. Dieser Schritt läuft vor der schreibenden Audit-Kettenprüfung und dem Compliance-Marker. |
 | 4 | RLS-Policy-Check — `SELECT COUNT(*) FROM pg_class WHERE relname LIKE 'core_%' AND relrowsecurity = true` muss `>= 18` ergeben (konservativer Mindestwert im Skript; tatsaechliche Anzahl liegt hoeher, siehe Abschnitt 9) |
 | 5 | `auditlog_immutable`-Trigger existiert UND blockt Raw UPDATE. Sind Audit-Soll im Manifest und Ist in `core_auditlog` beide 0, ist die Prüfung `NICHT PRUEFBAR`: Das belegt weder einen defekten Trigger noch dessen Funktion. Der Drill bleibt `OFFEN`, endet mit Exit-Code 1 und führt Schritt 7 nicht aus. |
-| 6 | Nur `--prod`: Zum gewählten DB-Backup gehörendes Medienarchiv per HMAC prüfen, in einem Durchlauf in ein Host-Tempverzeichnis probeentpacken und das dabei erzeugte Tar-Listing mit der Probeentpackung vergleichen; Ausgabe `Medien: N Dateien, M Bytes, HMAC ok`. Vorher müssen dort ungefähr Archivgröße × 2 frei sein; `TMPDIR=/pfad/mit/platz` lenkt den Schritt auf ein anderes Dateisystem. Ein fehlendes passendes Archiv ist nur dann ein zulässiger DB-only-Fall mit `INFO`, wenn das authentifizierte Manifest keinen Medienhash enthält. Tempverzeichnis und Wegwerf-DB werden via Trap aufgeräumt. |
-| 7 | **Bei vollem Erfolg (alle Schritte inkl. 3b und 6):** `mark_restore_verified` im web-Container → Compliance-Marker |
+| 6 | Nur `--prod`: Zum gewählten DB-Backup gehörendes Medienarchiv per HMAC prüfen, in einem Durchlauf in ein Host-Tempverzeichnis probeentpacken und das dabei erzeugte Tar-Listing mit der Probeentpackung vergleichen; Ausgabe `Medien: N Dateien, M Bytes, HMAC ok`. Vorher müssen dort ungefähr Archivgröße × 2 frei sein; `TMPDIR=/pfad/mit/platz` lenkt den Schritt auf ein anderes Dateisystem. Ein fehlendes passendes Archiv ist nur dann ein zulässiger DB-only-Fall mit `INFO`, wenn das authentifizierte Manifest keinen Medienhash enthält und die wiederhergestellte Datenbank keine Anhänge hat; sonst `FAIL`. Tempverzeichnis und Wegwerf-DB werden via Trap aufgeräumt. |
+| 7 | **Bei vollem Erfolg (alle Schritte inkl. 3b und 6):** `mark_restore_verified` im web-Container → Compliance-Marker mit dem in Schritt 6 geprüften Umfang (`--media-scope`) |
 
 **Bruch in der Kettenprüfung:** In der Wegwerf-DB wird nichts anerkannt. Zeigt die Prüfung der laufenden Installation denselben erklärten Bruch, prüft und anerkennt ihn dort die Systemadministration ([Kettenbruch anerkennen](admin-guide.md#kettenbruch-anerkennen-3035)).
 
@@ -1830,12 +1830,24 @@ Output: ein `OK`, `FAIL`, `SKIP` oder `NICHT PRUEFBAR` pro Schritt. Exit-Codes: 
 - ≤ 180 Tage → `warning`
 - älter → `critical` (DSGVO Art. 32 Abs. 1 lit. c verletzt — Wiederherstellbarkeit nicht mehr nachgewiesen).
 
+Die Karte nennt zusätzlich den **Umfang** des Nachweises (Refs #3342). Er steht als eigener Wert `media_scope` im AuditLog-Eintrag und ändert die Farbe nicht:
+
+| Umfang auf der Karte | Wert | Aussage |
+|---|---|---|
+| „Medien geprüft“ | `media_verified` | Das Medienarchiv wurde per HMAC geprüft und probeweise entpackt; zu jedem Anhang der wiederhergestellten Datenbank lag die Datei darin. Ob sich die Dateien entschlüsseln und öffnen lassen, prüft der Drill nicht. |
+| „keine Anhänge im Satz“ | `no_attachments` | Die wiederhergestellte Datenbank enthielt keine Anhänge. Die Wiederherstellung von Medien ist damit nicht belegt, auch wenn der Satz ein Medienarchiv ohne Anhänge enthält. |
+| „nicht angegeben“ | – | Der Eintrag wurde ohne `--media-scope` von Hand gesetzt oder ist älter als diese Angabe. Er sagt nichts über Medien aus. |
+
+Hat die Datenbank Anhänge und fehlt das Medienarchiv oder eine der Dateien, endet der Drill mit `FAIL` und schreibt keinen Nachweis.
+
 Ohne je gelaufenen Drill bleibt das Dashboard auf `unknown`. Manuell nachziehen (z.B. nach einem dokumentierten Out-of-Band-Restore) geht weiterhin:
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance \
     mark_restore_verified --note "Out-of-Band-Restore $(date +%Y-%m-%d)"
 ```
+
+`--media-scope media_verified` oder `--media-scope no_attachments` nur ergänzen, wenn genau das bei diesem Restore geprüft wurde; andere Werte lehnt der Befehl ab.
 
 **Host-Cron-Vorschlag (keine automatische Installation):** Die Backup-Dateien
 sind `0600` (nur das Manifest `0640`, kein Recht fuer Andere) und gehoeren dem Backup-Konto (empfohlen: root); den Einzeiler

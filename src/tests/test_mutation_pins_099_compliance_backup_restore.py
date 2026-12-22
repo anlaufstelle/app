@@ -147,7 +147,10 @@ class TestRestoreChecksOkBranch:
         assert check.label == "Restore-Test"
         assert check.category == ComplianceCategory.BACKUP
         assert check.message == "Letzter Test vor 30 Tagen."
-        assert check.detail == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Notiz: Testnotiz"
+        assert (
+            check.detail
+            == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Umfang: nicht angegeben; Notiz: Testnotiz"
+        )
 
 
 class TestRestoreChecksWarningBranch:
@@ -177,7 +180,7 @@ class TestRestoreChecksWarningBranch:
         assert check.label == "Restore-Test"
         assert check.category == ComplianceCategory.BACKUP
         assert check.message == "Letzter Test vor 120 Tagen — Auffrischung empfohlen."
-        assert check.detail == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Notiz: —"
+        assert check.detail == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Umfang: nicht angegeben; Notiz: —"
         assert check.action_hint == ("Restore gegen frische DB testen, dann mark_restore_verified ausführen.")
 
 
@@ -206,5 +209,8 @@ class TestRestoreChecksCriticalBranch:
         assert check.label == "Restore-Test"
         assert check.category == ComplianceCategory.BACKUP
         assert check.message == "Letzter Test vor 400 Tagen — DSGVO Art. 32 verletzt."
-        assert check.detail == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Notiz: Testnotiz"
+        assert (
+            check.detail
+            == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Umfang: nicht angegeben; Notiz: Testnotiz"
+        )
         assert check.action_hint == "Restore-Test sofort nachholen und dokumentieren."

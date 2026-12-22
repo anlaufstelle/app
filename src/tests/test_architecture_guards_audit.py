@@ -329,7 +329,10 @@ class TestAuditDetailKeyInventory:
         ),
         "core/admin/mixins.py": (1, "AdminReadAuditMixin reicht **detail durch (admin_view)"),
         "core/management/commands/export_facility.py": (1, "Zaehler-Dict aus export['entities']"),
-        "core/management/commands/mark_restore_verified.py": (1, "detail-Variable (note) je nach CLI-Argument"),
+        "core/management/commands/mark_restore_verified.py": (
+            1,
+            "detail-Variable (note, media_scope) je nach CLI-Argument",
+        ),
         "core/retention/enforcement.py": (1, "**extra_detail des Retention-Laufs (document_type)"),
         "core/retention/legal_holds.py": (
             1,

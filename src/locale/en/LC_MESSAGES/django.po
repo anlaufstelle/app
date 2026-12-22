@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 07:41+0100\n"
+"POT-Creation-Date: 2026-12-22 07:54+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12839,11 +12839,6 @@ msgstr "No restore test has ever been documented."
 msgid "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
 msgstr "Run manage.py mark_restore_verified --note '...' after every test."
 
-#: src/core/services/compliance/backup.py:154
-#, python-format
-msgid "Letzter Restore-Test: %(timestamp)s; Notiz: %(note)s"
-msgstr "Last restore test: %(timestamp)s; note: %(note)s"
-
 #: src/core/services/compliance/backup.py:165
 #, python-format
 msgid "Letzter Test vor %(age_days)s Tagen."
@@ -19604,3 +19599,20 @@ msgstr "Change assignment"
 #, python-format
 msgid "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein. Dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration. Ist Ihre Einrichtung archiviert, wenden Sie sich an die Systemverwaltung."
 msgstr "After several failed sign-in attempts, an account may be temporarily locked. Even the correct password will then be rejected. The lock ends after %(minutes)s minutes without another attempt. To unlock your account immediately, use an email link, a backup code or “Forgot password?” on the application's sign-in page, or ask an administrator for help. If your facility has been archived, contact the system administrator."
+
+#: src/core/services/compliance/_types.py:62
+msgid "Medien geprüft"
+msgstr "media checked"
+
+#: src/core/services/compliance/_types.py:63
+msgid "keine Anhänge im Satz"
+msgstr "no attachments in the set"
+
+#: src/core/services/compliance/backup.py:135
+msgid "nicht angegeben"
+msgstr "not stated"
+
+#: src/core/services/compliance/backup.py:162
+#, python-format
+msgid "Letzter Restore-Test: %(timestamp)s; Umfang: %(scope)s; Notiz: %(note)s"
+msgstr "Last restore test: %(timestamp)s; scope: %(scope)s; note: %(note)s"

@@ -5,7 +5,7 @@ from __future__ import annotations
 from io import StringIO
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 
 from core.models import AuditLog
 
@@ -48,3 +48,15 @@ class TestMarkRestoreVerified:
         output = out.getvalue()
         # Warnung wird ueber stdout/style.WARNING geschrieben (Django Standard).
         assert "Kein --note angegeben" in output
+
+    @pytest.mark.parametrize("scope", ["media_verified", "no_attachments"])
+    def test_media_scope_is_stored_as_its_own_value(self, scope):
+        call_command("mark_restore_verified", "--note", "Drill", "--media-scope", scope)
+        entry = AuditLog.objects.filter(action=AuditLog.Action.RESTORE_VERIFIED).latest("timestamp")
+        assert entry.detail == {"note": "Drill", "media_scope": scope}
+
+    @pytest.mark.parametrize("scope", ["", "media", "MEDIA_VERIFIED", "Medien geprüft"])
+    def test_unknown_media_scope_is_rejected_without_an_entry(self, scope):
+        with pytest.raises(CommandError, match="argument --media-scope: invalid choice"):
+            call_command("mark_restore_verified", "--note", "Drill", "--media-scope", scope)
+        assert not AuditLog.objects.filter(action=AuditLog.Action.RESTORE_VERIFIED).exists()

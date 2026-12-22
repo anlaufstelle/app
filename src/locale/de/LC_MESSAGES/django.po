@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 07:41+0100\n"
+"POT-Creation-Date: 2026-12-22 07:54+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12922,11 +12922,6 @@ msgstr "Noch nie ein Restore-Test dokumentiert."
 msgid "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
 msgstr "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
 
-#: src/core/services/compliance/backup.py:154
-#, python-format
-msgid "Letzter Restore-Test: %(timestamp)s; Notiz: %(note)s"
-msgstr "Letzter Restore-Test: %(timestamp)s; Notiz: %(note)s"
-
 #: src/core/services/compliance/backup.py:165
 #, python-format
 msgid "Letzter Test vor %(age_days)s Tagen."
@@ -19697,3 +19692,20 @@ msgstr "Zuordnung ändern"
 #, python-format
 msgid "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein. Dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration. Ist Ihre Einrichtung archiviert, wenden Sie sich an die Systemverwaltung."
 msgstr "Nach mehreren Fehlversuchen kann ein Konto vorübergehend gesperrt sein. Dann wird auch das richtige Passwort abgelehnt. Die Sperre endet nach %(minutes)s Minuten ohne weiteren Versuch. Sofort entsperren lässt sie sich auf der Anmeldeseite der Anwendung per E-Mail-Link, Backup-Code oder „Passwort vergessen?“ oder durch die Administration. Ist Ihre Einrichtung archiviert, wenden Sie sich an die Systemverwaltung."
+
+#: src/core/services/compliance/_types.py:62
+msgid "Medien geprüft"
+msgstr "Medien geprüft"
+
+#: src/core/services/compliance/_types.py:63
+msgid "keine Anhänge im Satz"
+msgstr "keine Anhänge im Satz"
+
+#: src/core/services/compliance/backup.py:135
+msgid "nicht angegeben"
+msgstr "nicht angegeben"
+
+#: src/core/services/compliance/backup.py:162
+#, python-format
+msgid "Letzter Restore-Test: %(timestamp)s; Umfang: %(scope)s; Notiz: %(note)s"
+msgstr "Letzter Restore-Test: %(timestamp)s; Umfang: %(scope)s; Notiz: %(note)s"

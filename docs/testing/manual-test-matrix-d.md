@@ -1181,7 +1181,8 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - Medien: `Schritt 6: Medien …_media.tar.gz.enc: N Dateien, M Bytes, HMAC ok`. Die Zeile `INFO - Schritt 6: Kein passendes Medien-Archiv …` (DB-only-Satz) erfüllt diesen Fall nicht, auch wenn der Drill damit grün enden kann.
 - Bereinigung: Die Abfrage aus Schritt 4 listet `anlaufstelle_drill_<pid>` dieses Laufs nicht mehr. Eine verbliebene Wegwerf-DB ist ein Befund; sie enthält restaurierte Echtdaten und wird nach Rücksprache von Hand entfernt.
 - Nachweis: `Schritt 7: Restore-Test im AuditLog dokumentiert (mark_restore_verified)`. Bei Exit-Code 1 oder 2 gilt der Fall nicht als bestanden.
-- Anzeige: Status „OK“, Text „Letzter Test vor 0 Tagen.“, darunter „Letzter Restore-Test: JJJJ-MM-TT; Notiz: Restore-Drill JJJJ-MM-TTThh:mmZ gegen anlaufstelle_<Zeitstempel>.sql.gz.enc -> anlaufstelle_drill_<pid>“. Datum und Notiz gehören zu diesem Lauf; eine ältere grüne Karte genügt nicht.
+- Anzeige: Status „OK“, Text „Letzter Test vor 0 Tagen.“, darunter „Letzter Restore-Test: JJJJ-MM-TT; Umfang: Medien geprüft; Notiz: Restore-Drill JJJJ-MM-TTThh:mmZ gegen anlaufstelle_<Zeitstempel>.sql.gz.enc -> anlaufstelle_drill_<pid>“. Datum und Notiz gehören zu diesem Lauf; eine ältere grüne Karte genügt nicht.
+- Aussage des Nachweises: „Medien geprüft“ heißt, dass zu jedem Anhang der wiederhergestellten Datenbank die Datei im Medienarchiv lag. „keine Anhänge im Satz“ ist ebenfalls grün, belegt aber keine Medien-Wiederherstellung und erfüllt diesen Fall nicht; dann einen Satz mit mindestens einem Anhang wählen (`table_core_attachment=` ≥ 1 im Manifest). „nicht angegeben“ steht bei älteren oder ohne Umfang von Hand gesetzten Einträgen.
 - **DSGVO-Beleg:** Art. 32 Abs. 1 lit. c (Wiederherstellbarkeit).
 
 **Status:** ☐ Offen
