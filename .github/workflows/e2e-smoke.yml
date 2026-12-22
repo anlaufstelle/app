@@ -1,6 +1,6 @@
 name: E2E smoke
 
-# Stage smoke run before the release commit (Refs #3121): only the E2E tests marked
+# Stage smoke run on the release commit (Refs #3121): only the E2E tests marked
 # smoke (make test-e2e-smoke), started by hand on the probe branch. A workflow of its
 # own, so a smoke run never yields a run or job named like the full CI ("E2E").
 # The setup steps are those of the slice job in e2e.yml without its slice check;

@@ -25,6 +25,8 @@ DRY_RUN_JOB = "dry-run"
 REFUSE_STEP = "Refuse the dry run outside the private Stage repository"
 VERSION_STEP = "Validate the dry-run version"
 CANDIDATE_STEP = "Check that the candidate is the release commit"
+GIVEN_STATE_STEP = "Check the recorded database state"
+DRY_RUN_STATE_STEP = "Read the database state of the green dry run"
 SCAN_STEP = "Scan the image and the third-party images"
 
 
@@ -76,12 +78,12 @@ class TestTriggers:
     def test_tag_push_trigger_is_unchanged(self):
         assert _triggers(_workflow())["push"] == {"tags": ["v*"]}
 
-    def test_manual_start_requires_the_target_version(self):
-        dispatch = _triggers(_workflow())["workflow_dispatch"]
-        version = dispatch["inputs"]["version"]
-        assert version["required"] is True
-        assert version["type"] == "string"
-        assert set(dispatch["inputs"]) == {"version"}
+    def test_manual_start_requires_the_target_version_and_the_recorded_verdict(self):
+        inputs = _triggers(_workflow())["workflow_dispatch"]["inputs"]
+        assert set(inputs) == {"version", "database", "judged_at"}
+        for name, value in inputs.items():
+            assert (value["required"], value["type"]) == (True, "string"), name
+            assert "default" not in value, name
 
     def test_each_job_is_bound_to_its_event(self):
         jobs = _workflow()["jobs"]
@@ -154,9 +156,9 @@ class TestDryRunMatchesTheRelease:
         names = [step.get("name") for step in steps]
         checkout = next(i for i, step in enumerate(steps) if str(step.get("uses", "")).startswith("actions/checkout@"))
         assert names[:2] == [REFUSE_STEP, VERSION_STEP]
-        assert checkout < names.index(CANDIDATE_STEP)
+        assert checkout < names.index(CANDIDATE_STEP) < names.index(GIVEN_STATE_STEP)
         build = steps.index(_build(_job(DRY_RUN_JOB)))
-        assert names.index(CANDIDATE_STEP) < build
+        assert names.index(GIVEN_STATE_STEP) < build
         assert build < steps.index(_scan(_job(DRY_RUN_JOB))) < steps.index(_upload(_job(DRY_RUN_JOB)))
         assert steps[-1] == _upload(_job(DRY_RUN_JOB))
 
@@ -168,6 +170,7 @@ DRY_RUN_STEPS = (
     VERSION_STEP,
     "actions/checkout",
     CANDIDATE_STEP,
+    GIVEN_STATE_STEP,
     "docker/setup-qemu-action",
     "docker/setup-buildx-action",
     "docker/login-action",
@@ -185,6 +188,7 @@ DRY_RUN_STEP_KEYS = {
     VERSION_STEP: {"name", "env", "run"},
     "actions/checkout": {"uses"},
     CANDIDATE_STEP: {"name", "env", "run"},
+    GIVEN_STATE_STEP: {"id", "name", "env", "run"},
     "docker/setup-qemu-action": {"name", "uses"},
     "docker/setup-buildx-action": {"name", "uses"},
     "docker/login-action": {"uses", "with"},
@@ -197,10 +201,11 @@ DRY_RUN_STEP_ENV = {
     REFUSE_STEP: {"REPOSITORY_PRIVATE", "REPOSITORY"},
     VERSION_STEP: {"VERSION"},
     CANDIDATE_STEP: {"VERSION"},
-    SCAN_STEP: {"DIGEST", "IMAGE"},
+    GIVEN_STATE_STEP: {"DATABASE", "JUDGED_AT"},
+    SCAN_STEP: {"DIGEST", "IMAGE", "DATABASE", "JUDGED_AT"},
 }
 #: The scan step of the release job takes the same names: the job signs only after this step.
-RELEASE_SCAN_ENV = {"DIGEST", "IMAGE"}
+RELEASE_SCAN_ENV = {"DIGEST", "IMAGE", "DATABASE", "JUDGED_AT"}
 #: Top-level keys of release.yml; defaults or env there would change every step of both jobs.
 WORKFLOW_KEYS = {"name", "on", "jobs"}
 
@@ -539,6 +544,54 @@ class TestDriftGuard:
             )
 
         assert drift(_mutate(edit)) == []
+
+
+class TestRecordedDatabaseState:
+    """Both scans judge with the database state of the scan before the fast-forward (Refs #3121)."""
+
+    @pytest.mark.parametrize(
+        ("job", "name", "env", "mode"),
+        [
+            (RELEASE_JOB, DRY_RUN_STATE_STEP, {"GITHUB_TOKEN": "${{ github.token }}"}, "recorded"),
+            (
+                DRY_RUN_JOB,
+                GIVEN_STATE_STEP,
+                {"DATABASE": "${{ inputs.database }}", "JUDGED_AT": "${{ inputs.judged_at }}"},
+                "given",
+            ),
+        ],
+    )
+    def test_the_state_is_settled_between_checkout_and_build(self, job, name, env, mode):
+        """Nothing is built or pushed without a usable state; no input or token gets into the shell text."""
+        steps = _job(job)["steps"]
+        state = _step(_job(job), name)
+        assert state == {
+            "name": name,
+            "id": "database",
+            "env": env,
+            "run": f"python3 scripts/ci/release_database.py {mode}",
+        }
+        checkout = next(i for i, step in enumerate(steps) if str(step.get("uses", "")).startswith("actions/checkout@"))
+        assert checkout < steps.index(state) < steps.index(_build(_job(job)))
+
+    @pytest.mark.parametrize("job", [RELEASE_JOB, DRY_RUN_JOB])
+    def test_the_scan_takes_the_settled_state(self, job):
+        scan = _scan(_job(job))
+        assert scan["env"]["DATABASE"] == "${{ steps.database.outputs.database }}"
+        assert scan["env"]["JUDGED_AT"] == "${{ steps.database.outputs.judged_at }}"
+        assert '--database "${DATABASE}" --judged-at "${JUDGED_AT}"' in scan["run"]
+
+    def test_the_release_job_may_read_runs_and_nothing_else_is_new(self):
+        assert _job(RELEASE_JOB)["permissions"] == {
+            "actions": "read",
+            "contents": "read",
+            "id-token": "write",
+            "packages": "write",
+        }
+
+    @pytest.mark.parametrize("job", [RELEASE_JOB, DRY_RUN_JOB])
+    def test_no_expression_is_expanded_inside_a_shell_text(self, job):
+        assert [step.get("name") for step in _job(job)["steps"] if "${{" in str(step.get("run", ""))] == []
 
 
 class TestDryRunReport:

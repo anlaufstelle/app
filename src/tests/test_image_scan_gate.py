@@ -13,6 +13,7 @@ supercronic) exits with code 2 and never looks like a clean result.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import importlib.util
 import json
 import os
@@ -44,6 +45,12 @@ from pathlib import Path
 argv = sys.argv[1:]
 with open(os.environ["STUB_LOG"], "a") as log:
     log.write(json.dumps(argv) + "\n")
+if argv[:3] == ["buildx", "imagetools", "inspect"] and "/trivy-db" in argv[-1]:
+    if argv[-1].split("@")[0].rsplit(":", 1)[0] in os.environ.get("STUB_DB_LOOKUP_FAILS", "").split():
+        sys.stderr.write("ERROR: 503 Service Unavailable\n")
+        sys.exit(1)
+    sys.stdout.write("" if os.environ.get("STUB_DB_LOOKUP_EMPTY") else json.dumps({"stub manifest of": argv[-1]}))
+    sys.exit(0)
 if argv[:3] == ["buildx", "imagetools", "inspect"]:
     if os.environ.get("STUB_INSPECT_EXIT"):
         sys.stderr.write("ERROR: failed to fetch the index\n")
@@ -87,6 +94,9 @@ if "clean" in argv:
     sys.exit(0)
 if "--download-db-only" in argv:
     code = int(os.environ.get("STUB_DB_EXIT", "0"))
+    source = argv[argv.index("--db-repository") + 1]
+    if source.split("@")[0] in os.environ.get("STUB_DB_GONE", "").split():
+        code = 1
     if code:
         sys.stderr.write("FATAL failed to download vulnerability DB\n")
     elif not metadata.exists():
@@ -873,7 +883,8 @@ class TestPublishedPlatforms:
     def test_platforms_are_read_from_the_index_of_every_image(self, tmp_path):
         result, calls, _ = _run(tmp_path)
         assert result.returncode == 0, result.stderr
-        inspected = sorted(c[-1] for c in calls if c[:3] == ["buildx", "imagetools", "inspect"])
+        lookups = [c[-1] for c in calls if c[:3] == ["buildx", "imagetools", "inspect"]]
+        inspected = sorted(ref for ref in lookups if "/trivy-db" not in ref)  # the database has its own lookup
         assert inspected == sorted([APP, *_compose_images()])
 
     def test_third_party_image_without_arm64_is_reported_as_not_scanned(self, tmp_path):
@@ -1083,7 +1094,8 @@ class TestRunContext:
     SHA = "c" * 40
 
     def test_report_and_summary_name_run_kind_and_source_commit(self, tmp_path):
-        result, _, out = _run(tmp_path, "--run-kind", "dry-run", "--source-commit", self.SHA)
+        given = TestRecordedDatabaseState()._given()
+        result, _, out = _run(tmp_path, "--run-kind", "dry-run", "--source-commit", self.SHA, *given)
         assert result.returncode == 0, result.stdout + result.stderr
         report = json.loads((out / "image-scan-report.json").read_text())
         assert report["run"] == {"kind": "dry-run", "source_commit": self.SHA}
@@ -1094,7 +1106,8 @@ class TestRunContext:
         reports = {}
         for kind in ("release", "dry-run"):
             (tmp_path / kind).mkdir()
-            result, _, out = _run(tmp_path / kind, "--run-kind", kind, "--source-commit", self.SHA)
+            given = TestRecordedDatabaseState()._given()
+            result, _, out = _run(tmp_path / kind, "--run-kind", kind, "--source-commit", self.SHA, *given)
             assert result.returncode == 0, result.stdout + result.stderr
             reports[kind] = json.loads((out / "image-scan-report.json").read_text())["run"]
         assert reports["release"]["kind"] == "release"
@@ -1148,8 +1161,6 @@ class TestRunContext:
 
     def test_report_names_the_platforms_and_the_exceptions_it_was_scanned_with(self, tmp_path):
         """The pre-tag check compares these with the conditions of the release scan (Refs #3121)."""
-        import hashlib
-
         result, _, out = _run(tmp_path)
         assert result.returncode == 0, result.stdout + result.stderr
         report = json.loads((out / "image-scan-report.json").read_text())
@@ -1510,6 +1521,200 @@ class TestFreshDatabase:
         result, _, _ = _run(tmp_path, env={"STUB_DB_EXIT": "1"})
         assert result.returncode == 2
         assert [p.name for p in out.iterdir() if p.is_file()] == ["notes.txt"]
+
+
+MIRROR, UPSTREAM = "mirror.gcr.io/aquasec/trivy-db", "ghcr.io/aquasecurity/trivy-db"
+
+
+def _newest_state(repository: str) -> str:
+    """Reference by digest of the manifest the stub returns for the newest state."""
+    manifest = json.dumps({"stub manifest of": f"{repository}:2"})
+    return f"{repository}@sha256:{hashlib.sha256(manifest.encode()).hexdigest()}"
+
+
+def _downloads(calls: list[list[str]]) -> list[str]:
+    return [c[c.index("--db-repository") + 1] for c in calls if "--download-db-only" in c]
+
+
+class TestRecordedDatabaseState:
+    """The report names the database by digest, and a later run can load exactly that state (Refs #3121)."""
+
+    GIVEN = f"{MIRROR}@sha256:{'9' * 64}"
+
+    def _given(self, reference: str = GIVEN) -> list[str]:
+        return ["--database", reference, "--judged-at", dt.datetime.now(dt.UTC).isoformat(timespec="seconds")]
+
+    def test_a_scan_resolves_the_digest_before_the_download_and_records_it(self, tmp_path):
+        before = dt.datetime.now(dt.UTC).replace(microsecond=0)
+        result, calls, out = _run(tmp_path)
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert _downloads(calls) == [_newest_state(MIRROR)]
+        lookup = calls.index(["buildx", "imagetools", "inspect", "--raw", f"{MIRROR}:2"])
+        assert lookup < next(i for i, c in enumerate(calls) if "--download-db-only" in c)
+        report = json.loads((out / "image-scan-report.json").read_text())
+        assert report["database"]["reference"] == _newest_state(MIRROR)
+        assert report["database"]["source"] == "newest"
+        assert report["database"]["updated_at"]
+        assert before <= dt.datetime.fromisoformat(report["judged_at"]) <= dt.datetime.now(dt.UTC)
+        summary = (out / "image-scan-summary.txt").read_text().splitlines()
+        assert f"Database reference: {_newest_state(MIRROR)} (newest)" in summary
+        assert f"Judged at: {report['judged_at']}, counts for a release until {report['valid_until']}" in summary
+
+    @pytest.mark.parametrize("variable", ["STUB_DB_LOOKUP_FAILS", "STUB_DB_GONE"])
+    def test_without_a_given_state_the_second_repository_steps_in_and_is_named(self, tmp_path, variable):
+        result, calls, out = _run(tmp_path, env={variable: MIRROR})
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert _downloads(calls)[-1] == _newest_state(UPSTREAM)
+        report = json.loads((out / "image-scan-report.json").read_text())
+        assert report["database"]["reference"] == _newest_state(UPSTREAM)
+
+    @pytest.mark.parametrize(
+        "env", [{"STUB_DB_LOOKUP_FAILS": f"{MIRROR} {UPSTREAM}"}, {"STUB_DB_LOOKUP_EMPTY": "1"}], ids=["down", "empty"]
+    )
+    def test_no_repository_with_a_state_is_incomplete(self, tmp_path, env):
+        result, calls, _ = _run(tmp_path, env=env)
+        assert result.returncode == 2
+        assert MIRROR in result.stderr and UPSTREAM in result.stderr
+        assert _downloads(calls) == [] and _scan_calls(calls) == []
+
+    def test_a_given_state_is_loaded_without_looking_up_the_newest(self, tmp_path):
+        result, calls, out = _run(tmp_path, *self._given())
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert _downloads(calls) == [self.GIVEN]
+        assert not any(c[:2] == ["buildx", "imagetools"] and "/trivy-db" in c[-1] for c in calls)
+        database = json.loads((out / "image-scan-report.json").read_text())["database"]
+        assert (database["reference"], database["source"]) == (self.GIVEN, "given")
+
+    def test_a_given_state_that_is_gone_is_an_error_and_never_replaced(self, tmp_path):
+        result, calls, out = _run(tmp_path, *self._given(), env={"STUB_DB_GONE": MIRROR})
+        assert result.returncode == 2
+        assert _downloads(calls) == [self.GIVEN]
+        assert _scan_calls(calls) == []
+        assert not (out / "image-scan-report.json").exists()
+
+    @pytest.mark.parametrize(
+        "reference",
+        [
+            f"{MIRROR}:2",
+            MIRROR,
+            f"{MIRROR}:2@sha256:{'9' * 64}",
+            f"{MIRROR}@sha256:{'9' * 63}",
+            f"{MIRROR}@sha256:{'9' * 64}\n",
+            f"{MIRROR}@sha512:{'9' * 64}",
+            f"ghcr.io/example/trivy-db@sha256:{'9' * 64}",
+            f"{MIRROR}-x@sha256:{'9' * 64}",
+            f"docker.io/{MIRROR}@sha256:{'9' * 64}",
+            f"sha256:{'9' * 64}",
+        ],
+    )
+    def test_only_a_digest_of_a_known_repository_is_accepted(self, tmp_path, reference):
+        result, calls, _ = _run(tmp_path, *self._given(reference))
+        assert result.returncode == 2
+        assert "vulnerability database" in result.stderr
+        assert calls == []
+
+    @pytest.mark.parametrize(
+        ("kind", "options", "message"),
+        [
+            ("dry-run", [], "needs --database"),
+            ("release", [], "needs --database"),
+            ("release", ["--database", "", "--judged-at", ""], "needs --database"),
+            ("dry-run", ["--database", "newest"], "needs the recorded database state"),
+        ],
+    )
+    def test_a_run_of_the_release_workflow_never_gets_the_newest_state_by_accident(
+        self, tmp_path, kind, options, message
+    ):
+        result, calls, _ = _run(tmp_path, "--run-kind", kind, *options)
+        assert result.returncode == 2
+        assert message in result.stderr
+        assert calls == []
+
+    @pytest.mark.parametrize("kind", ["release", "local"])
+    def test_the_newest_state_can_be_asked_for_by_name(self, tmp_path, kind):
+        result, calls, out = _run(tmp_path, "--run-kind", kind, "--database", "newest", "--judged-at", "")
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert _downloads(calls) == [_newest_state(MIRROR)]
+        assert json.loads((out / "image-scan-report.json").read_text())["database"]["source"] == "newest"
+
+    def test_known_repositories_are_the_two_of_the_scanner(self):
+        assert _load_module().DB_REPOSITORIES == (MIRROR, UPSTREAM)
+
+
+class TestVerdictTime:
+    """A recorded state counts for 24 hours from its own verdict, whoever scans with it later (Refs #3121)."""
+
+    GIVEN = TestRecordedDatabaseState.GIVEN
+    NOW = SCAN_TIME.replace(microsecond=0)  # The report names whole seconds.
+    JUDGED = NOW - dt.timedelta(hours=20)
+
+    def _main(self, tmp_path, monkeypatch, judged_at, *, db_age_at_verdict=dt.timedelta(hours=2), now=NOW):
+        """Scan at ``now`` with a given state whose database is ``db_age_at_verdict`` older than ``JUDGED``."""
+        age = now - self.JUDGED + db_age_at_verdict
+        env, exc_file = _stub_env(tmp_path, env={"STUB_VERSION": json.dumps(_version(now, age=age))})
+        for key, value in env.items():
+            monkeypatch.setenv(key, value)
+        module = _load_module()
+        monkeypatch.setattr(module, "_clock", lambda: now)
+        out = tmp_path / "out"
+        argv = ["--app-image", APP, "--out-dir", str(out), "--exceptions", str(exc_file)]
+        code = module.main([*argv, "--database", self.GIVEN, "--judged-at", judged_at])
+        log = Path(env["STUB_LOG"])
+        return code, [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else [], out
+
+    def test_a_later_run_repeats_the_time_of_the_verdict_and_never_renews_it(self, tmp_path, monkeypatch):
+        code, _, out = self._main(tmp_path, monkeypatch, self.JUDGED.isoformat())
+        assert code == 0
+        report = json.loads((out / "image-scan-report.json").read_text())
+        assert dt.datetime.fromisoformat(report["judged_at"]) == self.JUDGED
+        assert dt.datetime.fromisoformat(report["valid_until"]) == self.JUDGED + dt.timedelta(hours=24)
+        assert dt.datetime.fromisoformat(report["finished_at"]) == self.NOW
+        # 22 hours old at this run, 2 hours at the verdict: the limit of a fresh scan applies to the latter.
+        assert report["database"]["age_hours"] == 2.0
+        assert "age 2.0 hours at the verdict (at most 12)" in (out / "image-scan-summary.txt").read_text()
+
+    @pytest.mark.parametrize(("past", "code"), [(dt.timedelta(), 0), (dt.timedelta(seconds=1), 2)])
+    def test_the_verdict_counts_for_exactly_24_hours(self, tmp_path, monkeypatch, capsys, past, code):
+        now = self.JUDGED + dt.timedelta(hours=24) + past
+        actual, calls, _ = self._main(tmp_path, monkeypatch, self.JUDGED.isoformat(), now=now)
+        assert actual == code
+        if code:
+            assert "older than 24 hours" in capsys.readouterr().err
+            assert calls == []
+
+    @pytest.mark.parametrize(
+        "judged_at",
+        ["", "yesterday", JUDGED.replace(tzinfo=None).isoformat(), (SCAN_TIME + dt.timedelta(seconds=1)).isoformat()],
+        ids=["missing", "unreadable", "without offset", "future"],
+    )
+    def test_an_unusable_time_is_incomplete_before_any_call(self, tmp_path, monkeypatch, capsys, judged_at):
+        code, calls, _ = self._main(tmp_path, monkeypatch, judged_at)
+        assert code == 2
+        assert "time of the verdict" in capsys.readouterr().err
+        assert calls == []
+
+    @pytest.mark.parametrize(
+        ("db_age", "message"),
+        [
+            (dt.timedelta(hours=12), None),
+            (dt.timedelta(hours=12, seconds=1), "already older than 12 hours at the time of the verdict"),
+            (dt.timedelta(seconds=-1), "newer than the verdict"),
+        ],
+        ids=["limit", "too old", "newer"],
+    )
+    def test_the_time_must_fit_the_database(self, tmp_path, monkeypatch, capsys, db_age, message):
+        """Nobody can refresh an old state by naming a later time."""
+        code, calls, _ = self._main(tmp_path, monkeypatch, self.JUDGED.isoformat(), db_age_at_verdict=db_age)
+        assert code == (2 if message else 0)
+        if message:
+            assert message in capsys.readouterr().err
+            assert _scan_calls(calls) == []
+
+    def test_a_time_without_a_state_is_refused(self, tmp_path):
+        result, calls, _ = _run(tmp_path, "--judged-at", dt.datetime.now(dt.UTC).isoformat())
+        assert result.returncode == 2
+        assert "--database" in result.stderr
+        assert calls == []
 
 
 def _supercronic_finding(platform: str) -> str:

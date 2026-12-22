@@ -17,6 +17,27 @@ How it scans
   not download is refused. The scans then use exactly that database
   (``--skip-db-update``). A database older than ``MAX_DB_AGE_HOURS`` is
   refused. Trivy version, database timestamps and age are part of the report.
+* The database is always loaded by digest. A run without ``--database`` asks the
+  first reachable repository of ``DB_REPOSITORIES`` for its newest state,
+  resolves the digest and loads exactly that. The report names the whole
+  reference (``database.reference``): the digest of one state differs between
+  the registries, so the registry belongs to it. ``judged_at`` is the time right
+  before the lookup; whatever is published later is unknown to this verdict.
+* ``--database <repo>@sha256:<digest>`` loads the state an earlier scan recorded.
+  Another repository, a tag, or a digest that can no longer be loaded is exit 2;
+  such a run never switches to another repository or to the newest state.
+* There are two time limits. A fresh scan refuses a database older than
+  ``MAX_DB_AGE_HOURS``. A run with a given state takes the time of the verdict
+  from the scan that recorded it (``--judged-at``, required with ``--database``)
+  and refuses it after ``MAX_VERDICT_AGE_HOURS``; its own start or end never
+  counts, and its report repeats the given time, so no later run renews the
+  verdict. The database must not be younger than the verdict and must have met
+  ``MAX_DB_AGE_HOURS`` at that time. A time that is missing, has no UTC offset
+  or lies in the future is exit 2.
+* The release workflow always says which state it wants: its dry run needs a
+  recorded one, its release run a recorded one or ``--database newest``
+  (``scripts/ci/release_database.py`` decides). Without ``--database`` only a
+  local run is accepted.
 * Trivy gets ``TRIVY_TIMEOUT`` per run; its own default of five minutes is too
   short for the large images on a busy host.
 * The published app image is given by digest (``--app-image
@@ -155,6 +176,15 @@ EARLIEST_BUILD_DATE = dt.datetime(2000, 1, 1, tzinfo=dt.UTC)
 # Trivy publishes a new database several times a day. An older one means that the
 # download returned a stale copy, and findings of the last hours would be missing.
 MAX_DB_AGE_HOURS = 12
+# Repositories of the vulnerability database, in the order a run without a given state asks them (the defaults
+# of Trivy), and the tag of their newest state (the schema version). No other repository is accepted.
+DB_REPOSITORIES = ("mirror.gcr.io/aquasec/trivy-db", "ghcr.io/aquasecurity/trivy-db")
+DB_TAG = "2"
+# Explicit request for the newest state; a run of the release workflow must not get it by a missing value.
+NEWEST_DATABASE = "newest"
+# A verdict is the full scan right before the fast-forward of a release. The dry run and the release run load
+# its database state and stay bound to its time; findings published later go into the next release.
+MAX_VERDICT_AGE_HOURS = 24
 # Per Trivy run (database download, one image on one platform). Trivy itself gives up after five minutes, which a
 # large image on a busy host exceeds; the run then ends as incomplete although nothing is wrong.
 TRIVY_TIMEOUT = "30m"
@@ -195,6 +225,26 @@ def parse_digest_ref(ref: str, what: str) -> tuple[str, str]:
     if match is None:
         raise IncompleteScanError(f"{what} {ref!r} is not pinned by digest (<repo>@sha256:<64 hex>)")
     return match.group("repo"), match.group("digest")
+
+
+def check_database_ref(ref: str) -> None:
+    """Accept only ``<repo>@sha256:<digest>`` of a known database repository, without a tag."""
+    repository, separator, digest = ref.partition("@sha256:")
+    if repository not in DB_REPOSITORIES or not separator or re.fullmatch(r"[0-9a-f]{64}", digest) is None:
+        raise IncompleteScanError(
+            f"vulnerability database {ref!r} is not <repo>@sha256:<64 hex> of {' or '.join(DB_REPOSITORIES)}"
+        )
+
+
+def newest_database(repository: str) -> str:
+    """Reference by digest of the newest database in ``repository``.
+
+    The digest is that of the manifest the registry returned; a wrong one could not be loaded afterwards.
+    """
+    raw = _docker(["buildx", "imagetools", "inspect", "--raw", f"{repository}:{DB_TAG}"], f"lookup of {repository}")
+    if not raw.strip():
+        raise IncompleteScanError(f"lookup of {repository}: empty manifest")
+    return f"{repository}@sha256:{hashlib.sha256(raw.encode()).hexdigest()}"
 
 
 def compose_images(path: Path) -> list[str]:
@@ -364,10 +414,11 @@ class Trivy:
         cmd += [self.image, *args]
         return _docker(cmd, f"trivy {args[0]}")
 
-    def download_db(self) -> None:
+    def download_db(self, reference: str) -> None:
         # Trivy skips the download while the cached state counts as current.
         self._run("clean", "--cache-dir", "/trivy-cache", "--vuln-db")
-        self._run("image", "--cache-dir", "/trivy-cache", "--timeout", TRIVY_TIMEOUT, "--download-db-only")
+        source = ("--download-db-only", "--db-repository", reference)
+        self._run("image", "--cache-dir", "/trivy-cache", "--timeout", TRIVY_TIMEOUT, *source)
 
     def version(self) -> dict:
         raw = self._run("version", "--cache-dir", "/trivy-cache", "--format", "json")
@@ -416,6 +467,21 @@ class Trivy:
             "/app-image.tar",
             mounts=(f"{archive.resolve()}:/app-image.tar:ro",),
         )
+
+
+def load_newest_database(trivy: Trivy) -> tuple[str, dt.datetime]:
+    """Load the newest database of the first repository that delivers it; its reference and the time of the lookup."""
+    failures = []
+    for repository in DB_REPOSITORIES:
+        looked_up = _clock()
+        try:
+            reference = newest_database(repository)
+            trivy.download_db(reference)
+        except IncompleteScanError as exc:
+            failures.append(f"{repository}: {exc}")
+            continue
+        return reference, looked_up
+    raise IncompleteScanError(f"no repository delivered the vulnerability database — {'; '.join(failures)}")
 
 
 def analyse(raw: str, ref: str, role: str, platform: str) -> dict:
@@ -519,8 +585,28 @@ def _timestamp(value: object, now: dt.datetime) -> dt.datetime | None:
     return stamp
 
 
-def database_age_hours(version: dict, started: dt.datetime, now: dt.datetime) -> float:
-    """Age of the vulnerability database in hours; refuses one that is too old or not from this run."""
+def verdict_time(value: str, now: dt.datetime) -> dt.datetime:
+    """Time of a recorded verdict; refuses one that is unusable or older than ``MAX_VERDICT_AGE_HOURS``."""
+    judged = _timestamp(value, now)
+    if judged is None:
+        raise IncompleteScanError(
+            f"time of the verdict {value!r} is missing, unreadable, without UTC offset or in the future"
+        )
+    if now - judged > dt.timedelta(hours=MAX_VERDICT_AGE_HOURS):
+        raise IncompleteScanError(
+            f"verdict of {value} is older than {MAX_VERDICT_AGE_HOURS} hours — scan again before the fast-forward"
+        )
+    return judged
+
+
+def database_age_hours(
+    version: dict, started: dt.datetime, now: dt.datetime, judged: dt.datetime | None = None
+) -> float:
+    """Age of the vulnerability database in hours; refuses one that is too old or not from this run.
+
+    For a recorded state the age is the one at the time of its verdict (``judged``), which must not lie before
+    the database: a given time can therefore not be moved further than the age limit of a fresh scan allows.
+    """
     db = version["VulnerabilityDB"]
     updated, downloaded = _timestamp(db.get("UpdatedAt"), now), _timestamp(db.get("DownloadedAt"), now)
     if updated is None or downloaded is None:
@@ -533,8 +619,17 @@ def database_age_hours(version: dict, started: dt.datetime, now: dt.datetime) ->
             f"vulnerability database was not downloaded by this run (downloaded {db['DownloadedAt']}, "
             f"run started {started.isoformat(timespec='seconds')})"
         )
-    age = now - updated
+    if judged is not None and judged < updated:
+        raise IncompleteScanError(
+            f"vulnerability database (updated {db['UpdatedAt']}) is newer than the verdict of {judged.isoformat()}"
+        )
+    age = (judged or now) - updated
     if age > dt.timedelta(hours=MAX_DB_AGE_HOURS):
+        if judged is not None:
+            raise IncompleteScanError(
+                f"vulnerability database (updated {db['UpdatedAt']}) was already older than {MAX_DB_AGE_HOURS} hours "
+                f"at the time of the verdict ({judged.isoformat()})"
+            )
         raise IncompleteScanError(
             f"vulnerability database is older than {MAX_DB_AGE_HOURS} hours (updated {db['UpdatedAt']}) — "
             "the download returned a stale copy, scan again later"
@@ -657,13 +752,16 @@ def _app_image_lines(report: dict) -> list[str]:
 
 def summary_text(report: dict) -> str:
     scope = "" if report["app_image"]["scanned"] else " (third-party images only)"
+    given = report["database"]["source"] == "given"
     lines = [
         f"Image scan: {report['result'].upper()}{scope}",
         f"Run: {report['run']['kind']}, source commit {report['run']['source_commit'] or 'not recorded'}"
         + (f": {report['run']['deviation']}" if report["run"].get("deviation") else ""),
         f"Scanner: trivy {report['scanner']['version']} ({report['scanner']['image']})",
         f"Database: updated {report['database']['updated_at']}, downloaded {report['database'].get('downloaded_at')}, "
-        f"age {report['database']['age_hours']} hours (at most {MAX_DB_AGE_HOURS})",
+        f"age {report['database']['age_hours']} hours{' at the verdict' if given else ''} (at most {MAX_DB_AGE_HOURS})",
+        f"Database reference: {report['database']['reference']} ({report['database']['source']})",
+        f"Judged at: {report['judged_at']}, counts for a release until {report['valid_until']}",
         f"Scan time: {report['started_at']} – {report['finished_at']}",
         f"Threshold: {report['threshold']}",
         f"Grace period (third-party, up to {GRACE_MAX_SEVERITY}, with fix, published after the image build): "
@@ -727,6 +825,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exceptions", type=Path, default=EXCEPTIONS_FILE)
     parser.add_argument("--level", choices=SEVERITIES, default="high", help="lowest blocking severity")
     parser.add_argument("--platform", action="append", dest="platforms", help="repeatable; default amd64 + arm64")
+    parser.add_argument(
+        "--database",
+        default="",
+        help=f"recorded database state as <repo>@sha256:<digest>, or '{NEWEST_DATABASE}' (default of a local run)",
+    )
+    parser.add_argument("--judged-at", default="", help="time of the verdict (judged_at of the report) for --database")
     parser.add_argument("--run-kind", choices=RUN_KINDS, default=LOCAL_RUN, help="what the scan is for")
     parser.add_argument("--source-commit", default="", help="full SHA of the scanned source tree; empty = not recorded")
     args = parser.parse_args(argv)
@@ -742,6 +846,16 @@ def main(argv: list[str] | None = None) -> int:
         _check_app_image_options(args)
         if args.source_commit and COMMIT_RE.fullmatch(args.source_commit) is None:
             raise IncompleteScanError(f"source commit {args.source_commit!r} is not a full lowercase commit SHA")
+        judged = None
+        if not args.database and args.run_kind != LOCAL_RUN:
+            raise IncompleteScanError(f"--run-kind {args.run_kind} needs --database")
+        if args.database == NEWEST_DATABASE and args.run_kind == "dry-run":
+            raise IncompleteScanError("the dry run needs the recorded database state of the scan before it")
+        if args.database not in ("", NEWEST_DATABASE):
+            check_database_ref(args.database)
+            judged = verdict_time(args.judged_at, now)
+        elif args.judged_at:
+            raise IncompleteScanError("--judged-at belongs to a recorded database state (--database)")
         trivy_image = os.environ.get("IMAGE_SCAN_TRIVY_IMAGE") or TRIVY_IMAGE
         _, trivy_digest = parse_digest_ref(trivy_image, "scanner image")
         if trivy_digest == PLACEHOLDER_DIGEST:
@@ -795,9 +909,13 @@ def main(argv: list[str] | None = None) -> int:
                 raise IncompleteScanError(f"no local app image for {MANDATORY_PLATFORM}")
             targets = local_targets + targets
         trivy = Trivy(trivy_image, cache.resolve())
-        trivy.download_db()
+        if judged:
+            database, judged_at = args.database, judged
+            trivy.download_db(database)
+        else:
+            database, judged_at = load_newest_database(trivy)
         version = trivy.version()
-        age_hours = database_age_hours(version, now, _clock())
+        age_hours = database_age_hours(version, now, _clock(), judged)
         scans: list[dict] = []
         for role, ref, repo, digest, platform in targets:
             if ref in local_refs:
@@ -859,7 +977,11 @@ def main(argv: list[str] | None = None) -> int:
         "started_at": started,
         "finished_at": _clock().isoformat(timespec="seconds"),
         "scanner": {"name": "trivy", "version": version["Version"], "image": trivy_image},
+        "judged_at": judged_at.isoformat(timespec="seconds"),
+        "valid_until": (judged_at + dt.timedelta(hours=MAX_VERDICT_AGE_HOURS)).isoformat(timespec="seconds"),
         "database": {
+            "reference": database,
+            "source": "given" if judged else NEWEST_DATABASE,
             "version": db.get("Version"),
             "updated_at": db.get("UpdatedAt"),
             "next_update": db.get("NextUpdate"),

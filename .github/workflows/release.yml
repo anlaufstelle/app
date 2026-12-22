@@ -11,6 +11,14 @@ on:
         description: "Target version X.Y.Z; the dry run builds and scans the release commit chore(release): vX.Y.Z"
         required: true
         type: string
+      database:
+        description: "Database state of the scan before the fast-forward: database.reference of its report"
+        required: true
+        type: string
+      judged_at:
+        description: "Time of that scan's verdict: judged_at of its report (at most 24 hours old)"
+        required: true
+        type: string
 
 jobs:
   build-and-push:
@@ -20,6 +28,7 @@ jobs:
     # 60, weil der arm64-Teil des Multi-Arch-Builds unter QEMU-Emulation langsam ist.
     timeout-minutes: 60
     permissions:
+      actions: read  # The report of the dry run (step "Read the database state of the green dry run")
       contents: read
       id-token: write
       packages: write
@@ -35,6 +44,15 @@ jobs:
             exit 1
           }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # Refs #3121: on Stage the scan below judges with the database state of the full scan before the
+      # fast-forward, read from the report of the green dry run of this commit. Without such a run, or once that
+      # verdict is older than 24 hours, the job ends here, before it builds or pushes anything. In every other
+      # repository there is no dry run, and the scan uses the newest state.
+      - name: Read the database state of the green dry run
+        id: database
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci/release_database.py recorded
       - name: Set up QEMU (für Multi-Arch-Emulation)
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
       - name: Set up Docker Buildx
@@ -75,8 +93,11 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ghcr.io/${{ github.repository }}
+          DATABASE: ${{ steps.database.outputs.database }}
+          JUDGED_AT: ${{ steps.database.outputs.judged_at }}
         run: >-
           python3 scripts/scan_images.py --require-app-image --app-image "${IMAGE}@${DIGEST}" --out-dir image-scan
+          --database "${DATABASE}" --judged-at "${JUDGED_AT}"
           --run-kind release --source-commit "${GITHUB_SHA}"
       - name: Upload the image scan report
         if: always()
@@ -133,15 +154,18 @@ jobs:
           exit 1
 
   # Refs #3121: dry run of the job above before the tag push. It builds the
-  # candidate for both platforms and runs the same scan with a fresh database,
-  # so that a new finding in an unchanged third-party image shows up before the
-  # tags exist. It never signs (no id-token permission), never writes a
+  # candidate for both platforms and runs the same scan. Both use the database
+  # state of the full scan right before the fast-forward (inputs database and
+  # judged_at), so the release run cannot meet a finding the dry run did not
+  # know; what is published later goes into the next release.
+  # It never signs (no id-token permission), never writes a
   # registry tag and never checks public pullability. The image is pushed by
   # digest only, because the scan reads it from the registry; it stays an
   # untagged, unsigned version of the package. In a public repository that
   # version would be pullable by anyone, so the dry run refuses to start there.
   # The release run rebuilds the final stage, so its app image (and digest)
-  # differs; its own scan stays the gate for the app image.
+  # differs. Its own scan still has to pass before the signature, because the
+  # rebuild may carry other packages; it judges them with the same database.
   dry-run:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
@@ -191,6 +215,13 @@ jobs:
             echo "::error::pyproject.toml of ${GITHUB_SHA} has version '${actual}', not ${VERSION}."
             exit 1
           fi
+      # The scan checks the two values again; here a wrong or expired one ends the run before the build.
+      - name: Check the recorded database state
+        id: database
+        env:
+          DATABASE: ${{ inputs.database }}
+          JUDGED_AT: ${{ inputs.judged_at }}
+        run: python3 scripts/ci/release_database.py given
       - name: Set up QEMU (für Multi-Arch-Emulation)
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1  # v4.4.0
       - name: Set up Docker Buildx
@@ -218,8 +249,11 @@ jobs:
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           IMAGE: ghcr.io/${{ github.repository }}
+          DATABASE: ${{ steps.database.outputs.database }}
+          JUDGED_AT: ${{ steps.database.outputs.judged_at }}
         run: >-
           python3 scripts/scan_images.py --require-app-image --app-image "${IMAGE}@${DIGEST}" --out-dir image-scan
+          --database "${DATABASE}" --judged-at "${JUDGED_AT}"
           --run-kind dry-run --source-commit "${GITHUB_SHA}"
       - name: Upload the image scan report
         if: always()

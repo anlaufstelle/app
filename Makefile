@@ -691,7 +691,9 @@ release-rehearsal:
 # Read-only check right before the tag push (Refs #3121): recent green scan of
 # the third-party images for the candidate commit, installed packages equal the
 # lock files, HEAD is chore(release): vX.Y.Z with its tag, probe tool tests green.
-#   make release-pre-tag-check VERSION=X.Y.Z SCAN_REPORT=<report of the dry run> RELEASE_DIR=<public snapshot>
+#   make release-pre-tag-check VERSION=X.Y.Z SCAN_REPORT=<report of the dry run>
+#        VERDICT_REPORT=<report of the full scan before the fast-forward> RELEASE_DIR=<public snapshot>
+#   Both reports must name the same database state and verdict, and the verdict must outlast the release run.
 #   SCAN_FALLBACK=1 accepts a local scan (make scan-images) instead of the dry run; the output names it.
 #   The Stage runs of the candidate are read with GH_TOKEN_STAGE from the environment;
 #   SKIP_STAGE_RUNS=1 skips that section, and the output says so.
@@ -707,7 +709,7 @@ pre_tag_ignored = $(foreach v,SCAN_FALLBACK SKIP_STAGE_RUNS,$(if $(filter enviro
 release-pre-tag-check:
 	@[ -n "$(VERSION)" ] || { echo "release-pre-tag-check: VERSION=X.Y.Z missing"; exit 2; }
 	@$(foreach v,$(pre_tag_ignored),echo "release-pre-tag-check: $(v) from the environment is ignored; set it on the make command line";) true
-	$(PYTHON) dev-ops/release/pre_tag_check.py --version "$(VERSION)" --scan-report "$(SCAN_REPORT)"$(call pre_tag_switch,SCAN_FALLBACK,--allow-local-scan)$(call pre_tag_switch,SKIP_STAGE_RUNS,--skip-stage-runs)
+	$(PYTHON) dev-ops/release/pre_tag_check.py --version "$(VERSION)" --scan-report "$(SCAN_REPORT)"$(if $(VERDICT_REPORT), --verdict-report "$(VERDICT_REPORT)")$(call pre_tag_switch,SCAN_FALLBACK,--allow-local-scan)$(call pre_tag_switch,SKIP_STAGE_RUNS,--skip-stage-runs)
 
 # Public-Verifikation nach App-Push: make release-verify-public TAG=vX.Y.Z
 release-verify-public:

@@ -1,6 +1,6 @@
 name: Test smoke
 
-# Stage smoke run before the release commit (Refs #3121): only the slowest of the
+# Stage smoke run on the release commit (Refs #3121): only the slowest of the
 # unit slices of test.yml, started by hand on the probe branch. A workflow of its
 # own, so a smoke run never yields a run or job named like the full CI ("Test").
 # The setup steps are those of the matrix job in test.yml;

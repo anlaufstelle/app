@@ -73,3 +73,7 @@ Die lokale Reproduzierbarkeitsprüfung bewertet den strukturellen Snapshot statt
 ## Nachtrag 2026-12-06: CodeQL läuft nur auf App (Refs #3232)
 
 Die Angabe in Context und Decision (Punkt 4), `codeql.yml` laufe aktiv auf `stage` und `app`, traf schon bei der Annahme dieser ADR nicht zu. Der Job in `.github/workflows/codeql.yml` läuft nur in einem öffentlichen Repository (`if: github.event.repository.private == false`); auf dem privaten Stage-Repository wird er übersprungen. Auf `stage` und `app` laufen `test.yml`, `lint.yml` und `e2e.yml` aktiv, `codeql.yml` nur auf `app`. Vor dem App-Push ersetzt ein lokaler Lauf der CodeQL-CLI im Release-Ablauf die fehlende Analyse auf Stage.
+
+## Nachtrag 2026-12-22: Ein Stage-Release wartet nicht auf die Mutation (Refs #3121)
+
+Decision (Punkt 3) und Consequences nennen Mutation-Testing und Coverage als verbindliches Release-Gate. Seit dem Maintainer-Entscheid vom 19.12.2026 gilt das für die Mutation nur noch vor einem Schnitt auf `app` und vor 1.0. Ein Release, das nur auf `stage` erscheint (Eintrag in `scripts/stage_only_cuts.json`), wartet nicht darauf: Gemessen wird einmal am Release-Commit, nach dem Release; Testlücken gehen als Ticket in den nächsten Meilenstein. Damit fällt eine abgeschwächte Assertion bei einem Stage-Release erst im Bericht auf, nicht vor dem Tag; vor der Veröffentlichung auf `app` bleibt der vollständige Nachweis Pflicht. Der Coverage-Floor bleibt für jedes Release ein Gate. Regel und Aufrufe: `docs/testing/mutation-testing.md`, „Stage-Release und Schnitt auf app“.
