@@ -6,7 +6,7 @@ import pytest
 from django.urls import reverse
 
 from core.admin_site import anlaufstelle_admin_site
-from core.models import AuditLog, DocumentTypeField, EventHistory, Settings
+from core.models import AuditLog, DocumentType, DocumentTypeField, EventHistory, FieldTemplate, Settings
 
 # Unfold's compatibility warning must not preempt the audit behavior checks.
 pytestmark = [
@@ -51,6 +51,34 @@ def test_read_audit_failure_denies_add_form(admin_client):
     with patch("core.services.audit.audit_admin_view", side_effect=RuntimeError("Audit unavailable")):
         response = admin_client.get(admin_url("fieldtemplate", "add"))
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize("route", ["change", "add"])
+@pytest.mark.parametrize("model", [DocumentType, FieldTemplate], ids=lambda model: model.__name__)
+def test_read_audit_failure_saves_no_configuration(admin_client, facility, model, route):
+    """Refs #3359: the read entry commits before the transaction of the save; failing, it still denies all."""
+    target = None
+    if route == "change":
+        kind = {"field_type": FieldTemplate.FieldType.TEXT} if model is FieldTemplate else {}
+        target = model.objects.create(facility=facility, name="Contact", **kind).pk
+    path = admin_url(model._meta.model_name, route, target)
+    data = form_data(admin_client.get(path)) | {"facility": str(facility.pk), "name": "Conversation"}
+    if model is DocumentType:
+        data |= {"fields-TOTAL_FORMS": 0, "fields-INITIAL_FORMS": 0}
+    elif route == "add":
+        data["slug"] = "conversation"
+    entries = AuditLog.objects.count()
+
+    with patch("core.services.audit.audit_admin_view", side_effect=RuntimeError("Audit unavailable")):
+        response = admin_client.post(path, data)
+
+    assert response.status_code == 403
+    assert b"Conversation" not in response.content
+    assert not model.objects.filter(name="Conversation").exists()
+    assert AuditLog.objects.count() == entries
+    # The same submission saves once the read entry can be written.
+    assert admin_client.post(path, data).status_code == 302
+    assert model.objects.filter(facility=facility, name="Conversation").exists()
 
 
 def test_read_audit_failure_denies_system_view(admin_client):

@@ -610,7 +610,7 @@ The first visit leads to sudo-mode re-authentication. Confirm the signed-in acco
 
 Bulk deletion applies to the selection on the confirmation page. If you sign out and sign back in, CSRF protection rejects the old form with HTTP 403. No accounts are deleted. Reopen the user list and start the bulk deletion there. If the CSRF token is current but the selection is from a previous session, the application asks you to confirm it again. The success message and the deletion log count only deleted accounts. If you lose permission to delete some of the accounts, the warning gives their number without naming them.
 
-An account can only be deleted as long as no protected entry refers to it. This concerns the audit log and the event history, legal holds the account created, and knowledge articles under an active legal hold. When you delete a single account, the interface gives the reason. Bulk deletion skips such accounts, reports their number and deletes the others. Deactivate these accounts instead. If new entries referring to a selected account keep arriving during the deletion, it stops without any change and asks you to try again.
+An account can only be deleted as long as no protected entry refers to it. This concerns the audit log and the event history, legal holds the account created, and knowledge articles under an active legal hold. Creating an account in the admin interface or under **Management > Access** already writes an audit log entry, so an account created there can only be deactivated. When you delete a single account, the interface gives the reason. Bulk deletion skips such accounts, reports their number and deletes the others. Deactivate these accounts instead. If new entries referring to a selected account keep arriving during the deletion, it stops without any change and asks you to try again.
 
 Here you can manage:
 
@@ -2874,5 +2874,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 1980493247eab245216ceccb71da7a386b8c6a90 -->
+<!-- source-hash: 73329a11f4161bb35a5379c23747b6c646fb7a86 -->
 <!-- translation-date: 2026-12-21 -->

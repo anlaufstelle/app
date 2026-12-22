@@ -81,6 +81,10 @@ def _invalidate_offline_cache_on_revoke(sender, instance, created, **kwargs):
     if not (role_changed or deactivated):
         return
 
+    # This writes the account after the audit row of the change, against the
+    # order "accounts before audit rows": both writers of a role change or a
+    # deactivation (``UserAdmin.save_model``, ``update_user_access``) hold the
+    # row since before their chain lock, so the write takes no new lock (Refs #3359).
     revoke_offline_access(instance)
 
 

@@ -19,7 +19,7 @@ from core.admin.account_references import AccountReferences, undeletable_account
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.user_access import deletion_approval_field, resolve_deletion_approval
-from core.models import AuditLog, User
+from core.models import AuditLog, Facility, User
 from core.models.user import SessionRevocationError
 from core.services.audit import audit_event
 from core.services.audit.chain import lock_chains
@@ -521,9 +521,28 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         if change:
             # The normal change form cannot edit credentials. Reload them under
             # the same row lock as MFA revocation before any full save (Refs #2640).
+            # Nor does it show the person's own quick-exit switch. An old value
+            # would take back their change and fire the trigger named below.
             with transaction.atomic():
-                stored = User.objects.select_for_update().get(pk=obj.pk)
+                stored = User.objects.select_for_update(no_key=True).get(pk=obj.pk)
                 obj.password = stored.password
+                obj.show_quick_exit_button = stored.show_quick_exit_button
+                # Lock order: account, facility rows, chain lock, then the
+                # UPDATE (Refs #3359).
+                # A change of the facility fires the quick-exit trigger, which
+                # locks the old and the new facility row. Saving a facility or
+                # its settings holds that row and then waits for the chain
+                # lock, so the rows come first, in the order of the trigger.
+                # A new sign-in name makes the UPDATE take the key lock, which
+                # an audit entry naming the account waits for at commit while
+                # it holds its chain lock. So the chain lock of the facility
+                # the account is saved with comes before the UPDATE; the
+                # entries of this change go there.
+                facility_id = self._saved_facility_id(request, obj)
+                if facility_id != stored.facility_id:
+                    rows = Facility.objects.filter(pk__in=[stored.facility_id, facility_id]).order_by("pk")
+                    list(rows.select_for_update(no_key=True).values_list("pk", flat=True))
+                lock_chains([facility_id])
                 super().save_model(request, obj, form, change)
             return
 
@@ -562,6 +581,14 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
                 f"Initialpasswort für {obj.username}: {password} — Bitte notieren, es wird nicht erneut angezeigt!",
                 extra_tags="password-display",
             )
+
+    @staticmethod
+    def _saved_facility_id(request, obj):
+        """The facility ``FacilityScopedAdminMixin.save_model`` saves *obj* with."""
+        current = getattr(request, "current_facility", None)
+        if current is not None and not request.user.is_super_admin:
+            return current.pk
+        return obj.facility_id
 
     def user_change_password(self, request, id, form_url=""):
         """Admin-Reset eines FREMDEN Passworts auditieren (Refs #2018).
@@ -603,17 +630,15 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         ``select_for_update`` auf der Zielzeile ab: Passwortwechsel und
         Audit-Zeile committen gemeinsam oder gar nicht.
 
-        Deadlock-Betrachtung: Dieser Pfad ist vom
-        Cross-Facility-Deadlock der Bulk-Aktionen **nicht** betroffen. Er
-        behandelt genau EIN Zielkonto, schreibt also genau EINE Audit-Zeile und
-        nimmt damit genau EINEN Facility-Advisory-Lock
-        (``services/audit/chain.py``) — ein einzelner Lock kann keinen Zyklus
-        bilden. Er haelt zudem dieselbe Sperr-KLASSEN-Reihenfolge wie die
-        Bulk-Pfade ein (erst die Zeilensperre, dann der Facility-Lock), sodass
-        auch zwischen diesem Pfad und einem parallelen Bulk-Lauf kein Zyklus
-        entsteht. Diese Reihenfolge ist die Invariante — wer hier weitere
-        Audit-Zeilen ueber mehrere Facilities ergaenzt, muss sie nach
-        ``facility_id`` ordnen.
+        Lock order (Refs #3359): the account first, then the chain lock of
+        the one audit row, as in the bulk actions. One chain lock is enough
+        for a cycle: an audit entry of another session that names the account
+        holds its chain lock and needs a key share lock on the account at
+        commit. The account lock is therefore ``FOR NO KEY UPDATE`` (see
+        :meth:`_locked_user`), which lets that entry commit. Whoever adds audit
+        rows in further chains here takes their locks with ``lock_chains``
+        before the first row; the order is the one of the lock keys, not of
+        ``facility_id``.
         """
         self._audit_admin_read(request, target_type="User", target_id=str(id), admin_view="password")
 
@@ -678,13 +703,19 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         nur eben mit Zeilensperre. ``None`` means "missing or out of
         reach"; ``user_change_password`` refuses the request then, before
         Django's view reads the account again (Refs #3316).
+
+        ``FOR NO KEY UPDATE``: an audit entry that names the account holds its
+        chain lock and needs a key share lock on the account at commit; the
+        stronger lock would wait for it while it waits for the chain. The
+        password is no key column, and the lock still excludes every other
+        change of the account (Refs #3359).
         """
         field = self.model._meta.pk
         try:
             pk = field.to_python(object_id)
         except (ValidationError, ValueError):
             return None
-        return self.get_queryset(request).select_for_update().filter(pk=pk).first()
+        return self.get_queryset(request).select_for_update(no_key=True).filter(pk=pk).first()
 
     def response_add(self, request, obj, post_url_continue=None):
         response = super().response_add(request, obj, post_url_continue)

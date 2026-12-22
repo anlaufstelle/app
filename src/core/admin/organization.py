@@ -5,9 +5,9 @@ from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
-from core.admin.mixins import SuperAdminOnlyAdminMixin
+from core.admin.mixins import DeletionReferences, SuperAdminOnlyAdminMixin
 from core.admin_site import anlaufstelle_admin_site
-from core.models import Facility, Organization
+from core.models import Facility, Organization, User
 from core.packages.catalog import PACKAGE_INFO, list_packages
 from core.services.facility import ensure_settings_for_facility
 from core.services.facility_bootstrap import ensure_facility_baseline
@@ -39,12 +39,48 @@ class FacilityAdminForm(forms.ModelForm):
         fields = "__all__"
 
 
+class FacilityAccounts(DeletionReferences):
+    """The accounts whose facility the deletion of *facilities* clears, and the facility rows (Refs #3359).
+
+    The order is the one of a change of the facility of an account: accounts,
+    facility rows, chain locks, the rows each in primary-key order. Not the
+    key lock: the facility of an account is no key column.
+
+    The deletion clears the accounts after its chain locks. An audit entry
+    that names one of them holds its chain lock and needs a key share lock on
+    the account at commit, and the alarm scan locks the accounts it found
+    before its chains.
+
+    Clearing an account and removing the settings lock the facility row in
+    the quick-exit trigger. An organization takes its facilities along, whose
+    rows are not the targets of that deletion, so they are locked here. An
+    account that is moved there meanwhile waits for the row.
+    """
+
+    def __init__(self, facilities):
+        self._facilities = facilities
+        self._accounts = User.objects.filter(facility__in=facilities)
+        self._locked = set()
+
+    def lock_before_targets(self):
+        self._locked = set(self._accounts.order_by("pk").select_for_update(no_key=True).values_list("pk", flat=True))
+        list(self._facilities.order_by("pk").select_for_update(no_key=True).values_list("pk", flat=True))
+
+    def complete(self):
+        # An account moved into one of the facilities after the lock is cleared as well.
+        return set(self._accounts.values_list("pk", flat=True)) <= self._locked
+
+
 @admin.register(Organization, site=anlaufstelle_admin_site)
 class OrganizationAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
     """Organization liegt ueber der Facility-Ebene -> nur super_admin (A2.3, Refs #1021)."""
 
     list_display = ("name", "created_at")
     search_fields = ("name",)
+
+    def deletion_references(self, pks):
+        # The facilities of an organization go with it.
+        return FacilityAccounts(Facility.objects.filter(organization__in=pks))
 
 
 @admin.register(Facility, site=anlaufstelle_admin_site)
@@ -63,6 +99,9 @@ class FacilityAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
     list_filter = ("is_active", "organization")
     search_fields = ("name",)
     form = FacilityAdminForm
+
+    def deletion_references(self, pks):
+        return FacilityAccounts(Facility.objects.filter(pk__in=pks))
 
     def get_form(self, request, obj=None, **kwargs):
         """Paketwahl nur beim Anlegen zeigen; Bestandskatalog nie implizit wechseln."""

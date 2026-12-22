@@ -69,7 +69,10 @@ def generate_backup_codes(user) -> list[str]:
     else. Only server-keyed digests are stored in the database.
     """
     # Serialize account/device creation and lock the device before its tokens.
-    locked = User.objects.select_for_update().get(pk=user.pk)
+    # The same lock as ``mfa_change_transaction``, which may hold the account
+    # already: a stronger one would turn it back into the lock an audit entry
+    # naming the account waits for at commit (Refs #3359).
+    locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
     device = _get_or_create_device(locked)
     device.token_set.all().delete()
     codes = [_generate_code() for _ in range(BACKUP_CODES_COUNT)]
@@ -187,9 +190,14 @@ def verify_totp_or_backup(user, token: str, *, on_backup_used=None) -> bool:
 
 @contextmanager
 def mfa_change_transaction(user: User, *, require_current_session: bool = False):
-    """Lock the authorized account through factor changes and their audit write."""
+    """Lock the authorized account through factor changes and their audit write.
+
+    ``FOR NO KEY UPDATE`` excludes every other change of the account, but not
+    the key share lock that an audit entry naming the account needs at commit
+    while it holds its chain lock (Refs #3359).
+    """
     with transaction.atomic():
-        locked = User.objects.select_for_update().filter(facility=user.facility_id, pk=user.pk).first()
+        locked = User.objects.select_for_update(no_key=True).filter(facility=user.facility_id, pk=user.pk).first()
         if locked is None:
             # Preserve the administrative reset's denial contract (Refs #2640).
             operation = "change" if require_current_session else "reset"

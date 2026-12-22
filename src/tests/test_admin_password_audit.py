@@ -165,12 +165,19 @@ class TestAdminPasswordChangeAtomicity:
                 {"password1": NEW_PASSWORD, "password2": NEW_PASSWORD, "usable_password": "true"},
             )
 
+        statements = [query["sql"] for query in ctx.captured_queries]
         sperren = [
-            query["sql"]
-            for query in ctx.captured_queries
-            if "FOR UPDATE" in query["sql"].upper() and "core_user" in query["sql"].lower()
+            index
+            for index, sql in enumerate(statements)
+            if sql.endswith("FOR NO KEY UPDATE") and 'FROM "core_user"' in sql
         ]
         assert sperren, "Der Zielkonto-Read muss die Zeile per select_for_update sperren"
+        # Refs #3359: the lock that excludes every other change of the account
+        # but not the key share lock of an audit entry naming it. Taken before
+        # the password changes and before the audit row is written.
+        change = next(index for index, sql in enumerate(statements) if sql.startswith('UPDATE "core_user"'))
+        audit = max(index for index, sql in enumerate(statements) if sql.startswith('INSERT INTO "core_auditlog"'))
+        assert sperren[0] < change < audit
 
     def test_invalid_post_takes_no_lock_and_writes_nothing(self, client, admin_user, staff_user):
         """Gegenprobe: ein ungueltiger POST aendert nichts und attribuiert nichts."""

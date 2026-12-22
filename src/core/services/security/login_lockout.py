@@ -6,8 +6,8 @@ Log wird ohnehin auf jeden `user_login_failed`-Signal geschrieben — wir
 zählen einfach die relevanten Einträge.
 
 Concurrency (Refs #737): `is_locked()` laeuft unter
-``transaction.atomic()`` + ``User.objects.select_for_update()``, damit
-zwei zeitgleiche Pruefungen fuer denselben User serialisiert werden.
+``transaction.atomic()`` + ``User.objects.select_for_update(no_key=True)``,
+damit zwei zeitgleiche Pruefungen fuer denselben User serialisiert werden.
 **Residuelle Luecke:** zwischen einer ``is_locked()=False``-Antwort und
 dem AuditLog-Write der naechsten ``user_login_failed``-Signal-Instanz
 kann eine zweite parallele Anmeldung mit korrektem Passwort den
@@ -106,8 +106,11 @@ def is_locked(user, ip_address=None) -> bool:
     # RLS hides the account's failed logins from the runtime role (Refs #3029).
     with transaction.atomic(), rls_bypass_for_read():
         # User-Zeile sperren — nachfolgende ``is_locked``-Aufrufe fuer
-        # denselben User warten, bis diese Transaktion committet.
-        User.objects.select_for_update().filter(pk=user.pk).first()
+        # denselben User warten, bis diese Transaktion committet. Not the key
+        # lock: an upload or an audit entry of the person holds a key share
+        # lock on the row until it commits, and the check must not wait for
+        # it (Refs #3359).
+        User.objects.select_for_update(no_key=True).filter(pk=user.pk).first()
 
         return user.pk in _locked_among([user.pk], ip_address)
 

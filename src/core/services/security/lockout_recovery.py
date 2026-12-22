@@ -139,8 +139,11 @@ def consume_recovery_token(token: str, *, ip_address: str | None) -> User | None
     if user is None:
         return None
 
+    # Not the key lock: an audit entry naming the account needs a key share
+    # lock on it at commit while it holds its chain lock (Refs #3359). Two
+    # uses of the link still wait for each other here.
     try:
-        locked_user = User.objects.select_for_update().get(pk=user.pk, facility=user.facility)
+        locked_user = User.objects.select_for_update(no_key=True).get(pk=user.pk, facility=user.facility)
     except User.DoesNotExist:
         return None
 

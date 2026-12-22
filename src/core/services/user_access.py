@@ -26,6 +26,7 @@ from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
 from core.models import AuditLog, User
 from core.models import EncryptedTOTPDevice as TOTPDevice
 from core.services.audit import audit_event
+from core.services.audit.chain import lock_chains
 from core.services.form_state import require_form_state, sign_form_state
 from core.services.security import is_locked, send_invite_email, unlock
 from core.services.security.credentials import RevocationReason, revoke_credentials
@@ -192,7 +193,7 @@ def update_user_access(
         raise PermissionDenied("Die Rolle Systemadministration kann hier nicht vergeben werden.")
 
     with transaction.atomic():
-        target = get_object_or_404(manageable_users(facility).select_for_update(), pk=user.pk)
+        target = get_object_or_404(manageable_users(facility).select_for_update(no_key=True), pk=user.pk)
         if target.pk == actor.pk and (values.get("role") != User.Role.FACILITY_ADMIN or not values.get("is_active")):
             raise PermissionDenied("Der eigene Administrationszugang darf nicht entzogen werden.")
 
@@ -209,6 +210,11 @@ def update_user_access(
         if not changed_fields:
             return target
 
+        # Account, chain, then the UPDATE: a new sign-in name makes it take the
+        # key lock, which an audit entry naming the account waits for at commit
+        # while it holds its chain lock. Every entry of this change goes to the
+        # chain of *facility* (Refs #3359).
+        lock_chains([facility.pk])
         target._audit_actor = actor  # transienter Signal-Kontext
         target.save(update_fields=changed_fields)
 

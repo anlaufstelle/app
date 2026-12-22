@@ -67,7 +67,7 @@ class ConfigurationSelectionAdminMixin(FacilityScopedAdminMixin):
     """Lock the selected rows after all gates, before deletion audit (Refs #2525)."""
 
     def _lock_form_configuration(self, request, object_id=None):
-        """Acquire the exclusive gate before form validation and read audit."""
+        """Acquire the exclusive gate before form validation and the audit of the saved row."""
         if request.method != "POST":
             return
         try:
@@ -91,15 +91,16 @@ class ConfigurationSelectionAdminMixin(FacilityScopedAdminMixin):
         if facility_id is not None:
             lock_dynamic_protection(facility_id, exclusive=True)
 
-    @transaction.atomic
-    def change_view(self, request, object_id, form_url="", extra_context=None):
-        self._lock_form_configuration(request, object_id)
-        return super().change_view(request, object_id, form_url, extra_context)
-
-    @transaction.atomic
-    def add_view(self, request, form_url="", extra_context=None):
-        self._lock_form_configuration(request)
-        return super().add_view(request, form_url, extra_context)
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # ``change_view`` and ``add_view`` wrote the read entry before, in a
+        # transaction of its own as on every other admin page; a failed one
+        # denies the page before anything is shown or saved. In the
+        # transaction of the save it held the system chain lock while the
+        # saved row waited for the chain of its facility, and the alarm scan
+        # takes both in key order (Refs #3359).
+        with transaction.atomic():
+            self._lock_form_configuration(request, object_id)
+            return super().changeform_view(request, object_id, form_url, extra_context)
 
     @transaction.atomic
     def delete_queryset(self, request, queryset):
