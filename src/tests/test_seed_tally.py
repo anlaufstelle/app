@@ -617,8 +617,7 @@ def test_spring_change_day_draws_only_from_windows_that_hold_time_that_day(tally
         facility=tally_setup["facility"], label="Bridge", start_time=time(2, 45), end_time=time(3, 15), sort_order=2
     )
     start, end = get_time_range(SPRING_CHANGE_DAY, skipped)
-    assert start.astimezone(UTC) == datetime(2026, 3, 29, 1, 45, tzinfo=UTC)
-    assert end.astimezone(UTC) == datetime(2026, 3, 29, 1, 15, tzinfo=UTC)
+    assert start.astimezone(UTC) == end.astimezone(UTC) == datetime(2026, 3, 29, 1, 15, tzinfo=UTC)
     assert not _all_moments(SPRING_CHANGE_DAY, [skipped])
     lower, upper = get_time_range(SPRING_CHANGE_DAY, day_shift)
     assert all(lower <= moment < upper for moment in _stored_past_moments(tally_setup, SPRING_CHANGE_DAY))

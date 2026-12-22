@@ -106,38 +106,50 @@ def current_shift(facility, *, now=None) -> Shift:
 
 
 def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> Shift:
-    """Return the shift with the earliest start strictly after this one.
+    """Return the shift with the earliest start after this one that holds time.
 
-    Order starts in UTC using the first occurrence of each local time so
-    a shared boundary in the repeated hour cannot reorder the shifts.
-    Check duration against the actual bounds. For a full day or no eligible
+    Starts compare as local clock times, so a shared boundary in the repeated
+    hour cannot reorder the shifts. Check duration against the actual bounds.
+    Every shift of a day can drop out in the skipped spring hour, so look at
+    this day and the two after it (#3353). For a full day or no eligible
     successor, return the next calendar day.
+
+    A shift without any time on its day keeps its place on the clock, and a
+    shift that starts at the same moment follows it as well.
     """
+    following_day = Shift(shift.shift_date + timedelta(days=1), None)
     if shift.time_filter is None:
-        return Shift(shift.shift_date + timedelta(days=1), None)
+        return following_day
 
-    kandidaten = time_filters if time_filters is not None else _active_time_filters(facility)
-    if not kandidaten:
-        return Shift(shift.shift_date + timedelta(days=1), None)
+    candidates = time_filters if time_filters is not None else _active_time_filters(facility)
+    if not candidates:
+        return following_day
 
-    start_order = shift_window(shift)[0].replace(fold=0).astimezone(UTC)
-    best: tuple[datetime, Shift] | None = None
-    for shift_date in (shift.shift_date, shift.shift_date + timedelta(days=1)):
-        for time_filter in kandidaten:
+    shift_start, shift_end = shift_window(shift)
+    start_utc = shift_start.astimezone(UTC)
+    empty = shift_end.astimezone(UTC) <= start_utc
+    for days in range(3):
+        best: tuple[datetime, Shift] | None = None
+        for time_filter in candidates:
             if time_filter.start_time == time_filter.end_time:
                 continue
-            candidate = Shift(shift_date, time_filter)
-            # A skipped spring hour can move the start to or past the end.
+            candidate = Shift(shift.shift_date + timedelta(days=days), time_filter)
             candidate_start, candidate_end = shift_window(candidate)
-            if candidate_end.astimezone(UTC) <= candidate_start.astimezone(UTC):
+            # Skip a shift without time on this day and one that is over by then.
+            if candidate_end.astimezone(UTC) <= max(candidate_start.astimezone(UTC), start_utc):
                 continue
-            candidate_order = candidate_start.replace(fold=0).astimezone(UTC)
-            if candidate_order > start_order and (best is None or candidate_order < best[0]):
-                best = (candidate_order, candidate)
-    if best is None:
-        # No later shift with positive duration starts in the search range.
-        return Shift(shift.shift_date + timedelta(days=1), None)
-    return best[1]
+            local_start = candidate_start.replace(tzinfo=None)
+            follows = (
+                (candidate.shift_date, time_filter.start_time) >= (shift.shift_date, shift.time_filter.start_time)
+                if empty
+                else local_start > shift_start.replace(tzinfo=None)
+            )
+            if follows and (best is None or local_start < best[0]):
+                best = (local_start, candidate)
+        # Later days cannot start earlier, and must not cost a query.
+        if best is not None:
+            return best[1]
+    return following_day
 
 
 def editable_until(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> datetime:

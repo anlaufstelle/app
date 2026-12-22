@@ -250,9 +250,18 @@ When the clocks go forward, the hour starting at 02:00 disappears. A night shift
 Two shifts with a break between them on the clock would sometimes still overlap in these two nights. The contested time then belongs to the shift that is starting: the previous shift ends where the next one starts on the clock.
 
 - **Clocks go forward, 29 March 2026:** A night shift from 20:00 to 02:45 is followed by an early shift from 03:15. The night shift ends at 03:15 instead of 03:45 and is half an hour shorter than usual.
-- **Clocks go back, 25 October 2026:** A night shift from 20:00 to 02:15 is followed by an early shift from 02:45. The early shift starts at the first 02:45, and the night shift ends there. On this day the application therefore shows 02:45 as the end of the night shift, although 02:15 is configured. The first 02:10 belongs to the night shift, the second 02:10 to the early shift.
+- **Clocks go back, 25 October 2026:** A night shift from 20:00 to 02:15 is followed by an early shift from 02:45. The early shift starts at the first 02:45, and the night shift ends there. On this day, **Day and shift** and the header of the handover therefore show 02:45 as the end of the night shift, although 02:15 is configured. The first 02:10 belongs to the night shift, the second 02:10 to the early shift.
 
 If this leaves a short shift in the repeated hour without any time, the shift is dropped on that day. One example is a shift from 02:00 to 02:15 that directly follows a night shift, when the next shift starts at 02:30. Shifts that overlap on the clock anyway keep their times.
+
+A shift can also be dropped in spring. If it starts in the skipped hour, its start moves by one hour on that day. It is dropped in two cases:
+
+- **Its end has already passed by then.** A shift from 02:45 to 03:15 would not start until 03:45 on 29 March 2026.
+- **The next shift has already started by then.** A shift from 02:25 to 02:50 is followed by a shift from 03:05. The first one would not start until 03:25.
+
+A dropped shift contains no entries on that day. **Day and shift** and the header of the handover show the same time as its start and end, 03:15–03:15 in the first example. Contacts appear in the shift that is actually running at that time and under **All day**.
+
+The shift selection in the Timeline and the handover shows the configured times on these days as well.
 
 **Capturing the doubled hour.** A contact that really did take place during that doubled hour can be documented with its true time -- you do not have to fall back on 01:59 or 03:00. Enter the **timestamp** as usual when creating the contact (25 October 2026 at 02:30, say) and save. Because that clock time exists twice on that day, the form asks once: right below the timestamp the select **"Which of the two hours?"** appears, offering **Daylight-saving time -- first hour (CEST)** and **Standard time -- second hour (CET)**. Pick the hour that applies and save again. The select appears in this edge case only; on every other day and at every other time you will not see it.
 
@@ -276,7 +285,7 @@ At the very top of the handover -- before the statistics -- sits the **handover 
 
 **Who may.** Social workers, managers and application support may read and write. Assistants do not see the note -- not even a hint that one exists.
 
-**How long it stays editable.** A note stays editable until the **end of the following shift**: whoever writes during the early shift can amend it until the late shift ends; after that the entry is read-only and states until when editing was possible. The deadline is shown below the text field. On the changeover weekends the same shift logic described above applies. **The deadline is fixed when the note is created:** if the application administration later changes the shift times or switches a shift off, that does **not** reopen a note that has already closed -- what was handed over stays handed over.
+**How long it stays editable.** A note stays editable until the **end of the following shift**: whoever writes during the early shift can amend it until the late shift ends; after that the entry is read-only and states until when editing was possible. The deadline is shown below the text field. On the changeover weekends the same shift logic described above applies: what counts is the next shift that actually takes place. If 02:45 to 03:15 is the only configured shift, it is dropped on 29 March 2026; a note from 28 March therefore stays editable until 03:15 on 30 March. **The deadline is fixed when the note is created:** if the application administration later changes the shift times or switches a shift off, that does **not** reopen a note that has already closed -- what was handed over stays handed over.
 
 **Empty field = no note.** Save the field empty and the entry is removed -- an empty note must not mislead the following shift into reading "nothing to report".
 
@@ -1476,5 +1485,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 4ff26158875660d5017d69c46ea7944190cbfc8c -->
+<!-- source-hash: eff24e8ba9d19f6fb635e37ae476d7757f68598a -->
 <!-- translation-date: 2026-12-22 -->

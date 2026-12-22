@@ -752,3 +752,33 @@ def test_only_a_planned_next_shift_shortens_the_night_shift(facility, bounds, is
     nominal_end = datetime(2026, 3, 29, 1, 45, tzinfo=UTC)
     for windows in (None, _active(facility)):
         assert get_time_range(SPRING - timedelta(days=1), night, time_filters=windows)[1].astimezone(UTC) == nominal_end
+
+
+@pytest.mark.parametrize("example", EXAMPLES)
+def test_a_shift_of_another_facility_leaves_the_night_shift_alone(facility, second_facility, example):
+    day, night_bounds, next_bounds, night_start, change, nominal_end, *_ = EXAMPLES[example]
+    night = Shift(day - timedelta(days=1), _window(facility, "Night", night_bounds))
+    # It starts in the time that an own shift with these bounds would take over.
+    foreign = Shift(day, _window(second_facility, "Morning", next_bounds))
+    assert _utc(get_time_range(*_args(foreign)))[0] == change < nominal_end
+
+    for windows in (None, _active(facility)):
+        assert _utc(get_time_range(*_args(night), time_filters=windows)) == (night_start, nominal_end)
+    assert current_shift(facility, now=nominal_end - TICK) == night
+    # Either shift runs in its own facility at that moment.
+    assert current_shift(second_facility, now=nominal_end - TICK) == foreign
+
+
+@pytest.mark.parametrize("inactive", ["night", "following"])
+@pytest.mark.parametrize("example", EXAMPLES)
+def test_an_inactive_shift_neither_gives_nor_takes_contested_time(facility, example, inactive):
+    _day, *_, night_start, change, nominal_end, next_end, _label = EXAMPLES[example]
+    night, following = _pair(facility, example)
+    switched_off = (night if inactive == "night" else following).time_filter
+    switched_off.is_active = False
+    switched_off.save(update_fields=["is_active"])
+
+    # A given list may contain the inactive shift, for example in a preview.
+    for windows in (None, _active(facility), [night.time_filter, following.time_filter]):
+        assert _utc(get_time_range(*_args(night), time_filters=windows)) == (night_start, nominal_end)
+        assert _utc(get_time_range(*_args(following), time_filters=windows)) == (change, next_end)

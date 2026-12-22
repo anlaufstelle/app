@@ -30,7 +30,11 @@ The optional field template setting `stopwatch_enabled` is valid for number fiel
 The optional event type setting `default_billable` marks new contacts as billable. New types default to `false`. Omitting the key preserves the saved setting.
 
 Schema v2 can include time windows (`time_filters`) and quick templates
-(`quick_templates`). Quote times in `"HH:MM"` format. Quick templates refer to
+(`quick_templates`). Quote times in `"HH:MM"` format. If a stored time window
+has seconds, the export and the backup include them, for example `"08:00:30"`.
+Seconds are read only in such files, marked by `origin: facility` in the package
+header; in any other package they remain an error. Versions up to v0.99.15 reject
+a file with seconds. Quick templates refer to
 document types and fields defined in the package. Import warns when it
 discards part or all of a preset. Duplicate identities abort the import. The optional quick-template
 entry `core_values` carries the fixed creation fields `title`, `item_type`,
@@ -68,5 +72,5 @@ its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 43d83ff20ae149257fe6d0f58b9153043754c7b9 -->
-<!-- translation-date: 2026-12-10 -->
+<!-- source-hash: ab22f7a0518cb6fbce814d25afda6e0f272357a1 -->
+<!-- translation-date: 2026-12-22 -->

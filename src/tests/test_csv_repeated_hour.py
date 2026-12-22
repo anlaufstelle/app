@@ -277,15 +277,16 @@ def test_zone_without_a_change_needs_no_marker(facility, admin_user, doc_type_co
     assert [error["code"] for error in refused["errors"]] == ["invalid_datetime"]
 
 
-@pytest.mark.parametrize("value", ["01.11.2026", "2026-11-01"])
+@pytest.mark.parametrize("value", ["02.11.2025", "2025-11-02"])
 def test_date_without_a_time_stays_valid_when_midnight_runs_twice(run, value):
-    # In Havana the clock goes back from 01:00 to 00:00 on 1 November 2026.
+    # In Havana the clock went back from 01:00 to 00:00 on 2 November 2025. The date is in the past on purpose:
+    # tzdata 2026f withdrew the change planned for 1 November 2026.
     with django_timezone.override("America/Havana"):
         result, stored = run(value)
         refused, _stored = run(f"{value} 00:00")
 
     assert result["errors"] == []
-    assert stored == [datetime(2026, 11, 1, 4, 0, tzinfo=UTC)]
+    assert stored == [datetime(2025, 11, 2, 4, 0, tzinfo=UTC)]
     assert [error["code"] for error in refused["errors"]] == ["dst_ambiguous"]
 
 

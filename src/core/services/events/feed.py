@@ -115,12 +115,13 @@ def _resolve_shift_start(naive_start, time_filter, time_filters):
     return start.replace(fold=1) if time_filter.is_active and shared else start
 
 
-def _end_at_next_shift_start(start_dt, end_dt, naive_end, time_filter, time_filters):
+def _end_at_next_shift_start(end_dt, naive_end, time_filter, time_filters):
     """Give contested time to the shift that starts (#3339).
 
     A skipped or repeated end can resolve to an instant after the start of a
     shift that begins at or after that end on the clock. The earliest such
-    start then ends this shift, but never before its own start. Shifts that
+    start then ends this shift. It can lie before the start of this shift, which
+    then holds no time on that day; the caller settles its bounds. Shifts that
     overlap on the clock keep their bounds.
     """
     # The offset depends on ``fold`` for a skipped end as well. Any other end
@@ -143,7 +144,7 @@ def _end_at_next_shift_start(start_dt, end_dt, naive_end, time_filter, time_filt
             naive_start += timedelta(days=1)
         next_start = _resolve_shift_start(naive_start, other, time_filters)
         earliest = min(earliest, next_start, key=lambda moment: moment.astimezone(UTC))
-    return max(earliest, start_dt, key=lambda moment: moment.astimezone(UTC))
+    return earliest
 
 
 def get_time_range(target_date, time_filter=None, *, time_filters=None):
@@ -159,6 +160,11 @@ def get_time_range(target_date, time_filter=None, *, time_filters=None):
     a Berlin night shift ending at 02:45 changes over at 03:45 in spring.
     Either end gives way to a shift that starts earlier than that, but at or
     after the end on the clock (#3339).
+
+    A skipped start moves forward and can pass an end that exists: in spring
+    02:45-03:15 starts at 03:45. A shift can also end at a next start that lies
+    before its own. Such a shift drops out for that day and gets its end as both
+    bounds, so that they never run backwards (#3353).
 
     Pass the loaded *time_filters* to avoid queries on clock change days.
     """
@@ -176,7 +182,9 @@ def get_time_range(target_date, time_filter=None, *, time_filters=None):
             return start_dt, start_dt
     end_dt = _resolve_window_end(naive_start, naive_end, start_dt)
     if time_filter is not None:
-        end_dt = _end_at_next_shift_start(start_dt, end_dt, naive_end, time_filter, time_filters)
+        end_dt = _end_at_next_shift_start(end_dt, naive_end, time_filter, time_filters)
+        if end_dt.astimezone(UTC) < start_dt.astimezone(UTC):
+            start_dt = end_dt
     return start_dt, end_dt
 
 

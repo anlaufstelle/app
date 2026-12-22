@@ -94,6 +94,11 @@ _COMFORT_OPTIONAL = frozenset({"is_active", "sort_order"})
 _QUICK_TEMPLATE_PREFILLS = frozenset({"prefilled_data", "core_values"})
 _CORE_VALUE_KEYS = frozenset({"title", "item_type", "priority", "contact_stage"})
 _PACKAGE_HEADER_KEYS = frozenset({"name", "description", "origin", "app_version", "exported_at"})
+#: ``origin`` in the header of a file written by the configuration export.
+FACILITY_ORIGIN = "facility"
+_CLOCK_TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+#: The forms ``time.isoformat()`` gives a stored time with seconds, besides ``HH:MM``.
+_STORED_CLOCK_TIME = re.compile(_CLOCK_TIME.pattern + r"(?::[0-5][0-9](?:\.[0-9]{6})?)?")
 _FIELD_TEMPLATE_V2_KEYS = frozenset({"is_active"})
 _DOCUMENT_TYPE_V2_KEYS = frozenset({"is_active", "description", "retention_days"})
 _FIELD_TEMPLATE_KEYS = frozenset(
@@ -1304,17 +1309,19 @@ def _parse_package_header(raw: Any, errors: Errors) -> PackageHeader | None:
     return PackageHeader(**fields)
 
 
-def _clock_time(data: dict[str, Any], key: str, path: str, errors: Errors) -> time | None:
+def _clock_time(data: dict[str, Any], key: str, path: str, errors: Errors, *, own_export: bool) -> time | None:
+    """Read ``"HH:MM"``. A facility export also carries stored seconds, so that a backup restores them (#3353)."""
     if key not in data:
         return None
     value = data[key]
-    if isinstance(value, str) and re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", value):
+    pattern = _STORED_CLOCK_TIME if own_export else _CLOCK_TIME
+    if isinstance(value, str) and pattern.fullmatch(value):
         return time.fromisoformat(value)
     errors.append((_join(path, key), _('Erwartet wird eine Uhrzeit im Format "HH:MM" in Anführungszeichen.')))
     return None
 
 
-def _parse_time_filters(raw: Any, errors: Errors) -> tuple[TimeFilterDef, ...]:
+def _parse_time_filters(raw: Any, errors: Errors, *, own_export: bool) -> tuple[TimeFilterDef, ...]:
     definitions = []
     seen = set()
     for index, item in enumerate(_sequence(raw, "time_filters", errors) or []):
@@ -1324,8 +1331,8 @@ def _parse_time_filters(raw: Any, errors: Errors) -> tuple[TimeFilterDef, ...]:
             continue
         _check_keys(data, path, _TIME_FILTER_REQUIRED | _COMFORT_OPTIONAL, _TIME_FILTER_REQUIRED, errors)
         label = _required_name(data, "label", path, errors)
-        start = _clock_time(data, "start_time", path, errors)
-        end = _clock_time(data, "end_time", path, errors)
+        start = _clock_time(data, "start_time", path, errors, own_export=own_export)
+        end = _clock_time(data, "end_time", path, errors, own_export=own_export)
         active = _bool_value(data, "is_active", path, errors) if "is_active" in data else KEY_MISSING
         order = _key_missing_int_value(data, "sort_order", path, errors)
         if label in seen:
@@ -1456,7 +1463,11 @@ def parse_package(raw: dict[str, Any]) -> Package:
             doc_types.append(_parse_document_type(raw_doc_type, f"document_types[{index}]", errors, version=version))
 
     _cross_check(templates, doc_types, errors)
-    time_filters = _parse_time_filters(raw.get("time_filters", []), errors) if version == 2 else ()
+    # The header comes with the file and proves nothing: it may only admit the longer notation of a time.
+    own_export = header is not None and header.origin == FACILITY_ORIGIN
+    time_filters = (
+        _parse_time_filters(raw.get("time_filters", []), errors, own_export=own_export) if version == 2 else ()
+    )
     quick_templates = _parse_quick_templates(raw.get("quick_templates", []), doc_types, errors) if version == 2 else ()
 
     if errors:

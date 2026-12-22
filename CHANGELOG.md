@@ -35,7 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Konten in der Django-Administration anlegen** (#3356) — Verschickt die Django-Administration beim Anlegen eines Kontos die Einladung, steht das wie unter „Zugänge“ im Audit-Log. Wird die gewählte Einrichtung währenddessen gelöscht, lehnt das Formular die Zuordnung ab, statt mit einem Serverfehler zu enden.
 - **Vorschau bei Krisengesprächen in der Übergabe** (#3362) — Hervorgehobene Krisengespräche zeigen in der Übergabe wie Hausverbote die Vorschau, lassen sich aufklappen und verlinken auf den Eintrag. Es erscheinen nur Felder, die die Rolle lesen darf.
 - **Datenbankausfall während der Statusabfrage** (#3341) — `/health/` meldet einen Datenbankausfall auch dann mit HTTP 503 und JSON, wenn er erst während der Abfrage mit gültigem `X-Health-Token` eintritt oder der Browser noch ein Sitzungscookie mitschickt. Bisher konnte in diesen Fällen HTTP 500 kommen.
-- **Doppelte Stunde in CSV-Dateien** (#3353) — Bei der Umstellung auf Winterzeit nennt die Ereignisliste (CSV) hinter der doppelten Uhrzeit „Sommerzeit“ oder „Winterzeit“, und der Datenimport verlangt dort diese Angabe, statt still die erste Stunde anzunehmen. Uhrzeiten, die im Frühjahr ausfallen, lehnt er ab, statt sie zu verschieben.
+- **Zeitumstellung in Schichten und CSV-Dateien, Zeitfenster mit Sekunden** (#3353) — Die Ereignisliste (CSV) kennzeichnet die doppelte Stunde mit „Sommerzeit“ oder „Winterzeit“, der Datenimport verlangt das und lehnt im Frühjahr ausfallende Uhrzeiten ab. Im Frühjahr ausfallende Schichten lösen keine Serverfehler mehr aus und verkürzen keine Notizfrist; Zeitfenster mit Sekunden lassen sich exportieren und sichern.
 
 ### Docs
 

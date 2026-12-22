@@ -885,8 +885,12 @@ tally and handover. An overnight window ends on the following calendar
 day. For consecutive shifts, set the end of one shift and the start of
 the next to the same time. An entry at that time counts only towards
 the incoming shift. If the time occurs twice in autumn, both shifts
-use the second occurrence. Overlapping windows can still include the
-same entries.
+use the second occurrence. A short window in the hour of the clock
+change can be dropped on that day, in spring for example 02:45 to 03:15.
+It then contains no entries, and the deadline of a handover note follows
+the next window that takes place. The rules are in the
+[user guide under “Shift filter”](user-guide.md#shift-filter).
+Overlapping windows can still include the same entries.
 
 **Quick templates** store preset values for a document type. After
 changing the type, the form shows which presets will be dropped on save.
@@ -2876,5 +2880,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: a8ed37076085aba9d4e369076a5dc534b7a99b15 -->
+<!-- source-hash: 54d6010125fae4ecc7d1638604fab83f2eb92704 -->
 <!-- translation-date: 2026-12-22 -->

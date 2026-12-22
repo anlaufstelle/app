@@ -895,7 +895,12 @@ Kalendertag. Für einen nahtlosen Wechsel tragen Sie dieselbe Uhrzeit als
 Ende der einen und Beginn der nächsten Schicht ein. Ein Eintrag genau
 zu dieser Uhrzeit zählt nur zur beginnenden Schicht. Liegt der Wechsel
 in der doppelten Stunde im Herbst, wechseln die Schichten erst, wenn
-die Uhr diese Zeit zum zweiten Mal zeigt. Überlappende Zeitfenster können weiterhin dieselben Einträge
+die Uhr diese Zeit zum zweiten Mal zeigt. Ein kurzes Zeitfenster in der
+Umstellungsstunde kann an diesem Tag entfallen, im Frühjahr zum Beispiel
+02:45 bis 03:15 Uhr. Es enthält dann keine Einträge, und die Frist einer
+Übergabenotiz richtet sich nach dem nächsten Zeitfenster, das stattfindet.
+Die Regeln stehen im [Benutzerhandbuch unter „Schichtfilter“](user-guide.md#schichtfilter).
+Überlappende Zeitfenster können weiterhin dieselben Einträge
 enthalten.
 
 **Schnellvorlagen** hinterlegen Werte für einen

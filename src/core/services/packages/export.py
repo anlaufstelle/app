@@ -22,7 +22,7 @@ from core.models import (
     QuickTemplate,
     TimeFilter,
 )
-from core.packages.schema import PackageValidationError, parse_package
+from core.packages.schema import FACILITY_ORIGIN, PackageValidationError, parse_package
 from core.packages.yaml_io import safe_load_unique
 from core.services.config.block_order import iter_blocks_in_order
 from core.services.dashboard.quick_templates import (
@@ -172,10 +172,9 @@ def _template_data(template: FieldTemplate) -> dict[str, Any]:
     }
 
 
-def _clock_string(value: time, identifier: str) -> str:
-    if value.second or value.microsecond:
-        raise PackageValidationError([(identifier, _("Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."))])
-    return value.strftime("%H:%M")
+def _clock_string(value: time) -> str:
+    """``HH:MM``, with the seconds if the stored time has any (#3353)."""
+    return value.isoformat() if value.second or value.microsecond else value.strftime("%H:%M")
 
 
 def _reject_duplicate_quick_templates(presets: Collection[QuickTemplate]) -> None:
@@ -291,7 +290,7 @@ def export_package(
         "schema_version": 2,
         "package": {
             "name": "Einrichtungskonfiguration",
-            "origin": "facility",
+            "origin": FACILITY_ORIGIN,
             "app_version": app_versions()["app_version"],
             "exported_at": timezone.now().isoformat(),
         },
@@ -300,8 +299,8 @@ def export_package(
         "time_filters": [
             {
                 **_values(shift),
-                "start_time": _clock_string(shift.start_time, f"{shift.label}.start_time"),
-                "end_time": _clock_string(shift.end_time, f"{shift.label}.end_time"),
+                "start_time": _clock_string(shift.start_time),
+                "end_time": _clock_string(shift.end_time),
             }
             for shift in shifts
         ],
@@ -322,7 +321,7 @@ class _PackageDumper(yaml.SafeDumper):
 
 
 def _represent_string(dumper, value):
-    style = '"' if re.fullmatch(r"[0-9]{2}:[0-9]{2}", value) else None
+    style = '"' if re.fullmatch(r"[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]{6})?)?", value) else None
     return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
 
 

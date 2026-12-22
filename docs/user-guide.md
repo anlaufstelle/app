@@ -248,9 +248,18 @@ In der Nacht zur Sommerzeit fällt die Stunde ab 02:00 Uhr aus. Eine Nachtschich
 Liegt laut Uhr eine Pause zwischen zwei Schichten, würden sie sich in diesen beiden Nächten manchmal trotzdem überschneiden. Die strittige Zeit gehört dann der beginnenden Schicht: Die vorherige Schicht endet dort, wo die nächste laut Uhr beginnt.
 
 - **Sommerzeit, 29.03.2026:** Auf eine Nachtschicht von 20:00 bis 02:45 Uhr folgt eine Frühschicht ab 03:15 Uhr. Die Nachtschicht endet um 03:15 Uhr statt um 03:45 Uhr und dauert eine halbe Stunde kürzer als gewohnt.
-- **Winterzeit, 25.10.2026:** Auf eine Nachtschicht von 20:00 bis 02:15 Uhr folgt eine Frühschicht ab 02:45 Uhr. Die Frühschicht beginnt beim ersten 02:45 Uhr, und dort endet die Nachtschicht. Die Anwendung zeigt an diesem Tag deshalb 02:45 Uhr als Ende der Nachtschicht, obwohl 02:15 Uhr eingerichtet ist. Das erste 02:10 Uhr gehört zur Nachtschicht, das zweite 02:10 Uhr zur Frühschicht.
+- **Winterzeit, 25.10.2026:** Auf eine Nachtschicht von 20:00 bis 02:15 Uhr folgt eine Frühschicht ab 02:45 Uhr. Die Frühschicht beginnt beim ersten 02:45 Uhr, und dort endet die Nachtschicht. Unter **Tag und Schicht** und im Kopf der Übergabe steht an diesem Tag deshalb 02:45 Uhr als Ende der Nachtschicht, obwohl 02:15 Uhr eingerichtet ist. Das erste 02:10 Uhr gehört zur Nachtschicht, das zweite 02:10 Uhr zur Frühschicht.
 
 Bleibt einer kurzen Schicht in der doppelten Stunde dadurch keine Zeit, entfällt sie an diesem Tag. Das betrifft zum Beispiel eine Schicht von 02:00 bis 02:15 Uhr, die direkt auf eine Nachtschicht folgt, wenn die nächste Schicht um 02:30 Uhr beginnt. Schichten, die sich laut Uhr ohnehin überschneiden, behalten ihre Zeiten.
+
+Auch im Frühjahr kann eine Schicht ausfallen. Beginnt sie in der übersprungenen Stunde, verschiebt sich ihr Beginn an diesem Tag um eine Stunde. Sie entfällt in zwei Fällen:
+
+- **Ihr Ende ist dann schon erreicht.** Eine Schicht von 02:45 bis 03:15 Uhr würde am 29.03.2026 erst um 03:45 Uhr beginnen.
+- **Die nächste Schicht hat dann schon begonnen.** Auf eine Schicht von 02:25 bis 02:50 Uhr folgt eine Schicht ab 03:05 Uhr. Die erste würde erst um 03:25 Uhr beginnen.
+
+Eine ausgefallene Schicht enthält an diesem Tag keine Einträge. Unter **Tag und Schicht** und im Kopf der Übergabe hat sie als Beginn und Ende dieselbe Uhrzeit, im ersten Beispiel 03:15–03:15. Kontakte stehen in der Schicht, die zu dieser Zeit wirklich läuft, und unter **Ganzer Tag**.
+
+Die Schichtauswahl in Zeitstrom und Übergabe nennt auch an diesen Tagen die eingerichteten Zeiten.
 
 **Die doppelte Stunde erfassen.** Ein Kontakt, der wirklich in dieser doppelten Stunde stattgefunden hat, lässt sich mit seiner echten Uhrzeit dokumentieren — Sie müssen nicht auf 01:59 oder 03:00 ausweichen. Tragen Sie den **Zeitpunkt** beim Anlegen wie gewohnt ein (etwa den 25.10.2026 um 02:30) und speichern Sie. Weil es diese Uhrzeit an diesem Tag zweimal gibt, fragt das Formular einmal nach: direkt unter dem Zeitpunkt erscheint das Auswahlfeld **„Welche der beiden Stunden?"** mit den beiden Möglichkeiten **Sommerzeit — erste Stunde (MESZ)** und **Winterzeit — zweite Stunde (MEZ)**. Wählen Sie die zutreffende Stunde und speichern Sie erneut. Das Auswahlfeld erscheint ausschließlich in diesem Grenzfall; an allen anderen Tagen und zu allen anderen Uhrzeiten sehen Sie es nicht.
 
@@ -274,7 +283,7 @@ Ganz oben in der Übergabe — noch vor den Statistiken — steht die **Übergab
 
 **Wer darf.** Lesen und schreiben dürfen Fachkraft, Leitung und Anwendungsbetreuung. Die Assistenz sieht die Notiz nicht — auch keinen Hinweis darauf, dass es eine gibt.
 
-**Wie lange bearbeitbar.** Eine Notiz bleibt bis zum **Ende der Folgeschicht** änderbar: Wer im Frühdienst schreibt, kann bis zum Ende des Spätdienstes nachbessern; danach ist der Eintrag schreibgeschützt und trägt den Hinweis, bis wann eine Bearbeitung möglich war. Die Frist steht unter dem Textfeld. An den Umstellungswochenenden gilt dieselbe Schichtlogik wie oben beschrieben. **Die Frist steht mit dem Anlegen fest:** Ändert die Anwendungsbetreuung später die Schichtzeiten oder schaltet eine Schicht ab, öffnet das eine bereits geschlossene Notiz **nicht** wieder — was übergeben wurde, bleibt übergeben.
+**Wie lange bearbeitbar.** Eine Notiz bleibt bis zum **Ende der Folgeschicht** änderbar: Wer im Frühdienst schreibt, kann bis zum Ende des Spätdienstes nachbessern; danach ist der Eintrag schreibgeschützt und trägt den Hinweis, bis wann eine Bearbeitung möglich war. Die Frist steht unter dem Textfeld. An den Umstellungswochenenden gilt dieselbe Schichtlogik wie oben beschrieben: Es zählt die nächste Schicht, die wirklich stattfindet. Ist als einzige Schicht 02:45 bis 03:15 Uhr eingerichtet, entfällt sie am 29.03.2026; eine Notiz vom 28.03. bleibt deshalb bis zum 30.03. um 03:15 Uhr änderbar. **Die Frist steht mit dem Anlegen fest:** Ändert die Anwendungsbetreuung später die Schichtzeiten oder schaltet eine Schicht ab, öffnet das eine bereits geschlossene Notiz **nicht** wieder — was übergeben wurde, bleibt übergeben.
 
 **Leeres Feld = keine Notiz.** Speichern Sie das Feld leer, wird der Eintrag entfernt — eine leere Notiz soll die Folgeschicht nicht als „nichts zu melden" fehlleiten.
 

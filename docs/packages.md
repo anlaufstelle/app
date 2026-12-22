@@ -276,7 +276,11 @@ Operatoren: `equals`, `not_equals`, `contains`, `greater_than`, `less_than`, `is
 
 Zeitfenster werden je Einrichtung über `label` zugeordnet. `start_time` und
 `end_time` stehen als Text im Format `"HH:MM"`. Ein Ende vor dem Beginn
-bezeichnet ein Zeitfenster über Mitternacht.
+bezeichnet ein Zeitfenster über Mitternacht. Hat ein gespeichertes Zeitfenster
+Sekunden, schreiben Export und Sicherung sie mit, etwa `"08:00:30"`. Gelesen
+werden Sekunden nur in solchen Dateien, erkennbar an `origin: facility` im
+Paketkopf; in jedem anderen Paket bleiben sie ein Fehler. Programmstände bis
+v0.99.15 weisen eine Datei mit Sekunden ab.
 
 Schnellvorlagen werden je Einrichtung über `document_type` (Typ-Slug) und
 `name` zugeordnet; ein Name kommt je Typ nur einmal vor. Bestehen in der

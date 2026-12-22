@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 06:43+0100\n"
+"POT-Creation-Date: 2026-12-22 07:41+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19134,10 +19134,6 @@ msgstr "The package YAML must be UTF-8 encoded."
 #: src/core/services/compliance/vvt.py:148
 msgid "Bei aktivem Zeitbudget: Auswertung dokumentierter Kontaktzeiten für die Fallarbeit; der Bericht „Zeitauswertung“ fasst sie nach Kontaktart und Fallbezug zusammen, sofern ein aktiver Dokumentationstyp für Kontakte ein Dauerfeld führt und nicht von Berichten ausgenommen ist."
 msgstr "With time budget enabled: evaluation of recorded contact time for case work; the “Contact time report” summarizes it by contact type and case link, provided an active document type for contacts has a duration field and is not excluded from reports."
-
-#: src/core/services/packages/export.py:173
-msgid "Das Paketformat unterstützt Uhrzeiten mit Minutengenauigkeit."
-msgstr "The package format supports times to the minute only."
 
 #: src/core/services/packages/export.py:187
 #, python-format
