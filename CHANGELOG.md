@@ -42,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis und Systemansicht nennen für das Audit-Log dieselbe Rechtsgrundlage, der Verweis auf § 80 SGB X entfällt. Das Verzeichnis nennt die gespeicherten Angaben einer Anerkennung genauer; die Informationspflichten für Beschäftigte erklären, dass sie dauerhaft bleibt.
 - **Hash und Ablage der Datenschutzdokumente** (#3366) — Der Settings-Hash enthält nun auch den Kurznamen, wenn der vollständige Name fehlt, und ändert sich dort einmalig. `generate_dsgvo_package` legt je Lauf ein neues Verzeichnis `gdpr-package-…` an und überschreibt nichts mehr; Skripte müssen die Dateien dort abholen.
+- **Anzahl in Massenalarmen** (#3347) — Alarme zu Massenexport, Massenlöschung und Löschung von Klientel nennen die volle Anzahl, auch wenn während des Suchlaufs weitere Einträge gespeichert werden. Bisher konnten die zuletzt gespeicherten Einträge in der Zahl fehlen.
 
 ## [0.99.15] - 2026-12-18
 

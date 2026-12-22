@@ -889,8 +889,24 @@ def _lock_chains(scopes) -> None:
             )
 
 
-def _record_candidates(by_scope, *, include_marker=False) -> list[AuditLog]:
-    """Decide both scans together, before writing to any chain (Refs #3316, #3258)."""
+# Facility-wide mass heuristics, counted again under the chain lock (Refs #3347).
+MASS_DETECTORS = {
+    "mass_export": detect_mass_export,
+    "mass_delete": detect_mass_delete,
+    "mass_client_destruction": detect_mass_client_destruction,
+}
+
+
+def _record_candidates(by_scope, *, include_marker=False, recount=True) -> list[AuditLog]:
+    """Decide both scans together, before writing to any chain (Refs #3316, #3258).
+
+    A writer may commit a row of a mass heuristic between the scan's count
+    and its chain lock. With ``recount`` each facility and mass kind is
+    counted once more under the held lock, and the alarm states that count.
+    The same thresholds and windows decide: a candidate the recount no longer
+    reaches raises no alarm, and an account the first count did not name
+    raises none in this run (Refs #3347).
+    """
     from core.models import User
 
     candidates = {}
@@ -930,11 +946,19 @@ def _record_candidates(by_scope, *, include_marker=False) -> list[AuditLog]:
             if burst is not None:
                 entries.append(_write_alarm(scope, account, burst))
                 break
+    recounts: dict = {}
     for scope, finding in other:
         if scope is None:
             if not _already_reported_system(finding):
                 entries.append(_write_alarm(None, None, finding))
         elif not _already_reported(scope, finding):
+            if recount and finding["kind"] in MASS_DETECTORS:
+                key = (scope.pk, finding["kind"])
+                if key not in recounts:
+                    recounts[key] = {now["user_id"]: now for now in MASS_DETECTORS[finding["kind"]](scope)}
+                finding = recounts[key].get(finding["user_id"])
+                if finding is None:
+                    continue
             account = User.objects.filter(pk=finding["user_id"]).first()
             entries.append(_write_alarm(scope, account, finding))
     return entries
@@ -943,7 +967,8 @@ def _record_candidates(by_scope, *, include_marker=False) -> list[AuditLog]:
 def _record_one(scope, finding, *, notify, run_id):
     # A sign-in decision may read and write a different chain.
     with _chain_scope(None if finding["kind"] in SIGN_IN_KINDS else scope):
-        entries = _record_candidates({scope: [finding]})
+        # A mass finding handed in by a caller keeps its count.
+        entries = _record_candidates({scope: [finding]}, recount=False)
     if not entries:
         return None
     if notify:
