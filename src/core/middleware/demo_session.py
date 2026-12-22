@@ -20,7 +20,8 @@ browser expiry. Skipped cookie writes still retain Vary: Cookie for caches.
 
 Loading the session is the first database access of a request with a session
 cookie. If the database is down, a health probe gets the public 503 JSON here
-(Refs #3341); every other request keeps the previous error path.
+(Refs #3341); every other request keeps the previous error path. The same holds
+when saving the session after the view fails.
 """
 
 import logging
@@ -69,6 +70,20 @@ class DemoSessionMiddleware(SessionMiddleware):
         return None
 
     def process_response(self, request, response):
+        session_error = None
+        try:
+            return self._finish_session(request, response)
+        except DATABASE_OUTAGE_ERRORS as exc:
+            if not is_health_probe(request):
+                raise
+            session_error = exc
+        # Refs #3341: drop the finished answer, it predates the outage.
+        response = health_unavailable(request)
+        patch_vary_headers(response, ("Cookie",))
+        logger.warning("health: database unavailable while saving the session", exc_info=session_error)
+        return response
+
+    def _finish_session(self, request, response):
         rejected = getattr(request, "_session_auth_rejected", False)
         authenticated = getattr(getattr(request, "user", None), "is_authenticated", False)
         if (

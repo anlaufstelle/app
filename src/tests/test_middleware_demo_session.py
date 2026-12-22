@@ -261,3 +261,34 @@ class TestHealthProbeWithSessionCookieDuringOutage:
         with patch("core.middleware.demo_session.get_user", side_effect=TypeError("programming error")):
             with pytest.raises(TypeError, match="programming error"):
                 anonymous_session_client.get("/health/")
+
+
+def _lose_database_in_view(error_class=OperationalError):
+    """Outage that starts after the view has answered, before the session is saved."""
+    return patch(
+        "core.middleware.demo_session.SessionMiddleware.process_response",
+        side_effect=error_class("private connection details"),
+    )
+
+
+class TestHealthProbeWithOutageWhileSavingTheSession:
+    """The session is saved after the view, so a finished answer can still fail (Refs #3341)."""
+
+    @pytest.mark.parametrize("error_class", [OperationalError, InterfaceError])
+    def test_health_probe_gets_public_outage_answer(self, signed_in_client, error_class, caplog):
+        with _lose_database_in_view(error_class), caplog.at_level("WARNING", logger="core.middleware.demo_session"):
+            response = signed_in_client.get("/health/")
+
+        assert response.status_code == 503
+        assert response.json() == {"status": "error"}
+        assert SESSION_COOKIE not in response.cookies
+        assert "Cookie" in response["Vary"]
+        assert [r.exc_info[0] for r in caplog.records if r.name == "core.middleware.demo_session"] == [error_class]
+
+    def test_other_pages_keep_failing(self, signed_in_client):
+        with _lose_database_in_view(), pytest.raises(OperationalError):
+            signed_in_client.get("/start/")
+
+    def test_programming_error_stays_visible(self, signed_in_client):
+        with _lose_database_in_view(TypeError), pytest.raises(TypeError):
+            signed_in_client.get("/health/")

@@ -37,6 +37,8 @@ logger = logging.getLogger(__name__)
 # Refs #3312, #3341: how Django reports a lost database. Any other exception, also
 # another database error such as ``ProgrammingError``, stays visible.
 DATABASE_OUTAGE_ERRORS = (InterfaceError, OperationalError)
+# Refs #3341: how the Redis cache reports that it was lost.
+REDIS_OUTAGE_ERRORS = (RedisConnectionError, RedisTimeoutError)
 
 # Refs #796 (C-28) — Schwellen, die einen ``status=degraded`` ausloesen.
 # Refs #1872: konsolidiert — der Wert (unveraendert 48 h) kommt jetzt aus
@@ -491,8 +493,17 @@ class HealthView(View):
         # preisgab (N13). Interne Monitore nutzen ``X-Health-Token``.
         payload: dict = {"status": status}
 
+        try:
+            detail_authorized = _detail_authorized(request)
+        except DATABASE_OUTAGE_ERRORS:
+            # Refs #3341: a login or second factor that cannot be checked does
+            # not authorise the details. The outage itself stays visible.
+            logger.warning("health: database unavailable while checking the login", exc_info=True)
+            detail_authorized = False
+            status, http_status = "error", 503
+
         # --- Detailfelder nur intern/Token (A7.1 + L9/N13) ---
-        if _detail_authorized(request):
+        if detail_authorized:
             payload["database"] = db_status
             payload["virus_scanner"] = virus_scanner
             payload["clamav"] = clamav_status
@@ -518,14 +529,17 @@ class HealthView(View):
 
             try:
                 smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=cache_alive)
-            except DATABASE_OUTAGE_ERRORS:
-                # Refs #3341: a database-backed cache can fail after its probe.
-                # Report the outage as JSON instead of an HTML 500 and repeat
-                # the checks without the cache, so the answer stays complete.
-                logger.warning("health: database unavailable during the cached checks", exc_info=True)
+            except (*DATABASE_OUTAGE_ERRORS, *REDIS_OUTAGE_ERRORS) as exc:
+                # Refs #3341: the cache can fail after its probe. Report the
+                # outage as JSON instead of an HTML 500 and repeat the checks
+                # without the cache, so the answer stays complete. A lost
+                # Redis counts as in the probe: degraded, not an error.
+                logger.warning("health: cache unavailable during the cached checks", exc_info=True)
                 cache_alive = False
                 cache_payload["status"] = "error"
-                status, http_status = "error", 503
+                if isinstance(exc, DATABASE_OUTAGE_ERRORS):
+                    status, http_status = "error", 503
+                status = _degrade(status, True)
                 smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=False)
 
             # SMTP-CONNECT (Refs #796).
@@ -561,7 +575,14 @@ class HealthView(View):
             # Scheduler-Staleness (Refs #1335), gecacht (A7.2). ``unknown`` degradet
             # bewusst nicht (frische Installation), nur bestaetigtes ``critical``.
             try:
-                stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
+                try:
+                    stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
+                except REDIS_OUTAGE_ERRORS:
+                    # Refs #3341: same fallback as for the cached checks above.
+                    logger.warning("health: cache unavailable during the scheduler check", exc_info=True)
+                    cache_payload["status"] = "error"
+                    status = _degrade(status, True)
+                    stale_jobs = _check_stale_jobs()
             except DATABASE_OUTAGE_ERRORS:
                 # Refs #3312: the database can fail after the tenant scope was
                 # set. Report the outage as JSON instead of an HTML 500; the

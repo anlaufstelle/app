@@ -29,6 +29,7 @@ Refs #542, #586, #733, #867, #2067, #2090.
 import logging
 
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection, transaction
 from django.http import HttpResponseForbidden
 from django.middleware.csrf import get_token
@@ -196,49 +197,30 @@ class FacilityScopeMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        is_authenticated = hasattr(request, "user") and request.user.is_authenticated
-        facility = getattr(request.user, "facility", None) if is_authenticated else None
-        # Refs #2067: fail-closed bei archivierter Einrichtung. Die Pruefung
-        # sitzt VOR der Zuweisung, damit ``current_facility`` (und damit die
-        # RLS-GUC unten) leer bleibt — selbst wenn ein Pfad die Sperre umginge,
-        # liefern die facility_isolation-Policies dann keine Zeile.
-        blocked = self._is_archived_blocked(request, facility)
-        request.current_facility = None if blocked else facility
-
-        # Beide Variablen pro Request stets neu setzen — auch fuer
-        # anonyme/non-super_admin User explizit auf '' leeren, damit
-        # Connection-Pooling keinen stehengebliebenen Wert aus einer
-        # frueheren authentifizierten Request leaken kann (Defense-in-
-        # Depth, Refs #733, #867).
-        if connection.vendor == "postgresql":
-            facility_id = str(request.current_facility.pk) if (is_authenticated and request.current_facility) else ""
-            is_super_admin = "true" if (is_authenticated and getattr(request.user, "is_super_admin", False)) else ""
-            # ``is_local=false`` -> SET auf Session-Ebene, bleibt ueber
-            # nachfolgende ORM-Queries dieses Requests hinweg gueltig.
-            scope_error = None
-            try:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        "SELECT set_config('app.current_facility_id', %s, false), "
-                        "       set_config('app.is_super_admin', %s, false)",
-                        [facility_id, is_super_admin],
-                    )
-            except DATABASE_OUTAGE_ERRORS as exc:
-                # Refs #3312: an anonymous monitoring probe still gets the
-                # public 503 JSON of the health route instead of an HTML 500.
-                # No view runs without a tenant scope; every other request
-                # keeps the previous error path.
-                if is_authenticated or not is_health_probe(request):
-                    raise
-                scope_error = exc
-            if scope_error is not None:
-                # Answered outside the ``except`` block: a ``Ratelimited`` from
-                # the shared health limit then carries no database error as its
-                # context, and a rejected probe logs neither this warning nor
-                # the database traceback.
-                response = health_unavailable(request)
-                logger.warning("health: database unavailable while setting the tenant scope", exc_info=scope_error)
-                return response
+        scope_error = None
+        try:
+            is_authenticated, facility, blocked = self._apply_scope(request)
+        except DATABASE_OUTAGE_ERRORS as exc:
+            # Refs #3312, #3341: a health probe gets the public 503 JSON
+            # instead of an HTML 500, also when the outage starts after the
+            # session was loaded. No view runs without a tenant scope; every
+            # other request keeps the previous error path.
+            if not is_health_probe(request):
+                raise
+            scope_error = exc
+        if scope_error is not None:
+            # The login could not be checked, so nobody counts as signed in.
+            # Outer middlewares read ``request.user`` again on the way out; the
+            # lazy user would repeat the failing query there.
+            request.user = AnonymousUser()
+            request.current_facility = None
+            # Answered outside the ``except`` block: a ``Ratelimited`` from
+            # the shared health limit then carries no database error as its
+            # context, and a rejected probe logs neither this warning nor
+            # the database traceback.
+            response = health_unavailable(request)
+            logger.warning("health: database unavailable while setting the tenant scope", exc_info=scope_error)
+            return response
 
         if blocked:
             # 403 statt Redirect: es gibt keinen Ort, an den die Nutzerin
@@ -285,6 +267,35 @@ class FacilityScopeMiddleware:
             return self._render_block(request, FACILITY_MISSING_TEMPLATE)
 
         return self.get_response(request)
+
+    def _apply_scope(self, request):
+        """Set the facility and the RLS variables; return login state, facility and archive block."""
+        is_authenticated = hasattr(request, "user") and request.user.is_authenticated
+        facility = getattr(request.user, "facility", None) if is_authenticated else None
+        # Refs #2067: fail-closed bei archivierter Einrichtung. Die Pruefung
+        # sitzt VOR der Zuweisung, damit ``current_facility`` (und damit die
+        # RLS-GUC unten) leer bleibt — selbst wenn ein Pfad die Sperre umginge,
+        # liefern die facility_isolation-Policies dann keine Zeile.
+        blocked = self._is_archived_blocked(request, facility)
+        request.current_facility = None if blocked else facility
+
+        # Beide Variablen pro Request stets neu setzen — auch fuer
+        # anonyme/non-super_admin User explizit auf '' leeren, damit
+        # Connection-Pooling keinen stehengebliebenen Wert aus einer
+        # frueheren authentifizierten Request leaken kann (Defense-in-
+        # Depth, Refs #733, #867).
+        if connection.vendor == "postgresql":
+            facility_id = str(request.current_facility.pk) if (is_authenticated and request.current_facility) else ""
+            is_super_admin = "true" if (is_authenticated and getattr(request.user, "is_super_admin", False)) else ""
+            # ``is_local=false`` -> SET auf Session-Ebene, bleibt ueber
+            # nachfolgende ORM-Queries dieses Requests hinweg gueltig.
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT set_config('app.current_facility_id', %s, false), "
+                    "       set_config('app.is_super_admin', %s, false)",
+                    [facility_id, is_super_admin],
+                )
+        return is_authenticated, facility, blocked
 
     @staticmethod
     def _archived_switches(request, facility):

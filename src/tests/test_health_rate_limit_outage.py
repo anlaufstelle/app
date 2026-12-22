@@ -1,15 +1,20 @@
 """The real health rate limiter must not hide a Redis outage."""
 
 import json
+import time
 from unittest.mock import Mock, patch
 
 import pytest
+from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import caches
 from django.core.management import call_command
 from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connections
 from django_ratelimit.exceptions import Ratelimited
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import TimeoutError as RedisTimeoutError
 
+from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
+from core.models.mfa import EncryptedTOTPDevice
 from core.views import health
 from core.views.health import _BACKUP_SIGNAL_CACHE_KEY, HealthView
 
@@ -277,3 +282,132 @@ def test_health_detail_does_not_report_programming_errors_as_outage(detail_probe
     with _fail_cache_access(operations, key, TypeError("programming error")):
         with pytest.raises(TypeError, match="programming error"):
             detail_probe()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("error_class", [RedisConnectionError, RedisTimeoutError])
+@pytest.mark.parametrize("operations", [("get",), ("add", "set")], ids=["read", "write"])
+@pytest.mark.parametrize("key", ["health:smtp", _BACKUP_SIGNAL_CACHE_KEY, "health:disk_free_pct", "health:stale_jobs"])
+def test_health_detail_answers_late_redis_outage_like_an_early_one(detail_probe, key, operations, error_class):
+    """Redis fails after the cache probe: same answer as when the probe itself fails (Refs #3341)."""
+    with _fail_cache_access(("get", "set"), "health:cache_probe", error_class("private connection details")):
+        early = detail_probe()
+    caches["default"].clear()
+    with _fail_cache_access(operations, key, error_class("private connection details")):
+        late = detail_probe()
+
+    assert late.status_code == early.status_code == 200
+    assert late["Content-Type"] == "application/json"
+    assert late.json() == early.json()
+    assert late.json()["status"] == "degraded"
+    assert late.json()["cache"]["status"] == "error"
+    assert "private connection details" not in late.content.decode()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("key", ["health:smtp", "health:stale_jobs"])
+def test_late_redis_outage_does_not_hide_a_database_outage(detail_probe, key):
+    """The scheduler check still runs without the cache, and its failure stays an error (Refs #3341)."""
+    health._check_stale_jobs.side_effect = OperationalError("private connection details")
+    with _fail_cache_access(("get",), key, RedisConnectionError("private connection details")):
+        response = detail_probe()
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert payload["status"] == "error"
+    assert payload["cache"]["status"] == "error"
+    assert payload["stale_jobs"] is None
+
+
+@pytest.fixture
+def signed_in_probe(detail_probe, client, staff_user):
+    """The same probe from a signed-in browser, without a token."""
+    client.force_login(staff_user)
+    return lambda: client.get("/health/")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("error_class", [OperationalError, InterfaceError])
+def test_signed_in_probe_withholds_details_when_the_second_factor_cannot_be_checked(signed_in_probe, error_class):
+    """An unverifiable login counts as not authorised: 503 with the public answer only (Refs #3341)."""
+    assert "database" in signed_in_probe().json()
+    health._check_smtp.reset_mock()
+
+    with patch(
+        "core.services.security.session_state.read_mfa_state", side_effect=error_class("private connection details")
+    ):
+        response = signed_in_probe()
+
+    assert response.status_code == 503
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"status": "error"}
+    health._check_smtp.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_signed_in_probe_does_not_report_programming_errors_as_outage(signed_in_probe):
+    with patch("core.services.security.session_state.read_mfa_state", side_effect=TypeError("programming error")):
+        with pytest.raises(TypeError, match="programming error"):
+            signed_in_probe()
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("session_state", ["first_request", "second_factor", "expired"])
+def test_signed_in_probe_reports_outage_at_every_database_access(
+    client, staff_user, settings, clean_cache, _encryption_key, session_state
+):
+    """Lose the database before the first, second, ... statement: always 503 JSON, never a 500 (Refs #3341).
+
+    ``first_request`` stamps the session, so it is saved after the view;
+    ``second_factor`` loads the device that verified the login; ``expired``
+    ends the session at its absolute deadline. The role check is fixed because
+    it reports a failed query as unknown on purpose (Refs #793).
+    """
+    settings.CLAMAV_ENABLED = False
+    device = EncryptedTOTPDevice.objects.create(user=staff_user, confirmed=True)
+    session_data = {
+        "first_request": {},
+        "second_factor": {
+            ABSOLUTE_DEADLINE_KEY: time.time() + 3600,
+            LAST_RENEWAL_KEY: time.time(),
+            "otp_device_id": device.persistent_id,
+        },
+        "expired": {ABSOLUTE_DEADLINE_KEY: time.time() - 1},
+    }[session_state]
+
+    def probe(working_statements):
+        """Return the answer and whether the database was lost during the request."""
+        caches["default"].clear()
+        client.force_login(staff_user)
+        session = SessionStore(client.session.session_key)
+        session.update({"mfa_verified": True, **session_data})
+        session.save()
+        statements = 0
+
+        def execute(run, sql, params, many, context):
+            nonlocal statements
+            statements += 1
+            if statements > working_statements:
+                raise OperationalError("private connection details")
+            return run(sql, params, many, context)
+
+        with (
+            connections[DEFAULT_DB_ALIAS].execute_wrapper(execute),
+            patch("core.views.health._query_runtime_role_posture", return_value=(False, False)),
+        ):
+            response = client.get("/health/")
+        return response, statements > working_statements
+
+    working_statements = 0
+    response, lost = probe(working_statements)
+    while lost:
+        assert response.status_code == 503, working_statements
+        assert response["Content-Type"] == "application/json"
+        assert response.json()["status"] == "error"
+        assert "private connection details" not in response.content.decode()
+        working_statements += 1
+        response, lost = probe(working_statements)
+
+    assert response.status_code == 200
+    assert ("database" in response.json()) is (session_state != "expired")
+    assert working_statements > 5

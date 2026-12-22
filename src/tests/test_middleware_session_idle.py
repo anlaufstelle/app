@@ -23,12 +23,14 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
+from django.db import InterfaceError, OperationalError
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
@@ -655,3 +657,35 @@ class TestSessionAbsoluteCapIntegration:
 
         assert response.status_code == 302
         assert client.session[ABSOLUTE_DEADLINE_KEY] == pytest.approx(timezone.now().timestamp() + 3 * 3600, abs=30)
+
+
+@pytest.mark.django_db
+class TestExpiredSessionDuringOutage:
+    """Ending the session writes to the database (Refs #3341)."""
+
+    @staticmethod
+    def _call(staff_user, path, error):
+        request = RequestFactory().get(path)
+        request.user = staff_user
+        request.session = {ABSOLUTE_DEADLINE_KEY: timezone.now().timestamp() - 1}
+
+        def view(request):
+            raise AssertionError("no view may run with an expired session")
+
+        with patch("core.middleware.session_idle.logout", side_effect=error):
+            return SessionIdleRefreshMiddleware(view)(request)
+
+    @pytest.mark.parametrize("error_class", [OperationalError, InterfaceError])
+    def test_health_probe_gets_public_outage_answer(self, staff_user, error_class):
+        response = self._call(staff_user, "/health/", error_class("private connection details"))
+
+        assert response.status_code == 503
+        assert response.content == b'{"status": "error"}'
+
+    @pytest.mark.parametrize(
+        ("path", "error"),
+        [("/start/", OperationalError("database unavailable")), ("/health/", TypeError("programming error"))],
+    )
+    def test_other_errors_and_pages_keep_failing(self, staff_user, path, error):
+        with pytest.raises(type(error)):
+            self._call(staff_user, path, error)

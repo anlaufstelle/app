@@ -24,13 +24,13 @@
 
 `GET /health/` ist ein **auth-freier** JSON-Endpoint für Liveness- und Health-Monitoring. Er ist auch im Maintenance-Mode erreichbar ([ops-runbook §6.5a](ops-runbook.md): `/health/` steht auf der Whitelist). Die Antwort ist immer JSON; der HTTP-Status spiegelt die Liveness, das `status`-Feld die feinere Gesundheits-Bewertung.
 
-Implementiert als `HealthView` (`django.views.View`), rate-limitiert auf **120 Requests/Minute pro IP** ([`health.py`](../src/core/views/health.py) L148).
+Implementiert als `HealthView` (`django.views.View`), rate-limitiert auf **120 Requests/Minute pro IP** (`_health_ratelimit` in [`health.py`](../src/core/views/health.py)).
 
 ---
 
 ## 2. Zwei Antwort-Tiefen: Liveness vs. Detail
 
-Der Endpoint liefert **zwei unterschiedlich umfangreiche Payloads** — abhängig davon, ob der Aufrufer als „intern" autorisiert ist (`_detail_authorized`, [`health.py`](../src/core/views/health.py) L39–50, Refs #1024 A7.1):
+Der Endpoint liefert **zwei unterschiedlich umfangreiche Payloads** — abhängig davon, ob der Aufrufer als „intern" autorisiert ist (`_detail_authorized`, [`health.py`](../src/core/views/health.py), Refs #1024 A7.1):
 
 | Aufrufer | Bekommt | Warum |
 |---|---|---|
@@ -41,8 +41,8 @@ Der Endpoint liefert **zwei unterschiedlich umfangreiche Payloads** — abhängi
 
 **Als „intern" gilt ein Aufrufer, wenn** entweder
 
-- der Header `X-Health-Token` exakt dem konfigurierten `DJANGO_HEALTH_DETAIL_TOKEN` entspricht (Konstantzeit-Vergleich, [`settings/base.py`](../src/anlaufstelle/settings/base.py) L40 → `HEALTH_DETAIL_TOKEN`), **oder**
-- der Request eine **vollständig angemeldete** Session trägt: authentifiziert, kein offener zweiter Faktor und kein erzwungener Passwortwechsel ([`core/services/security/session_state.py`](../src/core/services/security/session_state.py)). Eine Session, die nur das Passwort geprüft hat, bekommt den anonymen Liveness-Payload — `/health/` ist von der 2FA-Erzwingung ausgenommen und gäbe sonst den Betriebszustand vor dem zweiten Faktor preis.
+- der Header `X-Health-Token` exakt dem konfigurierten `DJANGO_HEALTH_DETAIL_TOKEN` entspricht (Konstantzeit-Vergleich, [`settings/base.py`](../src/anlaufstelle/settings/base.py) → `HEALTH_DETAIL_TOKEN`), **oder**
+- der Request eine **vollständig angemeldete** Session trägt: authentifiziert, kein offener zweiter Faktor und kein erzwungener Passwortwechsel ([`core/services/security/session_state.py`](../src/core/services/security/session_state.py)). Eine Session, die nur das Passwort geprüft hat, bekommt den anonymen Liveness-Payload — `/health/` ist von der 2FA-Erzwingung ausgenommen und gäbe sonst den Betriebszustand vor dem zweiten Faktor preis. Lässt sich die Anmeldung oder der zweite Faktor wegen eines Datenbankausfalls nicht prüfen, gilt der Aufrufer als nicht berechtigt und erhält HTTP 503 mit `{"status":"error"}`.
 
 ```bash
 # Anonyme Liveness (externes Monitoring):
@@ -62,8 +62,8 @@ Nur **zwei** Codes — gesetzt ausschließlich durch die zwei *kritischen* Check
 
 | HTTP | Wann | Code-Beleg |
 |---|---|---|
-| **200 OK** | DB erreichbar **und** Encryption-Key-Roundtrip ok. Gilt auch bei `status: "degraded"` (siehe [§4](#4-das-status-feld)). | [`health.py`](../src/core/views/health.py) L176 (`http_status = 200 if db_ok`) |
-| **503 Service Unavailable** | DB nicht erreichbar **oder** Encryption-Key-Roundtrip fehlgeschlagen. | L176 (`else 503`) + L200 (`http_status = 503` bei `encryption_key == "error"`) |
+| **200 OK** | DB erreichbar **und** Encryption-Key-Roundtrip ok. Gilt auch bei `status: "degraded"` (siehe [§4](#4-das-status-feld)). | `HealthView.get` in [`health.py`](../src/core/views/health.py) mit dem Ergebnis von `_check_database` |
+| **503 Service Unavailable** | DB nicht erreichbar, auch wenn sie erst während der Abfrage ausfällt, **oder** Encryption-Key-Roundtrip fehlgeschlagen. | `HealthView.get` mit `_check_database`, `_check_encryption_key` und den Fehlerpfaden für `DATABASE_OUTAGE_ERRORS`; vor der Ansicht `health_unavailable` |
 
 > **Wichtig fürs Alerting:** Ein `degraded`-Zustand (z. B. ClamAV weg, Backup zu alt, Disk knapp) bleibt **HTTP 200**. Wer nur den HTTP-Code überwacht, **verpasst** degraded-Zustände — dafür **muss** das JSON-`status`-Feld ausgewertet werden ([§7](#7-anbindung-an-monitoring-tools)).
 
@@ -108,8 +108,8 @@ Diese Felder liefert der Endpoint nur an interne/Token-Aufrufer. DB, Encryption-
 | `version` | string | z. B. `vX.Y.Z` / `dev` | App-Version aus der ENV `APP_VERSION` (Fallback `dev`). | — |
 | `cache` | object | `{"backend": "...", "status": "ok"\|"error"}` | Aktives Shared-Cache-Backend und Erreichbarkeits-Probe ([`_check_cache`](../src/core/views/health.py)). Refs #795. | siehe unten |
 | `cache.backend` | string | `django.core.cache.backends.redis.RedisCache` / `...db.DatabaseCache` | Welches Backend `settings.CACHES['default']` tatsächlich auflöst. Macht den absichtlichen Rückfall auf den `DatabaseCache` sichtbar (gesetztes `REDIS_URL`, aber kein `redis`-Paket im Image — z. B. altes `APP_VERSION` mit neuem Compose-File). | — |
-| `cache.status` | string | `ok` / `error` | Set/Get-Roundtrip gegen das konfigurierte Backend. `error` = Cache konfiguriert, aber nicht erreichbar → `django-ratelimit` zählt nicht mehr, der Bruteforce-Schutz auf Login/Sudo ist faktisch aus. Liegt der Cache in der Datenbank und fällt sie erst nach dieser Probe aus, steht hier ebenfalls `error`, während `database` noch `connected` meldet. | `error` → **`degraded`**; bei Datenbankausfall **`error`** (503) |
-| `smtp` | object | `{"status": "...", "latency_ms"?: int}` | SMTP-CONNECT-Test ([`_check_smtp`](../src/core/views/health.py) L136–167). | siehe unten |
+| `cache.status` | string | `ok` / `error` | Set/Get-Roundtrip gegen das konfigurierte Backend. `error` = Cache konfiguriert, aber nicht erreichbar → `django-ratelimit` zählt nicht mehr, der Bruteforce-Schutz auf Login/Sudo ist faktisch aus. Fällt der Cache erst nach dieser Probe aus, steht hier ebenfalls `error`; liegt er in der Datenbank, kann `database` dabei noch `connected` melden. | `error` → **`degraded`**; bei Datenbankausfall **`error`** (503) |
+| `smtp` | object | `{"status": "...", "latency_ms"?: int}` | SMTP-CONNECT-Test ([`_check_smtp`](../src/core/views/health.py)). | siehe unten |
 | `smtp.status` | string | `ok` / `unreachable` / `disabled` | `disabled` = Console/Locmem-Backend oder leerer Host. Konfigurationsquelle ist seit Django 6.1 `MAILERS['default']` (`BACKEND` und `OPTIONS['host']`/`OPTIONS['port']`), gespeist aus den unveränderten Umgebungsvariablen `EMAIL_HOST`/`EMAIL_PORT`. `unreachable` = Server antwortet nicht (Timeout 2 s) → Token-Invites/Passwort-Reset scheitern lautlos. | `unreachable` → **`degraded`** |
 | `smtp.latency_ms` | int | nur bei `ok` | CONNECT-Latenz in Millisekunden. | — |
 | `last_backup_age_hours` | float \| null | z. B. `12.4` / `null` | Alter der letzten Sicherung in `BACKUP_DIR`, abgeleitet aus [`last_backup_info`](../src/core/services/system/health.py) — **derselben** Funktion, aus der auch die Betriebsansicht `/system/` und die Compliance-Zeile ihren Backup-Zustand ziehen ([`_check_backup_signal`](../src/core/views/health.py) rechnet nicht selbst). `null` = kein Backup gefunden, `BACKUP_DIR` fehlt **oder** der Zeitstempel liegt in der Zukunft (dann `backup=future`; ein negatives Alter wird nie ausgeliefert). Im Compose-Stack wird die Host-Ablage read-only nach `BACKUP_DIR` gemountet (`BACKUP_HOST_DIR`, Refs #1872) — ohne diesen Mount bleibt der Wert dauerhaft `null`. | `> 48` → **`degraded`** (`BACKUP_CRITICAL_HOURS` in [`services/ops_thresholds.py`](../src/core/services/ops_thresholds.py)); `null` degradiert bei `backup_required=true` |
@@ -290,11 +290,11 @@ So fangen `degraded`-Frühwarnungen (Backup-Lag, Disk knapp, SMTP weg, ClamAV we
 
 | Aspekt | Wert | Quelle |
 |---|---|---|
-| Rate-Limit | **120 GET/min pro IP**, `block=True` (überschüssige Requests → HTTP 429) | [`health.py`](../src/core/views/health.py) L263 (`ratelimit` Decorator) |
-| Detail-Cache-TTL | **15 s** — SMTP-CONNECT, Disk-Scan, Backup-Scan, Stale-Jobs-Scan werden gecacht, damit häufiges Polling nicht jedes Mal einen SMTP-Handshake + Filesystem-/DB-Scan auslöst | [`health.py`](../src/core/views/health.py) L41 (`_DETAIL_CACHE_TTL_SECONDS`) |
+| Rate-Limit | **120 GET/min pro IP**, `block=True` (überschüssige Requests → HTTP 429) | [`health.py`](../src/core/views/health.py) (`_health_ratelimit`) |
+| Detail-Cache-TTL | **15 s** — SMTP-CONNECT, Disk-Scan, Backup-Scan, Stale-Jobs-Scan werden gecacht, damit häufiges Polling nicht jedes Mal einen SMTP-Handshake + Filesystem-/DB-Scan auslöst | [`health.py`](../src/core/views/health.py) (`_DETAIL_CACHE_TTL_SECONDS`) |
 | Backup-Warn-Schwelle | **48 h** → `degraded` (unverändert; entspricht `BACKUP_CRITICAL_HOURS`) | [`services/ops_thresholds.py`](../src/core/services/ops_thresholds.py) (Refs #1872) |
 | Disk-Warn-Schwelle | **< 10 %** frei → `low` → `degraded`; Messung nicht möglich → `unknown` → `degraded`, wenn `HEALTH_DISK_REQUIRED=true` | [`health.py`](../src/core/views/health.py) (`DISK_WARN_PCT` und `_check_disk_free_pct`; Refs #2119) |
-| SMTP-Timeout | **2 s** CONNECT | [`health.py`](../src/core/views/health.py) L36 (`SMTP_TIMEOUT_SECONDS`) |
+| SMTP-Timeout | **2 s** CONNECT | [`health.py`](../src/core/views/health.py) (`SMTP_TIMEOUT_SECONDS`) |
 | Stale-Jobs-Schwelle | jeder Job mit `critical` → `degraded`. Die drei täglichen Jobs (Backup, Retention, Audit-Ketten-Prüfung) teilen seit Refs #1872 **eine** Regel: WARNING > 36 h, CRITICAL > 48 h (= 1,5 × / 2 × Laufintervall, [`services/ops_thresholds.py`](../src/core/services/ops_thresholds.py)); die stündlichen/monatlichen Jobs behalten ihre eigenen Schwellen in [`services/compliance/cron.py`](../src/core/services/compliance/cron.py) | `_check_stale_jobs` (Refs #1335) |
 | DB-Rollen-Posture | `rolsuper` **oder** `rolbypassrls` auf `current_user` → `degraded`; **ungecacht** (ein indizierter Katalog-Lookup, billiger als der Cache-Table-Read) | `_query_runtime_role_posture` (Refs #793) |
 

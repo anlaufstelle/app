@@ -95,16 +95,78 @@ def test_health_scope_failure_does_not_dispatch_and_is_logged(rf, caplog):
         ("GET", "/login/", False),
         ("GET", "/health/extra/", False),
         ("POST", "/health/", False),
-        ("GET", "/health/", True),
+        ("GET", "/start/", True),
+        ("GET", "/health/extra/", True),
+        ("POST", "/health/", True),
     ],
 )
-def test_scope_failure_still_propagates_outside_anonymous_probes(rf, method, path, authenticated):
+def test_scope_failure_still_propagates_outside_health_probes(rf, method, path, authenticated):
     request = rf.generic(method, path)
     request.user = SimpleNamespace(is_authenticated=authenticated)
     with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
         db.cursor.side_effect = OperationalError
         with pytest.raises(OperationalError):
             _call_middleware(request)
+
+
+class _UnverifiableUser:
+    """A user whose login cannot be checked, like the lazy user of the OTP middleware (Refs #3341)."""
+
+    def __init__(self, error):
+        self.error = error
+
+    @property
+    def is_authenticated(self):
+        raise self.error
+
+
+class _UserWithoutReadableFacility:
+    """A signed-in user whose facility row cannot be read (Refs #3341)."""
+
+    is_authenticated = True
+
+    def __init__(self, error):
+        self.error = error
+
+    @property
+    def facility(self):
+        raise self.error
+
+
+@pytest.mark.parametrize("error_class", [OperationalError, InterfaceError])
+def test_signed_in_health_probe_gets_public_answer_when_the_scope_fails(rf, error_class):
+    request = rf.get("/health/")
+    request.user = SimpleNamespace(is_authenticated=True)
+    with patch("core.middleware.facility_scope.connection", vendor="postgresql") as db:
+        db.cursor.side_effect = error_class("private connection details")
+        response = _call_middleware(request)
+    assert response.status_code == 503
+    assert response.content == b'{"status": "error"}'
+
+
+@pytest.mark.parametrize("user_class", [_UnverifiableUser, _UserWithoutReadableFacility])
+def test_health_probe_is_anonymous_when_the_user_cannot_be_read(rf, user_class):
+    """Outer middlewares read ``request.user`` again; they must not repeat the failing query."""
+    request = rf.get("/health/")
+    request.user = user_class(OperationalError("private connection details"))
+    response = _call_middleware(request)
+    assert response.status_code == 503
+    assert response.content == b'{"status": "error"}'
+    assert not request.user.is_authenticated
+    assert request.current_facility is None
+
+
+@pytest.mark.parametrize("user_class", [_UnverifiableUser, _UserWithoutReadableFacility])
+@pytest.mark.parametrize(
+    ("path", "error"),
+    [("/start/", OperationalError("database unavailable")), ("/health/", TypeError("programming error"))],
+)
+def test_unreadable_user_still_propagates_otherwise(rf, user_class, path, error):
+    """Other pages keep the error of the outage, and a programming error stays visible on every path."""
+    request = rf.get(path)
+    request.user = user_class(error)
+    with pytest.raises(type(error)):
+        _call_middleware(request)
 
 
 def test_scope_failure_outside_database_errors_still_propagates(rf):

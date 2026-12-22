@@ -46,10 +46,15 @@ Laufzeit bleibt automatisch wirksam.
 
 from __future__ import annotations
 
+import logging
+
 from django.contrib.auth import logout
 from django.utils import timezone
 
 from core.models.settings import DEFAULT_SESSION_ABSOLUTE_HOURS
+from core.views.health import DATABASE_OUTAGE_ERRORS, health_unavailable, is_health_probe
+
+logger = logging.getLogger(__name__)
 
 # Session-Key mit Unix-Timestamp der letzten Fenster-Erneuerung. Wird beim
 # Login mitgestempelt (views/auth.py), damit der erste Request nach dem Login
@@ -132,7 +137,21 @@ class SessionIdleRefreshMiddleware:
     def __call__(self, request):
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated:
-            if self._absolute_cap_expired(request):
+            outage = None
+            try:
+                expired = self._absolute_cap_expired(request)
+            except DATABASE_OUTAGE_ERRORS as exc:
+                if not is_health_probe(request):
+                    raise
+                outage = exc
+            if outage is not None:
+                # Refs #3341: the expired session could not be ended. No view
+                # runs with it; the next request tries again. Built outside the
+                # ``except`` block as in ``FacilityScopeMiddleware``.
+                response = health_unavailable(request)
+                logger.warning("health: database unavailable while ending the session", exc_info=outage)
+                return response
+            if expired:
                 # Sitzung ist beendet — keine Erneuerung mehr, der Request
                 # laeuft anonym weiter und laeuft in den View-eigenen
                 # Login-Redirect (siehe Modul-Docstring).
