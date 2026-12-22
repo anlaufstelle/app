@@ -1522,6 +1522,21 @@ class TestFreshDatabase:
         assert result.returncode == 2
         assert [p.name for p in out.iterdir() if p.is_file()] == ["notes.txt"]
 
+    @pytest.mark.parametrize(
+        ("args", "indexes", "message"),
+        [
+            ((), {APP: None}, "ERROR: image scan incomplete"),
+            (("--judged-at", "2026-01-01T00:00:00+00:00"), None, "--judged-at belongs to"),
+        ],
+        ids=["image not published as an index", "refused option"],
+    )
+    def test_a_run_that_stops_before_the_first_scan_leaves_an_empty_folder(self, tmp_path, args, indexes, message):
+        """The folder tells the release tooling that a scan was tried and gave no result."""
+        result, _, _ = _run(tmp_path, *args, indexes=indexes)
+        assert result.returncode == 2
+        assert message in result.stderr
+        assert list((tmp_path / "out").iterdir()) == []
+
 
 MIRROR, UPSTREAM = "mirror.gcr.io/aquasec/trivy-db", "ghcr.io/aquasecurity/trivy-db"
 

@@ -72,3 +72,9 @@ Maintainer-Entscheid 2026-10-08: Ab v0.99.6 endet jeder Release-Cut wieder auf *
 ## Nachtrag 2026-10-06: Veröffentlichungs-Ausnahme und Demo-Quelle (Refs #2450)
 
 Der Nachtrag vom 2026-08-20 ist für die Veröffentlichung von v0.99.5 eingeschränkt: Public-Snapshot und Tag werden für das Demo-Image veröffentlicht; die GitHub-Release-Seite bleibt ausgesetzt. Die damalige Aussage „app bleibt auf v0.80.0“ ist daher keine aktuelle Bestandsangabe. Die Demo darf nur einen veröffentlichten Release verwenden, dessen zugehöriger Quellstand zugänglich ist; die damalige offene Quellenfrage wird durch diese Veröffentlichung adressiert. Beleg: `docs/dev/release-checklist.md` (dev-only), Abschnitt „Stand“/Ausnahme v0.99.5; `dev-ops/release/release-verify-tags.sh` (dev-only), `RELEASE_APP_PUSH`; [ADR-028](028-demo-release-versioning.md), „Decision“. Ein tatsächlich erreichbarer Remote-Tag ist zusätzlich im Release-Gate zu prüfen.
+
+## Nachtrag 2026-12-22: app oder nur stage, je Version (Refs #3121)
+
+Der Nachtrag vom 2026-10-08 („ab v0.99.6 endet jeder Release-Cut wieder auf **app**“) galt bis v0.99.11. Seit v0.99.12 entscheidet der Maintainer je Version, ob sie auf **app** erscheint oder nur auf **stage**. Die Ausnahmen stehen in `scripts/stage_only_cuts.json`, zusammen mit der letzten auf app veröffentlichten Version; Stand heute sind das v0.99.12 bis v0.99.15 und v0.99.11.
+
+Bei einer Version aus dieser Liste entfallen der Fast-Forward-Push nach `anlaufstelle/app`, der Tag dort, die Prüfung mit `release-verify-public.sh` und das GitHub-Release. Dev- und Stage-Tag, die volle Stage-CI und die Generalprobe bleiben Pflicht. Die nächste Version auf app bringt alle dazwischenliegenden Stände mit; vor diesem Schnitt gelten zusätzlich die Nachweise aus [ADR-029](029-local-only-ci.md), auf die ein Stage-Release nicht wartet. `release-verify-tags.sh` (dev-only) prüft den App-Zweig weiterhin für jeden Tag; ein Cut nur für stage ruft es mit `RELEASE_APP_PUSH=0` auf.

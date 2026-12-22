@@ -24,7 +24,7 @@ export CI_LOCK CI_LOCK_TIMEOUT
 # Lauf dann am Laufen, ohne dass jemand das Rezept patchen muss.
 AUDIT_LEVEL ?= moderate
 
-.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh release-rehearsal ci-release ci-release-locked test-parallel-cov test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check commit-check scan-images
+.PHONY: dev setup db tailwind migrate run run-http ssl-cert seed ci ci-locked test-e2e-locked test-e2e-halves-locked test-e2e-slice test-e2e-slice-locked verify-fast build lint typecheck test test-js test-e2e test-e2e-halves test-focus test-parallel test-e2e-parallel test-e2e-smoke test-a11y test-a11y-locked check deps-lock deps-check audit-js maintenance-on maintenance-off deploy-dev dev-bootstrap dev-logs dev-shell dev-seed dev-backup dev-status deploy-demo demo-seed demo-status demo-logs clean test-matrix-index test-matrix-index-check verify-matrix-drift verify-translation-versions verify-release-test-guard mutation mutation-report worktree worktree-rm ci-coverage docs-screens release-gates release-preflight release-pre-tag-check release-verify-public release-verify-tags verify-vendor-js-sync verify-agent-docs-sync sync-vendor-js verify-css-fresh release-rehearsal ci-release ci-release-locked test-parallel-cov coverage-carry test-e2e-parallel-locked changelog-check release-stamp release-stamp-check mutation-delta mutation-skipped dco-check commit-check scan-images
 
 .PHONY: i18n-check i18n-update
 
@@ -294,13 +294,20 @@ test-parallel: verify-css-fresh
 # oder auf fremdem Stand erzeugtes .coverage kann das SKIP_UNIT-Gate damit
 # nie passieren.
 test-parallel-cov:
-	@rm -f .coverage.stamp
+	@rm -f .coverage.stamp .coverage.carried
 	$(PYTHON) -m pytest -m "not e2e" --ignore=src/tests/e2e -n auto -x --cov=core --cov-report=term-missing --cov-fail-under=96
 	@if [ -z "$$(git status --porcelain -- src/)" ]; then \
 		git rev-parse 'HEAD^{tree}' > .coverage.stamp; \
 	else \
 		echo "test-parallel-cov: src/ nicht sauber — kein Provenienz-Stempel (SKIP_UNIT-Gate verlangt dann den Voll-Lauf)"; \
 	fi
+
+# Keep the last full run valid after a commit that changes only scripts/image_scan_exceptions.json, CHANGELOG.md or
+# docs/ (Refs #3121): runs the tests that can read those files and records old and new tree in .coverage.carried. The
+# stamp stays as it is; anything else in the diff is refused and the full run stays mandatory. For the whole gate
+# without the unit run:  make ci-locked CI_TEST_TARGET=coverage-carry
+coverage-carry:
+	$(PYTHON) scripts/dev/carry_coverage_stamp.py
 
 # Vitest-Suite deterministisch/non-watch ausfuehren (Refs #1932). ``npm test``
 # entspricht ``vitest run`` (siehe package.json ``scripts.test``) — kein

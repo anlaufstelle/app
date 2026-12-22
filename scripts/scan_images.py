@@ -122,7 +122,8 @@ image or package or with a longer runtime makes the check incomplete (exit 2).
 
 Reports: ``image-scan-report.json`` (machine-readable), ``image-scan-summary.txt``
 (short text) and the raw Trivy output per scan in ``--out-dir``. The reports of
-an earlier run are deleted at the start, so an incomplete run leaves none. Both name the
+an earlier run are deleted at the start, so an incomplete run leaves none, only the
+directory itself. Both name the
 run kind (``--run-kind``: ``local``, ``dry-run`` for the dry run of the release
 workflow before the tag push, ``release``) and the scanned source commit
 (``--source-commit``, a full SHA; a malformed value is exit 2). A local run
@@ -838,6 +839,9 @@ def main(argv: list[str] | None = None) -> int:
     now = _clock()
     today = now.date()
     started = now.isoformat(timespec="seconds")
+    # First of all, so that a run that stops at any later point leaves a folder without a report. The release tooling
+    # reads such a folder as a scan that is not green; without it an older green scan would still count (Refs #3121).
+    args.out_dir.mkdir(parents=True, exist_ok=True)
     _clear_reports(args.out_dir)
 
     built: list[str] = []
@@ -886,7 +890,6 @@ def main(argv: list[str] | None = None) -> int:
                 raise IncompleteScanError(f"{ref}: none of the requested platforms is published — nothing to scan")
             plan.append((role, ref, scan_platforms))
             not_published += [{"reference": ref, "platform": p} for p in platforms if p not in published]
-        args.out_dir.mkdir(parents=True, exist_ok=True)
         cache = args.out_dir / "trivy-cache"
         cache.mkdir(exist_ok=True)
         targets = [(role, ref, *parse_digest_ref(ref, role), p) for role, ref, scanned in plan for p in scanned]

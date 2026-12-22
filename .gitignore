@@ -9,6 +9,7 @@ venv/
 htmlcov/
 .coverage
 .coverage.stamp
+.coverage.carried*
 coverage.xml
 coverage.json
 
