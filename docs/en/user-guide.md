@@ -247,6 +247,13 @@ In the header row you choose the shift in the **Shift** selection list: **All da
 
 When the clocks go forward, the hour starting at 02:00 disappears. A night shift from 20:00 to 02:45 still lasts 6 hours and 45 minutes. The clock reads 03:45 at the changeover. **All day** covers all 23 hours in spring and all 25 hours in autumn.
 
+Two shifts with a break between them on the clock would sometimes still overlap in these two nights. The contested time then belongs to the shift that is starting: the previous shift ends where the next one starts on the clock.
+
+- **Clocks go forward, 29 March 2026:** A night shift from 20:00 to 02:45 is followed by an early shift from 03:15. The night shift ends at 03:15 instead of 03:45 and is half an hour shorter than usual.
+- **Clocks go back, 25 October 2026:** A night shift from 20:00 to 02:15 is followed by an early shift from 02:45. The early shift starts at the first 02:45, and the night shift ends there. On this day the application therefore shows 02:45 as the end of the night shift, although 02:15 is configured. The first 02:10 belongs to the night shift, the second 02:10 to the early shift.
+
+If this leaves a short shift in the repeated hour without any time, the shift is dropped on that day. One example is a shift from 02:00 to 02:15 that directly follows a night shift, when the next shift starts at 02:30. Shifts that overlap on the clock anyway keep their times.
+
 **Capturing the doubled hour.** A contact that really did take place during that doubled hour can be documented with its true time -- you do not have to fall back on 01:59 or 03:00. Enter the **timestamp** as usual when creating the contact (25 October 2026 at 02:30, say) and save. Because that clock time exists twice on that day, the form asks once: right below the timestamp the select **"Which of the two hours?"** appears, offering **Daylight-saving time -- first hour (CEST)** and **Standard time -- second hour (CET)**. Pick the hour that applies and save again. The select appears in this edge case only; on every other day and at every other time you will not see it.
 
 **Offline capture.** When an hour repeats, select the first or second occurrence, just as you would online. The choice is sent during sync. The time field shows an error for times skipped during the spring change.
@@ -1469,5 +1476,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 2c52451f0e9ab5f504709f8dd5bc30b6eb6bbdee -->
-<!-- translation-date: 2026-12-21 -->
+<!-- source-hash: 4ff26158875660d5017d69c46ea7944190cbfc8c -->
+<!-- translation-date: 2026-12-22 -->

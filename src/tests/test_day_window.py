@@ -12,6 +12,7 @@ from django.utils import timezone
 from core.models import Activity, Event, PersonalDashboardLayout, TimeFilter
 from core.services.events.feed import get_time_range
 from core.services.saved_list_filters import make_definition, restore_definition
+from core.services.zeitstrom_display import format_shift_window
 
 pytestmark = pytest.mark.django_db
 
@@ -86,6 +87,47 @@ def test_day_window_includes_only_the_shift_start(
         assert {item.pk for item in response.context["events"]} == {item.pk for item in events[1:3]}
     else:
         assert {item.pk for item in response.context["page"]} == {item.pk for item in activities[1:3]}
+
+
+@pytest.mark.parametrize("day", ["2026-06-22", "2026-10-24", "2026-10-25"], ids=["regular", "before", "change"])
+@pytest.mark.parametrize("selection", ["night", "all"])
+@pytest.mark.parametrize("route", ["event_list", "activity_list", "dashboard"])
+def test_day_window_reads_the_shifts_once_on_a_clock_change(client, staff_user, facility, route, selection, day):
+    windows = [
+        TimeFilter.objects.create(facility=facility, label=f"{name} {minute}", start_time=start, end_time=end)
+        for minute in range(10, 14)
+        for name, start, end in (("Night", time(20), time(2, minute)), ("Early", time(2, minute), time(9)))
+    ]
+    inactive = TimeFilter.objects.create(
+        facility=facility, label="Inactive", start_time=time(2, 12), end_time=time(9), is_active=False
+    )
+    PersonalDashboardLayout.objects.create(owner=staff_user, facility=facility, widgets=["day_window"])
+    selected = str(windows[0].pk) if selection == "night" else ""
+    if route == "dashboard":
+        params = {"date": day, "time_filter": selected or "all"}
+    else:
+        params = {
+            "day_window": "1",
+            "date_from": day,
+            "date_to": day,
+            **({"time_filter": selected} if selected else {}),
+        }
+    client.force_login(staff_user)
+
+    with CaptureQueriesContext(connection) as queries:
+        controls = client.get(reverse(f"core:{route}"), params).context["day_window"]
+
+    assert sum(TimeFilter._meta.db_table in query["sql"] for query in queries) == 1
+    assert controls["selected"] == selected
+    # The loaded shifts give the same times as a shift that reads the others itself.
+    assert {choice["value"]: choice["label"] for choice in controls["choices"]} == {
+        "": "Ganzer Tag",
+        **{
+            str(window.pk): f"{window.label} · {format_shift_window(*get_time_range(date.fromisoformat(day), window))}"
+            for window in windows
+        },
+    }
+    assert str(inactive.pk) not in {choice["value"] for choice in controls["choices"]}
 
 
 def _activity(facility, actor, target, moment):

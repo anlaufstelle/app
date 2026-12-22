@@ -115,6 +115,37 @@ def _resolve_shift_start(naive_start, time_filter, time_filters):
     return start.replace(fold=1) if time_filter.is_active and shared else start
 
 
+def _end_at_next_shift_start(start_dt, end_dt, naive_end, time_filter, time_filters):
+    """Give contested time to the shift that starts (#3339).
+
+    A skipped or repeated end can resolve to an instant after the start of a
+    shift that begins at or after that end on the clock. The earliest such
+    start then ends this shift, but never before its own start. Shifts that
+    overlap on the clock keep their bounds.
+    """
+    # The offset depends on ``fold`` for a skipped end as well. Any other end
+    # is unique and must not cost a query.
+    if not time_filter.is_active or not _is_ambiguous(naive_end, timezone.get_current_timezone()):
+        return end_dt
+    if time_filters is None:
+        if time_filter.facility_id is None:
+            return end_dt
+        time_filters = list(TimeFilter.objects.for_facility(time_filter.facility_id).filter(is_active=True))
+    # A shift that holds no time on this day never decides alone: a skipped start
+    # does not resolve before a skipped end, and in the repeated hour a displaced
+    # shift does not start before the one that displaces it.
+    earliest = end_dt
+    for other in time_filters:
+        if not other.is_active or other.start_time == other.end_time:
+            continue
+        naive_start = datetime.combine(naive_end.date(), other.start_time)
+        if naive_start < naive_end:
+            naive_start += timedelta(days=1)
+        next_start = _resolve_shift_start(naive_start, other, time_filters)
+        earliest = min(earliest, next_start, key=lambda moment: moment.astimezone(UTC))
+    return max(earliest, start_dt, key=lambda moment: moment.astimezone(UTC))
+
+
 def get_time_range(target_date, time_filter=None, *, time_filters=None):
     """Return local bounds for a calendar day or a shift starting on target_date.
 
@@ -126,6 +157,10 @@ def get_time_range(target_date, time_filter=None, *, time_filters=None):
     that boundary shares it, while a standalone start keeps the first one.
     A skipped end follows the nominal duration on the UTC axis. For example,
     a Berlin night shift ending at 02:45 changes over at 03:45 in spring.
+    Either end gives way to a shift that starts earlier than that, but at or
+    after the end on the clock (#3339).
+
+    Pass the loaded *time_filters* to avoid queries on clock change days.
     """
     if time_filter is None:
         naive_start = datetime.combine(target_date, time.min)
@@ -139,7 +174,10 @@ def get_time_range(target_date, time_filter=None, *, time_filters=None):
         if time_filter.start_time == time_filter.end_time:
             # Both bounds on one instant, also inside the repeated autumn hour.
             return start_dt, start_dt
-    return start_dt, _resolve_window_end(naive_start, naive_end, start_dt)
+    end_dt = _resolve_window_end(naive_start, naive_end, start_dt)
+    if time_filter is not None:
+        end_dt = _end_at_next_shift_start(start_dt, end_dt, naive_end, time_filter, time_filters)
+    return start_dt, end_dt
 
 
 def events_for_feed_read(facility, user):

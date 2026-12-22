@@ -27,11 +27,12 @@ def _list_params(day, shift_id):
 
 
 def _controls(day, selection, shifts, url_for):
-    shifts = [(str(shift.pk), shift) for shift in shifts if shift.is_active]
+    shifts = [shift for shift in shifts if shift.is_active]
     choices = [{"value": "", "label": _("Ganzer Tag"), "url": url_for(day, "")}]
     selected = choices[0]
-    for shift_id, shift in shifts:
-        window = format_shift_window(*get_time_range(day, shift))
+    for shift in shifts:
+        shift_id = str(shift.pk)
+        window = format_shift_window(*get_time_range(day, shift, time_filters=shifts))
         choice = {"value": shift_id, "label": f"{shift.label} · {window}", "url": url_for(day, shift_id)}
         choices.append(choice)
         if shift_id == selection:

@@ -245,6 +245,13 @@ In der Kopfzeile wählen Sie die Schicht in der Auswahlliste **Schicht**: **Ganz
 
 In der Nacht zur Sommerzeit fällt die Stunde ab 02:00 Uhr aus. Eine Nachtschicht von 20:00 bis 02:45 Uhr dauert dann wie gewohnt 6 Stunden und 45 Minuten. Die Uhr zeigt beim Wechsel 03:45 Uhr. **Ganzer Tag** umfasst im Frühjahr alle 23 Stunden und im Herbst alle 25 Stunden.
 
+Liegt laut Uhr eine Pause zwischen zwei Schichten, würden sie sich in diesen beiden Nächten manchmal trotzdem überschneiden. Die strittige Zeit gehört dann der beginnenden Schicht: Die vorherige Schicht endet dort, wo die nächste laut Uhr beginnt.
+
+- **Sommerzeit, 29.03.2026:** Auf eine Nachtschicht von 20:00 bis 02:45 Uhr folgt eine Frühschicht ab 03:15 Uhr. Die Nachtschicht endet um 03:15 Uhr statt um 03:45 Uhr und dauert eine halbe Stunde kürzer als gewohnt.
+- **Winterzeit, 25.10.2026:** Auf eine Nachtschicht von 20:00 bis 02:15 Uhr folgt eine Frühschicht ab 02:45 Uhr. Die Frühschicht beginnt beim ersten 02:45 Uhr, und dort endet die Nachtschicht. Die Anwendung zeigt an diesem Tag deshalb 02:45 Uhr als Ende der Nachtschicht, obwohl 02:15 Uhr eingerichtet ist. Das erste 02:10 Uhr gehört zur Nachtschicht, das zweite 02:10 Uhr zur Frühschicht.
+
+Bleibt einer kurzen Schicht in der doppelten Stunde dadurch keine Zeit, entfällt sie an diesem Tag. Das betrifft zum Beispiel eine Schicht von 02:00 bis 02:15 Uhr, die direkt auf eine Nachtschicht folgt, wenn die nächste Schicht um 02:30 Uhr beginnt. Schichten, die sich laut Uhr ohnehin überschneiden, behalten ihre Zeiten.
+
 **Die doppelte Stunde erfassen.** Ein Kontakt, der wirklich in dieser doppelten Stunde stattgefunden hat, lässt sich mit seiner echten Uhrzeit dokumentieren — Sie müssen nicht auf 01:59 oder 03:00 ausweichen. Tragen Sie den **Zeitpunkt** beim Anlegen wie gewohnt ein (etwa den 25.10.2026 um 02:30) und speichern Sie. Weil es diese Uhrzeit an diesem Tag zweimal gibt, fragt das Formular einmal nach: direkt unter dem Zeitpunkt erscheint das Auswahlfeld **„Welche der beiden Stunden?"** mit den beiden Möglichkeiten **Sommerzeit — erste Stunde (MESZ)** und **Winterzeit — zweite Stunde (MEZ)**. Wählen Sie die zutreffende Stunde und speichern Sie erneut. Das Auswahlfeld erscheint ausschließlich in diesem Grenzfall; an allen anderen Tagen und zu allen anderen Uhrzeiten sehen Sie es nicht.
 
 **Offline-Erfassung.** Bei der doppelten Stunde wählen Sie auch offline die erste oder zweite Stunde. Die Synchronisation übernimmt diese Auswahl. Liegt der Zeitpunkt in der im Frühjahr übersprungenen Stunde, zeigt das Feld einen Hinweis an.

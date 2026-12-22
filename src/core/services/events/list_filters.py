@@ -115,13 +115,18 @@ class _InShiftWindows(PostgresOperatorLookup):
     postgres_operator = "<@"
 
 
-def filter_occurrence_window(queryset, start, end, shift=None, *, day_window=False):
-    """Filter an occurrence queryset using calendar dates or a configured shift."""
+def filter_occurrence_window(queryset, start, end, shift=None, *, day_window=False, time_filters=None):
+    """Filter an occurrence queryset using calendar dates or a configured shift.
+
+    Pass the loaded *time_filters*: shift bounds on clock change days depend on
+    the other shifts, and a long period would read them again for each change.
+    """
     if day_window and start is not None and start == end:
         # Same window and boundary rule as the Zeitstrom for this day and shift.
-        return queryset.filter(**window_lookups(*get_time_range(start, shift), time_filter=shift))
+        bounds = get_time_range(start, shift, time_filters=time_filters)
+        return queryset.filter(**window_lookups(*bounds, time_filter=shift))
     if shift is not None:
-        return _apply_shift(queryset, shift, start, end)
+        return _apply_shift(queryset, shift, start, end, time_filters)
     if start:
         queryset = queryset.filter(occurred_at__gte=get_time_range(start)[0])
     if end:
@@ -129,7 +134,7 @@ def filter_occurrence_window(queryset, start, end, shift=None, *, day_window=Fal
     return queryset
 
 
-def _apply_shift(queryset, shift, start, end):
+def _apply_shift(queryset, shift, start, end, time_filters):
     """Use feed windows, including DST and overnight start-day semantics.
 
     PostgreSQL multiranges avoid a growing OR expression for long periods.
@@ -155,7 +160,7 @@ def _apply_shift(queryset, shift, start, end):
     last = min(last, end) if end else last
     windows = []
     while first <= last:
-        window_start, window_end = get_time_range(first, shift)
+        window_start, window_end = get_time_range(first, shift, time_filters=time_filters)
         windows.append(Range(window_start, window_end, "[)"))
         first += timedelta(days=1)
     if not windows:
@@ -201,14 +206,17 @@ def event_list_queryset(facility, user, filters, *, options=None):
     start, end = _date_value(filters.get("date_from")), _date_value(filters.get("date_to"))
     day_window = filters.get("day_window") == "1"
     shift_id = filters.get("time_filter")
-    shift = None
+    shift = time_filters = None
     if shift_id:
         options = options if options is not None else event_list_options(facility, user)
-        shift = next((item for item in options["time_filters"] if str(item.pk) == shift_id), None)
+        time_filters = options["time_filters"]
+        shift = next((item for item in time_filters if str(item.pk) == shift_id), None)
     # Legacy service callers can pass an unresolved shift. The quick mode
     # still has an explicit calendar day to apply when its shift is unavailable.
     if not shift_id or shift is not None or day_window:
-        queryset = filter_occurrence_window(queryset, start, end, shift, day_window=day_window)
+        queryset = filter_occurrence_window(
+            queryset, start, end, shift, day_window=day_window, time_filters=time_filters
+        )
     related = ["document_type", "client", "created_by"]
     columns = [
         "id",

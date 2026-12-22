@@ -124,9 +124,12 @@ def _handover_filter(
     candidates = [item for item in time_filters if item.start_time != item.end_time] or time_filters
     for shift_date in (today - timedelta(days=2), today - timedelta(days=1), today):
         for item in candidates:
-            _, window_end = get_time_range(shift_date, item)
+            window_start, window_end = get_time_range(shift_date, item, time_filters=time_filters)
             window_end_utc = window_end.astimezone(UTC)
             if window_end_utc > now_utc:
+                continue
+            # A clock change can leave a shift without any time on this day (#3339).
+            if item.start_time != item.end_time and window_end_utc <= window_start.astimezone(UTC):
                 continue
             if latest_completed is None or window_end_utc > latest_completed[0]:
                 latest_completed = (window_end_utc, item, shift_date)

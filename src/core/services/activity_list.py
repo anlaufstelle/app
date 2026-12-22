@@ -72,7 +72,7 @@ def activity_list(facility, user, params):
     queryset = (
         queryset.none()
         if invalid_dates
-        else filter_occurrence_window(queryset, start, end, shift, day_window=day_window)
+        else filter_occurrence_window(queryset, start, end, shift, day_window=day_window, time_filters=shifts)
     )
     return queryset.order_by("-occurred_at", "-pk"), {
         "filters": filters,

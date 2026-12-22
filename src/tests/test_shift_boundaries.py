@@ -426,12 +426,12 @@ def test_note_stays_open_when_a_shift_starts_in_the_spring_gap(
 
 
 @pytest.mark.parametrize(
-    ("night_start", "shared_end", "end", "moment"),
-    [(time(22), time(2, 15), time(22), time(12)), (time(20), time(8), time(10), time(9))],
+    ("night_start", "shared_end", "end", "moment", "shared_keeps_time"),
+    [(time(22), time(2, 15), time(22), time(12), False), (time(20), time(8), time(10), time(9), True)],
     ids=["gap", "overlap"],
 )
 def test_note_deadline_follows_shift_order_in_the_repeated_hour(
-    client, facility, staff_user, night_start, shared_end, end, moment
+    client, facility, staff_user, night_start, shared_end, end, moment, shared_keeps_time
 ):
     day = date(2026, 10, 25)
     night = _shift(facility, night_start, time(2), sort_order=1)
@@ -445,9 +445,12 @@ def test_note_deadline_follows_shift_order_in_the_repeated_hour(
     _save_running_note(client, facility, staff_user, running, now, deadline)
 
     # The second 02:00 follows the first 02:30 in UTC, but precedes it on the roster.
+    # With a break between the two, the standalone shift also takes the contested
+    # time: the shared one keeps none and falls out on this day (#3339).
     previous = Shift(day - timedelta(days=1), night)
+    after_night = Shift(day, shared) if shared_keeps_time else running
     for windows in (None, [night, shared, standalone], [standalone, shared, night]):
-        assert next_shift(facility, previous, time_filters=windows) == Shift(day, shared)
+        assert next_shift(facility, previous, time_filters=windows) == after_night
         assert next_shift(facility, Shift(day, shared), time_filters=windows) == running
         assert next_shift(facility, running, time_filters=windows) == Shift(day, night)
         assert compute_shift_window(facility, running, time_filters=windows).editable_until == deadline
