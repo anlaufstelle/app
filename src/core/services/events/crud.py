@@ -42,6 +42,7 @@ from core.services.events.fields import (
     stage_index,
 )
 from core.services.file_vault import delete_attachments_for
+from core.services.submitted_values import refuse_lost_values
 
 
 def finalize_staged_files(event, user, staged_by_slug, document_type):
@@ -184,6 +185,7 @@ def create_event(
     preserve_person_link=False,
     preserve_case_link=False,
     is_billable=None,
+    submitted=(),
 ):
     """Create an event + EventHistory(CREATE).
 
@@ -199,6 +201,9 @@ def create_event(
     Der normalisierte Schlüssel und der SHA-256-Fingerprint des Requests werden
     als persistenter DB-Backstop mitgeschrieben. Constraint und Hash fangen
     Duplikate sowie Payload-Kollisionen auch bei Cache-Ausfall ab.
+
+    ``submitted`` lists the filled inputs of a device transfer; one without a
+    field refuses the creation (:func:`refuse_lost_values`, Refs #3352).
     """
     from core.services.client.restriction import assert_processing_allowed
 
@@ -298,6 +303,7 @@ def create_event(
 
     _validate_contact_stage(document_type, client, is_anonymous)
 
+    refuse_lost_values(submitted, document_type, user)
     data_json = _validate_data_json(document_type, data_json)
 
     event = Event(
@@ -492,6 +498,7 @@ def update_event(
     *,
     idempotency=None,
     is_billable=None,
+    submitted=(),
     **kwargs,
 ):
     """Update an event + EventHistory(UPDATE).
@@ -513,6 +520,10 @@ def update_event(
     parallele Aenderung bleibt ein Konflikt; ein fehlender oder ungueltiger
     Versions-Token wird nie gerettet. Ohne Fingerabdruck (Default,
     JSON-/Offline-Replay) gilt der Versionsvertrag unveraendert.
+
+    ``submitted`` (Refs #3352) lists the filled inputs of a device transfer. One
+    without a field refuses the update, after the version check: the merge view
+    needs the current server state first.
 
     Allowlist (Refs #1789): ``**kwargs`` stays in the signature, but the set
     of allowed fields is **empty**. ``update_event`` was the last of the four
@@ -554,6 +565,7 @@ def update_event(
     previous_data, previous_billable = (
         Event.objects.for_facility(event.facility_id).values_list("data_json", "is_billable").get(pk=event.pk)
     )
+    refuse_lost_values(submitted, event.document_type, user, stored_record=event)
     # An event never changes its type, so values of removed assignments stay (Refs #3029).
     data_json = _validate_data_json(event.document_type, data_json, old_data=previous_data, keep_unassigned=True)
     if not module_enabled(event.facility, "file_vault"):

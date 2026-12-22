@@ -8,5 +8,5 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 <!-- translation-source: docs/adr/030-offline-sync-orchestration-replay-contract.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-10-10 -->
-<!-- source-hash: 270097339f01d121f73cf4f08de14ea67c76279c -->
+<!-- translation-date: 2026-12-20 -->
+<!-- source-hash: 50851a6d723ba08eaef3476a1a1fb7f71c64b4fc -->

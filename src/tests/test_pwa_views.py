@@ -933,7 +933,9 @@ class TestPrecachedShellBumpGuard:
     # the hold note (v103 above, also for the precached styles.css).
     # Refs #3316: the task filter changes only script contents. The templates and
     # APP_SHELL entries still match this pin, and v103 has not shipped yet.
-    _PINNED_SHELL_HASH = "2db74faf8ddf818d69ffaed65d1c157e471892dd2725507e7d6a20753dde98d7"
+    # Refs #3352: the person record and the conflict list explain a value without a
+    # field; v104 has not shipped yet, so only this hash moves.
+    _PINNED_SHELL_HASH = "f8b875db7037483cd9e1084efbd77790f8ee33df953b9eecde0d4f6923d66c3b"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

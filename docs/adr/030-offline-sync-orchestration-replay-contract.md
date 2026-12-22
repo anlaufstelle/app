@@ -33,6 +33,7 @@ Die fünf Mutations-Views (Event-/WorkItem-Create und -Update; seit #1419 auch W
 |---|---|---|---|
 | Versionskonflikt | 409 | `{error:"conflict", server_state:{…}, client_expected}` | `_wants_json_response` (Accept JSON **oder** HX-Request) |
 | Fehlender/leerer Token (JSON-Edit) | 409 | wie Konflikt, `error:"missing-token"`, `client_expected:null` | nur `_wants_json_response`; HTML-Pfad bleibt No-Op |
+| Ausgefüllter Wert ohne passendes Feld (#3352) | 422 | `{error:"invalid", errors:{"<gesendeter Name>":[{code:"field_unavailable"}]}}`, nie der Wert | **nur roher** `Accept: application/json`; nach Einrichtungs- und Versionsprüfung, unter derselben Schreibsperre wie das Speichern |
 | Ungültiges Formular | 422 | `{error:"invalid", errors:<form.errors.get_json_data()>}` | **nur roher** `Accept: application/json` (nicht HX); gilt Update **und** Create |
 | Ratelimit | 429 | leer | immer |
 | Erfolg (Replay-Protokoll 2) | 200 | `{"status":"saved","pk":…}` + Header `X-Offline-Replay-Result: saved` | nur `X-Offline-Replay: 2`; gesetzt **nach** festgeschriebenem Schreibvorgang bzw. Idempotenz-Treffer (#2289) |

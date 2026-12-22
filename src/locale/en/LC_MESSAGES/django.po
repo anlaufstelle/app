@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:03+0100\n"
+"POT-Creation-Date: 2026-12-22 03:50+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4272,7 +4272,11 @@ msgstr "This month (%(date)s)"
 msgid "Nächster Monat (%(date)s)"
 msgstr "Next month (%(date)s)"
 
-#: src/core/views/_json_contracts.py:97
+#: src/core/views/_json_contracts.py:138
+msgid "Dieses Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht gespeichert."
+msgstr "This field is no longer available. The entry was not saved."
+
+#: src/core/views/_json_contracts.py:166
 msgid "Idempotenz-Schlüssel wurde bereits mit anderem Inhalt verwendet."
 msgstr "Idempotency key has already been used with different content."
 
@@ -6435,6 +6439,19 @@ msgstr "Was deleted on the server or access was revoked"
 #: src/templates/core/events/conflict_list.html:9
 msgid "Vom Server als ungültig abgelehnt"
 msgstr "Rejected by the server as invalid"
+
+#: src/templates/core/clients/offline_detail.html:29
+#: src/templates/core/events/conflict_list.html:10
+msgid "Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät."
+msgstr "A field you filled in is no longer available. The entry was not transferred and stays on this device."
+
+#: src/templates/core/events/conflict_list.html:168
+msgid "Ohne den Wert speichern"
+msgstr "Save without the value"
+
+#: src/templates/core/events/conflict_list.html:149
+msgid "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
+msgstr "“Save without the value” sends the entry without the listed fields and removes their content from this device. Export it first if you still need it."
 
 #: src/templates/core/clients/offline_detail.html:11
 #: src/templates/core/events/conflict_list.html:10

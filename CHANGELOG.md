@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- **Offline-Eingaben bei entfallenem Feld** (#3352) — Steht ein offline ausgefülltes Feld beim Senden nicht mehr zur Verfügung, bleibt der Eintrag samt Wert unter „Nicht übertragbar“ auf dem Gerät, statt als gespeichert zu gelten. Dort lässt er sich exportieren, ohne den Wert speichern oder verwerfen.
 - **Verspätete Antworten stellen Offline-Personen nicht wieder her** (#3349) — Eine Antwort des Servers, die vor dem Entfernen einer Person vom Gerät angefordert wurde, speichert sie nicht mehr erneut, auch nicht aus einem zweiten Tab; das gilt nach Löschung, Widerruf, Ablauf, Abmelden und Entfernen durch die Nutzerin. Treffen zwei Antworten in umgekehrter Reihenfolge ein, bleibt der neuere Serverstand erhalten.
 - **Konten löschen in der Django-Administration** (#3331) — Verweisen Protokoll, Verlauf oder eine Aufbewahrungssperre auf ein Konto, nennt die Oberfläche den Grund und rät zum Deaktivieren; die Sammellöschung überspringt es. Löschungen und Sammelaktionen sind besser vor Blockaden durch gleichzeitige Vorgänge geschützt.
 - **MFA-Pflicht für mehrere Konten** (#3346) — Die Systemadministration kann die Zwei-Faktor-Anmeldung in der Benutzerliste wieder für mehrere Konten auf einmal verpflichtend setzen, auch über Einrichtungen hinweg und für Konten ohne Einrichtung. Bisher brach die Aktion mit einem Serverfehler ab.

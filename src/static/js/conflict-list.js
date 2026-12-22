@@ -10,7 +10,9 @@
  *     Retry/Verwerfen).
  *   - "Nicht übertragbar" (localStatus "dead"): permanent fehlgeschlagene
  *     Event-Replays (deadReason-Text, Retry/Verwerfen/Export) + Queue-Rows
- *     (deadReason-Text, Retry/Verwerfen).
+ *     (deadReason-Text, Retry/Verwerfen, Export for forms).
+ * An entry with a value whose field is gone (Refs #3352) can also be sent
+ * without that value. The button says so, and the page points to the export.
  * Export (ENT-OFFL-16 "lokale Notiz exportieren"): der entschluesselte
  * formData-Inhalt eines dead Events als Blob-Textdatei
  * `offline-notiz-<pk>.txt`. Verwerfen ist die einzige destruktive Aktion und
@@ -51,6 +53,7 @@
                 this._reasonText = {
                     "not-found": ds.reasonNotFound || "",
                     invalid: ds.reasonInvalid || "",
+                    "field-unavailable": ds.reasonFieldUnavailable || "",
                     "legal-hold": ds.reasonLegalHold || "",
                     forbidden: ds.reasonForbidden || "",
                     "unexpected-response": ds.reasonUnexpectedResponse || "",
@@ -163,10 +166,14 @@
                     noteText: "",
                     fieldErrors: [],
                     hasFieldErrors: false,
+                    canSendWithoutFields: false,
                     showEditCorrectionHint: false,
                 };
                 if (isDead) {
-                    item.reasonText = this._reasonText[data.deadReason] || "";
+                    item.canSendWithoutFields =
+                        (window.offlineStore?.unavailableFieldNames?.(data) || []).length > 0;
+                    const reason = item.canSendWithoutFields ? "field-unavailable" : data.deadReason;
+                    item.reasonText = this._reasonText[reason] || "";
                     item.noteText = this._buildNoteText(data.formData || {});
                     item.fieldErrors = this._deadFieldErrors(data.lastError);
                     item.hasFieldErrors = item.fieldErrors.length > 0;
@@ -180,7 +187,7 @@
                     // person's view would not offer "Bearbeiten" either). Events
                     // and tasks both keep that permission in the stored edit.
                     item.showEditCorrectionHint =
-                        data.deadReason === "invalid" && data.wasNew !== true && data.canEdit === true;
+                        reason === "invalid" && data.wasNew !== true && data.canEdit === true;
                 }
                 return item;
             },
@@ -201,15 +208,25 @@
                 const rows = [];
                 for (const field of Object.keys(parsed)) {
                     const codes = parsed[field];
-                    if (!/^[A-Za-z_][A-Za-z0-9_-]*$/.test(field) || !Array.isArray(codes) || !codes.length) {
+                    if (!/^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(field) || !Array.isArray(codes) || !codes.length) {
                         continue;
                     }
                     if (codes.some((code) => typeof code !== "string" || !/^[A-Za-z_][A-Za-z0-9_-]*$/.test(code))) {
                         continue;
                     }
-                    rows.push({ key: field, text: field + " (" + codes.join(", ") + ")" });
+                    const unavailable = codes.every((code) => code === "field_unavailable");
+                    rows.push(
+                        unavailable ? this._unavailableField(field) : { key: field, text: field + " (" + codes.join(", ") + ")" }
+                    );
                 }
                 return rows;
+            },
+
+            // Refs #3352: the reason already says what happened, so the name is
+            // enough. Task forms send a detail field that shares its key with a
+            // task column as "detail_<key>".
+            _unavailableField(name) {
+                return { key: name, text: name.replace(/^detail_/, "") };
             },
 
             _queueItem(q, isDead) {
@@ -230,9 +247,15 @@
                     serverStatusText: "",
                     serverSummaryText: "",
                     serverUpdatedAtFmt: "",
+                    fieldErrors: [],
+                    canSendWithoutFields: false,
+                    canExport: false,
                 };
                 if (isDead) {
                     item.reasonText = this._reasonText[q.deadReason] || "";
+                    item.fieldErrors = (q.unavailableFields || []).map((name) => this._unavailableField(name));
+                    item.canSendWithoutFields = q.deadReason === "field-unavailable";
+                    item.canExport = q.isForm === true;
                 }
                 const ci = q.conflictInfo;
                 if (!isDead && ci && ci.serverState && ci.serverState.updated_at) {
@@ -303,6 +326,31 @@
                 await this._act(() => window.offlineStore.retryDeadEvent(pk), this._labelRetried);
             },
 
+            // Refs #3352: send a refused entry without the values that have no
+            // field any more, and start the sync like "Erneut anwenden".
+            async sendDeadEventWithoutFields(pk) {
+                await this._act(async () => {
+                    await window.offlineStore.retryDeadEvent(pk, { withoutUnavailableFields: true });
+                    await this._startSync(window.offlineEdit?.replayAllModifiedEvents);
+                }, this._labelRetried);
+            },
+
+            async sendQueueEntryWithoutFields(id) {
+                await this._act(async () => {
+                    await window.offlineStore.retryQueueEntryWithoutUnavailableFields(id);
+                    await this._startSync(window.offlineQueue?.replayQueue);
+                }, this._labelRetried);
+            },
+
+            // Pages without syncOrchestrator (base.html) replay directly.
+            async _startSync(replay) {
+                if (window.syncOrchestrator && window.syncOrchestrator.requestSync) {
+                    window.syncOrchestrator.requestSync();
+                } else if (replay) {
+                    await replay();
+                }
+            },
+
             async discardDeadEvent(pk) {
                 await this._act(() => window.offlineStore.discardDeadEvent(pk), this._labelDiscarded, {
                     confirm: true,
@@ -321,11 +369,7 @@
             async reapplyQueueEntry(id) {
                 await this._act(async () => {
                     await window.offlineStore.reapplyQueueEntryWithServerVersion(id);
-                    if (window.syncOrchestrator && window.syncOrchestrator.requestSync) {
-                        window.syncOrchestrator.requestSync();
-                    } else if (window.offlineQueue && window.offlineQueue.replayQueue) {
-                        await window.offlineQueue.replayQueue();
-                    }
+                    await this._startSync(window.offlineQueue?.replayQueue);
                 }, this._labelRetried);
             },
 
@@ -344,13 +388,31 @@
             // Replay-Queue), dann der Download.
             exportNote(item) {
                 if (!window.confirm(this._confirmExportText)) return;
-                this._auditNoteExport(item.pk);
+                this._downloadNote(item.pk, item.pk, item.noteText);
+            },
+
+            // Refs #3352: the same deliberate, logged export for a refused form.
+            // Its content is decrypted only after the confirmation.
+            async exportQueueEntry(id) {
+                if (!window.confirm(this._confirmExportText)) return;
                 try {
-                    const blob = new Blob([item.noteText || ""], { type: "text/plain" });
+                    const { url, formData } = await window.offlineStore.getQueuedForm(id);
+                    // A creation has no record on the server yet.
+                    const pk = new URL(url, window.location.origin).pathname.match(/\/([0-9a-f-]{36})\//i)?.[1] || "";
+                    this._downloadNote(pk, pk || "entwurf-" + id, this._buildNoteText(formData));
+                } catch (_e) {
+                    this._setFeedback(this._labelActionFailed, "error");
+                }
+            },
+
+            _downloadNote(pk, fileKey, text) {
+                this._auditNoteExport(pk);
+                try {
+                    const blob = new Blob([text || ""], { type: "text/plain" });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement("a");
                     a.href = url;
-                    a.download = "offline-notiz-" + item.pk + ".txt";
+                    a.download = "offline-notiz-" + fileKey + ".txt";
                     document.body.appendChild(a);
                     a.click();
                     a.remove();

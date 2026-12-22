@@ -27,12 +27,14 @@ import uuid
 from contextlib import suppress
 
 import pytest
+from playwright.sync_api import expect
 
 from ._helpers import SHELL_TIMEOUT_SECONDS, run_child, wait_until
 from ._helpers import do_real_login as _do_real_login
 from ._helpers import python_bin as _python
 from ._helpers import track_console_errors as _track_console_errors
 from ._helpers import wait_for_active_service_worker as _wait_for_active_service_worker
+from .test_attachment_versioning_stage_b import _make_pdf_file
 
 pytestmark = pytest.mark.e2e
 
@@ -92,6 +94,56 @@ def _bump_server_event(e2e_env, event_pk, notiz="Server-Aenderung"):
         f" e.data_json = dict(e.data_json or {{}}, notiz='{notiz}');"
         " e.save()",
     )
+
+
+def _seed_task(e2e_env, client_pk):
+    return _shell(
+        e2e_env,
+        "from core.models import Client, User, WorkItem;"
+        f" c = Client.objects.get(pk='{client_pk}');"
+        " u = User.objects.get(username='miriam');"
+        " print(WorkItem.objects.create(facility=c.facility, client=c, created_by=u, title='Rückruf').pk)",
+    )[-1]
+
+
+def _seed_file_event(e2e_env, client_pk):
+    """A contact whose own type has the ``notiz`` field and a file field; returns (event, file slug)."""
+    suffix = uuid.uuid4().hex[:8]
+    lines = _shell(
+        e2e_env,
+        "from core.models import Client, DocumentType, DocumentTypeField, Event, FieldTemplate, User;"
+        " from django.utils import timezone;"
+        f" c = Client.objects.get(pk='{client_pk}'); f = c.facility;"
+        " u = User.objects.get(username='miriam');"
+        f" dt = DocumentType.objects.create(facility=f, name='E2E-Merge-{suffix}', sensitivity='normal');"
+        " note = FieldTemplate.objects.get(facility=f, slug='notiz');"
+        f" scan = FieldTemplate.objects.create(facility=f, name='e2e-scan-{suffix}', field_type='file',"
+        "  sensitivity='normal');"
+        " DocumentTypeField.objects.create(document_type=dt, field_template=note, sort_order=0);"
+        " DocumentTypeField.objects.create(document_type=dt, field_template=scan, sort_order=1);"
+        " e = Event.objects.create(facility=f, client=c, document_type=dt, occurred_at=timezone.now(),"
+        "  data_json={'notiz': 'Originalwert'}, created_by=u);"
+        " print(e.pk); print(scan.slug)",
+    )
+    return lines[-2], lines[-1]
+
+
+def _retire_type_of(e2e_env, event_pk):
+    _shell(
+        e2e_env,
+        "from core.models import DocumentType;"
+        f" DocumentType.objects.filter(events__pk='{event_pk}').update(is_active=False)",
+    )
+
+
+def _stored_file(e2e_env, event_pk, slug):
+    """The file marker of the contact and the number of files that are not deleted."""
+    return _shell(
+        e2e_env,
+        "from core.models import Event;"
+        f" e = Event.objects.get(pk='{event_pk}');"
+        f" print(e.data_json.get('{slug}')); print(e.attachments.filter(deleted_at__isnull=True).count())",
+    )[-2:]
 
 
 def _server_client_event_notes(e2e_env, client_pk):
@@ -234,6 +286,18 @@ def _edit_notiz_offline(page, event_pk, value):
     )
     # An existing unsynced badge alone does not prove that a re-edit finished.
     page.locator("[data-testid='event-unsynced-badge']").first.wait_for(state="visible", timeout=10000)
+
+
+def _merge_conflict(page, base_url, pk, *, server_rows):
+    """Choose "Server" in the named rows of the merge view, leave the others and send."""
+    page.goto(f"{base_url}/offline/conflicts/{pk}/", wait_until="domcontentloaded")
+    rows = page.get_by_test_id("conflict-row")
+    expect(rows.first).to_be_visible(timeout=10000)
+    for name in server_rows:
+        row = rows.filter(has=page.get_by_role("cell", name=name, exact=True))
+        row.get_by_test_id("conflict-choice").select_option("server")
+    page.get_by_test_id("conflict-merge").click()
+    expect(page.get_by_test_id("conflict-resolved")).to_be_visible(timeout=15000)
 
 
 # ---------------------------------------------------------------------------
@@ -1081,6 +1145,79 @@ class TestOfflineEditReplay:
             with suppress(Exception):
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
             context.close()
+
+    def test_merge_of_a_task_accepts_the_server_status(self, browser, base_url, e2e_env):
+        """Refs #3352: the merge view lists the status of a task, which its edit form cannot change."""
+        client_pk, _ = _seed_client_with_event(e2e_env)
+        task_pk = _seed_task(e2e_env, client_pk)
+        context = browser.new_context(locale="de-DE")
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        try:
+            _do_real_login(page, base_url)
+            assert _cache_bundle(page, client_pk)["ok"]
+            _open_offline_detail(page, base_url, client_pk)
+            _go_offline(page)
+            page.get_by_test_id(f"offline-wi-edit-btn-{task_pk}").click()
+            form = page.get_by_test_id("offline-wi-edit-form")
+            form.get_by_test_id("offline-wi-input-title").fill("Eigener Titel")
+            form.get_by_test_id("offline-wi-edit-save").click()
+            expect(page.get_by_test_id("workitem-unsynced-badge")).to_be_visible(timeout=10000)
+            _shell(
+                e2e_env,
+                "from core.models import WorkItem;"
+                f" t = WorkItem.objects.get(pk='{task_pk}');"
+                " t.status = 'in_progress'; t.priority = 'urgent'; t.save()",
+            )
+            _go_online(page)
+            expect(page.get_by_test_id("workitem-conflict-badge")).to_be_visible(timeout=20000)
+
+            _merge_conflict(page, base_url, task_pk, server_rows=["priority", "status"])
+
+            task = _shell(
+                e2e_env,
+                "from core.models import WorkItem;"
+                f" t = WorkItem.objects.get(pk='{task_pk}'); print(t.title); print(t.priority); print(t.status)",
+            )[-3:]
+            assert task == ["Eigener Titel", "urgent", "in_progress"]
+        finally:
+            with suppress(Exception):
+                page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+            context.close()
+
+    def test_merge_of_a_contact_keeps_its_file(self, browser, base_url, e2e_env, tmp_path):
+        """Refs #3352: a stored file is part of the server version, but no text to send back."""
+        client_pk, _ = _seed_client_with_event(e2e_env)
+        event_pk, slug = _seed_file_event(e2e_env, client_pk)
+        context = browser.new_context(locale="de-DE")
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        try:
+            _do_real_login(page, base_url)
+            page.goto(f"{base_url}/events/{event_pk}/edit/", wait_until="domcontentloaded")
+            page.locator(f"input[name='{slug}']").set_input_files(_make_pdf_file(tmp_path, "scan.pdf"))
+            page.get_by_role("button", name="Änderungen speichern").click()
+            page.wait_for_url(f"{base_url}/events/{event_pk}/", timeout=15000)
+            stored = _stored_file(e2e_env, event_pk, slug)
+            assert "__files__" in stored[0] and stored[1] == "1", stored
+
+            assert _cache_bundle(page, client_pk)["ok"]
+            _open_offline_detail(page, base_url, client_pk)
+            _go_offline(page)
+            _edit_notiz_offline(page, event_pk, "Lokaler Wert")
+            _bump_server_event(e2e_env, event_pk, "Server-Wert")
+            _go_online(page)
+            expect(page.get_by_test_id("event-conflict-badge").first).to_be_visible(timeout=20000)
+
+            _merge_conflict(page, base_url, event_pk, server_rows=[slug])
+
+            assert _server_notiz(e2e_env, event_pk) == "Lokaler Wert"
+            assert _stored_file(e2e_env, event_pk, slug) == stored
+        finally:
+            with suppress(Exception):
+                page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+            context.close()
+            _retire_type_of(e2e_env, event_pk)
 
 
 # ── Edit-Replay-Robustheit: 429-Batch-Abbruch, dead-Letter, Token-Fallback ──

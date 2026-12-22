@@ -12,6 +12,15 @@ from core.services.dynamic_data import (
 )
 from core.services.file_vault import safe_decrypt
 
+WORKITEM_DETAIL_NAMES = {slug: f"detail_{slug}" for slug in ("priority", "recurrence")}
+
+
+def detail_input_name(entity_type, slug):
+    # Existing task types can have these slugs. Only the submitted name changes.
+    if entity_type == "workitem":
+        return WORKITEM_DETAIL_NAMES.get(slug, slug)
+    return slug
+
 
 def visible_stored_details(record, user):
     """Filter ciphertext by the source type and field protection before decryption."""

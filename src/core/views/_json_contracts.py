@@ -22,9 +22,21 @@ Inline-``accept = (...).lower(); if "application/json" in accept: …`` wird
 in diesem Task neu.
 """
 
+from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.http import JsonResponse
 from django.utils.translation import gettext_lazy as _
+
+from core.services.submitted_values import CHECKED, SubmittedValue
+
+#: Inputs any queued form can carry beside its fields (Refs #3352). A new hidden
+#: input belongs here or in the list of its view, otherwise its transfer is refused.
+TRANSPORT_INPUTS = frozenset(
+    {"csrfmiddlewaretoken", "next", "idempotency_key", "expected_updated_at", "expected_form_state"}
+)
+_ATTACHMENT_REMOVE_SUFFIX = "__remove"
+_ATTACHMENT_REMOVE_PREFIX = "__remove_checkbox__"
+_ATTACHMENT_REPLACE_INFIX = "__replace__"
 
 
 def _wants_json_response(request) -> bool:
@@ -72,6 +84,63 @@ def _invalid_form_response(form):
     """
     return JsonResponse(
         {"error": "invalid", "errors": form.errors.get_json_data()},
+        status=422,
+    )
+
+
+def submitted_values(request, data_form, *, controls=()) -> tuple[SubmittedValue, ...]:
+    """List the filled inputs of a raw JSON request beside its ``controls`` (Refs #3352).
+
+    Returns nothing for any other caller: only a device deletes its copy after
+    the answer. Empty text, blanks and an unset checkbox (``false``) carry no
+    input. An input counts as read only if ``data_form`` takes over all of it; a
+    field that was recreated with another type can keep its key and still drop
+    the value.
+    """
+    if not _wants_raw_json_response(request):
+        return ()
+    fields = {data_form.add_prefix(slug): field for slug, field in data_form.fields.items()}
+    controls = TRANSPORT_INPUTS | set(controls)
+    submitted = []
+    for name, raw in request.POST.lists():
+        values = tuple(value for value in raw if value.strip() not in ("", "false"))
+        if not values or (name in controls and name not in fields):
+            continue
+        owner = name.removeprefix(_ATTACHMENT_REMOVE_PREFIX).removesuffix(_ATTACHMENT_REMOVE_SUFFIX)
+        read = _reads_text(fields.get(name), raw, values) if owner == name else owner in fields
+        submitted.append(SubmittedValue(name, owner, values, read))
+    for name in request.FILES:
+        owner = name.partition(_ATTACHMENT_REPLACE_INFIX)[0]
+        read = isinstance(fields.get(owner), forms.FileField) and name in data_form.files
+        submitted.append(SubmittedValue(name, owner, (), read))
+    return tuple(submitted)
+
+
+def _reads_text(field, raw, values) -> bool:
+    if field is None or isinstance(field, forms.FileField):
+        return False
+    if getattr(field.widget, "allow_multiple_selected", False):
+        return True
+    if isinstance(field, forms.BooleanField) and not {value.strip().lower() for value in values} <= CHECKED:
+        # A checkbox turns any other text into "yes".
+        return False
+    # A single-valued field takes the last input only.
+    return set(values) == {raw[-1]}
+
+
+def values_not_stored_response(error):
+    """Refuse a transfer whose values have no field any more (Refs #3352).
+
+    The same 422 envelope as an invalid form, keyed by the submitted names. It
+    names no reason and never repeats a value: a removed, a restricted and an
+    unknown field look the same.
+    """
+    message = _("Dieses Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht gespeichert.")
+    return JsonResponse(
+        {
+            "error": "invalid",
+            "errors": {name: [{"message": message, "code": "field_unavailable"}] for name in error.names},
+        },
         status=422,
     )
 

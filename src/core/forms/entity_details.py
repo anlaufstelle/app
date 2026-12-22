@@ -10,22 +10,17 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.dynamic import DynamicDataForm
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type
 from core.services.dynamic_data import decrypt_dynamic_text_data, merge_dynamic_data, remove_restricted_fields
-from core.services.entity_details import changes_hidden_source_values, visible_stored_details
-
-WORKITEM_DETAIL_NAMES = {slug: f"detail_{slug}" for slug in ("priority", "recurrence")}
-
-
-def _detail_name(entity_type, slug):
-    # Existing task types can have these slugs. Only the submitted name changes.
-    if entity_type == "workitem":
-        return WORKITEM_DETAIL_NAMES.get(slug, slug)
-    return slug
+from core.services.entity_details import (
+    changes_hidden_source_values,
+    detail_input_name,
+    visible_stored_details,
+)
 
 
 class _DetailForm(DynamicDataForm):
     def add_prefix(self, field_name):
         if self.document_type:
-            field_name = _detail_name(self.document_type.entity_type, field_name)
+            field_name = detail_input_name(self.document_type.entity_type, field_name)
         return super().add_prefix(field_name)
 
 
@@ -62,10 +57,14 @@ class EntityDetailsMixin(forms.ModelForm):
         except (ValidationError, ValueError):
             self.details_type = None
         slugs = self.details_type.fields.values_list("field_template__slug", flat=True) if self.details_type else []
+        if entity_type == "workitem" and not self.instance._state.adding:
+            # In an edit without the type this key is the task's own status, which
+            # older scripts send back from the merge view (Refs #3352).
+            slugs = (slug for slug in slugs if slug != "status")
         self.details_preserve = (
             self.is_bound
             and self.add_prefix("document_type") not in self.details_original_keys
-            and not any(_detail_name(entity_type, slug) in self.data for slug in slugs)
+            and not any(detail_input_name(entity_type, slug) in self.data for slug in slugs)
         )
         initial = initial_data if initial_data is not None else decrypt_dynamic_text_data(self.details_visible_old_data)
         data = self.data if self.is_bound and not self.details_preserve else None

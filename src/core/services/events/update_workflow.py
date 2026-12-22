@@ -56,6 +56,7 @@ from core.services.events.crud import (
     update_event,
 )
 from core.services.events.idempotency import EventEditIdempotency
+from core.services.submitted_values import SubmittedValue
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,8 @@ class EventUpdateInput:
     comma-separated entry ids to remove.
 
     ``expected_updated_at``/``expected_form_state`` and
-    ``require_version_token`` are handed to ``update_event`` unchanged.
+    ``require_version_token`` are handed to ``update_event`` unchanged, and so
+    is ``submitted``, the filled inputs of a device transfer (Refs #3352).
     """
 
     data_json: dict
@@ -85,6 +87,7 @@ class EventUpdateInput:
     require_version_token: bool = False
     idempotency: EventEditIdempotency | None = None
     is_billable: bool | None = None
+    submitted: tuple[SubmittedValue, ...] = ()
 
 
 def removal_actions(form_data: Mapping[str, Any]) -> dict[str, str]:
@@ -174,6 +177,7 @@ def update_event_with_attachments(event, user, update: EventUpdateInput):
                     require_version_token=update.require_version_token,
                     idempotency=update.idempotency,
                     is_billable=update.is_billable,
+                    submitted=update.submitted,
                 )
                 apply_attachment_changes(
                     event,

@@ -479,8 +479,10 @@
         const occurredAt = opts.occurredAt || previous.occurredAt || (wasNew ? existing.occurredAt || "" : "");
         // An unsent draft keeps the values of fields the form no longer offers,
         // for example a field the person may no longer read after a fresh copy.
-        // They are the person's own input and go out with the next replay;
-        // dropping them would lose the input and empty the field on the server
+        // They are the person's input or unchanged server values the form was
+        // prefilled with when it was opened. Both go out with the next replay,
+        // where the version check refuses them if the record changed since.
+        // Dropping them would lose the input and empty the field on the server
         // once it is editable again (Refs #3316).
         const values = Object.assign(Object.create(null), formData);
         const draft = existing && existing.localStatus !== "clean" ? existing.data && existing.data.formData : null;
@@ -607,15 +609,19 @@
     }
 
     function _appendFormFields(form, fd, workitem = false) {
+        // Tasks stored before task types can still hold the removed description
+        // column. With a task type, the same key is one of its fields (Refs #3352).
+        const skipDescription = workitem && !fd?.document_type;
         for (const [key, value] of Object.entries(fd || {})) {
-            if (workitem && key === "description") continue;
+            if (skipDescription && key === "description") continue;
             if (value === null || value === undefined) continue;
             if (Array.isArray(value)) {
                 for (const item of value) {
                     if (item === null || item === undefined) continue;
                     form.append(key, String(item));
                 }
-            } else {
+            } else if (typeof value !== "object") {
+                // A file marker is no text; older drafts can still hold one (Refs #3352).
                 form.append(key, String(value));
             }
         }
@@ -625,9 +631,22 @@
      * Refs #2187/#2720: Keep only field names and error codes for the
      * dead-letter detail; server messages can contain input values.
      */
-    // A hold needs a deliberate retry even when the first POST was interactive.
+    function _rejectionReason(codes) {
+        if (codes.__all__?.includes("active_legal_hold")) return "legal-hold";
+        // Refs #3352: a filled value has no field on the server any more.
+        if (Object.values(codes).some((list) => list.includes("field_unavailable"))) return "field-unavailable";
+        return "invalid";
+    }
+
+    // A hold or a missing field needs a deliberate decision in the conflict
+    // list, even when the first POST was interactive. Only a plain validation
+    // error can be corrected in a form that is still open.
+    function _mustKeepRejected(codes, options) {
+        return options?.replay === true || _rejectionReason(codes) !== "invalid";
+    }
+
     async function _keepRejectedDraft(record, codes, statusCode) {
-        const reason = codes.__all__?.includes("active_legal_hold") ? "legal-hold" : "invalid";
+        const reason = _rejectionReason(codes);
         await _store().markEventDead(record.pk, reason, JSON.stringify(codes));
         _fireCountEvent();
         return { status: "dead", deadReason: reason, errors: codes, statusCode };
@@ -721,7 +740,7 @@
             const fieldErrors = (body && body.errors) || {};
             // Other immediate validation errors remain on the form for correction.
             const errorCodes = _errorCodesOnly(fieldErrors);
-            if (options?.replay === true || errorCodes.__all__?.includes("active_legal_hold")) {
+            if (_mustKeepRejected(errorCodes, options)) {
                 return _keepRejectedDraft(record, errorCodes, response.status);
             }
             return { status: "invalid", errors: fieldErrors };
@@ -910,6 +929,9 @@
 
         const form = new URLSearchParams();
         _appendFormFields(form, record.data && record.data.formData, _isWorkItemRecord(record));
+        // An edited task carries no details, so this is its own status from an
+        // older merge. It is changed by its own action only (Refs #3352).
+        if (_isWorkItemRecord(record)) form.delete("status");
         // Refs #1109 (F-07): Token mitschicken, damit der Server-Konflikt-Check
         // greift. Fehlt er am Record (z.B. ein vor diesem Fix angelegter Edit),
         // einmalig aus dem gecachten Bundle-Event nachladen.
@@ -1033,7 +1055,7 @@
             // "Nicht uebertragbar", with only field names and error codes as
             // detail.
             const errorCodes = _errorCodesOnly(fieldErrors);
-            if (options?.replay === true || errorCodes.__all__?.includes("active_legal_hold")) {
+            if (_mustKeepRejected(errorCodes, options)) {
                 return _keepRejectedDraft(record, errorCodes, response.status);
             }
             // With a visible form: keep it as "modified" and report the errors

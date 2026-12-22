@@ -303,8 +303,13 @@
      * Refs #2789: this holds after `not-found` too. A disabled module answers
      * the create route with 404; the edit route of a local key never exists,
      * while the create route works again once the module is back on.
+     *
+     * Refs #3352: ``withoutUnavailableFields`` drops the values the server has
+     * no field for and releases the rest. A creation keeps its idempotency key,
+     * so a repeated transfer still creates one entry. An edit gets a new key for
+     * its new content and keeps its version token.
      */
-    async function retryDeadEvent(pk) {
+    async function retryDeadEvent(pk, { withoutUnavailableFields = false } = {}) {
         const crypto = _crypto();
         const existing = await db.events.get(pk);
         if (!existing) throw new Error("NoEventToRetry:" + pk);
@@ -318,6 +323,14 @@
         }
         const backToNew = envelope.wasNew === true;
         const nextStatus = backToNew ? "new" : "modified";
+        if (withoutUnavailableFields) {
+            const names = unavailableFieldNames(envelope);
+            if (existing.localStatus !== "dead" || !names.length) throw new Error("NoUnavailableFields");
+            envelope.formData = { ...envelope.formData };
+            for (const name of names) delete envelope.formData[name];
+            delete envelope.lastError;
+            if (envelope.editIdempotencyKey) envelope.editIdempotencyKey = window.crypto.randomUUID();
+        }
         delete envelope.deadReason;
         await db.events.put({
             ...existing,
@@ -325,6 +338,24 @@
             data: await crypto.encryptPayload(envelope, _aad("events", existing.pk)),
         });
         return nextStatus;
+    }
+
+    /*
+     * Refs #3352: the inputs of a refused entry that have no field on the
+     * server. ``lastError`` holds field names and error codes only. The codes
+     * decide, not ``deadReason``: the first sync after an update can still run
+     * with the previous scripts, which store such a refusal as "invalid".
+     */
+    function unavailableFieldNames(envelope) {
+        let codes;
+        try {
+            codes = JSON.parse(envelope.lastError) || {};
+        } catch (_e) {
+            return [];
+        }
+        return Object.keys(envelope.formData || {}).filter(
+            (name) => Object.hasOwn(codes, name) && Array.isArray(codes[name]) && codes[name].includes("field_unavailable"),
+        );
     }
 
     async function discardDeadEvent(pk) {
@@ -469,8 +500,14 @@
             // WORKITEM_STATUS. Weiterhin KEIN Roh-Body an die UI; bei Status-
             // Rows zusaetzlich der Ziel-Status aus dem gequeuten Body.
             const patterns = (typeof self !== "undefined" && self.URL_PATTERNS) || null;
-            if (entry.localStatus === "dead" && r.data?.rejectedByHold === true) {
-                entry.deadReason = "legal-hold";
+            if (entry.localStatus === "dead") {
+                // The readable row only says "invalid". A hold and the names of
+                // missing fields stay in the encrypted part (Refs #3352).
+                entry.deadReason = r.deadReason || "";
+                entry.unavailableFields = r.data?.unavailableFields || [];
+                if (entry.unavailableFields.length) entry.deadReason = "field-unavailable";
+                if (r.data?.rejectedByHold === true) entry.deadReason = "legal-hold";
+                entry.isForm = _isQueuedForm(r.url, patterns);
             }
             const conflict = (r.data && r.data.conflict) || null;
             const serverState = (conflict && conflict.serverState) || null;
@@ -508,6 +545,51 @@
      */
     async function retryQueueEntry(id) {
         return db.queue.update(id, { localStatus: null, retryAfter: 0, attempts: 0 });
+    }
+
+    function _isQueuedForm(url, patterns) {
+        return ["EVENT_NEW", "EVENT_EDIT", "WORKITEM_NEW", "WORKITEM_EDIT"].some((name) =>
+            patterns?.matchesPath?.(patterns[name], url || "")
+        );
+    }
+
+    // Inputs of a queued form that carry no documentation (Refs #3352).
+    const _FORM_CONTROLS = new Set([
+        "csrfmiddlewaretoken", "next", "idempotency_key", "expected_updated_at", "expected_form_state",
+        "_autosave_token", "_save_and_new",
+    ]);
+
+    /*
+     * Refs #3352: the inputs of a refused form for the text export the person
+     * asked for. A repeated name becomes a list, like in an offline draft.
+     */
+    async function getQueuedForm(id) {
+        const row = await getDecrypted("queue", id);
+        if (!row) throw new Error("QueueRowNotFound");
+        const params = new URLSearchParams(row.data?.body || "");
+        const formData = Object.create(null);
+        for (const name of new Set(params.keys())) {
+            const values = params.getAll(name).filter((value) => value !== "");
+            if (_FORM_CONTROLS.has(name) || !values.length) continue;
+            formData[name] = values.length > 1 ? values : values[0];
+        }
+        return { url: row.url, formData: formData };
+    }
+
+    /*
+     * User decision for a refused form (Refs #3352): remove the values the
+     * server has no field for and release the rest. The idempotency key stays,
+     * so a repeated transfer still creates one entry.
+     */
+    async function retryQueueEntryWithoutUnavailableFields(id) {
+        const row = await getDecrypted("queue", id);
+        const names = row?.data?.unavailableFields || [];
+        if (row?.localStatus !== "dead" || !names.length) throw new Error("NoUnavailableFields");
+        const params = new URLSearchParams(row.data.body || "");
+        for (const name of names) params.delete(name);
+        const data = { ...row.data, body: params.toString() };
+        delete data.unavailableFields;
+        return putEncrypted("queue", { ...row, data, localStatus: null, retryAfter: 0, attempts: 0, lastError: "" });
     }
 
     async function discardQueueEntry(id) {
@@ -768,12 +850,15 @@
         markEventDead: markEventDead,
         listDeadEvents: listDeadEvents,
         retryDeadEvent: retryDeadEvent,
+        unavailableFieldNames: unavailableFieldNames,
         discardDeadEvent: discardDeadEvent,
         // Refs #1351/#1384 — generische Queue: Listing + Nutzeraktionen (M8/Task 4)
         listQueueEntries: listQueueEntries,
         listTallyQueueState: listTallyQueueState,
         enqueueStatusChange: enqueueStatusChange,
         retryQueueEntry: retryQueueEntry,
+        retryQueueEntryWithoutUnavailableFields: retryQueueEntryWithoutUnavailableFields,
+        getQueuedForm: getQueuedForm,
         reapplyQueueEntryWithServerVersion: reapplyQueueEntryWithServerVersion,
         discardQueueEntry: discardQueueEntry,
         countQueueByStatus: countQueueByStatus,

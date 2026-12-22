@@ -1,0 +1,138 @@
+{
+    "updated_at": "2026-10-09T10:00:00+00:00",
+    "task": {
+        "draft": {
+            "item_type": "task",
+            "title": "Local task",
+            "priority": "urgent",
+            "due_date": "",
+            "remind_at": "",
+            "recurrence": "none",
+            "assigned_to": "",
+            "due_time": ""
+        },
+        "server_state": {
+            "title": "Server task",
+            "item_type": "hint",
+            "priority": "important",
+            "due_date": "2026-11-02",
+            "due_time": "09:05",
+            "remind_at": "2026-11-01",
+            "recurrence": "weekly",
+            "assigned_to": "55005500",
+            "status": "in_progress",
+            "updated_at": "2026-10-09T10:00:00+00:00"
+        },
+        "mixed": ["due_date", "due_time", "remind_at", "status"],
+        "sent": {
+            "server": [
+                ["assigned_to", "55005500"],
+                ["due_date", "2026-11-02"],
+                ["due_time", "09:05"],
+                ["item_type", "hint"],
+                ["priority", "important"],
+                ["recurrence", "weekly"],
+                ["remind_at", "2026-11-01"],
+                ["title", "Server task"],
+                ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
+            ],
+            "local": [
+                ["assigned_to", ""],
+                ["due_date", ""],
+                ["due_time", ""],
+                ["item_type", "task"],
+                ["priority", "urgent"],
+                ["recurrence", "none"],
+                ["remind_at", ""],
+                ["title", "Local task"],
+                ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
+            ],
+            "mixed": [
+                ["assigned_to", ""],
+                ["due_date", "2026-11-02"],
+                ["due_time", "09:05"],
+                ["item_type", "task"],
+                ["priority", "urgent"],
+                ["recurrence", "none"],
+                ["remind_at", "2026-11-01"],
+                ["title", "Local task"],
+                ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
+            ]
+        },
+        "added_by_older_scripts": [["status", "in_progress"]]
+    },
+    "contact": {
+        "draft": {
+            "amount": "15",
+            "at": "11:45",
+            "choice": "b",
+            "choices": ["b", "a"],
+            "day": "2026-12-02",
+            "flag": false,
+            "note": "Local note",
+            "site": "https://example.org/local"
+        },
+        "server_state": {
+            "data_json": {
+                "amount": 20,
+                "at": "10:30:00",
+                "choice": "a",
+                "choices": ["a", "c"],
+                "day": "2026-12-01",
+                "flag": true,
+                "note": "Server note\nsecond line",
+                "scan": { "__files__": true, "entries": [{ "id": "66666666-6666-4666-8666-666666666666", "sort": 0 }] },
+                "site": "https://example.org/server"
+            },
+            "field_options": {
+                "choices": [
+                    { "value": "a", "label": "A" },
+                    { "value": "b", "label": "B" },
+                    { "value": "c", "label": "C" }
+                ]
+            },
+            "updated_at": "2026-10-09T10:00:00+00:00",
+            "document_type_name": "Consultation"
+        },
+        "mixed": ["choices", "flag", "note", "scan"],
+        "sent": {
+            "server": [
+                ["amount", "20"],
+                ["at", "10:30:00"],
+                ["choice", "a"],
+                ["choices", "a"],
+                ["choices", "c"],
+                ["day", "2026-12-01"],
+                ["flag", "true"],
+                ["note", "Server note\nsecond line"],
+                ["site", "https://example.org/server"],
+                ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
+            ],
+            "local": [
+                ["amount", "15"],
+                ["at", "11:45"],
+                ["choice", "b"],
+                ["choices", "b"],
+                ["choices", "a"],
+                ["day", "2026-12-02"],
+                ["flag", "false"],
+                ["note", "Local note"],
+                ["site", "https://example.org/local"],
+                ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
+            ],
+            "mixed": [
+                ["amount", "15"],
+                ["at", "11:45"],
+                ["choice", "b"],
+                ["choices", "a"],
+                ["choices", "c"],
+                ["day", "2026-12-02"],
+                ["flag", "true"],
+                ["note", "Server note\nsecond line"],
+                ["site", "https://example.org/local"],
+                ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
+            ]
+        },
+        "added_by_older_scripts": [["scan", "[object Object]"]]
+    }
+}

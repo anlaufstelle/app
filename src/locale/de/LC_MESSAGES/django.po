@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-21 21:03+0100\n"
+"POT-Creation-Date: 2026-12-22 03:50+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4308,7 +4308,11 @@ msgstr "Dieser Monat (%(date)s)"
 msgid "Nächster Monat (%(date)s)"
 msgstr "Nächster Monat (%(date)s)"
 
-#: src/core/views/_json_contracts.py:97
+#: src/core/views/_json_contracts.py:138
+msgid "Dieses Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht gespeichert."
+msgstr "Dieses Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht gespeichert."
+
+#: src/core/views/_json_contracts.py:166
 msgid "Idempotenz-Schlüssel wurde bereits mit anderem Inhalt verwendet."
 msgstr "Idempotenz-Schlüssel wurde bereits mit anderem Inhalt verwendet."
 
@@ -6484,6 +6488,19 @@ msgstr "Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen"
 #: src/templates/core/events/conflict_list.html:9
 msgid "Vom Server als ungültig abgelehnt"
 msgstr "Vom Server als ungültig abgelehnt"
+
+#: src/templates/core/clients/offline_detail.html:29
+#: src/templates/core/events/conflict_list.html:10
+msgid "Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät."
+msgstr "Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät."
+
+#: src/templates/core/events/conflict_list.html:168
+msgid "Ohne den Wert speichern"
+msgstr "Ohne den Wert speichern"
+
+#: src/templates/core/events/conflict_list.html:149
+msgid "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
+msgstr "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
 
 #: src/templates/core/clients/offline_detail.html:11
 #: src/templates/core/events/conflict_list.html:10

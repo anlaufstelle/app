@@ -747,8 +747,11 @@ def _locked_workitems(workitems, user, *, protect_dynamic=False):
 
 
 @transaction.atomic
-def create_workitem(facility, user, *, client=None, preserve_person_link=False, **data):
+def create_workitem(facility, user, *, client=None, preserve_person_link=False, submitted=(), **data):
     """Create a work item with activity and audit logging.
+
+    ``submitted`` lists the filled inputs of a device transfer; one without a
+    field refuses the creation (:func:`refuse_lost_values`, Refs #3352).
 
     Art.-18-Gate (Refs #2045): eine neue Aufgabe zu einer eingeschraenkten
     Person ist neue inhaltliche Verarbeitung.
@@ -762,6 +765,7 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
     from core.services.client.restriction import assert_processing_allowed
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
     from core.services.dynamic_protection import lock_dynamic_protection
+    from core.services.submitted_values import refuse_lost_values
 
     facility_id = getattr(facility, "pk", facility)
     _assert_actor_in_facility(user, facility_id)
@@ -784,6 +788,7 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
     data["document_type"] = resolve_entity_document_type(
         facility, data.get("document_type"), entity_type=DocumentType.EntityType.WORKITEM, use_default=True
     )
+    refuse_lost_values(submitted, data["document_type"], user)
     data["data_json"] = clean_dynamic_data(
         facility,
         data.get("document_type"),
@@ -818,6 +823,7 @@ def update_workitem(
     require_version_token=False,
     expected_form_state=None,
     confirm_data_loss=False,
+    submitted=(),
     **fields,
 ):
     """Update allowed task fields with activity and audit logging.
@@ -839,6 +845,10 @@ def update_workitem(
     changes to any editable field remain conflicts. Without a fingerprint,
     JSON and offline replay retain the original version contract.
 
+    ``submitted`` (Refs #3352) lists the filled inputs of a device transfer. One
+    without a field refuses the update, after the version check: the merge view
+    needs the current server state first.
+
     Client pinning (Refs #1786): an unassigned task may be associated with a
     client later. An existing client cannot be changed or removed: titles and
     dynamic values may contain personal details, and no later pruning would
@@ -850,6 +860,7 @@ def update_workitem(
     from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
     from core.services.dynamic_protection import lock_dynamic_protection
     from core.services.security import check_version_conflict
+    from core.services.submitted_values import refuse_lost_values
 
     # Art.-18-Gate (Refs #2045) VOR dem Versions-Guard und unabhaengig davon,
     # WELCHE Felder das Update traegt.
@@ -971,6 +982,12 @@ def update_workitem(
     )
     from core.services.entity_details import require_confirmed_type_loss
 
+    refuse_lost_values(
+        submitted,
+        effective_type,
+        user,
+        stored_record=locked_state if effective_type == locked_state.document_type else None,
+    )
     if effective_type != locked_state.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:

@@ -10,11 +10,12 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import configure_entity_document_type
-from core.forms.entity_details import WORKITEM_DETAIL_NAMES, EntityDetailsMixin
+from core.forms.entity_details import EntityDetailsMixin
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import DocumentType, User, WorkItem
 from core.services.account_labels import account_text, visible_account_q
 from core.services.case.workitems import DUE_TIME_WITHOUT_DATE_MESSAGE, assignable_workitem_users
+from core.services.entity_details import WORKITEM_DETAIL_NAMES
 from core.utils.date_input import AppDateInput, AppTimeInput
 
 

@@ -26,6 +26,7 @@
      data-wi-time-without-date="{% trans 'Eine Uhrzeit ist nur zusammen mit einem Fälligkeitsdatum möglich. Bitte ein Datum angeben oder die Uhrzeit leeren.' %}"
      data-dead-reason-not-found="{% trans 'Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen' %}"
      data-dead-reason-invalid="{% trans 'Vom Server als ungültig abgelehnt' %}"
+     data-dead-reason-field-unavailable="{% trans 'Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät.' %}"
      data-dead-reason-legal-hold="{% trans 'Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät.' %}"
      data-dead-reason-forbidden="{% trans 'Keine Berechtigung' %}"
      data-dead-reason-unexpected-response="{% trans 'Unerwartete Server-Antwort' %}"
@@ -118,6 +119,15 @@
                     <p class="text-sm text-red-900">
                         {% trans "Der Server hat den zugehörigen Eintrag nicht gefunden (gelöscht oder Zugriff entzogen). Die Änderung wurde lokal behalten und wird NICHT automatisch erneut versucht." %}
                         <a href="{% url 'core:offline_conflict_list' %}" class="font-medium text-accent hover:underline" data-testid="offline-edit-dead-link">{% trans "In der Konflikt-Liste ansehen" %}</a>
+                    </p>
+                </div>
+            </template>
+            {# Refs #3352: refused for another reason; the entry waits in the conflict list for a decision. #}
+            <template x-if="showDeadReason">
+                <div class="mb-4 bg-red-50 border border-red-200 rounded-[10px] p-3" data-testid="offline-edit-dead-reason" role="status" aria-live="polite">
+                    <p class="text-sm text-red-900">
+                        <span x-text="lastDeadReasonText"></span>
+                        <a href="{% url 'core:offline_conflict_list' %}" class="font-medium text-accent hover:underline">{% trans "In der Konflikt-Liste ansehen" %}</a>
                     </p>
                 </div>
             </template>
@@ -298,7 +308,7 @@
                                             </a>
                                         </template>
                                         {# Refs #1351/#1385 (M8/Task 4): permanent fehlgeschlagener Replay (Task 2/#1384) — Aktionen (Retry/Verwerfen/Export) leben in der Konflikt-Übersicht, hier nur ein informativer Badge mit Link dorthin. #}
-                                        <template x-if="event.hold_rejection">
+                                        <template x-if="event.shows_dead_reason">
                                             <span class="text-sm text-ink" role="status" x-text="event.dead_reason_text"></span>
                                         </template>
                                         <template x-if="event.is_dead">
@@ -456,7 +466,7 @@
                                                 {% trans "Konflikt" %}
                                             </a>
                                         </template>
-                                        <template x-if="wi.hold_rejection">
+                                        <template x-if="wi.shows_dead_reason">
                                             <span class="text-sm text-ink" role="status" x-text="wi.dead_reason_text"></span>
                                         </template>
                                         <template x-if="wi.is_dead">

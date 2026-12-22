@@ -75,6 +75,15 @@
         return merged;
     }
 
+    // The merge view also lists the status of a task and the stored files of a
+    // contact. The edit form has no input for either: neither may enter the
+    // draft, or the server refuses it as a value without a field (Refs #3352).
+    function _draftValues(values, isWorkItem) {
+        if (isWorkItem) return window.offlineFormFields.workItemFormData(values);
+        const isFileMarker = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+        return Object.fromEntries(Object.entries(values).filter(([, value]) => !isFileMarker(value)));
+    }
+
     /*
      * Alpine.data factory — used as ``x-data="conflictResolver"`` mit
      * ``data-event-pk="<uuid>"`` (CSP-friendly). Refs #672.
@@ -195,7 +204,7 @@
                         if (!record) return { status: "missing" };
                         const data = record.data || {};
                         data.expectedUpdatedAt = this.updatedAt;
-                        data.formData = formData;
+                        data.formData = _draftValues(formData, data.kind === "workitem");
                         record.data = data;
                         record.localStatus = "modified";
                         await window.offlineStore.saveOfflineEdit(record);

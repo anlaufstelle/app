@@ -7,6 +7,7 @@
 <div x-data="conflictList" x-init="load" data-testid="conflict-list-view" class="space-y-6"
      data-reason-not-found="{% trans 'Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen' %}"
      data-reason-invalid="{% trans 'Vom Server als ungültig abgelehnt' %}"
+     data-reason-field-unavailable="{% trans 'Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät.' %}"
      data-reason-legal-hold="{% trans 'Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät.' %}"
      data-reason-forbidden="{% trans 'Keine Berechtigung' %}"
      data-reason-unexpected-response="{% trans 'Unerwartete Server-Antwort' %}"
@@ -120,12 +121,12 @@
             </div>
         </div>
 
-        {# ── "Nicht übertragbar" (localStatus "dead"): permanent fehlgeschlagene Event-Replays (Grund, Retry/Verwerfen/Export) + Queue-Rows (Grund, Retry/Verwerfen). #}
+        {# ── "Nicht übertragbar" (localStatus "dead"): permanent fehlgeschlagene Event-Replays (Grund, Retry/Verwerfen/Export) + Queue-Rows (Grund, Retry/Verwerfen, Export for forms). Refs #3352: an entry whose value has no field any more can be sent without it. #}
         <div x-show="hasDead" x-cloak data-testid="conflict-dead-section">
             <h2 class="text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-2">{% trans "Nicht übertragbar" %}</h2>
             <div class="bg-surface border border-subtle rounded-[10px] overflow-hidden divide-y divide-subtle">
                 <template x-for="item in deadEvents" :key="item.pk">
-                    <div class="flex items-center justify-between px-4 py-3 gap-3" data-testid="dead-event-item">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 gap-3" data-testid="dead-event-item">
                         <div class="min-w-0">
                             <div>
                                 <span class="text-sm font-medium text-ink" x-text="item.documentTypeName"></span>
@@ -143,18 +144,30 @@
                                     </ul>
                                 </div>
                             </template>
+                            <template x-if="item.canSendWithoutFields">
+                                <p class="mt-1 text-xs text-ink-muted" data-testid="dead-event-without-fields-hint">
+                                    {% trans "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen." %}
+                                </p>
+                            </template>
                             <template x-if="item.showEditCorrectionHint">
                                 <p class="mt-1 text-xs text-ink-muted" data-testid="dead-event-correction-hint">
                                     {% trans "Hier lässt sich der Eintrag nicht ändern: „Erneut versuchen“ sendet ihn unverändert. Zum Korrigieren die Person öffnen und den Eintrag dort erneut bearbeiten." %}
                                 </p>
                             </template>
                         </div>
-                        <div class="flex items-center gap-2 flex-shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
                             <button type="button" @click="exportNote(item)"
                                     class="text-xs text-accent hover:underline"
                                     :data-testid="'dead-event-export-' + item.pk">
                                 {% trans "Exportieren" %}
                             </button>
+                            <template x-if="item.canSendWithoutFields">
+                                <button type="button" @click="sendDeadEventWithoutFields(item.pk)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'dead-event-without-fields-' + item.pk">
+                                    {% trans "Ohne den Wert speichern" %}
+                                </button>
+                            </template>
                             <button type="button" @click="retryDeadEvent(item.pk)"
                                     class="text-xs text-accent hover:underline"
                                     :data-testid="'dead-event-retry-' + item.pk">
@@ -169,12 +182,37 @@
                     </div>
                 </template>
                 <template x-for="item in queueDead" :key="item.id">
-                    <div class="flex items-center justify-between px-4 py-3 gap-3" data-testid="queue-dead-item">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 gap-3" data-testid="queue-dead-item">
                         <div class="min-w-0">
                             <span class="text-sm font-medium text-ink truncate" x-text="item.label"></span>
                             <p class="mt-0.5 text-xs text-ink-muted" data-testid="queue-dead-reason" x-text="item.reasonText"></p>
+                            <template x-if="item.canSendWithoutFields">
+                                <div class="mt-1 text-xs text-ink-muted" data-testid="queue-dead-fields">
+                                    <span>{% trans "Abgelehnte Felder:" %}</span>
+                                    <ul class="mt-0.5 list-disc list-inside" role="list">
+                                        <template x-for="fieldError in item.fieldErrors" :key="fieldError.key">
+                                            <li x-text="fieldError.text"></li>
+                                        </template>
+                                    </ul>
+                                    <p class="mt-1">{% trans "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen." %}</p>
+                                </div>
+                            </template>
                         </div>
-                        <div class="flex items-center gap-2 flex-shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <template x-if="item.canExport">
+                                <button type="button" @click="exportQueueEntry(item.id)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'queue-dead-export-' + item.id">
+                                    {% trans "Exportieren" %}
+                                </button>
+                            </template>
+                            <template x-if="item.canSendWithoutFields">
+                                <button type="button" @click="sendQueueEntryWithoutFields(item.id)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'queue-dead-without-fields-' + item.id">
+                                    {% trans "Ohne den Wert speichern" %}
+                                </button>
+                            </template>
                             <button type="button" @click="retryQueueEntry(item.id)"
                                     class="text-xs text-accent hover:underline"
                                     :data-testid="'queue-dead-retry-' + item.id">

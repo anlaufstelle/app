@@ -420,12 +420,14 @@
     // `lastError`/`deadReason`/`lastAttemptAt` sind bei `queue` — anders als
     // bei `events` — unverschluesselte Row-Felder (Analog zu `localStatus`),
     // nicht Teil des Envelopes.
-    async function _markQueueDead(record, reason, statusStr, held = false) {
-        // Only the encrypted payload may identify a hold. Clear the earlier
-        // rejection when a manual retry fails for a different reason.
+    async function _markQueueDead(record, reason, statusStr, { held = false, unavailableFields = [] } = {}) {
+        // Only the encrypted payload may identify a hold or name a field. Clear
+        // the earlier rejection when a manual retry fails for a different reason.
         const data = { ...record.data };
         if (held) data.rejectedByHold = true;
         else delete data.rejectedByHold;
+        if (unavailableFields.length) data.unavailableFields = unavailableFields;
+        else delete data.unavailableFields;
         await _store().putEncrypted("queue", {
             ...record,
             data,
@@ -621,16 +623,21 @@
                     });
                     continue; // try the next queued record, don't halt
                 } else if (response.status === 422 || response.status === 400) {
-                    let held = false;
+                    const rejection = {};
                     if (response.status === 422) {
                         try {
-                            const errors = (await response.json())?.errors?.__all__;
-                            held = Array.isArray(errors) && errors.some(item => item?.code === "active_legal_hold");
+                            const errors = (await response.json())?.errors || {};
+                            const hasCode = (name, code) =>
+                                Array.isArray(errors[name]) && errors[name].some(item => item?.code === code);
+                            rejection.held = hasCode("__all__", "active_legal_hold");
+                            // Refs #3352: filled values without a field on the server.
+                            rejection.unavailableFields = Object.keys(errors)
+                                .filter(name => hasCode(name, "field_unavailable"));
                         } catch (_e) {
                             // A non-JSON rejection still requires a manual decision.
                         }
                     }
-                    await _markQueueDead(record, "invalid", "" + response.status, held);
+                    await _markQueueDead(record, "invalid", "" + response.status, rejection);
                     continue;
                 } else if (response.status === 404 || response.status === 410) {
                     await _markQueueDead(record, "not-found", "" + response.status);

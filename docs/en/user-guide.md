@@ -1182,7 +1182,8 @@ If an event was edited online (by someone else) and offline (by you) at the same
 **`/offline/conflicts/`** shows every entry that needs a decision -- the page opens even without a network connection (#1396). Two sections:
 
 - **"Awaiting decision"** -- open conflicts; click through to the side-by-side diff above.
-- **"Non-transferable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- for undeliverable events you can also **export** the content first, so nothing is lost.
+- **"Non-transferable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- contacts, tasks and forms can be **exported** first, so nothing is lost.
+- **A field you filled in is gone** (#3352) -- If a field you filled in offline is no longer available when the entry is sent, for example because the application administration deactivated it or replaced it with a field of another type, the server does not accept the entry. It stays complete on the device and appears under **Non-transferable** with the field name. **Export** saves the content as a readable text file, **Save without the value** sends the rest of the entry and removes the content of the listed fields from the device, **Discard** deletes the whole entry after a confirmation. If the field is offered again, **Retry** is enough.
 
 > **Important -- avoid data loss:** **Logout** and **password change** delete the locally stored offline data -- always **sync first** before signing out or changing your password. After a period of inactivity, offline access is **locked** for security reasons; after signing in again, any not-yet-synced entries become available again. Simply **closing the tab**, however, deletes nothing. If you have not-yet-synced entries when changing your password, Anlaufstelle warns you before you submit, showing the number of affected entries.
 
@@ -1468,5 +1469,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: b1cec3add51a67185693578167944b6ad221417d -->
+<!-- source-hash: 2c52451f0e9ab5f504709f8dd5bc30b6eb6bbdee -->
 <!-- translation-date: 2026-12-21 -->

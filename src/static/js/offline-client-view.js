@@ -32,6 +32,8 @@
         "recurrence",
         "assigned_to_pk",
     ];
+    // These refusals keep the draft until the person decides, so the card says why.
+    const SHOWN_DEAD_REASONS = ["legal-hold", "field-unavailable"];
     function _sortedJson(value) {
         return JSON.stringify(value, (_key, v) =>
             v && typeof v === "object" && !Array.isArray(v)
@@ -78,6 +80,7 @@
             // "synced" | "conflict" | "error".
             lastSyncResult: "",
             lastSyncPk: "",
+            lastDeadReasonText: "",
             // Refs #2382: Das Widerrufssignal ist einmalig (kein Zaehler, der
             // regelmaessig wiederkehrt). Trifft es waehrend eines laufenden
             // load() ein, darf es nicht kommentarlos verworfen werden — dieses
@@ -124,6 +127,7 @@
                 this._deadReasonText = {
                     "not-found": ds.deadReasonNotFound || "",
                     invalid: ds.deadReasonInvalid || "",
+                    "field-unavailable": ds.deadReasonFieldUnavailable || "",
                     "legal-hold": ds.deadReasonLegalHold || "",
                     forbidden: ds.deadReasonForbidden || "",
                     "unexpected-response": ds.deadReasonUnexpectedResponse || "",
@@ -321,7 +325,7 @@
                                 is_conflict: isConflict,
                                 is_dead: isDead,
                                 dead_reason_text: isDead ? this._deadReasonText[ev.deadReason] || "" : "",
-                                hold_rejection: isDead && ev.deadReason === "legal-hold",
+                                shows_dead_reason: isDead && SHOWN_DEAD_REASONS.includes(ev.deadReason),
                                 // Refs #1111: Edit-Affordanz + Edit-Form-Sichtbarkeit als
                                 // per-Event-Booleans vorberechnen. Der @alpinejs/csp-Build
                                 // (Architektur-Guard) verbietet Method-Calls mit Argumenten
@@ -358,7 +362,7 @@
                                 is_conflict: isConflict,
                                 is_dead: isDead,
                                 dead_reason_text: isDead ? this._deadReasonText[wi.deadReason] || "" : "",
-                                hold_rejection: isDead && wi.deadReason === "legal-hold",
+                                shows_dead_reason: isDead && SHOWN_DEAD_REASONS.includes(wi.deadReason),
                                 // Edit-Affordanz nur wo der Replay durchginge (can_edit
                                 // aus dem Bundle bzw. bereits unsynced), nie bei Konflikt.
                                 can_edit_ui: Boolean((wi.can_edit || isUnsynced) && !isConflict &&
@@ -594,7 +598,11 @@
             // auto-retry. Der Eintrag bleibt erhalten und wartet auf eine
             // manuelle Entscheidung in der Konflikt-/Dead-Letter-Liste.
             get showDead() {
-                return this.lastSyncResult === "dead";
+                return this.lastSyncResult === "dead" && !this.lastDeadReasonText;
+            },
+            // Refs #3352: refused for another reason than a missing record.
+            get showDeadReason() {
+                return this.lastSyncResult === "dead" && this.lastDeadReasonText !== "";
             },
             // Refs #2382: die Person wurde WÄHREND diese Ansicht offen war
             // serverseitig anonymisiert und lokal vollständig verworfen (nicht
@@ -1035,6 +1043,8 @@
                     // Liste). Eigener Zweig statt des irrefuehrenden generischen
                     // "wird spaeter erneut versucht"-Textes.
                     this.lastSyncResult = "dead";
+                    this.lastDeadReasonText =
+                        result.deadReason === "not-found" ? "" : this._deadReasonText[result.deadReason] || "";
                 } else {
                     // error: transienter Replay-Fehler (5xx/429) — nicht
                     // synchronisiert, Edit bleibt erhalten.

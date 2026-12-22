@@ -3,7 +3,7 @@
 A device that already runs an older worker holds an older Cache Storage
 generation and an encrypted offline queue. After the update to the current
 worker (new ``CACHE_NAME``) the user must get the current shell with the
-minified offline modules, no console or CSP errors, no 404 on ``*.min.js``,
+minified offline modules and the current stylesheet, no console or CSP errors, no 404 on ``*.min.js``,
 and the unsent entry must still be in the queue and be sent exactly once.
 
 Simulation limits: Playwright cannot serve a different worker script for
@@ -48,6 +48,7 @@ pytestmark = pytest.mark.e2e
 USERNAME = "markus"
 OLD_CACHE = "anlaufstelle-v0-old"  # stands in for the previous generation, any older name works
 STALE_MARKER = "stale-old-generation"
+STYLESHEET = "/static/css/styles.css"
 
 
 def _workitem_count(e2e_env, title: str) -> int:
@@ -66,6 +67,7 @@ def _seed_old_generation(page) -> None:
                 const cache = await caches.open(name);
                 await cache.put('/static/js/offline-queue.min.js', new Response('/* ' + marker + ' */'));
                 await cache.put('/offline/workitem-shell/', new Response('<html>' + marker + '</html>'));
+                await cache.put('/static/css/styles.css', new Response('/* ' + marker + ' */'));
             }
         }""",
         {"oldCache": OLD_CACHE, "marker": STALE_MARKER},
@@ -87,18 +89,29 @@ def _current_cache_name(page) -> str:
     return current_cache.group(1)
 
 
-def _assert_current_generation(page, current_cache):
-    keys = page.evaluate("async () => await caches.keys()")
-    assert current_cache in keys, keys
-    precached = page.evaluate(
-        """async (name) => {
+def _cached_text(page, cache_name, path) -> str | None:
+    return page.evaluate(
+        """async ([name, path]) => {
             const cache = await caches.open(name);
-            const hit = await cache.match('/static/js/offline-queue.min.js');
+            const hit = await cache.match(path);
             return hit ? await hit.text() : null;
         }""",
-        current_cache,
+        [cache_name, path],
     )
+
+
+def _assert_current_generation(page, current_cache, base_url):
+    keys = page.evaluate("async () => await caches.keys()")
+    assert current_cache in keys, keys
+    precached = _cached_text(page, current_cache, "/static/js/offline-queue.min.js")
     assert precached and STALE_MARKER not in precached, "the new generation must hold the current module"
+    # ``page.request`` bypasses the service worker, so this is the server's own answer (Refs #3345).
+    served = page.request.get(f"{base_url}{STYLESHEET}")
+    assert served.ok, served.status
+    assert ".event-list-row" in served.text(), "the stylesheet of this build lacks the contact list rules"
+    assert _cached_text(page, current_cache, STYLESHEET) == served.text(), (
+        "the new generation must hold the current stylesheet"
+    )
 
 
 def test_update_drops_old_generation_and_keeps_unsent_queue(base_url, browser, e2e_env):
@@ -126,7 +139,7 @@ def test_update_drops_old_generation_and_keeps_unsent_queue(base_url, browser, e
         page.goto(f"{base_url}/", wait_until="domcontentloaded")
         assert wait_until(page, lambda: _old_generation_gone(page), timeout_ms=20000), "old generation not removed"
         page.wait_for_load_state("domcontentloaded")
-        _assert_current_generation(page, current_cache)
+        _assert_current_generation(page, current_cache, base_url)
 
         # The new shell loads the minified modules without errors; the entry is delivered exactly once.
         errors = track_console_errors(page)
@@ -217,7 +230,7 @@ def test_update_with_legacy_indexeddb_keeps_old_entries_editable_and_sends_once(
         page.context.set_offline(False)
         _activate_update(page, manifest=True)
         assert wait_until(page, lambda: _old_generation_gone(page), timeout_ms=20000)
-        _assert_current_generation(page, current_cache)
+        _assert_current_generation(page, current_cache, base_url)
         assert page.evaluate(
             "async name => !!(await (await caches.open(name)).match('/offline/client-shell/'))", current_cache
         )

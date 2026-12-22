@@ -149,6 +149,7 @@
   "test_offline_parity_dossier.py": 201.4,
   "test_offline_parity_forms.py": 58.572,
   "test_offline_parity_time.py": 59.417,
+  "test_offline_removed_field.py": 95.244,
   "test_offline_revocation_journey.py": 14.716,
   "test_offline_revocation_pending_notice.py": 8.236,
   "test_offline_store.py": 123.193,
@@ -215,7 +216,7 @@
   "test_zeitstrom_events.py": 58.308,
   "test_zeitstrom_filter_bug.py": 3.473,
   "_meta": {
-    "source": "e2e-durations-1.xml, e2e-durations-2.xml, e2e-durations-3.xml, e2e-durations-4.xml, e2e-durations-5.xml, e2e-durations-6.xml, e2e-durations-7.xml, e2e-durations-8.xml, work-elefant M68B 20261213T004658Z-forms.xml and 20261213T004658Z-time.xml, work-elefant AP4 browser-case_goal_cards-1.log.xml, work-elefant AP4 browser-case_contact_actions-4.log.xml",
+    "source": "e2e-durations-1.xml, e2e-durations-2.xml, e2e-durations-3.xml, e2e-durations-4.xml, e2e-durations-5.xml, e2e-durations-6.xml, e2e-durations-7.xml, e2e-durations-8.xml, work-elefant M68B 20261213T004658Z-forms.xml and 20261213T004658Z-time.xml, work-elefant AP4 browser-case_goal_cards-1.log.xml, work-elefant AP4 browser-case_contact_actions-4.log.xml, local e2e-probe-3352.xml",
     "measured_at": "2026-12-07T10:48:00Z",
     "head": "5b515463fcf77f616f54de8ebe812d27d18f8182",
     "scale": 1.0,

@@ -87,6 +87,7 @@ from core.services.events.idempotency import EventEditIdempotency
 from core.services.events.tally import TALLY_FIELD_PREFIX
 from core.services.events.update_workflow import EventUpdateInput, removal_actions, update_event_with_attachments
 from core.services.scoping import get_scoped_object
+from core.services.submitted_values import ValuesNotStoredError
 from core.services.zeitstrom_filters import zeitstrom_filter_state
 from core.utils.formatting import isoformat_or_none
 from core.utils.ratelimit import ratelimit
@@ -103,6 +104,8 @@ from core.views._json_contracts import (
     _invalid_form_response,
     _wants_json_response,
     _wants_raw_json_response,
+    submitted_values,
+    values_not_stored_response,
 )
 from core.views._offline_replay import replay_has_case_selection, replay_has_person_selection, saved_confirmation
 from core.views.mixins import (
@@ -118,6 +121,12 @@ from core.views.utils import object_back_link, refuse_held_form, safe_redirect_p
 logger = logging.getLogger(__name__)
 
 _VERSION_ERROR_CODES = frozenset({"missing_token", "invalid_token", "version_conflict"})
+
+# Inputs of the two contact forms that are no documentation fields (Refs #3352).
+# The head fields stay known on an edit, which ignores them, and while the module
+# of the person or the case is off: the service then refuses with its own message.
+# Their names are reserved, so no documentation field hides behind them.
+_EVENT_CONTROLS = frozenset({*EventMetaForm.base_fields, "_autosave_token", "_is_billable", "_save_and_new"})
 
 # Django rendert die Vorlage mit einem einfachen Prozentzeichen, waehrend der
 # Template-Extractor den Platzhalter als ``%%(stage)s`` katalogisiert. Der
@@ -599,6 +608,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 preserve_person_link=replay_has_person_selection(request),
                                 preserve_case_link=replay_has_case_selection(request),
                                 is_billable=data_form.billable_selection,
+                                submitted=submitted_values(request, data_form, controls=_EVENT_CONTROLS),
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()
@@ -664,6 +674,8 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 return confirmation
                             return self._confirmed_redirect(request, "core:event_detail", pk=existing.pk)
                     raise
+        except ValuesNotStoredError as exc:
+            return values_not_stored_response(exc)
         except ValidationError as e:
             # Policy-/Virus-Reject VOR der Transaktion. Der zugehoerige
             # SECURITY_VIOLATION-Audit wurde bereits (durable) geschrieben und
@@ -1361,6 +1373,39 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
         }
         return render(request, "core/events/edit.html", context)
 
+    def _update_input(self, request, data_form, restricted_keys):
+        """Turn the validated form into the payload of the service.
+
+        The one place that compares the fields of the form with the inputs of
+        the request (Refs #3352).
+        """
+        file_fields, merged = split_file_and_text_data(data_form.cleaned_data)
+        wants_json = _wants_json_response(request)
+        # Refs #2569: staging, lock order, atomic write and cleanup of
+        # prepared files live in the workflow service; this view only
+        # translates its errors into responses. ``data_json`` carries the
+        # future markers (``merge_update_payload``) so staging and locking
+        # resolve replacements identically.
+        return EventUpdateInput(
+            # Refs #1160: Restricted-Felder + bestehende FILE-Marker re-injizieren.
+            data_json=merge_update_payload(self.event, merged, restricted_keys, self.event.document_type),
+            file_fields=file_fields,
+            uploads=request.FILES,
+            removals=removal_actions(request.POST),
+            expected_updated_at=request.POST.get("expected_updated_at"),
+            # Refs #2359: der Fingerabdruck gilt nur fuer den klassischen
+            # Formular-Pfad. JSON-/HTMX-Clients (Offline-Replay) behalten ihren
+            # Versionsvertrag unveraendert: jeder Mismatch = 409.
+            expected_form_state=None if wants_json else (request.POST.get("expected_form_state") or None),
+            # Refs #1338: JSON and offline-replay clients must send the
+            # version token (no more silent last-write-wins). The classic
+            # HTML form path stays unchanged.
+            require_version_token=wants_json,
+            idempotency=EventEditIdempotency.from_request(request),
+            is_billable=data_form.billable_selection,
+            submitted=submitted_values(request, data_form, controls=_EVENT_CONTROLS),
+        )
+
     def post(self, request, pk):
         event = self.event
         facility = request.current_facility
@@ -1388,38 +1433,13 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
         restricted_keys = remove_restricted_fields(request.user, event.document_type, data_form)
 
         if data_form.is_valid():
-            file_fields, merged = split_file_and_text_data(data_form.cleaned_data)
-
-            # Refs #1160: Restricted-Felder + bestehende FILE-Marker re-injizieren.
-            merged = merge_update_payload(event, merged, restricted_keys, event.document_type)
-
-            expected_updated_at = request.POST.get("expected_updated_at")
-            wants_json = _wants_json_response(request)
-            # Refs #2359: der Fingerabdruck gilt nur fuer den klassischen
-            # Formular-Pfad. JSON-/HTMX-Clients (Offline-Replay) behalten ihren
-            # Versionsvertrag unveraendert: jeder Mismatch = 409.
-            expected_form_state = None if wants_json else (request.POST.get("expected_form_state") or None)
-            # Refs #2569: staging, lock order, atomic write and cleanup of
-            # prepared files live in the workflow service; this view only
-            # translates its errors into responses. ``merged`` carries the
-            # future markers (``merge_update_payload``) so staging and locking
-            # resolve replacements identically.
-            update = EventUpdateInput(
-                data_json=merged,
-                file_fields=file_fields,
-                uploads=request.FILES,
-                removals=removal_actions(request.POST),
-                expected_updated_at=expected_updated_at,
-                expected_form_state=expected_form_state,
-                # Refs #1338: JSON and offline-replay clients must send the
-                # version token (no more silent last-write-wins). The classic
-                # HTML form path stays unchanged.
-                require_version_token=wants_json,
-                idempotency=EventEditIdempotency.from_request(request),
-                is_billable=data_form.billable_selection,
-            )
+            update = self._update_input(request, data_form, restricted_keys)
+            expected_updated_at = update.expected_updated_at
+            wants_json = update.require_version_token
             try:
                 update_event_with_attachments(event, request.user, update)
+            except ValuesNotStoredError as exc:
+                return values_not_stored_response(exc)
             except ValidationError as e:
                 # #1936: Nur die drei expliziten Optimistic-Locking-Codes
                 # duerfen in den 409-Konfliktresolver. Fachliche/service-seitige

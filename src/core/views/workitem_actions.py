@@ -35,6 +35,7 @@ from core.services.client import resolve_writable_client
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.entity_details import entity_details_context
 from core.services.scoping import get_scoped_object
+from core.services.submitted_values import ValuesNotStoredError
 from core.services.workitem_visibility import workitems_for_read
 from core.utils.formatting import isoformat_or_none, minute_time_or_none
 from core.utils.ratelimit import ratelimit
@@ -44,6 +45,8 @@ from core.views._json_contracts import (
     _invalid_form_response,
     _wants_json_response,
     _wants_raw_json_response,
+    submitted_values,
+    values_not_stored_response,
 )
 from core.views._offline_replay import replay_has_person_selection, saved_confirmation
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
@@ -65,6 +68,18 @@ def _workitem_hold_response(error: ActiveLegalHoldError):
         {"error": "invalid", "errors": {NON_FIELD_ERRORS: [{"message": error.messages[0], "code": error.code}]}},
         status=422,
     )
+
+
+def _submitted_details(request, form):
+    """The filled detail inputs of a device transfer (Refs #3352)."""
+    controls = {"client", *form.fields}
+    if "document_type" not in form.details_original_keys:
+        # Drafts older than task types still carry the removed description column (Refs #2668).
+        controls.add("description")
+        if not form.instance._state.adding:
+            # Older scripts send back the task's own status from the merge view.
+            controls.add("status")
+    return submitted_values(request, form.data_form, controls=controls)
 
 
 def _workitem_conflict_response(workitem, client_expected, *, error="conflict"):
@@ -429,7 +444,10 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                         recurrence=form.cleaned_data.get("recurrence") or WorkItem.Recurrence.NONE,
                         assigned_to=form.cleaned_data.get("assigned_to"),
                         idempotency_key=idem_key,
+                        submitted=_submitted_details(request, form),
                     )
+            except ValuesNotStoredError as exc:
+                return values_not_stored_response(exc)
             except IntegrityError as exc:
                 # R6 (Refs #1443, Prädikat in views/mixins.py): NUR der
                 # Idempotenz-Unique-Constraint darf als Duplikat gelten —
@@ -594,7 +612,10 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
                     remind_at=form.cleaned_data.get("remind_at"),
                     recurrence=form.cleaned_data.get("recurrence") or WorkItem.Recurrence.NONE,
                     assigned_to=form.cleaned_data.get("assigned_to"),
+                    submitted=_submitted_details(request, form),
                 )
+            except ValuesNotStoredError as exc:
+                return values_not_stored_response(exc)
             except PermissionDenied:
                 # Permission decided again at the locked row (reassigned or
                 # re-owned since the check above) -> the same 403 answer.

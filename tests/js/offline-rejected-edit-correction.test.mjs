@@ -372,6 +372,68 @@ describe("a background-rejected edit of an existing event", () => {
         expect((await store.getOfflineEvent(PK_OTHER)).data.formData).toEqual({ dauer: "6" });
     });
 
+    it.each([
+        ["boolean", true, "true"],
+        ["number", 0, "0"],
+    ])("keeps a %s whose field the form no longer offers", async (_type, value, sent) => {
+        onLine(false);
+        await openPerson();
+        await store.saveOfflineEdit({
+            pk: PK_EVENT,
+            clientPk: PK_CLIENT,
+            localStatus: "modified",
+            data: {
+                formData: { dauer: "11", hidden: value },
+                expectedUpdatedAt: TOKEN,
+                documentTypePk: "dt1",
+                canEdit: true,
+            },
+        });
+        await store.markEventDead(PK_EVENT, "invalid", JSON.stringify({ dauer: ["max_value"] }));
+        await component.load();
+        component.startEdit(eventByPk(PK_EVENT));
+        expect(component.editFields.map((field) => field.slug)).toEqual(["dauer"]);
+        component.editValues.dauer = "8";
+        await component.saveEdit(eventByPk(PK_EVENT));
+        expect((await store.getOfflineEvent(PK_EVENT)).data.formData).toEqual({ dauer: "8", hidden: value });
+
+        onLine(true);
+        const post = vi.fn(async () => saved());
+        vi.stubGlobal("fetch", post);
+        await window.offlineEdit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(new URLSearchParams(String(post.mock.calls[0][1].body)).get("hidden")).toBe(sent);
+    });
+
+    // The form still offers the field, so its empty value is the person's decision.
+    it.each([
+        ["text", "neu", "", ""],
+        ["boolean", true, false, "false"],
+    ])("does not bring back the draft value of a %s the person cleared", async (type, before, cleared, sent) => {
+        onLine(false);
+        await openPerson({ fields: [DURATION, { slug: "answer", name: "Answer", field_type: type }] });
+        component.startEdit(eventByPk(PK_EVENT));
+        component.editValues.dauer = "11";
+        component.editValues.answer = before;
+        await component.saveEdit(eventByPk(PK_EVENT));
+        await store.markEventDead(PK_EVENT, "invalid", JSON.stringify({ dauer: ["max_value"] }));
+        await component.load();
+
+        component.startEdit(eventByPk(PK_EVENT));
+        expect(component.editValues.answer).toBe(before);
+        component.editValues.dauer = "8";
+        component.editValues.answer = cleared;
+        await component.saveEdit(eventByPk(PK_EVENT));
+        expect((await store.getOfflineEvent(PK_EVENT)).data.formData).toEqual({ dauer: "8", answer: cleared });
+
+        onLine(true);
+        const post = vi.fn(async () => saved());
+        vi.stubGlobal("fetch", post);
+        await window.offlineEdit.replayAllModifiedEvents();
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(new URLSearchParams(String(post.mock.calls[0][1].body)).get("answer")).toBe(sent);
+    });
+
     it("keeps no file marker that a conflict resolution left in a draft", async () => {
         onLine(false);
         await openPerson();
