@@ -78,6 +78,7 @@ from core.services.file_vault.policy import (
 )
 from core.services.fk_locks import fk_lock_targets, fk_values_of, lock_fk_targets
 from core.services.system.field_types import get_spec
+from core.utils.clock_change import is_skipped, runs_twice, split_pass_name
 
 logger = logging.getLogger(__name__)
 
@@ -122,6 +123,11 @@ ERROR_MESSAGES: dict[str, Any] = {
     "invalid_number": _("Wert ist keine gültige Zahl."),
     "invalid_date": _("Wert ist kein gültiges Datum (erwartet: TT.MM.JJJJ oder JJJJ-MM-TT)."),
     "invalid_datetime": _("Wert ist kein gültiger Zeitpunkt (erwartet: TT.MM.JJJJ [HH:MM])."),
+    "dst_ambiguous": _(
+        "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte dahinter „Sommerzeit“ (erste Stunde) "
+        "oder „Winterzeit“ (zweite Stunde) ergänzen."
+    ),
+    "dst_nonexistent": _("Diese Uhrzeit gibt es nicht: Bei der Umstellung auf Sommerzeit überspringt die Uhr sie."),
     "invalid_time": _("Wert ist keine gültige Uhrzeit (erwartet: HH:MM)."),
     "invalid_boolean": _("Wert ist kein Ja/Nein-Wert."),
     "invalid_option": _("Wert ist keine zulässige Auswahl für dieses Feld."),
@@ -877,17 +883,39 @@ def _coerce_choice(raw: str, choices, column: str | None, legacy_labels: dict[st
     raise _CellError("invalid_option", column)
 
 
+def _is_date_only(raw: str) -> bool:
+    try:
+        date.fromisoformat(raw)
+    except ValueError:
+        return _parse_with_formats(raw, ("%d.%m.%Y",)) is not None
+    return True
+
+
 def _coerce_datetime(raw: str, column: str | None) -> datetime:
-    """ISO-8601 oder ``TT.MM.JJJJ [HH:MM]`` → zeitzonenbewusster Zeitpunkt."""
+    """ISO-8601 oder ``TT.MM.JJJJ [HH:MM]`` → zeitzonenbewusster Zeitpunkt.
+
+    Refs #3353: a clock time that runs twice needs the name of the pass behind
+    it, as the event list writes it. An offset or a date without a time leaves
+    no choice, so a name there is an error like on every other time.
+    """
+    clock, fold = split_pass_name(raw)
     parsed: datetime | None
     try:
-        parsed = datetime.fromisoformat(raw)
+        parsed = datetime.fromisoformat(clock)
     except ValueError:
-        parsed = _parse_with_formats(raw, _DATETIME_FORMATS)
+        parsed = _parse_with_formats(clock, _DATETIME_FORMATS)
     if parsed is None:
         raise _CellError("invalid_datetime", column)
+    is_clock_time = timezone.is_naive(parsed) and not _is_date_only(clock)
+    if is_clock_time and is_skipped(parsed):
+        raise _CellError("dst_nonexistent", column)
+    has_choice = is_clock_time and runs_twice(parsed)
+    if has_choice and fold is None:
+        raise _CellError("dst_ambiguous", column)
+    if fold is not None and not has_choice:
+        raise _CellError("invalid_datetime", column)
     if timezone.is_naive(parsed):
-        parsed = timezone.make_aware(parsed, timezone.get_current_timezone())
+        parsed = timezone.make_aware(parsed.replace(fold=fold or 0), timezone.get_current_timezone())
     return parsed
 
 

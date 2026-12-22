@@ -4068,6 +4068,22 @@ msgstr "Wert ist kein gültiges Datum (erwartet: TT.MM.JJJJ oder JJJJ-MM-TT)."
 msgid "Wert ist kein gültiger Zeitpunkt (erwartet: TT.MM.JJJJ [HH:MM])."
 msgstr "Wert ist kein gültiger Zeitpunkt (erwartet: TT.MM.JJJJ [HH:MM])."
 
+#: src/core/services/import_engine.py:126
+msgid "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte dahinter „Sommerzeit“ (erste Stunde) oder „Winterzeit“ (zweite Stunde) ergänzen."
+msgstr "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte dahinter „Sommerzeit“ (erste Stunde) oder „Winterzeit“ (zweite Stunde) ergänzen."
+
+#: src/core/services/import_engine.py:130
+msgid "Diese Uhrzeit gibt es nicht: Bei der Umstellung auf Sommerzeit überspringt die Uhr sie."
+msgstr "Diese Uhrzeit gibt es nicht: Bei der Umstellung auf Sommerzeit überspringt die Uhr sie."
+
+#: src/core/utils/clock_change.py:16
+msgid "Sommerzeit"
+msgstr "Sommerzeit"
+
+#: src/core/utils/clock_change.py:16
+msgid "Winterzeit"
+msgstr "Winterzeit"
+
 #: src/core/services/import_engine.py:116
 msgid "Wert ist keine gültige Uhrzeit (erwartet: HH:MM)."
 msgstr "Wert ist keine gültige Uhrzeit (erwartet: HH:MM)."

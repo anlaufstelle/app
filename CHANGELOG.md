@@ -27,6 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **MFA-Pflicht für mehrere Konten** (#3346) — Die Systemadministration kann die Zwei-Faktor-Anmeldung in der Benutzerliste wieder für mehrere Konten auf einmal verpflichtend setzen, auch über Einrichtungen hinweg und für Konten ohne Einrichtung. Bisher brach die Aktion mit einem Serverfehler ab.
 - **Feldvorlagen mit Werten in Aufgaben und Episoden** (#3357) — Die Django-Administration löscht eine Feldvorlage nicht mehr, wenn nur noch Aufgaben oder Episoden Werte dazu enthalten, und nennt den Grund. Wird in der Konfiguration während des Löschens ein Eintrag gespeichert, erscheint die übliche Ablehnung statt eines Serverfehlers.
 - **Vorschau bei Krisengesprächen in der Übergabe** (#3362) — Hervorgehobene Krisengespräche zeigen in der Übergabe wie Hausverbote die Vorschau, lassen sich aufklappen und verlinken auf den Eintrag. Es erscheinen nur Felder, die die Rolle lesen darf.
+- **Doppelte Stunde in CSV-Dateien** (#3353) — Bei der Umstellung auf Winterzeit nennt die Ereignisliste (CSV) hinter der doppelten Uhrzeit „Sommerzeit“ oder „Winterzeit“, und der Datenimport verlangt dort diese Angabe, statt still die erste Stunde anzunehmen. Uhrzeiten, die im Frühjahr ausfallen, lehnt er ab, statt sie zu verschieben.
 
 ### Docs
 

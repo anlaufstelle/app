@@ -17,6 +17,7 @@ from core.services.dynamic_data import is_file_marker, option_label_map
 from core.services.facility import resolve_facility_display_name
 from core.services.file_vault import safe_decrypt
 from core.services.workitem_visibility import readable_person_filter
+from core.utils.clock_change import format_clock_time
 
 logger = logging.getLogger(__name__)
 
@@ -232,7 +233,7 @@ def _build_event_row(event, all_field_templates, field_slugs, user, *, show_pers
     local = timezone.localtime(event.occurred_at)
     row = [
         local.strftime("%d.%m.%Y"),
-        local.strftime("%H:%M"),
+        format_clock_time(local),
         _sanitize_csv_cell(event.document_type.name),
         _sanitize_csv_cell(client_name),
         _sanitize_csv_cell(contact_stage),

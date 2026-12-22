@@ -1588,6 +1588,8 @@ The import wizard under **Data import** (`/import/`) imports CSV files as people
 
 Each record must contain exactly as many cells as the header; empty optional cells also need their delimiter. Too many or too few cells reject the entire file before any data is imported. A quote may open a field only at its start; quotes inside quoted fields must be doubled, and a closing quote may only be followed by the end of the field or record. Invalid quote positions and unclosed fields also reject the file. The message gives the physical line and logical record (including the header), never cell contents. UTF-8 with a BOM, correctly quoted delimiters and multiline fields remain valid. Preview, dry run and commit check the same complete file structure.
 
+**Timestamp.** Events accept `25.10.2026`, `25.10.2026 14:30` and ISO notation, also with a time zone (`2026-10-25T02:30+01:00`). When the clocks go back, the times from 02:00 to 02:59 occur twice. Add which hour is meant after the time: `25.10.2026 02:30 daylight-saving time` for the first, `25.10.2026 02:30 standard time` for the second. The import also understands `Sommerzeit` and `Winterzeit`, whatever the language of the interface, in upper or lower case. If the marker is missing, or follows a time that occurs only once, the dry run reports a row error. Timestamps with a time zone and dates without a time need no marker. A time that does not exist when the clocks go forward (02:00 to 02:59) is a row error too. The event list (CSV) from the statistics uses the same markers but keeps date and time in two columns; for the import, date, time and marker belong in one column.
+
 The wizard has four steps:
 
 1. **File:** Choose people or events as the target, select the document type for events, and upload the CSV file.
@@ -2872,5 +2874,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 68f61b217cdd86c98ebfee6bfe681eeccdec6366 -->
-<!-- translation-date: 2026-12-20 -->
+<!-- source-hash: 1980493247eab245216ceccb71da7a386b8c6a90 -->
+<!-- translation-date: 2026-12-21 -->

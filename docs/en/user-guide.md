@@ -987,6 +987,8 @@ The charts update automatically when the time period is changed.
 
 The Overview offers **“Event list (CSV, internal, with pseudonyms)”**. The file contains individual events in the selected period, restricted to the selected document type if one is chosen. Static columns are date, time, document type, person, contact stage and age group, followed by the dynamic fields visible to your role, except file fields (attachments stay in the protected file download). The **“Person”** column can contain a pseudonym. Pseudonyms remain personal data: this is **not anonymised statistics**. Sharing requires an appropriate legal basis; use Dataset reports for figures intended for outside parties. If the **People** module is turned off, the file still contains every contact in the period; the person, contact stage and age group columns are then empty.
 
+When the clocks go back, the times from 02:00 to 02:59 occur twice. Only there does the **“Time”** column also say which hour is meant: `02:30 daylight-saving time` for the first, `02:30 standard time` for the second. If the interface is set to German, the markers are `Sommerzeit` and `Winterzeit`. Spreadsheets read these cells as text.
+
 1. In the statistics dashboard select the period and, if applicable, document type.
 2. Optionally enter **recipient** and **purpose** in the export bar.
 3. Click **Event list (CSV, internal, with pseudonyms)**. The filename is `export_YYYY-MM-DD_YYYY-MM-DD.csv`.
@@ -1466,5 +1468,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 89f7d6efe1fd46785133346bd77c82ea7f84d90b -->
-<!-- translation-date: 2026-12-17 -->
+<!-- source-hash: b1cec3add51a67185693578167944b6ad221417d -->
+<!-- translation-date: 2026-12-21 -->
