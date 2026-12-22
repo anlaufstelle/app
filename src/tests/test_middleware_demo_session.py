@@ -12,9 +12,13 @@ These tests drive the whole stack through the test client; the stale request is
 a separate client that still holds the replaced key.
 """
 
+from unittest.mock import patch
+
 import pytest
 from django.conf import settings as django_settings
+from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
+from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connections
 from django.http import HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
@@ -175,3 +179,85 @@ class TestSessionCookieInvariants:
         next_response = _stale_client(key).get("/clients/")
         assert next_response.status_code == 302
         assert next_response.wsgi_request.user.is_anonymous
+
+
+@pytest.fixture
+def anonymous_session_client():
+    """Browser that opened an invitation or reset link: a session cookie without a login."""
+    session = SessionStore()
+    session["link_token"] = "handover"
+    session.save()
+    return _stale_client(session.session_key)
+
+
+@pytest.fixture
+def signed_in_client(staff_user):
+    client = Client()
+    client.force_login(staff_user)
+    return client
+
+
+def _database_outage(error_class=OperationalError):
+    return patch.object(connections[DEFAULT_DB_ALIAS], "cursor", side_effect=error_class("private connection details"))
+
+
+class TestHealthProbeWithSessionCookieDuringOutage:
+    """The session is loaded before the tenant scope, so its failure needs the same answer (Refs #3341)."""
+
+    @pytest.mark.parametrize("error_class", [OperationalError, InterfaceError])
+    @pytest.mark.parametrize("method", ["GET", "HEAD"])
+    def test_anonymous_session_gets_public_outage_answer(self, anonymous_session_client, method, error_class):
+        with _database_outage(error_class):
+            response = anonymous_session_client.generic(method, "/health/", SCRIPT_NAME="/sub")
+
+        assert response.status_code == 503
+        assert response["Content-Type"] == "application/json"
+        assert SESSION_COOKIE not in response.cookies
+        assert "Cookie" in response["Vary"]
+        if method == "GET":
+            assert response.json() == {"status": "error"}
+        else:
+            assert not response.content
+
+    def test_answer_skips_the_view_and_ignores_session_and_token(self, signed_in_client, settings):
+        """Neither an unverifiable login nor a valid token widens the answer."""
+        settings.HEALTH_DETAIL_TOKEN = "health-test-token"
+        with _database_outage(), patch("core.views.health._check_database") as health_view_check:
+            response = signed_in_client.get("/health/", HTTP_X_HEALTH_TOKEN="health-test-token")
+
+        health_view_check.assert_not_called()
+        assert response.status_code == 503
+        assert response.json() == {"status": "error"}
+
+    def test_session_survives_the_outage(self, signed_in_client):
+        with _database_outage():
+            assert signed_in_client.get("/health/").status_code == 503
+
+        assert signed_in_client.get(reverse("core:dashboard")).status_code == 200
+
+    def test_outage_is_logged_and_rate_limit_still_blocks(self, anonymous_session_client, caplog):
+        with _database_outage(), caplog.at_level("WARNING", logger="core.middleware.demo_session"):
+            assert anonymous_session_client.get("/health/").status_code == 503
+            assert [r.exc_info[0] for r in caplog.records if r.name == "core.middleware.demo_session"] == [
+                OperationalError
+            ]
+            caplog.clear()
+            with patch("django_ratelimit.decorators.is_ratelimited", return_value=True):
+                assert anonymous_session_client.get("/health/").status_code == 429
+
+        assert not [r for r in caplog.records if r.name == "core.middleware.demo_session"]
+
+    @pytest.mark.parametrize(
+        ("method", "path"),
+        [("GET", "/login/"), ("GET", "/start/"), ("GET", "/health/extra/"), ("POST", "/health/")],
+    )
+    @pytest.mark.parametrize("client_fixture", ["anonymous_session_client", "signed_in_client"])
+    def test_other_requests_keep_failing(self, request, client_fixture, method, path):
+        client = request.getfixturevalue(client_fixture)
+        with _database_outage(), pytest.raises(OperationalError):
+            client.generic(method, path)
+
+    def test_programming_error_stays_visible(self, anonymous_session_client):
+        with patch("core.middleware.demo_session.get_user", side_effect=TypeError("programming error")):
+            with pytest.raises(TypeError, match="programming error"):
+                anonymous_session_client.get("/health/")

@@ -29,13 +29,13 @@ Refs #542, #586, #733, #867, #2067, #2090.
 import logging
 
 from django.conf import settings
-from django.db import InterfaceError, OperationalError, connection, transaction
+from django.db import connection, transaction
 from django.http import HttpResponseForbidden
 from django.middleware.csrf import get_token
 from django.template.loader import render_to_string
 from django.utils import translation
 
-from core.views.health import health_unavailable
+from core.views.health import DATABASE_OUTAGE_ERRORS, health_unavailable, is_health_probe
 
 logger = logging.getLogger(__name__)
 
@@ -223,12 +223,12 @@ class FacilityScopeMiddleware:
                         "       set_config('app.is_super_admin', %s, false)",
                         [facility_id, is_super_admin],
                     )
-            except (InterfaceError, OperationalError) as exc:
+            except DATABASE_OUTAGE_ERRORS as exc:
                 # Refs #3312: an anonymous monitoring probe still gets the
                 # public 503 JSON of the health route instead of an HTML 500.
                 # No view runs without a tenant scope; every other request
                 # keeps the previous error path.
-                if is_authenticated or request.method not in ("GET", "HEAD") or request.path_info != "/health/":
+                if is_authenticated or not is_health_probe(request):
                     raise
                 scope_error = exc
             if scope_error is not None:

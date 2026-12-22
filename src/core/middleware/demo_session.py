@@ -17,7 +17,13 @@ and its cookie stays inert. Explicitly created sessions (login, keyed token
 handover) retain Django's behavior.
 Expired idle sessions remain anonymous even when their inert cookie stays until
 browser expiry. Skipped cookie writes still retain Vary: Cookie for caches.
+
+Loading the session is the first database access of a request with a session
+cookie. If the database is down, a health probe gets the public 503 JSON here
+(Refs #3341); every other request keeps the previous error path.
 """
+
+import logging
 
 from django.conf import settings
 from django.contrib.auth import BACKEND_SESSION_KEY, HASH_SESSION_KEY, SESSION_KEY, get_user_model
@@ -30,6 +36,10 @@ from django.db.models import Exists
 from django.utils.cache import patch_vary_headers
 from django.utils.crypto import constant_time_compare
 
+from core.views.health import DATABASE_OUTAGE_ERRORS, health_unavailable, is_health_probe
+
+logger = logging.getLogger(__name__)
+
 
 class DemoSessionMiddleware(SessionMiddleware):
     """Protect newer cookies from stale requests in demo and regular installations."""
@@ -41,8 +51,22 @@ class DemoSessionMiddleware(SessionMiddleware):
             # Use Django's own hash/fallback checks and cache the result for
             # AuthenticationMiddleware. Only auth rejection flushes here;
             # explicit logout, expiry and view writes have not run yet.
-            user = get_user(request)
+            session_error = None
+            try:
+                user = get_user(request)
+            except DATABASE_OUTAGE_ERRORS as exc:
+                if not is_health_probe(request):
+                    raise
+                session_error = exc
+            if session_error is not None:
+                # Nobody is signed in and no view runs: the answer is the fixed
+                # public one. Built outside the ``except`` block so that a
+                # ``Ratelimited`` carries no database error as its context.
+                response = health_unavailable(request)
+                logger.warning("health: database unavailable while loading the session", exc_info=session_error)
+                return response
             request._session_auth_rejected = not user.is_authenticated and request.session.modified
+        return None
 
     def process_response(self, request, response):
         rejected = getattr(request, "_session_auth_rejected", False)

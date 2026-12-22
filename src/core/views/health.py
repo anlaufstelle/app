@@ -34,6 +34,10 @@ from core.utils.ratelimit import ratelimit
 
 logger = logging.getLogger(__name__)
 
+# Refs #3312, #3341: how Django reports a lost database. Any other exception, also
+# another database error such as ``ProgrammingError``, stays visible.
+DATABASE_OUTAGE_ERRORS = (InterfaceError, OperationalError)
+
 # Refs #796 (C-28) — Schwellen, die einen ``status=degraded`` ausloesen.
 # Refs #1872: konsolidiert — der Wert (unveraendert 48 h) kommt jetzt aus
 # ``core.services.ops_thresholds`` und ist dieselbe CRITICAL-Grenze, die auch
@@ -351,6 +355,19 @@ def _check_disk_free_pct() -> float | None:
     return round(free / total * 100, 1)
 
 
+def _cached_system_checks(*, cache_alive: bool) -> tuple[dict, dict, float | None]:
+    """SMTP, backup and disk check (Refs #796), cached for a short time (A7.2).
+
+    The checks themselves do not use the database, only a database-backed cache does.
+    """
+    return (
+        _cached_detail("health:smtp", _check_smtp, cache_alive=cache_alive),
+        # Refs #2348: own versioned key plus shape check, see _cached_backup_signal.
+        _cached_backup_signal(cache_alive=cache_alive),
+        _cached_detail("health:disk_free_pct", _check_disk_free_pct, cache_alive=cache_alive),
+    )
+
+
 def _health_ratelimit(handler):
     """Keep health diagnostics reachable when the rate-limit backend is down."""
 
@@ -362,13 +379,18 @@ def _health_ratelimit(handler):
     def wrapped(request, *args, **kwargs):
         try:
             probe(request)
-        except (RedisConnectionError, RedisTimeoutError, ConnectionError, InterfaceError, OperationalError):
+        except (RedisConnectionError, RedisTimeoutError, ConnectionError, *DATABASE_OUTAGE_ERRORS):
             # Only the limiter probe is recoverable; errors in the view are not retried.
             logger.warning("health: rate-limit cache unavailable", exc_info=True)
             request.health_rate_limit_unavailable = True
         return handler(request, *args, **kwargs)
 
     return wrapped
+
+
+def is_health_probe(request) -> bool:
+    """Whether a middleware may answer a database outage with :func:`health_unavailable`."""
+    return request.method in ("GET", "HEAD") and request.path_info == "/health/"
 
 
 @_health_ratelimit
@@ -494,14 +516,23 @@ class HealthView(View):
             # Bruteforce-Schutz auf Login/Sudo ist dann faktisch aus.
             status = _degrade(status, not cache_alive)
 
-            # SMTP-CONNECT (Refs #796), gecacht (A7.2).
-            smtp_payload = _cached_detail("health:smtp", _check_smtp, cache_alive=cache_alive)
+            try:
+                smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=cache_alive)
+            except DATABASE_OUTAGE_ERRORS:
+                # Refs #3341: a database-backed cache can fail after its probe.
+                # Report the outage as JSON instead of an HTML 500 and repeat
+                # the checks without the cache, so the answer stays complete.
+                logger.warning("health: database unavailable during the cached checks", exc_info=True)
+                cache_alive = False
+                cache_payload["status"] = "error"
+                status, http_status = "error", 503
+                smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=False)
+
+            # SMTP-CONNECT (Refs #796).
             payload["smtp"] = smtp_payload
             status = _degrade(status, smtp_payload["status"] == "unreachable")
 
-            # Backup-Alter (Refs #796), gecacht (A7.2; Refs #2348: eigener,
-            # versionierter Schluessel + Formpruefung, siehe _cached_backup_signal).
-            backup_signal = _cached_backup_signal(cache_alive=cache_alive)
+            # Backup-Alter (Refs #796).
             backup_status = backup_signal["state"]
             payload["last_backup_age_hours"] = backup_signal["age_hours"]
             backup_required = bool(getattr(settings, "HEALTH_BACKUP_REQUIRED", True))
@@ -516,8 +547,7 @@ class HealthView(View):
                 (backup_required and backup_status == "missing") or backup_status in {"stale", "future"},
             )
 
-            # Disk-Frei (Refs #796), gecacht (A7.2).
-            disk_pct = _cached_detail("health:disk_free_pct", _check_disk_free_pct, cache_alive=cache_alive)
+            # Disk-Frei (Refs #796).
             payload["disk_free_pct"] = disk_pct
             disk_required = bool(getattr(settings, "HEALTH_DISK_REQUIRED", True))
             payload["disk_required"] = disk_required
@@ -532,7 +562,7 @@ class HealthView(View):
             # bewusst nicht (frische Installation), nur bestaetigtes ``critical``.
             try:
                 stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
-            except (InterfaceError, OperationalError):
+            except DATABASE_OUTAGE_ERRORS:
                 # Refs #3312: the database can fail after the tenant scope was
                 # set. Report the outage as JSON instead of an HTML 500; the
                 # scheduler state is unknown then.
