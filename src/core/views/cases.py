@@ -46,7 +46,7 @@ from core.services.case import (
     reopen_case,
     update_case,
 )
-from core.services.case.cases import EventNotOnExpectedCaseError
+from core.services.case.cases import EventNotOnExpectedCaseError, lock_new_case_lead
 from core.services.case.episodes import episode_cards_context, set_event_episode
 from core.services.case.goals import set_event_goal
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE
@@ -422,6 +422,14 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
         return self.render_htmx_or_full(context)
 
 
+def _add_lead_error(form, error):
+    """Show the refusal of the chosen case lead at its field; return whether *error* is one (Refs #3356)."""
+    refusal = getattr(error, "error_dict", {}).get("lead_user")
+    if refusal:
+        form.add_error("lead_user", refusal)
+    return bool(refusal)
+
+
 class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
     """Create a new case."""
 
@@ -539,8 +547,10 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
             # Service-Fehler koennen als message_dict kommen (Randfall-Entscheid
             # am Ticket): e.messages flacht feldfrei ab — kein dict-repr, kein
             # add_error-Feld-Mapping auf Nicht-Formularfelder.
-            for message in e.messages:
-                form.add_error(None, message)
+            lead_refused = _add_lead_error(form, e)
+            if not lead_refused:
+                for message in e.messages:
+                    form.add_error(None, message)
             context = {
                 "form": form,
                 "data_form": data_form,
@@ -548,7 +558,7 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
                 "client_id": request.POST.get("client", ""),
                 "client_pseudonym": "",
             }
-            if getattr(e, "code", None) == "case_creation_blocked":
+            if lead_refused or getattr(e, "code", None) == "case_creation_blocked":
                 context.update(file_reselection_context(data_form))
                 context["client_pseudonym"] = form.cleaned_data["client"].pseudonym
             return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
@@ -662,6 +672,15 @@ class CaseUpdateView(StaffRequiredMixin, CasesRequiredMixin, OwnerUpdateView):
         fields.pop("client", None)
         update_case(case, user, **fields)
         return case
+
+    def lock_before_discard(self, case, fields):
+        lock_new_case_lead(case, fields.get("lead_user"))
+
+    def rejected_edit(self, request, case, form, data_form, restricted, old_data, error):
+        if _add_lead_error(form, error):
+            # The dynamic form does not know this field and would hide the message.
+            error = ValidationError(error.messages)
+        return super().rejected_edit(request, case, form, data_form, restricted, old_data, error)
 
     def unavailable_redirect(self, case):
         if not cases_with_live_client().filter(pk=case.pk).exists():

@@ -1,5 +1,7 @@
 """Forms for case management."""
 
+from typing import cast
+
 from django import forms
 from django.core.exceptions import ValidationError
 from django.urls import reverse, reverse_lazy
@@ -9,7 +11,8 @@ from core.forms.dynamic import DynamicDataForm, configure_entity_document_type
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, User
 from core.modules import module_enabled
-from core.services.case.cases import CLOSED_CASE_BUDGET_LOCKED, case_form_state_token
+from core.services.account_labels import account_text
+from core.services.case.cases import CLOSED_CASE_BUDGET_LOCKED, assignable_case_leads, case_form_state_token
 from core.services.entity_details import changes_hidden_source_values, visible_stored_details
 
 
@@ -136,10 +139,14 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         if pinned_client is not None:
             self.fields["client"].required = False
         if facility:
-            self.fields["lead_user"].queryset = User.objects.filter(  # type: ignore[attr-defined]
-                facility=facility,
-                role__in=[User.Role.STAFF, User.Role.LEAD, User.Role.FACILITY_ADMIN],
-            )
+            leads = assignable_case_leads(facility)
+            if not self.instance._state.adding:
+                # Refs #3356: an edit keeps the stored lead, also after a deactivation or a role change.
+                leads = leads | User.objects.filter(facility=facility, pk=self.instance.lead_user_id)
+            field = cast(forms.ModelChoiceField, self.fields["lead_user"])
+            field.queryset = leads
+            # A system account keeps its facility but is not named there (Refs #3316).
+            field.label_from_instance = lambda obj: account_text(obj, facility.pk)  # type: ignore[method-assign]
         self.fields["lead_user"].required = False
         # Refs #2381: Django 6.1 faellt ohne eigenes ``empty_label`` auf den
         # unuebersetzten Blank-Choice-Text ("- Select an option -") zurueck.

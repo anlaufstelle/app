@@ -1306,7 +1306,7 @@ In the **Contact entry** block, choose a type, its field conditions or a period.
    - **Title** (required): A short label for the case (e.g., "Housing search", "Addiction counseling").
    - **Person:** Start typing the pseudonym -- a suggestion list appears. Select the matching person. A case requires an assigned person.
    - **Document type and standard field:** Enter details in the configured additional field; the shipped type encrypts this field.
-   - **Case owner:** Select the responsible person from the dropdown (optional). Only social workers, managers, and administrators from your facility are available.
+   - **Case owner:** Select the responsible person from the dropdown (optional). Only active social workers, managers, and administrators from your facility are available. If the selected account loses this eligibility before you save, the field reports an error; your other entries are kept.
 3. Click **Create case**.
 
 You will be redirected to the detail page of the new case.
@@ -1332,7 +1332,7 @@ If an episode has changed since its edit form was opened, saving is refused. A m
 
 1. Open the case detail page.
 2. Click **Edit**.
-3. Change the title, case owner, document type or its additional fields. The assigned person stays fixed.
+3. Change the title, case owner, document type or its additional fields. The assigned person stays fixed. A stored case owner remains stored even after the account is deactivated, until you change the selection.
 4. Click **Save**.
 
 You can edit an open case if there is no legal hold. If the case has been closed in the meantime, the form does not open; on saving, the notice “The case is closed. Changes are only possible after reopening it.” appears and your input stays in the form.
@@ -1485,5 +1485,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 2c27cb2340ce7ecc750c896298be6dee9981d7f2 -->
+<!-- source-hash: 023e98cffed31c785e88a3521e928cb483d8cc92 -->
 <!-- translation-date: 2026-12-22 -->

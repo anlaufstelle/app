@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.forms.mixins import TailwindFormMixin
 from core.models import User
+from core.services.case.cases import assignable_case_leads
 
 
 class ListBulkActionForm(TailwindFormMixin, forms.Form):
@@ -37,10 +38,6 @@ class ListBulkConfirmForm(TailwindFormMixin, forms.Form):
         else:
             del self.fields["reason"]
         if needs_assignee:
-            self.fields["assignee"].queryset = User.objects.filter(  # type: ignore[attr-defined]
-                facility=facility,
-                is_active=True,
-                role__in=[User.Role.STAFF, User.Role.LEAD, User.Role.FACILITY_ADMIN],
-            )
+            self.fields["assignee"].queryset = assignable_case_leads(facility)  # type: ignore[attr-defined]
         else:
             del self.fields["assignee"]

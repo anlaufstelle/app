@@ -84,6 +84,9 @@ class OwnerUpdateView(View):
     def update_options(self, request, owner):
         return {"expected_updated_at": request.POST.get("expected_updated_at") or None}
 
+    def lock_before_discard(self, owner, fields):
+        """Lock further rows :meth:`update_owner` needs; discarding files writes the first audit entry."""
+
     def read_only_message(self, owner):
         """Why the form must not open although no legal hold applies, or ``None``."""
         return None
@@ -187,6 +190,7 @@ class OwnerUpdateView(View):
                     discards_existing_chains=discard_files,
                 )
                 if discard_files:
+                    self.lock_before_discard(owner, fields)
                     discard_type_switch_file_chains(owner, request.user)
                 owner = self.update_owner(owner, request.user, **update_options, **fields)
                 if doc_type is not None:

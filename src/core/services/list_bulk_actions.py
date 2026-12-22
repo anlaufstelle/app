@@ -15,7 +15,7 @@ from django.utils.crypto import salted_hmac
 from django.utils.translation import gettext as _
 
 from core.constants import WORKITEM_BULK_MAX_IDS
-from core.models import Case, Client, DeletionRequest, Event, KnowledgeArticle, User
+from core.models import Case, Client, DeletionRequest, Event, KnowledgeArticle
 from core.retention.legal_holds import (
     ActiveLegalHoldError,
     active_hold_case_ids,
@@ -30,6 +30,7 @@ from core.services.case import (
     reopen_case,
     update_case,
 )
+from core.services.case.cases import assignable_case_leads
 from core.services.case.deletion import _lock_person_and_case_then_request
 from core.services.case.state_contract import CASE_CLOSED_MESSAGE, lock_case_for_status_change
 from core.services.client import approve_client_deletion, create_or_get_client_deletion_request, reject_client_deletion
@@ -440,12 +441,7 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
             assignee_id = int(assignee_id)
         except (ValueError, TypeError) as error:
             raise ValidationError(_("Bitte eine verfügbare Fachkraft auswählen.")) from error
-        assignee = User.objects.filter(
-            facility=request.current_facility,
-            is_active=True,
-            role__in=[User.Role.STAFF, User.Role.LEAD, User.Role.FACILITY_ADMIN],
-            pk=assignee_id,
-        ).first()
+        assignee = assignable_case_leads(request.current_facility).filter(pk=assignee_id).first()
         if assignee is None:
             raise ValidationError(_("Bitte eine verfügbare Fachkraft auswählen."))
     results = []

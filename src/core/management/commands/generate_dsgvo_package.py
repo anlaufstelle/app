@@ -79,8 +79,10 @@ def _write_package(output_dir: Path, facility: Facility, documents: list[tuple[s
     own, so nothing has to be replaced: earlier packages and foreign files
     stay as they are, and runs at the same time never share a directory. The
     primary key separates facilities whose names give the same short name.
-    If a name is already taken, the run fails with an ``OSError``. Only a
-    killed process leaves its hidden ``.partial`` directory behind.
+    If a name is already taken, the run fails with an ``OSError``. On Linux
+    the renaming replaces an empty directory of the same name. The hidden
+    ``.partial`` directory stays behind if the process is killed, or if a run
+    fails and its cleanup fails as well.
     """
     short_name = slugify(facility.name)[:50].strip("-") or "facility"
     created_at = timezone.now().astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")

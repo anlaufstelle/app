@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.utils.translation import gettext_lazy as _
 
-from core.models import Activity, AuditLog, Case, DocumentType, Event, Settings
+from core.models import Activity, AuditLog, Case, DocumentType, Event, Settings, User
 from core.modules import active_modules
 from core.services.audit import apply_allowlisted_update, audit_event, check_update_allowlist
 from core.services.case.state_contract import (
@@ -32,6 +32,7 @@ logger = logging.getLogger(__name__)
 
 _CASE_DOCUMENT_TYPE_ERROR = _("Der Dokumentationstyp ist nicht für Fälle vorgesehen.")
 CLOSED_CASE_BUDGET_LOCKED = _("Das Zeitbudget eines geschlossenen Falls kann nicht geändert werden.")
+_CASE_LEAD_UNAVAILABLE = _("Bitte eine verfügbare Fachkraft auswählen.")
 
 
 def _time_budget_enabled(facility_id) -> bool:
@@ -89,6 +90,40 @@ def get_case_or_none(facility, case_id):
         # Django wirft bei ungültigen UUID-Strings ValidationError (nicht
         # ValueError) — beide Fälle werden als "not found" behandelt.
         return None
+
+
+def assignable_case_leads(facility):
+    """Return the active members of the facility who may be responsible for a case."""
+    return User.objects.filter(
+        facility=facility,
+        is_active=True,
+        role__in=[User.Role.STAFF, User.Role.LEAD, User.Role.FACILITY_ADMIN],
+    )
+
+
+def _locked_case_lead(lead, facility):
+    """Validate a new case lead after the person and case locks, before any write (Refs #3356)."""
+    # FOR NO KEY UPDATE blocks account changes while permitting audit FK reads.
+    lead = assignable_case_leads(facility).select_for_update(no_key=True).filter(pk=lead.pk).first()
+    if lead is None:
+        raise ValidationError({"lead_user": _CASE_LEAD_UNAVAILABLE})
+    return lead
+
+
+def lock_new_case_lead(case, lead):
+    """Lock person, case and a newly chosen lead for a caller that audits before :func:`update_case`.
+
+    An account change locks the account and then the audit chain. Taking the
+    account behind the first audit entry would close a cycle (Refs #3359).
+    """
+    from core.services.attachments.crud import lock_owner_rows_in_facility_order
+
+    lock_owner_rows_in_facility_order(case)
+    stored_lead_id = (
+        Case.objects.for_facility(case.facility_id).filter(pk=case.pk).values_list("lead_user_id", flat=True).first()
+    )
+    if lead is not None and lead.pk != stored_lead_id:
+        _locked_case_lead(lead, case.facility_id)
 
 
 def _lock_case_creation_protection(facility_id):
@@ -161,6 +196,9 @@ def create_case(
     from core.retention.legal_holds import assert_linked_clients_unheld
 
     assert_linked_clients_unheld(facility.pk, [client.pk])
+    # The lead the form accepted may be deactivated, moved or given another role by now.
+    if lead_user is not None:
+        lead_user = _locked_case_lead(lead_user, facility)
 
     document_type = resolve_entity_document_type(
         facility, document_type, entity_type=DocumentType.EntityType.CASE, use_default=True
@@ -373,6 +411,12 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
             old_data=locked.data_json,
             keep_unassigned=effective_type == locked.document_type,
         )
+
+    # The stored lead stays, also after a deactivation or a role change. Compare
+    # with the locked row: the form has already put its choice on the instance.
+    lead = fields.get("lead_user")
+    if lead is not None and lead.pk != locked.lead_user_id:
+        fields["lead_user"] = _locked_case_lead(lead, case.facility_id)
 
     # Refs #1613 (M2 P8 nachgezogen): Diff gegen den DB-Stand, NICHT gegen die
     # uebergebene Instanz. Seit P8 baut ``CaseUpdateView`` das Formular mit

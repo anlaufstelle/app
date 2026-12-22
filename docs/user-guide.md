@@ -1310,7 +1310,7 @@ Im Block **Kontakt-Eintrag** können Sie einen Kontakttyp, dessen Feldbedingunge
    - **Titel** (Pflichtfeld): Eine kurze Bezeichnung für den Fall (z. B. „Wohnungssuche", „Suchtberatung").
    - **Person:** Beginnen Sie mit der Eingabe des Pseudonyms – es erscheint eine Vorschlagsliste. Wählen Sie die passende Person aus. Ein Fall benötigt eine zugeordnete Person.
    - **Dokumentationstyp und Standardfeld:** Details stehen im konfigurierten Zusatzfeld; der mitgelieferte Typ verschlüsselt dieses Feld.
-   - **Fallverantwortlich:** Wählen Sie die zuständige Person aus dem Dropdown (optional). Nur Fachkräfte, Leitungen und Administratoren Ihrer Einrichtung stehen zur Auswahl.
+   - **Fallverantwortlich:** Wählen Sie die zuständige Person aus dem Dropdown (optional). Nur aktive Fachkräfte, Leitungen und Administratoren Ihrer Einrichtung stehen zur Auswahl. Verliert das gewählte Konto diese Berechtigung, bevor Sie speichern, meldet das Feld einen Fehler; Ihre übrigen Eingaben bleiben stehen.
 3. Klicken Sie auf **Fall anlegen**.
 
 Sie werden zur Detailseite des neuen Falls weitergeleitet.
@@ -1336,7 +1336,7 @@ Hat sich eine Episode seit dem Öffnen ihres Bearbeitungsformulars geändert, wi
 
 1. Öffnen Sie die Fall-Detailseite.
 2. Klicken Sie auf **Bearbeiten**.
-3. Ändern Sie Titel, Fallverantwortung, Dokumentationstyp oder dessen Zusatzfelder. Die zugeordnete Person bleibt fest.
+3. Ändern Sie Titel, Fallverantwortung, Dokumentationstyp oder dessen Zusatzfelder. Die zugeordnete Person bleibt fest. Wer als fallverantwortlich eingetragen ist, bleibt es auch nach einer Deaktivierung des Kontos, bis Sie die Auswahl ändern.
 4. Klicken Sie auf **Speichern**.
 
 Bearbeiten lässt sich nur ein offener Fall ohne Aufbewahrungssperre. Wurde der Fall inzwischen geschlossen, öffnet sich das Formular nicht; beim Speichern erscheint der Hinweis „Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.“ und Ihre Eingaben bleiben im Formular stehen.
