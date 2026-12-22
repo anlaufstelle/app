@@ -32,6 +32,7 @@ from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
+from django.core import mail
 from django.db import connection, transaction
 from django.test import Client as HttpClient
 from django.test.utils import CaptureQueriesContext
@@ -568,6 +569,80 @@ class TestTheDeletionOfAFacilityWithAccounts:
         account_lock = next(index for index, sql in later if _account_is_locked(sql, None))
         first_chain = next(index for index, sql in later if _is_chain_lock(sql, None))
         assert account_lock < first_chain
+
+    @staticmethod
+    def _assignment(system_admin, account, closed):
+        """Move *account* to *closed*, or add an account there; the job tells status and whether the form refused."""
+        browser = _browser(system_admin)
+        if account is not None:
+            path = reverse("admin:core_user_change", args=[account.pk])
+            data = form_data(browser.get(path)) | {"facility": str(closed.pk)}
+        else:
+            path = reverse("admin:core_user_add")
+            data = {"username": "assigned", "email": "assigned@example.invalid", "role": User.Role.STAFF}
+            data |= {"facility": str(closed.pk), "display_name": "Assigned"}
+        mail.outbox.clear()
+
+        def assign():
+            response = browser.post(path, data)
+            return _status(response), "Die Einrichtung ist nicht mehr vorhanden." in response.content.decode()
+
+        return assign
+
+    @pytest.fixture(params=["move", "add"])
+    def assigned(self, request, facility):
+        """The account that is moved, or ``None`` for one that is added."""
+        if request.param == "add":
+            return None
+        return User.objects.create_user(username="assigned", role=User.Role.STAFF, facility=facility)
+
+    def test_an_account_is_not_assigned_to_a_facility_whose_deletion_has_begun(
+        self, rf, facility, super_admin_user, assigned
+    ):
+        """The form waits for the deletion and refuses; the foreign key would only fail at commit (Refs #3356)."""
+        closed = self._closed_facility()
+
+        def facility_is_locked(sql, params):
+            # Not the lock on its accounts, which selects them by a subquery on the facility.
+            return sql.startswith('SELECT "core_facility"') and "FOR NO KEY UPDATE" in sql
+
+        results = run_sessions(
+            Session("deletion", self._deletion(rf, super_admin_user, closed, []), park_after=facility_is_locked),
+            Session("assignment", self._assignment(super_admin_user, assigned, closed)),
+        )
+
+        assert results == {"deletion": "deleted", "assignment": (200, True)}
+        assert list(User.objects.filter(username="assigned").values_list("facility", flat=True)) == (
+            [facility.pk] if assigned else []
+        )
+        assert mail.outbox == []
+        changes = [A.CONFIG_CREATE, A.CONFIG_UPDATE, A.USER_CREATED, A.USER_INVITE_SENT]
+        assert not AuditLog.objects.filter(action__in=changes, target_type="User", actor=super_admin_user).exists()
+
+    def test_a_facility_is_not_deleted_once_an_account_is_assigned_to_it(self, rf, super_admin_user, assigned):
+        """The deletion begins between the check of the form and the write, and the assignment holds the facility."""
+        closed = self._closed_facility()
+
+        def writes_the_account(sql, params):
+            return _account_is_updated(sql, params) or _is_insert_into("core_user")(sql, params)
+
+        results = run_sessions(
+            Session(
+                "assignment",
+                self._assignment(super_admin_user, assigned, closed),
+                park_before=writes_the_account,
+            ),
+            Session(
+                "deletion",
+                self._deletion(rf, super_admin_user, closed, []),
+                park_after=_is_delete_from("core_facility"),
+            ),
+        )
+
+        assert results["assignment"] == (302, False), results
+        # The assignment is recorded in the facility, and its audit entries are append-only.
+        assert "AuditLog entries are immutable" in results["deletion"]
+        assert User.objects.get(username="assigned").facility == closed
 
     @pytest.mark.parametrize("route", ["facility", "organization"])
     def test_an_account_arrives_after_the_last_check(self, rf, super_admin_user, route):

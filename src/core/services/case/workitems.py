@@ -785,6 +785,9 @@ def create_workitem(facility, user, *, client=None, preserve_person_link=False, 
         client_id = getattr(client, "pk", client)
         _raise_if_clients_revoked([client_id], facility_id)
         assert_linked_clients_unheld(facility_id, [client_id])
+    # The recipient the form accepted may be promoted, moved or deactivated by now (Refs #3356).
+    if data.get("assigned_to") is not None:
+        data["assigned_to"] = _locked_workitem_recipient(data["assigned_to"], facility_id)
     data["document_type"] = resolve_entity_document_type(
         facility, data.get("document_type"), entity_type=DocumentType.EntityType.WORKITEM, use_default=True
     )

@@ -4,13 +4,15 @@ from datetime import date, timedelta
 
 import pytest
 
-from core.models import WorkItem
+from core.models import User, WorkItem
+from core.retention.legal_holds import ActiveLegalHoldError, create_hold_for_target
 from core.services.case import (
     _add_months,
     _next_due_date,
     duplicate_recurring_workitem,
     update_workitem_status,
 )
+from core.services.case.workitems import assignable_workitem_users
 from tests._dynamic_test_data import entity_details, read_details
 
 
@@ -111,6 +113,52 @@ class TestWorkItemRecurrence:
         assert follow_up.assigned_to_id is None
         recurring_monthly_workitem.refresh_from_db()
         assert recurring_monthly_workitem.assigned_to_id == staff_user.pk
+
+    def test_a_direct_follow_up_keeps_exactly_the_assignee(self, facility, lead_user, client_identified):
+        """Refs #3345: without ``copy_assignee`` and with another eligible account that sorts first."""
+        earlier, assignee = (
+            User.objects.create_user(username=name, role=User.Role.STAFF, facility=facility) for name in ("a", "b")
+        )
+        assert assignable_workitem_users(facility).first() == earlier
+        task = self._recurring_task(facility, client_identified, lead_user, assignee)
+
+        assert duplicate_recurring_workitem(task, lead_user).assigned_to == assignee
+
+    @pytest.mark.parametrize("change", ["deactivated", "moved"])
+    def test_a_direct_follow_up_does_not_keep_an_assignee_who_is_gone(
+        self, facility, second_facility, lead_user, staff_user, client_identified, change
+    ):
+        """Refs #3345."""
+        task = self._recurring_task(facility, client_identified, lead_user, staff_user)
+        values = {"is_active": False} if change == "deactivated" else {"facility": second_facility}
+        User.objects.filter(pk=staff_user.pk).update(**values)
+
+        assert duplicate_recurring_workitem(task, lead_user).assigned_to is None
+
+    def test_no_follow_up_for_a_person_under_a_legal_hold(self, facility, admin_user, lead_user, client_identified):
+        """Refs #3345: refused as a whole; a follow-up stays possible once the hold is lifted."""
+        task = self._recurring_task(facility, client_identified, lead_user, lead_user)
+        create_hold_for_target(
+            facility, target_type="Client", target_id=client_identified.pk, user=admin_user, reason="Case file"
+        )
+
+        with pytest.raises(ActiveLegalHoldError):
+            duplicate_recurring_workitem(task, lead_user)
+
+        assert list(WorkItem.objects.all()) == [task]
+        task.refresh_from_db()
+        assert task.recurrence_duplicated_at is None
+
+    @staticmethod
+    def _recurring_task(facility, person, creator, assignee):
+        return WorkItem.objects.create(
+            facility=facility,
+            client=person,
+            created_by=creator,
+            assigned_to=assignee,
+            title="Weekly call",
+            recurrence=WorkItem.Recurrence.WEEKLY,
+        )
 
     def test_weekly_adds_7_days_to_due_date(self, staff_user, recurring_weekly_workitem):
         update_workitem_status(recurring_weekly_workitem, WorkItem.Status.DONE, staff_user)

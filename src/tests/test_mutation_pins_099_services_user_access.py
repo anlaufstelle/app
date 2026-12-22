@@ -165,7 +165,7 @@ class TestLockedUserIdsQueryIntegritaet:
         Entsperr-Zeile existiert."""
         _unlock_event(facility, staff_user)
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_failures_before_the_last_unlock_do_not_count_again(self, facility, staff_user):
         """Tötet ``mutmut_14`` (``action=None`` matcht keine Zeile, da
@@ -183,7 +183,7 @@ class TestLockedUserIdsQueryIntegritaet:
         for offset in range(2):
             _failed_login(facility, staff_user, timestamp=unlock_at + timedelta(seconds=offset + 1))
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_other_users_failures_are_not_attributed_to_the_requested_user(self, facility, staff_user, admin_user):
         """Tötet ``mutmut_35``: die Fehlversuchs-Abfrage verliert ihr
@@ -193,7 +193,7 @@ class TestLockedUserIdsQueryIntegritaet:
         for _ in range(LOCKOUT_THRESHOLD):
             _failed_login(facility, admin_user)
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_non_login_failed_actions_are_not_counted(self, facility, staff_user):
         """Tötet ``mutmut_36``: die Fehlversuchs-Abfrage verliert ihr
@@ -210,7 +210,7 @@ class TestLockedUserIdsQueryIntegritaet:
                 detail={"username": staff_user.username},
             )
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_stale_failures_outside_the_window_are_not_counted(self, facility, staff_user):
         """Tötet ``mutmut_37``: die Fehlversuchs-Abfrage verliert ihr
@@ -221,7 +221,7 @@ class TestLockedUserIdsQueryIntegritaet:
         for offset in range(LOCKOUT_THRESHOLD):
             _failed_login(facility, staff_user, timestamp=stale - timedelta(seconds=offset))
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_failure_exactly_at_the_unlock_timestamp_does_not_count(self, facility, staff_user):
         """Tötet ``mutmut_46`` (``>=`` statt ``>``): ein Fehlversuch mit
@@ -258,7 +258,7 @@ class TestLockedUserIdsQueryIntegritaet:
         for offset in range(LOCKOUT_THRESHOLD - 1):
             _failed_login(facility, staff_user, timestamp=unlock_at + timedelta(seconds=offset + 1))
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_count_starts_at_zero_not_one(self, facility, staff_user):
         """Tötet ``mutmut_53`` (``counts.get(user_id, 1) + 1`` statt
@@ -269,7 +269,7 @@ class TestLockedUserIdsQueryIntegritaet:
         for offset in range(LOCKOUT_THRESHOLD - 1):
             _failed_login(facility, staff_user, timestamp=timezone.now() - timedelta(seconds=offset))
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
     def test_each_failure_counts_once_not_twice(self, facility, staff_user):
         """Tötet ``mutmut_54`` (``counts.get(user_id, 0) + 2`` statt ``+ 1``):
@@ -280,7 +280,7 @@ class TestLockedUserIdsQueryIntegritaet:
         for offset in range(half):
             _failed_login(facility, staff_user, timestamp=timezone.now() - timedelta(seconds=offset))
 
-        assert _locked_user_ids([staff_user]) == set()
+        assert _locked_user_ids([staff_user], facility) == set()
 
 
 class TestListUserAccessSortierungUndSperrstatus:

@@ -484,8 +484,11 @@ class AdminWriteAuditMixin:
             return [current]
 
         [current] = self._lock_rows_and_chains(type(obj), [obj.pk], read_again)
-        # An audit row naming the account needs the chain lock of its facility.
-        # Behind that lock the answer holds until the deletion is committed.
+        # Ask again behind the chain lock: no further row naming the account can
+        # enter the chain of the account's facility until the deletion ends. The
+        # chain of another facility and the system chain are not held; a row
+        # added there meanwhile makes the database refuse the deletion, which
+        # then rolls back as a whole.
         self._refuse_undeletable(request, current)
         return current
 

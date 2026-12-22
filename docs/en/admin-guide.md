@@ -749,6 +749,8 @@ Existing accounts can be edited, deactivated, or reactivated there. Application 
 
 If an account has changed since the form was opened, saving is refused. A missing or invalid form baseline is also refused. Your inputs remain in the form; the current security state appears above them, including role, active status, required 2FA, deletion approval and the other editable fields. Review this state and adjust your inputs if needed. Only deliberately pressing **Save** again confirms your inputs against that current baseline; another intervening change causes another conflict (#2547).
 
+The user form in the Django admin (**Anlaufstelle Core > User**) also refuses an outdated form but does not show the current state next to it: open the account again and enter the change once more. If the person merely signs in between opening and saving, that is not a conflict. If an account has meanwhile received a system role or moved to another facility, application support gets the same answer as for an unknown account when saving, unlocking or inviting again (#3356).
+
 #### Token Invite Flow (Refs #528)
 
 New accounts are created **without** a clear-text password. Instead, the application sends an **invitation email** containing a personalized setup link (`/invite/<uid>/<token>/`) to the email address on file. The link takes the new user to the same password-setting form as the password reset, where they set a password themselves.
@@ -764,7 +766,7 @@ New accounts are created **without** a clear-text password. Instead, the applica
 
 Both generators are additionally separated by their own `key_salt` (a reset token is not valid on `/invite/` and vice versa) and invalidate the token automatically once the user has set their first password.
 
-**Resend the setup link:** If the email did not arrive or the token has expired, the application support can issue a fresh token from the access detail view via **Resend invitation**. The button is only shown while account setup is still pending. For `super_admin` accounts and technical exceptions, the system administrator instead selects the relevant accounts under **Anlaufstelle Core → User** in the Django admin and chooses the **Einladung erneut senden (Setup-Link)** action. The action only processes accounts that have an email address and whose setup is still pending; any initial password that may still be usable is revoked.
+**Resend the setup link:** If the email did not arrive or the token has expired, the application support can issue a fresh token from the access detail view via **Resend invitation**. The button is only shown while account setup is still pending. For `super_admin` accounts and technical exceptions, the system administrator instead selects the relevant accounts under **Anlaufstelle Core → User** in the Django admin and chooses the **Einladung erneut senden (Setup-Link)** action. The action only processes accounts that have an email address and whose setup is still pending; any initial password that may still be usable is revoked. The audit log records the revocation as `CREDENTIALS_REVOKED`, even if the email cannot be sent afterwards.
 
 **SMTP requirements and troubleshooting:** None of these values is technically
 required — without any set, the application in the Compose stack starts with an
@@ -2874,5 +2876,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 73329a11f4161bb35a5379c23747b6c646fb7a86 -->
-<!-- translation-date: 2026-12-21 -->
+<!-- source-hash: a8ed37076085aba9d4e369076a5dc534b7a99b15 -->
+<!-- translation-date: 2026-12-22 -->

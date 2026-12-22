@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 
 from core.models import WorkItem
+from core.services.case.workitems import apply_workitem_filters
 
 pytestmark = pytest.mark.django_db
 
@@ -60,6 +61,22 @@ def test_inbox_valid_assigned_filters_keep_semantics(client, staff_user, lead_us
 
     by_id = client.get(url, {"assigned_to": str(lead_user.pk)})
     assert _titles(by_id) == {"Other"}
+
+
+def test_the_filter_finds_no_task_of_an_account_the_facility_may_not_name(
+    facility, staff_user, super_admin_user, second_facility_user
+):
+    """Refs #3345: decided by the filter itself, also where row level security is not in force."""
+    for assignee in (staff_user, super_admin_user, second_facility_user):
+        WorkItem.objects.create(facility=facility, created_by=staff_user, title=assignee.username, assigned_to=assignee)
+
+    def found(account):
+        tasks = apply_workitem_filters(WorkItem.objects.all(), assigned_to=str(account.pk))
+        return [task.assigned_to_id for task in tasks]
+
+    assert found(staff_user) == [staff_user.pk]
+    assert found(super_admin_user) == []
+    assert found(second_facility_user) == []
 
 
 def test_inbox_huge_numeric_assigned_filter_still_renders(client, staff_user, inbox_items):

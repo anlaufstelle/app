@@ -31,12 +31,15 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db import connection, connections, transaction
 from django.db.models import Q
 from django.test.utils import CaptureQueriesContext
+from django.utils.translation import override
 
 from core.admin import users as users_admin
 from core.admin.users import UserAdmin, enforce_mfa_for_selected_users
 from core.admin_site import anlaufstelle_admin_site
-from core.models import AuditLog, Facility, User
+from core.models import AuditLog, Facility, User, WorkItem
 from core.services.audit.chain import advisory_lock_id, advisory_lock_name, verify_chain
+from core.services.case import workitems
+from tests._lock_cycle_helpers import Session, run_sessions
 from tests.test_audit_prune_lock_order_writers import (
     _DELETION,
     _JOIN_TIMEOUT,
@@ -322,8 +325,8 @@ class TestEnforceMfaBulkOverHttp:
     The changelist shows the facility and therefore loads it along. For a
     super admin that is a LEFT JOIN, and PostgreSQL refuses a row lock on its
     nullable side. A plain ``User.objects`` queryset has no join and hides
-    the error, so these tests take the queryset the changelist builds and
-    assert the join in the executed statement.
+    the error, so these tests take the queryset the changelist builds. They
+    assert the join there and its absence in the statement that locks.
     """
 
     def test_super_admin_reaches_accounts_of_every_facility_and_of_none(
@@ -332,6 +335,10 @@ class TestEnforceMfaBulkOverHttp:
         small, large, small_user, large_user = gemischte_facilities
         accounts = [small_user, account_without_facility, large_user]
         client.force_login(super_admin_user)
+        changelist = client.get(_USER_CHANGELIST).context["cl"]
+        assert 'LEFT OUTER JOIN "core_facility"' in str(changelist.queryset.query), (
+            "Precondition: the action receives a queryset that loads the nullable facility"
+        )
 
         with CaptureQueriesContext(connection) as ctx:
             response = _post_action(client, accounts)
@@ -354,7 +361,7 @@ class TestEnforceMfaBulkOverHttp:
 
         statements = [query["sql"] for query in ctx.captured_queries]
         [(locked_at, lock)] = _row_locks(statements)
-        assert 'LEFT OUTER JOIN "core_facility"' in lock, "Precondition: the changelist loads the nullable facility"
+        assert " JOIN " not in lock
         assert lock.endswith('ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE OF "core_user"')
         # Accounts, then every chain lock in key order, then the first audit row.
         after = statements[locked_at + 1 :]
@@ -403,18 +410,133 @@ class TestEnforceMfaBulkOverHttp:
         assert not AuditLog.objects.filter(action=ACCESS_UPDATED).exists()
 
 
+def test_the_action_speaks_the_language_of_the_administrator(client, admin_user, staff_user):
+    admin_user.preferred_language = "en"
+    admin_user.save(update_fields=["preferred_language"])
+    client.force_login(admin_user)
+    data = {"action": "enforce_mfa_for_selected_users", ACTION_CHECKBOX_NAME: [str(staff_user.pk)]}
+
+    page = client.get(_USER_CHANGELIST)
+    first = client.post(_USER_CHANGELIST, data)
+    second = client.post(_USER_CHANGELIST, data)
+
+    actions = dict(page.context["action_form"].fields["action"].choices)
+    assert actions["enforce_mfa_for_selected_users"] == "Require MFA for the selected users"
+    assert _notices(first) == [(message_levels.SUCCESS, "MFA is now required. Users changed: 1.")]
+    assert _notices(second)[-1] == (
+        message_levels.INFO,
+        "No change — MFA was already required for all selected users.",
+    )
+
+
+def test_the_refusal_without_a_facility_is_translated(rf, admin_user, staff_user):
+    request = _request(rf, admin_user)
+    request.current_facility = None
+
+    with override("en"):
+        _run(request, User.objects.filter(pk=staff_user.pk))
+
+    assert [str(message) for message in request._messages] == ["No facility in this context — action cancelled."]
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_an_account_moved_while_the_action_waits_is_recorded_in_its_new_facility(
+    client, super_admin_user, gemischte_facilities
+):
+    """Refs #3346: after the wait PostgreSQL reads the locked row again, but no row that was joined to it."""
+    small, large, small_user, _large_user = gemischte_facilities
+    client.force_login(super_admin_user)
+
+    def move():
+        with transaction.atomic():
+            User.objects.filter(pk=small_user.pk).update(facility=large)
+        return "moved"
+
+    results = run_sessions(
+        Session("move", move, park_after=lambda sql, params: sql.startswith('UPDATE "core_user"')),
+        Session("action", lambda: _notices(_post_action(client, [small_user]))),
+    )
+
+    assert results == {
+        "move": "moved",
+        "action": [(message_levels.SUCCESS, "MFA für 1 Nutzende verpflichtend gesetzt.")],
+    }
+    assert _entries(small_user).get().facility == large
+    for facility in (small, large, None):
+        chain = verify_chain(facility)
+        assert chain.ok, chain.breaks
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("bulk", [False, True], ids=["one task", "several tasks"])
+@pytest.mark.parametrize("first", ["completion", "action"])
+def test_the_action_next_to_the_completion_of_recurring_tasks(
+    rf, facility, client_identified, lead_user, staff_user, assistant_user, super_admin_user, bulk, first
+):
+    """Refs #3331: completing a recurring task locks its assignee before the chain, as the action does.
+
+    The follow-up task takes over the assignee. Locked only then, behind the
+    first audit row of the completion, the account and the chain lock close a
+    cycle with the action.
+    """
+    assignees = [staff_user, assistant_user] if bulk else [staff_user]
+    items = [
+        WorkItem.objects.create(
+            facility=facility,
+            client=client_identified,
+            created_by=lead_user,
+            assigned_to=assignee,
+            title="Recurring task",
+            recurrence=WorkItem.Recurrence.WEEKLY,
+        )
+        for assignee in assignees
+    ]
+    accounts = User.objects.filter(pk__in=[assignee.pk for assignee in assignees])
+
+    def complete():
+        if bulk:
+            workitems.bulk_update_workitem_status(items, lead_user, WorkItem.Status.DONE)
+        else:
+            workitems.update_workitem_status(items[0], WorkItem.Status.DONE, lead_user)
+        return "completed"
+
+    def enforce():
+        _run(_request(rf, super_admin_user), accounts)
+        return "enforced"
+
+    sessions = {
+        # Parked while it holds the chain lock of the facility.
+        "completion": Session(
+            "completion", complete, park_after=lambda sql, params: sql.startswith('INSERT INTO "core_auditlog"')
+        ),
+        # Parked while it holds the accounts.
+        "action": Session("action", enforce, park_after=lambda sql, params: bool(_row_locks([sql]))),
+    }
+    second = "action" if first == "completion" else "completion"
+
+    assert run_sessions(sessions[first], sessions[second]) == {"completion": "completed", "action": "enforced"}
+
+    assert accounts.filter(mfa_required=True).count() == len(assignees)
+    follow_ups = WorkItem.objects.filter(status=WorkItem.Status.OPEN)
+    assert sorted(follow_ups.values_list("assigned_to_id", flat=True)) == sorted(user.pk for user in assignees)
+    chain = verify_chain(facility)
+    assert chain.ok, chain.breaks
+
+
 @pytest.mark.postgres
 @pytest.mark.django_db(transaction=True)
 class TestEnforceMfaBulkAgainstAnAccountDeletion:
     """Refs #3258: the bulk action and the admin deletion lock the same
     accounts in the same order.
 
-    The fixture's account order contradicts its facility order. Locking by
-    ``(facility_id, pk)`` here and by ``pk`` in the deletion let each side
-    hold the account the other one asked for next. Both sides run on their
-    own PostgreSQL connection; a third one holds the first account until both
-    are observed waiting (``pg_locks``), so the meeting does not depend on
-    timing.
+    The fixture's account order contradicts its facility order. The action
+    once locked by ``(facility_id, pk)`` and the deletion by ``pk``, so each
+    side held the account the other one asked for next. Now both lock by
+    ``pk``. Both sides run on their own PostgreSQL connection; a third one
+    holds the first account until both are observed waiting (``pg_locks``),
+    so the meeting does not depend on timing.
     """
 
     def test_both_end_without_a_deadlock_and_both_chains_stay_intact(self, rf, super_admin_user, gemischte_facilities):

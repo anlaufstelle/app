@@ -115,8 +115,13 @@ def is_locked(user, ip_address=None) -> bool:
         return user.pk in _locked_among([user.pk], ip_address)
 
 
-def locked_user_ids(users) -> set:
+def locked_user_ids(users, accounts) -> set:
     """The accounts among *users* that :func:`is_locked` without an IP reports as locked.
+
+    *accounts* is the queryset of the accounts whose lock state may be shown.
+    It is part of the query that reads the failed logins: an account that left
+    it since *users* was read is not reported, and neither is a lock that
+    happened after it left (Refs #3356).
 
     One decision for the list and the detail of the user administration
     (Refs #3316). Failed logins count wherever they were written, including
@@ -128,14 +133,15 @@ def locked_user_ids(users) -> set:
     if not user_ids:
         return set()
     with transaction.atomic(), rls_bypass_for_read():
-        return _locked_among(user_ids)
+        return _locked_among(user_ids, accounts=accounts)
 
 
-def _locked_among(user_ids, ip_address=None) -> set:
+def _locked_among(user_ids, ip_address=None, accounts=None) -> set:
     """Accounts among *user_ids* at the threshold; the caller provides the read bypass.
 
     A failure counts within ``LOCKOUT_WINDOW`` and after the account's last
-    ``LOGIN_UNLOCK``; with ``ip_address`` only failures from that source.
+    ``LOGIN_UNLOCK``; with ``ip_address`` only failures from that source, with
+    ``accounts`` only those of an account that is in this queryset now.
     """
     cutoff = timezone.now() - LOCKOUT_WINDOW
     last_unlocks = dict(
@@ -152,6 +158,8 @@ def _locked_among(user_ids, ip_address=None) -> set:
     if ip_address is not None:
         # N9 (Refs #1446): Sperre nur je (User, Quell-IP).
         failures = failures.filter(ip_address=ip_address)
+    if accounts is not None:
+        failures = failures.filter(user__in=accounts)
     counts: dict = {}
     for user_id, timestamp in failures.values_list("user_id", "timestamp"):
         last_unlock = last_unlocks.get(user_id)

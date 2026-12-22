@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 05:39+0100\n"
+"POT-Creation-Date: 2026-12-22 06:43+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12166,6 +12166,27 @@ msgstr "%(username)s: second factor reset, all sessions ended."
 #, python-format
 msgid "%(username)s: Kein zweiter Faktor eingerichtet."
 msgstr "%(username)s: no second factor set up."
+
+#: src/core/admin/users.py
+msgid "Das Konto wurde geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist ungültig. Es wurde nichts gespeichert. Laden Sie die Seite neu, indem Sie das Konto erneut öffnen, und tragen Sie Ihre Änderung noch einmal ein."
+msgstr "The account was changed after you opened this page, or the form state is invalid. Nothing was saved. Reload the page by opening the account again, and enter your change once more."
+
+#: src/core/admin/users.py
+msgid "MFA für ausgewählte Nutzende verpflichtend setzen"
+msgstr "Require MFA for the selected users"
+
+#: src/core/admin/users.py
+msgid "Keine Einrichtung im Kontext — Aktion abgebrochen."
+msgstr "No facility in this context — action cancelled."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "MFA für %(count)s Nutzende verpflichtend gesetzt."
+msgstr "MFA is now required. Users changed: %(count)s."
+
+#: src/core/admin/users.py
+msgid "Keine Änderung — alle ausgewählten Nutzenden waren bereits MFA-pflichtig."
+msgstr "No change — MFA was already required for all selected users."
 
 #: src/core/models/audit.py:146
 msgid "2FA durch Administration zurückgesetzt"

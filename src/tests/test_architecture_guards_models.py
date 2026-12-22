@@ -910,6 +910,10 @@ class TestTenantModelScopeGuard:
             "Locks the accounts of server-side system findings by pk before the duplicate check; "
             "both scans supply server-side account ids (Refs #3316)."
         ),
+        "user_access.py:resend_invitation_for_any_user:User": (
+            "Installation-wide invitation by the system administration: the function refuses every actor but an "
+            "active ``super_admin`` first and then locks the one account by its resolved pk (Refs #3356)."
+        ),
         "security/credentials.py:rotate_offline_salt:User": (
             "Signalfreies ``update()`` auf die EIGENE, bereits aufgeloeste PK des Users "
             "(Salt-Rotation im Credential-Widerruf, Refs #1965) — kein Request-Input. "

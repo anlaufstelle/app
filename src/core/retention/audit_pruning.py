@@ -117,10 +117,10 @@ PRUNE_EXEMPT_ACTIONS = (
     AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED,
 )
 
-# Das vollstaendige Ausnahme-Praedikat: pauschale Aktionen ODER die eng gefasste
-# Berichts-Freigabe. Beide Stellen unten (Loeschmenge und Ueberlebenden-Menge)
-# MUESSEN dasselbe Praedikat verwenden — sonst meldet ``verify_chain`` falsche
-# Kettenbrueche, weil ein Ueberlebender nicht als solcher erkannt wurde.
+# The complete exemption: the actions kept as a whole OR the narrowly defined
+# release of a report. It is read in one place, the deletion set of
+# ``_prune_auditlog``. The survivors are not selected by a second predicate:
+# they are the rows outside that set, so the two cannot drift apart.
 PRUNE_EXEMPT_Q = Q(action__in=PRUNE_EXEMPT_ACTIONS) | RELEASE_EXPORT_Q
 
 

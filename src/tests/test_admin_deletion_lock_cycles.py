@@ -43,6 +43,7 @@ from core.models import (
     DocumentType,
     Episode,
     Facility,
+    FieldTemplate,
     QuickTemplate,
     RecentClientVisit,
     RectificationRequest,
@@ -477,3 +478,31 @@ class TestTheFacilityDisappears:
         assert list(LogEntry.objects.values_list("object_id", flat=True)) == [str(remaining.pk)]
         chain = verify_chain(facility)
         assert chain.ok, chain.breaks
+
+    @pytest.mark.parametrize("activate", [False, True], ids=["deactivate", "activate"])
+    def test_a_bulk_switch_of_field_templates_changes_the_one_of_the_remaining_facility(
+        self, facility, super_admin_user, vanishing, facility_deletion, activate
+    ):
+        remaining, gone = (
+            FieldTemplate.objects.create(
+                facility=scope, name="Remark", field_type=FieldTemplate.FieldType.TEXT, is_active=not activate
+            )
+            for scope in (facility, vanishing)
+        )
+        browser = HttpClient(HTTP_ACCEPT_LANGUAGE="de", raise_request_exception=False)
+        browser.force_login(super_admin_user)
+        path = reverse("admin:core_fieldtemplate_changelist")
+        action = "activate_selected" if activate else "deactivate_selected"
+        data = {"action": action, ACTION_CHECKBOX_NAME: [str(remaining.pk), str(gone.pk)]}
+
+        results = run_sessions(facility_deletion, Session("switch", lambda: self._answer(browser.post(path, data))))
+
+        text = "1 Feldvorlage(n) aktiviert." if activate else "1 Feldvorlage(n) deaktiviert."
+        assert results == {
+            FACILITY_DELETION: "deleted",
+            "switch": (302, path, [(message_levels.SUCCESS, text)]),
+        }
+        remaining.refresh_from_db()
+        assert remaining.is_active is activate
+        switched = AuditLog.objects.filter(action=AuditLog.Action.CONFIG_UPDATE, target_type="FieldTemplate")
+        assert list(switched.values_list("target_id", "facility_id")) == [(str(remaining.pk), facility.pk)]

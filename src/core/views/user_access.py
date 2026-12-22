@@ -18,8 +18,9 @@ from core.forms.user_access import UserAccessCreateForm, UserAccessUpdateForm
 from core.middleware.demo_guard import refuse_demo_change
 from core.models.user import SessionRevocationError, User
 from core.services.form_state import FormStateConflictError
-from core.services.security import RequireSudoModeMixin, is_locked
+from core.services.security import RequireSudoModeMixin
 from core.services.user_access import (
+    account_is_locked,
     create_invited_user,
     get_manageable_user,
     has_second_factor,
@@ -126,7 +127,7 @@ class UserAccessUpdateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, _No
             "form": form,
             "target_user": target,
             "is_create": False,
-            "account_is_locked": is_locked(target),
+            "account_is_locked": account_is_locked(target, self.request.current_facility),
             "can_resend_invite": bool(target.email and target.must_change_password),
             "can_reset_mfa": target.pk != self.request.user.pk and has_second_factor(target),
         }

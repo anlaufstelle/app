@@ -343,7 +343,9 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
         """
         with transaction.atomic():
             facility_ids = queryset.order_by().values_list("facility_id", flat=True).distinct()
-            lock_dynamic_protection_many(facility_ids, exclusive=True)
+            # Behind the gates the rows are read again; those of a facility that
+            # was deleted meanwhile are gone with it (Refs #3331).
+            lock_dynamic_protection_many(facility_ids, exclusive=True, skip_missing=True)
             affected = list(
                 queryset.select_for_update(no_key=True, of=("self",))
                 .filter(is_active=not is_active)

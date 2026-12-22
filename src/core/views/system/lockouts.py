@@ -1,6 +1,7 @@
 """Sperrkonten-Uebersicht und Unlock-Aktion fuer super_admin (Refs #872)."""
 
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count, Max
 from django.shortcuts import redirect
 from django.urls import reverse_lazy
@@ -169,15 +170,21 @@ class SystemUnlockView(SystemAuditMixin, RequireSudoModeMixin, View):
             messages.error(request, _("Kein Benutzername übergeben."))
             return redirect("core:system_lockout_list")
 
-        user = User.objects.filter(username=username).exclude(role=User.Role.SUPER_ADMIN).first()
+        # Refs #3356: read and written under the row lock, so the entry goes to
+        # the facility the account is in now, and an account that became a
+        # system account meanwhile answers like an unknown one.
+        with transaction.atomic():
+            accounts = User.objects.filter(username=username).exclude(role=User.Role.SUPER_ADMIN)
+            user = accounts.select_for_update(no_key=True).first()
+            if user is not None:
+                # Session-Vars setzen, damit der RLS-WITH-CHECK greift — der
+                # AuditLog wird mit der ``facility`` des Users geschrieben (oder
+                # NULL). Analog zum SystemAuditMixin nutzen wir den Bypass.
+                _set_session_vars(getattr(user, "facility", None), is_super_admin=True)
+                login_lockout.unlock(user, unlocked_by=request.user, ip_address=get_client_ip(request))
         if user is None:
             messages.error(request, _("Benutzer nicht gefunden."))
             return redirect("core:system_lockout_list")
 
-        # Session-Vars setzen, damit der RLS-WITH-CHECK greift — der
-        # AuditLog wird mit der ``facility`` des Users geschrieben (oder
-        # NULL). Analog zum SystemAuditMixin nutzen wir den Bypass.
-        _set_session_vars(getattr(user, "facility", None), is_super_admin=True)
-        login_lockout.unlock(user, unlocked_by=request.user, ip_address=get_client_ip(request))
         messages.success(request, _("Sperre für '%(username)s' aufgehoben.") % {"username": user.username})
         return redirect("core:system_lockout_list")

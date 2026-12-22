@@ -307,6 +307,7 @@ def test_admin_change_form_post_audits_mfa_required(client, rf, super_admin_user
             "preferred_language": staff_user.preferred_language,
             "is_active": "on",
             "mfa_required": "on",
+            "basis_token": form_cls(instance=staff_user).initial["basis_token"],
             "date_joined_0": date_widget.widgets[0].format_value(date_part),
             "date_joined_1": date_widget.widgets[1].format_value(time_part),
             "_save": "Speichern",

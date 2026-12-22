@@ -3,6 +3,7 @@
 import secrets
 import string
 
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import model_ngettext, unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -23,10 +24,16 @@ from core.models import AuditLog, Facility, User
 from core.models.user import SessionRevocationError
 from core.services.audit import audit_event
 from core.services.audit.chain import lock_chains
+from core.services.form_state import FormStateConflictError, require_form_state, sign_form_state
 from core.services.security import is_locked as user_is_locked
 from core.services.security import send_invite_email
 from core.services.security import unlock as unlock_user
-from core.services.user_access import resend_invitation_for_any_user, resend_user_invitation, reset_user_mfa
+from core.services.user_access import (
+    audit_invite,
+    resend_invitation_for_any_user,
+    resend_user_invitation,
+    reset_user_mfa,
+)
 
 _INITIAL_PASSWORD_ALPHABET = string.ascii_letters + string.digits
 _INITIAL_PASSWORD_LENGTH = 12
@@ -45,7 +52,28 @@ _INITIAL_PASSWORD_LENGTH = 12
 _ADMIN_PASSWORD_RESET_REASON = "admin_password_reset"  # noqa: S105 — Audit-Slug, kein Passwort
 
 
-class UserAddForm(UserCreationForm):
+class _AssignedFacilityMixin:
+    """Refuse the assignment to a facility that is deleted meanwhile as an error of the form (Refs #3356).
+
+    The foreign key is only checked at commit, so an assignment that met the
+    deletion of its facility failed there. The deletion holds the facility row
+    before its chain locks. Waiting for that row, behind the account and before
+    the first audit entry, decides it in time. Order and strength are those of
+    the quick-exit trigger, which takes both facilities of a moved account.
+    """
+
+    def clean(self):
+        cleaned_data = super().clean()
+        # The instance is the stored row until ``_post_clean`` puts the submitted values on it.
+        previous_id, facility = self.instance.facility_id, self.cleaned_data.get("facility")
+        if facility is not None and facility.pk != previous_id:
+            rows = Facility.objects.filter(pk__in=[previous_id, facility.pk]).order_by("pk")
+            if facility.pk not in set(rows.select_for_update(no_key=True).values_list("pk", flat=True)):
+                self.add_error("facility", _("Die Einrichtung ist nicht mehr vorhanden."))
+        return cleaned_data
+
+
+class UserAddForm(_AssignedFacilityMixin, UserCreationForm):
     """Add-Form ohne Passwort-Eingabe (Refs #2073).
 
     ``UserAdmin.save_model`` (s.u.) vergibt das Passwort beim Anlegen
@@ -91,6 +119,59 @@ class UserAddForm(UserCreationForm):
         self.cleaned_data["set_usable_password"] = False
 
 
+_FORM_STATE_SALT = "core.admin.users.form_state"
+
+
+class _FormStateField(forms.CharField):
+    """The signed state the form was opened with; no input, so never a change of the account."""
+
+    widget = forms.HiddenInput
+
+    def has_changed(self, initial, data):
+        return False
+
+
+class UserEditForm(_AssignedFacilityMixin, UserChangeForm):
+    """Refuse a form that was opened before another change of the account (Refs #3356).
+
+    The form sends every field along. Whether an old role, facility or active
+    state in it is wanted cannot be told from the submission, so it is refused
+    instead of taking the other change back.
+    """
+
+    basis_token = _FormStateField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial["basis_token"] = sign_form_state(self.instance, **self._form_state())
+
+    def _form_state(self):
+        # Every field the form writes. The facility is bound by its key, and
+        # the password is display only (see ``save_model``).
+        fields = {field.name for field in User._meta.concrete_fields} & self.fields.keys()
+        return {
+            "fields": fields - {"facility", "password"},
+            "facility_id": self.instance.facility_id,
+            "salt": _FORM_STATE_SALT,
+        }
+
+    def clean(self):
+        cleaned_data = super().clean()
+        # ``changeform_view`` holds the row lock, and the instance is the
+        # stored row until ``_post_clean`` puts the submitted values on it.
+        try:
+            require_form_state(self.cleaned_data.get("basis_token"), self.instance, **self._form_state())
+        except FormStateConflictError:
+            raise ValidationError(
+                _(
+                    "Das Konto wurde geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist "
+                    "ungültig. Es wurde nichts gespeichert. Laden Sie die Seite neu, indem Sie das Konto erneut "
+                    "öffnen, und tragen Sie Ihre Änderung noch einmal ein."
+                )
+            ) from None
+        return cleaned_data
+
+
 @admin.action(description="Account-Sperre aufheben (Login freigeben)")
 def unlock_selected_users(modeladmin, request, queryset):
     """Admin-Action: LOGIN_UNLOCK-AuditLog schreiben, damit is_locked() künftig
@@ -98,22 +179,31 @@ def unlock_selected_users(modeladmin, request, queryset):
     from core.signals.audit import get_client_ip
 
     unlocked = 0
-    for user in queryset:
+    for pk in list(queryset.values_list("pk", flat=True)):
         # N9 (Refs #1446): BEWUSST ohne ip_address — die Admin-Aktion fragt
         # „ist dieser Account überhaupt (von irgendeiner IP) gesperrt?" und soll
         # ihn dann ganz freigeben. Die IP-scoped-Prüfung (nur die aktuelle
         # Admin-IP) wäre hier falsch — sie würde reale Sperren von fremden IPs
         # übersehen. Legacy-Verhalten (alle Fehlversuche zählen) ist korrekt.
-        if user_is_locked(user):
-            unlock_user(user, unlocked_by=request.user, ip_address=get_client_ip(request))
-            unlocked += 1
+        # Refs #3356: decided and written under the row lock, one transaction
+        # per account. An account that left the selection meanwhile (promoted,
+        # moved) is passed over like one that is not locked. The lock takes
+        # the account row alone: PostgreSQL refuses it on the nullable side of
+        # a joined facility, and after waiting for it reads the account again
+        # but not a joined facility, which the entry is written for.
+        with transaction.atomic():
+            selected = queryset.filter(pk=pk).select_related(None)
+            user = selected.select_for_update(no_key=True, of=("self",)).first()
+            if user is not None and user_is_locked(user):
+                unlock_user(user, unlocked_by=request.user, ip_address=get_client_ip(request))
+                unlocked += 1
     if unlocked:
         messages.success(request, f"{unlocked} Account-Sperre(n) aufgehoben.")
     else:
         messages.info(request, "Keine der ausgewählten Accounts war gesperrt.")
 
 
-@admin.action(description="MFA für ausgewählte Nutzende verpflichtend setzen")
+@admin.action(description=_("MFA für ausgewählte Nutzende verpflichtend setzen"))
 def enforce_mfa_for_selected_users(modeladmin, request, queryset):
     """Setzt ``mfa_required=True`` für die ausgewählten Nutzenden (Refs #689).
 
@@ -190,7 +280,7 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
     if not getattr(request.user, "is_super_admin", False):
         current = getattr(request, "current_facility", None)
         if current is None:
-            messages.error(request, "Keine Einrichtung im Kontext — Aktion abgebrochen.")
+            messages.error(request, gettext("Keine Einrichtung im Kontext — Aktion abgebrochen."))
             return
         queryset = queryset.filter(facility=current)
 
@@ -204,12 +294,13 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
         # Refs #3258: not the key lock; an audit writer that holds the chain
         # lock of one of these accounts needs a key share lock on the account
         # for the foreign key check of its row.
-        # Refs #3346: only the account rows. The changelist loads the facility
-        # along; for a super admin that is a LEFT JOIN, and PostgreSQL refuses
-        # a lock on its nullable side.
-        betroffen = list(
-            queryset.select_for_update(no_key=True, of=("self",)).filter(mfa_required=False).order_by("pk")
-        )
+        # Refs #3346: only the account rows, without the facility the changelist
+        # loads along. For a super admin that is a LEFT JOIN, and PostgreSQL
+        # refuses a lock on its nullable side. After waiting for an account it
+        # also reads only that row again: an account moved meanwhile came back
+        # without a facility, and so did the entry about it.
+        accounts = queryset.select_related(None).filter(mfa_required=False).order_by("pk")
+        betroffen = list(accounts.select_for_update(no_key=True, of=("self",)))
         # Refs #3258: every chain lock BEFORE the first audit row, in key order
         # (see ``lock_chains``). The accounts are processed in that order too.
         chain_order = lock_chains({obj.facility_id for obj in betroffen})
@@ -239,9 +330,9 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
             )
             updated += 1
     if updated:
-        messages.success(request, f"MFA für {updated} Nutzende verpflichtend gesetzt.")
+        messages.success(request, gettext("MFA für %(count)s Nutzende verpflichtend gesetzt.") % {"count": updated})
     else:
-        messages.info(request, "Keine Änderung — alle ausgewählten Nutzenden waren bereits MFA-pflichtig.")
+        messages.info(request, gettext("Keine Änderung — alle ausgewählten Nutzenden waren bereits MFA-pflichtig."))
 
 
 @admin.action(description="Einladung erneut senden (Setup-Link)")
@@ -269,6 +360,10 @@ def resend_invitation_for_selected_users(modeladmin, request, queryset):
                 sent = resend_invitation_for_any_user(target, actor=actor, ip_address=ip_address)
             else:
                 sent = resend_user_invitation(target, facility=facility, actor=actor, ip_address=ip_address)
+        except Http404:
+            # Out of reach since the selection was read (Refs #3356).
+            messages.warning(request, f"{target.username}: Erneuter Einladungsversand nicht erlaubt.")
+            continue
         except (PermissionDenied, ValidationError) as exc:
             reason = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
             messages.warning(request, f"{target.username}: {reason}")
@@ -347,11 +442,15 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         remaining = [name for name in getattr(form, "changed_data", ()) if name not in covered]
         return remaining or None
 
-    form = UserChangeForm
+    form = UserEditForm
+    # The admin theme shows a label for a hidden field of a fieldset.
+    change_form_before_template = "admin/core/user/form_state.html"
     add_form = UserAddForm
     change_password_form = AdminPasswordChangeForm
     list_display = ("username", "display_name", "role", "facility", "is_active")
     list_filter = ("role", "facility", "is_active", "is_staff")
+    # Every sign-in writes it; a form saved later must not put the old value back.
+    readonly_fields = ("last_login",)
     actions = [
         unlock_selected_users,
         enforce_mfa_for_selected_users,
@@ -493,6 +592,24 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
             messages.WARNING,
         )
 
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        """Lock the account before a submitted form reads it (Refs #3356).
+
+        Rights, form state and the saved row are then those of one state of
+        the account. Lock order: the account, then the chain of its entries in
+        ``save_model``; the read entry was written before, in ``change_view``.
+        """
+        if request.method != "POST" or object_id is None:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        with transaction.atomic():
+            if self._locked_user(request, unquote(object_id)) is None:
+                # No locked account, no change: Django would read it again
+                # without the lock. The answer for an account that does not exist.
+                if not self.has_change_permission(request):
+                    raise PermissionDenied
+                return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+            return super().changeform_view(request, object_id, form_url, extra_context)
+
     def save_model(self, request, obj, form, change):
         """Token-basierter Invite-Flow beim User-Anlegen.
 
@@ -503,6 +620,8 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         der Admin-Oberfläche anzeigen — mit Warnhinweis, dass dieser Weg
         unsicherer ist. Siehe Issue #528.
         """
+        from core.signals.audit import get_client_ip
+
         # Refs #1369: Der handelnde Admin wird als transientes Instanz-Attribut
         # durchgereicht (gleiches Muster wie ``_audit_old_*`` in signals/audit.py).
         # Der ``post_save``-Signal-Handler liest es und schreibt es als ``actor``
@@ -563,6 +682,8 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
                     f"Einladungs-E-Mail konnte nicht versendet werden. {retry_hint}",
                 )
                 return
+            # Refs #3356: as in the access hub, only for a mail that left.
+            audit_invite(obj, request.user, "invite_create", get_client_ip(request))
             messages.success(
                 request,
                 f"Einladungslink wurde an {obj.email} gesendet.",
@@ -701,8 +822,9 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         Spiegelt Djangos ``ModelAdmin.get_object`` (inkl. der Toleranz gegen
         ungueltige IDs) und bleibt ueber ``get_queryset`` facility-gescopt —
         nur eben mit Zeilensperre. ``None`` means "missing or out of
-        reach"; ``user_change_password`` refuses the request then, before
-        Django's view reads the account again (Refs #3316).
+        reach"; ``changeform_view`` and ``user_change_password`` refuse the
+        request then, before Django's view reads the account again
+        (Refs #3316, #3356).
 
         ``FOR NO KEY UPDATE``: an audit entry that names the account holds its
         chain lock and needs a key share lock on the account at commit; the

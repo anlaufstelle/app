@@ -103,18 +103,28 @@ def get_manageable_user(facility, pk) -> User:
     return get_object_or_404(manageable_users(facility), pk=pk)
 
 
-def _locked_user_ids(users: list[User]) -> set[int]:
-    """Listenstatus wie ``is_locked(user)`` ohne IP: dieselbe Entscheidung (Refs #3316)."""
-    return locked_user_ids(users)
+def _lock_manageable_user(facility, pk) -> User:
+    """The account as it is now, held until the caller's transaction ends."""
+    return get_object_or_404(manageable_users(facility).select_for_update(no_key=True), pk=pk)
+
+
+def _locked_user_ids(users: list[User], facility) -> set[int]:
+    """Decided like ``is_locked(user)`` without an IP (Refs #3316), only for accounts *facility* still manages."""
+    return locked_user_ids(users, manageable_users(facility))
+
+
+def account_is_locked(user: User, facility) -> bool:
+    """The lock state of the detail page, decided like the one of the list (Refs #3356)."""
+    return user.pk in _locked_user_ids([user], facility)
 
 
 def list_user_access(facility) -> list[UserAccessRow]:
     users = list(manageable_users(facility).order_by("display_name", "username", "pk"))
-    locked = _locked_user_ids(users)
+    locked = _locked_user_ids(users, facility)
     return [UserAccessRow(user=user, is_locked=user.pk in locked) for user in users]
 
 
-def _audit_invite(user: User, actor: User, trigger: str, ip_address: str | None) -> None:
+def audit_invite(user: User, actor: User, trigger: str, ip_address: str | None) -> None:
     audit_event(
         AuditLog.Action.USER_INVITE_SENT,
         user=user,
@@ -142,7 +152,9 @@ def _deliver_invitation(user: User, actor: User, trigger: str, ip_address: str |
         )
         return False
     if sent:
-        _audit_invite(user, actor, trigger, ip_address)
+        # Only a mail that left counts as sent. If this entry cannot be written,
+        # the mail is out without one, and the administration sees the error.
+        audit_invite(user, actor, trigger, ip_address)
     return sent
 
 
@@ -193,7 +205,7 @@ def update_user_access(
         raise PermissionDenied("Die Rolle Systemadministration kann hier nicht vergeben werden.")
 
     with transaction.atomic():
-        target = get_object_or_404(manageable_users(facility).select_for_update(no_key=True), pk=user.pk)
+        target = _lock_manageable_user(facility, user.pk)
         if target.pk == actor.pk and (values.get("role") != User.Role.FACILITY_ADMIN or not values.get("is_active")):
             raise PermissionDenied("Der eigene Administrationszugang darf nicht entzogen werden.")
 
@@ -215,7 +227,7 @@ def update_user_access(
         # while it holds its chain lock. Every entry of this change goes to the
         # chain of *facility* (Refs #3359).
         lock_chains([facility.pk])
-        target._audit_actor = actor  # transienter Signal-Kontext
+        target._audit_actor = actor  # type: ignore[attr-defined]  # transienter Signal-Kontext
         target.save(update_fields=changed_fields)
 
         # Rolle, Deaktivierung und Loeschbestaetigungsrecht besitzen bereits
@@ -242,20 +254,49 @@ def update_user_access(
         return target
 
 
+def _renew_invitation(user: User, accounts, *, actor, ip_address: str | None) -> bool:
+    """Send a new setup link to *user* while the account is among *accounts* and not set up yet.
+
+    Right, setup state and the revocation of an initial password are decided
+    and written under one row lock, together with the entry of the revocation
+    (Refs #3356). The mail follows after the commit: a slow mail server must
+    not hold the account and the audit chain of the facility.
+    """
+    with transaction.atomic():
+        target = get_object_or_404(accounts.select_for_update(no_key=True), pk=user.pk)
+        if not target.email or not target.must_change_password:
+            raise ValidationError(
+                _("Ein Setup-Link kann nur für einen noch nicht eingerichteten Zugang versendet werden.")
+            )
+        # Der E-Mail-lose Legacy-Fallback kann nach dem Nachtragen einer Adresse
+        # noch ein nutzbares Initialpasswort tragen. Vor dem neuen Setup-Link wird
+        # es samt Offline-/Session-Zugang explizit entwertet.
+        if target.has_usable_password():
+            target.set_unusable_password()
+            target.save(update_fields=["password"])
+            revoke_credentials(target, reason=RevocationReason.PRIVILEGE_REVOKED)
+            audit_event(
+                AuditLog.Action.CREDENTIALS_REVOKED,
+                user=target,
+                actor=actor,
+                facility=target.audit_facility,
+                target_obj=target,
+                detail={
+                    "reason": "invite_resend",
+                    "username": target.username,
+                    "actor_id": actor.pk,
+                    "actor_username": actor.get_username(),
+                },
+                ip_address=ip_address,
+            )
+    # The caller names the address the link goes to.
+    user.email = target.email
+    return _deliver_invitation(target, actor, "invite_resend", ip_address)
+
+
 def resend_user_invitation(user: User, *, facility, actor, ip_address: str | None = None) -> bool:
     _assert_actor(facility, actor)
-    target = get_manageable_user(facility, user.pk)
-    if not target.email or not target.must_change_password:
-        raise ValidationError(_("Ein Setup-Link kann nur für einen noch nicht eingerichteten Zugang versendet werden."))
-
-    # Der E-Mail-lose Legacy-Fallback kann nach dem Nachtragen einer Adresse
-    # noch ein nutzbares Initialpasswort tragen. Vor dem neuen Setup-Link wird
-    # es samt Offline-/Session-Zugang explizit entwertet.
-    if target.has_usable_password():
-        target.set_unusable_password()
-        target.save(update_fields=["password"])
-        revoke_credentials(target, reason=RevocationReason.PRIVILEGE_REVOKED)
-    return _deliver_invitation(target, actor, "invite_resend", ip_address)
+    return _renew_invitation(user, manageable_users(facility), actor=actor, ip_address=ip_address)
 
 
 def resend_invitation_for_any_user(target: User, *, actor, ip_address: str | None = None) -> bool:
@@ -266,23 +307,18 @@ def resend_invitation_for_any_user(target: User, *, actor, ip_address: str | Non
         or not getattr(actor, "is_super_admin", False)
     ):
         raise PermissionDenied("Der installationsweite Einladungsversand ist nur für super_admin erlaubt.")
-
-    if not target.email or not target.must_change_password:
-        raise ValidationError(_("Ein Setup-Link kann nur für einen noch nicht eingerichteten Zugang versendet werden."))
-
-    if target.has_usable_password():
-        target.set_unusable_password()
-        target.save(update_fields=["password"])
-        revoke_credentials(target, reason=RevocationReason.PRIVILEGE_REVOKED)
-    return _deliver_invitation(target, actor, "invite_resend", ip_address)
+    return _renew_invitation(target, User.objects.all(), actor=actor, ip_address=ip_address)
 
 
 def unlock_managed_user(user: User, *, facility, actor, ip_address: str | None = None) -> bool:
     _assert_actor(facility, actor)
-    target = get_manageable_user(facility, user.pk)
-    if not is_locked(target):
-        return False
-    unlock(target, unlocked_by=actor, ip_address=ip_address)
+    # Decided and written under the row lock: an account that was promoted or
+    # moved meanwhile answers like an unknown one (Refs #3356).
+    with transaction.atomic():
+        target = _lock_manageable_user(facility, user.pk)
+        if not is_locked(target):
+            return False
+        unlock(target, unlocked_by=actor, ip_address=ip_address)
     return True
 
 

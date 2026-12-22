@@ -246,6 +246,7 @@ class TestPermissionFieldsHidden:
             "facility": str(staff_user.facility_id or ""),
             "preferred_language": staff_user.preferred_language,
             "is_active": "on",
+            "basis_token": form_cls(instance=staff_user).initial["basis_token"],
             **_date_joined_post_data(form_cls, staff_user),
             # Smuggling: Felder, fuer die dieses Form-Objekt kein Feld besitzt.
             "is_superuser": "on",
@@ -278,6 +279,7 @@ class TestPermissionFieldsHidden:
             "facility": str(staff_user.facility_id or ""),
             "preferred_language": staff_user.preferred_language,
             "is_active": "on",
+            "basis_token": form_cls(instance=staff_user).initial["basis_token"],
             **_date_joined_post_data(form_cls, staff_user),
             # Smuggling: Felder, fuer die auch dieses super_admin-Form kein Feld besitzt.
             "is_superuser": "on",
@@ -310,6 +312,7 @@ class TestPermissionFieldsHidden:
             "facility": str(staff_user.facility_id or ""),
             "preferred_language": staff_user.preferred_language,
             "is_active": "on",
+            "basis_token": form_cls(instance=staff_user).initial["basis_token"],
             **_date_joined_post_data(form_cls, staff_user),
             "is_superuser": "on",
             "is_staff": "on",

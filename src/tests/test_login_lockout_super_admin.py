@@ -18,8 +18,9 @@ from __future__ import annotations
 
 import pytest
 
-from core.models import AuditLog
+from core.models import AuditLog, User
 from core.services.security import LOCKOUT_THRESHOLD, is_locked, unlock
+from core.services.security.login_lockout import locked_user_ids
 
 pytestmark = pytest.mark.django_db
 
@@ -51,6 +52,15 @@ class TestSuperAdminLockoutExemption:
     def test_regular_user_still_lockable(self, facility, staff_user):
         _seed_failed_logins(facility, staff_user, LOCKOUT_THRESHOLD)
         assert is_locked(staff_user) is True
+
+    def test_the_lock_state_of_a_list_leaves_system_accounts_out(self, facility, staff_user, super_admin_user):
+        """Refs #3345: the system account is left out by the list itself, not by the accounts the caller may see."""
+        for account in (staff_user, super_admin_user):
+            _seed_failed_logins(facility, account, LOCKOUT_THRESHOLD)
+        everyone = User.objects.all()
+
+        assert locked_user_ids([super_admin_user, staff_user], everyone) == {staff_user.pk}
+        assert locked_user_ids([super_admin_user], everyone) == set()
 
     def test_unlock_regular_user_still_writes_audit(self, facility, staff_user, admin_user):
         entry = unlock(
