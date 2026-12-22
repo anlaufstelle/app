@@ -12,10 +12,11 @@ and resolved the forced change but left salt and sudo window alone. Which
 effect was missing where could only be seen by comparing the bodies, so an
 omission looked like a decision.
 
-:func:`revoke_credentials` is the only entry point. The differences between
-the paths remain, they have domain reasons, but they now stand as ONE
-explained effect matrix (:data:`REVOCATION_EFFECTS`) in one place instead of
-by chance in four.
+:func:`revoke_credentials` is the only entry point. The three paths with a new
+password reach it through :func:`set_own_password`, which stores the password
+in the same transaction (Refs #3356). The differences between the paths remain,
+they have domain reasons, but they now stand as ONE explained effect matrix
+(:data:`REVOCATION_EFFECTS`) in one place instead of by chance in four.
 
 Corrected premise: old sessions die on the auth hash anyway
 ===========================================================
@@ -62,11 +63,16 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from django.conf import settings
+from django.contrib.auth import password_validation
+from django.contrib.auth.hashers import make_password
 from django.contrib.sessions.models import Session
+from django.db import transaction
 from django.utils import timezone
+from django.views.decorators.debug import sensitive_variables
 
 from core.models import AuditLog, User
 from core.services.audit import audit_event, log_audit_event
+from core.services.fk_locks import fk_lock_targets, lock_fk_targets
 from core.services.security.login_lockout import unlock
 from core.services.security.sudo_mode import clear_sudo
 from core.signals.audit import _set_session_vars, get_client_ip
@@ -161,6 +167,44 @@ REVOCATION_EFFECTS: dict[RevocationReason, RevocationEffects] = {
         write_audit=False,
     ),
 }
+
+
+@sensitive_variables("password", "new_hash")
+def set_own_password(account, password, *, reason, request, proof_holds) -> User | None:
+    """Store the password a person chose for the own account and revoke the old one (Refs #3356).
+
+    ``account`` is as old as the request, and checking and hashing passwords
+    takes long. Meanwhile the administration may deactivate the account, move
+    it or replace its password. So the row is read again under its lock, and
+    ``proof_holds`` decides on that row whether the person may still set a
+    password: the link is unspent, or the session is still signed in. Returns
+    the stored account, or ``None`` without any change if the account is
+    inactive or gone or the proof does not hold any more.
+
+    Only the password column is written here. Django's password forms save the
+    whole row as it was read, which takes back every change made since.
+    Password, revocation and audit entry are stored together or not at all.
+
+    Lock order: the account, the facility row, the chain lock. The audit entry
+    needs the facility row only at commit, but then behind the chain lock, for
+    which a change of the facility waits while it holds the row (Refs #3359).
+    """
+    # Slow on purpose, so not under the lock.
+    new_hash = make_password(password)
+    with transaction.atomic():
+        # Not the key lock, see ``mfa_change_transaction``.
+        locked = User.objects.select_for_update(no_key=True).filter(pk=account.pk, is_active=True).first()
+        if locked is None or not proof_holds(locked):
+            return None
+        lock_fk_targets(fk_lock_targets(AuditLog, {"facility_id": locked.facility_id}))
+        # The entry goes to the chain of the account as it is now. The context
+        # of the request is the one of the account as the request began.
+        _set_session_vars(locked.facility, is_super_admin=locked.is_super_admin)
+        locked.password = new_hash
+        locked.save(update_fields=["password"])
+        password_validation.password_changed(password, locked)
+        revoke_credentials(locked, reason=reason, request=request)
+    return locked
 
 
 def revoke_credentials(user, *, reason, request=None) -> None:

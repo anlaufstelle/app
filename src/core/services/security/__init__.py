@@ -28,12 +28,13 @@ Module:
   ``external_link_context``, ``get_external_origin``).
 - :mod:`core.services.security.credentials` — zentraler Credential-Lifecycle
   fuer Passwortwechsel, Reset, Invite-Setup und Rechteentzug
-  (``revoke_credentials``, ``RevocationReason``).
+  (``set_own_password``, ``revoke_credentials``, ``RevocationReason``).
 """
 
 from core.services.security.credentials import (
     RevocationReason,
     revoke_credentials,
+    set_own_password,
 )
 from core.services.security.invite import invite_token_generator, send_invite_email
 from core.services.security.locking import check_version_conflict
@@ -84,6 +85,7 @@ __all__ = [
     "remaining_backup_codes",
     "revoke_credentials",
     "send_invite_email",
+    "set_own_password",
     "unlock",
     "verify_backup_code",
     "verify_recovery_token",

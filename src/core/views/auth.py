@@ -4,10 +4,12 @@ import logging
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from django.conf import settings
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.http import JsonResponse
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseRedirect, JsonResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -22,8 +24,9 @@ from core.forms.password_reset import CooldownPasswordResetForm
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
 from core.models import AuditLog, User
 from core.models.settings import DEFAULT_SESSION_ABSOLUTE_HOURS
+from core.models.user import deferred_password_rehash
 from core.services.audit import hmac_hash_email, log_audit_event
-from core.services.security import RevocationReason, invite_token_generator, is_locked, revoke_credentials
+from core.services.security import RevocationReason, invite_token_generator, is_locked, set_own_password
 from core.services.security.login_lockout import lockout_hint
 from core.services.security.origin import external_link_context
 from core.services.security.recovery_mail import COOLDOWN_REASON
@@ -402,12 +405,30 @@ class CustomPasswordResetConfirmView(auth_views.PasswordResetConfirmView):
             if token_after is not None and token_after != token_before:
                 rotate_session_after_privilege_gain(self.request)
 
+    def get_user(self, uidb64):
+        """A deactivated account gets no new password; its link is answered like an invalid one (Refs #3356)."""
+        user = super().get_user(uidb64)
+        return user if user is not None and user.is_active else None
+
     def form_valid(self, form):
-        response = super().form_valid(form)
-        user = form.user
-        if user is not None and getattr(user, "pk", None):
-            revoke_credentials(user, reason=self.revocation_reason, request=self.request)
-        return response
+        """Redeem the link with the account as it is now, not as it was when the request began (Refs #3356).
+
+        Replaces Django's ``form_valid``, which saves the whole row. A link
+        that was used or voided meanwhile gets the page of an invalid link.
+        """
+        token = self.request.session.get(auth_views.INTERNAL_RESET_SESSION_TOKEN)
+        account = set_own_password(
+            self.user,
+            form.cleaned_data["new_password1"],
+            reason=self.revocation_reason,
+            request=self.request,
+            proof_holds=lambda current: self.token_generator.check_token(current, token),
+        )
+        if account is None:
+            self.validlink = False
+            return self.render_to_response(self.get_context_data())
+        del self.request.session[auth_views.INTERNAL_RESET_SESSION_TOKEN]
+        return HttpResponseRedirect(self.get_success_url())
 
 
 class InviteConfirmView(CustomPasswordResetConfirmView):
@@ -437,16 +458,46 @@ class CustomPasswordChangeView(auth_views.PasswordChangeView):
             return str(self.success_url)
         return resolve_post_login_url(self.request, None)
 
+    def post(self, request, *args, **kwargs):
+        """Check the old password without storing an upgraded hash; the new password replaces it anyway.
+
+        ``request.user`` then keeps the hash the session is signed in with,
+        and ``form_valid`` can tell whether the session still holds.
+        """
+        user = request.user
+        try:
+            with deferred_password_rehash():
+                return super().post(request, *args, **kwargs)
+        finally:
+            user.discard_deferred_rehash()
+
     def form_valid(self, form):
-        response = super().form_valid(form)
-        # Refs #1965: Salt-Rotation, Sudo-Clear, Zwangswechsel-Flag und die
-        # Rechenschaftszeile liegen in der zentralen Funktion — der Wechsel ist
-        # nur noch ein Ausloeser unter mehreren. Die Rotation ist hier bewusst
-        # scharf (und bei Reset/Invite bewusst nicht): dieser Pfad haelt die
-        # eigene Session per ``update_session_auth_hash`` am Leben, der
-        # abgeleitete Offline-Schluessel muss also aktiv entwertet werden.
-        revoke_credentials(self.request.user, reason=RevocationReason.PASSWORD_CHANGE, request=self.request)
-        return response
+        """Change the password of the account as it is now, not as it was when the request began (Refs #3356).
+
+        Replaces Django's ``form_valid``, which saves the whole row. The own
+        session goes on with the new password, every other one ends.
+        ``set_own_password`` also rotates the offline salt, which reset and
+        invitation leave alone (Refs #1965): this session survives, so the key
+        derived from the old password has to be revoked actively.
+        """
+        signed_in_with = form.user.password
+        account = set_own_password(
+            form.user,
+            form.cleaned_data["new_password1"],
+            reason=RevocationReason.PASSWORD_CHANGE,
+            request=self.request,
+            proof_holds=lambda current: current.password == signed_in_with,
+        )
+        if account is None:
+            # The password was replaced or the account deactivated meanwhile.
+            # The answer of a wrong old password; the next request of this
+            # session finds itself signed out.
+            error = ValidationError(form.error_messages["password_incorrect"], code="password_incorrect")
+            form.add_error("old_password", error)
+            return self.form_invalid(form)
+        update_session_auth_hash(self.request, account)
+        self.request.user = account
+        return HttpResponseRedirect(self.get_success_url())
 
 
 class OfflineKeySaltView(LoginRequiredMixin, View):

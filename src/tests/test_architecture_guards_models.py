@@ -922,6 +922,10 @@ class TestTenantModelScopeGuard:
             "selbst erneut ausloesen. Die Stelle lag bis #1965 in "
             "``signals/offline_invalidation.py`` und damit ausserhalb dieses Scans."
         ),
+        "security/credentials.py:set_own_password:User": (
+            "Locks the account whose password the person just chose, by the primary key of the signed-in session "
+            "or of the verified link; no other request input (Refs #3356)."
+        ),
         "security/lockout_recovery.py:verify_recovery_token:User": (
             "Aufloesung der PK aus einem signierten Recovery-Token — pre-auth."
         ),

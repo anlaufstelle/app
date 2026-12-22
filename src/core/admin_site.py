@@ -22,7 +22,6 @@ from functools import wraps
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import transaction
 from django.shortcuts import redirect
 from django.urls import URLPattern, URLResolver, reverse
 from django.utils.decorators import method_decorator
@@ -223,7 +222,6 @@ class AnlaufstelleAdminSite(UnfoldAdminSite):
                     block=True,
                 )(route.callback)
 
-    @transaction.atomic
     def password_change(self, request, extra_context=None):
         """Keep the Unfold form while using the audited credential lifecycle."""
         from unfold.forms import AdminOwnPasswordChangeForm
