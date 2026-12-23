@@ -1,6 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Dexie from "dexie";
+import { DERIVATION_WAIT, allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
 import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
+
+allowSlowKeyDerivation();
 
 const SALT = "c2FsdHNhbHRzYWx0";
 
@@ -33,7 +36,7 @@ async function submitLogin(search, homeUrl) {
     }));
     await import("../../src/static/js/auth-bootstrap.js");
     document.getElementById("login-form").dispatchEvent(new Event("submit", { cancelable: true }));
-    await vi.waitFor(() => expect(window.offlineStore.revalidateCachedFacility).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(window.offlineStore.revalidateCachedFacility).toHaveBeenCalledOnce(), DERIVATION_WAIT);
     return calls;
 }
 

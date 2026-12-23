@@ -6,6 +6,9 @@ import { JSDOM } from "jsdom";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
+
+allowSlowKeyDerivation();
 
 const read = (name) => readFileSync(`src/static/js/${name}.js`, "utf8");
 const scripts = ["url-patterns", "csrf-utils", "crypto", "offline-db", "offline-bundles", "offline-revocations", "offline-store", "offline-client"]

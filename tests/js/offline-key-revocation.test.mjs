@@ -4,6 +4,9 @@ import { webcrypto } from "node:crypto";
 import { createContext, runInContext } from "node:vm";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
+import { DERIVATION_WAIT, allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
+
+allowSlowKeyDerivation();
 
 const cryptoSource = readFileSync("src/static/js/crypto.js", "utf8");
 const bootstrapSource = readFileSync("src/static/js/auth-bootstrap.js", "utf8");
@@ -213,7 +216,7 @@ describe("revocation snapshot before database initialization", () => {
         const tab = await newTab(new IDBFactory(), "demo", false);
         tab.fetch.mockResolvedValue({ ok: true, json: async () => ({ salt: SALT, offline_key_max_age: 3600, home_url: "/" }) });
         tab.bootstrap();
-        await vi.waitFor(() => expect(tab.window.offlineStore.revalidateCachedFacility).toHaveBeenCalledOnce());
+        await vi.waitFor(() => expect(tab.window.offlineStore.revalidateCachedFacility).toHaveBeenCalledOnce(), DERIVATION_WAIT);
         expect(tab.session.hasSessionKey()).toBe(true);
         expect(tab.errorNode.hidden).toBe(true);
     });

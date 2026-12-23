@@ -1,8 +1,11 @@
 // Sign-in, logout and key revocation across pages of one browser profile.
 import { describe, expect, it, vi } from "vitest";
+import { allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
 import {
     PASSWORD, SALT, clearSiteData, deferred, logOut, loginPage, newBrowser, settled, slowIndexedDB,
 } from "./_login_page_harness.mjs";
+
+allowSlowKeyDerivation();
 
 describe("second account after a logout", () => {
     it.each([false, true])("derives a key on the next login page (storage cleared: %s)", async (clearStorage) => {

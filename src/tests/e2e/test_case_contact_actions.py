@@ -147,6 +147,9 @@ def test_contact_actions_in_case_file(browser, _staff_storage_state, base_url, c
         expect(assign).to_be_focused()
 
         _activate(assign, mode)
+        # The editor moves the focus to the episode after loading. A key pressed
+        # at the goal before that would still change the episode.
+        expect(episode).to_be_focused()
         expect(goal).to_have_value("")
         _choose(goal, "Wohnen", mode)
         _choose(step, "Besichtigung", mode)
@@ -169,6 +172,7 @@ def test_contact_actions_in_case_file(browser, _staff_storage_state, base_url, c
         expect(trigger).to_be_focused()
         _activate(trigger, mode)
         _activate(change, mode)
+        expect(episode).to_be_focused()
         _choose(goal, "Beratung", mode)
         _choose(step, "Erstgespräch", mode)
         _activate(save, mode)

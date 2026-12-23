@@ -4,7 +4,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Dexie from "dexie";
 
+import { allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
 import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
+
+allowSlowKeyDerivation();
 
 const TYPE_A = "11111111-1111-4111-8111-111111111111";
 const noticeSelector = "[data-offline-tally-unknown]";

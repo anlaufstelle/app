@@ -6,7 +6,10 @@
 import Dexie from "dexie";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DERIVATION_WAIT, allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
 import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
+
+allowSlowKeyDerivation();
 
 const OLD_PASSWORD = "old test password";
 const SALT = "c2FsdHNhbHRzYWx0";
@@ -91,7 +94,7 @@ const posts = () => fetch.mock.calls.filter(([, options]) => options && options.
 async function submitTheForm() {
     await import("../../src/static/js/auth-bootstrap.js");
     document.getElementById("password-change-form").dispatchEvent(new Event("submit", { cancelable: true }));
-    await vi.waitFor(() => expect(navigations).toHaveLength(1));
+    await vi.waitFor(() => expect(navigations).toHaveLength(1), DERIVATION_WAIT);
 }
 
 async function stored() {

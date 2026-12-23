@@ -1,6 +1,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import Dexie from "dexie";
+import { DERIVATION_WAIT, allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
 import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
+
+allowSlowKeyDerivation();
 
 const PASSWORD = "public demo password";
 const SALT = "c2FsdHNhbHRzYWx0";
@@ -41,7 +44,7 @@ async function bootstrap() {
 // Refs #2751: key derivation precedes server confirmation. Wait for the
 // observable bootstrap result before assertions or teardown of its globals.
 async function waitForBootstrap() {
-    await vi.waitFor(() => expect(document.querySelector("[data-demo-offline-success]").hidden).toBe(false));
+    await vi.waitFor(() => expect(document.querySelector("[data-demo-offline-success]").hidden).toBe(false), DERIVATION_WAIT);
     expect(window.crypto_session.hasSessionKey()).toBe(true);
 }
 
@@ -54,7 +57,7 @@ describe("demo offline bootstrap", () => {
         }).mockReturnValueOnce(confirmation);
         try {
             await bootstrap();
-            await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+            await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2), DERIVATION_WAIT);
             expect(window.crypto_session.hasSessionKey()).toBe(true);
             expect(document.querySelector("[data-demo-offline-success]").hidden).toBe(true);
             release({ ok: true });

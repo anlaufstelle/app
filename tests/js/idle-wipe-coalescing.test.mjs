@@ -8,6 +8,9 @@ import { webcrypto } from "node:crypto";
 import { createContext, runInContext } from "node:vm";
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
+import { allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
+
+allowSlowKeyDerivation();
 
 const cryptoSource = readFileSync("src/static/js/crypto.js", "utf8");
 const PASSWORD = "test password";

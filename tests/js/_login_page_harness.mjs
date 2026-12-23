@@ -5,6 +5,7 @@ import { webcrypto } from "node:crypto";
 import { createContext, runInContext } from "node:vm";
 import { IDBFactory } from "fake-indexeddb";
 import { expect, vi } from "vitest";
+import { DERIVATION_WAIT } from "./_key_derivation_limits.mjs";
 
 const cryptoSource = readFileSync("src/static/js/crypto.js", "utf8");
 const bootstrapSource = readFileSync("src/static/js/auth-bootstrap.js", "utf8");
@@ -17,8 +18,6 @@ export function deferred() {
     const promise = new Promise((done) => { resolve = done; });
     return { promise, resolve };
 }
-
-export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // The server side of one browser profile: a successful login rotates the CSRF
 // secret, so a page rendered before it posts a stale token and gets a 403.
@@ -61,11 +60,34 @@ export function slowIndexedDB(indexedDB) {
     return control;
 }
 
+// The clock of one page, moved by the test instead of by real time. Whatever
+// the page still does then waits for a held database, not for a slow machine.
+export function manualClock() {
+    let now = 0;
+    const timers = [];
+    return {
+        setTimeout: (run, ms = 0) => { timers.push({ due: now + ms, run }); },
+        // Runs the timers that are due, then lets the page finish every step
+        // that needs neither the clock nor the database (promise callbacks).
+        async advance(ms) {
+            now += ms;
+            const due = timers.filter((timer) => timer.due <= now).sort((a, b) => a.due - b.due);
+            for (const timer of due) {
+                timers.splice(timers.indexOf(timer), 1);
+                timer.run();
+            }
+            await new Promise((resolve) => setTimeout(resolve, 0));
+        },
+    };
+}
+
 // One page of the profile, rendered with the CSRF secret of its load time.
 // ``cold`` skips waiting for the boot hydration; ``formId`` picks the form;
-// ``demo`` renders the demo start page with its password data instead.
+// ``demo`` renders the demo start page with its password data instead;
+// ``clock`` replaces the real timers of the page (see manualClock).
 export async function loginPage(
-    browser, { indexedDB = browser.indexedDB, cold = false, formId = "login-form", demo = false } = {},
+    browser,
+    { indexedDB = browser.indexedDB, cold = false, formId = "login-form", demo = false, clock = { setTimeout } } = {},
 ) {
     const demoNode = { getAttribute: () => PASSWORD, removeAttribute() {} };
     const errorNode = { hidden: true };
@@ -134,7 +156,8 @@ export async function loginPage(
         return { ok: true, text: async () => `<meta name="csrf-token" content="${browser.secret}">` };
     });
     const context = createContext({
-        window, document, indexedDB, TextEncoder, TextDecoder, atob, btoa, console, fetch, setTimeout,
+        window, document, indexedDB, TextEncoder, TextDecoder, atob, btoa, console, fetch,
+        setTimeout: clock.setTimeout,
         FormData: class { get() { return PASSWORD; } },
     });
     runInContext(cryptoSource, context);
@@ -171,7 +194,7 @@ export function clearSiteData(indexedDB) {
 }
 
 export async function settled(page) {
-    await vi.waitFor(() => expect(page.window.location.href).toBe("/"));
+    await vi.waitFor(() => expect(page.window.location.href).toBe("/"), DERIVATION_WAIT);
 }
 
 export async function keyState(page) {

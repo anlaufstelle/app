@@ -4,6 +4,10 @@ import { JSDOM, VirtualConsole } from "jsdom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const slugs = ["selection", "constructor", "__proto__", "toString", "hasOwnProperty", "valueOf"];
+// Starting Django takes about a second on an idle machine and more than the
+// 10 s that Vitest allows a hook on a busy one.
+const subprocessTimeout = 40_000;
+const hookTimeout = subprocessTimeout + 5_000;
 let templates;
 
 beforeAll(() => {
@@ -19,10 +23,10 @@ print(json.dumps({name: render_to_string(name, {'event_pk': 'selection-event'}) 
     'core/clients/_offline_event_fields.html',
 ]}))
 `], {
-        encoding: "utf8",
+        encoding: "utf8", timeout: subprocessTimeout,
         env: { ...process.env, PYTHONPATH: "src", DJANGO_SETTINGS_MODULE: "anlaufstelle.settings.test" },
     }));
-});
+}, hookTimeout);
 
 function findInTemplates(root, selector) {
     const found = root.querySelector(selector);

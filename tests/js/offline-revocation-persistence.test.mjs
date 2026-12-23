@@ -5,6 +5,9 @@ import { JSDOM } from "jsdom";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import Dexie from "dexie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DERIVATION_WAIT, allowSlowKeyDerivation } from "./_key_derivation_limits.mjs";
+
+allowSlowKeyDerivation();
 
 const scripts = ["url-patterns", "csrf-utils", "crypto", "offline-db", "offline-bundles", "offline-revocations", "offline-store", "offline-queue", "offline-client", "offline-edit", "sync-orchestrator"]
     .map((name) => readFileSync(`src/static/js/${name}.js`, "utf8"));
@@ -138,7 +141,7 @@ describe("persistent revocation gate", () => {
             next.document.body.insertAdjacentHTML("beforeend", '<div data-demo-offline-password="correct horse battery"></div>');
             const warm = vi.spyOn(next.offlineStore, "revalidateCachedFacility").mockResolvedValue({ ok: true });
             next.eval(readFileSync("src/static/js/auth-bootstrap.js", "utf8"));
-            await vi.waitFor(() => expect(warm).toHaveBeenCalledTimes(1));
+            await vi.waitFor(() => expect(warm).toHaveBeenCalledTimes(1), DERIVATION_WAIT);
             expect(next.crypto_session.hasSessionKey()).toBe(true);
             expect(next.document.querySelector("[data-demo-offline-password]")).toBeNull();
         }
