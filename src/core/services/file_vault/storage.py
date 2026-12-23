@@ -41,6 +41,7 @@ from core.services.file_vault.policy import (
     enforce_magic_bytes,
     enforce_storage_quota,
     enforce_upload_size,
+    refuse_deleted_account,
     run_virus_scan,
     strip_image_metadata,
 )
@@ -402,6 +403,8 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
             from core.services.file_vault.audit import audit_attachment_upload
 
             audit_attachment_upload(owner, field_template, new_attachment, staged, user, mode=mode)
+            # The entry has taken the chain lock.
+            refuse_deleted_account(user)
     except Exception:
         # Synchroner Fehler in DB-Operationen — geschriebene Datei sofort
         # entfernen, damit der Disk nicht waechst (#662).

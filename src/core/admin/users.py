@@ -61,10 +61,14 @@ class _AssignedFacilityMixin:
     the quick-exit trigger, which takes both facilities of a moved account.
     """
 
+    # The facility the admin saves whatever the form says, see ``UserAdmin.get_form``.
+    enforced_facility = None
+
     def clean(self):
         cleaned_data = super().clean()
         # The instance is the stored row until ``_post_clean`` puts the submitted values on it.
-        previous_id, facility = self.instance.facility_id, self.cleaned_data.get("facility")
+        previous_id = self.instance.facility_id
+        facility = self.enforced_facility or self.cleaned_data.get("facility")
         if facility is not None and facility.pk != previous_id:
             rows = Facility.objects.filter(pk__in=[previous_id, facility.pk]).order_by("pk")
             if facility.pk not in set(rows.select_for_update(no_key=True).values_list("pk", flat=True)):
@@ -526,6 +530,13 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
                 continue
             filtered.append((name, {**options, "fields": remaining}))
         return tuple(filtered)
+
+    def get_form(self, request, obj=None, **kwargs):
+        """Tell the form which facility ``save_model`` enforces, also if none was chosen (Refs #3360)."""
+        form = super().get_form(request, obj, **kwargs)
+        if not request.user.is_super_admin:
+            form.enforced_facility = getattr(request, "current_facility", None)
+        return form
 
     def formfield_for_choice_field(self, db_field, request, **kwargs):
         """Rollen-Vergabe begrenzen (A2.1, Refs #1020).

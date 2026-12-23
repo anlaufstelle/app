@@ -13,6 +13,7 @@ is not committed yet.
 """
 
 import time
+from dataclasses import replace
 from datetime import UTC, datetime
 from unittest.mock import patch
 
@@ -538,6 +539,11 @@ def place(facility, super_admin_user, account):
     return Place(facility, administrator, account, super_admin_user)
 
 
+def _saving_the_settings_oneself(place):
+    """The entry of the settings then names the account whose password changes."""
+    return _saving_the_settings(replace(place, administrator=place.account))
+
+
 password_first = pytest.mark.parametrize("password_first", [True, False], ids=["password first", "other change first"])
 
 
@@ -594,8 +600,9 @@ class TestLockOrder:
             (_saving_the_facility, "core_facility"),
             (_saving_the_settings_in_the_admin, "core_settings"),
             (_saving_the_settings, "core_settings"),
+            (_saving_the_settings_oneself, "core_settings"),
         ],
-        ids=["facility", "settings in the admin", "settings"],
+        ids=["facility", "settings in the admin", "settings", "settings by the person"],
     )
     @_each(WAYS)
     def test_the_facility_is_saved_meanwhile(self, place, name, save, table, password_holds, password_first):

@@ -75,6 +75,7 @@ from core.services.file_vault.policy import (
     StorageQuotaBackstopError,
     check_import_storage_quota_at_commit,
     enforce_storage_quota,
+    refuse_deleted_account,
 )
 from core.services.fk_locks import fk_lock_targets, fk_values_of, lock_fk_targets
 from core.services.system.field_types import get_spec
@@ -636,8 +637,10 @@ def store_import_upload(
             # schreibt sie am aeussersten Rand (Muster #2178).
             exc.write_audit()
         raise
-    except Exception:
+    except Exception as exc:
         output_path.unlink(missing_ok=True)
+        if isinstance(exc, IntegrityError) and not connection.in_atomic_block:
+            refuse_deleted_account(user)
         raise
 
     audit_event(

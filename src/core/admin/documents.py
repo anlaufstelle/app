@@ -8,12 +8,12 @@ from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.utils import unquote
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import ProtectedError
+from django.db.models import ProtectedError, RestrictedError
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
-from core.admin.mixins import FacilityScopedAdminMixin, FixedFacilityAdminMixin
+from core.admin.mixins import DeletionOvertakenError, FacilityScopedAdminMixin, FixedFacilityAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.config import FieldTemplateForm, validate_slugifiable_name
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, QuickTemplate, TimeFilter
@@ -216,6 +216,17 @@ class DocumentTypeAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
             # und den vormals unabgefangenen ValidationError->HTTP-500 ausloesen.
             readonly = (*readonly, "facility", "slug", "entity_type")
         return readonly
+
+    def delete_model(self, request, obj):
+        """Answer an entry that arrived after the confirmed page was checked as every overtaken deletion (Refs #3360).
+
+        Writers of entries hold the shared gate, for which the deletion waits
+        only behind that check.
+        """
+        try:
+            super().delete_model(request, obj)
+        except (ProtectedError, RestrictedError) as exc:
+            raise DeletionOvertakenError from exc
 
     def save_model(self, request, obj, form, change):
         """Refs #1917: Banner-Revision auch am Admin-Fallback bumpen.

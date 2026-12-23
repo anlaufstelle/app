@@ -953,6 +953,10 @@ class TestTenantModelScopeGuard:
             "Write the proof to the same account already locked by the facility-scoped mfa_change_transaction "
             "after successful verification (Refs #2856)."
         ),
+        "file_vault/policy.py:refuse_deleted_account:User": (
+            "Asks whether the signed-in account of the running upload still exists, by its own primary key; no other "
+            "request input. An account that was moved to another facility meanwhile still exists (Refs #3356)."
+        ),
         # --- (2) Reload/Sperre per bereits serverseitig aufgeloester PK ----
         "client/main.py:_delete_event_attachments_for_client:Event": (
             "``event_ids`` stammt aus der Loeschkaskade der bereits aufgeloesten Person "

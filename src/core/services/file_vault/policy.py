@@ -28,11 +28,12 @@ import struct
 from typing import Any
 
 from django.conf import settings as django_settings
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import DEFAULT_ALLOWED_FILE_TYPES, DEFAULT_MAX_FILE_SIZE_MB
 from core.models.settings import Settings
+from core.models.user import User
 from core.services.file_vault.audit import log_attachment_violation
 from core.services.file_vault.virus_scan import VirusScannerUnavailableError, scan_file
 
@@ -1148,6 +1149,18 @@ def check_import_storage_quota_at_commit(facility, user, additional_bytes: int) 
             requested_bytes=additional_bytes,
             target_type="ImportJob",
         )
+
+
+def refuse_deleted_account(user) -> None:
+    """Refuse the upload of a person whose account was deleted since the request began (Refs #3356).
+
+    Every row of the upload names the account, but its foreign keys are only
+    checked at commit, which ends as a server error. Reads without a lock: the
+    answer holds behind the chain lock of the facility, which the deletion of
+    an account takes as well, or after the commit has failed.
+    """
+    if user is not None and not User.objects.filter(pk=user.pk).exists():
+        raise PermissionDenied
 
 
 def run_virus_scan(facility, uploaded_file, owner, user):

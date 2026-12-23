@@ -219,10 +219,13 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
         except ValidationError as exc:
             # The gate was free only after the facility was deleted.
             raise _FacilityTakenError from exc
-        # A deletion outside the administration takes no gate and removes the
-        # document types before the facility. The foreign keys are only checked
-        # at commit, when the INSERT holds the facility row such a deletion
-        # then waits for. So wait for the types first.
+        # A deletion outside the administration takes no gate, so wait for it
+        # here, at the document types and the facility row. The INSERT holds
+        # that row through the quick-exit trigger; waiting for a type only at
+        # commit would close a cycle with the deletion, which removes the types
+        # first. ``FOR KEY SHARE`` has to do: with a stronger lock on the
+        # facility row another INSERT would wait for it in the trigger, while
+        # this one waits for the key of the settings.
         lock_fk_targets(fk_lock_targets(Settings, fk_values_of(obj)))
         try:
             with transaction.atomic():
@@ -231,11 +234,9 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
             if Settings.objects.filter(pk=obj.pk).exists():
                 raise _FacilityTakenError from exc
             raise
-        # A deletion outside the administration takes no gate. The quick-exit
-        # trigger of the INSERT has waited for it and holds the facility row
-        # now. Without this question the missing row is only noticed at commit,
-        # when the page has already reported the success. Locking the row before
-        # the INSERT would close a cycle with another INSERT.
+        # A facility that is gone left no row to lock. Without this question it
+        # is only noticed at commit, when the page has already reported the
+        # success.
         if not Facility.objects.filter(pk=obj.pk).exists():
             raise _FacilityTakenError
 

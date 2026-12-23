@@ -1,4 +1,4 @@
-"""A file upload while the account of the uploading person changes (Refs #3356, #3359).
+"""A file upload while the account of the uploading person changes or is deleted (Refs #3356, #3359).
 
 A new sign-in name makes the ``UPDATE`` of the account take the key lock. The
 account change takes it behind the chain lock of its audit entry. An upload
@@ -10,16 +10,21 @@ Real transactions on two PostgreSQL connections (``tests._lock_cycle_helpers``).
 """
 
 from collections.abc import Callable
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from django.contrib import messages as message_levels
+from django.contrib.messages import get_messages
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import Attachment, AuditLog, Case, Client, DocumentType, Event, ImportJob, User
 from core.services.attachments.crud import replace_upload_key
 from core.services.audit.chain import verify_chain
+from core.services.system import bypass_replication_triggers
 from tests._lock_cycle_helpers import Session, run_sessions
 from tests.test_account_change_lock_cycles import (
     CHANGED,
@@ -30,6 +35,8 @@ from tests.test_account_change_lock_cycles import (
     _admin_form,
     _browser,
     _is_chain_lock,
+    _is_delete_from,
+    _is_insert_into,
     _status,
 )
 from tests.test_attachment_lock_order import PDF_MINIMAL, _attach, _doc_type
@@ -38,10 +45,7 @@ pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
 
 A = AuditLog.Action
 SAVED = 302
-
-
-def _account_is_key_shared(sql, params):
-    return ' FROM "core_user"' in sql and sql.endswith("FOR KEY SHARE")
+FORBIDDEN = 403
 
 
 @pytest.fixture
@@ -98,7 +102,15 @@ def _record(kind, facility, person, document_type):
 
 def _submission(user, path, data) -> Callable:
     browser = _browser(user)
-    return lambda: _status(browser.post(path, data))
+    browser.defaults["HTTP_ACCEPT_LANGUAGE"] = "de"
+
+    def submit():
+        response = browser.post(path, data)
+        status = _status(response)
+        assert (status == FORBIDDEN) is ("Sie haben keine Berechtigung" in response.content.decode())
+        return status
+
+    return submit
 
 
 def _type_with_file(kind, facility):
@@ -198,12 +210,12 @@ def _check_both_arrived(facility, account):
 def test_the_upload_holds_its_rows_first(facility, client_identified, account, place, way, rename):
     upload = way(account, client_identified)
 
-    results = run_sessions(
-        # Every row lock of the upload is taken, the chain lock is not.
-        Session("upload", upload, park_after=_account_is_key_shared, park_before=_is_chain_lock),
-        Session("account", rename(place)),
-    )
+    # The rows the upload locks before the chain lock are locked, the chain lock is not.
+    uploading = Session("upload", upload, park_before=_is_chain_lock)
 
+    results = run_sessions(uploading, Session("account", rename(place)))
+
+    assert uploading.parked.is_set()
     assert results == {"upload": SAVED, "account": CHANGED}
     _check_both_arrived(facility, account)
 
@@ -229,10 +241,88 @@ def test_the_file_names_the_uploading_person(facility, client_identified, accoun
     rename = _access_hub(username="renamed-{}")(place)
 
     run_sessions(
-        Session("upload", upload, park_after=_account_is_key_shared, park_before=_is_chain_lock),
+        Session("upload", upload, park_before=_is_chain_lock),
         Session("account", rename),
     )
 
     assert Attachment.objects.get().created_by == account
     entry = AuditLog.objects.get(facility=facility, action=A.ATTACHMENT_UPLOAD)
     assert entry.user == account
+
+
+# --- next to the deletion of the account ---------------------------------------------------------
+
+
+def _stored_files(settings):
+    return {path for path in Path(settings.MEDIA_ROOT).rglob("*") if path.is_file()}
+
+
+def _deletion(system_admin, account):
+    """The confirmed deletion of the account in the admin; it returns the level of the message."""
+    browser = _browser(system_admin)
+    # The entry of the sign-in keeps the account; only the audit prune removes it.
+    with bypass_replication_triggers(["core_auditlog"]):
+        AuditLog.objects.all().delete()
+
+    def delete():
+        response = browser.post(reverse("admin:core_user_delete", args=[account.pk]), {"post": "yes"})
+        assert _status(response) == 302
+        return [message.level for message in get_messages(response.wsgi_request)]
+
+    return delete
+
+
+# Taking a case over looks at the account before it writes and refuses at the field.
+ANSWERS = {way: FORBIDDEN for way in WAYS if way not in ("remove from a contact", "delete for good")}
+ANSWERS["add to a case and take it over"] = 200
+
+
+@pytest.mark.parametrize("way", ANSWERS)
+def test_the_account_is_deleted_first(facility, client_identified, account, super_admin_user, settings, way):
+    """The foreign keys would only notice the missing account at commit, as a server error."""
+    upload = WAYS[way](account, client_identified)
+    delete = _deletion(super_admin_user, account)
+    files, attachments = _stored_files(settings), set(Attachment.objects.values_list("pk", "is_current"))
+
+    results = run_sessions(
+        Session("deletion", delete, park_after=_is_delete_from("core_user")), Session("upload", upload)
+    )
+
+    assert results == {"deletion": [message_levels.SUCCESS], "upload": ANSWERS[way]}
+    assert _stored_files(settings) == files
+    assert set(Attachment.objects.values_list("pk", "is_current")) == attachments
+    assert not ImportJob.objects.exists()
+    assert not AuditLog.objects.filter(facility=facility).exclude(action=A.CONFIG_DELETE).exists()
+    for scope in (facility, None):
+        chain = verify_chain(scope)
+        assert chain.ok, chain.breaks
+
+
+@pytest.mark.parametrize("way", [way for way in ANSWERS if way != "csv for the import"])
+def test_the_upload_keeps_the_account(facility, client_identified, account, super_admin_user, settings, way):
+    """Its entries name the account, so the deletion that waits for them is refused."""
+    upload = WAYS[way](account, client_identified)
+    delete = _deletion(super_admin_user, account)
+    files = _stored_files(settings)
+
+    results = run_sessions(
+        Session("upload", upload, park_after=_is_insert_into("core_auditlog")), Session("deletion", delete)
+    )
+
+    assert results == {"upload": SAVED, "deletion": [message_levels.ERROR]}
+    assert len(_stored_files(settings) - files) == 1
+    assert Attachment.objects.get(is_current=True).created_by == account
+    chain = verify_chain(facility)
+    assert chain.ok, chain.breaks
+
+
+def test_only_a_deleted_account_explains_a_failed_import(facility, account, client_identified, settings):
+    """Every other violated constraint surfaces, and the file goes as well."""
+    upload = _upload_for_the_import(account, client_identified)
+    files = _stored_files(settings)
+
+    with patch.object(ImportJob, "save", side_effect=IntegrityError("another constraint")):
+        with pytest.raises(IntegrityError, match="another constraint"):
+            upload()
+
+    assert _stored_files(settings) == files

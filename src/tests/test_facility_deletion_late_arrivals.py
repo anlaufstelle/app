@@ -17,6 +17,7 @@ import pytest
 from django.contrib import messages as message_levels
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import DELETION, LogEntry
+from django.core import mail
 from django.db import DataError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
@@ -34,6 +35,7 @@ from core.models import (
 from core.services.audit.chain import verify_chain
 from core.services.case.handover_note import Shift, save_note
 from core.services.security.mfa import disable_mfa
+from core.services.system import bypass_replication_triggers
 from core.services.user_access import create_invited_user
 from tests._field_deletion_helpers import PROOF_FIELD as _PROOF_FIELD
 from tests._field_deletion_helpers import listing_proof as _proof
@@ -355,3 +357,53 @@ def test_any_other_database_error_surfaces(super_admin_user, closed):
         _deletion(super_admin_user, closed, "facility")()
 
     _assert_untouched(closed, {"staying"})
+
+
+class TestAFacilityAdministratorAddsAnAccount:
+    """The account always goes to the facility of the administrator, also if the form names none."""
+
+    @pytest.fixture(params=[True, False], ids=["facility chosen", "facility left out"])
+    def addition(self, request, closed):
+        administrator = User.objects.create_user(username="adding", role=User.Role.FACILITY_ADMIN, facility=closed)
+        browser = _browser(administrator)
+        browser.defaults["HTTP_ACCEPT_LANGUAGE"] = "de"
+        # The sign-in is recorded in the facility; only the audit prune removes that entry.
+        with bypass_replication_triggers(["core_auditlog"]):
+            AuditLog.objects.filter(facility=closed).delete()
+        data = {"username": "arriving", "email": "arriving@example.invalid", "display_name": "Arriving"}
+        data |= {"role": User.Role.STAFF, "facility": str(closed.pk) if request.param else ""}
+
+        def add():
+            response = browser.post(reverse("admin:core_user_add"), data)
+            if _status(response) == 302:
+                return CHANGED
+            return response.context["adminform"].form.errors.get("facility")
+
+        return add
+
+    @pytest.mark.parametrize("parked", [{"park_after": _writes_its_entry}, {"park_before": _deletes_the_facility}])
+    def test_the_deletion_has_begun(self, super_admin_user, closed, addition, parked):
+        """The form waits for it; the foreign key would only fail at commit, as a server error."""
+        results = run_sessions(
+            Session("deletion", _deletion(super_admin_user, closed, "facility"), **parked),
+            Session("addition", addition),
+        )
+
+        assert results["deletion"][0] == 302, results
+        assert [level for level, _text in results["deletion"][1]] == [message_levels.SUCCESS]
+        assert results["addition"] == ["Die Einrichtung ist nicht mehr vorhanden."]
+        assert not User.objects.filter(username="arriving").exists()
+        assert not AuditLog.objects.filter(action__in=[A.USER_CREATED, A.USER_INVITE_SENT]).exists()
+        assert mail.outbox == []
+        _assert_deleted(closed)
+        chain = verify_chain(None)
+        assert chain.ok, chain.breaks
+
+    def test_the_account_is_not_stored_yet(self, super_admin_user, closed, addition):
+        results = run_sessions(
+            Session("addition", addition, park_before=_is_insert_into("core_user")),
+            Session("deletion", _deletion(super_admin_user, closed, "facility")),
+        )
+
+        assert results == {"addition": CHANGED, "deletion": REFUSED}
+        _assert_untouched(closed, {"staying", "adding", "arriving"})
