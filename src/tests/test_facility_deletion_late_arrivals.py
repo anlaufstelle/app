@@ -35,7 +35,7 @@ from core.services.audit.chain import verify_chain
 from core.services.case.handover_note import Shift, save_note
 from core.services.security.mfa import disable_mfa
 from core.services.user_access import create_invited_user
-from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
+from tests._lock_cycle_helpers import DEADLOCK, Session, run_in_another_session, run_sessions
 from tests.test_account_change_lock_cycles import (
     CHANGED,
     _browser,
@@ -244,17 +244,13 @@ def test_what_arrives_right_before_the_facility_goes_refuses_the_deletion(super_
     _assert_untouched(closed, accounts)
 
 
-def test_a_row_that_protects_another_one_refuses_the_deletion(super_admin_user, closed):
-    """A handover note keeps its time window; Django raises this itself, before it deletes a row.
-
-    The note is written without the gate of its service, which would let it wait for the deletion.
-    """
-    window = TimeFilter.objects.create(facility=closed, label="Day", start_time=time(8), end_time=time(16))
+def _note_without_the_gate(window):
+    """Insert a note directly; its service takes a gate and would wait for the deletion (Refs #3344)."""
     now = timezone.now()
 
     def write():
         ShiftHandoverNote.objects.create(
-            facility=closed,
+            facility_id=window.facility_id,
             shift_date=timezone.localdate(now),
             time_filter=window,
             window_start=now,
@@ -263,9 +259,16 @@ def test_a_row_that_protects_another_one_refuses_the_deletion(super_admin_user, 
         )
         return "written"
 
+    return write
+
+
+def test_a_row_that_protects_another_one_refuses_the_deletion(super_admin_user, closed):
+    """A handover note keeps its time window; Django raises this itself, before it deletes a row."""
+    window = TimeFilter.objects.create(facility=closed, label="Day", start_time=time(8), end_time=time(16))
+
     results = run_sessions(
         Session("deletion", _deletion(super_admin_user, closed, "facility"), park_after=_writes_its_entry),
-        Session("note", write),
+        Session("note", _note_without_the_gate(window)),
     )
 
     assert results == {"deletion": REFUSED, "note": "written"}
@@ -293,6 +296,49 @@ def test_a_handover_note_waits_for_the_deletion_and_is_refused(super_admin_user,
     assert results["note"] == "ValidationError:None:['Die Einrichtung ist nicht mehr vorhanden.']"
     _assert_deleted(closed)
     assert not ShiftHandoverNote.objects.exists()
+
+
+def _deletion_next_to_a_new_note(super_admin_user, closed, route, aborted):
+    """Each side waits for the other one; PostgreSQL aborts the one that looks for the cycle.
+
+    The deletion has removed the time window and wants the facility. The note
+    refers to both: at commit it holds the facility and waits for the window.
+    The one that is not aborted looks for a cycle long after the other one.
+    """
+    window = TimeFilter.objects.create(facility=closed, label="Day", start_time=time(8), end_time=time(16))
+    timeouts = {"deletion": "15s", "note": "15s", aborted: "3s"}
+    return run_sessions(
+        Session(
+            "deletion",
+            _deletion(super_admin_user, closed, route),
+            park_before=_deletes_the_facility,
+            deadlock_timeout=timeouts["deletion"],
+        ),
+        Session("note", _note_without_the_gate(window), deadlock_timeout=timeouts["note"]),
+    )
+
+
+@routes
+def test_a_note_that_closes_a_cycle_refuses_the_deletion(super_admin_user, closed, route):
+    """The database aborts the deletion."""
+    results = _deletion_next_to_a_new_note(super_admin_user, closed, route, aborted="deletion")
+
+    assert results == {"deletion": REFUSED, "note": "written"}
+    assert TimeFilter.objects.filter(facility=closed).exists()
+    assert ShiftHandoverNote.objects.filter(facility=closed).count() == 1
+    _assert_untouched(closed, {"staying"})
+
+
+@routes
+def test_the_deletion_goes_on_if_the_note_is_aborted(super_admin_user, closed, route):
+    """The note left nothing behind, so nothing keeps the facility."""
+    results = _deletion_next_to_a_new_note(super_admin_user, closed, route, aborted="note")
+
+    assert results["note"] == DEADLOCK
+    assert results["deletion"][0] == 302, results
+    assert [level for level, _text in results["deletion"][1]] == [message_levels.SUCCESS]
+    assert not ShiftHandoverNote.objects.exists()
+    _assert_deleted(closed)
 
 
 def test_any_other_database_error_surfaces(super_admin_user, closed):

@@ -1,5 +1,6 @@
 """Public admin paths must leave an audit trail before exposing content."""
 
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
@@ -382,6 +383,54 @@ def test_user_contact_update_has_generic_audit(admin_client, staff_user, super_a
     entry = AuditLog.objects.get(target_type="User", target_id=str(staff_user.pk), action=AuditLog.Action.CONFIG_UPDATE)
     assert entry.actor_id == super_admin_user.pk
     assert entry.detail == {"changed_fields": ["email"]}
+
+
+def _account_entries(account):
+    entries = AuditLog.objects.filter(target_type="User", target_id=str(account.pk))
+    return list(entries.exclude(action=AuditLog.Action.SYSTEM_VIEW).values_list("action", "detail"))
+
+
+@pytest.fixture
+def joined(staff_user):
+    """An account as the application creates it: the form shows no microseconds."""
+    joined = datetime(2026, 1, 2, 3, 4, 5, 678901, tzinfo=UTC)
+    type(staff_user).objects.filter(pk=staff_user.pk).update(date_joined=joined)
+    return joined
+
+
+def test_the_first_save_keeps_the_moment_the_account_was_created(admin_client, staff_user, joined):
+    path = admin_url("user", "change", staff_user.pk)
+
+    response = admin_client.post(path, form_data(admin_client.get(path)))
+
+    assert response.status_code == 302
+    staff_user.refresh_from_db()
+    assert staff_user.date_joined == joined
+    assert _account_entries(staff_user) == []
+
+
+def test_a_form_opened_before_a_save_without_changes_is_accepted(admin_client, staff_user, joined):
+    path = admin_url("user", "change", staff_user.pk)
+    unchanged, edited = (form_data(admin_client.get(path)) for _ in range(2))
+
+    assert admin_client.post(path, unchanged).status_code == 302
+    assert admin_client.post(path, edited | {"email": "updated@example.test"}).status_code == 302
+
+    staff_user.refresh_from_db()
+    assert (staff_user.email, staff_user.date_joined) == ("updated@example.test", joined)
+    assert _account_entries(staff_user) == [(AuditLog.Action.CONFIG_UPDATE, {"changed_fields": ["email"]})]
+
+
+def test_a_new_moment_of_creation_is_stored_and_named(admin_client, staff_user, joined):
+    path = admin_url("user", "change", staff_user.pk)
+
+    response = admin_client.post(path, form_data(admin_client.get(path)) | {"date_joined_1": "05:06:07"})
+
+    assert response.status_code == 302
+    staff_user.refresh_from_db()
+    # The form reads local time, one hour ahead of UTC in January.
+    assert staff_user.date_joined == datetime(2026, 1, 2, 4, 6, 7, tzinfo=UTC)
+    assert _account_entries(staff_user) == [(AuditLog.Action.CONFIG_UPDATE, {"changed_fields": ["date_joined"]})]
 
 
 def test_password_form_audit_failure_denies_output(admin_client, staff_user):

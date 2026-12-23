@@ -33,7 +33,7 @@ from core.services.knowledge_schema import KNOWLEDGE_TITLE, assign_knowledge_cor
 pytestmark = pytest.mark.django_db
 
 ARTICLE_CORE = {"artikel-titel": "Titel", "artikel-kategorie": "ablaeufe", "artikel-inhalt": "Text"}
-ARTICLE_VALUES_REASON = "Diese Feldvorlage enthält gespeicherte Artikelwerte."
+ARTICLE_VALUES_REASON = "1 Wissensartikel enthält in mindestens einer Fassung Daten unter dem Slug „hinweis“."
 INHERIT_REFUSED = (
     "Feldvorlage „{name}“ darf in einem Dokumentationstyp mit Stufe „Hoch“ nicht erben. "
     "Wählen Sie eine ausdrückliche Feldstufe: „Erhöht“ für Berichtsfelder, sonst „Hoch“."

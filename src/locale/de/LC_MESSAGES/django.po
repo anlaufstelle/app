@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 04:09+0100\n"
+"POT-Creation-Date: 2026-12-23 04:51+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19824,16 +19824,6 @@ msgstr "Sortieren hebt die Auswahl auf."
 msgid "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> nach jedem Test ausführen."
 msgstr "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> nach jedem Test ausführen."
 
-#: src/core/signals/field_template.py:53
-msgctxt "plural"
-msgid "Wissensartikel"
-msgstr "Wissensartikel"
-
-#: src/core/signals/field_template.py:55
-#, python-format
-msgid "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
-msgstr "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
-
 #: src/core/services/config/time_filters.py:17
 #, python-format
 msgid "Das Zeitfenster „%(name)s“ lässt sich nicht löschen, weil Übergabenotizen dazu gespeichert sind. Deaktivieren Sie es stattdessen."
@@ -19881,3 +19871,32 @@ msgstr "Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gesp
 
 msgid "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."
 msgstr "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."
+
+msgid "Anlaufstelle Verwaltung"
+msgstr "Anlaufstelle Verwaltung"
+
+msgid "Datenverwaltung"
+msgstr "Datenverwaltung"
+
+msgid "Nur super_admin darf die Rolle „Systemadministration“ vergeben."
+msgstr "Nur super_admin darf die Rolle „Systemadministration“ vergeben."
+
+msgid "Diese Einrichtung lässt sich nicht löschen, weil dort eine aktive Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+msgstr "Diese Einrichtung lässt sich nicht löschen, weil dort eine aktive Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+
+msgid "Diese Organisation lässt sich nicht löschen, weil in einer ihrer Einrichtungen eine aktive Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+msgstr "Diese Organisation lässt sich nicht löschen, weil in einer ihrer Einrichtungen eine aktive Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+
+#, python-format
+msgid "%(count)d %(items)s nicht gelöscht: Es besteht eine aktive Aufbewahrungssperre."
+msgstr "%(count)d %(items)s nicht gelöscht: Es besteht eine aktive Aufbewahrungssperre."
+
+#, python-format
+msgid "Feldvorlage „%(name)s“ kann nicht gelöscht werden. %(reasons)s Stattdessen können Sie die Feldvorlage deaktivieren."
+msgstr "Feldvorlage „%(name)s“ kann nicht gelöscht werden. %(reasons)s Stattdessen können Sie die Feldvorlage deaktivieren."
+
+#, python-format
+msgid "%(n)d Wissensartikel enthält in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."
+msgid_plural "%(n)d Wissensartikel enthalten in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."
+msgstr[0] "%(n)d Wissensartikel enthält in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."
+msgstr[1] "%(n)d Wissensartikel enthalten in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."

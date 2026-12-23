@@ -134,6 +134,17 @@ class UserEditForm(FormStateForm, _AssignedFacilityMixin, UserChangeForm):
     # See ``save_model``.
     form_state_display_only = frozenset({"password"})
 
+    def clean_date_joined(self):
+        """Keep the stored moment unless somebody enters another one (Refs #3359).
+
+        The field shows no microseconds. Writing the shown value back would
+        change the account on every first save, and a form opened before that
+        would be refused.
+        """
+        if "date_joined" in self.changed_data:
+            return self.cleaned_data["date_joined"]
+        return self.instance.date_joined
+
 
 @admin.action(description=_("Account-Sperre aufheben (Login freigeben)"))
 def unlock_selected_users(modeladmin, request, queryset):
@@ -612,7 +623,7 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
         # Defense-in-Depth gegen umgangene Form-Validierung (A2.1, Refs #1020):
         # nur super_admin darf die installationsweite Rolle super_admin vergeben.
         if obj.role == User.Role.SUPER_ADMIN and not getattr(request.user, "is_super_admin", False):
-            raise PermissionDenied("Nur super_admin darf die Rolle „Systemadministration“ vergeben.")
+            raise PermissionDenied(gettext("Nur super_admin darf die Rolle „Systemadministration“ vergeben."))
 
         if change:
             # The normal change form cannot edit credentials. Reload them under

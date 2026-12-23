@@ -1,4 +1,4 @@
-"""Adding an account and switching field templates speak the administrator's language (Refs #3359)."""
+"""Adding an account, switching field templates and the titles speak the administrator's language (Refs #3359)."""
 
 import re
 from unittest.mock import patch
@@ -7,8 +7,12 @@ import pytest
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.messages import constants as levels
 from django.contrib.messages import get_messages
+from django.core.exceptions import PermissionDenied
 from django.urls import reverse
+from django.utils.translation import override
 
+from core.admin.users import UserAdmin
+from core.admin_site import anlaufstelle_admin_site
 from core.models import FieldTemplate, User
 
 pytestmark = pytest.mark.django_db
@@ -141,3 +145,39 @@ class TestSwitchingFieldTemplates:
                 }[language, activate],
             )
         ]
+
+
+@languages
+class TestTheTitles:
+    def test_the_start_page(self, browser, language):
+        page = browser.get(reverse("admin:index"))
+
+        title = {"de": "Datenverwaltung", "en": "Data administration"}[language]
+        assert str(page.context["title"]) == title
+        assert f"{title} | Anlaufstelle" in " ".join(page.content.decode().split())
+
+    def test_the_header(self, language):
+        header = {"de": "Anlaufstelle Verwaltung", "en": "Anlaufstelle administration"}[language]
+
+        with override(language):
+            assert str(anlaufstelle_admin_site.site_header) == header
+
+
+@languages
+def test_the_refusal_of_the_system_role(rf, admin_user, staff_user, language):
+    """The form refuses the role before; the error page does not show this reason."""
+    request = rf.post("/")
+    request.user = admin_user
+    request.current_facility = admin_user.facility
+    staff_user.role = User.Role.SUPER_ADMIN
+
+    with override(language), pytest.raises(PermissionDenied) as refusal:
+        UserAdmin(User, anlaufstelle_admin_site).save_model(request, staff_user, form=None, change=True)
+
+    assert (
+        str(refusal.value)
+        == {
+            "de": "Nur super_admin darf die Rolle „Systemadministration“ vergeben.",
+            "en": 'Only super_admin may assign the role "System administration".',
+        }[language]
+    )

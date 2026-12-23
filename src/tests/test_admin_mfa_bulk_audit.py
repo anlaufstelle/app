@@ -313,6 +313,11 @@ def _row_locks(statements):
     ]
 
 
+def _assert_locks_only_account_rows(lock):
+    assert " JOIN " not in lock
+    assert lock.endswith('ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE OF "core_user"')
+
+
 @pytest.fixture
 def account_without_facility(db):
     return User.objects.create_user(username="u_without_facility", role=User.Role.STAFF, facility=None)
@@ -361,8 +366,7 @@ class TestEnforceMfaBulkOverHttp:
 
         statements = [query["sql"] for query in ctx.captured_queries]
         (locked_at, lock), *compared = _row_locks(statements)
-        assert " JOIN " not in lock
-        assert lock.endswith('ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE OF "core_user"')
+        _assert_locks_only_account_rows(lock)
         # Refs #3356: each ``save()`` compares its row under the lock the action already holds.
         assert len(compared) == len(accounts)
         assert all('WHERE "core_user"."id" = ' in sql for _index, sql in compared)
@@ -384,8 +388,13 @@ class TestEnforceMfaBulkOverHttp:
         own = [staff_user, lead_user]
         out_of_reach = [second_facility_user, account_without_facility]
         client.force_login(admin_user)
+        changelist = client.get(_USER_CHANGELIST).context["cl"]
+        assert ' JOIN "core_facility"' in str(changelist.queryset.query), (
+            "Precondition: the action receives a queryset that loads the facility"
+        )
 
-        response = _post_action(client, own + out_of_reach)
+        with CaptureQueriesContext(connection) as ctx:
+            response = _post_action(client, own + out_of_reach)
 
         assert response.status_code == 302
         assert _notices(response) == [(message_levels.SUCCESS, "MFA für 2 Nutzende verpflichtend gesetzt.")]
@@ -398,15 +407,20 @@ class TestEnforceMfaBulkOverHttp:
             account.refresh_from_db()
             assert account.mfa_required is False
             assert not _entries(account).exists()
+        (_index, lock), *_compared = _row_locks([query["sql"] for query in ctx.captured_queries])
+        _assert_locks_only_account_rows(lock)
 
     def test_facility_admin_posting_only_a_foreign_account_changes_nothing(
         self, client, admin_user, second_facility_user
     ):
         client.force_login(admin_user)
 
-        response = _post_action(client, [second_facility_user])
+        with CaptureQueriesContext(connection) as ctx:
+            response = _post_action(client, [second_facility_user])
 
         assert response.status_code == 302
+        [(_index, lock)] = _row_locks([query["sql"] for query in ctx.captured_queries])
+        _assert_locks_only_account_rows(lock)
         assert message_levels.SUCCESS not in [level for level, _text in _notices(response)]
         second_facility_user.refresh_from_db()
         assert second_facility_user.mfa_required is False

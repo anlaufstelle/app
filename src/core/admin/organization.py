@@ -1,17 +1,20 @@
 """Admin fuer Organization + Facility (Refs #785, #958)."""
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.admin.utils import model_ngettext
 from django.db import DatabaseError, OperationalError, connection, transaction
 from django.db.models import ProtectedError
 from django.db.models.deletion import Collector
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
 from core.admin.mixins import DeletionOvertakenError, DeletionReferences, SuperAdminOnlyAdminMixin
 from core.admin_site import anlaufstelle_admin_site
-from core.models import Facility, Organization, User
+from core.models import Facility, LegalHold, Organization, User
 from core.packages.catalog import PACKAGE_INFO, list_packages
+from core.retention.legal_holds import active_legal_holds
 from core.services.audit.chain import lock_chains
 from core.services.facility import ensure_settings_for_facility
 from core.services.facility_bootstrap import ensure_facility_baseline
@@ -100,8 +103,38 @@ class _HeldAccountsCollector(Collector):
 
 
 # How the database refuses the deletion because of a row that arrived after the page was confirmed: an
-# append-only audit or history entry, a foreign key, an account that somebody holds.
-_OVERTAKEN = {"P0001", "23503", "55P03"}
+# append-only audit or history entry, a foreign key, an account that somebody holds. A handover note that is
+# saved meanwhile waits for its time window while the deletion waits for the facility the note refers to; the
+# database aborts one of the two.
+_OVERTAKEN = {"P0001", "23503", "55P03", "40P01"}
+
+
+class _KeptByLegalHold:
+    """Name an active legal hold instead of asking for another attempt (Refs #3360).
+
+    A hold that is active already is no late arrival, so another attempt
+    would not help. The admin names it before the confirmation and again
+    behind the locks, never with its reason. The guard of the model
+    (``signals/facility_protection.py``) remains for a hold that arrives
+    after that. Listed before the mixin that asks for the reasons.
+    """
+
+    # The path from a legal hold to the model of the admin, and what the admin says about one of its rows.
+    held_by: str
+    held_message: str
+
+    def undeletable_reasons(self, request, pks):
+        holds = active_legal_holds(LegalHold.objects.filter(**{f"{self.held_by}__in": pks}))
+        return dict.fromkeys(holds.values_list(self.held_by, flat=True), str(self.held_message))
+
+    def report_undeletable(self, request, undeletable):
+        """Pass over what the confirmation page lists as staying."""
+        self.message_user(
+            request,
+            gettext("%(count)d %(items)s nicht gelöscht: Es besteht eine aktive Aufbewahrungssperre.")
+            % {"count": len(undeletable), "items": model_ngettext(self.opts, len(undeletable))},
+            messages.WARNING,
+        )
 
 
 class _WholeDeletion:
@@ -135,11 +168,16 @@ class _WholeDeletion:
 
 
 @admin.register(Organization, site=anlaufstelle_admin_site)
-class OrganizationAdmin(SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
+class OrganizationAdmin(_KeptByLegalHold, SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
     """Organization liegt ueber der Facility-Ebene -> nur super_admin (A2.3, Refs #1021)."""
 
     list_display = ("name", "created_at")
     search_fields = ("name",)
+    held_by = "facility__organization"
+    held_message = _(
+        "Diese Organisation lässt sich nicht löschen, weil in einer ihrer Einrichtungen eine aktive "
+        "Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+    )
 
     def deletion_references(self, pks):
         # The facilities of an organization go with it.
@@ -147,7 +185,7 @@ class OrganizationAdmin(SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
 
 
 @admin.register(Facility, site=anlaufstelle_admin_site)
-class FacilityAdmin(SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
+class FacilityAdmin(_KeptByLegalHold, SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
     """Facility liegt oberhalb der facility_admin-Zustaendigkeit -> nur super_admin (L1, Refs #1375).
 
     Wie ``Organization`` (A2.3) ist die Facility ein installationsweites
@@ -162,6 +200,11 @@ class FacilityAdmin(SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
     list_filter = ("is_active", "organization")
     search_fields = ("name",)
     form = FacilityAdminForm
+    held_by = "facility"
+    held_message = _(
+        "Diese Einrichtung lässt sich nicht löschen, weil dort eine aktive Aufbewahrungssperre besteht. "
+        "Archivieren Sie die Einrichtung stattdessen."
+    )
 
     def deletion_references(self, pks):
         return FacilityAccounts(Facility.objects.filter(pk__in=pks))

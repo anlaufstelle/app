@@ -292,6 +292,110 @@ def delete_document_type(request, doc_type: DocumentType) -> None:
         )
 
 
+def stored_value_reasons(field_template: FieldTemplate) -> list[str]:
+    """Say which kinds of records hold data under the slug, and how many of each (Refs #3357).
+
+    One sentence for each kind of record, without names or values. The
+    configuration page and the ``pre_delete`` signal, whose refusal the
+    Django admin shows, both use these sentences.
+    """
+    if not field_template.slug:
+        return []
+
+    reasons: list[str] = []
+
+    article_count = (
+        KnowledgeArticleRevision.objects.for_facility(field_template.facility_id)
+        .filter(data_json__has_key=field_template.slug)
+        .order_by()
+        .values("article_id")
+        .distinct()
+        .count()
+    )
+    if article_count:
+        reasons.append(
+            ngettext(
+                "%(n)d Wissensartikel enthält in mindestens einer Fassung Daten unter dem Slug „%(slug)s“.",
+                "%(n)d Wissensartikel enthalten in mindestens einer Fassung Daten unter dem Slug „%(slug)s“.",
+                article_count,
+            )
+            % {"n": article_count, "slug": field_template.slug}
+        )
+
+    data_event_count = Event.objects.filter(
+        facility_id=field_template.facility_id,
+        data_json__has_key=field_template.slug,
+    ).count()
+    if data_event_count:
+        reasons.append(
+            _("%(n)d Ereignis(se) enthalten Daten unter dem Slug „%(slug)s“.")
+            % {"n": data_event_count, "slug": field_template.slug}
+        )
+
+    data_client_count = Client.objects.filter(
+        facility_id=field_template.facility_id,
+        data_json__has_key=field_template.slug,
+    ).count()
+    if data_client_count:
+        reasons.append(
+            _append_trash_share(
+                ngettext(
+                    "%(n)d Person enthält Daten unter dem Slug „%(slug)s“.",
+                    "%(n)d Personen enthalten Daten unter dem Slug „%(slug)s“.",
+                    data_client_count,
+                )
+                % {"n": data_client_count, "slug": field_template.slug},
+                # Nur der Slug-Anteil: dieser Satz zaehlt Personen MIT
+                # Slug-Daten. Der (seit M24 breitere)
+                # ``field_template_trashed_client_count`` speist den
+                # Ausweg-Hinweis der Dialoge und schluesse hier Personen ein,
+                # die allein ueber einen Anhang blockieren (Refs #1738).
+                len(_trashed_client_ids_with_slug(field_template)),
+            )
+        )
+
+    data_case_count = Case.objects.filter(
+        facility_id=field_template.facility_id,
+        data_json__has_key=field_template.slug,
+    ).count()
+    if data_case_count:
+        reasons.append(
+            _append_trash_share(
+                ngettext(
+                    "%(n)d Fall enthält Daten unter dem Slug „%(slug)s“.",
+                    "%(n)d Fälle enthalten Daten unter dem Slug „%(slug)s“.",
+                    data_case_count,
+                )
+                % {"n": data_case_count, "slug": field_template.slug},
+                # Nur der Slug-Anteil, wie im Personen-Zweig darüber: dieser
+                # Satz zählt Fälle MIT Slug-Daten. Der breitere
+                # ``field_template_trashed_case_count`` speist den
+                # Ausweg-Hinweis der Dialoge (Refs #1818).
+                len(_trashed_case_ids_with_slug(field_template)),
+                of_cases=True,
+            )
+        )
+
+    # These carriers have no attachment ownership or legacy trash messages.
+    for model in DYNAMIC_DATA_MODELS:
+        if not getattr(model, "dynamic_entity_type", None):
+            continue
+        count = (
+            model.objects.for_facility(field_template.facility_id)
+            .filter(
+                data_json__has_key=field_template.slug,
+            )
+            .count()
+        )
+        if count:
+            reasons.append(
+                _("%(entity)s: %(n)d Datensatz/Datensätze enthalten Daten unter dem Slug „%(slug)s“.")
+                % {"entity": model._meta.verbose_name_plural, "n": count, "slug": field_template.slug}
+            )
+
+    return reasons
+
+
 def field_template_delete_blockers(field_template: FieldTemplate) -> list[str]:
     """Liefert alle UI-tauglichen Lösch-Blocker-Gründe (leere Liste = löschbar).
 
@@ -332,89 +436,7 @@ def field_template_delete_blockers(field_template: FieldTemplate) -> list[str]:
             )
         )
 
-    if field_template.slug:
-        if (
-            KnowledgeArticleRevision.objects.for_facility(field_template.facility_id)
-            .filter(
-                data_json__has_key=field_template.slug,
-            )
-            .exists()
-        ):
-            reasons.append(_("Diese Feldvorlage enthält gespeicherte Artikelwerte."))
-        data_event_count = Event.objects.filter(
-            facility_id=field_template.facility_id,
-            data_json__has_key=field_template.slug,
-        ).count()
-        if data_event_count:
-            reasons.append(
-                _("%(n)d Ereignis(se) enthalten Daten unter dem Slug „%(slug)s“.")
-                % {"n": data_event_count, "slug": field_template.slug}
-            )
-
-        data_client_count = Client.objects.filter(
-            facility_id=field_template.facility_id,
-            data_json__has_key=field_template.slug,
-        ).count()
-        if data_client_count:
-            reasons.append(
-                _append_trash_share(
-                    ngettext(
-                        "%(n)d Person enthält Daten unter dem Slug „%(slug)s“.",
-                        "%(n)d Personen enthalten Daten unter dem Slug „%(slug)s“.",
-                        data_client_count,
-                    )
-                    % {"n": data_client_count, "slug": field_template.slug},
-                    # Nur der Slug-Anteil: dieser Satz zaehlt Personen MIT
-                    # Slug-Daten. Der (seit M24 breitere)
-                    # ``field_template_trashed_client_count`` speist den
-                    # Ausweg-Hinweis der Dialoge und schluesse hier Personen ein,
-                    # die allein ueber einen Anhang blockieren (Refs #1738).
-                    len(_trashed_client_ids_with_slug(field_template)),
-                )
-            )
-
-        data_case_count = Case.objects.filter(
-            facility_id=field_template.facility_id,
-            data_json__has_key=field_template.slug,
-        ).count()
-        if data_case_count:
-            reasons.append(
-                _append_trash_share(
-                    ngettext(
-                        "%(n)d Fall enthält Daten unter dem Slug „%(slug)s“.",
-                        "%(n)d Fälle enthalten Daten unter dem Slug „%(slug)s“.",
-                        data_case_count,
-                    )
-                    % {"n": data_case_count, "slug": field_template.slug},
-                    # Nur der Slug-Anteil, wie im Personen-Zweig darüber: dieser
-                    # Satz zählt Fälle MIT Slug-Daten. Der breitere
-                    # ``field_template_trashed_case_count`` speist den
-                    # Ausweg-Hinweis der Dialoge (Refs #1818).
-                    len(_trashed_case_ids_with_slug(field_template)),
-                    of_cases=True,
-                )
-            )
-
-    # These carriers have no attachment ownership or legacy trash messages.
-    for model in DYNAMIC_DATA_MODELS:
-        if not getattr(model, "dynamic_entity_type", None):
-            continue
-        count = (
-            model.objects.for_facility(field_template.facility_id)
-            .filter(
-                data_json__has_key=field_template.slug,
-            )
-            .count()
-            if field_template.slug
-            else 0
-        )
-        if count:
-            reasons.append(
-                _("%(entity)s: %(n)d Datensatz/Datensätze enthalten Daten unter dem Slug „%(slug)s“.")
-                % {"entity": model._meta.verbose_name_plural, "n": count, "slug": field_template.slug}
-            )
-
-    return reasons
+    return reasons + stored_value_reasons(field_template)
 
 
 def delete_field_template(request, field_template: FieldTemplate) -> None:

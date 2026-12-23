@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 04:09+0100\n"
+"POT-Creation-Date: 2026-12-23 04:51+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -14721,7 +14721,7 @@ msgstr "The document type must apply to tasks."
 #: src/core/services/config/delete_blockers.py:394
 #, python-format
 msgid "%(entity)s: %(n)d Datensatz/Datensätze enthalten Daten unter dem Slug „%(slug)s“."
-msgstr "%(entity)s: %(n)d record(s) contain data under the slug „%(slug)s“."
+msgstr "%(entity)s: %(n)d record(s) contain data under the slug \"%(slug)s\"."
 
 #: src/core/services/dynamic_data.py:229
 msgid "Bitte wählen Sie einen Dokumentationstyp aus."
@@ -19731,16 +19731,6 @@ msgstr "Sorting clears the selection."
 msgid "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> nach jedem Test ausführen."
 msgstr "Run manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> after every test."
 
-#: src/core/signals/field_template.py:53
-msgctxt "plural"
-msgid "Wissensartikel"
-msgstr "Knowledge articles"
-
-#: src/core/signals/field_template.py:55
-#, python-format
-msgid "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
-msgstr "Field template \"%(name)s\" cannot be deleted because data is still stored under the slug \"%(slug)s\". Affected: %(kinds)s. You can deactivate the field template instead."
-
 #: src/core/services/config/time_filters.py:17
 #, python-format
 msgid "Das Zeitfenster „%(name)s“ lässt sich nicht löschen, weil Übergabenotizen dazu gespeichert sind. Deaktivieren Sie es stattdessen."
@@ -19788,3 +19778,32 @@ msgstr "Conditions no longer available: %(conditions)s. Nothing was saved."
 
 msgid "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."
 msgstr "What remains is listed under “Conditions”. If you save now, the missing conditions are left out."
+
+msgid "Anlaufstelle Verwaltung"
+msgstr "Anlaufstelle administration"
+
+msgid "Datenverwaltung"
+msgstr "Data administration"
+
+msgid "Nur super_admin darf die Rolle „Systemadministration“ vergeben."
+msgstr "Only super_admin may assign the role \"System administration\"."
+
+msgid "Diese Einrichtung lässt sich nicht löschen, weil dort eine aktive Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+msgstr "This facility cannot be deleted because there is an active legal hold in it. Archive the facility instead."
+
+msgid "Diese Organisation lässt sich nicht löschen, weil in einer ihrer Einrichtungen eine aktive Aufbewahrungssperre besteht. Archivieren Sie die Einrichtung stattdessen."
+msgstr "This organization cannot be deleted because there is an active legal hold in one of its facilities. Archive the facility instead."
+
+#, python-format
+msgid "%(count)d %(items)s nicht gelöscht: Es besteht eine aktive Aufbewahrungssperre."
+msgstr "%(count)d %(items)s not deleted: there is an active legal hold."
+
+#, python-format
+msgid "Feldvorlage „%(name)s“ kann nicht gelöscht werden. %(reasons)s Stattdessen können Sie die Feldvorlage deaktivieren."
+msgstr "Field template \"%(name)s\" cannot be deleted. %(reasons)s You can deactivate the field template instead."
+
+#, python-format
+msgid "%(n)d Wissensartikel enthält in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."
+msgid_plural "%(n)d Wissensartikel enthalten in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."
+msgstr[0] "%(n)d knowledge article contains data under the slug \"%(slug)s\" in at least one version."
+msgstr[1] "%(n)d knowledge articles contain data under the slug \"%(slug)s\" in at least one version."

@@ -5,6 +5,7 @@ under the slug of the template. Deactivating it (``is_active=False``) stays
 possible.
 """
 
+import re
 import uuid
 
 import pytest
@@ -29,6 +30,7 @@ from core.models import (
 )
 from core.services.case.episodes import episode_basis_token
 from core.services.case.workitems import workitem_form_state_token
+from core.services.config.delete_blockers import field_template_delete_blockers
 from core.services.file_vault import safe_decrypt
 from tests._field_deletion_helpers import PROOF_FIELD, listing_proof, logged_deletions, make_record, response_notices
 from tests._field_deletion_helpers import carrier as carrier
@@ -412,7 +414,7 @@ class TestFieldTemplateDeleteProtectionEpisodeWorkItem:
 
 @pytest.mark.django_db
 class TestRefusalNamesTheKindsOfRecords:
-    """Refs #3357: the refusal says where values remain, without details of the records."""
+    """Refs #3357: the refusal says where and how many values remain, without details of the records."""
 
     @pytest.fixture
     def template(self, facility):
@@ -453,39 +455,68 @@ class TestRefusalNamesTheKindsOfRecords:
             template.delete()
         return str(excinfo.value.args[0])
 
-    @pytest.mark.parametrize(
-        ("kind", "german", "english"),
-        [
-            ("person", "Personen", "People"),
-            ("case", "Fälle", "Cases"),
-            ("event", "Ereignisse", "Events"),
-            ("episode", "Episoden", "Episodes"),
-            ("workitem", "Arbeitsaufträge", "Work items"),
-            ("article", "Wissensartikel", "Knowledge articles"),
-        ],
-    )
-    def test_only_the_kind_that_holds_a_value_is_named(self, template, add_value, kind, german, english):
+    KINDS = {
+        "person": ("1 Person enthält {data}.", "1 person contains {data}."),
+        "case": ("1 Fall enthält {data}.", "1 case contains {data}."),
+        "event": ("1 Ereignis(se) enthalten {data}.", "1 event(s) contain {data}."),
+        "episode": ("Episoden: 1 Datensatz/Datensätze enthalten {data}.", "Episodes: 1 record(s) contain {data}."),
+        "workitem": (
+            "Arbeitsaufträge: 1 Datensatz/Datensätze enthalten {data}.",
+            "Work items: 1 record(s) contain {data}.",
+        ),
+        "article": (
+            "1 Wissensartikel enthält in mindestens einer Fassung {data}.",
+            "1 knowledge article contains {data} in at least one version.",
+        ),
+    }
+
+    @pytest.mark.parametrize("language", ["de", "en"])
+    @pytest.mark.parametrize("kind", KINDS)
+    def test_only_the_kind_that_holds_a_value_is_named(self, template, add_value, kind, language):
         add_value(kind)
+        german, english = self.KINDS[kind]
+        reason = {
+            "de": german.format(data="Daten unter dem Slug „shoe-size“"),
+            "en": english.format(data='data under the slug "shoe-size"'),
+        }[language]
+
+        with translation.override(language):
+            assert field_template_delete_blockers(template) == [reason]
+            assert (
+                self._refusal(template)
+                == {
+                    "de": f"Feldvorlage „Shoe size“ kann nicht gelöscht werden. {reason} Stattdessen können Sie die "
+                    "Feldvorlage deaktivieren.",
+                    "en": f'Field template "Shoe size" cannot be deleted. {reason} You can deactivate the field '
+                    "template instead.",
+                }[language]
+            )
+
+    def test_every_kind_is_counted_without_details(self, template, add_value):
+        """The administration says the same as the configuration page."""
+        kinds = ("person", "person", "case", "event", "event", "event", "episode", "workitem", "article", "article")
+        records = [add_value(kind) for kind in kinds]
+        KnowledgeArticleRevision.objects.create(
+            article=records[-1].article, facility=template.facility, data_json={template.slug: "Value-4711"}
+        )
 
         with translation.override("de"):
-            assert self._refusal(template) == (
-                "Feldvorlage „Shoe size“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „shoe-size“ "
-                f"gespeichert sind. Betroffen: {german}. Stattdessen können Sie die Feldvorlage deaktivieren."
-            )
-        with translation.override("en"):
-            assert self._refusal(template) == (
-                'Field template "Shoe size" cannot be deleted because data is still stored under the slug '
-                f'"shoe-size". Affected: {english}. You can deactivate the field template instead.'
-            )
+            message = self._refusal(template)
+            reasons = field_template_delete_blockers(template)
 
-    def test_every_kind_is_named_once_without_details(self, template, add_value):
-        records = [add_value(kind) for kind in ("person", "person", "case", "event", "episode", "workitem", "article")]
+        assert [re.findall(r"\d+", reason) for reason in reasons] == [["2"], ["3"], ["2"], ["1"], ["1"], ["1"]]
+        # An article counts once, however many of its versions hold a value.
+        assert reasons[0] == "2 Wissensartikel enthalten in mindestens einer Fassung Daten unter dem Slug „shoe-size“."
+        assert " ".join(reasons) in message
+        assert "is_active" not in message and "False" not in message
+        assert "4711" not in message
+        assert not any(str(record.pk) in message for record in records)
+
+    def test_records_in_the_trash_are_mentioned(self, template, add_value):
+        client = add_value("person")
+        Client.objects.filter(pk=client.pk).update(is_deleted=True)
 
         with translation.override("de"):
             message = self._refusal(template)
 
-        assert "Betroffen: Personen, Fälle, Ereignisse, Episoden, Arbeitsaufträge, Wissensartikel." in message
-        assert "is_active" not in message and "False" not in message
-        assert "4711" not in message
-        assert not any(str(record.pk) in message for record in records)
-        assert not any(character.isdigit() for character in message)
+        assert "1 Person enthält Daten unter dem Slug „shoe-size“. Davon liegt 1 Person im Papierkorb." in message

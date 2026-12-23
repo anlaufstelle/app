@@ -10,9 +10,8 @@ from django.db.models import ProtectedError
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 
-from core.models import DocumentType, DocumentTypeField, FieldTemplate, KnowledgeArticleRevision
+from core.models import DocumentType, DocumentTypeField, FieldTemplate
 
 
 @receiver(pre_delete, sender=FieldTemplate)
@@ -22,8 +21,9 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
     Checked are all carriers of dynamic data (``DYNAMIC_DATA_MODELS``: persons,
     cases, events, episodes and work items, Refs #3357) and the revisions of
     knowledge articles, each within the template's facility and including
-    records in the trash. The refusal names the kinds of records that hold a
-    value, never a record, a value or a number.
+    records in the trash. The refusal says which kinds of records hold a value
+    and how many of each, in the words of the configuration page
+    (``stored_value_reasons``). It never names a record or a value.
 
     Only deletions started on the template itself are checked:
 
@@ -40,7 +40,7 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
     if not instance.slug:
         return
 
-    from core.services.dynamic_records import DYNAMIC_DATA_MODELS
+    from core.services.config.delete_blockers import stored_value_reasons
     from core.services.knowledge_schema import FIELD_TYPES, PROTECTED_KNOWLEDGE_SCHEMA
 
     if (
@@ -49,20 +49,14 @@ def protect_fieldtemplate_with_data(sender, instance, origin=None, **kwargs):
     ):
         raise ProtectedError(PROTECTED_KNOWLEDGE_SCHEMA, [instance])
 
-    kinds = {model: model._meta.verbose_name_plural for model in DYNAMIC_DATA_MODELS}
-    kinds[KnowledgeArticleRevision] = pgettext_lazy("plural", "Wissensartikel")
-    affected = [
-        str(kind)
-        for model, kind in kinds.items()
-        if model.objects.for_facility(instance.facility_id).filter(data_json__has_key=instance.slug).exists()
-    ]
-    if affected:
+    reasons = stored_value_reasons(instance)
+    if reasons:
         raise ProtectedError(
             _(
-                "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ "
-                "gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
+                "Feldvorlage „%(name)s“ kann nicht gelöscht werden. %(reasons)s "
+                "Stattdessen können Sie die Feldvorlage deaktivieren."
             )
-            % {"name": instance.name, "slug": instance.slug, "kinds": ", ".join(affected)},
+            % {"name": instance.name, "reasons": " ".join(reasons)},
             [instance],
         )
 

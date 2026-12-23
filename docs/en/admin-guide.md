@@ -749,7 +749,9 @@ Existing accounts can be edited, deactivated, or reactivated there. Application 
 
 If an account has changed since the form was opened, saving is refused. A missing or invalid form baseline is also refused. Your inputs remain in the form; the current security state appears above them, including role, active status, required 2FA, deletion approval and the other editable fields. Review this state and adjust your inputs if needed. Only deliberately pressing **Save** again confirms your inputs against that current baseline; another intervening change causes another conflict (#2547).
 
-The user form in the Django admin (**Anlaufstelle Core > User**) also refuses an outdated form but does not show the current state next to it: open the account again and enter the change once more. The same applies to the settings form (**Anlaufstelle Core > Settings**); there the message names the fields that differ from the stored state (#3359). If the person merely signs in between opening and saving, that is not a conflict. If an account has meanwhile received a system role or moved to another facility, application support gets the same answer as for an unknown account when saving, unlocking or inviting again (#3356).
+The user form in the Django admin (**Anlaufstelle Core > User**) also refuses an outdated form but does not show the current state next to it: open the account again and enter the change once more. If the person merely signs in between opening and saving, that is not a conflict. If an account has meanwhile received a system role or moved to another facility, application support gets the same answer as for an unknown account when saving, unlocking or inviting again. There is one exception: if the account changes only while the bulk action **Resend invitation (setup link)** is running, its message names the username of the selected account and refuses to send (#3356).
+
+The settings form (**Anlaufstelle Core > Settings**) also refuses an outdated state; there the message names the fields that differ from the stored state (#3359).
 
 #### Token Invite Flow (Refs #528)
 
@@ -2885,5 +2887,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 0e19f964fbb9594d011f4fddae76715418a6bb67 -->
+<!-- source-hash: 6614aef61b51f5707be8ae2c3f722df22e82afc5 -->
 <!-- translation-date: 2026-12-22 -->

@@ -25,6 +25,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect
 from django.urls import URLPattern, URLResolver, reverse
 from django.utils.decorators import method_decorator
+from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from django_ratelimit import UNSAFE
 from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
@@ -166,9 +167,9 @@ class AnlaufstelleAdminSite(UnfoldAdminSite):
     each_context-Variablen, Login-Form) ohne Brueche funktioniert.
     """
 
-    site_header = "Anlaufstelle Verwaltung"
+    site_header = _("Anlaufstelle Verwaltung")
     site_title = "Anlaufstelle"
-    index_title = "Datenverwaltung"
+    index_title = _("Datenverwaltung")
     # Refs #2020: Lockout-Pruefung am Admin-Login. ``UnfoldAdminSite.__init__``
     # setzt seine eigene Form nur, wenn hier ``None`` steht — die Unfold-
     # Widget-Klassen erben wir ueber die Basisklasse.
