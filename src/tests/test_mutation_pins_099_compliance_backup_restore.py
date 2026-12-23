@@ -115,7 +115,10 @@ class TestRestoreChecksUnknownBranch:
         assert check.label == "Restore-Test"
         assert check.category == ComplianceCategory.BACKUP
         assert check.message == "Noch nie ein Restore-Test dokumentiert."
-        assert check.action_hint == ("manage.py mark_restore_verified --note '...' nach jedem Test ausführen.")
+        assert check.action_hint == (
+            "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
+            "nach jedem Test ausführen."
+        )
 
 
 class TestRestoreChecksOkBranch:

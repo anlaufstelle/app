@@ -531,15 +531,15 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 2. Charts beobachten beim Drehen (Portrait/Landscape).
 3. Tap auf Chart-Datapoint → Tooltip prüfen.
 4. Filter-Selectoren auf Mobile bedienen.
+5. Im Browser eine große Grundschrift einstellen (Chrome: Einstellungen → Darstellung → Schriftgröße → „Sehr groß“, 24 px statt 16 px), `/statistics/` im Portrait-Viewport neu laden und die Kennzahlkarten prüfen. Danach die Schriftgröße zurückstellen.
 
 **Erwartetes Ergebnis:**
 - Charts skalieren auf Viewport-Breite.
 - Achsenbeschriftung lesbar (ggf. rotiert).
 - Tooltip auf Tap sichtbar (Touch-tauglich).
 - Filter-Dropdown nutzt natives Mobile-UI.
-- KPI-Karten stapeln sich vertikal.
-
-**Offener Punkt:** Das Template rendert die Kennzahlkarten unterhalb des Breakpoints `lg` zweispaltig (`grid-cols-2 lg:grid-cols-4`, `src/templates/core/statistics/partials/dashboard_content.html`). Das weicht von „KPI-Karten stapeln sich vertikal“ ab. Welche Darstellung gelten soll, ist bei der Sichtung auf dem Mobilgerät zu bestätigen; das Soll ist bis dahin unverändert (#3313). Ein bestandener Chromium-Lauf ersetzt die Geräteprüfung nicht.
+- KPI-Karten stehen in zwei Spalten nebeneinander.
+- Mit großer Grundschrift passen Zahlen und Beschriftungen in die Breite ihrer Karte, und die Seite rollt nicht seitlich.
 
 **DSGVO/Security-Note:**
 - Mobile-Cache: `Cache-Control: no-store` für Stat-Seite, da Aggregate auf Geräte-Ebene nicht persistiert werden sollen.
@@ -627,7 +627,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 **DSGVO/Security-Note:**
 - **DSGVO Art. 32 (Mandantentrennung):** Audit-Log ist facility-gescoped via RLS.
 - Auch ein kompromittierter Admin-Account kann nicht über Facility-Grenzen lesen.
-- AuditLog-Tabelle in `DIRECT_TABLES` der RLS-Migration `0047_postgres_rls_setup.py` registriert.
+- AuditLog-Tabelle in `DIRECT_TABLES` der RLS-Migration `0047_postgres_rls_setup.py` registriert; den heutigen Vergleich der Einrichtung als UUID setzt `0264_rls_facility_uuid_compare.py`.
 
 **Status:** ☐ Offen
 
@@ -715,22 +715,23 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Code-Referenz:**
 - `src/core/migrations/0047_postgres_rls_setup.py`
+- `src/core/migrations/0264_rls_facility_uuid_compare.py`
 - `src/core/middleware/facility_scope.py`
 - `src/tests/test_rls.py` (`EXPECTED_TABLES`)
 
-**Migrations-Referenz:** `0047_postgres_rls_setup`, ggf. Folge-Migrationen für neue Tabellen.
+**Migrations-Referenz:** `0047_postgres_rls_setup`, `0264_rls_facility_uuid_compare` (Einrichtungsvergleich als UUID), ggf. Folge-Migrationen für neue Tabellen.
 
 
 **Schritte:**
 1. PostgreSQL Connect: `sudo docker compose exec db psql -U postgres anlaufstelle`.
 2. SQL: `SELECT tablename FROM pg_tables WHERE schemaname='public' AND rowsecurity=true;`
 3. Verifizieren: alle Tabellen aus `EXPECTED_TABLES` (in `src/tests/test_rls.py`) sind RLS-aktiviert.
-4. SQL: `SELECT tablename, forcerowsecurity FROM pg_tables WHERE rowsecurity=true;` — alle haben `FORCE ROW LEVEL SECURITY`.
-5. SQL ohne `app.current_facility_id`: `SET app.current_facility_id TO ''; SELECT count(*) FROM core_client;` → 0 (keine Daten ohne Facility-Kontext).
+4. SQL: `SELECT relname, relforcerowsecurity FROM pg_class WHERE relrowsecurity;` — alle haben `FORCE ROW LEVEL SECURITY`.
+5. SQL als Laufzeitrolle ohne Einrichtungswert: `SET ROLE anlaufstelle; SET app.current_facility_id TO ''; SELECT count(*) FROM core_client;` → 0 (keine Daten ohne Facility-Kontext). Der Rollenname ist der Wert von `POSTGRES_USER` aus der `.env`.
 
 **Erwartetes Ergebnis:**
 - RLS aktiv auf 19+ Tabellen.
-- Ohne gesetzten `app.current_facility_id` keine Daten sichtbar — selbst für Superuser auf SQL-Ebene (FORCE).
+- Ohne gesetzten `app.current_facility_id` sieht die Laufzeitrolle keine Daten; `FORCE` gilt auch für die Tabelleneigentümerin. Superuser (`postgres`) und Rollen mit `BYPASSRLS` (Admin-Rolle) umgehen RLS, ein Lauf unter ihnen belegt den Schutz nicht.
 
 **Status:** ☐ Offen
 

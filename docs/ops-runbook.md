@@ -1844,12 +1844,13 @@ Hat die Datenbank Anhänge und fehlt das Medienarchiv oder eine der Dateien, end
 
 Ohne je gelaufenen Drill bleibt das Dashboard auf `unknown`. Manuell nachziehen (z.B. nach einem dokumentierten Out-of-Band-Restore) geht weiterhin:
 
+`--media-scope media_verified` stimmt nur, wenn die wiederhergestellte Datenbank Anhänge enthält und bei diesem Restore zu jedem die Datei aus dem Medienarchiv vorlag; `--media-scope no_attachments` nur, wenn sie keine Anhänge enthält. Eine Wiederherstellung nur der Datenbank ist nur ohne Anhänge zulässig. Wurden die Anhänge nicht abgeglichen, die Option weglassen (Karte: „nicht angegeben“); andere Werte lehnt der Befehl ab.
+
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance \
-    mark_restore_verified --note "Out-of-Band-Restore $(date +%Y-%m-%d)"
+    mark_restore_verified --note "Out-of-Band-Restore $(date +%Y-%m-%d)" \
+    --media-scope media_verified
 ```
-
-`--media-scope media_verified` oder `--media-scope no_attachments` nur ergänzen, wenn genau das bei diesem Restore geprüft wurde; andere Werte lehnt der Befehl ab.
 
 **Host-Cron-Vorschlag (keine automatische Installation):** Die Backup-Dateien
 sind `0600` (nur das Manifest `0640`, kein Recht fuer Andere) und gehoeren dem Backup-Konto (empfohlen: root); den Einzeiler
@@ -2570,7 +2571,8 @@ scheitern, wenn die lokale `.env` nicht mehr erreichbar ist.
 
 - UI zeigt leere Listen, obwohl in der DB Zeilen vorhanden sind.
 - Queries via ORM liefern plotzlich 0 Rows.
-- In den Logs tauchen keine Exceptions auf — RLS filtert silent.
+- Ist `app.current_facility_id` nicht gesetzt, leer oder die UUID einer anderen Einrichtung, tauchen in den Logs keine Exceptions auf — RLS filtert silent.
+- Ist der Wert keine UUID, bricht die Abfrage seit Migration `0264_rls_facility_uuid_compare` mit SQLSTATE `22P02` (`invalid input syntax for type uuid`) ab, sobald Zeilen geprüft werden; ohne zu prüfende Zeilen liefert sie nichts.
 - `audit`-Tabellen bleiben leer fuer neue Facility-Zuweisungen.
 
 ### 9.2 Diagnose in `psql`
@@ -2597,7 +2599,7 @@ gesetzt wird nur fuer die laufende Transaktion:
 
 ```sql
 BEGIN;
-SET LOCAL app.current_facility_id = '<facility-uuid-oder-pk>';
+SET LOCAL app.current_facility_id = '<facility-uuid>';
 SELECT count(*) FROM core_client;
 -- ... weitere Queries ...
 COMMIT;  -- oder ROLLBACK, SET LOCAL endet mit der Transaktion

@@ -154,7 +154,8 @@ def _restore_checks() -> list[ComplianceCheck]:
                 status=ComplianceStatus.UNKNOWN,
                 message=_("Noch nie ein Restore-Test dokumentiert."),  # pragma: no mutate
                 action_hint=_(
-                    "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
+                    "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
+                    "nach jedem Test ausführen."
                 ),  # pragma: no mutate # noqa: E501
             )
         ]

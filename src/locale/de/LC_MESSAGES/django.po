@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 18:46+0100\n"
+"POT-Creation-Date: 2026-12-22 19:17+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12990,10 +12990,6 @@ msgstr "Restore-Test"
 msgid "Noch nie ein Restore-Test dokumentiert."
 msgstr "Noch nie ein Restore-Test dokumentiert."
 
-#: src/core/services/compliance/backup.py:149
-msgid "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
-msgstr "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
-
 #: src/core/services/compliance/backup.py:165
 #, python-format
 msgid "Letzter Test vor %(age_days)s Tagen."
@@ -19785,3 +19781,7 @@ msgstr "Letzter Restore-Test: %(timestamp)s; Umfang: %(scope)s; Notiz: %(note)s"
 #: src/templates/components/_list_bulk_toolbar.html:11
 msgid "Sortieren hebt die Auswahl auf."
 msgstr "Sortieren hebt die Auswahl auf."
+
+#: src/core/services/compliance/backup.py:149
+msgid "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> nach jedem Test ausführen."
+msgstr "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> nach jedem Test ausführen."

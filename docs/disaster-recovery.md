@@ -471,7 +471,7 @@ Ist der Token bewusst nicht gesetzt, gibt es keinen Token-Pfad; dann als **Alter
 
 Für jede benötigte Generation in `ENCRYPTION_KEYS` mindestens einen bereits vor dem Backup damit verschlüsselten Datensatz in der App öffnen und lesbaren Klartext bestätigen. Zusätzlich einen echten Vault-Anhang herunterladen, öffnen und seinen Dateinamen sowie seine Byte-Größe mit den wiederhergestellten DB-Metadaten abgleichen. Die Tabelle führt keine Prüfsumme; der echte Download ist daher unverzichtbar.
 
-**Restore dokumentieren (DSGVO Art. 32 Abs. 1 lit. c):** Nach erfolgreichem Recovery den Wiederherstellungs-Nachweis ins AuditLog schreiben — analog zum Restore-Drill:
+**Restore dokumentieren (DSGVO Art. 32 Abs. 1 lit. c):** Nach erfolgreichem Recovery den Wiederherstellungs-Nachweis ins AuditLog schreiben — analog zum Restore-Drill. `--media-scope media_verified` stimmt, wenn `restore.sh` mit dem Medienarchiv durchlief (dabei gleicht es jeden Anhang der wiederhergestellten Datenbank mit dem Archiv ab) und die Datenbank Anhänge enthält; enthält sie keine, stattdessen `no_attachments` angeben. Eine Wiederherstellung nur der Datenbank ist nur ohne Anhänge zulässig.
 
 ```bash
 # Vollständige Compose-Dateiliste in fester Reihenfolge (admin-guide.md § 1).
@@ -483,7 +483,8 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
     compose_files=()
 fi
 docker compose "${compose_files[@]}" exec web \
-  python manage.py mark_restore_verified --note "Disaster-Recovery auf frischem Host $(date -u +%Y-%m-%d)"
+  python manage.py mark_restore_verified --note "Disaster-Recovery auf frischem Host $(date -u +%Y-%m-%d)" \
+  --media-scope media_verified
 ```
 
 Das setzt den Compliance-Check „Restore-Test" im Dashboard (`/system/compliance/`) auf grün ([ops-runbook §6.6](ops-runbook.md#66-backup-restore-drill-refs-720-739), Refs #919).

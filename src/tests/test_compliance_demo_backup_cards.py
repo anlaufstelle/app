@@ -100,7 +100,10 @@ class TestRestoreCardInDemoMode:
 
         assert card.status == ComplianceStatus.UNKNOWN
         assert card.message == "Noch nie ein Restore-Test dokumentiert."
-        assert card.action_hint == "manage.py mark_restore_verified --note '...' nach jedem Test ausführen."
+        assert card.action_hint == (
+            "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
+            "nach jedem Test ausführen."
+        )
 
     def test_without_demo_mode_marker_turns_restore_card_green(self, settings):
         settings.DEMO_MODE = False

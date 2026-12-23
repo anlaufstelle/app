@@ -778,8 +778,10 @@ class TestSuperAdminRLSBypass:
 @pytest.mark.postgres
 class TestDeletionRequestRLSIsolation:
     """Refs Matrix DEV-SEC-RLS-07: ``core_deletionrequest`` ist
-    facility-gescopt (siehe ``EXPECTED_TABLES`` oben + Migration
-    ``0047_postgres_rls_setup.py``). Loeschantraege duerfen Tenant-Grenzen
+    facility-gescopt (siehe ``EXPECTED_TABLES`` oben; Migration
+    ``0047_postgres_rls_setup.py`` legt die Policy an,
+    ``0264_rls_facility_uuid_compare.py`` vergleicht die Einrichtung als UUID).
+    Loeschantraege duerfen Tenant-Grenzen
     nicht ueberschreiten — sonst koennte Facility B sehen, dass in
     Facility A ein Vier-Augen-Loeschantrag laeuft (Metadaten-Leak ueber
     Pseudonyme + ``target_id``).

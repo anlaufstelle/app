@@ -1826,12 +1826,13 @@ If the database has attachments and the media archive or one of the files is mis
 
 Without a drill ever having run, the dashboard stays at `unknown`. It can still be updated manually (e.g. after a documented out-of-band restore):
 
+`--media-scope media_verified` is correct only if the restored database contains attachments and this restore found the file for each of them in the media archive; `--media-scope no_attachments` only if it contains no attachments. A database-only restore is permitted only without attachments. If the attachments were not compared, leave the option out (card: “not stated”); the command rejects other values.
+
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance \
-    mark_restore_verified --note "Out-of-band restore $(date +%Y-%m-%d)"
+    mark_restore_verified --note "Out-of-band restore $(date +%Y-%m-%d)" \
+    --media-scope media_verified
 ```
-
-Only add `--media-scope media_verified` or `--media-scope no_attachments` if exactly that was checked during this restore; the command rejects other values.
 
 **Host cron suggestion (not installed automatically):** The backup files are
 mode `0600` (only the manifest `0640`, no permission for others) and owned by the backup account (recommended: root). Therefore, put this one-liner in the **host's
@@ -2546,7 +2547,8 @@ fail precisely when the local `.env` is no longer reachable.
 
 - The UI shows empty lists even though rows exist in the DB.
 - ORM queries suddenly return 0 rows.
-- No exceptions show up in the logs — RLS filters silently.
+- If `app.current_facility_id` is unset, empty or the UUID of another facility, no exceptions show up in the logs — RLS filters silently.
+- If the value is not a UUID, a query has failed since migration `0264_rls_facility_uuid_compare` with SQLSTATE `22P02` (`invalid input syntax for type uuid`) as soon as rows are checked; with no rows to check it returns nothing.
 - `audit` tables stay empty for new facility assignments.
 
 ### 9.2 Diagnosis in `psql`
@@ -2573,7 +2575,7 @@ set only for the running transaction:
 
 ```sql
 BEGIN;
-SET LOCAL app.current_facility_id = '<facility-uuid-or-pk>';
+SET LOCAL app.current_facility_id = '<facility-uuid>';
 SELECT count(*) FROM core_client;
 -- ... further queries ...
 COMMIT;  -- or ROLLBACK, SET LOCAL ends with the transaction
@@ -3625,4 +3627,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-22 -->
-<!-- source-hash: 0bb4f6e4ff52f49fc2f969383e4e405075572661 -->
+<!-- source-hash: c111413293165d0edb1d524932f32ff5cb27f469 -->

@@ -4004,12 +4004,12 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 <details open>
 <summary><strong>📦 RET — Aufbewahrungsrichtlinien (2 Cases)</strong></summary>
 
-**Routen:** `/retention/`, `/partials/retention/<uuid>/approve/`, `/partials/retention/<uuid>/hold/`, `/retention/bulk-approve/`, `/retention/bulk-defer/`, `/retention/bulk-reject/`  
+**Routen:** `/retention/`, `/partials/retention/<uuid>/approve/`, `/partials/retention/<uuid>/hold/`, `/partials/retention/hold/<uuid>/dismiss/`, `/retention/bulk-approve/`, `/retention/bulk-defer/`, `/retention/bulk-reject/`  
 **Views:** `src/core/views/retention.py`  
-**Services:** `src/core/retention/proposals.py`, `src/core/retention/enforcement.py`\
-**Management-Commands:** `enforce_retention`, `reencrypt_fields`  
+**Services:** `src/core/retention/proposals.py`, `src/core/retention/legal_holds.py`, `src/core/retention/enforcement.py`\
+**Management-Commands:** `enforce_retention`  
 **E2E-Coverage:** `test_retention_dashboard.py`  
-**Spezial-Setup:** Testereignisse nach Kategorie (anonym, Kontaktstufe „Nur Pseudonym“/„Mit Zusatzangaben“) vorbereiten; Für anonyme/identifizierte Ereignisse `occurred_at` zurückdatieren; für qualifizierte Personen Ereignisse einem geschlossenen Fall zuordnen und dessen `closed_at` zurückdatieren. Trockenlauf über `docker compose -f docker-compose.prod.yml run --rm maintenance enforce_retention --dry-run`.
+**Spezial-Setup:** Testereignisse nach Kategorie (anonym, Kontaktstufe „Nur Pseudonym“/„Mit Zusatzangaben“) vorbereiten; Für anonyme/identifizierte Ereignisse `occurred_at` zurückdatieren; für qualifizierte Personen Ereignisse einem geschlossenen Fall zuordnen und dessen `closed_at` zurückdatieren. Trockenlauf über `docker compose -f docker-compose.prod.yml run --rm maintenance enforce_retention --dry-run` (legt keine Vorschläge an und löscht nichts). Vorschläge für alle Kategorien legt `… enforce_retention --propose` an, ohne zu löschen; der normale Lauf schlägt nur Ereignisse „Mit Zusatzangaben“ vor und löscht fällige anonyme und „Nur Pseudonym“-Ereignisse sofort.
 
 ---
 
@@ -4019,24 +4019,30 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | leitung | C/F/S | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** Backdate-Daten vorhanden (anonyme/identifizierte Ereignisse mit abgelaufenem `occurred_at`; qualifizierte Ereignisse mit zugeordnetem, ausreichend lange geschlossenem Fall)
+**Voraussetzung:** Backdate-Daten vorhanden (anonyme/identifizierte Ereignisse mit abgelaufenem `occurred_at`; qualifizierte Ereignisse mit zugeordnetem, ausreichend lange geschlossenem Fall) und daraus Löschvorschläge (Spezial-Setup: `enforce_retention --propose`)
 
 **Vorbereitung:**
 - Mit `leitung` einloggen.
 - DB-Skript für Backdate ausgeführt.
 
 **Schritte:**
-1. `/retention/` aufrufen.
-2. Tabs „Ablaufende", „Holds", „Historie" der Reihe nach anklicken.
-3. Spaltenüberschriften und Sortierung prüfen.
+1. `/retention/` aufrufen (Datenschutz-Reiter „Löschfristen“).
+2. Die drei Zählerkarten ansehen und eine anklicken.
+3. Gruppierung, Reihenfolge und Inhalt der Vorschlagskarten prüfen.
 
 **Erwartetes Ergebnis:**
-- Liste der Daten mit ablaufender Frist: standardmäßig 90 Tage für anonyme Ereignisse, 365 Tage bei Kontaktstufe „Nur Pseudonym“ (IDENTIFIED), 3650 Tage bei „Mit Zusatzangaben“ (QUALIFIED). Maßgeblich sind die aktuellen Einrichtungs-Einstellungen; die Frist läuft bei anonymen/identifizierten Ereignissen ab `occurred_at`. Bei qualifizierten Ereignissen läuft sie im geschlossenen Fall ab `closed_at` (Rückfall letzte fachliche Fallaktivität, dann Anlage), im offenen Fall ab letzter fachlicher Fallaktivität `last_activity_at` (Rückfall `created_at`) und ohne Fall ab `occurred_at` (wie DEV-RET-09).
-- Holds-Tab listet aktive Sperren.
-- Historie-Tab zeigt vergangene Approvals/Rejections inkl. Akteur:in und Zeitstempel.
+- Überschrift „Löschfristen“. Die Seite hat keine eigenen Unter-Reiter und keine Tabelle.
+- Zählerkarten „Ausstehend“ (darunter „1 von 2 Freigaben: n“), „Aufgeschoben“ (zählt die Vorschläge mit Status „Legal Hold“) und „Freigegeben“; ein Klick springt zur Vorschlagsliste. Zurückgestellte und abgelehnte Vorschläge zählt keine der Karten.
+- Kasten „Aufbewahrungsfristen“ mit den drei Fristen der Einrichtung: standardmäßig 90 Tage für anonyme Ereignisse, 365 Tage bei Kontaktstufe „Nur Pseudonym“ (IDENTIFIED), 3650 Tage bei „Mit Zusatzangaben“ (QUALIFIED). Die Frist läuft bei anonymen/identifizierten Ereignissen ab `occurred_at`. Bei qualifizierten Ereignissen läuft sie im geschlossenen Fall ab `closed_at` (Rückfall letzte fachliche Fallaktivität, dann Anlage), im offenen Fall ab letzter fachlicher Fallaktivität `last_activity_at` (Rückfall `created_at`) und ohne Fall ab `occurred_at` (wie DEV-RET-09).
+- Vorschläge als Karten, gruppiert nach Kategorie mit Anzahl (z. B. „Anonym (2)“). Innerhalb einer Gruppe steht die früheste Frist oben; die Gruppe mit der frühesten Frist kommt zuerst. Die Reihenfolge lässt sich nicht umstellen.
+- Jede Karte zeigt Zieltyp, Status, „Frist:“, soweit vorhanden Pseudonym, Dokumentationstyp und Datum; der linke Rand ist je nach Dringlichkeit rot, gelb oder neutral.
+- Ausstehende Vorschläge haben eine Auswahlbox und „Erste Freigabe erteilen“ bzw. „Zweite Freigabe erteilen“, dazu „Hold setzen“, wenn die Einrichtung Holds auf Ereignisse erlaubt. Zurückgestellte haben nur die Auswahlbox.
+- Vorschläge mit Status „Legal Hold“ zeigen Begründung, ggf. Ablaufdatum, erstellende Person mit Zeitpunkt und „Hold aufheben“.
+- Freigegebene und abgelehnte Vorschläge stehen in derselben Liste, solange sie bestehen. Wer wann entschieden hat, zeigt die Seite dort nicht; das steht im Audit-Log (Anwendungsbetreuung).
 
 **DSGVO/Security-Note:**
 - Aufbewahrungsfristen aus `settings.retention_*_days` (Art. 5 Speicherbegrenzung, Art. 17 Löschpflicht).
+- Fachkraft und Assistenz erhalten HTTP 403.
 
 **Status:** ☐ Offen
 
@@ -4048,25 +4054,27 @@ Die Funktion setzt das Modul **Dateien** voraus. Für #2790 schaltet die Anwendu
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | leitung | C/F/S | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** ENT-RET-01, mindestens 3 ablaufende Einträge
+**Voraussetzung:** ENT-RET-01, mindestens 3 Vorschläge mit Status „Ausstehend“; `leitung` hat das Recht „Löschbestätigung“
 
 **Vorbereitung:**
-- `/retention/` geöffnet, Tab „Ablaufende".
+- `/retention/` geöffnet; Zählerstände und die „Frist:“ der drei Vorschläge notiert.
 
 **Schritte:**
-1. 3 Einträge markieren.
-2. „Bulk-Defer" klicken, Begründung eingeben („Klärung mit der Fachbehörde offen").
-3. Defer-Dauer (z.B. 30 Tage) wählen, bestätigen.
-4. Eintrag-Detail prüfen → Defer-Counter sehen.
+1. 3 ausstehende Vorschläge über ihre Auswahlbox markieren; die Leiste „3 ausgewählt“ erscheint.
+2. Im Feld „Tage:“ den Vorgabewert 30 stehen lassen (1–365). Eine Begründung wird nicht abgefragt.
+3. „Aufschieben“ klicken und die Rückfrage „Ausgewählte Vorschläge zurückstellen?“ bestätigen.
+4. Als Anwendungsbetreuung (`admin`) im Audit-Log die drei Einträge mit der Aktion „Löschung“ öffnen.
 
 **Erwartetes Ergebnis:**
-- 3 Einträge fallen aus „Ablaufende" raus.
-- `defer_count` pro Eintrag um 1 erhöht.
-- Neue Frist = alte Frist + 30 Tage.
-- Begründung in Audit gespeichert.
+- Die Seite lädt neu mit „3 Löschvorschläge aktualisiert.“
+- Die 3 Vorschläge bleiben in der Liste, jetzt mit Status „Zurückgestellt“; sie haben weiter eine Auswahlbox, aber keine Einzelknöpfe.
+- Zähler „Ausstehend“ sinkt um 3; „Aufgeschoben“ und „Freigegeben“ bleiben gleich.
+- „Frist:“ bleibt unverändert. Die Wiedervorlage (Tag der Aktion + 30 Tage) und die Zahl der Zurückstellungen zeigt die Seite nicht.
+- Je Vorschlag ein Audit-Eintrag mit `category` `retention_proposal_deferred`, `deferred_until`, `days` 30 und `defer_count` (um 1 erhöht; erneutes Zurückstellen während eines laufenden Aufschubs oder ohne das Recht „Löschbestätigung“ zählt nicht).
+- Hatte ein Vorschlag schon die erste Freigabe, ist sie verworfen und dafür ein zweiter Eintrag (`retention_proposal_first_approval_cleared`) vorhanden.
 
 **DSGVO/Security-Note:**
-- Defer dokumentiert Aufschub-Grund (Art. 5 Abs. 2 Rechenschaftspflicht).
+- Protokolliert werden Person, Zeitpunkt, Dauer und Wiedervorlage des Aufschubs, keine Begründung (Art. 5 Abs. 2 Rechenschaftspflicht).
 
 **Status:** ☐ Offen
 
