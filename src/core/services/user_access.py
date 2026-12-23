@@ -18,12 +18,12 @@ import logging
 from dataclasses import dataclass, replace
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, connection, transaction
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_otp.plugins.otp_static.models import StaticDevice
 
-from core.models import AuditLog, Facility, User
+from core.models import AuditLog, User
 from core.models import EncryptedTOTPDevice as TOTPDevice
 from core.services.audit import audit_event
 from core.services.audit.chain import lock_chains
@@ -181,27 +181,20 @@ def create_invited_user(
     if not email:
         raise ValidationError(_("Für den Einladungsversand ist eine E-Mail-Adresse erforderlich."))
 
-    try:
-        with transaction.atomic():
-            user = User(
-                facility=facility,
-                username=username,
-                email=email,
-                display_name=display_name,
-                role=role,
-                mfa_required=mfa_required,
-                can_confirm_deletion=can_confirm_deletion,
-                must_change_password=True,
-            )
-            user.set_unusable_password()
-            user._audit_actor = actor  # type: ignore[attr-defined]  # transienter Signal-Kontext
-            user.save()
-    except IntegrityError as exc:
-        # The foreign key notices a facility deleted meanwhile only at commit. Looking
-        # after that has failed needs no lock on the facility (Refs #3360).
-        if connection.in_atomic_block or Facility.objects.filter(pk=facility.pk).exists():
-            raise
-        raise ValidationError(_("Die Einrichtung ist nicht mehr vorhanden.")) from exc
+    with transaction.atomic():
+        user = User(
+            facility=facility,
+            username=username,
+            email=email,
+            display_name=display_name,
+            role=role,
+            mfa_required=mfa_required,
+            can_confirm_deletion=can_confirm_deletion,
+            must_change_password=True,
+        )
+        user.set_unusable_password()
+        user._audit_actor = actor  # type: ignore[attr-defined]  # transienter Signal-Kontext
+        user.save()
 
     return UserInvitationResult(
         user=user,

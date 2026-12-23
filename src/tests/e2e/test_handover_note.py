@@ -15,20 +15,13 @@ Seeds hängen an ``name="Hauptstelle"`` bzw. am Admin-Benutzer, nie an der
 physischen Zeilenreihenfolge (Refs #2166 — die UUID-PK würfelt sie).
 """
 
-import select
-import subprocess
-from contextlib import contextmanager
-
 import pytest
 from playwright.sync_api import expect
 
 from ._helpers import (
-    SHELL_TIMEOUT_SECONDS,
     SHIFT_BOUNDARY_TEST_TIMEOUT,
     django_shell,
     enter_sudo_mode,
-    python_bin,
-    stop_child,
     wait_clear_of_shift_boundary,
 )
 
@@ -110,63 +103,6 @@ def _als_zweite_person_speichern(e2e_env, text):
         f" save_note(f, current_shift(f), u, {text!r});"
         " print('ok')",
     )
-
-
-_CREATE_NOTE_AND_COMMIT_ONCE_AWAITED = """
-import time
-from django.db import connection, transaction
-from core.models import Facility, ShiftHandoverNote, User
-from core.services.case.handover_note import current_shift, save_note
-
-facility = Facility.objects.get(name="Hauptstelle")
-user = User.objects.filter(facility=facility, role=User.Role.LEAD, is_active=True).first()
-with transaction.atomic(), connection.cursor() as cursor:
-    save_note(facility, current_shift(facility), user, {text!r})
-    print("CREATED", flush=True)
-    deadline = time.monotonic() + 30
-    awaited = False
-    while not awaited:
-        if time.monotonic() > deadline:
-            raise SystemExit("no other first note of the shift waited for this one")
-        time.sleep(0.05)
-        cursor.execute("SELECT pg_stat_clear_snapshot()")
-        cursor.execute(
-            "SELECT EXISTS (SELECT 1 FROM pg_stat_activity"
-            " WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid)) AND starts_with(query, %s))",
-            [f'INSERT INTO "{{ShiftHandoverNote._meta.db_table}}"'],
-        )
-        awaited = cursor.fetchone()[0]
-"""
-
-
-@contextmanager
-def _second_person_creates_the_note_first(e2e_env, text):
-    """Someone else has created the note of the running shift, but not committed it yet.
-
-    Save on the page inside this block. Its request does not see the open note, tries to
-    create one as well and waits for the other transaction. That one commits only once
-    PostgreSQL reports this wait, so both really create the note at the same time. A note
-    stored before the click would simply be replaced, without a comparison.
-    """
-    script = _CREATE_NOTE_AND_COMMIT_ONCE_AWAITED.format(text=text)
-    with subprocess.Popen(
-        [python_bin(), "src/manage.py", "shell", "--no-imports", "-c", script],
-        env=e2e_env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        text=True,
-    ) as process:
-        try:
-            ready, _, _ = select.select([process.stdout], [], [], SHELL_TIMEOUT_SECONDS)
-            if not ready or process.stdout.readline().strip() != "CREATED":
-                stop_child(process)
-                raise AssertionError(f"the second person could not create the note:\n{process.stderr.read()}")
-            yield
-            _, errors = process.communicate(timeout=SHELL_TIMEOUT_SECONDS)
-            assert process.returncode == 0, errors
-        finally:
-            # Ending the process also ends its transaction, so no request keeps waiting for it.
-            stop_child(process)
 
 
 @pytest.fixture
@@ -414,75 +350,6 @@ class TestSchichtnotizLiveRefresh:
 
         expect(textfeld).to_have_value("E2E-Ungespeicherter Entwurf")
         assert alter_container.evaluate("node => node.isConnected") is True
-
-
-@pytest.mark.parametrize("width, height", [(1280, 800), (390, 844)], ids=["desktop", "narrow"])
-class TestTextThatWasNotSaved:
-    """Text the server did not store stays on the page and can be taken along (Refs #3355)."""
-
-    def test_the_rejected_text_can_be_copied(self, staff_page, base_url, eine_laufende_schicht, e2e_env, width, height):
-        page = staff_page
-        page.set_viewport_size({"width": width, "height": height})
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
-        block = page.get_by_test_id("handover-note-current")
-        text = "E2E-Text einer abgeschalteten Schicht"
-        block.locator("textarea").fill(text)
-        _shell(
-            e2e_env,
-            "from core.models import Facility, TimeFilter;"
-            " f = Facility.objects.get(name='Hauptstelle');"
-            " TimeFilter.objects.filter(facility=f, label='E2E-Schicht A').update(is_active=False);"
-            " print('ok')",
-        )
-        block.locator("button[type='submit']").click()
-
-        rejected = page.get_by_test_id("handover-note-rejected")
-        expect(rejected).to_be_visible(timeout=15000)
-        expect(rejected).to_contain_text("E2E-Schicht A")
-        field = rejected.locator("textarea")
-        expect(field).to_have_value(text)
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-
-        field.focus()
-        page.keyboard.press("ControlOrMeta+a")
-        page.keyboard.press("ControlOrMeta+c")
-        other_field = block.locator("textarea")
-        other_field.focus()
-        page.keyboard.press("ControlOrMeta+v")
-        expect(other_field).to_have_value(text)
-        expect(field).to_have_value(text)
-
-    def test_the_comparison_survives_the_live_refresh(
-        self, staff_page, base_url, eine_laufende_schicht, e2e_env, width, height
-    ):
-        page = staff_page
-        page.set_viewport_size({"width": width, "height": height})
-        page.goto(f"{base_url}/handover/", wait_until="domcontentloaded")
-        block = page.get_by_test_id("handover-note-current")
-        block.locator("textarea").fill("E2E-Eigene Fassung")
-        with _second_person_creates_the_note_first(e2e_env, "E2E-Fremde Fassung"):
-            block.locator("button[type='submit']").click()
-
-        comparison = page.get_by_test_id("handover-note-comparison")
-        expect(comparison).to_be_visible(timeout=15000)
-        expect(comparison).to_contain_text("E2E-Schicht A")
-        expect(comparison).to_contain_text("E2E-Fremde Fassung")
-        field = comparison.locator("textarea")
-        expect(field).to_have_value("E2E-Eigene Fassung")
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-
-        # Without the focus only the marker on the comparison protects the text.
-        field.blur()
-        container = page.locator("#handover-note").element_handle()
-        _als_zweite_person_speichern(e2e_env, "E2E-Fremde neuere Fassung")
-        page.evaluate("() => window.zeitstromWatch.checkNow()")
-        page.evaluate("() => window.zeitstromWatch.checkNow()")
-        assert container.evaluate("node => node.isConnected") is True
-        expect(field).to_have_value("E2E-Eigene Fassung")
-
-        page.get_by_test_id("handover-note-conflict-discard").click()
-        expect(comparison).to_have_count(0)
-        expect(block.locator("textarea")).to_have_value("E2E-Fremde neuere Fassung")
 
 
 class TestSchreibenBisZurFolgeschicht:

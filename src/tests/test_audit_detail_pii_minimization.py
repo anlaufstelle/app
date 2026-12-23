@@ -209,9 +209,7 @@ class TestEventUpdateDetailMinimized:
     File-Vault aus der Datenbank heraushaelt.
     """
 
-    def test_detail_traegt_nur_slugs_keine_werte(
-        self, staff_user, lead_user, facility, doc_type_crisis, client_identified
-    ):
+    def test_detail_traegt_nur_slugs_keine_werte(self, staff_user, facility, doc_type_crisis, client_identified):
         from django.utils import timezone
 
         from core.models import Event
@@ -226,8 +224,7 @@ class TestEventUpdateDetailMinimized:
             created_by=staff_user,
         )
 
-        # The field is protected as high; only a role that may read it can change it (Refs #3386).
-        update_event(event, lead_user, {"notiz-krise": "Neuer Klartext mit Klientenbezug"})
+        update_event(event, staff_user, {"notiz-krise": "Neuer Klartext mit Klientenbezug"})
 
         log = AuditLog.objects.get(action=AuditLog.Action.EVENT_UPDATE, target_id=str(event.pk))
         assert log.detail["changed_fields"] == ["notiz-krise"]

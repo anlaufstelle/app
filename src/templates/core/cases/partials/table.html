@@ -7,7 +7,7 @@
 fuer die ausfuehrliche Begruendung (Gate ueber ``request.htmx``, ausserhalb
 des ``{% if cases %}``-Zweigs, ``hx-swap-oob="true"`` mit derselben ID wie die
 dauerhafte Zeile in ``list.html``).{% endcomment %}
-{% include "core/cases/partials/status.html" with oob=1 %}
+<p id="case-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% if empty_list_reasons %}{{ empty_list_reasons|join:" " }}{% else %}{% trans "Kein Fall gefunden." %}{% endif %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
 {% list_bulk_config 'cases' as bulk %}

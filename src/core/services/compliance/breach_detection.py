@@ -812,10 +812,9 @@ def _sign_in_scopes(kind: str, account, now=None) -> list:
 
     ``None`` is the system scan. It counts every row of a system account, and
     the system chain's rows of an account without a facility; the account's
-    facility counts its other central rows. Failed attempts in a facility's
-    chain count there, so that facility follows; a chain that holds only
-    refusals at the wrong login page does not (Refs #3330). The account alarm
-    concerns system accounts only.
+    facility counts its other central rows. Rows in a facility's chain count
+    there, so that facility follows. The account alarm concerns system
+    accounts only.
     """
     from core.models import Facility, User
 
@@ -827,7 +826,6 @@ def _sign_in_scopes(kind: str, account, now=None) -> list:
     long_minutes = _get_threshold("BREACH_DETECTION_LONG_WINDOW_MINUTES", 1440)
     chains = (
         AuditLog.objects.filter(
-            IS_FAILED_ATTEMPT,
             user=account,
             facility__isnull=False,
             action__in=_SIGN_IN_FAILURES,

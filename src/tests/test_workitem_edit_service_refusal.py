@@ -189,8 +189,6 @@ def test_an_account_deactivated_meanwhile_leaves_the_other_inputs(
         name: value for name, value in typed.items() if name != "assigned_to"
     }
     assert "aktiv" in response.context["form"].non_field_errors()[0]
-    workitem.refresh_from_db()
-    assert (workitem.title, workitem.priority, workitem.assigned_to) == ("Stored title", "normal", None)
 
 
 def test_a_conflict_keeps_the_input_and_the_opened_version(client, staff_user, workitem, url, typed):

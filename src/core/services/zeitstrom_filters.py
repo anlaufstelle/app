@@ -57,11 +57,6 @@ class ZeitstromState:
         }
 
     @property
-    def shift_choices(self) -> tuple[tuple, ...]:
-        """What the header offers: identity, label and times of every active shift, in order."""
-        return tuple((str(item.pk), item.label, item.start_time, item.end_time) for item in self.time_filters)
-
-    @property
     def is_handover(self) -> bool:
         return self.view == "uebergabe"
 

@@ -165,11 +165,9 @@
 
     /*
      * Refs #1351/#1385 (M8/Task 4): Analog `countConflictEvents` fuer
-     * `localStatus:"dead"`, damit Banner/Offline-Home dead-Events
-     * mitzaehlen koennen (Konflikt-Banner-Zaehler = conflict+dead).
-     * Refs #3361: counted from plain columns. Only a row whose mark differs
-     * from the one of this sign-in is opened, to tell whether it belongs to
-     * another account (`_owners`); nothing of its content is kept.
+     * `localStatus:"dead"` — Zaehlung ohne Decrypt, damit Banner/
+     * Offline-Home dead-Events mitzaehlen koennen (Konflikt-Banner-Zaehler
+     * = conflict+dead), ohne jede Row zu entschluesseln.
      */
     async function countDeadEvents() {
         return (await _unsentEvents()).filter((status) => status === "dead").length;
@@ -729,26 +727,23 @@
 
     // Replace pending status intents atomically. A fresh row ID and request key
     // keep a late response for the previous payload from acknowledging this one.
-    // Refs #3361: only a request of the account whose key wrote the new one is
-    // replaced, as any other replacement (`_replaceCheck`); one that another
-    // account signed in meanwhile can read stays. Reading one can write itself,
-    // so it happens before the transaction; if another tab changed the pending
-    // requests meanwhile, they are read again.
+    // Refs #3361: only a request this session can read is replaced. Reading one
+    // can write itself, so it happens before the transaction; if another tab
+    // changed the pending requests meanwhile, they are read again.
     async function enqueueStatusChange(record) {
         const data = await _crypto().encryptPayload(record.data, _aad("queue"));
         const pending = () => db.queue.where("url").equals(record.url)
             .filter((row) => row.localStatus !== "conflict" && row.localStatus !== "dead").toArray();
         const version = (row) => JSON.stringify([row.id, row.data]);
         for (;;) {
-            const replaceable = new Map();
+            const readable = new Map();
             for (const row of await pending()) {
-                replaceable.set(version(row), await _replaceCheck("queue", row.id, data));
+                readable.set(version(row), Boolean(await getDecrypted("queue", row.id)));
             }
             const id = await db.transaction("rw", db.queue, async () => {
                 const current = await pending();
-                if (!current.every((row) => replaceable.has(version(row)))) return null;
-                const replaced = current.filter((row) => replaceable.get(version(row))(row));
-                await db.queue.bulkDelete(replaced.map((row) => row.id));
+                if (!current.every((row) => readable.has(version(row)))) return null;
+                await db.queue.bulkDelete(current.filter((row) => readable.get(version(row))).map((row) => row.id));
                 return db.queue.add({ ...record, data });
             });
             if (id !== null) return id;
@@ -756,12 +751,10 @@
     }
 
     /*
-     * `pending`/`blocked`-Aufteilung fuers Queue-Badge:
+     * `pending`/`blocked`-Aufteilung fuers Queue-Badge OHNE Decrypt:
      * `localStatus`/`retryAfter` sind unverschluesselte Row-Felder (siehe
      * `putEncrypted`), die Aufteilung funktioniert daher auch ohne
      * Session-Key (z.B. vor dem ersten Login-Handshake nach einem Boot).
-     * Refs #3361: with a key, a row whose mark differs from the one of this
-     * sign-in is opened to tell whether another account wrote it (`_owners`).
      */
     async function countQueueByStatus() {
         const rows = await _queueRows();

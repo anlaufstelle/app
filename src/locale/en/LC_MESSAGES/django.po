@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 12:05+0100\n"
+"POT-Creation-Date: 2026-12-23 21:31+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4581,11 +4581,11 @@ msgstr "Profile"
 
 #: src/core/views/mfa.py:303
 msgid ""
-"Backup-Codes werden nur bis zur Bestätigung angezeigt. Neue Codes lassen sich "
-"in den 2FA-Einstellungen generieren."
+"Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-"
+"Einstellungen generieren."
 msgstr ""
-"Backup codes are only shown until you confirm that you have saved them. New "
-"codes can be generated in the 2FA settings."
+"The codes are shown only once. New codes can be generated in the 2FA "
+"settings."
 
 #: src/core/views/mfa.py:348
 msgid "Zwei-Faktor-Authentifizierung aktiviert."
@@ -9407,18 +9407,6 @@ msgstr "Assign"
 msgid "Zuweisung entfernen"
 msgstr "Remove assignment"
 
-#: src/core/views/workitem_bulk.py
-msgid "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
-msgstr "Please select a caseworker or “Remove assignment”."
-
-#: src/core/views/workitem_bulk.py
-msgid "Bitte einen Status auswählen."
-msgstr "Please select a status."
-
-#: src/core/views/workitem_bulk.py
-msgid "Bitte eine Priorität auswählen."
-msgstr "Please select a priority."
-
 #: src/templates/core/workitems/inbox.html:209
 msgid "Auswahl löschen"
 msgstr "Clear selection"
@@ -9610,15 +9598,6 @@ msgstr "Enter values for %(name)s"
 #, python-format
 msgid "Anonymen Kontakt für %(name)s zählen"
 msgstr "Count an anonymous contact for %(name)s"
-
-#: src/templates/core/zeitstrom/partials/tally_scripts.html
-#: src/templates/core/zeitstrom/tally_form.html
-msgid "Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?"
-msgstr "Your input has not been saved yet and will be lost. Continue anyway?"
-
-#: src/templates/core/zeitstrom/partials/tally_inline_form.html
-msgid "Die Schicht hat sich geändert, es wurde noch nichts gezählt. Bitte Schicht und Werte prüfen und noch einmal zählen."
-msgstr "The shift has changed, nothing has been counted yet. Please check the shift and the values, then count again."
 
 #: src/templates/core/zeitstrom/partials/tally_inline_form.html:41
 msgid "Kontakt zählen"
@@ -11661,11 +11640,6 @@ msgstr "Editable until %(grenze)s. Please no real names — use pseudonyms as in
 msgid "Bearbeitung nur bis %(grenze)s möglich — diese Schicht ist abgeschlossen."
 msgstr "Editing is only possible until %(grenze)s — this shift has ended."
 
-#: src/core/services/case/handover_note.py
-#, python-format
-msgid "Bearbeitung erst ab %(start)s möglich — diese Schicht hat noch nicht begonnen."
-msgstr "Editing is only possible from %(start)s — this shift has not started yet."
-
 #: src/templates/core/handover/partials/_note.html:102
 #, python-format
 msgid "Bearbeitung war bis %(grenze)s möglich."
@@ -11702,10 +11676,6 @@ msgstr "Your input"
 
 msgid "Inzwischen gespeicherte Fassung"
 msgstr "Version saved in the meantime"
-
-#: src/templates/core/handover/partials/_note.html
-msgid "Abgleich der Übergabenotiz"
-msgstr "Comparison of the handover note"
 
 msgid "Lokales Kalenderdatum des Schichtbeginns."
 msgstr "Local calendar date on which the shift starts."
@@ -11788,8 +11758,8 @@ msgid "Für eine der beiden Personen besteht eine Aufbewahrungssperre (Legal Hol
 msgstr "One of the two persons is subject to a legal hold — undoing the merge is not possible."
 
 #: src/templates/core/handover/partials/_note.html
-msgid "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber."
-msgstr "No shift is running in this roster gap. The handover of the most recently completed shift is shown above."
+msgid "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber und bleibt bis zum Ende der Folgeschicht bearbeitbar."
+msgstr "No shift is running in this roster gap. The handover of the most recently completed shift is shown above and remains editable until the end of the following shift."
 
 #: src/core/services/case/state_contract.py
 msgid "Diese Fallakte wurde gelöscht oder anonymisiert — ihr Status kann nicht mehr geändert werden."
@@ -14144,10 +14114,6 @@ msgstr "No case selected. Please choose a match from the list."
 #: src/templates/components/_filter_autocomplete.html:51
 msgid "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
 msgstr "The current filter applies until a match is chosen or the field is emptied."
-
-#: src/templates/components/_filter_autocomplete.html
-msgid "Weitere Treffer vorhanden, bitte die Suche verfeinern."
-msgstr "More matches available, please refine the search."
 
 #: src/templates/components/_client_autocomplete.html:72
 #: src/templates/core/events/create.html:266
@@ -19902,15 +19868,8 @@ msgstr "The codes are only shown until you confirm that you have saved them."
 msgid "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
 msgstr "The stored value is not known on this device. It is kept if you leave the field empty."
 
-#: src/templates/core/zeitstrom/partials/reload_notice.html:5
-msgid "Diese Seite ist nicht mehr aktuell, zum Beispiel nach einem Schichtwechsel. Bitte neu laden."
-msgstr "This page is no longer up to date, for example after a shift change. Please reload it."
-
 msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 msgstr "The shift from the link no longer exists. The whole day is shown."
-
-msgid "Die Schicht aus dem Link gibt es nicht mehr. Die Liste ist nicht nach Schicht gefiltert."
-msgstr "The shift from the link no longer exists. The list is not filtered by shift."
 
 msgid "Bitte eine Fachkraft oder „Niemand“ auswählen."
 msgstr "Please select a caseworker or “Nobody”."
@@ -19927,15 +19886,6 @@ msgstr "These include: %(names)s."
 
 msgid "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."
 msgstr "The import creates all rows under the selected document type."
-
-#: src/templates/core/system/lockouts.html:22
-msgid ""
-"Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung "
-"wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem "
-"gelingen."
-msgstr ""
-"Failed attempts from all IP addresses are counted together; sign-in, however, "
-"is locked per address and can still succeed from another address."
 
 #: src/core/views/_offline_replay.py
 msgid "Dieser Eintrag wurde in einer anderen Einrichtung erfasst."
@@ -19980,10 +19930,6 @@ msgstr "Save in this facility"
 #: src/templates/core/events/conflict_list.html
 msgid "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
 msgstr "This entry can no longer be read, its content was deleted from this device. This happens when the facility, role or password of your account changes before everything is transferred. Please record it again if needed."
-
-#: src/core/forms/user_access.py
-msgid "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
-msgstr "A deactivation signs the account out everywhere. Offline entries it has not transferred by then are lost for good. Please have them synchronised first."
 
 #: src/core/forms/user_access.py
 msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."

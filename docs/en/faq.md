@@ -32,7 +32,7 @@ Tap a **tally tile** to count: **+1** saves directly, **+ …** opens the requir
 
 Select **Events** in the work area of the sidebar, or **More → Events** on mobile (`/events/`). The contact figure in the Timeline carries over day, document type and shift and excludes tally entries; the counted figure opens tally contacts in the live window. From Assistant upwards, the list supports periods across multiple days and other team members’ entries, with the same facility scope and sensitivity limits as the Timeline. Case selection and display require Social worker or higher.
 
-Search covers only **pseudonym and event search text**, from two characters onwards. Encrypted or effectively elevated/high field values, case titles and file contents are excluded. In the filter, choose **Person** and **Case** through search fields for pseudonym and case title with at most 30 matches; if there are more, a note says so. Expand rows to see permitted field values; the **ID** at the entry opens the detail page. Use the search field in the header to search; **Today | Week | Month | Period** and **Filters** are in the toolbar above the list. Changes apply immediately, or through **Filter** without JavaScript; **Person** and **Case** cannot be chosen without JavaScript. Chips remove individual filters, and **Entry channel** separates tallies from other contacts. The result count and day headings show full filtered totals, even across page boundaries. The list offers no export; its only bulk action, from Social worker upwards, is deleting entries or requesting their deletion. List and filter requests create no audit entry, unless you show dynamic person or case columns. Filters stay in the address across pagination and Back/Forward. See the [Contacts list user guide](user-guide.md#contacts-list) and its [permissions table](user-guide.md#who-can-do-what).
+Search covers only **pseudonym and event search text**, from two characters onwards. Encrypted or effectively elevated/high field values, case titles and file contents are excluded. Person and case filters use selection fields without autocomplete or search suggestions. Expand rows to see permitted field values; the **ID** above the row opens the detail page. Search, **Today | Week | Month | Period** and **Filters** share one row; changes apply immediately, or through **Filter** without JavaScript. Chips remove individual filters, and **Entry channel** separates tallies from other contacts. The result count and day headings show full filtered totals, even across page boundaries. The list offers no export or bulk actions. List and filter requests create no audit entry. Filters stay in the address across pagination and Back/Forward. See the [Contacts list user guide](user-guide.md#contacts-list) and its [permissions table](user-guide.md#who-can-do-what).
 
 ## Retention and erasure
 
@@ -116,5 +116,5 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-24 -->
-<!-- source-hash: 907e640af0012b9868d3eca1c2a25c71cff4348c -->
+<!-- translation-date: 2026-12-13 -->
+<!-- source-hash: de7ca0962d6f3fc9711024c74e710df0e1b29e5d -->

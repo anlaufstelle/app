@@ -26,8 +26,8 @@ document.addEventListener("alpine:init", () => {
  * methods have exactly one implementation here. ``clientAutocomplete`` uses
  * the base as is; ``eventClientAutocomplete`` passes an extension with its
  * case loading and minimum-level logic. The extension may override the named
- * hooks ``buildAutocompleteUrl``, ``readResponse``, ``afterSelect``,
- * ``afterSelectionCleared`` and ``init``.
+ * hooks ``buildAutocompleteUrl``, ``afterSelect``, ``afterSelectionCleared``
+ * and ``init``.
  * The extension is merged via property DESCRIPTORS, never ``Object.assign``:
  * ``Object.assign`` would evaluate getters while copying and store them as
  * static values (reactivity broken).
@@ -96,7 +96,6 @@ function _createAutocomplete(extension = {}) {
         buildAutocompleteUrl() {
             return `${this._autocompleteUrl}?${new URLSearchParams({ q: this.query }).toString()}`;
         },
-        readResponse() {},
         afterSelect() {},
         afterSelectionCleared() {},
         selectItem(item) {
@@ -133,7 +132,6 @@ function _createAutocomplete(extension = {}) {
             return fetch(url)
                 .then((response) => {
                     if (!response.ok) throw new Error("Search request failed");
-                    if (gen === this._fetchGen) this.readResponse(response);
                     return response.json();
                 })
                 .then((data) => {
@@ -782,7 +780,6 @@ document.addEventListener("alpine:init", () => {
         _createAutocomplete({
             _appliedLabel: "",
             _searchPending: false,
-            _moreHits: false,
             init() {
                 const fieldId = this.$el.dataset.fieldId;
                 this.listboxId = `${fieldId}-list`;
@@ -796,13 +793,6 @@ document.addEventListener("alpine:init", () => {
             },
             get searchesBesideChoice() {
                 return this.hasSelection && this.query !== this._appliedLabel;
-            },
-            /** The server cut the open hit list; it names no number. */
-            get showsMoreHint() {
-                return this.hasVisibleResults && this._moreHits;
-            },
-            readResponse(response) {
-                this._moreHits = response.headers.get("X-More-Results") === "1";
             },
             /** A response replaced the form while the user was typing: go on with the carried-over text. */
             _continueTyping() {

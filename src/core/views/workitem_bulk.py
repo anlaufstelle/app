@@ -28,7 +28,6 @@ from core.services.case import (
     bulk_update_workitem_status,
 )
 from core.services.case.workitems import WorkItemBatchForbiddenError, workitems_for_read
-from core.services.list_bulk_actions import ASSIGN_NOBODY
 from core.services.saved_list_filters import preserve_saved_selection
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin
@@ -303,8 +302,6 @@ class WorkItemBulkStatusView(_BulkActionMixin, View):
 
     def perform_action(self, request, workitems):
         status = request.POST.get("status", "").strip()
-        if not status:
-            raise ValidationError(_("Bitte einen Status auswählen."))
         # Refs #819: Django bietet Status.values als Liste an.
         if status not in WorkItem.Status.values:
             raise BulkValidationError
@@ -318,24 +315,20 @@ class WorkItemBulkPriorityView(_BulkActionMixin, View):
 
     def perform_action(self, request, workitems):
         priority = request.POST.get("priority", "").strip()
-        if not priority:
-            raise ValidationError(_("Bitte eine Priorität auswählen."))
         if priority not in WorkItem.Priority.values:
             raise BulkValidationError
         return bulk_update_workitem_priority(workitems, request.user, priority)
 
 
 class WorkItemBulkAssignView(_BulkActionMixin, View):
-    """Bulk-assign selected WorkItems, or clear the assignment on explicit choice (Refs #3356)."""
+    """Bulk-assign selected WorkItems (or clear the assignment)."""
 
     invalid_input_message = _("Unbekannte Benutzerin/Benutzer")
 
     def perform_action(self, request, workitems):
         assignee_id = request.POST.get("assigned_to", "").strip()
-        if not assignee_id:
-            raise ValidationError(_("Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."))
         assignee = None
-        if assignee_id != ASSIGN_NOBODY:
+        if assignee_id:
             try:
                 assignee = User.objects.get(
                     pk=assignee_id,

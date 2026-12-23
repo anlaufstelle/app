@@ -14,7 +14,6 @@ from core.services.case import (
     bulk_update_workitem_priority,
     bulk_update_workitem_status,
 )
-from core.services.list_bulk_actions import ASSIGN_NOBODY
 
 
 @pytest.mark.django_db
@@ -24,7 +23,7 @@ from core.services.list_bulk_actions import ASSIGN_NOBODY
     [
         ("core:workitem_bulk_status", {"status": WorkItem.Status.DONE}),
         ("core:workitem_bulk_priority", {"priority": WorkItem.Priority.URGENT}),
-        ("core:workitem_bulk_assign", {"assigned_to": ASSIGN_NOBODY}),
+        ("core:workitem_bulk_assign", {"assigned_to": ""}),
     ],
 )
 def test_bulk_hidden_task_matches_unknown_id(client, lead_user, facility, revocation, route, payload):
@@ -236,7 +235,7 @@ class TestBulkViews:
         ids = [str(wi.pk) for wi in workitems_open]
         response = client.post(
             reverse("core:workitem_bulk_assign"),
-            {"workitem_ids": ids, "assigned_to": ASSIGN_NOBODY},
+            {"workitem_ids": ids, "assigned_to": ""},
         )
         assert response.status_code == 302
         for wi in workitems_open:
@@ -1202,7 +1201,7 @@ class TestBulkSelectionCap:
     ENDPOINTS = [
         ("core:workitem_bulk_status", {"status": "done"}),
         ("core:workitem_bulk_priority", {"priority": "urgent"}),
-        ("core:workitem_bulk_assign", {"assigned_to": ASSIGN_NOBODY}),
+        ("core:workitem_bulk_assign", {"assigned_to": ""}),
     ]
 
     @pytest.mark.parametrize(("url_name", "extra"), ENDPOINTS)

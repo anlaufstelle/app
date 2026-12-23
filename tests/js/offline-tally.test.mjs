@@ -621,33 +621,6 @@ describe("warmer Online-Zeitstrom", () => {
         expect(params.get("tally_window_end")).toBe("2026-08-16T23:59:59Z");
     });
 
-    it.each([
-        ["the shift", { id: "shift-1", label: "Nacht" }, "Nacht"],
-        ["the whole day", null, "Ganzer Tag"],
-    ])("names %s and its times in the locally built number form", async (_name, timeFilter, label) => {
-        const bundle = facilityBundle();
-        // Without an offset the instants are local time, so the expected clock times hold in every time zone.
-        Object.assign(bundle.tally, {
-            time_filter: timeFilter,
-            window_start: "2026-08-16T22:00:00",
-            window_end: "2026-08-17T06:00:00",
-        });
-        bundle.tally.rows[0].mode = "number";
-        bundle.tally.rows[0].fields = [{ slug: "anzahl", name: "Anzahl" }];
-        await store.saveFacilityBundle(bundle);
-        document.body.innerHTML = `<section id="tally-panel"><div data-testid="tally-row-${TYPE_A}"><span data-testid="tally-count-${TYPE_A}">12</span><div><button data-testid="tally-increment-${TYPE_A}">+1</button></div></div></section>`;
-        vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
-        await tallyUi.refreshOnlinePanel();
-
-        document.querySelector(`[data-testid="tally-increment-${TYPE_A}"]`).click();
-
-        const sheet = document.querySelector("[data-tally-number-sheet]");
-        const shift = document.getElementById(sheet.getAttribute("aria-describedby"));
-        expect(shift.textContent).toContain(label);
-        expect(shift.textContent).toContain("22:00");
-        expect(shift.textContent).toContain("06:00");
-    });
-
     it("faellt bei Lie-Fi-Partialbanner lokal auf NUMBER zurueck, aber nie bei 403/404", async () => {
         const bundle = facilityBundle();
         bundle.tally.rows[0].mode = "number";
@@ -1170,26 +1143,6 @@ describe("full-page number form while offline", () => {
         expect(document.getElementById("flash-messages").textContent).toContain("Offline gespeichert");
         expect(document.getElementById("flash-messages").getAttribute("role")).toBe("status");
         expect(nativeSubmit).not.toHaveBeenCalled();
-    });
-
-    // unsaved-input.js asks before typed numbers are lost; these are not lost any more.
-    it.each([
-        ["waiting in the queue", queuedNotice, false],
-        ["left to the browser", () => Promise.reject(new TypeError("offline")), true],
-    ])("reports numbers as sent once they are %s", async (_name, answer, nativelySent) => {
-        const settle = vi.fn();
-        window.unsavedInput = { settle };
-        vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(false);
-        const sentBefore = [];
-        vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => sentBefore.push(settle.mock.calls.length));
-        global.fetch = vi.fn(async () => answer());
-        const form = fullPageForm();
-
-        submit(form);
-
-        await vi.waitFor(() => expect(settle.mock.calls).toEqual([[form]]));
-        await vi.waitFor(() => expect(sentBefore).toEqual(nativelySent ? [1] : []));
-        delete window.unsavedInput;
     });
 
     it("leaves the online submit to the browser", () => {

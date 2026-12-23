@@ -74,7 +74,7 @@ Paginators). ``data-hx-no-focus`` verhindert die Doppelansage: ohne es
 fokussiert der Fokus-Manager nach einem Filter-Select-Wechsel zusaetzlich den
 Tabellencontainer, und der wird dann komplett vorgelesen. Kein Doppel mit
 ``#flash-messages`` — die Listenantwort liefert keine Messages.{% endcomment %}
-{% include "core/clients/partials/status.html" %}
+<p id="client-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 
 <div class="list-frame" data-list-frame>
     {% include "components/_entity_list_filter_form.html" %}

@@ -46,12 +46,6 @@ const hits = [
     { id: "c", label: "Hit C" },
 ];
 let requests;
-/** Answer of the search endpoint; the header says that more records match than it lists. */
-const answer = (records, more = false) => ({
-    ok: true,
-    headers: new Headers(more ? { "X-More-Results": "1" } : {}),
-    json: async () => records,
-});
 
 beforeAll(async () => {
     window.Alpine = Alpine;
@@ -60,7 +54,7 @@ beforeAll(async () => {
     Alpine.start();
 });
 beforeEach(() => {
-    vi.stubGlobal("fetch", vi.fn(async () => answer(hits)));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => hits })));
 });
 afterEach(async () => {
     document.body.innerHTML = "";
@@ -230,7 +224,7 @@ describe.each(FIELDS)("$name Escape", (field) => {
         expect(document.activeElement.id).toBe("toggle");
     });
     it("closes only the message that nothing was found", async () => {
-        fetch.mockImplementation(async () => answer([]));
+        fetch.mockImplementation(async () => ({ ok: true, json: async () => [] }));
         const { input, panel } = await mount(field, false);
         await searchFor(input, "Hi");
         expect(input.getAttribute("aria-expanded")).toBe("true");
@@ -244,7 +238,7 @@ describe.each(FIELDS)("$name Escape", (field) => {
         const { input, list, panel } = await mount(field, false);
         await searchFor(input, "Hi");
         await press(input, "Escape");
-        finish(answer(hits));
+        finish({ ok: true, json: async () => hits });
         await tick();
         expect(shown(list)).toBe(false);
         expect(panel.open).toBe(true);
@@ -256,62 +250,5 @@ describe.each(FIELDS)("$name Escape", (field) => {
         await tick();
         await press(input, "Escape");
         expect(panel.open).toBe(false);
-    });
-});
-
-describe.each(FIELDS)("$name note about further hits", (field) => {
-    const note = () => document.querySelector("[data-filter-autocomplete-more]");
-    it("appears with a cut hit list, outside the list, and leaves with the next complete answer", async () => {
-        const { input, list } = await mount(field, false);
-        await searchFor(input, "Hi");
-        expect(shown(note())).toBe(false);
-
-        fetch.mockImplementation(async () => answer(hits, true));
-        await searchFor(input, "H");
-        expect(shown(note())).toBe(true);
-        expect(note().textContent).toBe("Weitere Treffer vorhanden, bitte die Suche verfeinern.");
-        expect(list.contains(note())).toBe(false);
-        expect(list.querySelectorAll('[role="option"]')).toHaveLength(hits.length);
-
-        fetch.mockImplementation(async () => answer(hits));
-        await searchFor(input, "Hit");
-        expect(shown(list)).toBe(true);
-        expect(shown(note())).toBe(false);
-    });
-    it("is written into a status region that exists before the search", async () => {
-        const { input } = await mount(field, false);
-        const region = note().closest('[role="status"]');
-        expect(region).not.toBeNull();
-        expect(shown(region)).toBe(true);
-        fetch.mockImplementation(async () => answer(hits, true));
-        await searchFor(input, "Hi");
-        expect(note().closest('[role="status"]')).toBe(region);
-        expect(shown(note())).toBe(true);
-    });
-    it("disappears with the hit list on Escape and after a choice", async () => {
-        fetch.mockImplementation(async () => answer(hits, true));
-        const { input } = await mount(field, false);
-        await searchFor(input, "Hi");
-        await press(input, "Escape");
-        expect(shown(note())).toBe(false);
-        await searchFor(input, "Hit");
-        expect(shown(note())).toBe(true);
-        await press(input, "ArrowDown");
-        await press(input, "Enter");
-        expect(requests).toEqual(["a"]);
-        expect(shown(note())).toBe(false);
-    });
-    it("ignores the header of an answer that a newer search has replaced", async () => {
-        const pending = [];
-        const { input } = await mount(field, false);
-        fetch.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
-        await searchFor(input, "Hi");
-        await searchFor(input, "Hit");
-        expect(pending).toHaveLength(2);
-        pending[1](answer(hits));
-        await tick();
-        pending[0](answer(hits, true));
-        await tick();
-        expect(shown(note())).toBe(false);
     });
 });

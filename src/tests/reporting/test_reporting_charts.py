@@ -110,23 +110,11 @@ def test_presentation_is_audited_session_scoped_and_resettable(client, admin_use
 
     admin_user.facility = second_facility
     admin_user.save(update_fields=["facility"])
-    # The move ends the session like a change of the role (Refs #3361).
-    signed_out = _detail(client, data=data)
-    assert signed_out.status_code == 302
-    assert signed_out.url.startswith(reverse("login"))
-    assert str(second_facility.pk) not in signed_out.url + signed_out.content.decode()
-    assert not ReportDisplaySetting.objects.filter(facility=second_facility).exists()
-
-    client.force_login(admin_user)
-    moved = _detail(client, data=data)
-    assert moved.status_code == 409
-    assert moved.wsgi_request.current_facility == second_facility
+    assert _detail(client, data=data).status_code == 409
     assert not ReportDisplaySetting.objects.filter(facility=second_facility).exists()
 
     admin_user.facility = facility
     admin_user.save(update_fields=["facility"])
-    assert _detail(client).url.startswith(reverse("login"))
-    client.force_login(admin_user)
     revision = _detail(client).context["report_columns_revision"]
     assert _detail(client, data={"revision": revision, "operation": "reset"}).status_code == 302
     setting.refresh_from_db()

@@ -29,7 +29,7 @@ Teilimporte waeren in einem Klientendatensatz nicht nachvollziehbar reparierbar.
 number, the column name, the error code and a message. That message is either a
 text of the fixed catalog :data:`ERROR_MESSAGES`, which never takes a value, or
 one from the service layer; :func:`_pii_safe_message` replaces the latter when
-it reproduces a cell value of the row. The classification
+it contains a cell value of the row. The classification
 ``core_importjob.result_json = non_pii`` in ``src/tests/_residue_expectations.py``
 depends on this invariant.
 
@@ -80,7 +80,7 @@ from core.services.file_vault.policy import (
 )
 from core.services.fk_locks import fk_lock_targets, fk_values_of, lock_fk_targets
 from core.services.system.field_types import get_spec
-from core.utils.clock_change import clock_before_trailing_words, is_skipped, runs_twice, split_pass_name
+from core.utils.clock_change import is_skipped, runs_twice, split_pass_name
 
 logger = logging.getLogger(__name__)
 
@@ -631,19 +631,6 @@ def store_import_upload(
             # aufsummiert.
             check_import_storage_quota_at_commit(facility, user, output_path.stat().st_size)
             job.save()
-            # In one transaction: the account may be deleted meanwhile, and no
-            # import may stay without its entry (Refs #3356).
-            audit_event(
-                AuditLog.Action.IMPORT_UPLOADED,
-                user=user,
-                facility=facility,
-                target_obj=job,
-                detail={
-                    "target_type": job.target_type,
-                    "rows": len(rows),
-                    "columns": len(header),
-                },
-            )
     except StorageQuotaBackstopError as exc:
         output_path.unlink(missing_ok=True)
         if not connection.in_atomic_block:
@@ -659,6 +646,18 @@ def store_import_upload(
         if isinstance(exc, IntegrityError) and not connection.in_atomic_block:
             refuse_deleted_account(user)
         raise
+
+    audit_event(
+        AuditLog.Action.IMPORT_UPLOADED,
+        user=user,
+        facility=facility,
+        target_obj=job,
+        detail={
+            "target_type": job.target_type,
+            "rows": len(rows),
+            "columns": len(header),
+        },
+    )
     return job
 
 
@@ -981,30 +980,18 @@ def _coerce_datetime(raw: str, column: str | None) -> datetime:
     no choice, so a name there is an error like on every other time.
     """
     clock, fold = split_pass_name(raw)
-    parsed = _parse_datetime(clock)
+    parsed: datetime | None
+    try:
+        parsed = datetime.fromisoformat(clock)
+    except ValueError:
+        parsed = _parse_with_formats(clock, _DATETIME_FORMATS)
     if parsed is None:
-        clock_only = clock_before_trailing_words(raw)
-        if clock_only is not None and not _is_date_only(clock_only):
-            _refuse_unread_pass_name(_parse_datetime(clock_only), column)
         raise _CellError("invalid_datetime", column)
     if timezone.is_naive(parsed) and not _is_date_only(clock):
         return _resolve_clock_time(parsed, fold, column, "invalid_datetime")
     if fold is not None:
         raise _CellError("invalid_datetime", column)
     return timezone.make_aware(parsed, timezone.get_current_timezone()) if timezone.is_naive(parsed) else parsed
-
-
-def _parse_datetime(clock: str) -> datetime | None:
-    try:
-        return datetime.fromisoformat(clock)
-    except ValueError:
-        return _parse_with_formats(clock, _DATETIME_FORMATS)
-
-
-def _refuse_unread_pass_name(moment: datetime | None, column: str | None) -> None:
-    """Name both pass names when a repeated time carries text that names none (Refs #3353)."""
-    if moment is not None and timezone.is_naive(moment) and runs_twice(moment):
-        raise _CellError("dst_ambiguous", column)
 
 
 def _resolve_clock_time(moment: datetime, fold: int | None, column: str | None, unneeded_name_code: str) -> datetime:
@@ -1054,14 +1041,10 @@ def _join_date_and_time(values: dict, columns: dict) -> datetime:
     clock, fold = split_pass_name(raw_time)
     # Not ``_coerce_time``: ISO also allows "14" or a time with an offset.
     parsed = _parse_with_formats(clock, _TIME_FORMATS)
+    if parsed is None:
+        raise _CellError("invalid_time", column)
     date_only = _is_date_only(raw)
     day = moment.date() if date_only else timezone.localtime(moment).date()
-    if parsed is None:
-        clock_only = clock_before_trailing_words(raw_time)
-        named = _parse_with_formats(clock_only, _TIME_FORMATS) if clock_only is not None else None
-        if named is not None:
-            _refuse_unread_pass_name(datetime.combine(day, named.time()), column)
-        raise _CellError("invalid_time", column)
     joined = _resolve_clock_time(datetime.combine(day, parsed.time()), fold, column, "invalid_time")
     # Timestamps: two times of the same zone compare equal whatever their ``fold``.
     if not date_only and joined.timestamp() != moment.timestamp():
@@ -1184,29 +1167,16 @@ def _import_event_row(
     )
 
 
-def _reproduces(message: str, value: str) -> bool:
-    """Whether ``message`` contains ``value`` as a whole and not as part of a longer word.
-
-    Refs #3353: a value such as "n" occurs in nearly every sentence ("nicht")
-    without the sentence reproducing it. An edge of ``value`` that is a letter,
-    digit or underscore must therefore not run on into one in the message; an
-    edge of punctuation needs no boundary.
-    """
-    before = r"(?<!\w)" if re.match(r"\w", value) else ""
-    after = r"(?!\w)" if re.search(r"\w\Z", value) else ""
-    return re.search(before + re.escape(value) + after, message) is not None
-
-
 def _pii_safe_message(message: str, row: list[str]) -> str:
-    """Replace a message from the service layer that reproduces a cell value.
+    """Replace a message from the service layer that contains a cell value.
 
-    A hit is broad on purpose: any non-empty cell value of the row, wherever it
-    stands in the message as a whole. A false alarm only costs detail, a missed
-    value would put personal data into ``result_json``.
+    A hit is broad on purpose: any non-empty cell value of the row that occurs
+    literally in the message. A false alarm only costs detail, a missed value
+    would put personal data into ``result_json``.
     """
     for cell in row:
         value = (cell or "").strip()
-        if value and _reproduces(message, value):
+        if value and value in message:
             return str(_GENERIC_MESSAGE)
     return message
 

@@ -57,27 +57,6 @@
         return window.__quickExitLeaving === true;
     }
 
-    function handoverFormIsOpen(target) {
-        // The server refused this text and stored it nowhere (Refs #3344).
-        if (target.querySelector("[data-unsaved-note]")) return true;
-        return Array.from(target.querySelectorAll("form")).some(function (form) {
-            if (form.contains(document.activeElement)) return true;
-            return Array.from(form.querySelectorAll("textarea")).some(function (field) {
-                return field.value !== field.defaultValue;
-            });
-        });
-    }
-
-    // Loading the page again would clear what was typed and not sent (Refs #3355).
-    // An expired session does not ask: authOrHtmlResponse always clears the page.
-    function reloadHasToWait() {
-        if (document.querySelector("[data-tally-number-sheet]")) return true;
-        const note = document.getElementById("handover-note");
-        if (note && handoverFormIsOpen(note)) return true;
-        const search = document.querySelector('#application-header-search input[name="q"]');
-        return search !== null && search.value.trim() !== "";
-    }
-
     function createZeitstromLiveWatch(root, options) {
         options = options || {};
         const fetchRequest = options.fetch || window.fetch.bind(window);
@@ -87,11 +66,6 @@
         let generation = 0;
         let validators = {};
         if (root.dataset.tallyTopology) validators.tally_topology = root.dataset.tallyTopology;
-        // Empty from the start, so that assistive technology announces what is filled in later.
-        const reloadNotice = document.createElement("div");
-        reloadNotice.setAttribute("role", "status");
-        reloadNotice.addEventListener("click", onReloadNoticeClick);
-        document.getElementById("zeitstrom-head")?.after(reloadNotice);
         let pageEtag = "";
         let failures = 0;
         let timer = null;
@@ -233,23 +207,6 @@
             // erledigt der Logout.
             if (quickExitLeaving() || logoutNavInFlight()) return;
             navigate(url);
-        }
-
-        // Says why the page still shows the old state while its reload waits (Refs #3355).
-        function showReloadNotice(waits) {
-            if (!waits) {
-                reloadNotice.replaceChildren();
-                return;
-            }
-            const notice = document.getElementById("timeline-reload-notice");
-            // Filled in once: the next checks must not announce it again.
-            if (notice && !reloadNotice.hasChildNodes()) reloadNotice.append(notice.content.cloneNode(true));
-        }
-
-        function onReloadNoticeClick(event) {
-            if (!event.target.closest("[data-timeline-reload]")) return;
-            if (window.unsavedInput && !window.unsavedInput.confirmLeaving()) return;
-            leaveSensitivePage(urlWithState(window.location.pathname));
         }
 
         async function authOrHtmlResponse(response) {
@@ -435,6 +392,17 @@
             window.dispatchEvent(new CustomEvent("zeitstrom:tally-counts-updated"));
         }
 
+        function handoverFormIsOpen(target) {
+            // The server refused this text and stored it nowhere (Refs #3344).
+            if (target.querySelector("[data-unsaved-note]")) return true;
+            return Array.from(target.querySelectorAll("form")).some(function (form) {
+                if (form.contains(document.activeElement)) return true;
+                return Array.from(form.querySelectorAll("textarea")).some(function (field) {
+                    return field.value !== field.defaultValue;
+                });
+            });
+        }
+
         async function refreshHandoverNote(signal, expectedGeneration, expectedValidator) {
             const current = document.getElementById("handover-note");
             if (!current || handoverFormIsOpen(current)) return false;
@@ -476,8 +444,6 @@
             if (component === "handover_note") {
                 return refreshHandoverNote(signal, expectedGeneration, expectedValidator);
             }
-            // The reload waits: the known validator stays, so every later cycle asks again.
-            if (component === "tally_topology") return Promise.resolve(false);
             return refreshChrome(component, signal, expectedGeneration, expectedValidator);
         }
 
@@ -532,12 +498,10 @@
                 leaveSensitivePage(urlWithState(window.location.pathname));
                 return;
             }
-            const reloadNeeded = components.includes("tally_topology");
-            if (reloadNeeded && !reloadHasToWait()) {
+            if (components.includes("tally_topology")) {
                 leaveSensitivePage(urlWithState(window.location.pathname));
                 return;
             }
-            showReloadNotice(reloadNeeded);
             let refreshResults;
             try {
                 refreshResults = await Promise.all(
@@ -670,16 +634,6 @@
             pendingFilterTransition.requestConfig = detail;
         }
 
-        // The refusal of a shift change has no content: the list keeps its rows until the
-        // regular check brings the new ones, and the notice says more than an error toast.
-        function onHtmxBeforeSwap(event) {
-            const detail = event && event.detail;
-            if (!detail || !detail.xhr || detail.xhr.status !== 409) return;
-            if (!detail.target || detail.target.id !== "feed-list") return;
-            detail.shouldSwap = false;
-            detail.isError = false;
-        }
-
         function rejectFilterTransition(preserveTopology) {
             abortedTransitionBaseline = preserveTopology && pendingFilterTransition
                 ? {
@@ -714,21 +668,9 @@
                 leaveSensitivePage("/login/");
                 return;
             }
-            if (status === 403) {
+            if (status === 403 || status === 409) {
                 pendingFilterTransition = null;
                 leaveSensitivePage(window.location.href);
-                return;
-            }
-            if (status === 409) {
-                // The shifts changed since the page was loaded. While the reload waits, the
-                // regular check brings the contacts of the chosen shift.
-                if (reloadHasToWait()) {
-                    showReloadNotice(true);
-                    rejectFilterTransition(false);
-                    return;
-                }
-                pendingFilterTransition = null;
-                leaveSensitivePage(urlWithState(window.location.pathname));
                 return;
             }
             const advertised = detail.successful === true && status >= 200 && status < 300
@@ -890,7 +832,6 @@
             window.addEventListener("zeitstrom-changed", onZeitstromChanged);
             window.addEventListener("zeitstrom:ban-slots-stale", onBanSlotsStale);
             document.body.addEventListener("htmx:configRequest", onHtmxConfigRequest);
-            document.body.addEventListener("htmx:beforeSwap", onHtmxBeforeSwap);
             document.body.addEventListener("htmx:afterRequest", onHtmxAfterRequest);
             pollImmediately();
         }

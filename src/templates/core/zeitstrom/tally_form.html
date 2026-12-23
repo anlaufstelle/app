@@ -11,8 +11,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/unsaved-input.js' %}"
-        data-question="{% trans 'Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?' %}"></script>
 {# Refs #1938: Diese Seite bindet dasselbe Partial ein wie der Zeitstrom — samt #}
 {# ``data-offline-tally-form`` und servergerendertem Idempotenz-Schluessel. Ohne #}
 {# ``offline-tally.js`` ist hier kein Rotations-Handler registriert, und zwei    #}

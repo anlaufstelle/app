@@ -303,9 +303,8 @@
     // echten Bedarf, draint sie durch dieselbe Lock-/Koaleszierungs-
     // Maschinerie — die ADR-030-Invariante (hoechstens EINE Sequenz pro
     // Origin) bleibt unberuehrt. Gate ist hasReplayableWork (NUR auto-
-    // replaybares Werk aus Klartext-Spalten; Refs #3361: a row whose mark
-    // differs from the one of this sign-in is opened to tell whose it is) —
-    // NICHT hasUnsyncedData: das zaehlt conflict/dead mit (Idle-Wipe-Praedikat)
+    // replaybares Werk, liest nur Klartext-Index-Spalten) — NICHT
+    // hasUnsyncedData: das zaehlt conflict/dead mit (Idle-Wipe-Praedikat)
     // und wuerde den Drain auf jeder Navigation feuern lassen, solange ein
     // unaufgeloester Konflikt existiert. Ohne Session-Key sind
     // replayQueue/replayAllModifiedEvents No-ops (deren eigene Guards);

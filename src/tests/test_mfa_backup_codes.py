@@ -317,40 +317,6 @@ class TestMFABackupCodesView:
             assert hint in html
             assert former not in html
 
-    @pytest.mark.parametrize("confirmed", [True, False], ids=["codes confirmed", "no codes created"])
-    @pytest.mark.parametrize(
-        ("language", "hint", "former"),
-        [
-            (
-                "de",
-                "Backup-Codes werden nur bis zur Bestätigung angezeigt. "
-                "Neue Codes lassen sich in den 2FA-Einstellungen generieren.",
-                "nur einmal angezeigt",
-            ),
-            (
-                "en",
-                "Backup codes are only shown until you confirm that you have saved them. "
-                "New codes can be generated in the 2FA settings.",
-                "shown only once",
-            ),
-        ],
-    )
-    def test_without_codes_the_page_says_when_they_are_shown(
-        self, client, staff_user, confirmed, language, hint, former
-    ):
-        """The person may have reloaded and confirmed them, so the message must not say "once" (Refs #3365)."""
-        client.force_login(staff_user)
-        if confirmed:
-            session = client.session
-            session["mfa_backup_codes"] = ["aaaa-bbbb"]
-            session.save()
-            assert client.post("/mfa/backup-codes/", {"confirm_saved": "on"}).url == "/mfa/settings/"
-
-        html = client.get("/mfa/backup-codes/", {"lang": language}, follow=True).content.decode()
-
-        assert hint in html
-        assert former not in html
-
     def test_view_redirects_when_no_codes_in_session(self, client, staff_user):
         client.login(username="teststaff", password="testpass123")
         response = client.get("/mfa/backup-codes/")

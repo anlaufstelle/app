@@ -15,7 +15,6 @@ NOTICE = "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze 
 DAY = "2026-10-20"
 WHOLE_DAY = {"day_window": "1", "date_from": DAY, "date_to": DAY}
 PERIOD = {"date_from": "2026-10-19", "date_to": "2026-10-21"}
-PERIOD_NOTICE = "Die Schicht aus dem Link gibt es nicht mehr. Die Liste ist nicht nach Schicht gefiltert."
 
 
 @pytest.fixture
@@ -86,26 +85,19 @@ def test_event_list_names_the_missing_shift(
     assert b"Foreign" not in response.content
 
 
-@pytest.mark.parametrize("dates", [PERIOD, {}], ids=["period", "no date"])
-@pytest.mark.parametrize("reason", ["foreign", "deleted", "unreadable"])
-def test_event_list_names_the_missing_shift_of_a_period(
-    client, staff_user, second_facility, shift, events, reason, dates
-):
-    """Outside the single day the list shows every time of the period, or of all days (Refs #3344)."""
-    value = "not-a-shift" if reason == "unreadable" else _gone(shift, second_facility, reason)
+@pytest.mark.parametrize("reason", ["foreign", "deleted"])
+def test_event_list_names_the_missing_shift_of_a_period(client, staff_user, second_facility, shift, events, reason):
     client.force_login(staff_user)
 
-    response = client.get(reverse("core:event_list"), {**dates, "time_filter": value})
+    response = client.get(reverse("core:event_list"), {**PERIOD, "time_filter": _gone(shift, second_facility, reason)})
 
-    assert response.content.decode().count(PERIOD_NOTICE) == 1
-    assert NOTICE not in response.content.decode()
+    assert response.content.decode().count(NOTICE) == 1
     assert _event_ids(response) == events
 
 
 def test_a_period_still_applies_a_deactivated_shift_without_a_notice(
     client, staff_user, second_facility, shift, events
 ):
-    """Outside the single day a deactivated shift stays a choice of the filter, and its chip names it."""
     client.force_login(staff_user)
 
     response = client.get(
@@ -113,9 +105,7 @@ def test_a_period_still_applies_a_deactivated_shift_without_a_notice(
     )
 
     assert NOTICE not in response.content.decode()
-    assert PERIOD_NOTICE not in response.content.decode()
     assert len(_event_ids(response)) == 1
-    assert "Schicht: Early" in [chip["text"] for chip in response.context["active_filters"]]
 
 
 @pytest.mark.parametrize(("choice", "count"), [("shift", 1), ("all", 2), ("", 2), (None, 2)])
@@ -185,7 +175,3 @@ def test_changing_the_timeline_filter_removes_the_notice(client, staff_user, eve
 def test_the_notice_is_translated():
     with translation.override("en"):
         assert translation.gettext(NOTICE) == "The shift from the link no longer exists. The whole day is shown."
-        assert (
-            translation.gettext(PERIOD_NOTICE)
-            == "The shift from the link no longer exists. The list is not filtered by shift."
-        )

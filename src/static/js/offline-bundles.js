@@ -30,12 +30,13 @@
         _isSchemaMismatch,
         _isQuotaError,
         FACILITY_ROW_KEY,
+        ROSTER_ROW_KEY,
         FACILITY_BUNDLE_SCHEMA_VERSION,
         CLIENT_REQUEST_PREFIX,
         listDecrypted,
         getDecrypted,
         _UNSYNCED_EVENT_STATUS,
-        _removable,
+        _owners,
     } = _internals;
 
     /*
@@ -102,6 +103,111 @@
         let seconds = Date.UTC(+year, +month - 1, +day, +hour, +minute, +second) / 1000;
         if (sign) seconds -= (sign === "-" ? -1 : 1) * (+offsetHours * 3600 + +offsetMinutes * 60);
         return seconds * 1e6 + Number(fraction.padEnd(6, "0"));
+    }
+
+    /*
+     * Refs #3330: the shared list of accounts (ROSTER_ROW_KEY in offline-db.js).
+     *
+     * `_rosterRow` encrypts the list of a server copy before the write
+     * transaction (#1414); `_putRoster` then stores it inside, against the row
+     * stored at that moment. Within one millisecond the microseconds decide, and
+     * at an equal time the list stored last: the younger list wins, never the
+     * intersection of both. An answer whose time cannot be read cannot add an
+     * account: it only removes the accounts it does not list. A copy without a
+     * list (or of another layout version) leaves the row as it is.
+     */
+    async function _rosterRow(users, generatedAt, expiresAt) {
+        if (!Array.isArray(users)) return null;
+        const at = _serverTimeMicros(generatedAt);
+        const roster = { users: users, generatedAt: at === null ? null : generatedAt, expiresAt: expiresAt };
+        return {
+            at: at,
+            roster: roster,
+            row: {
+                key: ROSTER_ROW_KEY,
+                generatedAt: roster.generatedAt,
+                data: await _crypto().encryptPayload(roster, _aad("facility", ROSTER_ROW_KEY)),
+            },
+        };
+    }
+
+    async function _putRoster(next) {
+        if (!next) return;
+        const current = await db.facility.get(ROSTER_ROW_KEY);
+        const currentAt = _serverTimeMicros(current && current.generatedAt);
+        if (next.at === null) {
+            // Nothing to compare: keep only what both lists name, with the
+            // time already stored. Decrypting cannot run in here, so the
+            // narrowed list was prepared outside (`narrowed`).
+            if (current && next.narrowed && next.narrowed.base === current.data.iv) {
+                await db.facility.put(next.narrowed.row);
+            } else if (!current) {
+                await db.facility.put(next.row);
+            }
+            return;
+        }
+        if (currentAt !== null && currentAt > next.at) return;
+        await db.facility.put(next.row);
+    }
+
+    // For an answer without a readable time: the stored list without the
+    // accounts the answer does not name, prepared before the transaction.
+    async function _narrowRoster(next) {
+        if (!next || next.at !== null) return next;
+        const stored = await db.facility.get(ROSTER_ROW_KEY);
+        const current = await _storedRoster();
+        if (!stored || !current) return next;
+        const listed = _roster(next.roster.users);
+        const narrowed = { ...current, users: current.users.filter((user) => listed.has(String(user.pk))) };
+        next.narrowed = {
+            base: stored.data.iv,
+            row: {
+                key: ROSTER_ROW_KEY,
+                generatedAt: stored.generatedAt,
+                data: await _crypto().encryptPayload(narrowed, _aad("facility", ROSTER_ROW_KEY)),
+            },
+        };
+        return next;
+    }
+
+    // The stored list as written, or null without a row or a key. A row the
+    // current key cannot open counts as no list (#576/F-03).
+    async function _storedRoster() {
+        const row = await db.facility.get(ROSTER_ROW_KEY);
+        if (!row) return null;
+        try {
+            const roster = await _crypto().decryptPayload(row.data, _aad("facility", ROSTER_ROW_KEY));
+            return Array.isArray(roster.users) ? roster : null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    /*
+     * Refs #3330: the accounts every offline view names, `{users, generatedAt}`.
+     * Once its 48 hours are over the list is empty, and an older copy does not
+     * name anybody in its place. Without a stored list it is empty as well, so
+     * a refused facility copy or a removed person leaves nobody nameable until
+     * a fetch succeeds.
+     *
+     * A device updated from a version without the shared row still holds the
+     * facility copy it wrote then (no plaintext `generatedAt`). Until the next
+     * copy is stored, the list of that copy stands in.
+     */
+    async function _currentRoster() {
+        const stored = await _storedRoster();
+        if (stored) return _isExpired(stored.expiresAt) ? { users: [], generatedAt: null } : stored;
+        const row = await db.facility.get(FACILITY_ROW_KEY);
+        if (!row || Object.hasOwn(row, "generatedAt")) return { users: [], generatedAt: null };
+        try {
+            const envelope = await _crypto().decryptPayload(row.data, _aad("facility", FACILITY_ROW_KEY));
+            if (Array.isArray(envelope.assignable_users) && !_isExpired(envelope.expiresAt)) {
+                return { users: envelope.assignable_users, generatedAt: envelope.generatedAt };
+            }
+        } catch (_e) {
+            // No key or another key: no list.
+        }
+        return { users: [], generatedAt: null };
     }
 
     /*
@@ -178,8 +284,11 @@
         // ausschliesslich IDB-Operationen (kein WebCrypto-`await`, s.o.).
         let survivingEdits = 0;
         let stored = true;
+        // Refs #3330: the list of accounts of this copy for the shared row.
+        const roster = _isSchemaMismatch(bundle.schema_version) ? null :
+            await _narrowRoster(await _rosterRow(bundle.assignable_users, bundle.generated_at, bundle.expires_at));
         try {
-            await db.transaction("rw", db.clients, db.cases, db.events, db.meta, async () => {
+            await db.transaction("rw", db.clients, db.cases, db.events, db.meta, db.facility, async () => {
                 // Refs #3349: the copy was invalidated after the request started.
                 if (request !== null && (!request.startsWith(_clientRequestPrefix(pk)) || !(await db.meta.get(request)))) {
                     stored = false;
@@ -195,6 +304,7 @@
                     return;
                 }
                 if (request !== null) await db.meta.delete(request);
+                await _putRoster(roster);
 
                 // Remove stale per-client state in case of a re-sync (Refs
                 // #1353: Re-Take ist KEIN Sicherheits-Purge — ohne force
@@ -456,7 +566,7 @@
      * any other assignee counts only while the server's current roster names
      * it. Without that evidence no assignee id finds the task.
      */
-    function _assigneeVisible(assigneePk, serverTask, roster) {
+    function _assigneeVisible(assigneePk, serverTask, roster, rosterIsNewer = false) {
         const assignee = String(assigneePk || "");
         if (!assignee) return true;
         if (
@@ -464,7 +574,9 @@
             assignee === String(serverTask.assigned_to_pk || "") &&
             typeof serverTask.assigned_to_visible === "boolean"
         ) {
-            return serverTask.assigned_to_visible;
+            // Refs #3330: the marker holds as of its copy; a younger list of
+            // accounts can take it back, never give it.
+            return serverTask.assigned_to_visible && (!rosterIsNewer || roster.has(assignee));
         }
         return roster.has(assignee);
     }
@@ -489,22 +601,16 @@
      *   - offline NEU angelegte WorkItems (kein Bundle-Pendant): als neue Zeile
      *     mit ``localStatus:"new"`` VORNE einreihen (erscheinen sofort).
      */
-    function _mergeWorkItemOverlay(envelope, workitemRows, facility) {
+    function _mergeWorkItemOverlay(envelope, workitemRows, roster) {
         const bundleWorkitems = envelope.workitems;
         const held = _workItemsHeld(envelope);
-        // Both readers have already checked expiry. An empty roster still counts (Refs #3316).
-        let users = envelope.assignable_users;
-        if (Array.isArray(facility?.assignableUsers)) {
-            const delta = Date.parse(facility.generatedAt) - Date.parse(envelope.generatedAt);
-            if (!Array.isArray(users) || delta > 0) {
-                users = facility.assignableUsers;
-            } else if (!delta) {
-                // Equal or unparseable times: require both rosters to name the account.
-                const listed = _roster(facility.assignableUsers);
-                users = users.filter(user => listed.has(String(user.pk)));
-            }
-        }
-        const nameable = _roster(users);
+        // Refs #3330: the shared list of accounts (`_currentRoster`) names the
+        // assignees; an empty list still counts (Refs #3316). It is younger than
+        // this copy unless this copy wrote it.
+        const nameable = _roster(roster.users);
+        const ownAt = _serverTimeMicros(envelope.generatedAt);
+        const rosterAt = _serverTimeMicros(roster.generatedAt);
+        const newer = ownAt === null || rosterAt === null || rosterAt > ownAt;
         const overlay = new Map();
         for (const row of workitemRows) {
             overlay.set(row.pk, normalizeOfflineWorkItemRecord(row));
@@ -513,7 +619,7 @@
             const ov = overlay.get(wi.pk);
             if (!ov) {
                 return Object.assign({}, wi, {
-                    assigned_to_visible: _assigneeVisible(wi.assigned_to_pk, wi, nameable),
+                    assigned_to_visible: _assigneeVisible(wi.assigned_to_pk, wi, nameable, newer),
                     localStatus: "clean",
                 });
             }
@@ -531,7 +637,7 @@
                 // counts as visible only while the current roster names it: the
                 // local edit may keep a hidden assignee the server has since
                 // replaced (Refs #3316).
-                assigned_to_visible: _assigneeVisible(ov.assigned_to_pk, wi, nameable),
+                assigned_to_visible: _assigneeVisible(ov.assigned_to_pk, wi, nameable, newer),
                 updated_at: ov.updated_at || wi.updated_at,
                 localStatus: ov.localStatus,
                 deadReason: ov.deadReason,
@@ -618,6 +724,7 @@
         const eventRows = allRows.filter((r) => !_isWorkItemRow(r));
         const workitemRows = allRows.filter((r) => _isWorkItemRow(r));
         const protection = _eventProtection(envelope, cases);
+        const roster = await _currentRoster();
 
         return {
             pk: pk,
@@ -628,9 +735,10 @@
             // Refs #1398 (P3): Bundle-WorkItems mit dem Offline-Overlay (neu +
             // modifiziert/conflict/dead) zusammenfuehren, inkl. localStatus fuer
             // die Status-Badges.
-            workitems: _mergeWorkItemOverlay(envelope, workitemRows, await getOfflineFacility()),
-            // Refs #1398 (P3): zuweisbare Nutzer:innen fuers Create-Dropdown.
-            assignableUsers: envelope.assignable_users || [],
+            workitems: _mergeWorkItemOverlay(envelope, workitemRows, roster),
+            // Refs #1398 (P3): zuweisbare Nutzer:innen fuers Create-Dropdown,
+            // from the shared list of accounts (Refs #3330).
+            assignableUsers: roster.users,
             generatedAt: envelope.generatedAt,
             expiresAt: envelope.expiresAt,
             ttl: envelope.ttl,
@@ -846,10 +954,10 @@
      * (orphaned) und erscheinen ohne Pseudonym. Read-only (kein Purge).
      */
     async function listOfflineWorkItemsAggregated() {
-        // Personless and orphaned tasks name their assignee by the facility's
-        // roster; without a stored roster no assignee counts as visible (Refs #3316).
-        const facility = await getOfflineFacility();
-        const facilityRoster = _roster(facility?.assignableUsers);
+        // Personless and orphaned tasks name their assignee by the shared list of
+        // accounts; without one no assignee counts as visible (Refs #3316, #3330).
+        const roster = await _currentRoster();
+        const facilityRoster = _roster(roster.users);
         const allowPeople = await allowsCachedClients();
         const bundles = allowPeople ? await _validClientBundles() : new Map();
         const wiRows = await listDecrypted("events", (r) => _isWorkItemRow(r));
@@ -867,7 +975,7 @@
         }
         const out = [];
         for (const [clientPk, meta] of bundles) {
-            const merged = _mergeWorkItemOverlay(meta.envelope, byClient.get(clientPk) || [], facility);
+            const merged = _mergeWorkItemOverlay(meta.envelope, byClient.get(clientPk) || [], roster);
             for (const wi of merged) {
                 out.push(
                     Object.assign({}, wi, {
@@ -958,11 +1066,9 @@
      * With `expected` (a clients row read before), nothing is removed unless
      * the stored row is still that one.
      *
-     * Refs #3361: `ownOnly` restricts `force` to the entries proven to be own
-     * to `account`, the mark of the account the refusal was asked for (`null`
-     * without a key). Unsent entries of another account, or of nobody known,
-     * wait for their own sign-in and their own answer (`_mayRemove` in
-     * offline-db.js).
+     * Refs #3361: `ownOnly` restricts `force` to the account signed in now. A
+     * refusal answers that account; unsent entries of another one on this
+     * device wait for its own sign-in and its own answer.
      */
     async function removeOfflineClient(pk, opts) {
         const force = !!(opts && opts.force);
@@ -970,9 +1076,8 @@
         if (force && opts.ownOnly) {
             // Whose an entry is decides the key, not the mark stored at it. An
             // entry stored since this look was not judged and stays as well.
-            const rows = await db.events.where("clientPk").equals(pk).toArray();
-            const removable = await _removable("events", rows, opts.account);
-            kept = (row) => !removable(row);
+            const ownerOf = await _owners("events", await db.events.where("clientPk").equals(pk).toArray());
+            kept = (row) => ["other", "unseen"].includes(ownerOf(row));
         }
         const invalidate = !(opts && opts.invalidate === false);
         const expected = opts && opts.expected;
@@ -1266,15 +1371,6 @@
         }
     }
 
-    // Refs #3361: the mark of the account whose key is stored now, or null.
-    async function _sessionAccount() {
-        try {
-            return (await _crypto().sessionAccount?.()) || null;
-        } catch (_e) {
-            return null;
-        }
-    }
-
     async function _revalidateCachedClient(pk, request) {
         // Refs #1410 (a): gespeicherten Content-ETag lesen und als
         // ``If-None-Match`` mitschicken. Trifft er serverseitig, antwortet der
@@ -1286,9 +1382,6 @@
         const headers = { Accept: "application/json" };
         if (storedEtag) headers["If-None-Match"] = storedEtag;
 
-        // Refs #3361: the account this request is asked for. A refusal answers
-        // it, not one that signs in before the answer arrives.
-        const account = await _sessionAccount();
         let response;
         try {
             response = await fetch(_bundleUrl(pk), {
@@ -1330,7 +1423,7 @@
         // ist einer der wenigen erlaubten Loeschgruende fuer unsynced Arbeit
         // -> bewusst mit {force: true}, unveraendert gegenueber F-10.
         if (INVALIDATION_STATUSES.includes(response.status)) {
-            await removeOfflineClient(pk, { force: true, ownOnly: true, account: account });
+            await removeOfflineClient(pk, { force: true, ownOnly: true });
             return "purged";
         }
 
@@ -1457,13 +1550,21 @@
             ttl: bundle.ttl,
             schemaVersion: bundle.schema_version,
         }, _aad("facility", FACILITY_ROW_KEY));
+        // Refs #3330: the list of accounts of this copy for the shared row.
+        const roster = _isFacilitySchemaMismatch(bundle.schema_version) ? null :
+            await _narrowRoster(await _rosterRow(bundle.assignable_users, bundle.generated_at, bundle.expires_at));
 
         try {
             await db.transaction("rw", db.facility, async () => {
+                await _putRoster(roster);
                 await db.facility.put({
                     key: FACILITY_ROW_KEY,
                     lastSynced: now,
                     etag: etag || null,
+                    // Refs #3330: the server time, plaintext like the ETag. Its
+                    // presence also tells a copy written with the shared list of
+                    // accounts from one written before (`_currentRoster`).
+                    generatedAt: typeof bundle.generated_at === "string" ? bundle.generated_at : null,
                     data: envelope,
                 });
             });
@@ -1522,7 +1623,8 @@
             documentTypes: envelope.document_types || [],
             workitemDocumentTypes: envelope.workitem_document_types || [],
             workitemTypeRequired: envelope.workitem_document_type_required,
-            assignableUsers: envelope.assignable_users,
+            // Refs #3330: the shared list of accounts, not the one of this copy.
+            assignableUsers: (await _currentRoster()).users,
             features: envelope.features || null,
             navigation: envelope.navigation || null,
             userPk: envelope.user_pk || "",
@@ -1607,7 +1709,9 @@
             return "ratelimited";
         }
         if (INVALIDATION_STATUSES.includes(response.status)) {
-            await db.facility.delete(FACILITY_ROW_KEY);
+            // Refs #3330: the list of accounts goes with the copy. A person copy
+            // names nobody until the next fetch succeeds.
+            await db.facility.bulkDelete([FACILITY_ROW_KEY, ROSTER_ROW_KEY]);
             return "purged";
         }
         if (response.status === 304) {

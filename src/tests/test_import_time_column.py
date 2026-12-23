@@ -128,10 +128,6 @@ def test_repeated_hour_is_read_with_its_marker(run, language, clock, expected):
     [
         ("25.10.2026", "02:30", "dst_ambiguous"),
         ("25.10.2026", "03:00 Winterzeit", "invalid_time"),
-        ("25.10.2026", "02:30 Sommer", "dst_ambiguous"),
-        ("25.10.2026", "02:30 [Winterzeit]", "dst_ambiguous"),
-        ("25.10.2026", "02:30Winter", "dst_ambiguous"),
-        ("25.10.2026", "03:00 Winter", "invalid_time"),
         ("29.03.2026", "02:30", "dst_nonexistent"),
         ("29.03.2026", "02:30 Sommerzeit", "dst_nonexistent"),
         ("01.12.2026", "14:30 Winterzeit", "invalid_time"),

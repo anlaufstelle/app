@@ -16,12 +16,11 @@ from core.services.case.state_contract import CASE_WRITE_GONE_MESSAGE, lock_case
 from core.services.config import prefetch_block_ordered_fields
 from core.services.dynamic_data import (
     clean_dynamic_data,
-    keep_hidden_stored_values,
     prefetch_orphan_field_templates,
     resolve_entity_document_type,
 )
 from core.services.dynamic_protection import lock_dynamic_protection
-from core.services.entity_details import refuse_hidden_source_values, require_confirmed_type_loss
+from core.services.entity_details import require_confirmed_type_loss
 from core.services.form_state import require_form_state, sign_form_state
 from core.services.submitted_values import refuse_lost_values
 
@@ -205,17 +204,10 @@ def update_episode(episode, user, *, basis_token=None, confirm_data_loss=False, 
     if effective_type != locked.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:
-        raw_data = fields.get("data_json", locked.data_json)
-        if effective_type == locked.document_type:
-            # A field restricted since the form was checked keeps its value (Refs #3386).
-            raw_data = keep_hidden_stored_values(effective_type, user, raw_data, locked.data_json)
-        else:
-            # Like the form, refuse a type change that would drop a value the person may not read.
-            refuse_hidden_source_values(locked, effective_type, user)
         fields["data_json"] = clean_dynamic_data(
             locked.facility,
             effective_type,
-            raw_data,
+            fields.get("data_json", locked.data_json),
             entity_type=DocumentType.EntityType.EPISODE,
             entity_type_error=_EPISODE_DOCUMENT_TYPE_ERROR,
             old_data=locked.data_json,

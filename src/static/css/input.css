@@ -802,47 +802,6 @@
     .feed-row-by > [aria-hidden="true"] {
         display: none !important;
     }
-    /* The filters of the timeline (#3368): only the values that narrow the feed print. The select of
-       the document type holds the current one after a change without a page load, so it prints as text. */
-    .timeline-filters:not(:has([data-printed-filter], option:checked:not([value=""]))),
-    .timeline-doc-type:has(option[value=""]:checked) {
-        display: none !important;
-    }
-    .timeline-doc-type > select {
-        appearance: none;
-        field-sizing: content;
-        min-height: 0;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: none;
-        font-weight: 600;
-    }
-    /* A table that scrolls sideways on screen loses its right columns on paper (#3368). Smaller type,
-       less padding and wrapped cells make it fit; a value breaks inside a word only if it has to. */
-    [class*="overflow-x-auto"] {
-        overflow: visible !important;
-    }
-    [class*="overflow-x-auto"] th,
-    [class*="overflow-x-auto"] td {
-        padding-inline: 4px !important;
-        font-size: 11px !important;
-        letter-spacing: normal !important;
-        white-space: normal !important;
-        hyphens: auto;
-    }
-    [class*="overflow-x-auto"] th *,
-    [class*="overflow-x-auto"] td * {
-        font-size: inherit !important;
-        letter-spacing: inherit !important;
-        white-space: normal !important;
-    }
-    [class*="overflow-x-auto"] th {
-        overflow-wrap: break-word;
-    }
-    [class*="overflow-x-auto"] td {
-        overflow-wrap: anywhere;
-    }
     body {
         background: white !important;
     }

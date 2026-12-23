@@ -1,8 +1,0 @@
-{% load i18n %}
-{# zeitstrom-live-watch.js shows a copy below the header while an open input holds back the reload (Refs #3355). #}
-<template id="timeline-reload-notice">
-    <div data-testid="timeline-reload-notice" class="no-print flex flex-wrap items-center gap-3 bg-amber-50 border border-amber-200 rounded-[10px] p-3 mb-4 text-sm text-amber-800">
-        <p class="flex-1 basis-64">{% trans "Diese Seite ist nicht mehr aktuell, zum Beispiel nach einem Schichtwechsel. Bitte neu laden." %}</p>
-        <button type="button" data-timeline-reload class="btn-secondary min-h-[44px] md:min-h-9 px-3.5 font-semibold text-ink">{% trans "Neu laden" %}</button>
-    </div>
-</template>

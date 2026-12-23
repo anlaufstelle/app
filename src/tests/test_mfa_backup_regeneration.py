@@ -314,6 +314,6 @@ class TestTheFormAfterAnError:
 
         html = client.get("/mfa/backup-codes/", follow=True).content.decode()
 
-        assert "Backup-Codes werden nur bis zur Bestätigung angezeigt." in html
+        assert "Die Codes werden nur einmal angezeigt." in html
         assert not _panel_is_open(html)
         assert 'aria-invalid="true"' not in html

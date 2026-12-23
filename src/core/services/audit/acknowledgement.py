@@ -31,7 +31,6 @@ from core.services.audit.chain import (
     verify_chain,
 )
 from core.services.audit.helpers import audit_event
-from core.utils.deadlock import is_deadlock
 
 JUSTIFICATION_MAX_LENGTH = 1000
 
@@ -39,8 +38,8 @@ JUSTIFICATION_MAX_LENGTH = 1000
 # regular writer holds that lock only for its own insert.
 LOCK_TIMEOUT = "5s"
 
-# lock_not_available: the chain lock was not free within LOCK_TIMEOUT.
-_LOCK_NOT_AVAILABLE = "55P03"
+# lock_not_available (lock_timeout), deadlock_detected
+_BUSY_SQLSTATES = {"55P03", "40P01"}
 
 
 def clean_justification(justification) -> str:
@@ -116,9 +115,9 @@ def _error(code: str) -> ValidationError:
     return ValidationError(_("Dieser Bruch ist in der Kette nicht oder nicht mehr offen."), code="not_open")
 
 
-def _chain_busy(exc: OperationalError) -> bool:
-    """Whether the confirmation lost the chain lock to a writer: timed out waiting or broken out of a deadlock."""
-    return is_deadlock(exc) or getattr(exc.__cause__, "sqlstate", None) == _LOCK_NOT_AVAILABLE
+def _sqlstate(exc: OperationalError) -> str | None:
+    cause = exc.__cause__
+    return getattr(cause, "sqlstate", None) or getattr(cause, "pgcode", None)
 
 
 def acknowledge_chain_break(
@@ -184,7 +183,7 @@ def acknowledge_chain_break(
                 ip_address=ip_address,
             )
     except OperationalError as exc:
-        if not _chain_busy(exc):
+        if _sqlstate(exc) not in _BUSY_SQLSTATES:
             raise
         raise ValidationError(
             _("Die Kette wird gerade geschrieben, bitte gleich erneut bestätigen."), code="busy"

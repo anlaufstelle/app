@@ -240,7 +240,8 @@ describe("a page that is the same for every account", () => {
         });
 
         expect(await store.pageFacilityId()).toBe(OLD_FACILITY);
-        expect(await store.db.facility.count()).toBe(1);
+        // The copy and the shared list of accounts it wrote both stay (Refs #3330).
+        expect(await store.db.facility.toCollection().primaryKeys()).toEqual(["roster", "self"]);
     });
 
     it("belongs to the facility it was opened in after a sign-in elsewhere in another tab", async () => {

@@ -591,11 +591,7 @@ def build_zeitstrom_component_validator(
     projections = {
         "feed": lambda: _feed_projection(facility, user, state),
         "tally_counts": lambda: _tally_counts_projection(facility, user, state, summary=tally_summary),
-        # Only a reload renews the shift selection in the header, in the running shift as well (Refs #3355).
-        "tally_topology": lambda: (
-            _tally_topology_projection(facility, user, state, summary=tally_summary),
-            state.shift_choices,
-        ),
+        "tally_topology": lambda: _tally_topology_projection(facility, user, state, summary=tally_summary),
         "kpi": lambda: _kpi_projection(
             facility,
             user,
@@ -645,10 +641,9 @@ def build_zeitstrom_watch_snapshot(
     if state.is_handover:
         from core.services.case.handover_note import can_read_notes
 
-        component_names: tuple[str, ...] = ()
-        if "handover" in facility_features(facility):
-            # A reload renews the shift selection in the header, as in the feed (Refs #3355).
-            component_names = ("tally_topology", "handover_note") if can_read_notes(user) else ("tally_topology",)
+        component_names: tuple[str, ...] = (
+            ("handover_note",) if "handover" in facility_features(facility) and can_read_notes(user) else ()
+        )
     else:
         component_names = tuple(
             name

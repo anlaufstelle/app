@@ -45,10 +45,6 @@ pyyaml>=6.0
 urllib3>=2.8.0
 # Security fixes for image decoders and decompression limits (Refs #2638).
 pillow>=13.0.0
-# Transitive dependency of Django. 0.6.1 fixes CVE-2026-112307 (code injection
-# via the "php" output format) and GHSA-3r5h-5jcg-gmgg (quadratic format() on
-# unclosed quotes). It is also the final sqlparse release (Refs #3338).
-sqlparse>=0.6.1
 # Pin transitiver dep: WeasyPrint 70 nutzt CSS-Notes-Pseudoelemente (::note-call) in seinem
 # UA-Stylesheet; cssselect2 < 0.10 kennt sie nicht und loggt bei jedem PDF drei Warnungen.
 cssselect2>=0.10.1

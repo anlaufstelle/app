@@ -60,29 +60,6 @@ def changes_hidden_source_values(*, old_type_id, selected_type_id, old_data, vis
     return old_type_id != selected_type_id and bool(old_data.keys() - visible_old_data.keys())
 
 
-#: The code of the refusal below; a view shows it at the type field like the form does.
-HIDDEN_SOURCE_VALUES_CODE = "hidden_source_values"
-
-
-def refuse_hidden_source_values(record, document_type, user):
-    """Refuse a type change that would drop a stored value *user* may not read (Refs #3386).
-
-    The edit form decides this with :func:`changes_hidden_source_values` when it
-    is checked. A field can be restricted after that and before the caller holds
-    the facility's protection gate, so the service decides again on the locked
-    *record*. The answer is the one of the form; it names neither a field nor a
-    value.
-    """
-    if changes_hidden_source_values(
-        old_type_id=record.document_type_id,
-        selected_type_id=document_type.pk if document_type is not None else None,
-        old_data=record.data_json or {},
-        visible_old_data=visible_stored_details(record, user),
-    ):
-        refusal = ValidationError(_("Keine Berechtigung für diesen Dokumentationstyp."), code=HIDDEN_SOURCE_VALUES_CODE)
-        raise ValidationError({"document_type": refusal})
-
-
 def require_confirmed_type_loss(record, document_type, *, confirmed):
     """Require explicit consent for filled fields outside the target schema."""
     if record.document_type_id == (document_type.pk if document_type else None):

@@ -127,7 +127,6 @@ class ShiftHandoverNote(models.Model):
     # ``window_start``/``window_end`` sind das Schichtfenster selbst (Anzeige,
     # Nachvollziehbarkeit), ``editable_until`` das Ende der FOLGE-Schicht und
     # damit die einzige Grenze, gegen die Schreiben und Loeschen pruefen.
-    # A shift within the own one does not count as the following one (Refs #3355).
     # Aenderungen an Zeitfiltern wirken dadurch ausdruecklich **nicht**
     # rueckwirkend.
     window_start = models.DateTimeField(verbose_name=_("Schichtbeginn"))

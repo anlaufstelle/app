@@ -87,6 +87,17 @@
     // Refs #1520/#1499: das Facility-Bundle ist ein Singleton (genau eine
     // Facility pro Session) -> fixer Primaerkey, kein pk-Fan-out.
     const FACILITY_ROW_KEY = "self";
+    // Refs #3330: the accounts the facility may name, as the latest server copy
+    // of any kind lists them. Person copies and the facility copy are fetched
+    // one after the other and each of them may fail, so their own lists can
+    // disagree. Every stored copy writes this second row of `facility` when it
+    // is younger by server time (plaintext `generatedAt`, like the clients row);
+    // every reader takes the list from here. The row outlives the copy that
+    // wrote it, so removing a newer copy never brings back an older list. It
+    // goes with logout (`purgeAll`), with a facility copy refused by the server
+    // and once its own 48 hours are over (`purgeExpired`). No new table and no
+    // new schema version: `facility` is keyed by `key` already.
+    const ROSTER_ROW_KEY = "roster";
     // Refs #3349: a person request leaves a plaintext control row in `meta`
     // (key = prefix + person ID + random value, value = start time) until its
     // answer is stored or dropped. Removing the copy deletes these rows for the
@@ -308,11 +319,9 @@
      * key was replaced, so different marks alone prove nothing.
      *
      *   - "own": equal marks (the same server key, the same account), or the key
-     *     of this account opens the content or the seal.
+     *     opens the content or the seal, or the key of this account has ended.
      *   - "other": the marks differ and the key opens nothing.
-     *   - "unknown": no key, a key that runs out while it is tried, a key of
-     *     another account signed in meanwhile, a sign-in or a row without
-     *     marks, or a damaged row.
+     *   - "unknown": no key, a sign-in or a row without marks, or a damaged row.
      */
     async function _ownerOf(table, row, account) {
         const mark = _accountOf(row);
@@ -322,10 +331,11 @@
         if (!proof) return "other";
         const key = row[_primKeyName(table)];
         try {
-            const opened = await _openPayload(proof, row.data ? _aad(table, key) : _noticeAad(table, key));
-            return opened.account === account ? "own" : "unknown";
+            await _openPayload(proof, row.data ? _aad(table, key) : _noticeAad(table, key));
+            return "own";
         } catch (e) {
-            return e.name === "OtherAccountError" ? "other" : "unknown";
+            if (e.name === "OtherAccountError") return "other";
+            return e.name === "KeyEndedError" ? "own" : "unknown";
         }
     }
 
@@ -335,35 +345,17 @@
      * never ask for the key, and rows with the marks of this sign-in are not
      * opened: counting stays as cheap as before for everything but the entries
      * of somebody else.
-     *
-     * `asked` is the mark of the account an answer of the server was asked for
-     * (`null` without a key). Is another account signed in by now, or none, no
-     * row is that account's own.
      */
-    async function _owners(table, rows, asked) {
-        let account = rows.some(_accountOf) ? (await _crypto().sessionAccount?.()) || null : null;
-        if (asked !== undefined && (asked || null) !== account) account = null;
+    async function _owners(table, rows) {
+        const account = rows.some(_accountOf) ? await _crypto().sessionAccount?.() : null;
         const owners = new Map();
         for (const row of rows) owners.set(_rowId(table, row), await _ownerOf(table, row, account));
         return (row) => owners.get(_rowId(table, row)) || "unseen";
     }
 
-    /*
-     * Refs #3361: the one rule for deleting or discarding unsent work, for any
-     * other decision about it and for showing the notice of a lost entry. An
-     * entry with marks only if it is proven to be own; "unknown", "other" and
-     * "unseen" keep it, whatever happens meanwhile. An entry without marks was
-     * written before they existed and is treated as before.
-     */
-    function _mayRemove(row, owner) {
-        if (owner === "unseen") return false;
+    // A notice with a mark is shown to the account that lost the entry and to nobody else.
+    function _ownNotice(row, owner) {
         return !_accountOf(row) || owner === "own";
-    }
-
-    // Which of `rows` may be removed (see `_mayRemove` and `_owners` for `asked`).
-    async function _removable(table, rows, asked) {
-        const ownerOf = await _owners(table, rows, asked);
-        return (row) => _mayRemove(row, ownerOf(row));
     }
 
     function _otherAccountError() {
@@ -435,9 +427,9 @@
         const notices = [];
         for (const table of ["events", "queue"]) {
             const rows = await db[table].where("localStatus").equals("dead").filter(_isNotice).toArray();
-            const own = await _removable(table, rows);
+            const ownerOf = await _owners(table, rows);
             for (const row of rows) {
-                if (!own(row)) continue;
+                if (!_ownNotice(row, ownerOf(row))) continue;
                 notices.push({
                     table: table,
                     key: row[_primKeyName(table)],
@@ -455,18 +447,17 @@
         if (table !== "events" && table !== "queue") throw new Error("NoNoticeTable");
         const row = await db[table].get(key);
         if (!_isNotice(row)) return;
-        if (!(await _removable(table, [row]))(row)) throw _otherAccountError();
+        if (!_ownNotice(row, (await _owners(table, [row]))(row))) throw _otherAccountError();
         await db[table].where(_primKeyName(table)).equals(key).filter(_isNotice).delete();
     }
 
     /*
      * Refs #3361: a decision about an entry belongs to the account that wrote
-     * it. A tab that stayed open still shows it after somebody else signed in,
-     * or after the key ran out (see `_mayRemove`).
+     * it. A tab that stayed open still shows it after somebody else signed in.
      */
     async function assertOwnRow(table, key) {
         const row = await db[table].get(key);
-        if (row && !(await _removable(table, [row]))(row)) throw _otherAccountError();
+        if (row && (await _owners(table, [row]))(row) === "other") throw _otherAccountError();
     }
 
     /*
@@ -656,6 +647,29 @@
         // Unsynced Events dieses Klienten ueberleben (Refs #1353, siehe
         // removeOfflineClient).
         await purgeExpiredBundles(ts);
+        await _purgeExpiredRoster(ts);
+    }
+
+    /*
+     * Refs #3330: the list of accounts goes once its 48 hours are over, like the
+     * copy it came from. An older list does not come back in its place: readers
+     * take nothing but this row. Without a key it stays until one is loaded; a
+     * row the current key cannot open goes as well (#576/F-03).
+     */
+    async function _purgeExpiredRoster(ts) {
+        const row = await db.facility.get(ROSTER_ROW_KEY);
+        if (!row) return;
+        try {
+            const roster = await _crypto().decryptPayload(row.data, _aad("facility", ROSTER_ROW_KEY));
+            if (!_isExpired(roster.expiresAt, ts)) return;
+        } catch (e) {
+            if (_isTransientDecryptError(e)) return;
+        }
+        await db.transaction("rw", db.facility, async () => {
+            const current = await db.facility.get(ROSTER_ROW_KEY);
+            // Stored again while this one was checked: the newer list stays.
+            if (current && current.data.iv === row.data.iv) await db.facility.delete(ROSTER_ROW_KEY);
+        });
     }
 
     /*
@@ -996,6 +1010,7 @@
         _isQuotaError,
         _UNSYNCED_EVENT_STATUS,
         FACILITY_ROW_KEY,
+        ROSTER_ROW_KEY,
         FACILITY_BUNDLE_SCHEMA_VERSION,
         CLIENT_REQUEST_PREFIX,
         putEncrypted,
@@ -1003,7 +1018,6 @@
         listDecrypted,
         purgeExpired,
         _owners,
-        _removable,
         _openPayload,
         _replaceCheck,
         assertOwnRow,

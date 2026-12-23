@@ -91,16 +91,12 @@ class UserAccessCreateView(FacilityAdminRequiredMixin, RequireSudoModeMixin, _No
         form = self._form(request, request.POST)
         if not form.is_valid():
             return render(request, self.template_name, {"form": form, "is_create": True})
-        try:
-            result = create_invited_user(
-                facility=request.current_facility,
-                actor=request.user,
-                ip_address=get_client_ip(request),
-                **form.cleaned_data,
-            )
-        except ValidationError as exc:
-            form.add_error(None, exc)
-            return render(request, self.template_name, {"form": form, "is_create": True})
+        result = create_invited_user(
+            facility=request.current_facility,
+            actor=request.user,
+            ip_address=get_client_ip(request),
+            **form.cleaned_data,
+        )
         if result.sent:
             messages.success(request, _("Zugang wurde angelegt und die Einladung versendet."))
         else:

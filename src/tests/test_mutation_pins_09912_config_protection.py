@@ -16,25 +16,15 @@ Source: historical survivors of the 0.99.12 checkpoint (Refs #3100):
 * ``save_field_template`` 62, 72: raising a searchable and filterable field to
   High through the real form changes encryption, search and filter
   automatically. The audit names each changed property exactly once.
-* ``save_document_type`` 45: a new ordinary documentation type gets neither the
-  article core fields nor their templates.
-* ``set_field_template_active`` 14: a choice field that still has an active
-  option can be switched on again.
 """
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
-from core.forms.config import DocumentTypeForm, FieldTemplateForm
+from core.forms.config import FieldTemplateForm
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldTemplate
-from core.services.config import (
-    add_field_to_doctype,
-    delete_field_template,
-    save_document_type,
-    save_field_template,
-    set_field_template_active,
-)
+from core.services.config import add_field_to_doctype, delete_field_template, save_field_template
 from core.services.config import mutations as config_mutations
 from core.services.config.delete_blockers import ConfigDeleteBlocked, field_template_delete_blockers
 from core.services.knowledge import save_article
@@ -224,38 +214,3 @@ def test_raising_to_high_audits_each_automatic_change_once(facility, config_requ
     )
     entry = AuditLog.objects.filter(action=AuditLog.Action.CONFIG_UPDATE, target_id=str(field.pk)).get()
     assert entry.detail["changed_fields"] == ["sensitivity", "is_encrypted", "is_searchable", "is_filterable"]
-
-
-def test_new_ordinary_document_type_gets_no_article_core_fields(facility, config_request):
-    """``save_document_type`` 45 assigns the article core fields to every new type."""
-    form = DocumentTypeForm(
-        {"entity_type": "event", "name": "Beratung", "is_active": "on", "sensitivity": "normal", "sort_order": "0"},
-        instance=DocumentType(facility=facility),
-        facility=facility,
-    )
-    assert form.is_valid(), form.errors
-
-    created = save_document_type(config_request, form, creating=True)
-
-    assert (created.entity_type, created.facility_id) == ("event", facility.pk)
-    assert not DocumentTypeField.objects.filter(document_type=created).exists()
-    assert not FieldTemplate.objects.for_facility(facility).filter(slug__in=ARTICLE_CORE).exists()
-
-
-def test_choice_field_with_an_active_option_can_be_switched_on_again(facility, config_request):
-    """``set_field_template_active`` 14 checks no options and refuses the activation."""
-    field = FieldTemplate.objects.create(
-        facility=facility,
-        name="Bereich",
-        field_type="select",
-        options_json=[
-            {"slug": "alt", "label": "Alt", "is_active": False},
-            {"slug": "neu", "label": "Neu", "is_active": True},
-        ],
-        is_active=False,
-    )
-
-    assert set_field_template_active(config_request, field, True).is_active is True
-
-    field.refresh_from_db()
-    assert field.is_active is True

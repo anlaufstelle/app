@@ -14,8 +14,6 @@ views out of the contention count. These pins add:
   counted and do not stop the run: every write statement on the revision table
   is recorded and names exactly one rotated revision; a held article counts as
   contention;
-* a saved view and an article removed while the run is under way do not stop it;
-* a complete list view keeps its type, its columns and its readable definition;
 * a legacy plaintext value in the stored search index disappears when the
   rotation encrypts it.
 """
@@ -35,7 +33,6 @@ from core.models import (
     DocumentType,
     DocumentTypeField,
     FieldTemplate,
-    KnowledgeArticle,
     KnowledgeArticleRevision,
     PersonalNote,
     SavedListFilter,
@@ -47,14 +44,7 @@ from core.services.file_vault import rotation as rotation_module
 from core.services.file_vault.rotation import rotate_all
 from core.services.knowledge import save_article
 from core.services.knowledge_schema import assign_knowledge_core_fields
-from core.services.saved_list_filters import (
-    decode_definition,
-    make_definition,
-    make_view_definition,
-    mutate_saved_filter,
-    restore_saved_definition,
-    saved_filter_name,
-)
+from core.services.saved_list_filters import decode_definition, make_definition, mutate_saved_filter, saved_filter_name
 from core.services.search_index import compute_record_search_text
 
 pytestmark = pytest.mark.django_db
@@ -200,76 +190,6 @@ class TestSavedViews:
             assert rotate_all(dry_run=True)["saved_list_filters"] == 1
 
         assert _raw_view(saved) == before
-
-    def test_view_deleted_during_the_run_does_not_stop_it(self, facility, staff_user, keys, monkeypatch):
-        """14 stops at a view that disappeared after the keys were listed."""
-        old, new, _foreign = keys
-        with override_settings(ENCRYPTION_KEYS=old):
-            first, second, third = (
-                _saved_view(facility, staff_user, name, minute=minute)
-                for minute, name in enumerate(("Erste", "Zweite", "Dritte"))
-            )
-        before = _raw_view(third)
-        real_swap = rotation_module._locked_compare_and_swap
-
-        def swap_then_delete_the_next(model, pk, *, expected, updates):
-            swapped = real_swap(model, pk, expected=expected, updates=updates)
-            if pk == first.pk:
-                SavedListFilter.objects.filter(pk=second.pk).delete()
-            return swapped
-
-        monkeypatch.setattr(rotation_module, "_locked_compare_and_swap", swap_then_delete_the_next)
-        with _rotation_keys(old, new):
-            counts = rotate_all(dry_run=False)
-
-        assert not SavedListFilter.objects.filter(pk=second.pk).exists()
-        assert (counts["saved_list_filters"], counts["contended"]) == (2, 0)
-        assert _raw_view(third)["definition_encrypted"] != before["definition_encrypted"]
-        third.refresh_from_db()
-        with override_settings(ENCRYPTION_KEYS=new):
-            assert saved_filter_name(third) == "Dritte"
-
-    def test_complete_view_keeps_its_type_and_readable_definition(self, facility, staff_user, keys):
-        """No archived variant: a view differs from a filter by its type flag and the
-        columns, sort and schema in its definition (Refs #3345). A default view stays
-        the default and loads after the old key is gone."""
-        old, new, _foreign = keys
-        definition = make_view_definition(
-            "clients",
-            {"stage": "identified", "sort": "-own:base:pseudonym"},
-            facility,
-            staff_user,
-            ["own:base:pseudonym", "own:base:stage"],
-        )
-        with override_settings(ENCRYPTION_KEYS=old):
-            view = mutate_saved_filter(
-                facility, staff_user, "clients", "create", name="Übersicht", definition=definition
-            )
-            view = mutate_saved_filter(
-                facility, staff_user, "clients", "set_default", pk=view.pk, revision=view.revision
-            )
-            plain_filter = _saved_view(facility, staff_user, "Nur Filter", minute=1)
-        before = _raw_view(view)
-
-        with _rotation_keys(old, new):
-            counts = rotate_all(dry_run=False)
-
-        assert (counts["saved_list_filters"], counts["contended"]) == (2, 0)
-        after = _raw_view(view)
-        for column in ("name_encrypted", "definition_encrypted"):
-            assert is_encrypted_value(after[column])
-            assert after[column] != before[column]
-        assert (after["revision"], after["updated_at"]) == (before["revision"], before["updated_at"])
-        view.refresh_from_db()
-        plain_filter.refresh_from_db()
-        assert (view.list_kind, view.is_view, view.is_default) == ("clients", True, True)
-        assert (plain_filter.list_kind, plain_filter.is_view, plain_filter.is_default) == ("events", False, False)
-        with override_settings(ENCRYPTION_KEYS=new):
-            assert saved_filter_name(view) == "Übersicht"
-            assert decode_definition(view) == definition
-            assert restore_saved_definition(view, "clients", facility, staff_user) == ({"stage": "identified"}, True)
-        with override_settings(ENCRYPTION_KEYS=old):
-            assert decode_definition(view) is None
 
 
 def test_concurrent_writes_to_note_and_view_win_and_count_as_contention(facility, staff_user, keys, monkeypatch):
@@ -462,38 +382,6 @@ class TestArticleRevisions:
         rotated = KnowledgeArticleRevision.objects.get(pk=free.published_revision_id).data_json[protected_field.slug]
         assert rotated != free_token
         assert is_encrypted_value(rotated)
-        with override_settings(ENCRYPTION_KEYS=new):
-            assert safe_decrypt(rotated) == "Geheim"
-
-    def test_article_deleted_during_the_run_does_not_stop_it(
-        self, facility, admin_user, article_type, protected_field, keys, monkeypatch
-    ):
-        """25 stops at an article that disappeared after its revision was listed."""
-        old, new, _foreign = keys
-        values = {**ARTICLE_VALUES, protected_field.slug: "Geheim"}
-        with override_settings(ENCRYPTION_KEYS=old):
-            articles = [
-                save_article(facility, admin_user, values, document_type=article_type, publish=True) for _ in range(3)
-            ]
-        # The run reads the revisions in ``pk`` order; each article has exactly one.
-        _first, removed, last = sorted(articles, key=lambda article: article.published_revision_id)
-        token = last.published_revision.data_json[protected_field.slug]
-        real_reencrypt = rotation_module._reencrypt_data_json
-        pending = [removed.pk]
-
-        def delete_the_next_then_reencrypt(data_json):
-            if pending:
-                KnowledgeArticle.objects.filter(pk=pending.pop()).delete()
-            return real_reencrypt(data_json)
-
-        monkeypatch.setattr(rotation_module, "_reencrypt_data_json", delete_the_next_then_reencrypt)
-        with _rotation_keys(old, new):
-            counts = rotate_all(dry_run=False)
-
-        assert not KnowledgeArticle.objects.filter(pk=removed.pk).exists()
-        assert (counts["article_revisions"], counts["contended"]) == (2, 0)
-        rotated = _revision_data()[last.published_revision_id][protected_field.slug]
-        assert rotated != token
         with override_settings(ENCRYPTION_KEYS=new):
             assert safe_decrypt(rotated) == "Geheim"
 

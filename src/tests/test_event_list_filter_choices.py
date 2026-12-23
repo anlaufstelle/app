@@ -11,15 +11,13 @@ from uuid import uuid4
 
 import pytest
 from django.urls import reverse
-from django.utils.translation import gettext, override
 
 from core.models import Case, Client, Event
-from core.services.events.list_filters import event_filter_cases, event_filter_clients, event_list_options
+from core.services.events.list_filters import event_list_options
 
 pytestmark = pytest.mark.django_db
 
 LIMIT = 30
-MORE_HEADER = "X-More-Results"
 
 
 def _people(facility, user, count, prefix="Wahl"):
@@ -180,27 +178,6 @@ class TestListPage:
         assert b"Nur Fachkraft" not in response.content
         assert response.context["cases"] == []
 
-    @pytest.mark.parametrize("module", ["clients", "cases"])
-    def test_direct_link_of_a_disabled_module_shows_no_name(
-        self, client, facility, staff_user, sample_event, settings_obj, module
-    ):
-        case = Case.objects.create(facility=facility, client=sample_event.client, title="Winterquartier")
-        params = {"clients": {"client": str(sample_event.client_id)}, "cases": {"case": str(case.pk)}}[module]
-        name = next(iter(params))
-        enabled = _list(client, staff_user, params)
-        assert enabled.context["filters"][name] == params[name]
-        assert len(enabled.context[module]) == 1
-
-        setattr(settings_obj, f"feature_{module}", False)
-        settings_obj.save(update_fields=[f"feature_{module}"])
-        response = _list(client, staff_user, params)
-        assert response.status_code == 200
-        assert name not in response.context["filters"]
-        assert response.context[module] == []
-        body = response.content.decode()
-        assert f'id="event-{name}-search"' not in body
-        assert {"clients": sample_event.client.pseudonym, "cases": case.title}[module] not in body
-
 
 class TestOptionResolution:
     def test_options_resolve_only_the_requested_person_and_case(self, facility, staff_user):
@@ -219,76 +196,6 @@ class TestOptionResolution:
         with django_assert_num_queries(0):
             assert options["clients"] == []
             assert options["cases"] == []
-
-
-class TestDisabledModule:
-    """The choices themselves are empty, whichever view or link asks for them."""
-
-    @pytest.mark.parametrize("disabled", ["feature_clients", "feature_cases"])
-    def test_choices_of_a_disabled_module_are_empty(self, facility, staff_user, settings_obj, disabled):
-        person = _people(facility, staff_user, 1)[0]
-        case = _cases(facility, [person], staff_user)[0]
-        assert list(event_filter_clients(facility)) == [person]
-        assert list(event_filter_cases(facility, staff_user)) == [case]
-
-        setattr(settings_obj, disabled, False)
-        settings_obj.save(update_fields=[disabled])
-        facility.refresh_from_db()
-        # Cases belong to people: without the person module there is no case choice either.
-        assert list(event_filter_clients(facility)) == ([] if disabled == "feature_clients" else [person])
-        assert list(event_filter_cases(facility, staff_user)) == []
-
-
-class TestTruncatedHits:
-    """Beyond the limit the answer says that there are more hits, without a number (Refs #3343)."""
-
-    @pytest.mark.parametrize(("count", "more"), [(LIMIT, False), (LIMIT + 1, True)])
-    @pytest.mark.parametrize("kind", ["clients", "cases"])
-    @pytest.mark.parametrize("query", ["", "wahl"], ids=["all", "searched"])
-    def test_more_hits_than_the_limit_are_announced(self, client, facility, staff_user, kind, count, more, query):
-        people = _people(facility, staff_user, count)
-        if kind == "cases":
-            _cases(facility, people, staff_user, prefix="Wahl")
-        response = _search(client, staff_user, kind, query)
-        assert len(_labels(response)) == LIMIT
-        assert response.headers.get(MORE_HEADER) == ("1" if more else None)
-
-    @pytest.mark.parametrize("kind", ["clients", "cases"])
-    def test_hidden_records_do_not_announce_more_hits(self, client, facility, staff_user, second_facility, kind):
-        people = _people(facility, staff_user, LIMIT + 1)
-        foreign = _people(second_facility, staff_user, 2)
-        if kind == "cases":
-            cases = _cases(facility, people, staff_user, prefix="Wahl")
-            _cases(second_facility, foreign, staff_user, prefix="Wahl")
-            Case.objects.filter(pk=cases[0].pk).update(is_deleted=True)
-        else:
-            Client.objects.filter(pk=people[0].pk).update(is_deleted=True)
-        response = _search(client, staff_user, kind, "Wahl")
-        assert len(_labels(response)) == LIMIT
-        assert MORE_HEADER not in response.headers
-
-    def test_hint_is_an_announced_text_outside_the_hit_list(self, client, staff_user, sample_event):
-        body = _list(client, staff_user).content.decode()
-        for name in ("client", "case"):
-            field = body[body.index(f'data-field-id="event-{name}"') :]
-            hint = re.search(r'<div role="status"[^>]*>\s*<p x-show="showsMoreHint"[^>]*>([^<]*)</p>\s*</div>', field)
-            assert hint, name
-            assert hint.group(1).strip() == "Weitere Treffer vorhanden, bitte die Suche verfeinern."
-            # Placed before the list: the hint is no option and never inside the listbox.
-            assert hint.end() < field.index('role="listbox"')
-        with override("en"):
-            assert gettext("Weitere Treffer vorhanden, bitte die Suche verfeinern.") == (
-                "More matches available, please refine the search."
-            )
-
-
-@pytest.mark.parametrize("query", ["\x00", "Wahl\x00", "\x00Wahl"], ids=["only", "after", "before"])
-@pytest.mark.parametrize("kind", ["clients", "cases"])
-def test_nul_in_the_search_finds_nothing(client, facility, staff_user, kind, query):
-    """PostgreSQL text holds no NUL, so the search has no hit instead of a server error (Refs #3343)."""
-    _cases(facility, _people(facility, staff_user, 2), staff_user, prefix="Wahl")
-    response = _search(client, staff_user, kind, query)
-    assert _labels(response) == []
 
 
 class TestClientSearch:

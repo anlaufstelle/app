@@ -951,9 +951,7 @@ class TestPrecachedShellBumpGuard:
     # Refs #3386: the person record shows an earlier entry its field can no longer hold;
     # v104 has not shipped yet, so only this hash moves.
     # Refs #3386: the conflict list names the billable mark of a contact; only this hash moves.
-    # Refs #3368: the offline timeline leaves "Kontakt dokumentieren" off paper; v104
-    # has not shipped yet, so only this hash moves.
-    _PINNED_SHELL_HASH = "2ed9752dcdf554777d45837c4a7c120ad77e8f9d090fde072abc98d15fc47367"
+    _PINNED_SHELL_HASH = "157d65f309bfe7bae6e34cb9f0819dc47881d97fc49a269e0b4afee1935ff643"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

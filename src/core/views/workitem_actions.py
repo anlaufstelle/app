@@ -57,7 +57,7 @@ from core.views._offline_replay import (
     saved_confirmation,
 )
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
-from core.views._removed_fields import ask_about_removed_fields, withdraw_restricted_details
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -500,8 +500,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                 # Person, die seit der Formularpruefung geloescht wurde): als
                 # Formularfehler zeigen — der Offline-Abgleich bekommt darueber
                 # die 422-Antwort unten, statt dass die Anlage mit 500 endet.
-                withdraw_restricted_details(request, form, submitted)
-                add_dynamic_service_errors(form, exc, form.details_restricted)
+                add_dynamic_service_errors(form, exc)
             else:
                 # Erfolgreich angelegt → Ergebnis unter dem Idempotenz-Schlüssel
                 # merken, damit ein späterer Replay (#1329) hier oben kurzschließt
@@ -658,9 +657,8 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
             except ValidationError as e:
                 if _wants_raw_json_response(request) and isinstance(e, ActiveLegalHoldError):
                     return _workitem_hold_response(e)
-                withdraw_restricted_details(request, form, submitted, record=stored_workitem)
                 if hasattr(e, "error_dict"):
-                    add_dynamic_service_errors(form, e, form.details_restricted)
+                    add_dynamic_service_errors(form, e)
                 elif wants_json:
                     # Keep version conflicts distinct from invalid field input.
                     workitem.refresh_from_db()

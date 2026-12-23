@@ -496,8 +496,6 @@
         // den direkten Aufruf aus dem ``_userRequestedReload``-Pfad ab, ohne
         // den bestehenden Guard in ``_reloadIfSafe`` zu duplizieren.
         if (_logoutNavInFlight()) return;
-        // Ask before the reload counts as done, so the button works again after a "no" (Refs #3355).
-        if (window.unsavedInput && !window.unsavedInput.confirmLeaving()) return;
         reloaded = true;
         window.location.reload();
     }
@@ -520,7 +518,7 @@
             _doReload();
             return;
         }
-        if (_dirty || _requestInFlight() || (window.unsavedInput && window.unsavedInput.exists())) {
+        if (_dirty || _requestInFlight()) {
             _showUpdatePrompt(_registration);
             return;
         }

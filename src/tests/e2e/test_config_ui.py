@@ -19,15 +19,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import (
-    SEED_PASSWORD,
-    _remove_doctype,
-    _remove_doctypes_with_templates,
-    django_shell,
-    do_real_login,
-    enter_sudo_mode,
-    track_console_errors,
-)
+from ._helpers import SEED_PASSWORD, _remove_doctype, django_shell, do_real_login, enter_sudo_mode, track_console_errors
 
 pytestmark = pytest.mark.e2e
 
@@ -57,6 +49,17 @@ _DETAIL_RE = re.compile(r"/config/document-types/([0-9a-f-]+)/$")
 def _cfg_name(kind: str) -> str:
     """Eindeutiger Wegwerf-Name mit ``E2E-CFG``-Präfix."""
     return f"E2E-CFG-{kind}-{uuid.uuid4().hex[:6]}"
+
+
+def _settle_after_delete(page) -> None:
+    """Den Redirect nach einem Loesch-Submit zu Ende laufen lassen (Refs #2324).
+
+    Siehe die Aufraeum-Konvention oben: ohne dieses Nachlaufen verlaesst der
+    Test seine Page mitten im Dokumentwechsel, und der Abbau der Page-Fixture
+    haengt sporadisch in ``context.storage_state()``.
+    """
+    page.wait_for_url(re.compile(r"/config/field-templates/$"))
+    page.wait_for_load_state("load")
 
 
 @pytest.fixture(scope="class")
@@ -738,7 +741,7 @@ class TestFieldTemplateCrud:
     def _row(self, page, name):
         return page.locator(f'[data-testid="fieldtemplate-row"]:has-text("{name}")')
 
-    def test_fieldtemplate_create_toggle_delete(self, config_editor_page, base_url, e2e_env):
+    def test_fieldtemplate_create_toggle_delete(self, config_editor_page, base_url):
         page = config_editor_page
         name = _cfg_name("FT")
         expected_slug = name.lower()  # keine Umlaute → slugify == lower()
@@ -788,9 +791,22 @@ class TestFieldTemplateCrud:
             expect(self._row(page, name)).to_have_count(0, timeout=10000)
         finally:
             if created:
-                _remove_doctypes_with_templates(e2e_env, [], [name])
+                # Best-effort: verwaiste Wegwerf-Vorlage entfernen (nur falls der
+                # Test vor dem Löschen abbrach).
+                try:
+                    page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
+                    link = self._row(page, name).locator('[data-testid="fieldtemplate-delete-link"]')
+                    if link.count():
+                        link.click()
+                        page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]+/delete/$"))
+                        btn = page.locator('[data-testid="fieldtemplate-delete-confirm"]')
+                        if btn.is_enabled():
+                            btn.click()
+                            _settle_after_delete(page)
+                except Exception:
+                    pass
 
-    def test_select_options_editor_roundtrip_and_expert_validation(self, config_editor_page, base_url, e2e_env):
+    def test_select_options_editor_roundtrip_and_expert_validation(self, config_editor_page, base_url):
         """Zeileneditor → Persistenz → Expertinnen-Fallback (#1875).
 
         Der Ablauf wurde vor diesem E2E-Test manuell auf Port 8844 geprüft.
@@ -841,7 +857,16 @@ class TestFieldTemplateCrud:
             assert errors == [], f"Konsolen-Errors im Auswahloptionen-Editor: {errors}"
         finally:
             if created:
-                _remove_doctypes_with_templates(e2e_env, [], [name])
+                try:
+                    page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
+                    link = self._row(page, name).locator('[data-testid="fieldtemplate-delete-link"]')
+                    if link.count():
+                        link.click()
+                        page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]+/delete/$"))
+                        page.locator('[data-testid="fieldtemplate-delete-confirm"]').click()
+                        _settle_after_delete(page)
+                except Exception:
+                    pass
 
     def test_field_template_dependencies_keep_draft_values(self, config_editor_page, base_url):
         page = config_editor_page

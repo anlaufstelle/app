@@ -1,5 +1,4 @@
 {% load i18n %}
 <p id="knowledge-editorial-status" role="status" aria-live="polite" class="px-3 py-2 text-[13px] text-ink-soft"{% if partial %} hx-swap-oob="innerHTML"{% endif %}>
     {% blocktrans count count=result_count %}{{ count }} Artikel gefunden.{% plural %}{{ count }} Artikel gefunden.{% endblocktrans %}
-    {% if empty_list_reasons %}<span class="sr-only">{{ empty_list_reasons|join:" " }}</span>{% endif %}
 </p>

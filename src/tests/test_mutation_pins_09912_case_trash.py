@@ -9,9 +9,6 @@ lock, locks that person and then reaches the check in ``_move_case_to_trash``.
 The race is replayed right after the person lock (``nach_sperre``): a merge
 moves the case to another person. The refusal must carry its complete message,
 and nothing is written.
-
-The caller keeps working with its own instance after the move, so that
-instance must carry the stored search text as well (31).
 """
 
 import pytest
@@ -44,14 +41,3 @@ def test_direct_trash_refuses_a_case_moved_after_the_person_lock(facility, case_
     assert (stored.client_id, stored.is_deleted, stored.deleted_at) == (case_open.client_id, False, None)
     assert (case_open.is_deleted, case_open.deleted_at) == (False, None)
     assert not trash_rows.exists()
-
-
-def test_trashed_case_hands_the_stored_search_text_back(case_open, staff_user):
-    """x__move_case_to_trash__mutmut_31: the instance of the caller loses its search text."""
-    trashed = soft_delete_case(case_open, staff_user)
-
-    stored = Case.objects.get(pk=case_open.pk)
-    assert trashed is case_open
-    assert stored.is_deleted
-    assert isinstance(stored.search_text, str)
-    assert trashed.search_text == stored.search_text

@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager, nullcontext
+from collections.abc import Callable
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Literal
 
 from django.core.exceptions import PermissionDenied
-from django.db import OperationalError, transaction
+from django.db import transaction
 from django.utils.translation import gettext as _
 
 from core.models import AuditLog, User
@@ -17,7 +17,6 @@ from core.packages.catalog import list_packages
 from core.packages.loader import PackageLoadError, PackageReport, load_package
 from core.services.audit import audit_event, log_audit_event
 from core.services.dynamic_protection import ConfigurationRewriteTimeoutError, interactive_configuration_rewrite
-from core.utils.deadlock import is_deadlock
 
 if TYPE_CHECKING:
     from django.http import HttpRequest
@@ -162,26 +161,6 @@ def apply_package_from_command(
     )
 
 
-@contextmanager
-def _recorded_when_aborted(write_rejection: Callable[[], None]) -> Iterator[None]:
-    """Record a run the database aborted at its own entry, when nothing of it is left (Refs #3359).
-
-    An error of the import itself is recorded inside the transaction and raised
-    behind it, so it does not come through here. The deadlock wins over a
-    failure to write its entry, which is logged.
-    """
-    try:
-        yield
-    except OperationalError as exc:
-        if is_deadlock(exc):
-            try:
-                with transaction.atomic():
-                    write_rejection()
-            except Exception:
-                logger.exception("CONFIG_IMPORT entry for an aborted package import could not be written")
-        raise
-
-
 def _apply_and_audit(
     facility: Facility,
     package: Package,
@@ -207,8 +186,7 @@ def _apply_and_audit(
     written either (for instance a facility the RLS context does not allow, or
     a detail the strict audit policy refuses), the original error wins and the
     audit failure is logged. ``BaseException`` such as a keyboard interrupt is
-    not caught: everything is rolled back and no entry is written. A run the
-    database aborts at its own entry is recorded behind the rollback (Refs #3359).
+    not caught: everything is rolled back and no entry is written.
     """
     checksum = _validated_checksum(source_sha256)
     backup = _validated_checksum(backup_sha256) if backup_sha256 is not None else None
@@ -216,26 +194,7 @@ def _apply_and_audit(
         raise ValueError("Expected a shipped catalog package name")
     error: Exception | None = None
     unexpected = False
-
-    def write_import_audit(report: PackageReport, *, rejected: bool) -> None:
-        _write_import_audit(
-            write_audit,
-            report,
-            checksum=checksum,
-            backup=backup,
-            catalog_name=catalog_name,
-            on_existing=on_existing,
-            apply_retention=apply_retention,
-            rejected=rejected,
-        )
-
-    # The import page records an aborted run itself, behind its own transaction (``audit_aborted_import``).
-    when_aborted = (
-        nullcontext()
-        if interactive or dry_run
-        else _recorded_when_aborted(lambda: write_import_audit(PackageReport(dry_run=False), rejected=True))
-    )
-    with when_aborted, transaction.atomic():
+    with transaction.atomic():
         try:
             if object_limit is not None and _object_count(package) > object_limit:
                 rejected = PackageReport(dry_run=dry_run)
@@ -275,7 +234,16 @@ def _apply_and_audit(
         if not dry_run:
             try:
                 with transaction.atomic():
-                    write_import_audit(report, rejected=error is not None)
+                    _write_import_audit(
+                        write_audit,
+                        report,
+                        checksum=checksum,
+                        backup=backup,
+                        catalog_name=catalog_name,
+                        on_existing=on_existing,
+                        apply_retention=apply_retention,
+                        rejected=error is not None,
+                    )
             except Exception:
                 if not unexpected:
                     raise

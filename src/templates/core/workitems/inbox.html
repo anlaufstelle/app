@@ -212,16 +212,15 @@ vollzuschreiben.
         </form>
 
         {# Zuweisen #}
-        <form method="post" novalidate action="{% url 'core:workitem_bulk_assign' %}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}" class="flex items-center gap-2 min-w-0" @submit="syncFilters">
+        <form method="post" novalidate action="{% url 'core:workitem_bulk_assign' %}{% if workitem_view_query %}?{{ workitem_view_query }}{% endif %}" class="flex items-center gap-2" @submit="syncFilters">
             {% csrf_token %}
             <template x-for="id in selected" :key="id">
                 <input type="hidden" name="workitem_ids" :value="id">
             </template>
             {% include "core/workitems/partials/_bulk_filter_fields.html" %}
-            <label class="text-[13px] text-ink-soft" for="bulk-assign">{% trans "Zuweisen" %}</label>
-            <select id="bulk-assign" name="assigned_to" aria-required="true" class="min-w-0 min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft">
-                <option value="">{% trans "— Bitte auswählen —" %}</option>
-                <option value="{{ assign_nobody }}">{% trans "Zuweisung entfernen" %}</option>
+            <label class="sr-only" for="bulk-assign">{% trans "Zuweisen" %}</label>
+            <select id="bulk-assign" name="assigned_to" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft">
+                <option value="">{% trans "Zuweisung entfernen" %}</option>
                 {% for u in assignable_users %}
                 <option value="{{ u.pk }}">{{ u }}</option>
                 {% endfor %}

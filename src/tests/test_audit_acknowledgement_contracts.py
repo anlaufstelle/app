@@ -3,7 +3,6 @@
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection
-from psycopg import errors
 
 from core.models import AuditLog
 from core.services.audit import audit_event
@@ -52,18 +51,15 @@ def test_unrecognised_fingerprint_takes_precedence_over_a_changed_predecessor(fa
     assert not AuditLog.objects.filter(action=AuditLog.Action.AUDIT_CHAIN_BREAK_ACKNOWLEDGED).exists()
 
 
+class LegacyDriverError(Exception):
+    """The older PostgreSQL driver reports deadlock_detected as pgcode."""
+
+    pgcode = "40P01"
+
+
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("cause", "busy"),
-    [
-        (errors.DeadlockDetected(), True),
-        (errors.LockNotAvailable(), True),
-        (errors.SerializationFailure(), False),
-        (None, False),
-    ],
-    ids=["deadlock", "lock-timeout", "other-sqlstate", "unclassified"],
-)
-def test_only_lock_contention_is_reported_as_busy(facility, staff_user, super_admin_user, cause, busy):
+@pytest.mark.parametrize("is_deadlock", [True, False], ids=["legacy-deadlock", "unclassified"])
+def test_only_lock_contention_is_reported_as_busy(facility, staff_user, super_admin_user, is_deadlock):
     if connection.vendor != "postgresql":
         pytest.skip("Only PostgreSQL takes the advisory lock")
     rows = _rows(facility, staff_user)
@@ -73,13 +69,13 @@ def test_only_lock_contention_is_reported_as_busy(facility, staff_user, super_ad
     def fail_at_lock(execute, sql, params, many, context):
         if "pg_advisory_xact_lock" in sql:
             assert params[0] == advisory_lock_name(facility.pk)
-            raise failure from cause
+            raise failure from (LegacyDriverError() if is_deadlock else None)
         return execute(sql, params, many, context)
 
-    expected = ValidationError if busy else OperationalError
+    expected = ValidationError if is_deadlock else OperationalError
     with connection.execute_wrapper(fail_at_lock), pytest.raises(expected) as exc:
         _acknowledge(facility, rows[3], LINKAGE, super_admin_user)
-    if busy:
+    if is_deadlock:
         assert exc.value.code == "busy"
         assert exc.value.message
         assert exc.value.__cause__ is failure

@@ -24,7 +24,6 @@ from core.services.case import (
     build_inbox_sections,
     can_user_mutate_workitem,  # Übergangs-Reexport, Abbau nach #1891 (Refs #1837).
 )
-from core.services.list_bulk_actions import ASSIGN_NOBODY
 from core.services.list_columns import column_configuration, list_column_context
 from core.services.saved_list_filters import preserve_saved_selection, saved_filter_context, saved_filter_guard
 from core.services.scoping import get_scoped_object
@@ -85,7 +84,6 @@ class WorkItemInboxView(AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin, H
         context.update(workitem_card_context(request, configuration))
         context.update(saved_filter_context(request, LIST_KIND, filters, configuration=configuration))
         context["saved_oob"] = self.is_htmx()
-        context["assign_nobody"] = ASSIGN_NOBODY
         # Refs #3169: effective legal holds of the shown tasks, fixed number of queries.
         shown = ("open_items", "in_progress_items", "done_items_preview", "done_items_extra", "done_full_items")
         context["active_legal_hold_workitem_ids"] = active_hold_workitem_ids(

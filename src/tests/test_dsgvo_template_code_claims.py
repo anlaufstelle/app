@@ -584,7 +584,7 @@ def test_dpia_storage_limitation_names_the_permanent_acknowledgement(facility):
     residual = _section(_flat(section), "**Restrisiko:** Das Audit-Log", "Aufbewahrungs-Job")
     sentence = next(part for part in residual.split(". ") if part.startswith("Anerkennungen von Audit-Kettenbrüchen"))
     assert "bleiben dauerhaft" in sentence
-    assert "die anerkennende Person, ihre IP-Adresse und eine Begründung" in sentence
+    assert "die anerkennende Person und eine Begründung" in sentence
 
 
 @pytest.mark.architecture

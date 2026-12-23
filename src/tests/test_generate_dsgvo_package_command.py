@@ -7,7 +7,6 @@ directory (Refs #3366). An unknown facility name raises ``CommandError``.
 import errno
 import re
 from pathlib import Path
-from unittest.mock import Mock
 
 import pytest
 from django.core.management import CommandError, call_command
@@ -319,45 +318,6 @@ class TestForeignFilesStay:
             _generate(facility, tmp_path)
 
         assert _tree(tmp_path) == before
-
-    def test_an_empty_directory_of_the_package_name_is_replaced(self, tmp_path, midday_clock, facility, settings_obj):
-        """Nothing gets lost: the empty directory becomes the package."""
-        _generate(facility, tmp_path)
-        package = _only_package(tmp_path)
-        for path in package.iterdir():
-            path.unlink()
-
-        _generate(facility, tmp_path)
-
-        assert _only_package(tmp_path) == package
-        assert len(list(package.iterdir())) == len(DOCUMENTS)
-
-    def test_leftovers_of_a_run_without_cleanup_stay(self, tmp_path, monkeypatch, facility, settings_obj):
-        """A killed process cannot clean up: its partial directory and new parents stay, also after later runs."""
-        output_dir = tmp_path / "new" / "packages"
-        with monkeypatch.context() as patched:
-            patched.setattr(command_module.shutil, "rmtree", lambda *args, **kwargs: None)
-            patched.setattr(Path, "rename", Mock(side_effect=OSError(errno.EIO, "Input/output error")))
-            with pytest.raises(CommandError, match="Input/output error"):
-                _generate(facility, output_dir)
-        (partial,) = output_dir.iterdir()
-        assert partial.name.startswith(".gdpr-package-") and partial.name.endswith(".partial")
-        before = _tree(output_dir)
-
-        _generate(facility, output_dir)
-
-        after = _tree(output_dir)
-        assert {path: after.get(path) for path in before} == before
-        assert len(_packages(output_dir)) == 1
-
-    def test_a_failed_run_leaves_the_output_directory_it_created(self, tmp_path, monkeypatch, facility, settings_obj):
-        output_dir = tmp_path / "new" / "packages"
-        monkeypatch.setattr(Path, "rename", Mock(side_effect=OSError(errno.EIO, "Input/output error")))
-
-        with pytest.raises(CommandError, match="Input/output error"):
-            _generate(facility, output_dir)
-
-        assert _tree(tmp_path) == {"new": None, "new/packages": None}
 
 
 @pytest.mark.django_db(transaction=True)

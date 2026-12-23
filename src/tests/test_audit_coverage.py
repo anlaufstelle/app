@@ -735,7 +735,7 @@ class TestEventUpdateAudit:
         assert EventHistory.objects.filter(event=sample_event).count() == historie_vorher + 1
 
     def test_verschluesseltes_feld_ohne_klartext_aenderung_fehlt_im_diff(
-        self, facility, doc_type_crisis, staff_user, lead_user, client_identified
+        self, facility, doc_type_crisis, staff_user, client_identified
     ):
         event = Event.objects.create(
             facility=facility,
@@ -745,12 +745,11 @@ class TestEventUpdateAudit:
             data_json={"notiz-krise": "Sehr geheime Information"},
             created_by=staff_user,
         )
-        # Only a role that may read the high field writes it; staff keep the stored value (Refs #3386).
-        update_event(event, lead_user, {"notiz-krise": "Sehr geheime Information"})
+        update_event(event, staff_user, {"notiz-krise": "Sehr geheime Information"})
         assert self._entries(event).count() == 0
 
     def test_verschluesseltes_feld_meldet_nur_den_slug_nie_den_wert(
-        self, facility, doc_type_crisis, staff_user, lead_user, client_identified
+        self, facility, doc_type_crisis, staff_user, client_identified
     ):
         event = Event.objects.create(
             facility=facility,
@@ -760,8 +759,7 @@ class TestEventUpdateAudit:
             data_json={"notiz-krise": "Alter Krisentext"},
             created_by=staff_user,
         )
-        # Only a role that may read the high field can change it (Refs #3386).
-        update_event(event, lead_user, {"notiz-krise": "Neuer Krisentext"})
+        update_event(event, staff_user, {"notiz-krise": "Neuer Krisentext"})
         entry = self._entries(event).get()
         assert entry.detail["changed_fields"] == ["notiz-krise"]
         assert "Krisentext" not in str(entry.detail)

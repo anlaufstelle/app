@@ -94,7 +94,7 @@
   "test_goals_htmx.py": 23.425,
   "test_goals_htmx_art18_rejection.py": 10.049,
   "test_handover.py": 16.191,
-  "test_handover_note.py": 151.624,
+  "test_handover_note.py": 67.425,
   "test_help_links_and_field_help.py": 29.268,
   "test_htmx_4xx_no_swap.py": 28.063,
   "test_htmx_ux.py": 19.536,
@@ -231,7 +231,7 @@
       "seconds_per_test": 2.7805,
       "test_counts": {
         "test_offline_other_account_journey.py": 2,
-        "test_removed_fields.py": 14
+        "test_removed_fields.py": 13
       }
     }
   }

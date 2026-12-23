@@ -23,7 +23,7 @@ from django.views.generic import TemplateView
 
 from core import nav
 from core.constants import RATELIMIT_MUTATION
-from core.models import DocumentType, Facility, TimeFilter
+from core.models import DocumentType, TimeFilter
 from core.retention.legal_holds import page_hold_context
 from core.services.account_labels import account_text
 from core.services.case import build_handover_summary
@@ -669,20 +669,24 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             # jede andere facility-gebundene Schreibroute, nicht 400 (Refs #2042,
             # AuthZ-Guard ``test_authz_facility_less``).
             raise PermissionDenied
-        schicht = self._parse_shift(request, facility, "shift_date", "time_filter", today=timezone.localdate())
+        now = timezone.localtime()
+        today = timezone.localdate()
+
+        schicht = self._parse_shift(request, facility, "shift_date", "time_filter", today=today)
         fehler: list[str] = []
         gespeicherte_schicht = None
-        konflikt = rejected = None
+        konflikt = None
         if schicht is None:
             # Malformte Koordinaten sind ein **Client**-Fehler: so etwas kann
             # die eigene Oberflaeche nicht erzeugen (Refs #2042, E-06).
             return self._render(
                 request,
                 facility,
+                now=now,
+                today=today,
                 fehler=[str(_SHIFT_UNRESOLVED)],
                 gespeicherte_schicht=None,
                 konflikt=None,
-                rejected=self._rejected_text(request, None),
                 status=400,
             )
         if request.POST.get("discard") == "1":
@@ -691,6 +695,8 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             return self._render(
                 request,
                 facility,
+                now=now,
+                today=today,
                 fehler=[],
                 gespeicherte_schicht=None,
                 konflikt=None,
@@ -701,6 +707,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
                 schicht,
                 request.user,
                 request.POST.get("note", ""),
+                now=now,
                 # Nur der Abgleich schickt dieses Feld mit. Fehlt es, ist der
                 # POST eine gewoehnliche Bearbeitung und laeuft wie bisher
                 # (Refs #2042, R-E-25: der Bestandsvergleich gilt dem
@@ -724,36 +731,28 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             }
         except ValidationError as exc:
             # Fachliche Ausgaenge (Fenster zu, Schicht-Identitaet) sind ein
-            # ERGEBNIS, kein Protokollfehler (s. ``_render``).
+            # ERGEBNIS, kein Protokollfehler — und muessen im HTMX-Pfad
+            # sichtbar bleiben, der 4xx nicht einwechselt (s. ``_render``).
             fehler = list(exc.messages)
-            rejected = self._rejected_text(request, schicht)
 
         return self._render(
             request,
             facility,
+            now=now,
+            today=today,
             fehler=fehler,
             gespeicherte_schicht=gespeicherte_schicht,
             konflikt=konflikt,
-            rejected=rejected,
         )
 
     @staticmethod
-    def _rejected_text(request, shift):
-        """The input that was not stored, with the shift it was written for if that one still exists."""
-        text = request.POST.get("note", "")
-        return {"shift": shift, "text": text} if text.strip() else None
-
-    @staticmethod
-    def _parse_shift(request, facility, date_key, filter_key, *, today, time_filters=()):
+    def _parse_shift(request, facility, date_key, filter_key, *, today):
         """Schichtkoordinaten aus dem POST — ``None``, wenn sie nicht taugen.
 
         Datum und UUID werden geprueft, **bevor** irgendein Fenster gerechnet
         wird (Refs #2042, E-06): ein syntaktisch gueltiges ``9999-12-31`` lief
         sonst beim Folgetag in einen ``OverflowError``, eine kaputte UUID in
         eine ungefangene ``ValidationError`` — beides HTTP 500.
-
-        Pass the shifts an answer has loaded as *time_filters*; only a shift that
-        is missing there, because it is no longer active, is read again.
         """
         raw_date = request.POST.get(date_key)
         if raw_date is None:
@@ -770,9 +769,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
                 canonical = UUID(raw_filter)
             except (TypeError, ValueError, AttributeError):
                 return None
-            time_filter = next((item for item in time_filters if item.pk == canonical), None)
-            if time_filter is None:
-                time_filter = TimeFilter.objects.for_facility(facility).filter(pk=canonical).first()
+            time_filter = TimeFilter.objects.for_facility(facility).filter(pk=canonical).first()
             if time_filter is None:
                 return None
             shift = Shift(shift_date, time_filter)
@@ -782,45 +779,41 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             return None
         return shift
 
-    def _render(self, request, facility, *, fehler, gespeicherte_schicht, konflikt, rejected=None, status=200):
+    def _display_shift(self, request, facility, *, today, now):
+        """Die Schicht, deren Uebergabe angezeigt wird — nie die Schreibschicht."""
+        schicht = self._parse_shift(request, facility, "display_date", "display_time_filter", today=today)
+        if schicht is not None:
+            return schicht
+        state = resolve_zeitstrom_state({"view": "uebergabe"}, facility, today=today, now=now)
+        return Shift(state.target_date, state.time_filter)
+
+    def _render(self, request, facility, *, now, today, fehler, gespeicherte_schicht, konflikt, status=200):
         """Rendert den kanonischen Anzeigekontext.
 
         **Zum Statuscode** (Refs #2042, E-06): ``400`` gibt es ausschliesslich
-        fuer unbrauchbare Schichtkoordinaten. Fachliche Ausgaenge (Fenster
-        geschlossen, Schicht-Identitaet, Anlagekonflikt) bleiben bei ``200``:
-        they are results, not request errors, and htmx would report a 4xx as
-        an error. Both are swapped in, since ``responseHandling`` in
-        ``base.html`` covers 4xx answers as well (Refs #2232).
+        fuer malformte Schichtkoordinaten — eine Anfrage, die die eigene
+        Oberflaeche nicht stellen kann. Fachliche Ausgaenge (Fenster
+        geschlossen, Schicht-Identitaet, Anlagekonflikt) bleiben bei ``200``,
+        und zwar bewusst: das vendorierte htmx 2.0.10 traegt die Vorgabe
+        ``responseHandling: [{code:"[45]..", swap:false, error:true}]``, wechselt
+        4xx-Antworten also **nicht** ein. Ein 400 auf einem Ergebnis, das die
+        Fachkraft lesen muss, waere im HTMX-Pfad eine stumme Antwort. Die
+        globale htmx-Konfiguration liegt in ``base.html`` und damit ausserhalb
+        dieses Moduls; dieser Fall bleibt hier bewusst unbehandelt. Fuer
+        den 400er bleibt der nicht-HTMX-Pfad (das Formular traegt ``action``)
+        sichtbar, und der Client-Fehler ist im Netzwerk-Log eindeutig.
         """
-        with consistent_read():
-            # Saving may have waited for a lock, so the answer goes by the clock and the shifts
-            # of this moment, each read once for both blocks (Refs #3355).
-            now = timezone.localtime()
-            today = timezone.localdate(now)
-            notes = angezeigt = None
-            # A facility can be deleted during that wait. Then there is nothing left to write
-            # for, but the reason and the text still go back.
-            if not fehler or Facility.objects.filter(pk=request.current_facility.pk).exists():
-                state = resolve_zeitstrom_state({"view": "uebergabe"}, facility, today=today, now=now)
-                # The handover on screen, never the shift that was written; without
-                # usable coordinates the one a GET would choose.
-                angezeigt = self._parse_shift(
-                    request,
-                    facility,
-                    "display_date",
-                    "display_time_filter",
-                    today=today,
-                    time_filters=state.time_filters,
-                ) or Shift(state.target_date, state.time_filter)
-                notes = build_handover_note_context(
-                    facility, request.user, angezeigt, now=now, time_filters=state.time_filters
-                )
+        angezeigt = self._display_shift(request, facility, today=today, now=now)
+        notes = build_handover_note_context(facility, request.user, angezeigt, now=now)
+        # A refused text must not get lost (Refs #3344). A conflict shows it in the block of
+        # its shift; that block is missing once the shift is no longer active.
+        text = request.POST.get("note", "")
+        in_conflict_block = konflikt is not None and any(block.shift == konflikt["shift"] for block in notes["blocks"])
         context = {
             "handover_notes": notes,
             "handover_note_display": angezeigt,
             "handover_note_errors": fehler,
-            # A refused text must not get lost (Refs #3344). A conflict shows it next to the stored version.
-            "handover_note_rejected": rejected,
+            "handover_note_rejected": text if fehler and text.strip() and not in_conflict_block else "",
             "handover_note_saved": gespeicherte_schicht is not None,
             # Refs #2042: NUR der gerade gespeicherte Block bekommt den Fokus
             # zurueck. Ein ``autofocus`` an jedem Block schickte ihn nach dem
@@ -830,7 +823,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             # Refs #2042 (R-E-23): beide Fassungen des Anlagekonflikts.
             "handover_note_conflict": konflikt,
         }
-        if angezeigt is not None and request.headers.get("HX-Request") != "true":
+        if request.headers.get("HX-Request") != "true":
             context["handover_return_url"] = _handover_page_url(
                 # "all" keeps the whole-day selection; an empty value would
                 # reopen the last completed shift instead.

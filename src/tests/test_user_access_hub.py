@@ -26,7 +26,6 @@ from core.services.user_access import (
     update_user_access,
     user_access_basis_token,
 )
-from tests.test_system_views_lockouts import ALL_ADDRESSES
 
 pytestmark = pytest.mark.django_db
 
@@ -193,19 +192,7 @@ class TestUserAccessList:
         content = client.get(reverse("core:user_access_list")).content.decode()
 
         assert f'data-user-id="{staff_user.pk}"' in content
-        assert '<span class="badge badge-warning ml-1">Gesperrt</span>' in content
-
-    @pytest.mark.parametrize("language", ["de", "en"])
-    def test_list_says_that_the_lock_counts_all_addresses(self, client, admin_user, language):
-        """Same note as on the lockout page of the system administration (Refs #3356)."""
-        admin_user.preferred_language = language
-        admin_user.save()
-        client.force_login(admin_user)
-
-        content = " ".join(client.get(reverse("core:user_access_list")).content.decode().split())
-
-        label = {"de": "Gesperrt", "en": "Locked"}[language]
-        assert f"{label}:</strong> {ALL_ADDRESSES[language]}" in content
+        assert "Gesperrt" in content
 
 
 class TestUserAccessSudoPolicy:

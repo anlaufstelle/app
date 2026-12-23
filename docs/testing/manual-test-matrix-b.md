@@ -450,7 +450,7 @@
 - Schritt 5: HTTP 302 Redirect auf `/mfa/backup-codes/`, dort stehen 10 Codes. Das `TOTPDevice` ist noch `confirmed=False`, die 2FA noch nicht aktiv. AuditLog: `BACKUP_CODES_GENERATED` (`detail.count=10`).
 - Schritt 6: Dieselben 10 Codes sind weiter sichtbar; sie bleiben es bis zur Quittung in Schritt 7. Bis dahin liegen sie Fernet-verschlüsselt in `request.session["mfa_backup_codes"]`.
 - Schritt 7: Redirect auf `/mfa/settings/` mit „Zwei-Faktor-Authentifizierung aktiviert.". DB: `TOTPDevice` für `miriam` mit `confirmed=True`. Session: `mfa_verified=True`, `mfa_backup_codes` ist entfernt. AuditLog: `MFA_ENABLED` (`detail.event="mfa_setup_confirmed"`).
-- Schritt 8: Redirect auf `/mfa/settings/` mit „Backup-Codes werden nur bis zur Bestätigung angezeigt. Neue Codes lassen sich in den 2FA-Einstellungen generieren."; die Codes erscheinen nicht mehr.
+- Schritt 8: Redirect auf `/mfa/settings/` mit „Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-Einstellungen generieren."; die Codes erscheinen nicht mehr.
 - Wer die Seite vor Schritt 7 verlässt, hat keine aktive 2FA; die gezeigten Codes entsperren das Konto nicht (Refs #3365).
 - Rate-Limit `10/min/User` auf `MFASetupView.post` (gegen Brute-Force des Setup-Tokens).
 

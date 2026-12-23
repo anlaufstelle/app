@@ -1152,9 +1152,9 @@ def check_import_storage_quota_at_commit(facility, user, additional_bytes: int) 
 
 
 def refuse_deleted_account(user) -> None:
-    """Refuse the request of a person whose account was deleted since it began (Refs #3356).
+    """Refuse the upload of a person whose account was deleted since the request began (Refs #3356).
 
-    The rows it writes name the account, but their foreign keys are only
+    Every row of the upload names the account, but its foreign keys are only
     checked at commit, which ends as a server error. Reads without a lock: the
     answer holds behind the chain lock of the facility, which the deletion of
     an account takes as well, or after the commit has failed.

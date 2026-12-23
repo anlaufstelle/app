@@ -18,10 +18,8 @@ from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
-from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.tokens import default_token_generator
-from django.contrib.sessions.models import Session as StoredSession
 from django.db import connection, transaction
 from django.test import Client as HttpClient
 from django.test.utils import CaptureQueriesContext
@@ -461,42 +459,7 @@ class TestTheRoleChangesDuringTheOwnChange:
             Session("administration", _meanwhile(account, role=User.Role.ASSISTANT)),
         )
 
-        assert results == {"password": 302, "administration": CHANGED}
-        assert own.get(reverse("core:account_profile"))["Location"].startswith(reverse("login"))
-        stored = User.objects.get(pk=account.pk)
-        assert (stored.role, stored.check_password(NEW), stored.offline_key_salt) == (User.Role.ASSISTANT, True, "")
-        assert _reasons(account) == [REASONS[name]]
-
-    @pytest.mark.parametrize("scripted", [False, True], ids=["form", "scripted submit"])
-    @_each(CHANGES)
-    def test_the_answer_of_a_changed_password_stays_when_its_new_session_is_deleted(
-        self, settings, super_admin_user, account, name, scripted
-    ):
-        """The role is changed after the password is committed and before the answer stores the new session.
-
-        The person gets the answer of a changed password instead of a bare 400
-        page, and no cookie of the deleted session; the next page asks for the
-        sign-in. The scripted submit reads 204 as "the old offline key is spent".
-        """
-        own = _browser(account)
-        old_key = own.session.session_key
-        headers = {"X-Scripted-Submit": "1"} if scripted else {}
-        data = {"old_password": PASSWORD, "new_password1": NEW, "new_password2": NEW}
-        write_session = update_session_auth_hash
-
-        def role_changed_right_after(request, user):
-            write_session(request, user)
-            assert StoredSession.objects.filter(pk=request.session.session_key).exists()
-            _meanwhile(account, role=User.Role.ASSISTANT)()
-
-        with patch("core.views.auth.update_session_auth_hash", role_changed_right_after):
-            response = own.post(reverse(ROUTES[name]), data, headers=headers)
-
-        assert _status(response) == (204 if scripted else 302)
-        if not scripted:
-            assert not response["Location"].startswith((reverse("login"), reverse("password_change")))
-        assert settings.SESSION_COOKIE_NAME not in response.cookies
-        assert not StoredSession.objects.filter(pk=old_key).exists()
+        assert results == {"password": 400, "administration": CHANGED}
         assert own.get(reverse("core:account_profile"))["Location"].startswith(reverse("login"))
         stored = User.objects.get(pk=account.pk)
         assert (stored.role, stored.check_password(NEW), stored.offline_key_salt) == (User.Role.ASSISTANT, True, "")

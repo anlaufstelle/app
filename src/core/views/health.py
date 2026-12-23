@@ -309,23 +309,6 @@ def _cached_detail(key: str, producer, *, cache_alive: bool):
     return cache.get_or_set(key, producer, _DETAIL_CACHE_TTL_SECONDS)
 
 
-def _run_once(check):
-    """Run ``check`` at most once per request (Refs #3341).
-
-    When the cache fails after its probe, the view repeats the cached checks
-    without the cache. A result computed before the failure is reused, so a
-    slow SMTP server is not asked twice and its timeout counts only once.
-    """
-    results = []
-
-    def run():
-        if not results:
-            results.append(check())
-        return results[0]
-
-    return run
-
-
 def _is_backup_signal(value: object) -> bool:
     """Genau die Formen, die :func:`_check_backup_signal` selbst erzeugt.
 
@@ -355,7 +338,7 @@ def _is_backup_signal(value: object) -> bool:
     return state == ("stale" if normalized_age_hours > BACKUP_WARN_HOURS else "ok")
 
 
-def _cached_backup_signal(check, *, cache_alive: bool) -> dict:
+def _cached_backup_signal(*, cache_alive: bool) -> dict:
     """Backup-Signal gecacht — robust gegen eine fremde Cache-Form (Refs #2348).
 
     Refs #2342 änderte die Form dieses gecachten Werts von ``float | None``
@@ -371,11 +354,11 @@ def _cached_backup_signal(check, *, cache_alive: bool) -> dict:
     Instanz nicht selbst geschrieben hat.
     """
     if not cache_alive:
-        return check()
+        return _check_backup_signal()
     cached = cache.get(_BACKUP_SIGNAL_CACHE_KEY)
     if _is_backup_signal(cached):
         return cached
-    value = check()
+    value = _check_backup_signal()
     cache.set(_BACKUP_SIGNAL_CACHE_KEY, value, _DETAIL_CACHE_TTL_SECONDS)
     return value
 
@@ -399,26 +382,23 @@ def _check_disk_free_pct() -> float | None:
     return round(free / total * 100, 1)
 
 
-def _cached_system_checks(checks, *, cache_alive: bool) -> tuple[dict, dict, float | None]:
+def _cached_system_checks(*, cache_alive: bool) -> tuple[dict, dict, float | None]:
     """SMTP, backup and disk check (Refs #796), cached for a short time (A7.2).
 
-    ``checks`` holds the three checks in this order, each wrapped by :func:`_run_once`.
     The checks themselves do not use the database, only a database-backed cache does.
     """
-    smtp, backup, disk = checks
     return (
-        _cached_detail("health:smtp", smtp, cache_alive=cache_alive),
+        _cached_detail("health:smtp", _check_smtp, cache_alive=cache_alive),
         # Refs #2348: own versioned key plus shape check, see _cached_backup_signal.
-        _cached_backup_signal(backup, cache_alive=cache_alive),
-        _cached_detail("health:disk_free_pct", disk, cache_alive=cache_alive),
+        _cached_backup_signal(cache_alive=cache_alive),
+        _cached_detail("health:disk_free_pct", _check_disk_free_pct, cache_alive=cache_alive),
     )
 
 
 def _health_ratelimit(handler):
     """Keep health diagnostics reachable when the rate-limit backend is down."""
 
-    # Refs #3341: Django answers HEAD with the GET handler, so HEAD counts in the same bucket.
-    @ratelimit(group="core.views.health.HealthView.get", key="ip", rate="120/m", method=("GET", "HEAD"), block=True)
+    @ratelimit(group="core.views.health.HealthView.get", key="ip", rate="120/m", method="GET", block=True)
     def probe(request):
         return None
 
@@ -584,10 +564,8 @@ class HealthView(View):
             # Bruteforce-Schutz auf Login/Sudo ist dann faktisch aus.
             status = _degrade(status, not cache_alive)
 
-            # Refs #3341: a check that ran before the cache failed is not repeated.
-            system_checks = (_run_once(_check_smtp), _run_once(_check_backup_signal), _run_once(_check_disk_free_pct))
             try:
-                smtp_payload, backup_signal, disk_pct = _cached_system_checks(system_checks, cache_alive=cache_alive)
+                smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=cache_alive)
             except (*DATABASE_OUTAGE_ERRORS, *REDIS_CACHE_ERRORS) as exc:
                 if _is_redis_command_error(exc):
                     raise
@@ -601,7 +579,7 @@ class HealthView(View):
                 if isinstance(exc, DATABASE_OUTAGE_ERRORS):
                     status, http_status = "error", 503
                 status = _degrade(status, True)
-                smtp_payload, backup_signal, disk_pct = _cached_system_checks(system_checks, cache_alive=False)
+                smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=False)
 
             # SMTP-CONNECT (Refs #796).
             payload["smtp"] = smtp_payload
@@ -635,10 +613,9 @@ class HealthView(View):
 
             # Scheduler-Staleness (Refs #1335), gecacht (A7.2). ``unknown`` degradet
             # bewusst nicht (frische Installation), nur bestaetigtes ``critical``.
-            check_stale_jobs = _run_once(_check_stale_jobs)
             try:
                 try:
-                    stale_jobs = _cached_detail("health:stale_jobs", check_stale_jobs, cache_alive=cache_alive)
+                    stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
                 except REDIS_CACHE_ERRORS as exc:
                     if _is_redis_command_error(exc):
                         raise
@@ -646,7 +623,7 @@ class HealthView(View):
                     logger.warning("health: cache unavailable during the scheduler check", exc_info=True)
                     cache_payload["status"] = "error"
                     status = _degrade(status, True)
-                    stale_jobs = check_stale_jobs()
+                    stale_jobs = _check_stale_jobs()
             except DATABASE_OUTAGE_ERRORS:
                 # Refs #3312: the database can fail after the tenant scope was
                 # set. Report the outage as JSON instead of an HTML 500; the

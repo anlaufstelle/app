@@ -9,9 +9,7 @@ server; empty for unknown or unreadable values), ``placeholder``,
 ``loading_text``, ``error_text``, ``empty_text``, ``unconfirmed_text``.
 Selecting, clearing or emptying the field fires ``change`` on the hidden input;
 the text field stops its own ``change`` so typing alone never filters. Until then
-the applied choice stays in force, and leaving the field shows it again.
-The note about further hits is a text in a status region that is always present,
-so screen readers announce it; it is no option and stays outside the listbox.{% endcomment %}
+the applied choice stays in force, and leaving the field shows it again.{% endcomment %}
 <div class="min-w-0" x-data="filterAutocomplete" @focusout="leaveField"
      data-field-id="{{ field_id }}"
      data-initial-pseudonym="{{ selected_label|default:'' }}"
@@ -49,9 +47,6 @@ so screen readers announce it; it is no option and stays outside the listbox.{% 
         <input type="hidden" id="{{ field_id }}" name="{{ name }}" value="{{ selected_id|default:'' }}" :value="selectedId" x-ref="filterValue" data-filter-persist-exclude>
         <p x-show="unconfirmedQuery" x-cloak class="mt-1 text-sm text-yellow-700">{{ unconfirmed_text }}</p>
         <p x-show="searchesBesideChoice" x-cloak data-filter-autocomplete-applied class="mt-1 text-sm text-ink-muted">{% translate "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird." %}</p>
-        <div role="status">
-            <p x-show="showsMoreHint" x-cloak data-filter-autocomplete-more class="mt-1 text-sm text-ink-muted">{% translate "Weitere Treffer vorhanden, bitte die Suche verfeinern." %}</p>
-        </div>
         <div x-show="hasVisibleResults" x-cloak id="{{ field_id }}-list" role="listbox" aria-label="{{ label }}" @mousedown.prevent=""
              class="absolute z-10 mt-1 w-full bg-surface border border-subtle rounded-[10px] shadow-lg max-h-60 overflow-auto">
             <template x-for="(c, idx) in enrichedResults" :key="c.id">

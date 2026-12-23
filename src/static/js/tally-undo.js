@@ -10,8 +10,7 @@
  * non-modal popover at the tile on desktop, a modal bottom sheet on small
  * screens (aria-modal only there). Escape, cancel, the close button and a click
  * outside close it; focus returns to the tile. Positioning goes through the CSS
- * object model (CSP-safe, no style attribute in the markup). A link or the
- * shift selection asks before started numbers are lost (unsaved-input.js).
+ * object model (CSP-safe, no style attribute in the markup).
  *
  * Undo bar: countdown and expiry are UX only (Refs #1913). The server-side
  * TimestampSigner and event time checks stay the security boundary; this
@@ -127,21 +126,12 @@
         if (target) target.focus();
     }
 
-    function closeSheet(sheet, returnFocus) {
+    function closeSheet(sheet) {
         var documentType = sheet.dataset.documentType || "";
         if (sheet.open && typeof sheet.close === "function") sheet.close();
         sheet.remove();
         if (current && current.sheet === sheet) current = null;
-        if (returnFocus !== false) focusTrigger(documentType);
-    }
-
-    // These ask before started numbers are lost (unsaved-input.js), so pressing them closes nothing yet.
-    function asksFirst(target) {
-        return (
-            window.unsavedInput &&
-            window.unsavedInput.exists() &&
-            target.closest("a[href]:not([hx-get]), #zeitstrom-shift-select, [data-timeline-reload]") !== null
-        );
+        focusTrigger(documentType);
     }
 
     function onSwap() {
@@ -208,7 +198,6 @@
         if (current.sheet.contains(event.target)) return;
         var trigger = triggerFor(current.documentType);
         if (trigger && trigger.contains(event.target)) return;
-        if (asksFirst(event.target)) return;
         closeSheet(current.sheet);
     });
 

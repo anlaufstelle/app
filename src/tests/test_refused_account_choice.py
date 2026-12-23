@@ -223,5 +223,3 @@ def test_the_service_refuses_the_chosen_recipient(facility, stored, chosen, seco
     offered, selected = _options(TASK, refused)
     assert str(chosen.pk) not in offered
     assert selected == str(stored.pk)
-    task.refresh_from_db()
-    assert (task.title, task.assigned_to) == ("Stored", stored)

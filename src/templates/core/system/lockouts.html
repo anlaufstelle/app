@@ -19,7 +19,6 @@
     {% blocktrans with threshold=lockout_threshold window=lockout_window_minutes %}
     Konten gelten als gesperrt, sobald in den letzten {{ window }} Minuten {{ threshold }} oder mehr Fehlanmeldungen seit der letzten Entsperrung registriert wurden. Die Entsperrung wird im Audit-Log protokolliert.
     {% endblocktrans %}
-    {% trans "Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem gelingen." %}
 </section>
 
 <section id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false" data-testid="system-lockout-list">

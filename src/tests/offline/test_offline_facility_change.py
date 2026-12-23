@@ -17,17 +17,13 @@ The device keeps a refused entry; ``tests/js/offline-facility-change.test.mjs``
 covers that side with the same answer.
 """
 
-from html import unescape
-
 import pytest
 from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.test import Client as HttpClient
 from django.urls import reverse
-from django.utils.translation import override
 from django_otp.plugins.otp_totp.models import TOTPDevice
 
-from core.forms.user_access import UserAccessUpdateForm
 from core.models import AuditLog, DocumentType, User, WorkItem
 from core.signals import offline_invalidation
 from core.views._offline_replay import OFFLINE_REPLAY_RESULT_HEADER, OFFLINE_REPLAY_RESULT_SAVED
@@ -429,41 +425,18 @@ class TestTheAdministrationAnnouncesTheLoss:
         verified.save()
         return browser
 
-    @pytest.mark.parametrize("field", ["facility", "role", "is_active"])
+    @pytest.mark.parametrize("field", ["facility", "role"])
     def test_the_django_administration(self, administration, staff_user, field):
         page = administration.get(reverse("admin:core_user_change", args=[staff_user.pk]))
 
         assert self.NOTICE in str(page.context["adminform"].form.fields[field].help_text)
         assert self.NOTICE in page.content.decode()
 
-    @pytest.mark.parametrize("field", ["role", "is_active"])
-    def test_the_access_page_of_the_facility(self, facility_admin, staff_user, field):
+    def test_the_access_page_of_the_facility(self, facility_admin, staff_user):
         page = facility_admin.get(reverse("core:user_access_update", args=[staff_user.pk]))
 
-        notice = str(page.context["form"].fields[field].help_text)
-        assert self.NOTICE in notice
-        assert notice in unescape(page.content.decode())
-
-    @pytest.mark.parametrize(("language", "notice"), [("de", NOTICE), ("en", "are lost for good.")])
-    def test_the_usual_hint_stays_before_the_notice(self, facility, admin_user, staff_user, language, notice):
-        with override(language):
-            usual = str(User._meta.get_field("is_active").help_text)
-            form = UserAccessUpdateForm(instance=staff_user, facility=facility, actor=admin_user)
-            hint = str(form.fields["is_active"].help_text)
-
-        assert hint.startswith(f"{usual} ")
-        assert notice in hint
-
-    def test_a_deactivated_account_has_nothing_to_lose(self, administration, facility_admin, staff_user):
-        """Its sessions and its offline key ended with the deactivation."""
-        User.objects.filter(pk=staff_user.pk).update(is_active=False)
-
-        django = administration.get(reverse("admin:core_user_change", args=[staff_user.pk]))
-        access = facility_admin.get(reverse("core:user_access_update", args=[staff_user.pk]))
-
-        for form in (django.context["adminform"].form, access.context["form"]):
-            assert self.NOTICE not in str(form.fields["is_active"].help_text)
-            assert self.NOTICE in str(form.fields["role"].help_text)
+        assert self.NOTICE in str(page.context["form"].fields["role"].help_text)
+        assert self.NOTICE in page.content.decode()
 
     def test_a_new_account_has_nothing_to_lose(self, facility_admin):
         page = facility_admin.get(reverse("core:user_access_create"))

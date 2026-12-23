@@ -92,7 +92,6 @@ BLOCKING_CALLS = {"run", "check_output", "check_call", "call"}
 LONG_RUNNING_PROCESS_FILES = {
     "conftest.py": "the gunicorn servers of the session fixtures",
     "test_encryption_key_ring_start.py": "a gunicorn started per test with its own key ring",
-    "test_handover_note.py": "a second person whose transaction stays open until the page waits for it",
     "test_upload_virus_feedback.py": "a gunicorn with the virus scanner enabled",
 }
 """Files that may start a process which outlives the call (``subprocess.Popen``).

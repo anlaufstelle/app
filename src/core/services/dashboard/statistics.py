@@ -294,11 +294,7 @@ def _aggregate_contact_stage(base_qs) -> tuple[dict, dict]:
 
 def _aggregate_by_document_type(base_qs) -> list[dict]:
     """Count events by stable documentation type identity."""
-    rows = (
-        base_qs.values("document_type_id", "document_type__name")
-        .annotate(count=Count("id"))
-        .order_by("-count", "document_type__name", "document_type_id")
-    )
+    rows = base_qs.values("document_type_id", "document_type__name").annotate(count=Count("id")).order_by("-count")
     return [
         {"name": row["document_type__name"], "count": row["count"], "document_type_id": str(row["document_type_id"])}
         for row in rows
@@ -318,7 +314,7 @@ def _aggregate_by_age_cluster(base_qs) -> list[dict]:
         base_qs.exclude(client__isnull=True)
         .values("client__age_cluster")
         .annotate(count=Count("id"), persons=Count("client", distinct=True))
-        .order_by("-count", "client__age_cluster")
+        .order_by("-count")
     )
     return [
         {

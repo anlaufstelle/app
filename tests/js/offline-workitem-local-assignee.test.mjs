@@ -166,7 +166,8 @@ it.each([
     ["newer person adds the account", newer, team, { generated_at: older, assignable_users: [] }, true],
     ["newer person drops the account", newer, [], { generated_at: older, assignable_users: team }, false],
     ["equal times, only person names it", newer, team, { generated_at: newer, assignable_users: [] }, false],
-    ["equal times, only facility names it", newer, [], { generated_at: newer, assignable_users: team }, false],
+    // Refs #3330: at an equal server time the list stored last decides, never the intersection.
+    ["equal times, only facility names it", newer, [], { generated_at: newer, assignable_users: team }, true],
     ["equal times, both name it", newer, team, { generated_at: newer, assignable_users: team }, true],
     ["missing person time", undefined, team, { generated_at: newer, assignable_users: [] }, false],
     ["invalid facility time", older, team, { generated_at: "invalid", assignable_users: [] }, false],
@@ -174,7 +175,8 @@ it.each([
     ["no facility copy", older, team, null, true],
     ["no facility roster", older, team, { generated_at: newer, assignable_users: undefined }, true],
     ["no person roster", newer, undefined, { generated_at: older, assignable_users: team }, true],
-    ["expired facility drops the account", older, team, { ...expired, assignable_users: [] }, true],
+    // Refs #3330: once the latest list ran out, an older one does not name the account again.
+    ["expired facility drops the account", older, team, { ...expired, assignable_users: [] }, false],
     ["expired facility adds the account", older, [], { ...expired, assignable_users: team }, false],
 ])("filters local and reassigned tasks in both views: %s", async (_, personTime, users, facility, visible) => {
     await store.saveClientBundle({
@@ -212,7 +214,8 @@ it("keeps an unchanged assignee hidden even when a newer facility roster names i
 it.each([
     ["personless", PERSONLESS, "", "new"],
     ["orphaned", ORPHANED, GONE_PERSON, "modified"],
-])("uses only the facility roster for %s tasks", async (_, pk, clientPk, status) => {
+])("uses the latest list of accounts for %s tasks", async (_, pk, clientPk, status) => {
+    // Refs #3330: the younger person copy decides, although the task has no person.
     await store.saveFacilityBundle({ ...facilityBundle(), generated_at: older });
     await store.saveClientBundle({
         ...personBundle([]),
@@ -220,9 +223,9 @@ it.each([
         assignable_users: [{ pk: HIDDEN, name: "Other" }],
     });
     await store.saveOfflineEdit(localTask(pk, clientPk, VISIBLE, status));
-    expect(await found("?assigned_to=" + VISIBLE)).toEqual([pk]);
+    expect(await found("?assigned_to=" + VISIBLE)).toEqual([]);
 
     await store.saveOfflineEdit(localTask(pk, clientPk, HIDDEN, status));
-    expect(await found("?assigned_to=" + HIDDEN)).toEqual([]);
+    expect(await found("?assigned_to=" + HIDDEN)).toEqual([pk]);
     expect(await found("?assigned_to=all")).toEqual([pk]);
 });

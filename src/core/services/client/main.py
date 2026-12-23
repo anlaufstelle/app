@@ -33,9 +33,8 @@ from core.services.client.restriction import assert_processing_allowed
 from core.services.client.targets import client_activity_targets_q, client_legal_hold_targets_q
 from core.services.dashboard import log_activity
 from core.services.deletion import assert_four_eyes_reviewer
-from core.services.dynamic_data import clean_dynamic_data, keep_hidden_stored_values, resolve_entity_document_type
+from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
 from core.services.dynamic_protection import lock_dynamic_protection
-from core.services.entity_details import refuse_hidden_source_values
 from core.services.events.history_diff import build_anonymization_marker
 from core.services.security import check_version_conflict
 from core.services.submitted_values import refuse_lost_values
@@ -1000,12 +999,6 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, sub
         # ``.get(key, default)`` liefert bei vorhandenem Key auch ein explizites
         # ``None`` zurueck — ein bewusstes Leeren des Typs bleibt also erhalten.
         raw_data = fields.get("data_json", client.data_json)
-        if effective_type == locked.document_type:
-            # A field restricted since the form was checked keeps its value (Refs #3386).
-            raw_data = keep_hidden_stored_values(effective_type, user, raw_data, locked.data_json)
-        else:
-            # Like the form, refuse a type change that would drop a value the person may not read.
-            refuse_hidden_source_values(locked, effective_type, user)
         fields["data_json"] = clean_dynamic_data(
             client.facility,
             effective_type,

@@ -32,7 +32,7 @@ Manual person deletion always requires a second authorized person; event and cas
 
 Legal basis of the audit log: Art. 6(1)(c) GDPR in conjunction with Art. 32 and Art. 5(2) GDPR, and Art. 6(1)(f) GDPR.
 
-Anonymization does not redact the audit log. Entries without a facility follow the installation-wide audit period; entries protected by a target hold, a zero period or a permanent exception remain. Acknowledgements of audit chain breaks serve the same accountability purpose as the audit log and remain permanently; they contain the acknowledging person, their IP address and a free-text reason of at most 1,000 characters, which must not contain personal data. Reporting-period evidence contains the initiating person; recipient and purpose are free-text fields limited to 200 characters each. The application rejects email and telephone patterns and probable personal names through a heuristic check. Complete detection of personal details and factual accuracy still require organizational review. Without the daily retention job, none of the thirteen periods is enforced.
+Anonymization does not redact the audit log. Entries without a facility follow the installation-wide audit period; entries protected by a target hold, a zero period or a permanent exception remain. Acknowledgements of audit chain breaks serve the same accountability purpose as the audit log and remain permanently; they contain the acknowledging person and a free-text reason of at most 1,000 characters, which must not contain personal data. Reporting-period evidence contains the initiating person; recipient and purpose are free-text fields limited to 200 characters each. The application rejects email and telephone patterns and probable personal names through a heuristic check. Complete detection of personal details and factual accuracy still require organizational review. Without the daily retention job, none of the thirteen periods is enforced.
 
 ## Authentication and system-administration access
 
@@ -42,5 +42,5 @@ PostgreSQL row-level security protects facility-bound sessions against cross-fac
 
 <!-- translation-source: src/core/dsgvo_templates/dsfa.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-23 -->
-<!-- source-hash: 5e75e101aa595a8fcf27ef3cd3d6ce0f2b51f704 -->
+<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 4f1f521bda498ca552a613de22f6772f92b6cca5 -->

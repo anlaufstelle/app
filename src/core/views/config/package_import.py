@@ -97,8 +97,7 @@ def _draft(request, token=None):
     return draft
 
 
-def aborted_message():
-    """What the import and the copy of a type say after PostgreSQL aborted them (``40P01``)."""
+def _aborted_message():
     return _(
         "Es wurde nichts übernommen: Gleichzeitig wurde etwas anderes in der Einrichtung geändert. "
         "Bitte versuchen Sie es erneut."
@@ -229,7 +228,7 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
         except OperationalError as exc:
             if not is_deadlock(exc):
                 raise
-            return self._preview_page(request, draft, None, has_backup=False, error=aborted_message())
+            return self._preview_page(request, draft, None, has_backup=False, error=_aborted_message())
         if draft.get("fingerprint") and updated["fingerprint"] != draft["fingerprint"]:
             messages.warning(request, _("Die Konfiguration hat sich geändert. Prüfen Sie die aktualisierte Vorschau."))
         elif draft.get("fingerprint") == updated["fingerprint"]:
@@ -282,7 +281,7 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
             # entry the service wrote. The page shows the preview again; the
             # import is not repeated on its own (Refs #3359).
             self._audit_aborted(request, draft)
-            messages.error(request, aborted_message())
+            messages.error(request, _aborted_message())
             return redirect("core:config_package_import")
         request.session.pop(_DRAFT_KEY, None)
         types = DocumentType.objects.for_facility(request.current_facility).filter(

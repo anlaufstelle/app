@@ -33,7 +33,6 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from core.models import AuditLog, Facility, User
-from core.services import system as system_service
 from core.services.audit import audit_event
 from core.services.compliance import breach_detection
 from core.services.compliance._types import ComplianceStatus
@@ -819,74 +818,6 @@ def test_after_a_lost_connection_every_step_sets_its_own_row_access(
     }
     assert _sent(deliver) == _every_alarm()
     assert _failed_marker() == ("failed", 1)
-
-
-def _lose_the_connection_before(target, name):
-    """End the connection once, right before *name* of *target* is called, and record whether no transaction was open.
-
-    Django drops a dead connection itself when it leaves an ``atomic`` block.
-    In autocommit only the step can close it.
-    """
-    original, outside = getattr(target, name), []
-
-    def losing(*args, **kwargs):
-        if not outside:
-            outside.append(transaction.get_autocommit())
-            _end_the_connection()
-        return original(*args, **kwargs)
-
-    return patch.object(target, name, losing), outside
-
-
-def _two_mass_deletions(settings):
-    settings.BREACH_NOTIFICATION_WEBHOOK_URL = WEBHOOK
-    settings.BREACH_DELETE_THRESHOLD = 2
-    first, second = Facility.objects.all()
-    for scope in (first, second):
-        _rows(A.DELETE, 2, user=None, facility=scope)
-    return first, second
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_connection_lost_outside_a_transaction_costs_only_the_step_that_reads(facility, second_facility, settings):
-    """The first sign-in detector loses it before its read opens a transaction; every other step still runs."""
-    first, second = _two_mass_deletions(settings)
-    loss, outside = _lose_the_connection_before(system_service, "rls_bypass_for_read")
-
-    with (
-        loss,
-        patch.object(breach_detection, "_post_webhook", return_value=True) as deliver,
-        pytest.raises(OperationalError),
-    ):
-        call_command("detect_breaches", stdout=StringIO())
-
-    assert outside == [True]
-    assert _stored() == {("mass_delete", 2, None, first.pk), ("mass_delete", 2, None, second.pk)}
-    assert _sent(deliver) == _every_alarm()
-    assert _failed_marker() == ("failed", 1)
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_connection_lost_before_a_delivery_costs_only_that_chain_its_attempt(facility, second_facility, settings):
-    """The lock of the first chain is taken in autocommit; the second chain still sends, the next run catches up."""
-    first, second = _two_mass_deletions(settings)
-    loss, outside = _lose_the_connection_before(breach_detection, "_deliver")
-
-    with (
-        loss,
-        patch.object(breach_detection, "_post_webhook", return_value=True) as deliver,
-        pytest.raises(OperationalError),
-    ):
-        call_command("detect_breaches", stdout=StringIO())
-
-    assert outside == [True]
-    assert _stored() == {("mass_delete", 2, None, first.pk), ("mass_delete", 2, None, second.pk)}
-    assert [call.args[0]["facility"] for call in deliver.call_args_list] == [second.name]
-    assert _failed_marker() == ("failed", 1)
-
-    with patch.object(breach_detection, "_post_webhook", return_value=True) as deliver:
-        call_command("detect_breaches", stdout=StringIO())
-    assert [call.args[0]["facility"] for call in deliver.call_args_list] == [first.name]
 
 
 @pytest.mark.django_db(transaction=True)

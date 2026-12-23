@@ -229,26 +229,9 @@ def test_import_reads_a_marker_in_one_pair_of_parentheses(run, value, expected):
         "25.10.2026 Sommerzeit",
         "2026-10-25 Winterzeit",
         "2026-10-25T02:30+01:00 Winterzeit",
-        "Winterzeit",
-        "25.10.2026 (02:30 Sommerzeit)",
-        "25.10.2026 03:00 Winter",
-        "2026-10-25T02:30+01:00 Winter",
-        "25.10.2026 03:00 (Winterzeit)",
-        "(Winterzeit)",
-    ],
-)
-def test_import_refuses_a_marker_that_decides_nothing(run, value):
-    result, stored = run(value)
-
-    assert [(error["row"], error["code"]) for error in result["errors"]] == [(2, "invalid_datetime")]
-    assert stored == []
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
         "25.10.2026 02:30 Winter",
         "25.10.2026 02:30 Sommerzeit Winterzeit",
+        "Winterzeit",
         "25.10.2026 02:30 (Sommerzeit",
         "25.10.2026 02:30 Sommerzeit)",
         "25.10.2026 02:30 ((Sommerzeit))",
@@ -258,25 +241,16 @@ def test_import_refuses_a_marker_that_decides_nothing(run, value):
         "25.10.2026 02:30 (Winter)",
         "25.10.2026 02:30 (Sommerzeit) (Winterzeit)",
         "25.10.2026 02:30 (Sommerzeit) Winterzeit",
-        "2026-10-25T02:30 Sommer",
-        "25.10.2026 02:30Sommer",
+        "25.10.2026 (02:30 Sommerzeit)",
+        "25.10.2026 03:00 (Winterzeit)",
+        "(Winterzeit)",
     ],
 )
-def test_import_names_the_expected_marker_when_it_is_misspelt(run, value):
-    """A repeated time with an unreadable marker says how the marker is written."""
+def test_import_refuses_a_marker_that_decides_nothing(run, value):
     result, stored = run(value)
 
-    assert [(error["row"], error["code"]) for error in result["errors"]] == [(2, "dst_ambiguous")]
-    message = result["errors"][0]["message"]
-    assert "„Sommerzeit“" in message and "„Winterzeit“" in message
+    assert [(error["row"], error["code"]) for error in result["errors"]] == [(2, "invalid_datetime")]
     assert stored == []
-
-
-def test_import_still_reads_a_marker_without_a_space(run):
-    result, stored = run("25.10.2026 02:30Sommerzeit", "25.10.2026 02:30Winterzeit")
-
-    assert result["errors"] == []
-    assert stored == [FIRST, SECOND]
 
 
 def test_formula_protection_stays_on_marked_rows(facility, admin_user, doc_type_contact, client_identified):

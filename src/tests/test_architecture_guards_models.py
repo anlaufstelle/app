@@ -915,10 +915,6 @@ class TestTenantModelScopeGuard:
             "Locks the accounts of server-side system findings by pk before the duplicate check; "
             "both scans supply server-side account ids (Refs #3316)."
         ),
-        "user_access.py:create_invited_user:Facility": (
-            "Asks only whether the facility the caller has already resolved still exists, after the commit of the "
-            "new account has failed; the answer decides between two refusals and never reaches a list (Refs #3360)."
-        ),
         "user_access.py:resend_invitation_for_any_user:User": (
             "Installation-wide invitation by the system administration: the function refuses every actor but an "
             "active ``super_admin`` first and then locks the one account by its resolved pk (Refs #3356)."
@@ -958,7 +954,7 @@ class TestTenantModelScopeGuard:
             "after successful verification (Refs #2856)."
         ),
         "file_vault/policy.py:refuse_deleted_account:User": (
-            "Asks whether the signed-in account of the running request still exists, by its own primary key; no other "
+            "Asks whether the signed-in account of the running upload still exists, by its own primary key; no other "
             "request input. An account that was moved to another facility meanwhile still exists (Refs #3356)."
         ),
         # --- (2) Reload/Sperre per bereits serverseitig aufgeloester PK ----
