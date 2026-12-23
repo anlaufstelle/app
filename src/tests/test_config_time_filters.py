@@ -1,3 +1,4 @@
+import re
 from datetime import time
 
 import pytest
@@ -140,3 +141,49 @@ def test_stored_seconds_can_be_removed(client, admin_user, facility):
 
     window.refresh_from_db()
     assert window.start_time == time(8)
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize(
+    ("start", "end", "shown"),
+    [
+        pytest.param(time(8), time(16), "08:00–16:00", id="whole-minutes"),
+        pytest.param(time(8, 0, 30), time(16), "08:00:30–16:00:00", id="seconds-at-the-start"),
+        pytest.param(time(8), time(16, 0, 1), "08:00:00–16:00:01", id="seconds-at-the-end"),
+        pytest.param(time(22, 0, 30), time(6), "22:00:30–06:00:00, über Mitternacht", id="seconds-over-midnight"),
+        pytest.param(time(16), time(23, 59, 59, 999999), "16:00:00.000000–23:59:59.999999", id="microseconds"),
+    ],
+)
+def test_the_list_shows_stored_seconds(client, admin_user, facility, language, start, end, shown):
+    """Admin and packages can store seconds; the list must not show another time than the stored one (Refs #3353)."""
+    admin_user.preferred_language = language
+    admin_user.save()
+    window = TimeFilter.objects.create(facility=facility, label="Dienst", start_time=start, end_time=end)
+    client.force_login(admin_user)
+    if language == "en":
+        shown = shown.replace("über Mitternacht", "overnight")
+
+    page = client.get(reverse("core:config_time_filter_list"))
+    row = client.post(
+        reverse("core:config_time_filter_toggle", args=[window.pk]), {"active": "1"}, HTTP_HX_REQUEST="true"
+    )
+
+    for response in (page, row):
+        cells = re.findall(r"<td[^>]*text-ink-soft[^>]*>(.*?)</td>", response.content.decode(), re.DOTALL)
+        assert [cell.strip() for cell in cells] == [shown]
+
+
+@pytest.mark.parametrize("stored", [time(23, 59, 59, 999999), time(8, 0, 0, 5)], ids=["with-seconds", "without"])
+def test_unchanged_times_keep_their_stored_microseconds(client, admin_user, facility, stored):
+    """The field shows no microseconds, so saving something else must leave the stored time alone (Refs #3353)."""
+    window = TimeFilter.objects.create(facility=facility, label="Dienst", start_time=stored, end_time=time(6))
+    client.force_login(admin_user)
+    edit = reverse("core:config_time_filter_update", args=[window.pk])
+    form = client.get(edit).context["form"]
+    shown = {name: form[name].subwidgets[0].data["value"] for name in ("start_time", "end_time")}
+
+    data = {**shown, "end_time": "07:00", "is_active": "on", "sort_order": 0, "label": "Spätdienst"}
+    assert client.post(edit, data).status_code == 302
+
+    window.refresh_from_db()
+    assert (window.label, window.start_time, window.end_time) == ("Spätdienst", stored, time(7))

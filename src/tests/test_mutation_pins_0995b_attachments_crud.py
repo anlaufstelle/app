@@ -171,13 +171,13 @@ def _first_lock_order(locks, templates):
 class TestNewRowFkTargets:
     """``_new_row_fk_targets`` as ``lock_batch_attachment_rows`` uses it for new rows."""
 
-    def test_field_templates_are_locked_in_key_order(self, sample_event, staff_user, file_templates, descending_sets):
+    def test_field_templates_are_locked_in_key_order(self, sample_event, file_templates, descending_sets):
         """x__new_row_fk_targets__mutmut_20: the sort key loses the primary
         key, so the field template rows were locked in set iteration order
         instead of ascending key order."""
         handed = sorted(file_templates, key=lambda template: str(template.pk), reverse=True)
         with transaction.atomic(), mitschnitt() as queries:
-            lock_batch_attachment_rows(sample_event, [], creates_rows=True, user=staff_user, field_templates=handed)
+            lock_batch_attachment_rows(sample_event, [], creates_rows=True, field_templates=handed)
         template_targets = {(FIELD_TEMPLATE_TABLE, KEY_COLUMN, template.pk) for template in file_templates}
         collected = [targets for targets in descending_sets if template_targets <= targets]
         assert collected, "the service no longer collects the targets in a set; the counter order is not enforced"

@@ -23,7 +23,7 @@ import re
 import pytest
 from django.db import connection, models, transaction
 
-from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate, ImportJob, Organization
+from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate, ImportJob, Organization, User
 from core.models.attachment import Attachment
 
 pytestmark = pytest.mark.django_db
@@ -183,12 +183,12 @@ class TestAbleitung:
         monkeypatch.setattr(fk_locks, "connection", _FremdesBackend())
         fk_locks.lock_fk_targets([("core_facility", "id", "egal")])
 
-    def test_neue_zeilen_mehrerer_felder_werden_vereinigt_und_sortiert(self, facility, staff_user, sample_event):
+    def test_neue_zeilen_mehrerer_felder_werden_vereinigt_und_sortiert(self, facility, sample_event):
         from core.services.attachments.crud import _new_row_fk_targets
 
         ft_a = FieldTemplate.objects.create(facility=facility, name="FK-A", field_type=FieldTemplate.FieldType.FILE)
         ft_b = FieldTemplate.objects.create(facility=facility, name="FK-B", field_type=FieldTemplate.FieldType.FILE)
-        targets = _new_row_fk_targets(sample_event, staff_user, [ft_b, ft_a, ft_a])
+        targets = _new_row_fk_targets(sample_event, [ft_b, ft_a, ft_a])
         tabellen = [(t[0], str(t[2])) for t in targets]
         assert tabellen == sorted(tabellen)
         assert [t for t in tabellen if t[0] == "core_fieldtemplate"] == sorted(
@@ -206,15 +206,18 @@ class TestAnhangsInventar:
     zwingt zu der Entscheidung.
     """
 
-    def test_jeder_fremdschluessel_ist_zugeordnet(self, sample_event, staff_user):
+    def test_jeder_fremdschluessel_ist_zugeordnet(self, sample_event):
         from django.db.models import ForeignKey
 
         from core.services.attachments.crud import _new_row_fk_values
 
-        modell = {f.attname for f in Attachment._meta.get_fields() if isinstance(f, ForeignKey)}
-        gesetzt = set(_new_row_fk_values(sample_event, staff_user, None))
+        fremdschluessel = [f for f in Attachment._meta.get_fields() if isinstance(f, ForeignKey)]
+        gesetzt = set(_new_row_fk_values(sample_event, None))
         beim_insert_leer = {"client_id", "case_id", "superseded_by_id"}
-        assert modell == gesetzt | beim_insert_leer
+        # Set by the insert, but accounts get no lock in advance (Refs #3356).
+        konten = {f.attname for f in fremdschluessel if f.related_model is User}
+        assert konten == {"created_by_id"}
+        assert {f.attname for f in fremdschluessel} == gesetzt | beim_insert_leer | konten
 
 
 class TestErsetzenLegtAuchEineZeileAn:

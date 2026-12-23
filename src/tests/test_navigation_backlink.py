@@ -74,7 +74,7 @@ _TAG_RE = re.compile(r"<[^>]+>")
 TITLE_SUFFIX = "– Anlaufstelle"
 
 # Benannte Ausnahmen von der Titel-Gleichheit (Konzept 3.9). Wert = Begründung;
-# ``test_title_exceptions_are_reachable_and_reasoned`` erzwingt beides — einen
+# ``test_title_exception_is_reachable_and_reasoned`` erzwingt beides — einen
 # nicht-leeren Grund und eine Seite, die es noch gibt.
 TITLE_H1_EXCEPTIONS = {
     "core:event_detail": (
@@ -233,9 +233,20 @@ class TestBacklinkRegistry:
         assert nav.back_link_for("episode_create") is None
 
 
-@pytest.fixture
-def rendered_pages(client, request, guard_users, guard_content):  # noqa: F811
-    """``(url_name, html)`` jeder erreichbaren Anwendungsseite — einmal gerendert.
+# Rows of the table that answer the fixtures with a redirect or 404 instead of a page.
+PAGES_WITHOUT_DOCUMENT = {
+    "mfa_verify": "redirects to the setup, the account has no second factor",
+    "mfa_backup_codes": "redirects to the settings, no codes were just created",
+    "core:attachment_name_search": "redirects to the attachment list, the search itself is posted",
+    "core:quick_template_episode_case": "404 without a quick template in the query",
+    "core:deletion_withdraw": "404, the request was made by somebody else",
+    "core:import_mapping": "redirects to the import, which is not at this step",
+    "core:import_preview": "redirects to the import, which is not at this step",
+}
+
+
+def _page_cases() -> list[tuple]:
+    """``(Erwartung, Rolle)`` jeder erreichbaren Anwendungsseite — je Seite ein Testfall.
 
     Je Seite genau **eine** Rolle: der Rücklink ist per Konzept 4.2 nie
     rollenabhängig (in allen Objekt-Eltern- und allen Bereichsfällen ist das
@@ -243,45 +254,119 @@ def rendered_pages(client, request, guard_users, guard_content):  # noqa: F811
     5×-Matrix des AuthZ-Guards rund 80 % der Requests; die Rollen-Achse prüft
     ohnehin ``test_authz_template_links``.
     """
-    seiten: list[tuple[str, str]] = []
-    nach_rolle: dict[str, list] = {}
+    cases = []
     for exp in _app_pages():
-        erlaubt = dict(exp.methods).get("GET") or frozenset()
-        rolle = next((r for r in ROLES if r in erlaubt), None)
-        if rolle:
-            nach_rolle.setdefault(rolle, []).append(exp)
-    assert nach_rolle, "Keine Seiten zu prüfen — Guard blind."
+        allowed = dict(exp.methods).get("GET") or frozenset()
+        role = next((r for r in ROLES if r in allowed), None)
+        if role:
+            cases.append((exp, role))
+    return cases
 
-    for rolle, erwartungen in nach_rolle.items():
-        client.force_login(guard_users[rolle])
-        for exp in erwartungen:
-            url = reverse(exp.url_name, kwargs=resolve_fixture_kwargs(exp.url_kwargs, request) or None)
-            response = client.get(url)
-            if response.status_code != 200 or "text/html" not in response.headers.get("Content-Type", ""):
-                continue
-            seiten.append((exp.url_name, response.content.decode()))
-    assert seiten, "Keine Seite hat 200/HTML geliefert — Guard blind."
-    return seiten
+
+def _back_link_findings(url_name: str, html: str) -> list[str]:
+    """R1: nie eine Kette, nie zwei Rückwege, nie gar keiner — und am Anfang des Inhalts.
+
+    „Zweimal dasselbe Ziel" war real (``events/edit.html``: „Abbrechen"
+    und „Zurück"), „gar keiner" ebenfalls (beide ``deletion_review``-Seiten
+    hatten keinerlei Ausweg außer den Formular-Schaltflächen).
+
+    Die Position fängt die acht Fußzeilen-/Rechtsbündig-Fälle aus Konzept 1.1 —
+    ein Rücklink unter 60 Zeilen Detailtabelle orientiert niemanden.
+    """
+    befunde = []
+    anzahl = html.count(BACK_LINK_MARKER)
+    soll = 0 if _short(url_name) in nav.BACKLINK_EXEMPT else 1
+    if anzahl != soll:
+        befunde.append(f"{anzahl} Rücklinke, erwartet {soll} (Konzept #1802, R1/R5)")
+    h1 = _H1_RE.search(html)
+    if anzahl and h1 and h1.start() < html.find(BACK_LINK_MARKER):
+        befunde.append("Rücklink steht hinter der H1, nicht am Anfang des Inhalts (Konzept 3.1)")
+    return befunde
+
+
+def _title_findings(url_name: str, html: str) -> list[str]:
+    """Konzept 3.9: Fenstertitel und Orientierungszeile sagen dasselbe.
+
+    Der Fenstertitel ist der **Objektname**, die Orientierungszeile der
+    Bereich — zusammen ergeben sie den Kontext, einzeln keine Redundanz. Der
+    Bereich kommt bewusst NICHT in den Titel (Maintainer-Entscheid 5): bei
+    20–25 sichtbaren Zeichen im Tab verdrängt er genau das, was unterscheidet.
+
+    Auf Objektseiten ist der Titel der H1-Text — nicht eine zweite
+    Formulierung. Konzept 3.9 formuliert die Nebenregel als Gleichheit:
+    „H1-Text und ``{% block title %}``-Text müssen identisch sein (bis auf den
+    Suffix)". Ein ``startswith`` ließe genau die Drift durch, gegen die die
+    Regel geschrieben ist — „Löschantrag prüfen" vs. „Löschantrag prüfen für
+    A-4471" beginnen gleich und sagen Verschiedenes.
+
+    Ausnahmen stehen benannt und begründet in ``TITLE_H1_EXCEPTIONS``;
+    sie bleiben trotzdem an ``startswith`` + Suffix gebunden — eine
+    Ausnahme darf den Titel *erweitern*, nicht umformulieren.
+    """
+    titel, h1 = _TITLE_RE.search(html), _H1_RE.search(html)
+    if not titel:
+        return []
+    titel_text = _text(titel.group(1))
+    befunde = []
+    if not titel_text.endswith(TITLE_SUFFIX):
+        befunde.append(f"Fenstertitel {titel_text!r} ohne {TITLE_SUFFIX!r}")
+    h1_text = _text(h1.group(1)) if h1 else ""
+    if _short(url_name) in nav.BACKLINK_EXEMPT or not h1_text:
+        return befunde
+    if url_name in TITLE_H1_EXCEPTIONS:
+        if not (titel_text.startswith(h1_text) and titel_text.endswith(TITLE_SUFFIX)):
+            befunde.append(
+                f"Ausnahme erlaubt einen Zusatz, keine Umformulierung — Titel {titel_text!r}, H1 {h1_text!r}"
+            )
+    elif titel_text != f"{h1_text} {TITLE_SUFFIX}":
+        befunde.append(
+            f"Titel {titel_text!r} ist nicht H1 {h1_text!r} + {TITLE_SUFFIX!r} (Konzept 3.9): entweder den "
+            "Titel auf die H1 normieren oder mit Begründung in TITLE_H1_EXCEPTIONS aufnehmen"
+        )
+    return befunde
 
 
 @pytest.mark.django_db
-class TestBacklinkRendering:
-    """Renderebene: Anzahl und Position des Markers auf der echten Seite."""
+@pytest.mark.parametrize(("exp", "role"), [pytest.param(*case, id=case[0].url_name) for case in _page_cases()])
+def test_page_has_its_back_link_and_title(client, request, guard_users, guard_content, exp, role):  # noqa: F811
+    """Renderebene und Titelkopplung an der echten Seite, je Tabellenzeile ein Fall."""
+    client.force_login(guard_users[role])
+    response = client.get(reverse(exp.url_name, kwargs=resolve_fixture_kwargs(exp.url_kwargs, request) or None))
+    is_page = response.status_code == 200 and "text/html" in response.headers.get("Content-Type", "")
+    assert is_page is (exp.url_name not in PAGES_WITHOUT_DOCUMENT), (
+        f"{exp.url_name} antwortet mit {response.status_code}: PAGES_WITHOUT_DOCUMENT anpassen oder Fixture ergänzen."
+    )
+    if not is_page:
+        return
+    html = response.content.decode()
+    befunde = _back_link_findings(exp.url_name, html) + _title_findings(exp.url_name, html)
+    assert not befunde, f"{exp.url_name}:\n  " + "\n  ".join(befunde)
 
-    def test_every_page_has_exactly_one_or_zero_back_links(self, rendered_pages):
-        """R1: nie eine Kette, nie zwei Rückwege, nie gar keiner.
 
-        „Zweimal dasselbe Ziel" war real (``events/edit.html``: „Abbrechen"
-        und „Zurück"), „gar keiner" ebenfalls (beide ``deletion_review``-Seiten
-        hatten keinerlei Ausweg außer den Formular-Schaltflächen).
-        """
-        befunde = []
-        for url_name, html in rendered_pages:
-            anzahl = html.count(BACK_LINK_MARKER)
-            soll = 0 if _short(url_name) in nav.BACKLINK_EXEMPT else 1
-            if anzahl != soll:
-                befunde.append(f"{url_name}: {anzahl} Rücklinke, erwartet {soll}")
-        assert not befunde, "Rücklink-Anzahl weicht ab (Konzept #1802, R1/R5):\n  " + "\n  ".join(befunde)
+def test_every_application_page_is_a_case():
+    """Ohne diesen Test bliebe eine leere Tabelle oder eine Seite ohne Rolle unbemerkt."""
+    cases = {exp.url_name for exp, _role in _page_cases()}
+    assert cases, "Keine Seiten zu prüfen — Guard blind."
+    assert cases == {exp.url_name for exp in _app_pages()}
+    assert PAGES_WITHOUT_DOCUMENT.keys() < cases
+
+
+@pytest.mark.parametrize("url_name", TITLE_H1_EXCEPTIONS)
+def test_title_exception_is_reachable_and_reasoned(url_name):
+    """Bit-Rot-Schutz: jede Ausnahme zeigt auf eine gerenderte Seite und nennt einen Grund.
+
+    Ohne diesen Test wäre die Ausnahmeliste der bequeme Ort, an dem eine
+    normierte Seite unbemerkt stehen bliebe — und der nächste Titel
+    einfach mit eingetragen würde. Dass die Seite rendert, prüft ihr eigener
+    Fall in ``test_page_has_its_back_link_and_title``.
+    """
+    rendered = {exp.url_name for exp, _role in _page_cases()} - PAGES_WITHOUT_DOCUMENT.keys()
+    assert url_name in rendered, "Ausnahme für eine nicht gerenderte Seite: Eintrag entfernen oder Fixture ergänzen."
+    assert TITLE_H1_EXCEPTIONS[url_name].strip(), "Die Ausnahme braucht eine Begründung."
+
+
+class TestBacklinkTemplates:
+    """Statische Ebene: kein Template baut eine Kette."""
 
     def test_no_template_passes_a_second_crumb(self):
         """R1 statisch: kein Aufruf reicht dem Rücklink einen zweiten Krümel.
@@ -305,28 +390,12 @@ class TestBacklinkRendering:
             f"steht bereits in der H1 direkt darunter: {treffer}"
         )
 
-    def test_back_link_stands_before_the_first_h1(self, rendered_pages):
-        """Position: Zeile 1 des Inhalts, nicht Fußzeile und nicht rechts oben.
-
-        Fängt die acht Fußzeilen-/Rechtsbündig-Fälle aus Konzept 1.1 — ein
-        Rücklink unter 60 Zeilen Detailtabelle orientiert niemanden.
-        """
-        befunde = []
-        for url_name, html in rendered_pages:
-            marker = html.find(BACK_LINK_MARKER)
-            if marker == -1:
-                continue
-            h1 = _H1_RE.search(html)
-            if h1 and h1.start() < marker:
-                befunde.append(f"{url_name}: Rücklink steht hinter der H1")
-        assert not befunde, "Rücklink nicht am Anfang des Inhalts (Konzept 3.1):\n  " + "\n  ".join(befunde)
-
 
 @pytest.mark.django_db
 class TestNoSecondWayHome:
     """R1 in Seitenzuständen, die die Routenmatrix nicht erreicht.
 
-    ``rendered_pages`` fährt jede Route genau einmal im Normalzustand. Der
+    ``test_page_has_its_back_link_and_title`` fährt jede Route einmal im Normalzustand. Der
     Löschantrag mit **bereits laufendem** Antrag ist ein Zweig dahinter — und
     dort stand neben dem Rücklink oben ein zweiter Button „Zurück zur Person"
     auf dasselbe Ziel. Genau der Doppelbefund aus Konzept 1.1 („zweimal
@@ -343,80 +412,6 @@ class TestNoSecondWayHome:
         ziel = reverse("core:client_detail", args=[client_identified.pk])
         wege = html.count(f'href="{ziel}"')
         assert wege == 1, f"{wege} Wege zurück zur Person — R1 verlangt genau einen, und das ist der Rücklink oben."
-
-
-@pytest.mark.django_db
-class TestTitleH1Coupling:
-    """Konzept 3.9: Fenstertitel und Orientierungszeile sagen dasselbe.
-
-    Der Fenstertitel ist der **Objektname**, die Orientierungszeile der
-    Bereich — zusammen ergeben sie den Kontext, einzeln keine Redundanz. Der
-    Bereich kommt bewusst NICHT in den Titel (Maintainer-Entscheid 5): bei
-    20–25 sichtbaren Zeichen im Tab verdrängt er genau das, was unterscheidet.
-    """
-
-    def test_titles_end_with_the_product_name(self, rendered_pages):
-        befunde = [
-            f"{url_name}: {_text(treffer.group(1))!r}"
-            for url_name, html in rendered_pages
-            if (treffer := _TITLE_RE.search(html)) and not _text(treffer.group(1)).endswith(TITLE_SUFFIX)
-        ]
-        assert not befunde, f"Fenstertitel ohne {TITLE_SUFFIX!r}:\n  " + "\n  ".join(befunde)
-
-    def test_object_page_titles_equal_their_h1_plus_suffix(self, rendered_pages):
-        """Auf Objektseiten ist der Titel der H1-Text — nicht eine zweite Formulierung.
-
-        Konzept 3.9 formuliert die Nebenregel als Gleichheit: „H1-Text und
-        ``{% block title %}``-Text müssen identisch sein (bis auf den Suffix)".
-        Ein ``startswith`` ließe genau die Drift durch, gegen die die Regel
-        geschrieben ist — „Löschantrag prüfen" vs. „Löschantrag prüfen für
-        A-4471" beginnen gleich und sagen Verschiedenes.
-
-        Ausnahmen stehen benannt und begründet in ``TITLE_H1_EXCEPTIONS``;
-        sie bleiben trotzdem an ``startswith`` + Suffix gebunden — eine
-        Ausnahme darf den Titel *erweitern*, nicht umformulieren.
-        """
-        befunde = []
-        for url_name, html in rendered_pages:
-            if _short(url_name) in nav.BACKLINK_EXEMPT:
-                continue
-            titel, h1 = _TITLE_RE.search(html), _H1_RE.search(html)
-            if not titel or not h1:
-                continue
-            titel_text, h1_text = _text(titel.group(1)), _text(h1.group(1))
-            if not h1_text:
-                continue
-            if url_name in TITLE_H1_EXCEPTIONS:
-                if not (titel_text.startswith(h1_text) and titel_text.endswith(TITLE_SUFFIX)):
-                    befunde.append(
-                        f"{url_name}: Ausnahme erlaubt einen Zusatz, keine Umformulierung — "
-                        f"Titel {titel_text!r}, H1 {h1_text!r}"
-                    )
-                continue
-            if titel_text != f"{h1_text} {TITLE_SUFFIX}":
-                befunde.append(f"{url_name}: Titel {titel_text!r} ist nicht H1 {h1_text!r} + {TITLE_SUFFIX!r}")
-        assert not befunde, (
-            "Fenstertitel und H1 driften (Konzept 3.9):\n  "
-            + "\n  ".join(befunde)
-            + "\n  Entweder den Titel auf die H1 normieren oder mit Begründung in "
-            "TITLE_H1_EXCEPTIONS aufnehmen."
-        )
-
-    def test_title_exceptions_are_reachable_and_reasoned(self, rendered_pages):
-        """Bit-Rot-Schutz: jede Ausnahme zeigt auf eine gerenderte Seite und nennt einen Grund.
-
-        Ohne diesen Test wäre die Ausnahmeliste der bequeme Ort, an dem eine
-        normierte Seite unbemerkt stehen bliebe — und der nächste Titel
-        einfach mit eingetragen würde.
-        """
-        gerendert = {url_name for url_name, _ in rendered_pages}
-        unerreichbar = sorted(set(TITLE_H1_EXCEPTIONS) - gerendert)
-        assert not unerreichbar, (
-            f"TITLE_H1_EXCEPTIONS für nicht gerenderte Seiten: {unerreichbar} — "
-            "Eintrag entfernen oder Fixture ergänzen."
-        )
-        for url_name, grund in TITLE_H1_EXCEPTIONS.items():
-            assert grund.strip(), f"TITLE_H1_EXCEPTIONS[{url_name!r}] braucht eine Begründung."
 
 
 def test_contacts_list_is_its_own_home_without_a_self_backlink():

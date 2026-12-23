@@ -8,7 +8,7 @@
 
 > **Zielgruppe:** Tobias / Server-Admin. Diese Tests erfordern direkten Zugriff auf den Server (`docker compose -f docker-compose.prod.yml run --rm maintenance <command>`, `psql`, lokale `manage.py`-Befehle). Auf [`dev.anlaufstelle.app`](https://dev.anlaufstelle.app) nur durch Tobias oder per SSH durchführbar. Sie verifizieren Schema-Constraints (`on_delete`-Verhalten, RLS-Force, Encryption-at-Rest, Hash-Ketten) und Betriebsfähigkeit (DB-Rollen, Backup/Restore, Retention-Cron), die in Anwender-Tests nicht prüfbar sind. Aktuelle Fallzahl: siehe `test-matrix-index.md`.
 
-Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte Entwicklungsdatenbank. Im Produktions-Stack laufen Wartungsbefehle über `docker compose -f docker-compose.prod.yml run --rm maintenance <command>` (Admin-DB-Rolle); zusätzliche Compose-Dateien des Betriebs-Runbooks bei entsprechendem Stack ergänzen. Negative Proben unter der App-Rolle werden ausdrücklich als solche beschrieben.
+Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte Entwicklungsdatenbank. Im Produktions-Stack laufen Wartungsbefehle über `docker compose -f docker-compose.prod.yml run --rm maintenance <command>` (Admin-DB-Rolle); zusätzliche Compose-Dateien des Betriebs-Runbooks bei entsprechendem Stack ergänzen. Auf dem Server von `dev.anlaufstelle.app` beginnt jeder dieser Aufrufe stattdessen mit `docker compose -f docker-compose.dev.yml --env-file .env.dev`; die in dieser Sektion genannten Dienste und der Medienpfad heißen dort gleich. Negative Proben unter der App-Rolle werden ausdrücklich als solche beschrieben.
 
 ### D.CLIENT
 
@@ -792,11 +792,11 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 **Voraussetzung:** `ENCRYPTION_KEYS` mit mindestens einem Schlüssel gesetzt.
 
 **Schritte:**
-1. Event mit Inhalt anlegen (Klartext „Vertraulich-XYZ").
-2. PostgreSQL Connect: `sudo docker compose exec db psql -U postgres anlaufstelle`.
-3. SQL: `SELECT encrypted_data FROM core_event WHERE id = '<uuid>'`.
-4. Verifizieren: Inhalt ist **base64-Fernet-Token**, nicht Klartext.
-5. In Django-Shell: Event abrufen und `event.data` prüfen → Klartext sichtbar (Decrypt funktioniert).
+1. Event anlegen und in ein Textfeld, dessen Feldvorlage als „Verschlüsselt“ gekennzeichnet ist, den Klartext „Vertraulich-XYZ" eintragen. Die UUID steht in der Adresse der Ereignisseite.
+2. PostgreSQL Connect: `sudo docker compose -f docker-compose.prod.yml exec db psql -U postgres anlaufstelle`. Der Datenbankname ist der Wert von `POSTGRES_DB` aus der `.env`.
+3. SQL: `SELECT field.key, field.value ->> 'value' AS token FROM core_event, jsonb_each(data_json) AS field WHERE core_event.id = '<uuid>' AND field.value ->> '__encrypted__' = 'true';` — eine Zeile je verschlüsseltem Feld. Die Spalte `data_json` enthält alle Felder des Ereignisses, Felder ohne Verschlüsselung stehen dort im Klartext und fehlen in dieser Abfrage.
+4. Verifizieren: `token` des Feldes aus Schritt 1 ist ein **base64-Fernet-Token** (beginnt mit `gAAAAA`), nicht Klartext. Fehlt die Zeile, ist das Feld nicht verschlüsselt gespeichert und der Testfall rot.
+5. In der Django-Shell (`sudo docker compose -f docker-compose.prod.yml run --rm maintenance shell`): `from core.models import Event; from core.services.file_vault import safe_decrypt; print(safe_decrypt(Event.objects.get(pk="<uuid>").data_json["<key aus Schritt 3>"]))` → Klartext sichtbar (Decrypt funktioniert).
 
 **Erwartetes Ergebnis:**
 - DB-Spalte enthält verschlüsselten Token.
@@ -1116,7 +1116,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - Prod-Pfad: #902 (docker-compose.prod auf gleiches Modell)
 
 **Schritte:**
-1. `docker compose exec db psql -U $POSTGRES_USER $POSTGRES_DB`
+1. `sudo docker compose -f docker-compose.prod.yml exec db psql -U postgres anlaufstelle`. Der Datenbankname ist der Wert von `POSTGRES_DB` aus der `.env`; App-Rolle ist der Wert von `POSTGRES_USER`, Admin-Rolle der von `POSTGRES_ADMIN_USER`.
 2. `\du` ausführen — App-Rolle und Admin-Rolle prüfen.
 3. App-Rolle: `Attributes` enthält **nicht** `Superuser`, **nicht** `Bypass RLS`.
 4. Admin-Rolle: `Attributes` enthält `Bypass RLS` (für Maintenance/Migrationen).
@@ -1199,14 +1199,14 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Ops | admin | — | — | — |
 
-**Code-Referenz:** [`docker-compose.prod.yml`](https://github.com/anlaufstelle/app/blob/main/docker-compose.prod.yml) — Volume-Konfiguration für `src/media/`.
+**Code-Referenz:** [`docker-compose.prod.yml`](https://github.com/anlaufstelle/app/blob/main/docker-compose.prod.yml) — Volume `media`, im Container unter `/media` (`MEDIA_ROOT` ist `/media/media`).
 
 **Schritte:**
 1. In App: Datei hochladen (z.B. via Klient-Detail → Attachment).
-2. SSH: Datei im Host-Volume sichtbar (`docker compose exec web ls /app/src/media/...`).
-3. `docker compose restart web` ausführen.
+2. SSH: Datei im Host-Volume sichtbar (`docker compose -f docker-compose.prod.yml exec web ls -lt /media/media/<Einrichtungs-UUID>`): verschlüsselt als `<uuid>.enc`.
+3. `docker compose -f docker-compose.prod.yml restart web` ausführen.
 4. Datei in App weiterhin abrufbar (Download-Link funktioniert).
-5. `docker compose down && docker compose up -d`.
+5. `docker compose -f docker-compose.prod.yml down && docker compose -f docker-compose.prod.yml up -d`.
 6. Datei nach erneutem Up immer noch da.
 
 **Erwartetes Ergebnis:**
@@ -1228,10 +1228,10 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 **Code-Referenz:** `dev-ops/deploy/deploy-dev.sh` (dev-only) oder Entrypoint im App-Container.
 
 **Schritte:**
-1. Neues Image pullen: `docker compose pull web`.
-2. Stack hochfahren: `docker compose up -d`.
+1. Neues Image pullen: `docker compose -f docker-compose.prod.yml pull web`.
+2. Stack hochfahren: `docker compose -f docker-compose.prod.yml up -d`.
 3. Statics prüfen: `curl -I https://dev.anlaufstelle.app/static/css/styles.css` → 200.
-4. Whitenoise-Manifest existiert: `docker compose exec web ls staticfiles/staticfiles.json` oder Pendant.
+4. Whitenoise-Manifest existiert: `docker compose -f docker-compose.prod.yml exec web ls staticfiles/staticfiles.json` oder Pendant.
 5. App lädt im Browser ohne fehlende Assets (DevTools-Network).
 
 **Erwartetes Ergebnis:**
@@ -1302,9 +1302,9 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Schritte:**
 1. `curl -s https://dev.anlaufstelle.app/health/` → JSON mit Status `ok`.
-2. ClamAV-Container stoppen: `docker compose stop clamav`. (Lokal läuft der Dienst seit #1062 nur mit Profil — erst `docker compose --profile clamav up -d clamav`, dann stoppen. Auf dev/prod ist er unverändert profillos.)
+2. ClamAV-Container stoppen: `docker compose -f docker-compose.prod.yml stop clamav`. (Lokal läuft der Dienst seit #1062 nur mit Profil — erst `docker compose --profile clamav up -d clamav`, dann stoppen. Auf dev/prod ist er unverändert profillos.)
 3. Health-Endpoint erneut → erwartet `degraded` (App läuft, aber ClamAV down).
-4. DB-Container stoppen: `docker compose stop db`.
+4. DB-Container stoppen: `docker compose -f docker-compose.prod.yml stop db`.
 5. Health-Endpoint erneut → erwartet `error` und HTTP 503 (App nicht funktionsfähig).
 6. Container wieder hochfahren, Status zurück auf `ok`.
 
@@ -1332,8 +1332,8 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 **Voraussetzung:** Admin-DB-Rolle (`$POSTGRES_ADMIN_USER`/`$POSTGRES_ADMIN_PASSWORD`) verfügbar.
 
 **Schritte:**
-1. Ohne Admin-Rollen-Override ausführen: `docker compose exec web python manage.py export_facility --facility "<Name>" --output /tmp/facility-export.json`.
-2. Ueber den Admin-Maintenance-Pfad (Ops-Runbook § 3.5): `docker compose run --rm -v "$PWD/exports:/exports" maintenance export_facility --facility "<Name>" --output /exports/facility-export.json --indent 2`.
+1. Ohne Admin-Rollen-Override ausführen: `docker compose -f docker-compose.prod.yml exec web python manage.py export_facility --facility "<Name>" --output /tmp/facility-export.json`.
+2. Ueber den Admin-Maintenance-Pfad (Ops-Runbook § 3.5, dort auch das Anlegen von `exports` für UID 1000): `docker compose -f docker-compose.prod.yml run --rm -v "$PWD/exports:/exports" maintenance export_facility --facility "<Name>" --output /exports/facility-export.json --indent 2`.
 3. Ausgabedatei sichten: `schema_version`, `facility`, `configuration`, `entities`.
 4. `--no-file-hashes` einmal gegenprüfen: Laufzeit spürbar kürzer, `sha256`-Felder der Attachments sind `null`.
 5. Facility per UUID **und** per Name aufrufen; mehrdeutigen Namen (zwei Facilities mit demselben Namen, falls vorhanden) und unbekannte UUID/Namen gegenprüfen.
@@ -1370,7 +1370,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Schritte:**
 1. Import-Lauf anlegen, **nicht** abschließen — Quelldatei-Pfad notieren (`MEDIA_ROOT/<facility>/imports/<uuid>.enc`).
-2. Mit Admin-DB-Rolle ausführen: `docker compose run --rm maintenance cleanup_orphan_storage_files`.
+2. Mit Admin-DB-Rolle ausführen: `docker compose -f docker-compose.prod.yml run --rm maintenance cleanup_orphan_storage_files`.
 3. Quelldatei-Pfad erneut prüfen — noch vorhanden?
 4. Denselben Lauf abschließen (Übernahme oder Abbruch) — `storage_filename` wird geleert.
 5. Cleanup erneut ausführen.

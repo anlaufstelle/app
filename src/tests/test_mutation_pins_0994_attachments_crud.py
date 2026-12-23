@@ -7,7 +7,6 @@ Gruppen:
   neuen Zeilen nicht mehr mit.
 * ``lock_batch_attachment_rows`` — ``creates_rows`` folgt nicht mehr den
   Feldvorlagen (reines Ersetzen) bzw. verliert den Parameter.
-* ``_new_row_fk_values`` — ohne anlegende Person bricht die Ableitung ab.
 * ``_lock_current_owner_person_then_owner`` (Refs #2379) — Owner mit Person:
   Bindung einmal lesen, diese Person zuerst sperren, dann die Owner-Zeile mit
   ``pk``, Einrichtung UND ``client_id``; Ablehnung mit der Meldung des
@@ -143,9 +142,7 @@ class TestLockBatchAttachmentRows:
         fk_spy.clear()
         with transaction.atomic():
             assert connection.in_atomic_block
-            crud.lock_batch_attachment_rows(
-                sample_event, {bestand.entry_id}, creates_rows=False, user=staff_user, field_templates=[ft]
-            )
+            crud.lock_batch_attachment_rows(sample_event, {bestand.entry_id}, creates_rows=False, field_templates=[ft])
         assert fk_spy == [
             {
                 ("core_event", str(sample_event.pk)),
@@ -154,34 +151,11 @@ class TestLockBatchAttachmentRows:
             }
         ]
 
-    def test_zugang_ohne_vorlagen_und_ohne_ketten_sperrt_trotzdem(self, sample_event, staff_user, fk_spy):
+    def test_zugang_ohne_vorlagen_und_ohne_ketten_sperrt_trotzdem(self, sample_event, fk_spy):
         """x_lock_batch_attachment_rows__mutmut_5: mit ``and`` wuerde
         ``creates_rows=True`` ohne Vorlagen zu ``False``, und der Batch mit
-        leerer Kettenmenge kehrte ohne jede Sperre zurueck."""
-        with transaction.atomic():
-            crud.lock_batch_attachment_rows(sample_event, set(), creates_rows=True, user=staff_user)
-        assert fk_spy == [
-            {
-                ("core_event", str(sample_event.pk)),
-                ("core_facility", str(sample_event.facility_id)),
-            }
-        ]
-
-
-class TestNewRowFkValues:
-    """``_new_row_fk_values``: ohne anlegende Person bleibt ``created_by`` leer."""
-
-    def test_ohne_person_ist_created_by_leer(self, sample_event):
-        """x__new_row_fk_values__mutmut_19: ``getattr`` ohne Default wirft
-        ``AttributeError`` fuer ``user=None``."""
-        werte = crud._new_row_fk_values(sample_event, None, None)
-        assert werte["created_by_id"] is None
-        assert werte["facility_id"] == sample_event.facility_id
-
-    def test_batch_ohne_person_sperrt_kein_personenziel(self, sample_event, fk_spy):
-        """x__new_row_fk_values__mutmut_19: der Default ``user=None`` von
-        ``lock_batch_attachment_rows`` muss durchlaufen, ohne ein
-        ``core_user``-Ziel zu sperren."""
+        leerer Kettenmenge kehrte ohne jede Sperre zurueck. Ein
+        ``core_user``-Ziel gehoert nicht dazu."""
         with transaction.atomic():
             crud.lock_batch_attachment_rows(sample_event, set(), creates_rows=True)
         assert fk_spy == [

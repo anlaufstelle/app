@@ -40,7 +40,7 @@ def test_deletion_only_batch_takes_no_insertion_locks(sample_event, facility, st
         created_by=staff_user,
     )
     with transaction.atomic(), mitschnitt() as queries:
-        lock_batch_attachment_rows(sample_event, [attachment.entry_id], user=staff_user)
+        lock_batch_attachment_rows(sample_event, [attachment.entry_id])
     # No batch key-shares the account (Refs #3356), an insertion still key-shares the facility.
     for table, key in (("core_user", staff_user.pk), ("core_facility", facility.pk)):
         assert not any(lock.sperrart == "KEY SHARE" and lock.traegt(id=[key]) for lock in queries.sperren(table))

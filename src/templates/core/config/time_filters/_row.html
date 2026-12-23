@@ -1,10 +1,10 @@
-{% load i18n %}
+{% load i18n core_tags %}
 <tr class="hover:bg-canvas">
     <td data-label="{% trans 'Bezeichnung' %}" class="font-semibold text-ink break-words">
         <a href="{% url 'core:config_time_filter_update' window.pk %}" class="inline-flex min-h-11 items-center text-accent underline">{{ window.label }}</a>
     </td>
     <td data-label="{% trans 'Zeitraum' %}" class="text-ink-soft">
-        {{ window.start_time|time:"H:i" }}–{{ window.end_time|time:"H:i" }}{% if window.end_time < window.start_time %}, {% trans "über Mitternacht" %}{% endif %}
+        {{ window|exact_time_range }}{% if window.end_time < window.start_time %}, {% trans "über Mitternacht" %}{% endif %}
     </td>
     <td data-label="{% trans 'Status' %}">
         <span role="status">

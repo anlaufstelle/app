@@ -35,6 +35,13 @@ def exact_times(change):
 
 
 @register.filter
+def exact_time_range(window):
+    """Start and end of a time window, with their seconds if one of them has any (Refs #3353)."""
+    shown = exact_times((window.start_time, window.end_time))
+    return "–".join(value.isoformat("minutes") if isinstance(value, time) else value for value in shown)
+
+
+@register.filter
 def budget_duration(minutes):
     """Minutes as hours and minutes for the case time budget, negative with a sign (Refs #2800)."""
     from django.utils.formats import number_format

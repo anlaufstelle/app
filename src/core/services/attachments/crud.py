@@ -441,7 +441,7 @@ def _write_file_marker(owner, slug, updated_entries):
         del owner.data_json[slug]
 
 
-def lock_batch_attachment_rows(owner, entry_ids, *, creates_rows=False, user=None, field_templates=()) -> None:
+def lock_batch_attachment_rows(owner, entry_ids, *, creates_rows=False, field_templates=()) -> None:
     """Die Vorsperre eines Anhangs-Batches: Stufe 1 und Stufe 2 der Ordnung (#2178).
 
     Sperrt die Owner-/Personenzeilen und anschliessend ALLE Bestandszeilen der
@@ -495,7 +495,7 @@ def lock_batch_attachment_rows(owner, entry_ids, *, creates_rows=False, user=Non
     Fremdschluessel ist damit in beiden Pfaden dabei. Ohne diese Stufe nahm
     erst die aufgeschobene FK-Pruefung beim COMMIT diese Sperren — hinter dem
     Ketten-Lock. ``field_templates`` sind die Vorlagen der Felder, die eine
-    Zeile bekommen; ``user`` ist die anlegende Person.
+    Zeile bekommen.
     """
     field_templates = list(field_templates)
     creates_rows = creates_rows or bool(field_templates)
@@ -503,10 +503,10 @@ def lock_batch_attachment_rows(owner, entry_ids, *, creates_rows=False, user=Non
         return
     lock_attachment_rows_in_facility_order(owner, entry_ids, lock_owner_rows=True)
     if creates_rows and connection.in_atomic_block:
-        lock_fk_targets(_new_row_fk_targets(owner, user, field_templates))
+        lock_fk_targets(_new_row_fk_targets(owner, field_templates))
 
 
-def _new_row_fk_targets(owner, user, field_templates) -> list:
+def _new_row_fk_targets(owner, field_templates) -> list:
     """Die FK-Ziele aller Anhangszeilen, die ein Batch anlegen wird (Refs #2337).
 
     ``_new_row_fk_values`` benennt die Werte, die der Insert ausdruecklich
@@ -519,15 +519,16 @@ def _new_row_fk_targets(owner, user, field_templates) -> list:
 
     targets: set = set()
     for field_template in field_templates or [None]:
-        targets.update(fk_lock_targets(Attachment, _new_row_fk_values(owner, user, field_template)))
+        targets.update(fk_lock_targets(Attachment, _new_row_fk_values(owner, field_template)))
     return sorted(targets, key=lambda entry: (entry[0], str(entry[2])))
 
 
-def _new_row_fk_values(owner, user, field_template) -> dict:
+def _new_row_fk_values(owner, field_template) -> dict:
     """Die Fremdschluesselwerte, die ``commit_staged_upload`` einer neuen Zeile gibt.
 
-    Einrichtung aus dem Owner (ADR-039 §2), der EINE Owner-Fremdschluessel,
-    Feldvorlage und anlegende Person. Die beiden anderen Owner-Spalten und
+    Einrichtung aus dem Owner (ADR-039 §2), der EINE Owner-Fremdschluessel und
+    die Feldvorlage. Die anlegende Person fehlt, weil Konten keine Vorsperre
+    bekommen (:mod:`core.services.fk_locks`, Refs #3356). Die beiden anderen Owner-Spalten und
     ``superseded_by`` bleiben beim Insert leer. Welche Fremdschluessel hier
     stehen muessen, haelt ``test_fk_lock_targets_guard`` gegen das Modell fest.
     """
@@ -537,7 +538,6 @@ def _new_row_fk_values(owner, user, field_template) -> dict:
         "facility_id": owner.facility_id,
         f"{owner_field_name(owner)}_id": owner.pk,
         "field_template_id": getattr(field_template, "pk", None),
-        "created_by_id": getattr(user, "pk", None),
     }
 
 
@@ -860,9 +860,7 @@ def lock_attachment_batch_before_audit(
         entry_ids = set(entry_ids) | set(open_chain_entry_ids(owner))
     # Reines Text-Update: keine Anhangsmutation, keine Sperre. Nur ein Batch,
     # der Zeilen anfasst ODER anlegt, braucht die Ordnung.
-    lock_batch_attachment_rows(
-        owner, entry_ids, creates_rows=creates_rows, user=user, field_templates=new_row_templates
-    )
+    lock_batch_attachment_rows(owner, entry_ids, creates_rows=creates_rows, field_templates=new_row_templates)
 
 
 def _batch_entry_ids(file_field_states, request_post, staged_by_key) -> set:
@@ -971,7 +969,7 @@ def apply_attachment_changes(owner, user, request_post, request_files, file_fiel
             # ``owner.save`` am Ende) noch weiter dahinter. Dieser Einstieg nimmt
             # die Stufen selbst und bedingungslos — ein Aufrufer, der sie bereits
             # genommen hat, wird hier nur bestaetigt und nicht aufgehalten.
-            lock_batch_attachment_rows(owner, entry_ids, user=user, field_templates=new_row_templates)
+            lock_batch_attachment_rows(owner, entry_ids, field_templates=new_row_templates)
             if entry_ids or new_row_templates:
                 # Refs #3202: deleted or redacted, then the hold, then the closed case.
                 assert_attachment_owner_writable(owner)
