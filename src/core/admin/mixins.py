@@ -29,6 +29,7 @@ from django.utils.translation import gettext as _
 
 from core.models import Facility, User
 from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label, account_text, visible_account_q
+from core.utils.deadlock import is_deadlock
 
 logger = logging.getLogger(__name__)
 
@@ -292,6 +293,17 @@ class AdminWriteAuditMixin:
         """
         return {}
 
+    def _undeletable_on_the_page(self, request, pks):
+        """The reasons as the page of this request shows them, asked once (Refs #3356).
+
+        Only for what the page lists. A deletion asks anew behind its locks.
+        """
+        asked = request.__dict__.setdefault("_undeletable_on_the_page", {})
+        rows = frozenset(pks)
+        if rows not in asked:
+            asked[rows] = self.undeletable_reasons(request, pks)
+        return asked[rows]
+
     def report_undeletable(self, request, undeletable):
         """Decide about the chosen rows of a bulk deletion that have to stay, *undeletable* as above.
 
@@ -305,16 +317,19 @@ class AdminWriteAuditMixin:
         """List on the confirmation page what the deletion removes, without the rows that have to stay.
 
         Django offers no confirmation as soon as one listed row is under
-        ``PROTECT``, which would refuse the whole selection for it.
+        ``PROTECT``, which would refuse the whole selection for it. The
+        confirmed deletion has just left them out itself, behind its locks.
         """
-        undeletable = self.undeletable_reasons(request, [obj.pk for obj in objs])
+        if getattr(request, "_locked_bulk_deletion", None) is not None:
+            return super().get_deleted_objects(objs, request)
+        undeletable = self._undeletable_on_the_page(request, [obj.pk for obj in objs])
         return super().get_deleted_objects([obj for obj in objs if obj.pk not in undeletable], request)
 
     def delete_view(self, request, object_id, extra_context=None):
         try:
             obj = self.get_object(request, unquote(object_id))
             if obj is not None and self.has_delete_permission(request, obj):
-                self._refuse_undeletable(request, obj)
+                self._refuse(self._undeletable_on_the_page(request, [obj.pk]).get(obj.pk))
             return super().delete_view(request, object_id, extra_context)
         except DeletionTargetGoneError:
             # Refs #3258: the row went away between the confirmation page and
@@ -326,8 +341,8 @@ class AdminWriteAuditMixin:
             change_page = f"{self.admin_site.name}:{self.opts.app_label}_{self.opts.model_name}_change"
             return redirect(change_page, object_id)
 
-    def _refuse_undeletable(self, request, obj):
-        reason = self.undeletable_reasons(request, [obj.pk]).get(obj.pk)
+    @staticmethod
+    def _refuse(reason):
         if reason is not None:
             raise DeletionRefusedError(reason)
 
@@ -385,7 +400,7 @@ class AdminWriteAuditMixin:
             # ``get_deleted_objects`` left these rows out of the list. The page
             # names them, and it offers no confirmation without any other row
             # (``admin/core/delete_selected_confirmation.html``, Refs #3331).
-            undeletable = self.undeletable_reasons(request, pks)
+            undeletable = self._undeletable_on_the_page(request, pks)
             response.context_data |= {
                 "kept_rows": [(obj, undeletable[obj.pk]) for obj in queryset if obj.pk in undeletable],
                 "nothing_to_delete": len(undeletable) == len(pks),
@@ -479,7 +494,7 @@ class AdminWriteAuditMixin:
             except _ReferenceAddedError:
                 continue
             except OperationalError as exc:
-                if getattr(exc.__cause__, "sqlstate", None) != "40P01":
+                if not is_deadlock(exc):
                     raise
                 raise DeletionOvertakenError from exc
         raise DeletionOvertakenError
@@ -513,7 +528,7 @@ class AdminWriteAuditMixin:
         # chain of another facility and the system chain are not held; a row
         # added there meanwhile makes the database refuse the deletion, which
         # then rolls back as a whole.
-        self._refuse_undeletable(request, current)
+        self._refuse(self.undeletable_reasons(request, [current.pk]).get(current.pk))
         return current
 
     @transaction.atomic

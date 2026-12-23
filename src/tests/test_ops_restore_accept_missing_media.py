@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -259,6 +260,34 @@ def test_option_does_not_cover_an_invalid_attachment_path(tmp_path: Path, contai
     assert restore.dropped_recovery_database
 
 
+@pytest.mark.parametrize("exit_code", [2, 127, 137], ids=["error", "missing", "killed"])
+@pytest.mark.parametrize("last", ["second.enc", "../outside.enc"], ids=["valid", "invalid"])
+def test_option_stops_when_the_paths_cannot_be_checked(tmp_path: Path, exit_code: int, last: str) -> None:
+    """The run ends as for an invalid path, but does not claim to have found one (Refs #3342)."""
+    restore = Restore(tmp_path)
+    grep = Path(restore.env["PATH"].split(":")[0]) / "grep"
+    # Only the check of the paths carries this part of its pattern; every other grep works.
+    grep.write_text(
+        f"""#!/usr/bin/env bash
+[[ "$*" != *'{{0,2}}'* ]] || exit {exit_code}
+exec {shutil.which("grep")} "$@"
+""",
+        encoding="utf-8",
+    )
+    grep.chmod(0o755)
+    rows = f'["facility-123","document.enc"]\n["facility-123","{last}"]'
+
+    result = restore.run("--yes", OPTION, str(restore.dump), ATTACHMENT_ROWS=rows)
+
+    assert result.returncode == 1, result.stdout
+    assert "could not check the attachment paths of the restored database; not switching over" in result.stdout
+    assert "invalid path" not in result.stdout
+    assert not [name for name in (*NAMES, "outside.enc") if name in result.stdout]
+    assert not restore.switched
+    assert not restore.stopped_writers
+    assert restore.dropped_recovery_database
+
+
 @pytest.mark.parametrize("damage", ["incomplete", "changed", "missing-sidecar", "missing-file"])
 def test_option_does_not_lift_a_check_of_a_passed_archive(tmp_path: Path, damage: str) -> None:
     restore = Restore(tmp_path, archive_lost=False)
@@ -406,6 +435,25 @@ def test_shell_and_containers_judge_a_path_alike(tmp_path: Path, position: str) 
         # Exit code 3 of the counter and this message of the checker name the path itself.
         assert (_count([pair], str(tmp_path)).returncode != 3) is valid, row
         assert ("Ungueltiger Anhangpfad" not in checked.stderr) is valid, row
+
+
+def test_the_shell_needs_no_temporary_file_for_the_check() -> None:
+    """A full disk must not let an invalid path pass: bash stores a long here-string in a file."""
+    script = """
+source "$1"
+rows='["facility","../outside.enc"]'
+for _ in $(seq 3000); do rows+=$'\\n["facility","aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.enc"]'; done
+trap '' XFSZ
+ulimit -f 0
+backup_attachment_paths_valid "$rows" && echo valid || echo "status $?"
+"""
+    result = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", script, "bash", str(OPS_DIR / "lib" / "backup-set.sh")],
+        capture_output=True,
+        text=True,
+        timeout=30,
+    )
+    assert (result.stdout, result.stderr) == ("status 1\n", "")
 
 
 @pytest.mark.parametrize("rows", ["", "no json", '["facility"]', '["facility", "a.enc", "b.enc"]', '["facility", 1]'])

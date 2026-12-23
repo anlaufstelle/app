@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from django.db.models import CASCADE, SET_NULL, Count, Exists, OuterRef, Q, Subquery
+from django.db.models import CASCADE, SET_NULL, Count, Exists, OuterRef, Q, Value
 from django.utils.translation import gettext as _
 
 from core.admin.mixins import DeletionReferences
@@ -91,22 +91,30 @@ def accounts_named_out_of_sight(pks):
     The database counts the rows as the session sees them and then in every
     facility, each time in one statement.
     """
-
-    def rows_by_account():
-        return {pk: rows for pk, *rows in User.objects.filter(pk__in=pks).values_list("pk", *_row_counts())}
-
-    visible = rows_by_account()
+    visible = set(_row_counts(pks))
     with rls_bypass_for_read():
-        return {pk for pk, rows in rows_by_account().items() if rows != visible.get(pk)}
+        return {account for _field, account, _rows in visible.symmetric_difference(_row_counts(pks))}
 
 
-def _row_counts():
-    """The number of rows naming the account of the outer query, one count for each field that refers to accounts."""
+def _row_counts(pks):
+    """The number of rows naming each of the accounts *pks*, by the position of the field that refers to accounts.
+
+    One grouped count for each field, not a subquery for each account and
+    field: PostgreSQL expected so much of those that it compiled them first,
+    for seconds and behind the chain locks of the deletion (Refs #3356).
+    """
+    counts = []
     for relation in User._meta.get_fields(include_hidden=True):
         if relation.auto_created and not relation.concrete:
-            name = relation.field.name
-            rows = relation.related_model._base_manager.filter(**{name: OuterRef("pk")}).order_by()
-            yield Subquery(rows.values(name).annotate(naming=Count("pk")).values("naming"))
+            account = relation.field.attname
+            counts.append(
+                relation.related_model._base_manager.filter(**{f"{account}__in": pks})
+                .order_by()
+                .values(account)
+                .annotate(position=Value(len(counts)), rows=Count("pk"))
+                .values_list("position", account, "rows")
+            )
+    return counts[0].union(*counts[1:], all=True).order_by()
 
 
 # The records that stay, in lock order; the models not named here follow by

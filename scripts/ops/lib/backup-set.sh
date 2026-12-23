@@ -180,8 +180,15 @@ backup_attachment_rows() {
 # host without Python: every row is a pair of names, and a name is neither empty nor
 # "." or ".." and holds no slash. PostgreSQL escapes quotes, backslashes and line
 # breaks in a name, never a slash. A row that is no such pair counts as invalid.
+# Returns 0 if all rows are valid, 1 if one is not and 2 if the check could not run.
+# Only a printed count of 0 is a pass. A pipe instead of a here-string: bash stores a
+# long one in a file, and a full disk then looks like "no invalid row" (Refs #3342).
 backup_attachment_paths_valid() {
-    local name='"(\.{0,2}(\\.|[^"\\/.])|\.{3})(\\.|[^"\\/])*"' status=0
-    LC_ALL=C grep -qvE "^\[${name}, ?${name}\]$" <<<"$1" || status=$?
-    [[ "$status" -eq 1 ]]
+    local name='"(\.{0,2}(\\.|[^"\\/.])|\.{3})(\\.|[^"\\/])*"' invalid status=0
+    invalid=$(printf '%s\n' "$1" | LC_ALL=C grep -cvE "^\[${name}, ?${name}\]$") || status=$?
+    case "${status}:${invalid}" in
+        1:0) return 0 ;;
+        0:*) return 1 ;;
+        *) return 2 ;;
+    esac
 }

@@ -60,6 +60,7 @@ from core.services.facility_bootstrap import ensure_facility_baseline
 # Refs #1016/#1058/#1883: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
 from core.services.system import has_rls_bypass_context as _has_rls_bypass_context
+from core.utils.deadlock import command_error_on_deadlock
 
 
 class Command(BaseCommand):
@@ -83,6 +84,10 @@ class Command(BaseCommand):
             ),
         )
 
+    @command_error_on_deadlock(
+        "Ersteinrichtung abgebrochen, es wurde NICHTS angelegt: Gleichzeitig wurde etwas anderes in der "
+        "Einrichtung geändert. Den Befehl wiederholen."
+    )
     def handle(self, *args, **options):
         # Vor der ersten Eingabeaufforderung: sonst tippt der Operator erst
         # Organisation, Einrichtung und zweimal ein Passwort und stirbt danach

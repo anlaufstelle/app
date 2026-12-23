@@ -58,6 +58,34 @@ def _object_count(package: Package) -> int:
     )
 
 
+def _request_audit_writer(request: HttpRequest, facility: Facility) -> Callable[..., object]:
+    return lambda *, detail: log_audit_event(request, AuditLog.Action.CONFIG_IMPORT, target_obj=facility, detail=detail)
+
+
+def audit_aborted_import(
+    request: HttpRequest,
+    *,
+    on_existing: Literal["keep", "update", "copy"],
+    apply_retention: bool,
+    source_sha256: str,
+    backup_sha256: str | None = None,
+    catalog_name: str | None = None,
+) -> None:
+    """Record an import whose whole transaction was rolled back, as a rejected one (Refs #3359)."""
+    facility, _user = _request_facility(request)
+    with transaction.atomic():
+        _write_import_audit(
+            _request_audit_writer(request, facility),
+            PackageReport(dry_run=False),
+            checksum=_validated_checksum(source_sha256),
+            backup=_validated_checksum(backup_sha256) if backup_sha256 is not None else None,
+            catalog_name=catalog_name,
+            on_existing=on_existing,
+            apply_retention=apply_retention,
+            rejected=True,
+        )
+
+
 def apply_package(
     request: HttpRequest,
     package: Package,
@@ -70,12 +98,17 @@ def apply_package(
     catalog_name: str | None = None,
     inactive_prefill_slugs: frozenset[str] = frozenset(),
 ) -> PackageReport:
-    """Apply to the request's facility and audit each authenticated write attempt."""
+    """Apply to the request's facility and audit each authenticated write attempt.
+
+    The entry belongs to the transaction of the caller. A caller that rolls
+    it back because the database aborted the import records the attempt with
+    :func:`audit_aborted_import` instead.
+    """
     facility, user = _request_facility(request)
     return _apply_and_audit(
         facility,
         package,
-        lambda *, detail: log_audit_event(request, AuditLog.Action.CONFIG_IMPORT, target_obj=facility, detail=detail),
+        _request_audit_writer(request, facility),
         dry_run=dry_run,
         on_existing=on_existing,
         apply_retention=apply_retention,

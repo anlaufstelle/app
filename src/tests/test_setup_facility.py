@@ -4,10 +4,13 @@ import io
 from pathlib import Path
 from unittest.mock import patch
 
+import psycopg
 import pytest
 import yaml
 from django.core.management import CommandError, call_command
+from django.db import OperationalError
 from django.urls import reverse
+from psycopg.errors import DeadlockDetected
 
 from core.models import DocumentType, Facility, FieldTemplate, Organization, Settings, User
 
@@ -538,6 +541,29 @@ class TestSetupFacilityCatalogFailure:
             self._run()
 
         assert Organization.objects.count() == 0
+
+    @pytest.mark.parametrize(
+        ("cause", "expected"),
+        [
+            (DeadlockDetected("deadlock detected"), CommandError),
+            (psycopg.OperationalError("connection lost"), OperationalError),
+        ],
+    )
+    def test_only_an_abort_by_the_database_becomes_a_command_error(self, monkeypatch, cause, expected):
+        """Refs #3359: the database ended a lock cycle; any other error keeps its traceback."""
+        from core.management.commands import setup_facility as command_module
+
+        def _aborted(_facility, **_kwargs):
+            raise OperationalError(str(cause)) from cause
+
+        monkeypatch.setattr(command_module, "ensure_facility_baseline", _aborted)
+
+        with pytest.raises(expected) as excinfo:
+            self._run()
+
+        assert ("Gleichzeitig wurde etwas anderes" in str(excinfo.value)) is (expected is CommandError)
+        assert Organization.objects.count() == 0
+        assert User.objects.filter(username="admin").count() == 0
 
     def test_invalid_catalog_yaml_becomes_a_command_error(self, tmp_path: Path, monkeypatch):
         from core.packages import catalog

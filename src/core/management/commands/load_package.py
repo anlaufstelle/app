@@ -61,6 +61,7 @@ from core.services.packages.apply import apply_package_from_command
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
 from core.services.system import has_rls_bypass_context as _has_rls_bypass_context
+from core.utils.deadlock import command_error_on_deadlock
 
 # Anwendungsreihenfolge wie ``PackageReport.sections()`` — deutsche Labels
 # macht laut P10-Report-Vertrag bewusst die CLI, nicht der Loader.
@@ -108,6 +109,10 @@ class Command(BaseCommand):
             help="Nur simulieren — es wird nichts geschrieben (identischer Code-Pfad, Rollback am Ende).",
         )
 
+    @command_error_on_deadlock(
+        "Import abgebrochen, nichts wurde übernommen: Gleichzeitig wurde etwas anderes in der Einrichtung "
+        "geändert. Den Befehl wiederholen."
+    )
     def handle(self, *args: Any, **options: Any) -> None:
         # Final-Review A (Refs #1058): fail-loud, statt RLS-blind gegen 0
         # Bestandszeilen zu laufen und beim ersten INSERT mit einem rohen

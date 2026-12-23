@@ -10,7 +10,7 @@ import time
 import yaml
 from django.contrib import messages
 from django.core import signing
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -31,7 +31,7 @@ from core.services.dynamic_protection import (
     interactive_configuration_rewrite,
     lock_dynamic_protection,
 )
-from core.services.packages.apply import audit_package_export
+from core.services.packages.apply import audit_aborted_import, audit_package_export
 from core.services.packages.import_preview import (
     current_backup,
     import_report,
@@ -42,6 +42,7 @@ from core.services.packages.import_preview import (
     snapshot_preview,
 )
 from core.services.security import RequireSudoModeMixin
+from core.utils.deadlock import is_deadlock
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import FacilityAdminRequiredMixin
 
@@ -94,6 +95,13 @@ def _draft(request, token=None):
         if payload != _token_payload(request, draft):
             return None
     return draft
+
+
+def _aborted_message():
+    return _(
+        "Es wurde nichts übernommen: Gleichzeitig wurde etwas anderes in der Einrichtung geändert. "
+        "Bitte versuchen Sie es erneut."
+    )
 
 
 class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
@@ -217,6 +225,10 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
                 updated = snapshot_preview(draft, report, backup)
         except (PackageValidationError, ConfigurationRewriteTimeoutError, yaml.YAMLError) as exc:
             return self._preview_page(request, draft, None, has_backup=False, error=str(exc))
+        except OperationalError as exc:
+            if not is_deadlock(exc):
+                raise
+            return self._preview_page(request, draft, None, has_backup=False, error=_aborted_message())
         if draft.get("fingerprint") and updated["fingerprint"] != draft["fingerprint"]:
             messages.warning(request, _("Die Konfiguration hat sich geändert. Prüfen Sie die aktualisierte Vorschau."))
         elif draft.get("fingerprint") == updated["fingerprint"]:
@@ -246,7 +258,9 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
                     result = import_report(request, draft, package, dry_run=False)
                 except PackageLoadError as exc:
                     return self._preview_page(request, draft, exc.report, has_backup=True)
-                except Exception:
+                except Exception as exc:
+                    if is_deadlock(exc):
+                        raise
                     # Returning inside the block commits the rejected CONFIG_IMPORT the
                     # service wrote after rolling back the configuration (Refs #2835).
                     logger.exception("Configuration package import failed unexpectedly")
@@ -259,6 +273,16 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
                     )
         except (PackageValidationError, ConfigurationRewriteTimeoutError, yaml.YAMLError) as exc:
             return self._preview_page(request, draft, report, has_backup=False, error=str(exc))
+        except OperationalError as exc:
+            if not is_deadlock(exc):
+                raise
+            # A writer with another lock order, such as the deletion of an account,
+            # closed a cycle. Everything of this attempt is rolled back, also an
+            # entry the service wrote. The page shows the preview again; the
+            # import is not repeated on its own (Refs #3359).
+            self._audit_aborted(request, draft)
+            messages.error(request, _aborted_message())
+            return redirect("core:config_package_import")
         request.session.pop(_DRAFT_KEY, None)
         types = DocumentType.objects.for_facility(request.current_facility).filter(
             slug__in=result.document_types.created + result.document_types.updated
@@ -267,6 +291,16 @@ class PackageImportView(FacilityAdminRequiredMixin, RequireSudoModeMixin, View):
             request,
             "core/config/packages/import_result.html",
             {"report": result, "sections": result.sections(), "document_types": types},
+        )
+
+    def _audit_aborted(self, request, draft):
+        audit_aborted_import(
+            request,
+            on_existing=draft["selection"]["on_existing"],
+            apply_retention=draft["selection"]["apply_retention"],
+            source_sha256=draft["source_sha256"],
+            backup_sha256=draft["backup_sha256"],
+            catalog_name=draft.get("catalog_name"),
         )
 
     def _download_backup(self, request, draft):

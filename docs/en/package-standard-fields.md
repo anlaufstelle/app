@@ -72,5 +72,5 @@ its own schema and includes facility data.
 
 <!-- translation-source: docs/packages.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: ab22f7a0518cb6fbce814d25afda6e0f272357a1 -->
-<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 95527cc581a82cc90e6b7ecfa48cf127ff851579 -->
+<!-- translation-date: 2026-12-23 -->

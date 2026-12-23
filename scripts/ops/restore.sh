@@ -506,13 +506,18 @@ echo "Verifikation bestanden: Wiederherstellungsstand entspricht dem Manifest."
 # #3342). Neither the warning nor the output of the check may name a file or an ID.
 MISSING_MEDIA_ACCEPTED=0
 warn_missing_media() {
-    local rows="$1" total missing="" counter status=3
-    total=$(wc -l <<<"$rows")
+    local rows="$1" total missing="" counter status=3 checked=0
+    total=$(printf '%s\n' "$rows" | wc -l)
     # Checked on the host first: an invalid path also stops the run if the container does not start.
-    if backup_attachment_paths_valid "$rows"; then
+    backup_attachment_paths_valid "$rows" || checked=$?
+    if [[ "$checked" -eq 0 ]]; then
         status=0
         counter=$(cat "${SCRIPT_DIR}/lib/count_missing_attachments.py")
         missing=$("${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$counter" 2>/dev/null <<<"$rows") || status=$?
+    elif [[ "$checked" -ne 1 ]]; then
+        echo "ERROR: could not check the attachment paths of the restored database; not switching over." >&2
+        echo "  The check needs grep on this host. The previous database stays active." >&2
+        return 1
     fi
     if [[ "$status" -eq 3 ]]; then
         echo "ERROR: the restored database lists an attachment with an invalid path; not switching over." >&2

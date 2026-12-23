@@ -20,19 +20,31 @@ EXCEPTIONS = {
 }
 
 
+def _fixture_keywords(node: ast.expr | None) -> list[ast.keyword] | None:
+    """The keywords of ``fixture``, ``fixture(...)`` or ``fixture(...)(function)``; ``None`` for anything else."""
+    keywords = []
+    while isinstance(node, ast.Call):
+        keywords += node.keywords
+        node = node.func
+    name = node.attr if isinstance(node, ast.Attribute) else getattr(node, "id", "")
+    return keywords if name == "fixture" else None
+
+
 def _fixture_names(source: str) -> set[str]:
     """The names under which the fixtures of a module are requested."""
     names = set()
     for node in ast.walk(ast.parse(source)):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            candidates, bound = node.decorator_list, [node.name]
+        elif isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Call):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            candidates, bound = [node.value], [target.id for target in targets if isinstance(target, ast.Name)]
+        else:
             continue
-        for decorator in node.decorator_list:
-            called = decorator.func if isinstance(decorator, ast.Call) else decorator
-            if (called.attr if isinstance(called, ast.Attribute) else getattr(called, "id", "")) != "fixture":
-                continue
-            keywords = decorator.keywords if isinstance(decorator, ast.Call) else []
-            given = [keyword.value.value for keyword in keywords if keyword.arg == "name"]
-            names.update(given or [node.name])
+        for candidate in candidates:
+            keywords = _fixture_keywords(candidate)
+            if keywords is not None:
+                names.update([keyword.value.value for keyword in keywords if keyword.arg == "name"] or bound)
     return names
 
 
@@ -44,7 +56,16 @@ def _fixture_names(source: str) -> set[str]:
         ("@fixture\nasync def browser(client): ...", {"browser"}),
         ("class TestX:\n    @pytest.fixture\n    def browser(self): ...", {"browser"}),
         ('@pytest.fixture(name="browser")\ndef _signed_in(client): ...', {"browser"}),
+        ("browser = pytest.fixture(_signed_in)", {"browser"}),
+        ("browser: object = pytest.fixture(_signed_in)", {"browser"}),
+        ("signed_in = browser = pytest.fixture(_signed_in)", {"signed_in", "browser"}),
+        ("browser = pytest.fixture(params=[1])(_signed_in)", {"browser"}),
+        ('signed_in = pytest.fixture(_signed_in, name="browser")', {"browser"}),
+        ('signed_in = pytest.fixture(name="browser")(_signed_in)', {"browser"}),
+        ("class TestX:\n    browser = pytest.fixture(_signed_in)", {"browser"}),
         ("def browser(client): ...", set()),
+        ("browser = Client()", set()),
+        ("browser = sign_in(Client())", set()),
         ("def test_x():\n    browser = Client()", set()),
     ],
 )
