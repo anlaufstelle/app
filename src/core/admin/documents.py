@@ -21,6 +21,7 @@ from core.services.audit import log_audit_event
 from core.services.audit.chain import lock_chains
 from core.services.config.time_filters import time_filter_delete_blockers
 from core.services.dynamic_protection import lock_dynamic_protection, lock_dynamic_protection_many
+from core.utils.formatting import exact_time_pair
 
 logger = logging.getLogger(__name__)
 
@@ -466,10 +467,41 @@ class QuickTemplateAdmin(FixedFacilityAdminMixin, ModelAdmin):
         super().save_model(request, obj, form, change)
 
 
+class TimeFilterAdminForm(forms.ModelForm):
+    """Leave a time alone that the form sends back as it was shown (Refs #3353).
+
+    The time fields show no fractions of a second. The configuration page
+    writes changed columns only; here the record itself keeps its times, so
+    that the confirmation and the history name the stored ones as well.
+    """
+
+    class Meta:
+        model = TimeFilter
+        fields = "__all__"
+
+    def clean(self):
+        cleaned_data = super().clean()
+        for name in ("start_time", "end_time"):
+            if name in self.cleaned_data and name not in self.changed_data:
+                self.cleaned_data[name] = getattr(self.instance, name)
+        return cleaned_data
+
+
 @admin.register(TimeFilter, site=anlaufstelle_admin_site)
 class TimeFilterAdmin(ConfigurationSelectionAdminMixin, FixedFacilityAdminMixin, ModelAdmin):
-    list_display = ("label", "start_time", "end_time", "is_active", "facility")
+    form = TimeFilterAdminForm
+    list_display = ("label", "shown_start_time", "shown_end_time", "is_active", "facility")
     list_filter = ("is_active", "facility")
+
+    # Django shows a time with hours and minutes only; the list names the
+    # stored seconds like the configuration page (Refs #3353).
+    @admin.display(description=TimeFilter._meta.get_field("start_time").verbose_name, ordering="start_time")
+    def shown_start_time(self, obj):
+        return exact_time_pair(obj.start_time, obj.end_time)[0]
+
+    @admin.display(description=TimeFilter._meta.get_field("end_time").verbose_name, ordering="end_time")
+    def shown_end_time(self, obj):
+        return exact_time_pair(obj.start_time, obj.end_time)[1]
 
     def undeletable_reasons(self, request, pks):
         return time_filter_delete_blockers(self.get_queryset(request).filter(pk__in=pks))

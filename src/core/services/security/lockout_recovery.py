@@ -23,6 +23,7 @@ from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import transaction
 
 from core.models import AuditLog, User
+from core.services.audit.filters import IS_FAILED_ATTEMPT
 from core.services.security.login_lockout import unlock
 from core.services.system import rls_bypass_for_read
 from core.signals.audit import _set_session_vars
@@ -42,7 +43,7 @@ def _latest_failed_anchor(user) -> str:
     # demoted system account has them in the system chain (Refs #3316).
     with rls_bypass_for_read():
         anchor = (
-            AuditLog.objects.filter(user=user, action=AuditLog.Action.LOGIN_FAILED)
+            AuditLog.objects.filter(IS_FAILED_ATTEMPT, user=user, action=AuditLog.Action.LOGIN_FAILED)
             .order_by("-timestamp", "-id")
             .values_list("id", flat=True)
             .first()

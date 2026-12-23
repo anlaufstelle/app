@@ -104,6 +104,7 @@ from django.utils import timezone
 from core.models import AuditLog
 from core.services.audit import audit_event, audit_security_violation
 from core.services.audit.chain import lock_chains
+from core.services.audit.filters import IS_FAILED_ATTEMPT
 
 logger = logging.getLogger(__name__)
 
@@ -226,13 +227,15 @@ def _sign_in_scope(facility, *, candidates=False):
     from core.models import User
 
     if candidates and facility is None:
-        return AuditLog.objects.filter(user__isnull=False)
+        return AuditLog.objects.filter(IS_FAILED_ATTEMPT, user__isnull=False)
     if facility is None:
         return AuditLog.objects.filter(
+            IS_FAILED_ATTEMPT,
             Q(user__role=User.Role.SUPER_ADMIN)
-            | Q(facility__isnull=True, user__isnull=False, user__facility__isnull=True)
+            | Q(facility__isnull=True, user__isnull=False, user__facility__isnull=True),
         )
-    rows = AuditLog.objects.filter(Q(facility=facility) | Q(facility__isnull=True, user__facility=facility))
+    own_rows = Q(facility=facility) | Q(facility__isnull=True, user__facility=facility)
+    rows = AuditLog.objects.filter(IS_FAILED_ATTEMPT, own_rows)
     return rows if candidates else rows.exclude(user__role=User.Role.SUPER_ADMIN)
 
 
@@ -561,6 +564,7 @@ def detect_anonymous_login_bursts(*, now=None) -> list[dict]:
     # (``on_delete=SET_NULL`` -> user=NULL bei gesetzter Facility) — die gehoeren
     # NICHT in den anonymen Burst.
     base = AuditLog.objects.filter(
+        IS_FAILED_ATTEMPT,
         action=AuditLog.Action.LOGIN_FAILED,
         user__isnull=True,
         facility__isnull=True,

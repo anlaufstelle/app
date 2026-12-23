@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
-from datetime import date
+from datetime import date, time
 from typing import Any
 
 
@@ -37,6 +37,31 @@ def minute_time_or_none(value: Any) -> str | None:
     offline bundle and conflict answers carry it in this form.
     """
     return value.strftime("%H:%M") if value is not None else None
+
+
+def exact_times(values: Any) -> Any:
+    """All times with their seconds if one of them has any, else the values as they are (Refs #3353)."""
+    times = [value for value in values if isinstance(value, time)]
+    if any(value.microsecond for value in times):
+        timespec = "microseconds"
+    elif any(value.second for value in times):
+        timespec = "seconds"
+    else:
+        return values
+    return tuple(value.isoformat(timespec) if isinstance(value, time) else value for value in values)
+
+
+def exact_time_pair(start: time, end: time) -> tuple[str, str]:
+    """Start and end of a time window as text, with their seconds if one of them has any (Refs #3353)."""
+    shown_start, shown_end = (
+        value.isoformat("minutes") if isinstance(value, time) else value for value in exact_times((start, end))
+    )
+    return shown_start, shown_end
+
+
+def exact_time_range(start: time, end: time) -> str:
+    """Start and end of a time window, with their seconds if one of them has any (Refs #3353)."""
+    return "–".join(exact_time_pair(start, end))
 
 
 def format_file_size(size_bytes: int) -> str:

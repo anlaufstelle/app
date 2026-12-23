@@ -5,6 +5,7 @@ Refs #2029
 
 from datetime import date, datetime, time, timedelta
 
+from django.db.models import Q
 from django.utils.timezone import make_aware
 
 from core.models import AuditLog
@@ -15,6 +16,14 @@ SYSTEM_CRITICAL_ACTIONS = (
     AuditLog.Action.DELETE,
     AuditLog.Action.DELETION_APPROVED,
 )
+
+# ``reason`` of the ``LOGIN_FAILED`` entry for the right password of an account
+# that Django refuses at the login of the administration (no staff flag).
+NO_ADMIN_ACCESS = "no_admin_access"
+# Every count of failed attempts applies this filter next to the action, and so
+# does the anchor of the unlock link: whoever only takes the wrong login page is
+# not locked out and raises no alarm (Refs #3330).
+IS_FAILED_ATTEMPT = ~Q(detail__contains={"reason": NO_ADMIN_ACCESS})
 
 
 def day_bounds(day: date) -> tuple[datetime, datetime]:

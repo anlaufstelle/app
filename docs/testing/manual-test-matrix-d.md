@@ -880,10 +880,11 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Code-Referenz:** `src/core/middleware/facility_scope.py`
 
+**Voraussetzung:** Ein Stack mit getrennten Datenbankrollen wie in DEV-DSGVO-Art25-01; der lokale Stack aus `docker-compose.yml` genügt nicht. Beide Einrichtungen haben mindestens eine Person.
 
 **Schritte:**
-1. PostgreSQL Connect.
-2. SQL: `SET app.current_facility_id TO '<facility-2-uuid>'; SELECT count(*) FROM core_client;`
+1. PostgreSQL Connect: `sudo docker compose -f docker-compose.prod.yml exec db psql -U postgres anlaufstelle`. Der Datenbankname ist der Wert von `POSTGRES_DB` aus der `.env`. `postgres` umgeht RLS, deshalb zuerst zur Laufzeitrolle wechseln und sie prüfen: `SET ROLE anlaufstelle; SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user;` → `f | f`. Der Rollenname ist der Wert von `POSTGRES_USER` aus der `.env`. Bei einem anderen Ergebnis gilt der Testfall als „nicht geprüft“. Alle weiteren Anweisungen in derselben Sitzung ausführen.
+2. SQL: `SET app.current_facility_id TO '<facility-2-uuid>'; SELECT count(*) FROM core_client;` und `SELECT DISTINCT facility_id FROM core_client;` → mindestens eine Person, als einzige Einrichtung `<facility-2-uuid>`.
 3. Erwartung: nur Personen aus Facility 2 sichtbar — gemäß RLS-Policy (basierend auf Session-Variable).
 4. Test: Facility-1-Admin mit `SET app.current_facility_id TO '<facility-2-uuid>'` → kann er Facility-2-Daten sehen?
    - **Erwartung:** RLS-Policy sollte Owner-Check über `users.facility_id == app.current_facility_id` erzwingen — ggf. nicht direkt möglich, prüfen.
@@ -960,7 +961,10 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 2. F2: als `emma_1` einloggen.
 3. `/rectification/` aufrufen → Liste prüfen.
 4. Direkt-URL des F1-Antrags aufrufen (`/rectification/<F1-uuid>/review/`) — Genehmigen/Ablehnen versuchen.
-5. Optional in PostgreSQL: ohne `app.current_facility_id` `SELECT count(*) FROM core_rectificationrequest;` mit gesetztem F2-Kontext → 0 F1-Zeilen sichtbar.
+5. Optional in PostgreSQL, als Laufzeitrolle verbunden und geprüft wie in DEV-SEC-RLS-05, Schritt 1 (als `postgres` belegt die Abfrage nichts):
+   1. Ohne Einrichtungswert: `SET app.current_facility_id TO ''; SELECT count(*) FROM core_rectificationrequest;` → `0`.
+   2. Mit F2-Kontext: `SET app.current_facility_id TO '<F2-Einrichtung-uuid>'; SELECT count(*) FROM core_rectificationrequest WHERE facility_id = '<F1-Einrichtung-uuid>';` → `0`.
+   3. Positivkontrolle mit F1-Kontext: `SET app.current_facility_id TO '<F1-Einrichtung-uuid>'; SELECT count(*) FROM core_rectificationrequest WHERE facility_id = '<F1-Einrichtung-uuid>';` → mindestens `1`.
 
 **Erwartetes Ergebnis:**
 - Liste zeigt nur F2-Anträge, kein F1-Eintrag.

@@ -6,6 +6,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from core.models.managers import FacilityScopedManager
+from core.utils.formatting import exact_time_range
 
 
 class TimeFilter(models.Model):
@@ -47,7 +48,7 @@ class TimeFilter(models.Model):
         ordering = ["sort_order", "start_time"]
 
     def __str__(self):
-        return f"{self.label} ({self.start_time:%H:%M}–{self.end_time:%H:%M})"
+        return f"{self.label} ({exact_time_range(self.start_time, self.end_time)})"
 
     def covers_time(self, dt):
         """Check whether a point in time falls within this time window.

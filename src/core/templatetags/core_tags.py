@@ -1,7 +1,6 @@
 """Template tags and filters for Anlaufstelle Core."""
 
 import json
-from datetime import time
 
 from django import template
 from django.template.loader import render_to_string
@@ -10,6 +9,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext as _
 
 from core.services.account_labels import ACCOUNT_STATE_TEXT, account_label, facility_audit_detail
+from core.utils import formatting
 
 register = template.Library()
 
@@ -21,24 +21,13 @@ def client_export_value(value):
     return _(ATTACHMENT_FIELD_PLACEHOLDER) if value == ATTACHMENT_FIELD_PLACEHOLDER else value
 
 
-@register.filter
-def exact_times(change):
-    """Both times of a change with their seconds if one of them has any, else the change as it is (Refs #3353)."""
-    times = [value for value in change if isinstance(value, time)]
-    if any(value.microsecond for value in times):
-        timespec = "microseconds"
-    elif any(value.second for value in times):
-        timespec = "seconds"
-    else:
-        return change
-    return tuple(value.isoformat(timespec) if isinstance(value, time) else value for value in change)
+register.filter("exact_times", formatting.exact_times)
 
 
 @register.filter
 def exact_time_range(window):
     """Start and end of a time window, with their seconds if one of them has any (Refs #3353)."""
-    shown = exact_times((window.start_time, window.end_time))
-    return "–".join(value.isoformat("minutes") if isinstance(value, time) else value for value in shown)
+    return formatting.exact_time_range(window.start_time, window.end_time)
 
 
 @register.filter

@@ -63,6 +63,10 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
     without revoking offline key or sessions (Refs #3232). A lock with other
     consequences depending on the login form would be exactly the asymmetry
     this class closes.
+
+    An account without the staff flag is refused before these checks. Its
+    ``LOGIN_FAILED`` entry is no failed attempt, see ``IS_FAILED_ATTEMPT``
+    in ``core.services.audit.filters`` (Refs #3330).
     """
 
     def clean(self):
@@ -92,14 +96,30 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
         return cleaned_data
 
     def confirm_login_allowed(self, user):
-        super().confirm_login_allowed(user)
-
         # Lazy: ``core.admin_site`` wird beim App-Start vor ``AppConfig.ready()``
         # importiert (die ModelAdmins registrieren sich an dieser Site).
         from core.models import AuditLog
         from core.services.audit import log_audit_event
+        from core.services.audit.filters import NO_ADMIN_ACCESS
         from core.services.security import is_locked
         from core.signals.audit import get_client_ip
+
+        try:
+            super().confirm_login_allowed(user)
+        except ValidationError:
+            log_audit_event(
+                self.request,
+                AuditLog.Action.LOGIN_FAILED,
+                user=user,
+                facility=user.audit_facility,
+                detail={
+                    "message": "Login blockiert — kein Zugang zur Administration",
+                    "username": user.username,
+                    "reason": NO_ADMIN_ACCESS,
+                },
+                refused_login=True,
+            )
+            raise
 
         # N9 (Refs #1446): Lockout je Quell-IP — fremde Falschpassworter sperren
         # den Admin-Login des Opfers von dessen eigener IP nicht.

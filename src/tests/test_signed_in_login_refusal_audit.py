@@ -280,4 +280,4 @@ def test_only_the_login_forms_mark_an_entry_as_a_refused_login():
             if isinstance(node, ast.Call) and any(keyword.arg == "refused_login" for keyword in node.keywords):
                 name = str(file.relative_to(root))
                 marked[name] = marked.get(name, 0) + 1
-    assert marked == {"admin_site.py": 2, "views/auth.py": 2}
+    assert marked == {"admin_site.py": 3, "views/auth.py": 2}

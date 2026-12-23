@@ -16,6 +16,7 @@ from django_ratelimit import UNSAFE
 from core.constants import RATELIMIT_MUTATION
 from core.models import AuditLog
 from core.models.user import User
+from core.services.audit.filters import IS_FAILED_ATTEMPT
 from core.services.security import RequireSudoModeMixin, login_lockout
 from core.signals.audit import _set_session_vars, get_client_ip
 from core.utils.ratelimit import ratelimit
@@ -64,6 +65,7 @@ class SystemLockoutListView(SystemAuditMixin, StandardTableMixin, TemplateView):
         # aufwaendig auszudruecken waere.
         rows = (
             AuditLog.objects.filter(
+                IS_FAILED_ATTEMPT,
                 action=AuditLog.Action.LOGIN_FAILED,
                 timestamp__gte=cutoff,
                 user__isnull=False,
@@ -89,6 +91,7 @@ class SystemLockoutListView(SystemAuditMixin, StandardTableMixin, TemplateView):
                 continue
             # Genauer Count im post-Unlock-Fenster.
             qs = AuditLog.objects.filter(
+                IS_FAILED_ATTEMPT,
                 user_id=uid,
                 action=AuditLog.Action.LOGIN_FAILED,
                 timestamp__gte=cutoff,

@@ -26,6 +26,7 @@ from django.utils.translation import gettext as _
 
 from core.models import AuditLog, User
 from core.services.audit import audit_event
+from core.services.audit.filters import IS_FAILED_ATTEMPT
 from core.services.system import rls_bypass_for_read
 
 # Schwelle und Zeitfenster (Issue #612): 10 Fehlversuche in 15 Minuten
@@ -151,6 +152,7 @@ def _locked_among(user_ids, ip_address=None, accounts=None) -> set:
         .values_list("user_id", "timestamp")
     )
     failures = AuditLog.objects.filter(
+        IS_FAILED_ATTEMPT,
         user_id__in=user_ids,
         action=AuditLog.Action.LOGIN_FAILED,
         timestamp__gte=cutoff,
