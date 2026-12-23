@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from core.admin_site import anlaufstelle_admin_site
 from core.models import AuditLog, DocumentType, DocumentTypeField, EventHistory, FieldTemplate, Settings
+from tests._field_deletion_helpers import listing_proof
 
 # Unfold's compatibility warning must not preempt the audit behavior checks.
 pytestmark = [
@@ -202,12 +203,10 @@ def test_admin_update_has_single_audit(admin_client, super_admin_user, facility,
 
 
 def confirmed_deletion(admin_client, model, pk):
-    from tests.test_admin_deletion_lock_order import _proof
-
     data = {"action": "delete_selected", "_selected_action": str(pk)}
     page = admin_client.post(admin_url(model), data)
     assert page.status_code == 200
-    proof = _proof(page)
+    proof = listing_proof(page)
     assert proof
     return {**data, "post": "yes", "_confirmed_selection": proof}
 

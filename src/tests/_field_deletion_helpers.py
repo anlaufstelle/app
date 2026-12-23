@@ -9,14 +9,18 @@ import re
 
 import pytest
 from cryptography.fernet import Fernet
+from django.contrib import messages as message_levels
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import DELETION, LogEntry
 from django.contrib.messages import get_messages
 from django.utils import timezone
 
-from core.models import DocumentType, DocumentTypeField, Episode, FieldTemplate, WorkItem
+from core.models import AuditLog, DocumentType, DocumentTypeField, Episode, FieldTemplate, WorkItem
 
 # The form field of the confirmation page that carries the signed listing.
 PROOF_FIELD = "_confirmed_selection"
+USER_CHANGELIST = "/admin-mgmt/core/user/"
+DELETED = (message_levels.SUCCESS, "Erfolgreich 1 Benutzer gelöscht.")
 
 
 def listing_proof(page):
@@ -33,6 +37,37 @@ def response_notices(response):
 def logged_deletions(pk):
     """The accounts the admin history names for the deletion of this object."""
     return list(LogEntry.objects.filter(action_flag=DELETION, object_id=str(pk)).values_list("user_id", flat=True))
+
+
+def deletion_rows(target):
+    return list(
+        AuditLog.objects.filter(action=AuditLog.Action.CONFIG_DELETE, target_id=str(target)).values_list(
+            "facility_id", "target_type"
+        )
+    )
+
+
+def delete_action(client, pks, *, confirm=None):
+    """Post the delete action; *confirm* is the confirmation page whose form confirms it, or a proof string."""
+    data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(pk) for pk in pks]}
+    if confirm is not None:
+        data["post"] = "yes"
+        proof = confirm if isinstance(confirm, str) else listing_proof(confirm)
+        if proof is not None:
+            data[PROOF_FIELD] = proof
+    return client.post(USER_CHANGELIST, data, HTTP_ACCEPT_LANGUAGE="de")
+
+
+def template_form(template, *, active):
+    data = {
+        "name": template.name,
+        "document_type": template.document_type_id,
+        "expected_type": template.document_type_id,
+        "sort_order": 0,
+    }
+    if active:
+        data["is_active"] = "on"
+    return data
 
 
 @pytest.fixture(params=["episode", "workitem"])

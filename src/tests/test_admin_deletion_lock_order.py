@@ -58,10 +58,15 @@ from core.models import AuditLog, Client, DocumentType, Facility, QuickTemplate,
 from core.retention.audit_pruning import prune_auditlog
 from core.services.audit import chain as chain_module
 from core.services.audit.chain import verify_chain
+from tests._field_deletion_helpers import DELETED as _DELETED
 from tests._field_deletion_helpers import PROOF_FIELD as _PROOF_FIELD
+from tests._field_deletion_helpers import USER_CHANGELIST as _USER_CHANGELIST
+from tests._field_deletion_helpers import delete_action as _delete_action
+from tests._field_deletion_helpers import deletion_rows as _deletion_rows
 from tests._field_deletion_helpers import listing_proof as _proof
 from tests._field_deletion_helpers import logged_deletions as _logged_deletions
 from tests._field_deletion_helpers import response_notices as _notices
+from tests._field_deletion_helpers import template_form as _template_form
 from tests.test_audit_prune_lock_order_writers import (
     _DELETION,
     _JOIN_TIMEOUT,
@@ -112,24 +117,6 @@ def _confirmation_request(rf, user, facility, pks):
     request.user = user
     request.current_facility = facility
     return request
-
-
-def _deletion_rows(target):
-    return list(
-        AuditLog.objects.filter(action=_CONFIG_DELETE, target_id=str(target)).values_list("facility_id", "target_type")
-    )
-
-
-def _template_form(template, *, active):
-    data = {
-        "name": template.name,
-        "document_type": template.document_type_id,
-        "expected_type": template.document_type_id,
-        "sort_order": 0,
-    }
-    if active:
-        data["is_active"] = "on"
-    return data
 
 
 @pytest.mark.django_db(transaction=True)
@@ -525,26 +512,13 @@ class TestAdminBulkDeletionWarnsOnlyAboutAccountsInReach:
         assert _deletion_rows(second_facility_user.pk) == []
 
 
-_USER_CHANGELIST = "/admin-mgmt/core/user/"
 _SKIPPED = (message_levels.WARNING, "1 Benutzer nicht gelöscht: Die Berechtigung zum Löschen fehlt.")
-_DELETED = (message_levels.SUCCESS, "Erfolgreich 1 Benutzer gelöscht.")
 
 
 _ASK_AGAIN = (
     message_levels.WARNING,
     "Die Auswahl ließ sich nicht bestätigen. Bitte bestätigen Sie die Löschung erneut.",
 )
-
-
-def _delete_action(client, pks, *, confirm=None):
-    """Post the delete action; *confirm* is the confirmation page whose form confirms it, or a proof string."""
-    data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(pk) for pk in pks]}
-    if confirm is not None:
-        data["post"] = "yes"
-        proof = confirm if isinstance(confirm, str) else _proof(confirm)
-        if proof is not None:
-            data[_PROOF_FIELD] = proof
-    return client.post(_USER_CHANGELIST, data, HTTP_ACCEPT_LANGUAGE="de")
 
 
 @pytest.mark.django_db

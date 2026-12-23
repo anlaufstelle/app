@@ -1194,6 +1194,8 @@ class TallyUndoView(AssistantOrAboveRequiredMixin, View):
     """POST-only Rücknahme einer signierten Tally-Capability (Refs #1913)."""
 
     def post(self, request):
+        # The answer has one instant, like the entry itself: the locks below can wait past midnight (#3354).
+        now = timezone.localtime()
         try:
             event = undo_tally_event(request.current_facility, request.user, request.POST.get("token"))
         except TallyUndoDenied as exc:
@@ -1215,14 +1217,16 @@ class TallyUndoView(AssistantOrAboveRequiredMixin, View):
         if not request.headers.get("HX-Request"):
             return redirect(next_url)
 
-        live_context = current_tally_context(request.current_facility)
+        live_context = current_tally_context(request.current_facility, now=now)
         context = TallyIncrementView._row_context(
             request,
             request.current_facility,
             event,
             request.POST,
             live_context,
-            request_is_live=TallyIncrementView._request_matches_live_context(request, request.POST, live_context),
+            request_is_live=TallyIncrementView._request_matches_live_context(
+                request, request.POST, live_context, now=now
+            ),
         )
         if context is None:
             response = HttpResponse("")

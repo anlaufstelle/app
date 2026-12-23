@@ -73,7 +73,7 @@ def hold(held, super_admin_user):
 
 
 @pytest.fixture
-def browser(client, super_admin_user, language):
+def signed_in(client, super_admin_user, language):
     super_admin_user.preferred_language = language
     super_admin_user.save(update_fields=["preferred_language"])
     client.force_login(super_admin_user)
@@ -98,18 +98,18 @@ def _assert_kept(facility):
 @languages
 @models
 @pytest.mark.parametrize("confirmed", [False, True], ids=["before the confirmation", "confirmed"])
-def test_the_hold_is_named(browser, held, hold, model, language, confirmed):
+def test_the_hold_is_named(signed_in, held, hold, model, language, confirmed):
     target = _target(model, held)
     path = _path(model, "delete", target.pk)
     if confirmed:
-        assert browser.get(path).status_code == 200
+        assert signed_in.get(path).status_code == 200
     hold()
 
-    response = browser.post(path, {"post": "yes"}) if confirmed else browser.get(path)
+    response = signed_in.post(path, {"post": "yes"}) if confirmed else signed_in.get(path)
 
     assert (response.status_code, response.url) == (302, _path(model, "change", target.pk))
     assert response_notices(response) == [(message_levels.ERROR, REFUSED[model, language])]
-    assert REASON not in browser.get(response.url).content.decode()
+    assert REASON not in signed_in.get(response.url).content.decode()
     _assert_kept(held)
 
 
@@ -125,10 +125,10 @@ def _choose(browser, model, *facilities, page=None):
 
 @languages
 @models
-def test_a_bulk_deletion_names_what_stays_before_the_confirmation(browser, held, free, hold, model, language):
+def test_a_bulk_deletion_names_what_stays_before_the_confirmation(signed_in, held, free, hold, model, language):
     hold()
 
-    page = _choose(browser, model, held, free)
+    page = _choose(signed_in, model, held, free)
 
     assert page.status_code == 200
     assert page.context["kept_rows"] == [(_target(model, held), REFUSED[model, language])]
@@ -140,12 +140,12 @@ def test_a_bulk_deletion_names_what_stays_before_the_confirmation(browser, held,
 
 @languages
 @models
-def test_a_bulk_deletion_passes_over_what_stays(browser, held, free, hold, model, language):
+def test_a_bulk_deletion_passes_over_what_stays(signed_in, held, free, hold, model, language):
     """The hold arrives after the confirmation page listed both."""
-    page = _choose(browser, model, held, free)
+    page = _choose(signed_in, model, held, free)
     hold()
 
-    response = _choose(browser, model, held, free, page=page)
+    response = _choose(signed_in, model, held, free, page=page)
 
     assert response.status_code == 302
     notices = response_notices(response)
@@ -166,11 +166,11 @@ def test_a_bulk_deletion_passes_over_what_stays(browser, held, free, hold, model
     ],
     ids=["last day", "expired", "lifted"],
 )
-def test_only_an_active_hold_counts(browser, held, hold, model, language, values, active):
+def test_only_an_active_hold_counts(signed_in, held, hold, model, language, values, active):
     hold(**values())
     target = _target(model, held)
 
-    response = browser.post(_path(model, "delete", target.pk), {"post": "yes"})
+    response = signed_in.post(_path(model, "delete", target.pk), {"post": "yes"})
 
     assert response.status_code == 302
     [(level, _text)] = response_notices(response)
@@ -180,10 +180,10 @@ def test_only_an_active_hold_counts(browser, held, hold, model, language, values
 
 @pytest.mark.parametrize("language", ["de"])
 @models
-def test_a_hold_in_another_facility_does_not_count(browser, held, free, hold, model, language):
+def test_a_hold_in_another_facility_does_not_count(signed_in, held, free, hold, model, language):
     hold()
 
-    response = browser.post(_path(model, "delete", _target(model, free).pk), {"post": "yes"})
+    response = signed_in.post(_path(model, "delete", _target(model, free).pk), {"post": "yes"})
 
     assert [level for level, _text in response_notices(response)] == [message_levels.SUCCESS]
     assert not Facility.objects.filter(pk=free.pk).exists()

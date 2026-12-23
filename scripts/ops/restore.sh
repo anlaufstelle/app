@@ -146,8 +146,13 @@ fi
 # backup.sh always binds a media archive, so a lost one already fails here. Only
 # the accepted absence lifts that binding; dump, set ID and anchor stay bound.
 BOUND_MEDIA_FILE=""
+# An archive next to the dump that the manifest does not bind cannot be restored:
+# nothing proves that it belongs to this set. It is only named to the operator.
+UNBOUND_MEDIA_FILE=""
 if [[ -n "$BACKUP_SET_MEDIA_SHA256" ]]; then
     BOUND_MEDIA_FILE="$(backup_set_media_path "$BACKUP_FILE")"
+elif [[ -e "$(backup_set_media_path "$BACKUP_FILE")" ]]; then
+    UNBOUND_MEDIA_FILE="$(backup_set_media_path "$BACKUP_FILE")"
 fi
 if [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
     if [[ -n "$BOUND_MEDIA_FILE" && -e "$BOUND_MEDIA_FILE" ]]; then
@@ -378,6 +383,10 @@ if [[ -n "$MEDIA_FILE" ]]; then
 elif [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
     echo "WARNUNG: --accept-missing-media gesetzt: Medien werden NICHT wiederhergestellt, das Medien-Volume bleibt unverändert."
 fi
+if [[ -n "$UNBOUND_MEDIA_FILE" ]]; then
+    echo "WARNUNG: Neben dem Dump liegt ein Medienarchiv. Es ist vorhanden, aber im Manifest nicht gebunden: ${UNBOUND_MEDIA_FILE##*/}"
+    echo "  Es ist nicht belegt, dass es zu diesem Satz gehört; es wird nicht wiederhergestellt."
+fi
 RESTORE_CONFIRMED=0
 if [[ "$ASSUME_YES" -eq 1 || "${RESTORE_CONFIRM:-}" == "ja" ]]; then
     echo "Bestaetigung liegt vor (--yes bzw. RESTORE_CONFIRM=ja)."
@@ -497,10 +506,14 @@ echo "Verifikation bestanden: Wiederherstellungsstand entspricht dem Manifest."
 # #3342). Neither the warning nor the output of the check may name a file or an ID.
 MISSING_MEDIA_ACCEPTED=0
 warn_missing_media() {
-    local rows="$1" total missing counter status=0
+    local rows="$1" total missing="" counter status=3
     total=$(wc -l <<<"$rows")
-    counter=$(cat "${SCRIPT_DIR}/lib/count_missing_attachments.py")
-    missing=$("${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$counter" 2>/dev/null <<<"$rows") || status=$?
+    # Checked on the host first: an invalid path also stops the run if the container does not start.
+    if backup_attachment_paths_valid "$rows"; then
+        status=0
+        counter=$(cat "${SCRIPT_DIR}/lib/count_missing_attachments.py")
+        missing=$("${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$counter" 2>/dev/null <<<"$rows") || status=$?
+    fi
     if [[ "$status" -eq 3 ]]; then
         echo "ERROR: the restored database lists an attachment with an invalid path; not switching over." >&2
         echo "  --accept-missing-media does not cover this. The previous database stays active." >&2

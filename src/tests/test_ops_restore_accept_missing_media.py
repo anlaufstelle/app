@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from django.db import connection
 
 from tests.test_ops_restore_media_order import (
     OPS_DIR,
@@ -25,8 +26,12 @@ pytestmark = pytest.mark.architecture
 OPTION = "--accept-missing-media"
 SKIP_ANCHOR = "--skip-audit-anchor"
 COUNTER = OPS_DIR / "lib" / "count_missing_attachments.py"
+CHECKER = OPS_DIR / "lib" / "check_attachments.py"
 TWO_ROWS = '["facility-123","document.enc"]\n["facility-123","second.enc"]'
 NAMES = ("facility-123", "document.enc", "second.enc")
+# The shell and both container scripts must judge a stored path alike.
+VALID_PARTS = ["a.enc", ".a", "..a", "a.", "...", ". ", " ", 'a"', 'a",".', '"', "a\\", "\\", "a\nb", "ä.enc", "null"]
+INVALID_PARTS = ["", ".", "..", "/", "/a", "a/", "a/b", "../a", 'a"/b', None]
 
 
 class Restore:
@@ -62,6 +67,19 @@ class Restore:
             env=self.env | env,
             cwd=self.root,
             timeout=30,
+        )
+
+    def patch_docker(self, old: str, new: str) -> None:
+        docker = next(path / "docker" for path in map(Path, self.env["PATH"].split(":")) if (path / "docker").exists())
+        stub = docker.read_text(encoding="utf-8")
+        assert stub.count(old) == 1
+        docker.write_text(stub.replace(old, new), encoding="utf-8")
+
+    def stop_python_containers(self) -> None:
+        """``docker compose run`` answers like a daemon that cannot start the container."""
+        self.patch_docker(
+            "#!/usr/bin/env bash\n",
+            '#!/usr/bin/env bash\n[[ "$*" != *"--entrypoint python3 -T maintenance"* ]] || exit 125\n',
         )
 
     @property
@@ -111,6 +129,17 @@ def test_warning_says_when_the_volume_could_not_be_checked(tmp_path: Path) -> No
     assert "Anhänge in der wiederhergestellten Datenbank: 2." in result.stdout
     assert "Das vorhandene Medien-Volume wurde nicht geprüft." in result.stdout
     assert "Davon fehlen" not in result.stdout
+
+
+def test_a_container_that_does_not_start_leaves_valid_paths_accepted(tmp_path: Path) -> None:
+    restore = Restore(tmp_path)
+    restore.stop_python_containers()
+
+    result = restore.run("--yes", OPTION, str(restore.dump))
+
+    assert result.returncode == 0, result.stdout
+    assert restore.switched
+    assert "Das vorhandene Medien-Volume wurde nicht geprüft." in result.stdout
 
 
 def test_option_without_attachments_switches_and_says_so(tmp_path: Path) -> None:
@@ -173,13 +202,36 @@ def test_existing_archive_must_be_passed(tmp_path: Path, args: tuple[str, ...]) 
     assert not [line for line in restore.actions if " psql " in line]
 
 
+@pytest.mark.parametrize("args", [(OPTION,), ()], ids=["with-option", "without-option"])
+def test_an_unbound_archive_is_named_before_the_switch(tmp_path: Path, args: tuple[str, ...]) -> None:
+    """The signed manifest binds no archive, so the one next to the dump cannot be restored."""
+    restore = Restore(tmp_path, bound=False, archive_lost=False)
+
+    result = restore.run(*args, str(restore.dump), stdin="ja\n", ATTACHMENT_ROWS=TWO_ROWS if args else "")
+
+    assert result.returncode == 0, result.stdout
+    notice = result.stdout.index(f"nicht gebunden: {restore.archive.name}")
+    assert notice < result.stdout.index("Lege Wiederherstellungs-Datenbank") < result.stdout.index("Schalte auf")
+    assert not [name for name in NAMES if name in result.stdout]
+
+    refused = restore.run("--yes", str(restore.dump), str(restore.archive))
+    assert refused.returncode == 1
+    assert "Der Satz bindet kein Medien-Archiv" in refused.stdout
+
+
+@pytest.mark.parametrize("bound", [True, False], ids=["archive-lost", "never-bound"])
+def test_no_archive_is_named_when_none_lies_next_to_the_dump(tmp_path: Path, bound: bool) -> None:
+    restore = Restore(tmp_path, bound=bound)
+
+    result = restore.run("--yes", OPTION, str(restore.dump))
+
+    assert result.returncode == 0, result.stdout
+    assert "nicht gebunden" not in result.stdout
+
+
 def test_option_stops_when_the_attachments_cannot_be_read(tmp_path: Path) -> None:
     restore = Restore(tmp_path)
-    docker = next(path / "docker" for path in map(Path, restore.env["PATH"].split(":")) if (path / "docker").exists())
-    stub = docker.read_text(encoding="utf-8")
-    query = "        printf '%s\\n' \"$ATTACHMENT_ROWS\"\n"
-    assert stub.count(query) == 1
-    docker.write_text(stub.replace(query, "        exit 1\n"), encoding="utf-8")
+    restore.patch_docker("        printf '%s\\n' \"$ATTACHMENT_ROWS\"\n", "        exit 1\n")
 
     result = restore.run("--yes", OPTION, str(restore.dump))
 
@@ -190,10 +242,14 @@ def test_option_stops_when_the_attachments_cannot_be_read(tmp_path: Path) -> Non
     assert restore.dropped_recovery_database
 
 
-def test_option_does_not_cover_an_invalid_attachment_path(tmp_path: Path) -> None:
+@pytest.mark.parametrize("container_starts", [True, False], ids=["container-starts", "container-fails"])
+def test_option_does_not_cover_an_invalid_attachment_path(tmp_path: Path, container_starts: bool) -> None:
     restore = Restore(tmp_path)
+    if not container_starts:
+        restore.stop_python_containers()
+    rows = '["facility-123","document.enc"]\n["facility-123","../outside.enc"]'
 
-    result = restore.run("--yes", OPTION, str(restore.dump), ATTACHMENT_ROWS='["facility-123","../outside.enc"]')
+    result = restore.run("--yes", OPTION, str(restore.dump), ATTACHMENT_ROWS=rows)
 
     assert result.returncode == 1, result.stdout
     assert "invalid path" in result.stdout
@@ -318,3 +374,40 @@ def test_counter_gives_no_number_when_it_cannot_tell(
 
     assert result.returncode == exit_code
     assert result.stdout == ""
+
+
+def _accepted_by_the_shell(rows: str) -> bool:
+    script = 'source "$1"; backup_attachment_paths_valid "$2" && echo valid || echo invalid'
+    result = subprocess.run(
+        ["bash", "-euo", "pipefail", "-c", script, "bash", str(OPS_DIR / "lib" / "backup-set.sh"), rows],
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    assert (result.returncode, result.stderr) == (0, "")
+    return result.stdout == "valid\n"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("position", ["facility", "name"])
+def test_shell_and_containers_judge_a_path_alike(tmp_path: Path, position: str) -> None:
+    """The rows come from PostgreSQL, so its JSON spelling is part of the comparison."""
+    for valid, part in [(True, part) for part in VALID_PARTS] + [(False, part) for part in INVALID_PARTS]:
+        pair = (part, "kept.enc") if position == "facility" else ("facility", part)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT json_build_array(%s::text, %s::text)::text", pair)
+            row = cursor.fetchone()[0]
+        checked = subprocess.run(
+            [sys.executable, str(CHECKER), str(tmp_path)], input=row, capture_output=True, text=True, timeout=10
+        )
+
+        assert _accepted_by_the_shell(row) is valid, row
+        assert _accepted_by_the_shell(f'["facility", "kept.enc"]\n{row}\n["facility", "kept.enc"]') is valid, row
+        # Exit code 3 of the counter and this message of the checker name the path itself.
+        assert (_count([pair], str(tmp_path)).returncode != 3) is valid, row
+        assert ("Ungueltiger Anhangpfad" not in checked.stderr) is valid, row
+
+
+@pytest.mark.parametrize("rows", ["", "no json", '["facility"]', '["facility", "a.enc", "b.enc"]', '["facility", 1]'])
+def test_the_shell_accepts_nothing_but_pairs_of_names(rows: str) -> None:
+    assert not _accepted_by_the_shell(rows)

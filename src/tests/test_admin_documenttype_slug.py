@@ -166,7 +166,7 @@ class TestANameWithoutAUsableSlug:
         return client.post(path, data | values)
 
     @pytest.fixture(params=["admin_user", "super_admin_user"])
-    def browser(self, client, request):
+    def signed_in(self, client, request):
         client.raise_request_exception = False
         client.force_login(request.getfixturevalue(request.param))
         return client
@@ -178,8 +178,8 @@ class TestANameWithoutAUsableSlug:
             ("Notes", "Der Name „Notes“ ergibt den Slug „notes“, der mit einem festen Formularfeld kollidiert"),
         ],
     )
-    def test_a_new_type_is_refused_at_the_name(self, browser, facility, name, says):
-        response = self._submit(browser, reverse("admin:core_documenttype_add"), facility=str(facility.pk), name=name)
+    def test_a_new_type_is_refused_at_the_name(self, signed_in, facility, name, says):
+        response = self._submit(signed_in, reverse("admin:core_documenttype_add"), facility=str(facility.pk), name=name)
 
         assert response.status_code == 200
         errors = response.context["adminform"].form.errors
@@ -187,11 +187,11 @@ class TestANameWithoutAUsableSlug:
         assert errors["name"][0].startswith(says)
         assert not DocumentType.objects.filter(facility=facility, name=name).exists()
 
-    def test_an_existing_type_keeps_its_slug_under_such_a_name(self, browser, doc_type_contact):
+    def test_an_existing_type_keeps_its_slug_under_such_a_name(self, signed_in, doc_type_contact):
         slug = doc_type_contact.slug
 
         response = self._submit(
-            browser, reverse("admin:core_documenttype_change", args=[doc_type_contact.pk]), name="!!!"
+            signed_in, reverse("admin:core_documenttype_change", args=[doc_type_contact.pk]), name="!!!"
         )
 
         assert response.status_code == 302

@@ -23,6 +23,7 @@ from core.models import AuditLog, Facility, ImportJob, User
 from core.services.audit.chain import verify_chain
 from core.services.fk_locks import lock_fk_targets
 from core.services.import_engine import store_import_upload
+from tests._field_deletion_helpers import response_notices as _notices
 from tests._lock_cycle_helpers import Session, run_sessions
 from tests.test_account_change_lock_cycles import (
     CHANGED,
@@ -36,7 +37,6 @@ from tests.test_account_change_lock_cycles import (
 )
 from tests.test_admin_audit_completeness import form_data
 from tests.test_admin_deletion_lock_cycles import _is_row_lock_on, _is_update_of
-from tests.test_admin_deletion_lock_order import _notices
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
 

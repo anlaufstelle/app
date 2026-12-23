@@ -54,8 +54,12 @@ from core.retention.audit_pruning import prune_auditlog
 from core.services.audit.chain import advisory_lock_name, verify_chain
 from core.services.case.workitems import bulk_assign_workitems, update_workitem_status
 from core.services.client import anonymize_client_now
+from tests._field_deletion_helpers import PROOF_FIELD as _PROOF_FIELD
+from tests._field_deletion_helpers import delete_action as _delete_action
+from tests._field_deletion_helpers import listing_proof as _proof
+from tests._field_deletion_helpers import response_notices as _notices
+from tests._field_deletion_helpers import template_form as _template_form
 from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
-from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _delete_action, _notices, _proof, _template_form
 from tests.test_audit_prune_lock_order_writers import _expired_rows
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]

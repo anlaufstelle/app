@@ -43,17 +43,15 @@ from core.models import (
     User,
 )
 from core.services.knowledge_holds import ARTICLE_HOLD
+from tests._field_deletion_helpers import DELETED as _DELETED
+from tests._field_deletion_helpers import USER_CHANGELIST as _USER_CHANGELIST
+from tests._field_deletion_helpers import delete_action as _delete_action
+from tests._field_deletion_helpers import deletion_rows as _deletion_rows
+from tests._field_deletion_helpers import listing_proof as _proof
+from tests._field_deletion_helpers import logged_deletions as _logged_deletions
+from tests._field_deletion_helpers import response_notices as _notices
 from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
 from tests.conftest import _published_knowledge_article
-from tests.test_admin_deletion_lock_order import (
-    _DELETED,
-    _USER_CHANGELIST,
-    _delete_action,
-    _deletion_rows,
-    _logged_deletions,
-    _notices,
-    _proof,
-)
 from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
 
 pytestmark = pytest.mark.postgres

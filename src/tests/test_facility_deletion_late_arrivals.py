@@ -35,6 +35,9 @@ from core.services.audit.chain import verify_chain
 from core.services.case.handover_note import Shift, save_note
 from core.services.security.mfa import disable_mfa
 from core.services.user_access import create_invited_user
+from tests._field_deletion_helpers import PROOF_FIELD as _PROOF_FIELD
+from tests._field_deletion_helpers import listing_proof as _proof
+from tests._field_deletion_helpers import response_notices as _notices
 from tests._lock_cycle_helpers import DEADLOCK, Session, run_in_another_session, run_sessions
 from tests.test_account_change_lock_cycles import (
     CHANGED,
@@ -45,7 +48,6 @@ from tests.test_account_change_lock_cycles import (
     _submission,
 )
 from tests.test_admin_audit_completeness import form_data
-from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _notices, _proof
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
 

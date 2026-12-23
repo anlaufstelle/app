@@ -1,6 +1,7 @@
 """Tally entries at the end of a shift and with markers outside the calendar (Refs #3354)."""
 
 from datetime import UTC, datetime, time, timedelta
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -106,25 +107,49 @@ def test_counter_and_entry_agree_when_saving_waits_past_the_shift_end(
     assert (response.context["row"]["count"], summary["tally_total"]) == (len(counted), len(counted)) == (1, 1)
 
 
-@pytest.mark.django_db
-def test_the_day_is_checked_at_the_instant_of_the_entry(client, facility, staff_user, tally_type):
-    """Midnight passes right after the running shift was determined."""
-    before_midnight = datetime(2026, 6, 22, 21, 59, 59, tzinfo=UTC)
-    clock = {"now": before_midnight}
+@pytest.fixture
+def midnight():
+    """Midnight passes right after the running shift was determined; ``then`` is the instant before."""
+    then = datetime(2026, 6, 22, 21, 59, 59, tzinfo=UTC)
+    clock = {"now": then}
 
     def determine(*args, **kwargs):
         context = current_tally_context(*args, **kwargs)
-        clock["now"] = before_midnight + timedelta(seconds=2)
+        clock["now"] = then + timedelta(seconds=2)
         return context
 
-    client.force_login(staff_user)
-    params = {"document_type": str(tally_type.pk), "date": "2026-06-22", "time_filter": "all"}
     with (
         patch("django.utils.timezone.now", side_effect=lambda: clock["now"]),
         patch("core.views.events.current_tally_context", determine),
     ):
-        response = post_tally(client, params, HTTP_HX_REQUEST="true")
+        yield SimpleNamespace(then=then, clock=clock)
+
+
+@pytest.mark.django_db
+def test_the_day_is_checked_at_the_instant_of_the_entry(client, facility, staff_user, tally_type, midnight):
+    client.force_login(staff_user)
+    params = {"document_type": str(tally_type.pk), "date": "2026-06-22", "time_filter": "all"}
+
+    response = post_tally(client, params, HTTP_HX_REQUEST="true")
 
     assert response.status_code == 200
     assert response.context["row"]["count"] == 1
-    assert Event.objects.get(facility=facility).occurred_at == before_midnight
+    assert Event.objects.get(facility=facility).occurred_at == midnight.then
+
+
+@pytest.mark.django_db
+def test_undo_answers_for_one_instant(client, facility, staff_user, tally_type, midnight):
+    """The answer counts the day of the page, so it also keeps the way back to the page."""
+    client.force_login(staff_user)
+    page = {"date": "2026-06-22", "time_filter": "all", "next": reverse("core:home")}
+    entry = post_tally(client, {"document_type": str(tally_type.pk), **page}, HTTP_HX_REQUEST="true")
+    midnight.clock["now"] = midnight.then
+
+    undone = client.post(
+        reverse("core:tally_undo"), {"token": entry.context["tally_undo_token"], **page}, HTTP_HX_REQUEST="true"
+    )
+
+    assert undone.status_code == 200
+    assert undone.context["tally_filter_state"]["date"] == "2026-06-22"
+    assert undone.context["row"]["count"] == 0
+    assert undone.context["tally_next"] == reverse("core:home")

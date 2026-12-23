@@ -16,8 +16,11 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, ShiftHandoverNote, TimeFilter
+from tests._field_deletion_helpers import PROOF_FIELD as _PROOF_FIELD
+from tests._field_deletion_helpers import listing_proof as _proof
+from tests._field_deletion_helpers import logged_deletions as _logged_deletions
+from tests._field_deletion_helpers import response_notices as _notices
 from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
-from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _logged_deletions, _notices, _proof
 from tests.test_config_deletion_race import _answer, _signed_in
 
 REASON = "Übergabenotizen"

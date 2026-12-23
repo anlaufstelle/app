@@ -175,3 +175,13 @@ backup_attachment_rows() {
     "$@" -v ON_ERROR_STOP=1 -t -A -c \
         "SELECT json_build_array(facility_id::text, storage_filename) FROM core_attachment;"
 }
+
+# backup_attachment_paths_valid <rows> - the path rule of check_attachments.py on a
+# host without Python: every row is a pair of names, and a name is neither empty nor
+# "." or ".." and holds no slash. PostgreSQL escapes quotes, backslashes and line
+# breaks in a name, never a slash. A row that is no such pair counts as invalid.
+backup_attachment_paths_valid() {
+    local name='"(\.{0,2}(\\.|[^"\\/.])|\.{3})(\\.|[^"\\/])*"' status=0
+    LC_ALL=C grep -qvE "^\[${name}, ?${name}\]$" <<<"$1" || status=$?
+    [[ "$status" -eq 1 ]]
+}

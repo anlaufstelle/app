@@ -51,7 +51,7 @@ def downgrade(facility, staff_user):
 
 
 @pytest.fixture
-def browser(client, request, role):
+def signed_in(client, request, role):
     client.force_login(request.getfixturevalue(role))
     return client
 
@@ -71,8 +71,8 @@ def _writes(filed):
 
 @both_roles
 class TestTheFiledRequest:
-    def test_the_page_shows_it_without_an_input(self, browser, downgrade):
-        page = browser.get(_path(downgrade))
+    def test_the_page_shows_it_without_an_input(self, signed_in, downgrade):
+        page = signed_in.get(_path(downgrade))
 
         assert page.status_code == 200
         assert dict(page.context["adminform"].form.fields) == {}
@@ -88,19 +88,19 @@ class TestTheFiledRequest:
         }
         assert {"stage_downgrade", "merge_into", "reason", "status"} <= shown
 
-    def test_it_does_not_become_a_deletion_request(self, browser, downgrade):
+    def test_it_does_not_become_a_deletion_request(self, signed_in, downgrade):
         """The box is not checked, so the submission does not name it."""
         before = _stored(downgrade)
-        data = form_data(browser.get(_path(downgrade)))
+        data = form_data(signed_in.get(_path(downgrade)))
         data.pop("stage_downgrade", None)
 
-        response = browser.post(_path(downgrade), data | {"_save": "Save"})
+        response = signed_in.post(_path(downgrade), data | {"_save": "Save"})
 
         assert _stored(downgrade) == before
         assert _writes(downgrade) == []
         assert response.status_code == 403
 
-    def test_a_hand_made_request_changes_no_field(self, request, browser, downgrade, lead_user, second_facility):
+    def test_a_hand_made_request_changes_no_field(self, request, signed_in, downgrade, lead_user, second_facility):
         """Every column gets another value, a column added later as well."""
         target = _person(downgrade.facility, lead_user, "Downgrade-02")
         others = {"facility": second_facility, "merge_into": target, "requested_by": lead_user}
@@ -122,7 +122,7 @@ class TestTheFiledRequest:
                 data[field.name] = "7"
         before = _stored(downgrade)
 
-        response = browser.post(_path(downgrade), data | {"_save": "Save"})
+        response = signed_in.post(_path(downgrade), data | {"_save": "Save"})
 
         assert _stored(downgrade) == before
         assert _writes(downgrade) == []

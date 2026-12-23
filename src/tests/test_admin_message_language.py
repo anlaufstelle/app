@@ -21,7 +21,7 @@ languages = pytest.mark.parametrize("language", ["de", "en"])
 
 
 @pytest.fixture
-def browser(client, super_admin_user, language):
+def signed_in(client, super_admin_user, language):
     super_admin_user.preferred_language = language
     super_admin_user.save(update_fields=["preferred_language"])
     client.force_login(super_admin_user)
@@ -41,8 +41,8 @@ def _added(browser, **values):
 
 @languages
 class TestAddingAnAccount:
-    def test_the_invitation_is_sent(self, browser, facility, language):
-        assert _added(browser, facility=str(facility.pk)) == [
+    def test_the_invitation_is_sent(self, signed_in, facility, language):
+        assert _added(signed_in, facility=str(facility.pk)) == [
             (
                 levels.SUCCESS,
                 {
@@ -53,10 +53,10 @@ class TestAddingAnAccount:
         ]
 
     @pytest.mark.parametrize("role", [User.Role.STAFF, User.Role.SUPER_ADMIN])
-    def test_the_invitation_does_not_leave(self, browser, facility, language, role):
+    def test_the_invitation_does_not_leave(self, signed_in, facility, language, role):
         """Only the Django admin sends the invitation of a system account again."""
         with patch("core.admin.users.send_invite_email", side_effect=RuntimeError("relay")):
-            notices = _added(browser, role=role, facility="" if role == User.Role.SUPER_ADMIN else str(facility.pk))
+            notices = _added(signed_in, role=role, facility="" if role == User.Role.SUPER_ADMIN else str(facility.pk))
 
         assert notices == [
             (
@@ -74,8 +74,8 @@ class TestAddingAnAccount:
             )
         ]
 
-    def test_an_initial_password_is_shown(self, browser, facility, language):
-        [(warning_level, warning), (level, shown)] = _added(browser, facility=str(facility.pk), email="")
+    def test_an_initial_password_is_shown(self, signed_in, facility, language):
+        [(warning_level, warning), (level, shown)] = _added(signed_in, facility=str(facility.pk), email="")
 
         assert (warning_level, level) == (levels.WARNING, levels.SUCCESS)
         assert (
@@ -109,16 +109,16 @@ class TestSwitchingFieldTemplates:
         },
     }
 
-    def test_the_names_of_the_actions(self, browser, facility, language):
+    def test_the_names_of_the_actions(self, signed_in, facility, language):
         FieldTemplate.objects.create(facility=facility, name="Remark", field_type=FieldTemplate.FieldType.TEXT)
 
-        page = browser.get(reverse("admin:core_fieldtemplate_changelist"))
+        page = signed_in.get(reverse("admin:core_fieldtemplate_changelist"))
 
         choices = dict(page.context["action_form"].fields["action"].choices)
         assert {name: str(choices[name]) for name in self.NAMES["de"]} == self.NAMES[language]
 
     @pytest.mark.parametrize("activate", [True, False], ids=["activate", "deactivate"])
-    def test_the_message(self, browser, facility, language, activate):
+    def test_the_message(self, signed_in, facility, language, activate):
         rows = [
             FieldTemplate.objects.create(
                 facility=facility, name=name, field_type=FieldTemplate.FieldType.TEXT, is_active=not activate
@@ -128,7 +128,7 @@ class TestSwitchingFieldTemplates:
         action = "activate_selected" if activate else "deactivate_selected"
 
         notices = _notices(
-            browser.post(
+            signed_in.post(
                 reverse("admin:core_fieldtemplate_changelist"),
                 {"action": action, ACTION_CHECKBOX_NAME: [str(row.pk) for row in rows]},
             )
@@ -149,8 +149,8 @@ class TestSwitchingFieldTemplates:
 
 @languages
 class TestTheTitles:
-    def test_the_start_page(self, browser, language):
-        page = browser.get(reverse("admin:index"))
+    def test_the_start_page(self, signed_in, language):
+        page = signed_in.get(reverse("admin:index"))
 
         title = {"de": "Datenverwaltung", "en": "Data administration"}[language]
         assert str(page.context["title"]) == title

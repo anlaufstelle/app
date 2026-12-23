@@ -67,7 +67,7 @@ def account(request):
 
 
 @pytest.fixture
-def browser(client, account):
+def signed_in(client, account):
     client.raise_request_exception = False
     client.force_login(account)
     return client
@@ -77,49 +77,55 @@ def browser(client, account):
 class TestATakenName:
     @pytest.mark.parametrize("language", ["de", "en"])
     @pytest.mark.parametrize("is_active", [True, False], ids=["active", "inactive"])
-    def test_of_a_changed_record(self, browser, account, facility, model, language, is_active):
+    def test_of_a_changed_record(self, signed_in, account, facility, model, language, is_active):
         account.preferred_language = language
         account.save(update_fields=["preferred_language"])
-        browser.force_login(account)
+        signed_in.force_login(account)
         _record(model, facility, "Taken", is_active=is_active)
         record = _record(model, facility, "Own")
         before = _rows(model)
 
-        response = browser.post(_path(model, record), _submission(browser, _path(model, record), model, name="Taken"))
+        response = signed_in.post(
+            _path(model, record), _submission(signed_in, _path(model, record), model, name="Taken")
+        )
 
         assert _errors(response) == {"name": [TAKEN[model, language]]}
         assert response.context["adminform"].form["name"].value() == "Taken"
         assert _rows(model) == before
         assert _written(model) == 0
 
-    def test_of_a_new_record(self, browser, facility, model):
+    def test_of_a_new_record(self, signed_in, facility, model):
         _record(model, facility, "Taken")
         before = _rows(model)
         values = {"facility": str(facility.pk), "name": "Taken"}
         if model is FieldTemplate:
             values |= {"slug": "another-slug", "field_type": FieldTemplate.FieldType.TEXT}
 
-        response = browser.post(_path(model), _submission(browser, _path(model), model, **values))
+        response = signed_in.post(_path(model), _submission(signed_in, _path(model), model, **values))
 
         assert _errors(response) == {"name": [TAKEN[model, "de"]]}
         assert _rows(model) == before
         assert _written(model) == 0
 
-    def test_of_another_facility_is_free(self, browser, facility, second_facility, model):
+    def test_of_another_facility_is_free(self, signed_in, facility, second_facility, model):
         _record(model, second_facility, "Taken")
         record = _record(model, facility, "Own")
 
-        response = browser.post(_path(model, record), _submission(browser, _path(model, record), model, name="Taken"))
+        response = signed_in.post(
+            _path(model, record), _submission(signed_in, _path(model, record), model, name="Taken")
+        )
 
         assert response.status_code == 302
         record.refresh_from_db()
         assert record.name == "Taken"
 
-    def test_the_own_name_can_be_saved_again(self, browser, facility, model):
+    def test_the_own_name_can_be_saved_again(self, signed_in, facility, model):
         _record(model, facility, "Taken")
         record = _record(model, facility, "Own")
 
-        response = browser.post(_path(model, record), _submission(browser, _path(model, record), model, is_active=""))
+        response = signed_in.post(
+            _path(model, record), _submission(signed_in, _path(model, record), model, is_active="")
+        )
 
         assert response.status_code == 302
         record.refresh_from_db()
