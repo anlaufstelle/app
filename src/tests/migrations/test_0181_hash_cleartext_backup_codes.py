@@ -125,7 +125,7 @@ class TestMigrate0181HashLegacyBackupCodes(MigratorTestCase):
         assert not self._tokens().objects.filter(token=_ALT_CODE_1, device_id=self.backup_a_pk).exists()
         user = get_user_model().objects.get(pk=self.konto_a_pk)
         assert remaining_backup_codes(user) == 3
-        assert verify_backup_code(user, _ALT_CODE_1) is False
+        assert verify_backup_code(user, _ALT_CODE_1, require_confirmed_factor=False) is False
         assert remaining_backup_codes(user) == 3
 
 

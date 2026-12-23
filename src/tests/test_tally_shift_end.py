@@ -8,7 +8,7 @@ import pytest
 from django.db import transaction
 from django.urls import reverse
 
-from core.models import DocumentType, Event, TimeFilter
+from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate, TimeFilter
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events import current_tally_context
 from tests._lock_cycle_helpers import Session, run_sessions
@@ -153,3 +153,43 @@ def test_undo_answers_for_one_instant(client, facility, staff_user, tally_type, 
     assert undone.context["tally_filter_state"]["date"] == "2026-06-22"
     assert undone.context["row"]["count"] == 0
     assert undone.context["tally_next"] == reverse("core:home")
+
+
+@pytest.fixture
+def value_type(facility, tally_type):
+    """A type that needs a value, so it opens the form."""
+    field = FieldTemplate.objects.create(
+        facility=facility, name="Anzahl", field_type=FieldTemplate.FieldType.NUMBER, is_required=True
+    )
+    DocumentTypeField.objects.create(document_type=tally_type, field_template=field, sort_order=0)
+    return tally_type
+
+
+@pytest.mark.django_db
+def test_the_value_form_opens_for_one_instant(client, staff_user, value_type, midnight):
+    client.force_login(staff_user)
+    page = {"document_type": str(value_type.pk), "date": "2026-06-22", "time_filter": "all"}
+
+    opened = client.get(reverse("core:tally_increment"), page, HTTP_HX_REQUEST="true")
+
+    assert midnight.clock["now"] > midnight.then
+    assert opened.status_code == 200
+    assert opened.context["tally_filter_state"]["date"] == "2026-06-22"
+
+
+@pytest.mark.django_db
+def test_cancelling_the_value_form_answers_for_one_instant(client, staff_user, value_type, midnight):
+    """The answer shows the counter of the old day, so it also keeps the way back to the page."""
+    client.force_login(staff_user)
+    page = {"document_type": str(value_type.pk), "date": "2026-06-22", "time_filter": "all"}
+
+    closed = client.get(
+        reverse("core:tally_increment"),
+        {**page, "cancel": "1", "next": reverse("core:home")},
+        HTTP_HX_REQUEST="true",
+    )
+
+    assert midnight.clock["now"] > midnight.then
+    assert closed.status_code == 200
+    assert closed.context["tally_filter_state"]["date"] == "2026-06-22"
+    assert closed.context["tally_next"] == reverse("core:home")

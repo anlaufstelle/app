@@ -12,6 +12,7 @@ Drei Pfade:
 from __future__ import annotations
 
 import logging
+from functools import partial
 
 from django import forms
 from django.conf import settings
@@ -268,23 +269,28 @@ class LockoutRecoveryBackupCodeView(FormView):
         username = form.cleaned_data["username"]
         code = form.cleaned_data["backup_code"]
         user = User.objects.filter(username=username, is_active=True).first()
-        if user is not None and verify_backup_code(user, code, throttle_failures=False, require_confirmed_factor=True):
-            _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
-            unlock_user(
-                user,
-                unlocked_by=None,
-                ip_address=get_client_ip(self.request),
-                trigger="backup_code",
-            )
-            log_audit_event(
-                self.request,
-                AuditLog.Action.BACKUP_CODES_USED,
-                user=user,
-                facility=user.audit_facility,
-                detail={"flow": "lockout_recovery"},
-            )
+        # The code is used up only together with the unlock and both entries (Refs #3365).
+        if user is not None and verify_backup_code(
+            user, code, throttle_failures=False, require_confirmed_factor=True, on_used=partial(self._unlock, user)
+        ):
             return HttpResponseRedirect("/login/?recovered=1")
 
         # Anti-Enumeration: gleicher Fehler, egal ob User existiert oder Code falsch ist.
         form.add_error(None, _("Code ungültig oder Konto nicht gefunden."))
         return self.form_invalid(form)
+
+    def _unlock(self, user: User) -> None:
+        _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
+        unlock_user(
+            user,
+            unlocked_by=None,
+            ip_address=get_client_ip(self.request),
+            trigger="backup_code",
+        )
+        log_audit_event(
+            self.request,
+            AuditLog.Action.BACKUP_CODES_USED,
+            user=user,
+            facility=user.audit_facility,
+            detail={"flow": "lockout_recovery"},
+        )

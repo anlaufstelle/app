@@ -1076,6 +1076,11 @@ class TestChangesOfOneAccountExcludeEachOther:
         uses = AuditLog.objects.filter(action=A.BACKUP_CODES_USED, user=account)
         assert uses.count() == (0 if change_first else 1)
 
+    @pytest.mark.parametrize(
+        "park_after",
+        [_is_delete_from("otp_static_statictoken"), _is_insert_into("core_auditlog")],
+        ids=["codes held", "chain held"],
+    )
     @pytest.mark.parametrize("removal_first", [True, False], ids=["removal first", "unlock first"])
     @pytest.mark.parametrize(
         ("removal", "action"),
@@ -1083,7 +1088,7 @@ class TestChangesOfOneAccountExcludeEachOther:
         ids=["disabled by the person", "reset by the administration"],
     )
     def test_an_old_backup_code_unlocks_while_the_second_factor_is_removed(
-        self, places, removal, action, removal_first
+        self, places, removal, action, removal_first, park_after
     ):
         """Used before the codes are gone, or refused after it; a used code is not counted as removed."""
         account = places[0].account
@@ -1091,7 +1096,7 @@ class TestChangesOfOneAccountExcludeEachOther:
         _lock_out(account)
         remove, unlock = removal(places[0]), _unlock_by_code(account, code)
         jobs = (remove, unlock) if removal_first else (unlock, remove)
-        results, _finished = self._run(*jobs, park_after=_is_delete_from("otp_static_statictoken"))
+        results, _finished = self._run(*jobs, park_after=park_after)
 
         assert results == ({"first": CHANGED, "second": 200} if removal_first else {"first": 302, "second": CHANGED})
         assert _has_no_factor(account)
@@ -1101,6 +1106,80 @@ class TestChangesOfOneAccountExcludeEachOther:
         assert entry.detail["backup_codes_removed"] == (10 if removal_first else 9)
         for used in (A.BACKUP_CODES_USED, A.LOGIN_UNLOCK):
             assert AuditLog.objects.filter(action=used, user=account).count() == (0 if removal_first else 1)
+
+    @pytest.mark.parametrize(
+        ("first", "park_after"),
+        [
+            ("unlock", _is_delete_from("otp_static_statictoken")),
+            ("unlock", _is_insert_into("core_auditlog")),
+            ("sign-in", _account_is_locked),
+            ("sign-in", _is_insert_into("core_auditlog")),
+        ],
+        ids=[
+            "unlock holds the codes",
+            "unlock holds the chain",
+            "sign-in holds the account",
+            "sign-in holds the chain",
+        ],
+    )
+    @pytest.mark.parametrize("route", ["wrong password", "password", "backup code"])
+    def test_a_backup_code_unlocks_while_the_person_signs_in(self, places, route, first, park_after):
+        """The unlock holds the codes until its entries are written, and a sign-in needs the same locks (Refs #3365)."""
+        account = places[0].account
+        codes = generate_backup_codes(account)
+        _lock_out(account)
+        browser = _browser(account) if route == "backup code" else HttpClient(raise_request_exception=False)
+        path, data = {
+            "wrong password": (reverse("login"), {"username": account.username, "password": "wrong"}),
+            "password": (reverse("login"), {"username": account.username, "password": PASSWORD}),
+            "backup code": (reverse("mfa_verify"), {"mode": "backup", "token": codes[1]}),
+        }[route]
+        jobs = {
+            "unlock": _unlock_by_code(account, codes[0]),
+            "sign-in": lambda: _status(browser.post(path, data)),
+        }
+        second = next(name for name in jobs if name != first)
+
+        results = run_sessions(Session(first, jobs[first], park_after=park_after), Session(second, jobs[second]))
+
+        assert results == {"unlock": 302, "sign-in": 200 if route == "wrong password" else 302}
+        used = 2 if route == "backup code" else 1
+        assert account.staticdevice_set.get().token_set.count() == 10 - used
+        entries = AuditLog.objects.filter(user=account)
+        assert entries.filter(action=A.BACKUP_CODES_USED).count() == used
+        assert entries.filter(action=A.LOGIN_UNLOCK).count() == 1
+        # With the backup code this is the sign-in before the second factor.
+        assert entries.filter(action=A.LOGIN).count() == (0 if route == "wrong password" else 1)
+        chain = verify_chain(account.facility)
+        assert chain.ok, chain.breaks
+
+    @pytest.mark.parametrize("deletion_first", [True, False], ids=["deletion first", "unlock first"])
+    def test_a_backup_code_is_used_while_the_account_is_deleted(self, rf, places, deletion_first):
+        """The deletion locks the codes before the chain lock too, although it removes them behind it (Refs #3365)."""
+        account = places[0].account
+        code = generate_backup_codes(account)[0]
+        assert not AuditLog.objects.filter(user=account).exists()
+        request = rf.post("/admin/")
+        request.user = places[0].system_admin
+        request.current_facility = None
+
+        def delete():
+            anlaufstelle_admin_site.get_model_admin(User).delete_model(request, User.objects.get(pk=account.pk))
+            return "deleted"
+
+        unlock = _unlock_by_code(account, code)
+        jobs = (delete, unlock) if deletion_first else (unlock, delete)
+        park_after = _is_insert_into("core_auditlog") if deletion_first else _is_delete_from("otp_static_statictoken")
+        results, _finished = self._run(*jobs, park_after=park_after)
+
+        if deletion_first:
+            assert results == {"first": "deleted", "second": 200}
+            assert not User.objects.filter(pk=account.pk).exists()
+        else:
+            # The entries of the unlock name the account, so the admin keeps it.
+            assert results["first"] == 302, results
+            assert results["second"].startswith("DeletionRefusedError"), results
+            assert AuditLog.objects.filter(user=account, action=A.LOGIN_UNLOCK).count() == 1
 
     def test_the_last_factor_goes_while_an_old_backup_code_waits_for_its_lock(self, places):
         """The factor is looked up under the lock of the codes, not before it (Refs #3365)."""

@@ -410,7 +410,9 @@ class MFAVerifyView(LoginRequiredMixin, TemplateView):
         if mode == "backup":
             # Backup codes are case-sensitive; weak legacy formats are rejected.
             with mfa_change_transaction(request.user, require_current_session=True) as locked:
-                remaining = _audit_backup_use(request, locked) if verify_backup_code(locked, token) else None
+                # The confirmed authenticator was looked up above; removing it revokes this session.
+                used = verify_backup_code(locked, token, require_confirmed_factor=False)
+                remaining = _audit_backup_use(request, locked) if used else None
             if remaining is not None:
                 # Refs #2034: erst rotieren, dann anheben — ein vor dem Verify
                 # entwendetes ``sessionid``-Cookie erbt die verifizierte Sitzung

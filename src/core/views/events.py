@@ -948,8 +948,8 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         return tally_request_matches_live_context(request.current_facility, params, context=live_context, now=now)
 
     @classmethod
-    def _live_context_error(cls, request, params, live_context):
-        if cls._request_matches_live_context(request, params, live_context):
+    def _live_context_error(cls, request, params, live_context, *, now):
+        if cls._request_matches_live_context(request, params, live_context, now=now):
             return None
         return str(_("Anonyme Kontakte im aktuellen Zeitfenster"))
 
@@ -963,7 +963,9 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
 
     def get(self, request):
         facility = request.current_facility
-        live_context = current_tally_context(facility)
+        # Shift and day are judged at one instant: midnight can pass between two readings of the clock (#3354).
+        now = timezone.localtime()
+        live_context = current_tally_context(facility, now=now)
 
         if request.GET.get("cancel"):
             eligibility, message = self._resolve_document_type(request, request.GET)
@@ -974,7 +976,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                 return self._document_type_error_response(
                     request, str(_("Dieser Dokumentationstyp benötigt keine Wert-Eingabe.")), request.GET
                 )
-            request_is_live = self._request_matches_live_context(request, request.GET, live_context)
+            request_is_live = self._request_matches_live_context(request, request.GET, live_context, now=now)
             summary = build_tally_summary(facility, request.user, context=live_context)
             row = next(
                 (entry for entry in summary["rows"] if entry["document_type"].pk == doc_type.pk),
@@ -1009,7 +1011,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                 context,
             )
 
-        if message := self._live_context_error(request, request.GET, live_context):
+        if message := self._live_context_error(request, request.GET, live_context, now=now):
             return self._document_type_error_response(request, message, request.GET)
         eligibility, message = self._resolve_document_type(request, request.GET)
         if message is not None:

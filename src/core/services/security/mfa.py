@@ -6,6 +6,7 @@ import base64
 import hmac
 import re
 import secrets
+from collections.abc import Callable
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import timedelta
@@ -113,7 +114,12 @@ def remaining_backup_codes(user) -> int:
 
 @transaction.atomic
 def verify_backup_code(
-    user, token: str, *, throttle_failures: bool = True, require_confirmed_factor: bool = False
+    user,
+    token: str,
+    *,
+    require_confirmed_factor: bool,
+    throttle_failures: bool = True,
+    on_used: Callable[[], object] | None = None,
 ) -> bool:
     """Consume one valid-format code atomically, returning whether it matched.
 
@@ -122,10 +128,15 @@ def verify_backup_code(
 
     ``require_confirmed_factor`` rejects every code of an account without a
     confirmed second factor, such as after an unfinished first setup (Refs
-    #3365). Callers that have not checked the factor themselves must set it.
+    #3365). Only a caller that has checked the factor itself may pass ``False``.
+
+    ``on_used`` runs in the same transaction once the code is used up: if it
+    raises, the code stays valid. Nothing runs for a refused code.
     """
     if not token:
         return False
+    # The codes before the chain lock that ``on_used`` may take, as in every change
+    # of a factor and in the deletion of the account (Refs #3365).
     device = StaticDevice.objects.select_for_update().filter(user=user, name=BACKUP_DEVICE_NAME, confirmed=True).first()
     if device is None:
         return False
@@ -157,6 +168,8 @@ def verify_backup_code(
     device.set_last_used_timestamp(commit=False)
     # Refs #2355: persist only the fields changed by the two helpers.
     device.save(update_fields=["throttling_failure_timestamp", "throttling_failure_count", "last_used_at"])
+    if on_used is not None:
+        on_used()
     return True
 
 
@@ -211,7 +224,8 @@ def verify_totp_or_backup(user, token: str, *, on_backup_used=None) -> bool:
     if not token:
         return False
     if _has_backup_code_form(token):
-        if not verify_backup_code(user, token):
+        # Both callers ask for a code only next to a confirmed authenticator.
+        if not verify_backup_code(user, token, require_confirmed_factor=False):
             return False
         if on_backup_used is not None:
             on_backup_used()

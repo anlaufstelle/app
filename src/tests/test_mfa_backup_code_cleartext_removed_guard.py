@@ -45,16 +45,16 @@ class TestCleartextRowIsNoCredential:
 
     def test_cleartext_row_is_rejected(self, staff_user):
         _backup_device(staff_user, ALT_CODE)
-        assert verify_backup_code(staff_user, ALT_CODE) is False
+        assert verify_backup_code(staff_user, ALT_CODE, require_confirmed_factor=False) is False
 
     def test_cleartext_row_stays_in_place(self, staff_user):
         device = _backup_device(staff_user, ALT_CODE)
-        verify_backup_code(staff_user, ALT_CODE)
+        verify_backup_code(staff_user, ALT_CODE, require_confirmed_factor=False)
         assert list(device.token_set.values_list("token", flat=True)) == [ALT_CODE]
 
     def test_rejection_counts_as_one_throttle_failure(self, staff_user):
         device = _backup_device(staff_user, ALT_CODE)
-        verify_backup_code(staff_user, ALT_CODE)
+        verify_backup_code(staff_user, ALT_CODE, require_confirmed_factor=False)
         device.refresh_from_db()
         assert device.throttling_failure_count == 1
         assert device.last_used_at is None
@@ -62,8 +62,8 @@ class TestCleartextRowIsNoCredential:
     def test_modern_digest_verifies_exactly_once(self, staff_user):
         """A modern code verifies once against its keyed digest."""
         device = _backup_device(staff_user, _hash_code(MODERN_CODE))
-        assert verify_backup_code(staff_user, MODERN_CODE) is True
-        assert verify_backup_code(staff_user, MODERN_CODE) is False
+        assert verify_backup_code(staff_user, MODERN_CODE, require_confirmed_factor=False) is True
+        assert verify_backup_code(staff_user, MODERN_CODE, require_confirmed_factor=False) is False
         assert device.token_set.count() == 0
 
 

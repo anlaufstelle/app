@@ -411,13 +411,13 @@
 
 **Routen:** `/mfa/setup/`, `/mfa/verify/`, `/mfa/settings/`, `/mfa/disable/`, `/mfa/backup-codes/`, `/mfa/backup-codes/regenerate/`  
 **Views:** `src/core/views/mfa.py` (`MFASetupView`, `MFAVerifyView`, `MFASettingsView`, `MFADisableView`, `MFABackupCodesView`, `MFARegenerateBackupCodesView`)  
-**Services:** `src/core/services/security/mfa.py` (`generate_backup_codes`, `verify_backup_code`, `remaining_backup_codes`, SHA-256-Hash, 128-bit Entropie via `secrets.token_urlsafe(16)`)  
+**Services:** `src/core/services/security/mfa.py` (`generate_backup_codes`, `verify_backup_code`, `remaining_backup_codes`, HMAC-SHA256-Präfix, 128-bit Entropie via `secrets.token_urlsafe(16)`)  
 **Middleware:** `core.middleware.mfa.MFAEnforcementMiddleware` (EXEMPT_URLS für /login/, /logout/, /mfa/, /static/, /sw.js, /manifest.json, /auth/offline-key-salt/, /health/)  
 **Settings:** `OTP_TOTP_ISSUER="Anlaufstelle"`; Apps: `django_otp`, `django_otp.plugins.otp_totp`, `django_otp.plugins.otp_static`  
 **E2E-Coverage:** `test_mfa_setup_flow.py`, `test_mfa_backup_codes.py`; Faktorwechsel: `test_mfa_factor_change_sudo.py`  
 **Spezial-Setup:**
 - TOTP-Code-Generierung im Test: `pyotp` mit gleichem Secret wie QR-Code (Base32-decoded aus `device.bin_key`).
-- Backup-Codes: 22-Zeichen URL-safe Base64 (case-sensitive!) ab Refs #790. Alte Codes im Format `xxxx-xxxx` (8 Hex + Dash) hat die Datenmigration `0181` gehasht (Refs #2327); sie verifizieren weiter über den Hash, auch ohne Bindestrich eingegeben. Eine ungehashte Klartext-Zeile in der Datenbank ist kein gültiger Code.
+- Backup-Codes: 22-Zeichen URL-safe Base64 (case-sensitive!) ab Refs #790. Codes im alten Format `xxxx-xxxx` und alle vor der HMAC-Umstellung (Refs #2529) gespeicherten Codes sind ungültig. Eine Klartext-Zeile in der Datenbank ist kein gültiger Code.
 - `MFADisableView` ist `RequireSudoModeMixin` — vor Disable muss Sudo-Mode aktiv sein.
 - `request.user.is_mfa_enforced` = `True`, wenn `User.mfa_required=True` ODER `facility.settings.mfa_enforced_facility_wide=True`.
 
@@ -436,23 +436,26 @@
 - DB-Check: `TOTPDevice.objects.filter(user=miriam, confirmed=True).exists() == False`.
 
 **Schritte:**
-1. `/mfa/settings/` aufrufen → Status „2FA nicht aktiv".
+1. `/mfa/settings/` aufrufen → Status „Zwei-Faktor-Authentifizierung ist derzeit nicht aktiv.".
 2. Auf „2FA einrichten" klicken oder direkt `/mfa/setup/` öffnen.
-3. QR-Code wird als Data-URL-PNG angezeigt; alternativ Base32-Secret darunter sichtbar.
+3. QR-Code wird als Data-URL-PNG angezeigt; alternativ Base32-Secret darunter unter „Secret manuell eingeben".
 4. Authenticator-App (z.B. FreeOTP+) öffnen → Account hinzufügen → QR scannen ODER Secret manuell eintippen (Issuer "Anlaufstelle").
-5. App liefert 6-stelligen Code; Code in das `token`-Input eingeben → Submit.
+5. App liefert 6-stelligen Code; Code in das `token`-Input eingeben → „Bestätigen & aktivieren".
+6. `/mfa/backup-codes/` neu laden.
+7. „Ich habe die Codes sicher gespeichert." ankreuzen → „Einrichtung abschließen".
+8. `/mfa/backup-codes/` erneut direkt aufrufen.
 
 **Erwartetes Ergebnis:**
-- HTTP 302 Redirect auf `/mfa/backup-codes/`.
-- DB: `TOTPDevice` für `miriam` mit `confirmed=True`.
-- Session: `request.session["mfa_verified"] = True`, `request.session["mfa_backup_codes"]` befüllt mit 10 Codes.
-- AuditLog: zwei neue Einträge — `MFA_ENABLED` (`detail.event="mfa_setup_confirmed"`) und `BACKUP_CODES_GENERATED` (`detail.count=10`).
-- Backup-Codes werden auf `/mfa/backup-codes/` einmalig angezeigt; Reload zeigt nichts mehr (Session-Pop).
+- Schritt 5: HTTP 302 Redirect auf `/mfa/backup-codes/`, dort stehen 10 Codes. Das `TOTPDevice` ist noch `confirmed=False`, die 2FA noch nicht aktiv. AuditLog: `BACKUP_CODES_GENERATED` (`detail.count=10`).
+- Schritt 6: Dieselben 10 Codes sind weiter sichtbar; sie bleiben es bis zur Quittung in Schritt 7. Bis dahin liegen sie Fernet-verschlüsselt in `request.session["mfa_backup_codes"]`.
+- Schritt 7: Redirect auf `/mfa/settings/` mit „Zwei-Faktor-Authentifizierung aktiviert.". DB: `TOTPDevice` für `miriam` mit `confirmed=True`. Session: `mfa_verified=True`, `mfa_backup_codes` ist entfernt. AuditLog: `MFA_ENABLED` (`detail.event="mfa_setup_confirmed"`).
+- Schritt 8: Redirect auf `/mfa/settings/` mit „Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-Einstellungen generieren."; die Codes erscheinen nicht mehr.
+- Wer die Seite vor Schritt 7 verlässt, hat keine aktive 2FA; die gezeigten Codes entsperren das Konto nicht (Refs #3365).
 - Rate-Limit `10/min/User` auf `MFASetupView.post` (gegen Brute-Force des Setup-Tokens).
 
 **DSGVO/Security-Note:**
 - TOTP-Secret ist 160-bit per django-otp-Default; QR-Code via `qrcode`-Lib gerendert, kein externer Service.
-- Backup-Codes ab Refs #790: 128 Bit Entropie, in DB SHA-256-Hash truncated auf 16 Hex (Pre-Image-Schutz).
+- Backup-Codes: 128 Bit Entropie, in der DB nur als 96-Bit-HMAC-SHA256-Präfix (16 Base64url-Zeichen) mit aus `SECRET_KEY` abgeleitetem Schlüssel.
 
 **Status:** ☐ Offen
 
@@ -490,7 +493,7 @@
 
 ---
 
-### TC-ID: ENT-MFA-03 — Backup-Codes generieren (10×, SHA-256-gehasht)
+### TC-ID: ENT-MFA-03 — Backup-Codes generieren (10×, nur als HMAC gespeichert)
 
 | Bereich | Rolle | Browser | Mobile | E2E |
 |---------|-------|---------|--------|-----|
@@ -503,20 +506,21 @@
 - DB-Check: `StaticDevice` mit `name="backup"` für `miriam`, `StaticToken.objects.filter(device=...).count()` notieren.
 
 **Schritte:**
-1. Auf `/mfa/backup-codes/` (über Setup-Flow oder Regenerate-Action) — 10 Codes anzeigen lassen.
+1. Über den Setup-Flow oder „Neue Backup-Codes generieren" auf `/mfa/backup-codes/` 10 Codes anzeigen lassen.
 2. Code-Format prüfen: 22 Zeichen URL-safe Base64 (alphanumerisch + `-` + `_`, case-sensitive).
 3. DB-Inspektion: `StaticToken.token`-Feld pro Code prüfen.
+4. Seite neu laden, danach die Sicherung quittieren und `/mfa/backup-codes/` erneut aufrufen.
 
 **Erwartetes Ergebnis:**
-- UI zeigt **genau 10** Codes als Liste/Card, mit Druck-/Copy-Hint.
-- Code-Format: `^[A-Za-z0-9_-]{22}$`, jedes Codes 128 Bit Entropie (`secrets.token_urlsafe(16)`).
-- DB: Pro Code ein `StaticToken`-Eintrag; **`token`-Feld enthält nicht den Klartext**, sondern SHA-256-Hex-Digest, truncated auf 16 Hex-Zeichen (`hashlib.sha256(code).hexdigest()[:16]`).
+- UI zeigt **genau 10** Codes als Liste, mit Schaltflächen zum Kopieren, Herunterladen und Drucken.
+- Code-Format: `^[A-Za-z0-9_-]{22}$`, jeder Code 128 Bit Entropie (`secrets.token_urlsafe(16)`).
+- DB: Pro Code ein `StaticToken`-Eintrag; **`token`-Feld enthält nicht den Klartext**, sondern 16 Base64url-Zeichen: das 96-Bit-Präfix eines HMAC-SHA256 mit aus `SECRET_KEY` abgeleitetem Schlüssel (`_hash_code`).
 - Bestehender `StaticDevice` für `miriam` wird wiederverwendet, alte Tokens werden gelöscht (`device.token_set.all().delete()`).
 - AuditLog: `BACKUP_CODES_GENERATED` (Setup) bzw. `BACKUP_CODES_REGENERATED` (Regenerate) mit `detail.count=10`.
 
 **DSGVO/Security-Note:**
-- Refs #790 (C-22): DB-Leak !=  Backup-Code-Kompromittierung (Pre-Image-Angriff gegen 128-Bit-Eingabe = 2^64 Trial, infeasibel).
-- Codes werden NUR EINMAL angezeigt — Anzeige-Seite konsumiert `request.session.pop("mfa_backup_codes")`.
+- Ein DB-Leak allein legt keine Backup-Codes offen: Ohne den Serverschlüssel lassen sich Kandidaten nicht offline prüfen (Refs #2529).
+- Die Codes bleiben bis zur Quittung sichtbar, auch nach einem Reload. Erst die Quittung entfernt sie aus der Session; danach leitet `/mfa/backup-codes/` ohne Codes auf `/mfa/settings/` weiter.
 
 **Status:** ☐ Offen
 
@@ -591,7 +595,7 @@
 |---------|-------|---------|--------|-----|
 | MFA | fachkraft (`miriam`) | C/F/S | ⚪ | `test_mfa_backup_codes.py` |
 
-**Voraussetzung:** ENT-MFA-03; bestehende Backup-Codes gespeichert (mind. 1 noch nicht verbraucht, notiert).
+**Voraussetzung:** ENT-MFA-03; bestehende Backup-Codes gespeichert (mind. 1 noch nicht verbraucht, notiert); `miriam` hat eine gültige E-Mail-Adresse.
 
 **Vorbereitung:**
 - Login + MFA-Verify.
@@ -599,21 +603,23 @@
 - Aktuellen TOTP-Code aus App parat haben.
 
 **Schritte:**
-1. `/mfa/settings/` aufrufen → Button „Codes neu erzeugen" oder Direkt-POST auf `/mfa/backup-codes/regenerate/`.
-2. Im Regenerate-Form aktuellen TOTP-Code eingeben → Submit.
-3. Auf `/mfa/backup-codes/` werden 10 **neue** Codes einmalig angezeigt.
-4. Logout, dann neuer Login → `/mfa/verify/` → Modus „Backup-Code" → einen **alten** Code aus Schritt-Vor-Test eingeben.
+1. `/mfa/settings/` aufrufen → „Neue Backup-Codes generieren" öffnet das Formular.
+2. Versuch A (negativ): richtiges Passwort, falscher Code, Bestätigung ankreuzen → „Generieren".
+3. Versuch B (positiv): Passwort, aktueller TOTP-Code (oder ein unbenutzter Backup-Code), Bestätigung ankreuzen → „Generieren".
+4. Auf `/mfa/backup-codes/` die 10 **neuen** Codes ansehen, die Seite neu laden, dann „Ich habe die Codes sicher gespeichert." ankreuzen → „Zu den 2FA-Einstellungen".
+5. Logout, dann neuer Login → `/mfa/verify/` → Modus „Backup-Code" → einen **alten** Code aus der Voraussetzung eingeben.
 
 **Erwartetes Ergebnis:**
-- Schritt 2 (negativ ohne TOTP): „TOTP-Code fehlt oder ist ungültig.", Redirect auf `/mfa/settings/`, keine Regen.
-- Schritt 2 (positiv): Redirect `/mfa/backup-codes/`. AuditLog: `BACKUP_CODES_REGENERATED` mit `detail.count=10`.
-- Alle vorherigen `StaticToken`-Einträge sind gelöscht; 10 neue mit SHA-256-Hashes vorhanden.
-- Schritt 4: alter Code wird **nicht** akzeptiert (HTTP 200 Form-Fehler, `MFA_FAILED`-Audit).
+- Schritt 2: Redirect auf `/mfa/settings/` mit „Der Authenticator- oder Backup-Code fehlt oder ist ungültig."; das Formular ist offen, die alten Codes bleiben gültig. AuditLog: `MFA_BACKUP_REGENERATE_DENIED` mit `detail.reason="invalid_factor"`.
+- Schritt 3: Redirect auf `/mfa/backup-codes/`. AuditLog: `BACKUP_CODES_REGENERATED` mit `detail.count=10`. An die hinterlegte Adresse geht die Mail „Deine Backup-Codes wurden erneuert".
+- Alle vorherigen `StaticToken`-Einträge sind gelöscht; 10 neue mit HMAC-Präfixen sind vorhanden. Die neuen Codes gelten sofort, nicht erst mit der Quittung.
+- Schritt 4: Nach dem Neuladen stehen dieselben 10 Codes da. Nach der Quittung meldet `/mfa/settings/` „Backup-Codes gespeichert.", und `/mfa/backup-codes/` zeigt sie nicht mehr.
+- Schritt 5: alter Code wird **nicht** akzeptiert (HTTP 200 Form-Fehler, `MFA_FAILED`-Audit).
 - Rate-Limit `5/min/User` auf `MFARegenerateBackupCodesView.post`.
 
 **DSGVO/Security-Note:**
-- Aktueller TOTP wird vor Regen geprüft (Defense-in-Depth gegen gestohlene Session).
-- `generate_backup_codes` läuft `@transaction.atomic` — partielle Replacements unmöglich.
+- Passwort und zweiter Faktor werden vor dem Erneuern geprüft (Defense-in-Depth gegen gestohlene Session).
+- `store_backup_codes` ersetzt den Satz in einer Transaktion — partielle Replacements unmöglich.
 
 **Status:** ☐ Offen
 

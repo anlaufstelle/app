@@ -25,7 +25,7 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from core.models import AuditLog, EncryptedTOTPDevice
-from core.services.security import generate_backup_codes, is_locked
+from core.services.security import generate_backup_codes, is_locked, remaining_backup_codes
 from tests.test_rls_functional import (  # noqa: F401
     as_rls_role,
     rls_test_role,
@@ -409,6 +409,39 @@ class TestBackupCodeRecovery:
         assert response.status_code == 200
         assert b"Code ung" in response.content  # "Code ungültig" (UTF-8)
         assert is_locked(staff_user) is True
+
+    @pytest.mark.parametrize("failing", [AuditLog.Action.LOGIN_UNLOCK, AuditLog.Action.BACKUP_CODES_USED])
+    def test_an_entry_that_cannot_be_written_leaves_code_and_lock_as_they_were(
+        self, client, staff_user, monkeypatch, failing
+    ):
+        """Code, unlock and both entries take effect together or not at all (Refs #3365)."""
+        EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
+        code = generate_backup_codes(staff_user)[0]
+        _lock_account(staff_user)
+        data = {"username": staff_user.username, "backup_code": code}
+        written = [AuditLog.Action.LOGIN_UNLOCK, AuditLog.Action.BACKUP_CODES_USED]
+        entries = AuditLog.objects.filter(user=staff_user, action__in=written)
+        original_save = AuditLog.save
+
+        def fail_for_the_action(entry, *args, **kwargs):
+            if entry.action == failing:
+                raise RuntimeError("audit unavailable")
+            return original_save(entry, *args, **kwargs)
+
+        with monkeypatch.context() as fault:
+            fault.setattr(AuditLog, "save", fail_for_the_action)
+            with pytest.raises(RuntimeError, match="audit unavailable"):
+                client.post(reverse("core:lockout_recovery_backup_code"), data)
+
+        assert remaining_backup_codes(staff_user) == 10
+        assert staff_user.staticdevice_set.get().last_used_at is None
+        assert is_locked(staff_user) is True
+        assert not entries.exists()
+
+        assert client.post(reverse("core:lockout_recovery_backup_code"), data).status_code == 302
+        assert remaining_backup_codes(staff_user) == 9
+        assert is_locked(staff_user) is False
+        assert sorted(entries.values_list("action", flat=True)) == sorted(written)
 
     def test_unknown_user_renders_same_invalid_response(self, client, db):
         # Anti-Enumeration: gleiche Antwort wie falscher Code.

@@ -83,7 +83,7 @@ def test_the_entry_holds_the_number_of_removed_codes_and_no_code(client, account
     _authenticator(account)
     codes = generate_backup_codes(account)
     other_codes = generate_backup_codes(admin_user)
-    assert verify_backup_code(account, codes[0])
+    assert verify_backup_code(account, codes[0], require_confirmed_factor=False)
     digests = list(_tokens(account).values_list("token", flat=True))
 
     client.post(DISABLE_URL)

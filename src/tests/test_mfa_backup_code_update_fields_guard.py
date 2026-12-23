@@ -43,7 +43,7 @@ def test_erfolg_speichert_nur_die_geaenderten_spalten(staff_user, save_spy):
     )
     save_spy.clear()
 
-    assert verify_backup_code(staff_user, codes[0]) is True
+    assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False) is True
 
     assert len(save_spy) == 1
     assert save_spy[0] is not None, "voller save() ohne update_fields"
@@ -66,7 +66,7 @@ def test_erfolg_ueberschreibt_parallel_geaenderte_spalte_nicht(staff_user, monke
 
     monkeypatch.setattr(StaticDevice, "set_last_used_timestamp", parallel)
 
-    assert verify_backup_code(staff_user, codes[0]) is True
+    assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False) is True
     assert StaticDevice.objects.get(pk=device.pk).name == "parallel-umbenannt"
 
 
@@ -74,7 +74,7 @@ def test_fehlerpfad_unveraendert(staff_user, save_spy):
     generate_backup_codes(staff_user)
     save_spy.clear()
 
-    assert verify_backup_code(staff_user, "falsch-falsch") is False
+    assert verify_backup_code(staff_user, "falsch-falsch", require_confirmed_factor=False) is False
 
     device = StaticDevice.objects.get(user=staff_user, name=BACKUP_DEVICE_NAME)
     assert device.throttling_failure_count == 1

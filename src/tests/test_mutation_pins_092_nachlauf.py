@@ -1381,7 +1381,7 @@ class TestVerifyBackupCodeOwnerBoundAndThrottled:
         codes = generate_backup_codes(mfa_pin_user_b)
         assert StaticDevice.objects.count() == 1
 
-        assert verify_backup_code(mfa_pin_user_a, codes[0]) is False
+        assert verify_backup_code(mfa_pin_user_a, codes[0], require_confirmed_factor=False) is False
         assert remaining_backup_codes(mfa_pin_user_b) == BACKUP_CODES_COUNT
 
     def test_throttled_device_rejects_even_a_valid_code(self, mfa_pin_user_a):
@@ -1413,7 +1413,7 @@ class TestVerifyBackupCodeOwnerBoundAndThrottled:
         device.save(update_fields=["throttling_failure_count", "throttling_failure_timestamp"])
         assert device.verify_is_allowed()[0] is False
 
-        assert verify_backup_code(mfa_pin_user_a, codes[0]) is False
+        assert verify_backup_code(mfa_pin_user_a, codes[0], require_confirmed_factor=False) is False
         assert remaining_backup_codes(mfa_pin_user_a) == BACKUP_CODES_COUNT
 
     def test_own_code_verifies_on_an_unthrottled_device(self, mfa_pin_user_a):
@@ -1424,5 +1424,5 @@ class TestVerifyBackupCodeOwnerBoundAndThrottled:
         """
         codes = generate_backup_codes(mfa_pin_user_a)
 
-        assert verify_backup_code(mfa_pin_user_a, codes[0]) is True
+        assert verify_backup_code(mfa_pin_user_a, codes[0], require_confirmed_factor=False) is True
         assert remaining_backup_codes(mfa_pin_user_a) == BACKUP_CODES_COUNT - 1

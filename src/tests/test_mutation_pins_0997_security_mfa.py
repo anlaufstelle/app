@@ -26,7 +26,7 @@ def test_ineligible_backup_device_cannot_consume_an_issued_code(staff_user, inel
     device.confirmed = ineligible != "unconfirmed"
     device.save(update_fields=["name", "confirmed"])
 
-    assert verify_backup_code(staff_user, code) is False
+    assert verify_backup_code(staff_user, code, require_confirmed_factor=False) is False
     assert list(device.token_set.order_by("pk").values_list("pk", "token")) == tokens_before
     device.refresh_from_db()
     assert device.last_used_at is None
@@ -35,5 +35,5 @@ def test_ineligible_backup_device_cannot_consume_an_issued_code(staff_user, inel
     device.name = BACKUP_DEVICE_NAME
     device.confirmed = True
     device.save(update_fields=["name", "confirmed"])
-    assert verify_backup_code(staff_user, code) is True
+    assert verify_backup_code(staff_user, code, require_confirmed_factor=False) is True
     assert StaticToken.objects.filter(device=device).count() == len(tokens_before) - 1

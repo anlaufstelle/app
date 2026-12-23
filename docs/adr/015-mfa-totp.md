@@ -64,6 +64,16 @@ Die Entscheidung oben bleibt als historischer Stand erhalten. Mehrere ihrer Auss
 
 **Schreibende Konfiguration.** Sudo schützt Änderungen an Dokumentationstypen, Feldvorlagen und ihren Zuordnungen sowie das Übernehmen eines CSV-Imports. Die Anwendungsbetreuung kann Listen, Typdetails und die Importvorschau direkt öffnen. #2782
 
+## Nachtrag 2026-12-23: Backup-Codes gelten nur neben einem bestätigten Faktor (Refs #3365)
+
+Ergänzt den Abschnitt „Backup-Code-Anmeldung und Gerätewechsel“ im Nachtrag vom 2026-10-06:
+
+- **Entsperren:** Ein Backup-Code hebt eine Konto-Sperre nur auf, wenn das Konto einen bestätigten zweiten Faktor hat (TOTP-Gerät oder Passkey). Fehlt er, etwa nach einer abgebrochenen Ersteinrichtung, ist die Antwort dieselbe wie bei einem falschen Code. Der Verbrauch des Codes, `LOGIN_UNLOCK` und `BACKUP_CODES_USED` werden gemeinsam gespeichert; scheitert ein Eintrag, bleibt der Code gültig und das Konto gesperrt.
+- **Deaktivieren:** Die freiwillige Deaktivierung entfernt in derselben Transaktion auch alle Backup-Codes; der Audit-Eintrag `MFA_DISABLED` nennt ihre Zahl (`backup_codes_removed`).
+- **Gerätewechsel:** Die neuen Codes gelten erst mit der Quittung; bis dahin bleiben das bisherige Gerät und seine Codes gültig.
+
+Belege: [Entsperren](../../src/tests/test_mfa_backup_code_needs_a_factor.py), [Deaktivieren](../../src/tests/test_mfa_disable_backup_codes.py), [Gerätewechsel](../../src/tests/test_mfa_device_change_flow.py).
+
 ## References
 
 - [`src/core/services/security/mfa.py`](../../src/core/services/security/mfa.py)

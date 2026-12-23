@@ -64,7 +64,7 @@ class TestBackupCodesService:
 
         device = StaticDevice.objects.create(user=staff_user, name="backup", confirmed=True)
         StaticToken.objects.create(device=device, token=_hash_code("abcd-1234"))
-        assert verify_backup_code(staff_user, "abcd-1234") is False
+        assert verify_backup_code(staff_user, "abcd-1234", require_confirmed_factor=False) is False
         assert device.token_set.count() == 1
 
     def test_generate_replaces_existing_codes(self, staff_user):
@@ -84,28 +84,28 @@ class TestBackupCodesService:
     def test_verify_backup_code_is_single_use(self, staff_user):
         codes = generate_backup_codes(staff_user)
         one = codes[0]
-        assert verify_backup_code(staff_user, one) is True
-        assert verify_backup_code(staff_user, one) is False
+        assert verify_backup_code(staff_user, one, require_confirmed_factor=False) is True
+        assert verify_backup_code(staff_user, one, require_confirmed_factor=False) is False
         assert remaining_backup_codes(staff_user) == BACKUP_CODES_COUNT - 1
 
     def test_verify_unknown_code_rejected(self, staff_user):
         generate_backup_codes(staff_user)
-        assert verify_backup_code(staff_user, "0000-0000") is False
-        assert verify_backup_code(staff_user, "") is False
-        assert verify_backup_code(staff_user, None) is False
+        assert verify_backup_code(staff_user, "0000-0000", require_confirmed_factor=False) is False
+        assert verify_backup_code(staff_user, "", require_confirmed_factor=False) is False
+        assert verify_backup_code(staff_user, None, require_confirmed_factor=False) is False
 
     def test_unknown_code_increments_throttle_exactly_once(self, staff_user):
         """Refs #790: Ein Fehlversuch kostet genau einen Throttle-Schritt."""
         generate_backup_codes(staff_user)
         device = StaticDevice.objects.get(user=staff_user, name="backup")
 
-        assert verify_backup_code(staff_user, "0000-0000") is False
+        assert verify_backup_code(staff_user, "0000-0000", require_confirmed_factor=False) is False
 
         device.refresh_from_db()
         assert device.throttling_failure_count == 1
 
     def test_verify_without_device_returns_false(self, staff_user):
-        assert verify_backup_code(staff_user, "abcd-ef01") is False
+        assert verify_backup_code(staff_user, "abcd-ef01", require_confirmed_factor=False) is False
 
 
 @pytest.mark.django_db(transaction=True)
@@ -137,7 +137,7 @@ class TestBackupCodeConsumptionRace:
                 connection.close()
                 ready.wait(timeout=20)
                 user = User.objects.get(pk=staff_user.pk)
-                results[slot] = verify_backup_code(user, code)
+                results[slot] = verify_backup_code(user, code, require_confirmed_factor=False)
             except Exception as exc:  # pragma: no cover - Sammelassertion
                 errors.append(exc)
             finally:

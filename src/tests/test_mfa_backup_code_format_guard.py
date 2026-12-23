@@ -55,21 +55,21 @@ class TestStoredDigestIsNotACredential:
         generate_backup_codes(staff_user)
         stored = _stored_tokens(staff_user)
 
-        assert verify_backup_code(staff_user, stored[0]) is False
+        assert verify_backup_code(staff_user, stored[0], require_confirmed_factor=False) is False
         assert remaining_backup_codes(staff_user) == BACKUP_CODES_COUNT
         assert stored[0] in _stored_tokens(staff_user)
 
     def test_every_stored_digest_is_rejected(self, staff_user):
         generate_backup_codes(staff_user)
         for token in _stored_tokens(staff_user):
-            assert verify_backup_code(staff_user, token) is False
+            assert verify_backup_code(staff_user, token, require_confirmed_factor=False) is False
         assert remaining_backup_codes(staff_user) == BACKUP_CODES_COUNT
 
     def test_original_code_still_works_exactly_once(self, staff_user):
         """Gegenprobe: der ausgegebene Code bleibt genau einmal gueltig (Refs #2110)."""
         codes = generate_backup_codes(staff_user)
-        assert verify_backup_code(staff_user, codes[0]) is True
-        assert verify_backup_code(staff_user, codes[0]) is False
+        assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False) is True
+        assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False) is False
         assert remaining_backup_codes(staff_user) == BACKUP_CODES_COUNT - 1
 
     def test_legacy_cleartext_device_does_not_accept_its_own_digest(self, staff_user):
@@ -80,7 +80,8 @@ class TestStoredDigestIsNotACredential:
         StaticToken.objects.create(device=device, token="abcd-1234")
         StaticToken.objects.create(device=device, token=_hash_code("Ccccccccccccccccccccc1"))
 
-        assert verify_backup_code(staff_user, _hash_code("Ccccccccccccccccccccc1")) is False
+        digest = _hash_code("Ccccccccccccccccccccc1")
+        assert verify_backup_code(staff_user, digest, require_confirmed_factor=False) is False
         assert device.token_set.count() == 2
 
 

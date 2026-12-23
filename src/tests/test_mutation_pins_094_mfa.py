@@ -159,7 +159,7 @@ class TestGetOrCreateDeviceRepairsLegacyRows:
         assert device.confirmed is True
         assert StaticDevice.objects.filter(user=mfa_pin_user, name=BACKUP_DEVICE_NAME).count() == 1
         assert len(codes) == BACKUP_CODES_COUNT
-        assert verify_backup_code(mfa_pin_user, codes[0]) is True
+        assert verify_backup_code(mfa_pin_user, codes[0], require_confirmed_factor=False) is True
 
     def test_repair_save_touches_only_the_confirmed_column(self, mfa_pin_user):
         """Pin: ``x__get_or_create_device__mutmut_14`` — ``save(update_fields=["confirmed"])``
@@ -253,7 +253,7 @@ class TestBackupDeviceIsBoundToNameAndConfirmation:
         StaticToken.objects.create(device=other, token=_hash_code(LEGACY_CODE))
         assert StaticDevice.objects.filter(user=mfa_pin_user).count() == 1
 
-        assert verify_backup_code(mfa_pin_user, LEGACY_CODE) is False
+        assert verify_backup_code(mfa_pin_user, LEGACY_CODE, require_confirmed_factor=False) is False
         assert other.token_set.count() == 1
 
     def test_unconfirmed_backup_device_does_not_verify(self, mfa_pin_user):
@@ -271,7 +271,7 @@ class TestBackupDeviceIsBoundToNameAndConfirmation:
         device = StaticDevice.objects.create(user=mfa_pin_user, name=BACKUP_DEVICE_NAME, confirmed=False)
         StaticToken.objects.create(device=device, token=_hash_code(LEGACY_CODE))
 
-        assert verify_backup_code(mfa_pin_user, LEGACY_CODE) is False
+        assert verify_backup_code(mfa_pin_user, LEGACY_CODE, require_confirmed_factor=False) is False
         assert device.token_set.count() == 1
 
 
@@ -308,7 +308,7 @@ class TestSuccessfulConsumeWritesTheDeviceExactlyOnce:
         codes = generate_backup_codes(mfa_pin_user)
 
         with _record_device_saves() as saves:
-            assert verify_backup_code(mfa_pin_user, codes[0]) is True
+            assert verify_backup_code(mfa_pin_user, codes[0], require_confirmed_factor=False) is True
 
         assert saves == [
             (False, True, frozenset({"throttling_failure_timestamp", "throttling_failure_count", "last_used_at"}))

@@ -2111,6 +2111,8 @@ Der Endpunkt-Guard `TestRateLimitOnAllMutations` durchläuft zur Laufzeit rekurs
 
 Anonyme Fehlversuche auf `/account/recovery/backup-code/` erhöhen die Gerätedrossel nicht. Der Pfad begrenzt mit 5/min je IP und 10/h je normalisiertem Benutzernamen; das Benutzerlimit bleibt bei wechselnden IPs wirksam. Die authentifizierte Gerätedrossel bleibt erhalten. Ein eingelöster Code entsperrt das Konto bzw. bestätigt den zweiten Faktor, ersetzt aber kein TOTP-Gerät.
 
+Entsperren setzt einen bestätigten zweiten Faktor voraus, also ein TOTP-Gerät oder einen Passkey (#3365). Ohne ihn, etwa nach einer abgebrochenen Ersteinrichtung, erhält ein gespeicherter Code dieselbe Antwort wie ein falscher und wird nicht verbraucht. Beim Entsperren werden der Verbrauch des Codes, `LOGIN_UNLOCK` und `BACKUP_CODES_USED` gemeinsam gespeichert; scheitert ein Eintrag, bleibt der Code gültig und das Konto gesperrt. Deaktivieren und Admin-Reset der 2FA entfernen alle Backup-Codes; ein alter Code entsperrt das Konto danach nicht mehr.
+
 **Neues Gerät einrichten** unter `/mfa/settings/` führt nach bereits bestätigter MFA und Sudo mit Passwort plus TOTP oder Backup-Code auf `/mfa/change-device/`. Erst die Quittung der neuen Backup-Codes entfernt die bisher bestätigten TOTP-Geräte; Passkeys bleiben. Der Abschluss schreibt `MFA_ENABLED` mit der Anzahl ersetzter TOTP-Geräte und `sessions_revoked: true`; auch `MFA_DISABLED` bestätigt den Widerruf mit diesem Wahrheitswert. Nach Sudo führt die freiwillige Deaktivierung auf eine GET-Bestätigungsseite, ihr POST deaktiviert den Faktor. Gerätewechsel und freiwillige Deaktivierung widerrufen alle anderen angemeldeten Sitzungen dieses Kontos ohne Sitzungsscan; diese werden bei ihrer nächsten Anfrage abgemeldet. Die ausführende Sitzung bleibt angemeldet und erhält eine neue Sitzungs-ID. Geräteänderung, Widerruf und Audit werden gemeinsam gespeichert; bei einem Fehler bleibt der bisherige Faktor gültig und der Vorgang kann erneut bestätigt werden. Das Passwort bleibt gültig; bereits ausgestellte Passwort-Reset- und Einladungslinks können durch die Hashänderung ungültig werden. Der Offline-Salt bleibt unverändert. Offline-Geräte ohne Verbindung sind nicht fernlöschbar; bei Wiederverbindung verlangt der bestehende Widerrufscheck eine neue Anmeldung und hält ausstehende Übertragungen zurück. Ohne nutzbaren zweiten Faktor bleibt der Admin-Reset der Rückfallweg.
 
 ### Verifikation
@@ -2118,6 +2120,8 @@ Anonyme Fehlversuche auf `/account/recovery/backup-code/` erhöhen die Gerätedr
 - [Backup-Code-Härtung und anonyme Recovery](../src/tests/test_backup_code_hardening.py)
 - [Gerätewechsel und Deaktivierungsbestätigung](../src/tests/test_mfa_device_change_flow.py)
 - [Einmalverbrauch und Parallelverbrauch](../src/tests/test_mfa_backup_codes.py)
+- [Entsperren nur mit bestätigtem Faktor](../src/tests/test_mfa_backup_code_needs_a_factor.py)
+- [Backup-Codes nach dem Deaktivieren](../src/tests/test_mfa_disable_backup_codes.py)
 - [Einrichtungs-Gate und Gerätebindung](../src/tests/test_mfa_setup_reauth_guard.py)
 
 ---

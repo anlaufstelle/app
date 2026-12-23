@@ -81,7 +81,7 @@ def test_device_change_requires_sudo_and_replaces_only_after_ack(client, staff_u
     entry = AuditLog.objects.get(user=staff_user, action=AuditLog.Action.MFA_ENABLED)
     assert entry.facility_id == staff_user.facility_id
     assert entry.detail == {"event": "mfa_setup_confirmed", "count": 2, "sessions_revoked": True}
-    assert verify_backup_code(staff_user, codes[1]) is False
+    assert verify_backup_code(staff_user, codes[1], require_confirmed_factor=False) is False
 
 
 @pytest.mark.parametrize("method", ["get", "post"])
@@ -285,7 +285,7 @@ class TestAnUnfinishedDeviceChange:
             str(account.pk),
         )
         assert entry.ip_address == "127.0.0.1"
-        assert verify_backup_code(account, new_codes[0])
+        assert verify_backup_code(account, new_codes[0], require_confirmed_factor=False)
         # Nothing of the ceremony is left to be submitted a second time.
         assert not [key for key in dict(client.session) if key.startswith("mfa_") and key != "mfa_verified"]
         assert client.post(CODES_URL, {"confirm_saved": "on"}).url == SETTINGS_URL
@@ -341,7 +341,7 @@ class TestAnUnfinishedDeviceChange:
         assert renewal.url == CODES_URL
         renewed = _shown_codes(client)
         assert "Einrichtung abschließen" not in client.get(CODES_URL).content.decode()
-        assert verify_backup_code(account, renewed[0])
+        assert verify_backup_code(account, renewed[0], require_confirmed_factor=False)
 
         assert client.post(CODES_URL, {"confirm_saved": "on"}).url == SETTINGS_URL
 
@@ -395,7 +395,7 @@ def test_the_first_setup_stores_its_codes_with_the_first_code(client, staff_user
     assert _stored(staff_user) == _digests(codes)
     assert _entries(staff_user, AuditLog.Action.BACKUP_CODES_GENERATED).get().detail == {"count": 10}
     # A code can already unlock the account; the completion must not make it valid again.
-    assert verify_backup_code(staff_user, codes[0])
+    assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False)
 
     assert client.post(CODES_URL, {"confirm_saved": "on"}).url == SETTINGS_URL
 

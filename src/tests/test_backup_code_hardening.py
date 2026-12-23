@@ -26,11 +26,11 @@ def test_generated_codes_use_keyed_96_bit_digests(staff_user, settings):
     stored = set(StaticToken.objects.filter(device__user=staff_user).values_list("token", flat=True))
     assert stored == expected
     assert all(len(value) == 16 for value in stored)
-    assert verify_backup_code(staff_user, codes[0]) is True
+    assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False) is True
     assert remaining_backup_codes(staff_user) == 9
     settings.SECRET_KEY = "a-different-server-secret"
-    assert verify_backup_code(staff_user, codes[1]) is False
-    assert verify_backup_code(staff_user, codes[0]) is False
+    assert verify_backup_code(staff_user, codes[1], require_confirmed_factor=False) is False
+    assert verify_backup_code(staff_user, codes[0], require_confirmed_factor=False) is False
     assert remaining_backup_codes(staff_user) == 9
 
 
@@ -41,7 +41,7 @@ def test_legacy_format_is_rejected_even_with_matching_digest(client, staff_user,
     device = StaticDevice.objects.create(user=staff_user, name="backup", confirmed=True)
     StaticToken.objects.create(device=device, token=_hash_code("abcd-1234"))
     if path == "service":
-        assert verify_backup_code(staff_user, "abcd-1234") is False
+        assert verify_backup_code(staff_user, "abcd-1234", require_confirmed_factor=False) is False
     elif path == "sudo":
         assert verify_totp_or_backup(staff_user, "abcd-1234") is False
     elif path == "login":
@@ -63,7 +63,7 @@ def test_previous_sha_digest_cannot_verify(staff_user):
     code = "Abcdefghijklmnopqrstu1"
     device = StaticDevice.objects.create(user=staff_user, name="backup", confirmed=True)
     StaticToken.objects.create(device=device, token=hashlib.sha256(code.encode()).hexdigest()[:16])
-    assert verify_backup_code(staff_user, code) is False
+    assert verify_backup_code(staff_user, code, require_confirmed_factor=False) is False
 
 
 def test_anonymous_failures_leave_device_throttle_unchanged(client, staff_user):

@@ -152,7 +152,7 @@ class TestCleartextRowIsNeverCompared:
     def test_exact_historic_format_is_rejected(self, staff_user):
         """Bis Refs #2327 der Positivfall des Fallbacks — jetzt abgelehnt."""
         device = self._device_with_cleartext(staff_user, "abcd-1234")
-        assert verify_backup_code(staff_user, "abcd-1234") is False
+        assert verify_backup_code(staff_user, "abcd-1234", require_confirmed_factor=False) is False
         assert device.token_set.count() == 1
 
     @pytest.mark.parametrize(
@@ -170,7 +170,7 @@ class TestCleartextRowIsNeverCompared:
     )
     def test_near_miss_shapes_are_not_compared_directly(self, staff_user, eingabe):
         device = self._device_with_cleartext(staff_user, "abcd-1234")
-        assert verify_backup_code(staff_user, eingabe) is False
+        assert verify_backup_code(staff_user, eingabe, require_confirmed_factor=False) is False
         assert device.token_set.count() == 1
 
     def test_digest_shape_is_never_compared_directly(self, staff_user):
@@ -179,12 +179,12 @@ class TestCleartextRowIsNeverCompared:
         digest = _hash_code("Ffffffffffffffffffffff")
         StaticToken.objects.create(device=device, token=digest)
 
-        assert verify_backup_code(staff_user, digest) is False
+        assert verify_backup_code(staff_user, digest, require_confirmed_factor=False) is False
         # Die Drosselung aus dem Fehlversuch zuruecksetzen, sonst kaeme der
         # naechste Aufruf gar nicht bis zum Lookup (``verify_is_allowed``).
         device.refresh_from_db()
         device.throttle_reset()
-        assert verify_backup_code(staff_user, "Ffffffffffffffffffffff") is True
+        assert verify_backup_code(staff_user, "Ffffffffffffffffffffff", require_confirmed_factor=False) is True
 
     def test_single_throttle_increment_per_miss(self, staff_user):
         """Refs #790/#2294: Jede Eingabeform kostet genau EINEN Fehlversuch."""
@@ -192,12 +192,12 @@ class TestCleartextRowIsNeverCompared:
         device = StaticDevice.objects.get(user=staff_user, name="backup")
 
         # Eingabe im Altformat: ein Hash-Kandidat in EINER Query.
-        assert verify_backup_code(staff_user, "abcd-1234") is False
+        assert verify_backup_code(staff_user, "abcd-1234", require_confirmed_factor=False) is False
         device.refresh_from_db()
         assert device.throttling_failure_count == 1
 
         device.throttle_reset()
         # Eingabe im 22-Zeichen-Format: ebenfalls ein Kandidat — gleicher Preis.
-        assert verify_backup_code(staff_user, "Gggggggggggggggggggggg") is False
+        assert verify_backup_code(staff_user, "Gggggggggggggggggggggg", require_confirmed_factor=False) is False
         device.refresh_from_db()
         assert device.throttling_failure_count == 1
