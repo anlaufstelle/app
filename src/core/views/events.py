@@ -944,8 +944,8 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         return render(request, "core/zeitstrom/tally_form.html", context)
 
     @staticmethod
-    def _request_matches_live_context(request, params, live_context):
-        return tally_request_matches_live_context(request.current_facility, params, context=live_context)
+    def _request_matches_live_context(request, params, live_context, *, now=None):
+        return tally_request_matches_live_context(request.current_facility, params, context=live_context, now=now)
 
     @classmethod
     def _live_context_error(cls, request, params, live_context):
@@ -1045,8 +1045,10 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
     @transaction.atomic
     def post(self, request):
         facility = request.current_facility
-        live_context = current_tally_context(facility)
-        request_is_live = self._request_matches_live_context(request, request.POST, live_context)
+        # Check, entry and counter share this instant: the lock below can wait past the end of the shift (#3354).
+        now = timezone.localtime()
+        live_context = current_tally_context(facility, now=now)
+        request_is_live = self._request_matches_live_context(request, request.POST, live_context, now=now)
         try:
             idempotency_key = resolve_idempotency_key(
                 request.headers.get("X-Idempotency-Key"),
@@ -1144,7 +1146,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                 facility=facility,
                 user=request.user,
                 document_type=doc_type,
-                occurred_at=timezone.now(),
+                occurred_at=now,
                 data_json=data_json,
                 is_anonymous=True,
                 idempotency_key=idempotency_key,

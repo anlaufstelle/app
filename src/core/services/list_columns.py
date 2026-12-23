@@ -17,7 +17,7 @@ from core.models import Attachment, AuditLog, Client, DocumentTypeField, FieldTe
 from core.modules import LIST_KIND_MODULES
 from core.packages.catalog import translate_standard_field_label
 from core.services.account_labels import account_label
-from core.services.audit import log_audit_event
+from core.services.audit import log_audit_after_read
 from core.services.case import cases_with_live_client
 from core.services.compliance import user_can_see_document_type, user_can_see_field
 from core.services.dynamic_data import _display_entry
@@ -745,7 +745,7 @@ def list_column_context(request, kind, page_rows, *, configuration=None):
             }
         )
     if audited_columns and request.method != "HEAD":
-        log_audit_event(
+        log_audit_after_read(
             request,
             AuditLog.Action.LIST_COLUMN_READ,
             detail={

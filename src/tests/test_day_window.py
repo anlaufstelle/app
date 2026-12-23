@@ -130,6 +130,35 @@ def test_day_window_reads_the_shifts_once_on_a_clock_change(client, staff_user, 
     assert str(inactive.pk) not in {choice["value"] for choice in controls["choices"]}
 
 
+@pytest.mark.parametrize("years", [1, 5])
+@pytest.mark.parametrize("route", ["event_list", "activity_list"])
+def test_a_shift_over_years_reads_the_shifts_once(
+    client, staff_user, facility, doc_type_contact, client_identified, route, years
+):
+    """02:30 is skipped or repeated once a year, so the start depends on the other shifts each time (#3354)."""
+    TimeFilter.objects.create(facility=facility, label="Night", start_time=time(20), end_time=time(2, 30))
+    early = TimeFilter.objects.create(facility=facility, label="Early", start_time=time(2, 30), end_time=time(9))
+    first, last = date(2026 - years, 6, 22), date(2026, 6, 22)
+    shown = set()
+    for day in (first, last):
+        for hour in (1, 5):
+            moment = get_time_range(day)[0] + timedelta(hours=hour)
+            event = Event.objects.create(facility=facility, document_type=doc_type_contact, occurred_at=moment)
+            activity = _activity(facility, staff_user, client_identified, moment)
+            if hour == 5:
+                shown.add(event.pk if route == "event_list" else activity.pk)
+    client.force_login(staff_user)
+
+    with CaptureQueriesContext(connection) as queries:
+        response = client.get(
+            reverse(f"core:{route}"),
+            {"date_from": first.isoformat(), "date_to": last.isoformat(), "time_filter": str(early.pk)},
+        )
+
+    assert sum(TimeFilter._meta.db_table in query["sql"] for query in queries) == 1
+    assert {row.pk for row in response.context["events" if route == "event_list" else "page"]} == shown
+
+
 def _activity(facility, actor, target, moment):
     return Activity.objects.create(
         facility=facility,

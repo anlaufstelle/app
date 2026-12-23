@@ -222,6 +222,9 @@ def make_definition(kind, params, facility, user):
         filter_keys.add("category")
         if any(params.get(key) and key not in resolved for key in PERIOD_KEYS):
             raise ValidationError(_("Dieser Filter muss angepasst werden."))
+    if kind == "events":
+        # A shift that is gone since the list was shown must not turn into "every shift" (#3354).
+        filter_keys.add("time_filter")
     filter_keys.update(
         key
         for key in params

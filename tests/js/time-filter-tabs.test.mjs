@@ -74,6 +74,71 @@ describe("shift select keeps the filter state in sync", () => {
     });
 });
 
+describe("type filters of the feed", () => {
+    // Take the real link from the template: a click on it reloads the page
+    // with its address, so it has to carry the choices made since then.
+    // Refs #3354.
+    const template = readFileSync("src/templates/core/zeitstrom/index.html", "utf8");
+
+    function typeFilter(href) {
+        const link = template.match(/<a href="[^"]*"\s+data-testid="zeitstrom-filter-chip"[^>]*>/)[0];
+        document.body.insertAdjacentHTML("beforeend", `${link}Kontakte</a>`);
+        const chip = document.querySelector('[data-testid="zeitstrom-filter-chip"]');
+        chip.setAttribute("href", href);
+        return chip;
+    }
+
+    function query(link) {
+        return Object.fromEntries(new URLSearchParams(link.getAttribute("href").slice(1)));
+    }
+
+    function chooseDocumentType(value) {
+        const [id] = template.match(/<select id="[^"]*" name="doc_type"/)[0].match(/(?<=id=")[^"]*/);
+        document.body.insertAdjacentHTML(
+            "beforeend",
+            `<select id="${id}" name="doc_type"><option value="">Alle</option><option value="9">Beratung</option></select>`,
+        );
+        const select = document.getElementById(id);
+        select.value = value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        select.remove();
+    }
+
+    it("follow the chosen shift like the date links", () => {
+        const chip = typeFilter("?date=2026-10-23&type=events&time_filter=night&doc_type=7");
+
+        for (const shift of ["all", "night"]) {
+            choose(shift);
+            expect(query(chip)).toEqual({
+                date: "2026-10-23",
+                type: "events",
+                time_filter: shift,
+                doc_type: "7",
+            });
+        }
+    });
+
+    it("follow the chosen documentation type", () => {
+        const chip = typeFilter("?date=2026-10-23&type=events&time_filter=night");
+        const unfiltered = query(chip);
+
+        chooseDocumentType("9");
+        expect(query(chip)).toEqual({ ...unfiltered, doc_type: "9" });
+        chooseDocumentType("");
+        expect(query(chip)).toEqual(unfiltered);
+    });
+
+    it("moves the chosen documentation type along in the date links", () => {
+        const previousDay = document.getElementById("prev");
+        const unfiltered = query(previousDay);
+
+        chooseDocumentType("9");
+        expect(query(previousDay)).toEqual({ ...unfiltered, doc_type: "9" });
+        chooseDocumentType("");
+        expect(query(previousDay)).toEqual(unfiltered);
+    });
+});
+
 describe("handover mode navigates instead of swapping", () => {
     it("opens the option's address on change", () => {
         choose("night", { navigate: true });

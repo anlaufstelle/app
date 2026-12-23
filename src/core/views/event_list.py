@@ -9,7 +9,7 @@ from django.views import View
 
 from core.modules import module_enabled
 from core.retention.legal_holds import active_hold_event_ids
-from core.services.day_window import list_day_window
+from core.services.day_window import list_day_params, list_day_window
 from core.services.events.list_filters import (
     event_list_active_filters,
     event_list_day_groups,
@@ -42,6 +42,7 @@ from core.views.mixins import (
     PaginatedListMixin,
     StaffRequiredMixin,
 )
+from core.views.utils import saved_list_snapshot
 
 
 class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPartialMixin, View):
@@ -50,13 +51,15 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
     template_name = "core/events/list.html"
     partial_template_name = "core/events/partials/table.html"
 
+    @saved_list_snapshot
     def get(self, request):
         if response := saved_filter_guard(request, "events", load_default=True):
             return response
         facility = request.current_facility
+        params = list_day_params(request.GET)
         column_config = column_configuration(request, "events")
-        options = {key: list(values) for key, values in event_list_options(facility, request.user, request.GET).items()}
-        filters = resolve_event_list_filters(request.GET, facility, request.user, options=options)
+        options = {key: list(values) for key, values in event_list_options(facility, request.user, params).items()}
+        filters = resolve_event_list_filters(params, facility, request.user, options=options)
         document_type = next(
             (item for item in options["document_types"] if str(item.pk) == filters.get("doc_type")), None
         )

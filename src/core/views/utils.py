@@ -11,15 +11,19 @@ Browser als protokoll-relativ interpretiert (Refs #770).
 """
 
 import uuid
+from contextlib import contextmanager
+from functools import wraps
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import messages
+from django.db import connection, transaction
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from core.constants import MAX_PAGE
+from core.services.audit import audits_after_read
 
 
 def client_record_route(user):
@@ -172,3 +176,39 @@ def refuse_held_form(request, url_name, **kwargs):
     from core.retention.legal_holds import ActiveLegalHoldError
 
     return refuse_read_only_form(request, ActiveLegalHoldError().messages[0], url_name, **kwargs)
+
+
+@contextmanager
+def consistent_read():
+    """Answer every query of the block from one database snapshot.
+
+    The block has to start before the first query it covers. Inside a running
+    transaction the isolation level is already fixed and stays as it is.
+    """
+    nested = connection.in_atomic_block
+    with transaction.atomic():
+        if not nested:
+            with connection.cursor() as cursor:
+                cursor.execute("SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE READ")
+        yield
+
+
+def saved_list_snapshot(view):
+    """Check, query and label a loaded saved filter from one snapshot (Refs #3354).
+
+    The page reads the shifts for each of these steps. A shift that is deleted
+    in between would pass the check and then be missing from the query. Lists
+    without a loaded saved filter keep running without a transaction.
+
+    Audit entries about the page are written right after the snapshot; the
+    page is returned only once they are stored.
+    """
+
+    @wraps(view)
+    def wrapped(self, request, *args, **kwargs):
+        if not (request.GET.get("saved") or request.GET.get("adjust_saved")):
+            return view(self, request, *args, **kwargs)
+        with audits_after_read(request), consistent_read():
+            return view(self, request, *args, **kwargs)
+
+    return wrapped

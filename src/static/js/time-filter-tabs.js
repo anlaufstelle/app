@@ -22,6 +22,8 @@
     "use strict";
 
     var SELECT_ID = "zeitstrom-shift-select";
+    var DOC_TYPE_ID = "filter-doc-type";
+    var FEED_LINKS = "a[data-date-nav-link], a[data-type-filter-link]";
     var SHEET_CLASSES = [
         "fixed",
         "inset-x-0",
@@ -56,12 +58,17 @@
         return select.options[select.selectedIndex] || null;
     }
 
-    function syncDateLinks(value) {
-        document.querySelectorAll("a[data-date-nav-link]").forEach(function (link) {
+    // These links load the page again and have to keep what was chosen without a page load.
+    function syncLinks(name, value) {
+        document.querySelectorAll(FEED_LINKS).forEach(function (link) {
             var href = link.getAttribute("href") || "";
             var query = href.indexOf("?") === -1 ? "" : href.slice(href.indexOf("?") + 1);
             var params = new URLSearchParams(query);
-            params.set("time_filter", value);
+            if (value) {
+                params.set(name, value);
+            } else {
+                params.delete(name);
+            }
             link.setAttribute("href", "?" + params.toString());
         });
     }
@@ -132,10 +139,11 @@
         "change",
         function (event) {
             var select = event.target;
+            if (select && select.id === DOC_TYPE_ID) syncLinks("doc_type", select.value);
             if (!select || select.id !== SELECT_ID) return;
             var value = select.value;
             select.dataset.zeitstromTimeFilter = value;
-            syncDateLinks(value);
+            syncLinks("time_filter", value);
             syncTrigger(select);
             if (isOpen()) closeSheet();
             if (select.dataset.navigate === "1") {

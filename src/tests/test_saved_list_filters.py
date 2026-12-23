@@ -1,6 +1,6 @@
 """Personal definitions never grant access or silently lose conditions."""
 
-from datetime import date
+from datetime import date, time
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from django.http import Http404, QueryDict
 from django.urls import reverse
 
-from core.models import DocumentTypeField, FieldTemplate, SavedListFilter
+from core.models import DocumentTypeField, FieldTemplate, SavedListFilter, TimeFilter
 from core.services.saved_list_filters import (
     SavedFilterConflictError,
     decode_definition,
@@ -643,3 +643,61 @@ def test_saved_preview_uses_current_event_chips_without_losing_labels(client, st
     assert response.status_code == 200
     assert len(response.context["preview"]) == 2
     assert all(chip["label"] and chip["label"] in response.content.decode() for chip in response.context["preview"])
+
+
+def _shift_params(facility, *, day_window=True):
+    shift = TimeFilter.objects.create(facility=facility, label="Frühdienst", start_time=time(8), end_time=time(16))
+    params = {"date_from": "2026-06-22", "date_to": "2026-06-22", "time_filter": str(shift.pk)}
+    return shift, {**params, "day_window": "1"} if day_window else params
+
+
+@pytest.mark.parametrize("change", ["deleted", "deactivated"])
+@pytest.mark.parametrize("definition_kind", ["filter", "view"])
+@pytest.mark.parametrize("kind", ["events", "activities"])
+def test_a_filter_is_not_saved_without_its_shift(client, facility, staff_user, kind, definition_kind, change):
+    """The shift goes away while the form is open: the filter must not silently cover the whole day."""
+    shift, params = _shift_params(facility)
+    if definition_kind == "view":
+        params["definition_kind"] = "view"
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_create", kwargs={"list_kind": kind}, query=params)
+    assert client.get(url).context["valid"]
+    if change == "deleted":
+        shift.delete()
+    else:
+        TimeFilter.objects.update(is_active=False)
+
+    opened = client.get(url)
+    saved = client.post(url, {"operation": "create", "name": "Frühdienst"})
+
+    assert not opened.context["valid"]
+    assert saved.status_code == 400
+    assert saved.context["form"].non_field_errors() == ["Dieser Filter muss angepasst werden."]
+    assert not SavedListFilter.objects.exists()
+
+
+@pytest.mark.parametrize("kind", ["events", "activities"])
+def test_a_saved_filter_keeps_its_conditions_when_the_new_shift_is_gone(client, facility, staff_user, kind):
+    before = make_definition(kind, {"date_from": "2026-06-01"}, facility, staff_user)
+    saved = mutate_saved_filter(facility, staff_user, kind, "create", name="Juni", definition=before)
+    shift, params = _shift_params(facility)
+    shift.delete()
+    client.force_login(staff_user)
+    url = reverse("core:saved_filter_edit", kwargs={"list_kind": kind, "pk": saved.pk}, query=params)
+
+    response = client.post(url, {"operation": "overwrite", "name": "Juni", "revision": saved.revision})
+
+    assert response.status_code == 400
+    saved.refresh_from_db()
+    assert (decode_definition(saved), saved.revision) == (before, 1)
+
+
+def test_a_period_still_accepts_a_deactivated_shift(facility, staff_user):
+    """The contacts list keeps filtering a free period by a shift that is no longer offered."""
+    shift, params = _shift_params(facility, day_window=False)
+    TimeFilter.objects.filter(pk=shift.pk).update(is_active=False)
+
+    definition = make_definition("events", params, facility, staff_user)
+
+    assert definition["params"] == params
+    assert restore_definition(definition, "events", facility, staff_user) == (params, True)

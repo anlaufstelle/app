@@ -9,7 +9,7 @@ from django.views.decorators.vary import vary_on_headers
 from core.retention.legal_holds import active_hold_activity_ids
 from core.services.activity_list import activity_list
 from core.services.dashboard.activity import activity_target_prefetch
-from core.services.day_window import list_day_window
+from core.services.day_window import list_day_params, list_day_window
 from core.services.events.feed import activity_person_label
 from core.services.extended_list_tables import EXTENDED_LISTS
 from core.services.list_columns import column_configuration, list_column_context
@@ -22,6 +22,7 @@ from core.services.saved_list_filters import (
     saved_filter_guard,
 )
 from core.views.mixins import AssistantOrAboveRequiredMixin, HTMXPartialMixin, PaginatedListMixin
+from core.views.utils import saved_list_snapshot
 
 
 @method_decorator(vary_on_headers("HX-Request", "HX-Target", "HX-History-Restore-Request"), name="get")
@@ -32,11 +33,12 @@ class ActivityListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXPa
     def is_htmx(self):
         return super().is_htmx() and self.request.headers.get("HX-Target") == "activity-results"
 
+    @saved_list_snapshot
     def get(self, request):
         if response := saved_filter_guard(request, "activities", load_default=True):
             return response
         config = column_configuration(request, "activities")
-        queryset, context = activity_list(request.current_facility, request.user, request.GET)
+        queryset, context = activity_list(request.current_facility, request.user, list_day_params(request.GET))
         queryset = queryset.select_related("actor", "target_type").prefetch_related(activity_target_prefetch())
         queryset = apply_list_ordering(queryset, request, "activities")
         page = self.paginate(queryset, request)

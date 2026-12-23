@@ -120,8 +120,8 @@ class TestAuditLogCreationAllowlist:
         },
         "core/services/audit/helpers.py": {
             4: "Docstring-Beispiel — kein echter Call",
-            108: "log_audit_event body — central request helper",
-            152: "audit_event body — generic service/cron helper",
+            110: "log_audit_event body — central request helper",
+            181: "audit_event body — generic service/cron helper",
         },
         "core/services/system/settings.py": {
             # Refs #2129 + #2136: +8 Zeilen durch ``max_storage_mb`` und +12 Zeilen
@@ -226,7 +226,7 @@ class TestAccountAuthenticationAttributionGuard:
         }
     )
     PREFIXES = ("MFA_", "BACKUP_CODES_", "WEBAUTHN_")
-    HELPERS = {"log_audit_event": 1, "audit_event": 0}
+    HELPERS = {"log_audit_event": 1, "log_audit_after_read": 1, "audit_event": 0}
 
     def _is_account_action(self, node):
         if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute)):
@@ -314,7 +314,7 @@ class TestAuditDetailKeyInventory:
     }
     # ``write_audit`` is the injected writer of the package import core
     # (``services/packages/apply.py``); it receives the literal detail dict.
-    _DETAIL_HELPERS: ClassVar[set[str]] = {"log_audit_event", "audit_event", "write_audit"}
+    _DETAIL_HELPERS: ClassVar[set[str]] = {"log_audit_event", "log_audit_after_read", "audit_event", "write_audit"}
 
     # ``helpers.py`` ist die Heimat des Guards selbst (es reicht ``detail``
     # weiter, statt es zu bauen) — kein Schreibpunkt im Sinne dieses Tests.

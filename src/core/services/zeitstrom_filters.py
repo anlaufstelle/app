@@ -13,6 +13,7 @@ from core.models import TimeFilter
 from core.modules import module_enabled
 from core.services.events.feed import get_time_range
 from core.services.events.tally import TallyLiveContext, current_tally_context
+from core.services.list_periods import period_date
 
 ZEITSTROM_FILTER_KEYS = ("date", "time_filter", "type", "doc_type", "view")
 ZEITSTROM_FEED_TYPES = frozenset({"", "events", "activities", "workitems", "bans"})
@@ -83,13 +84,7 @@ def _canonical_uuid(value: str | None) -> str:
 
 
 def _target_date(params: Mapping[str, str], today: date) -> date:
-    raw = params.get("date")
-    if raw:
-        try:
-            return date.fromisoformat(raw)
-        except (TypeError, ValueError):
-            pass
-    return today
+    return period_date(params.get("date")) or today
 
 
 def _handover_filter(

@@ -42,6 +42,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Umfang des Restore-Nachweises** (#3342) — Die Compliance-Karte „Restore-Test“ nennt, ob die Übung Medien geprüft hat oder der Satz keine Anhänge enthielt. Ältere und ohne Umfang von Hand gesetzte Nachweise zeigen „nicht angegeben“; die Farbe der Karte hängt weiter nur vom Alter ab.
 - **Datenbank- oder Redis-Ausfall während der Statusabfrage** (#3341) — `/health/` meldet einen Datenbankausfall auch dann mit HTTP 503 und JSON, wenn er erst während der Abfrage eintritt, sei es mit gültigem `X-Health-Token`, mit Sitzungscookie oder in einer angemeldeten Sitzung; fällt nur Redis aus, bleibt es bei HTTP 200 mit `degraded`. Bisher konnte in diesen Fällen HTTP 500 kommen.
 - **Zeitumstellung in Schichten und CSV-Dateien, Zeitfenster mit Sekunden** (#3353) — Die Ereignisliste (CSV) kennzeichnet die doppelte Stunde mit „Sommerzeit“ oder „Winterzeit“, der Datenimport verlangt das und lehnt im Frühjahr ausfallende Uhrzeiten ab. Im Frühjahr ausfallende Schichten lösen keine Serverfehler mehr aus und verkürzen keine Notizfrist; Zeitfenster mit Sekunden lassen sich exportieren und sichern.
+- **Tag und Schicht beim Öffnen** (#3354) — Ein Tageslink mit unbrauchbarem Datum öffnet in Listen, Zeitstrom und Übergabe heute; Typfilter und Tagespfeile im Zeitstrom behalten Schicht und Dokumentationstyp. Endet oder entfällt eine Schicht gerade, zählt ein Strich noch zu ihr, gespeicherte Listen zeigen eine einheitliche Auswahl, und kein Ereignisfilter wird ohne sie gespeichert.
 
 ### Docs
 

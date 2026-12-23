@@ -44,6 +44,8 @@ from core.services.audit.helpers import (
     audit_retention_decision,
     audit_security_violation,
     audit_system_view,
+    audits_after_read,
+    log_audit_after_read,
     log_audit_event,
 )
 
@@ -55,11 +57,13 @@ __all__ = [
     "audit_retention_decision",
     "audit_security_violation",
     "audit_system_view",
+    "audits_after_read",
     "apply_allowlisted_update",
     "changed_data_json_slugs",
     "changed_fields_vs_db",
     "check_update_allowlist",
     "hmac_hash_email",
     "hmac_hash_value",
+    "log_audit_after_read",
     "log_audit_event",
 ]

@@ -18,6 +18,20 @@ def selected_list_day(params):
     return day if day == period_date(params.get("date_to")) else None
 
 
+def list_day_params(query):
+    """Let a day link without a usable date open today instead of the whole list.
+
+    Emptied date fields are no such link. A saved definition does not pass here:
+    its check has to refuse the day, not suggest today.
+    """
+    dates = [query.get("date_from"), query.get("date_to")]
+    if query.get("day_window") != "1" or not any(dates) or any(period_date(value) for value in dates):
+        return query
+    query = query.copy()
+    query["date_from"] = query["date_to"] = timezone.localdate().isoformat()
+    return query
+
+
 def _list_params(day, shift_id):
     date_value = day.isoformat()
     params = {"day_window": "1", "date_from": date_value, "date_to": date_value}

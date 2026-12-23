@@ -1,7 +1,6 @@
 """Views for the Zeitstrom (unified activity stream) start page."""
 
 import json
-from contextlib import contextmanager
 from datetime import date as date_cls
 from datetime import timedelta
 from urllib.parse import urlencode
@@ -9,7 +8,6 @@ from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection, transaction
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -49,6 +47,7 @@ from core.services.events import (
     current_tally_context,
     enrich_events_with_preview,
 )
+from core.services.list_periods import period_date
 from core.services.system import can_filter_active_bans, get_active_bans
 from core.services.system.ban_details import (
     ban_list_fingerprint,
@@ -80,7 +79,7 @@ from core.views.mixins import (
     WorkItemsRequiredMixin,
     feature_required,
 )
-from core.views.utils import safe_redirect_path
+from core.views.utils import consistent_read, safe_redirect_path
 
 ZEITSTROM_FILTER_TRANSITION_HEADER = "X-Zeitstrom-Filter-Transition"
 ZEITSTROM_VALIDATORS_HEADER = "X-Zeitstrom-Validators"
@@ -242,7 +241,8 @@ def _selection_context(state, *, today):
         activity_list_url = reverse("core:activity_list", query=query)
     return {
         "activity_list_url": activity_list_url,
-        "prev_url": _selection_url(state, prev_day),
+        # The first selectable day has no day before it.
+        "prev_url": _selection_url(state, prev_day) if period_date(prev_day.isoformat()) else None,
         "next_url": _selection_url(state, next_day) if next_day <= today else None,
         "today_url": reverse("core:handover" if state.is_handover else "core:zeitstrom"),
         "shift_urls": {
@@ -592,7 +592,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
             return HttpResponseNotAllowed(["POST"])
         if not _scope_matches_request(request):
             return _reload_required(json_response=False)
-        with _consistent_watch_render():
+        with consistent_read():
             now = timezone.localtime()
             state = resolve_zeitstrom_state(
                 request.GET,
@@ -872,18 +872,6 @@ def _transition_baseline_matches(request, state, *, today, now):
     return constant_time_compare(previous_topology, current_topology)
 
 
-@contextmanager
-def _consistent_watch_render():
-    """Use one DB snapshot for a Watch follow-up body and its ETag."""
-
-    nested = connection.in_atomic_block
-    with transaction.atomic():
-        if not nested:
-            with connection.cursor() as cursor:
-                cursor.execute("SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE READ")
-        yield
-
-
 class ZeitstromWatchFollowupMixin:
     """Bind Watch-triggered HTML to page scope and the advertised snapshot."""
 
@@ -938,7 +926,7 @@ class ZeitstromFeedPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
 
     def get(self, request, *args, **kwargs):
         if request.headers.get("X-Zeitstrom-Watch") == "1":
-            with _consistent_watch_render():
+            with consistent_read():
                 self._watch_state = resolve_zeitstrom_state(request.GET, request.current_facility)
                 context = self.get_context_data(**kwargs)
                 return self.render_watch_followup(request, self.template_name, context, self._watch_state)
@@ -946,7 +934,7 @@ class ZeitstromFeedPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
             return super().get(request, *args, **kwargs)
         if not _scope_matches_request(request):
             return _reload_required(json_response=False)
-        with _consistent_watch_render():
+        with consistent_read():
             today = timezone.localdate()
             now = timezone.localtime()
             self._watch_state = resolve_zeitstrom_state(
@@ -1097,7 +1085,7 @@ class ZeitstromTallyCountsPartialView(AssistantOrAboveRequiredMixin, ZeitstromWa
     watch_component = "tally_counts"
 
     def get(self, request):
-        with _consistent_watch_render():
+        with consistent_read():
             state = resolve_zeitstrom_state(request.GET, request.current_facility)
             if not state.is_live_tally_context:
                 return self.render_watch_followup(request, "", {}, state, status=204)
@@ -1119,7 +1107,7 @@ class ZeitstromKpiPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFollo
     watch_component = "kpi"
 
     def get(self, request):
-        with _consistent_watch_render():
+        with consistent_read():
             facility = request.current_facility
             state = resolve_zeitstrom_state(request.GET, facility)
             if state.is_handover:
@@ -1149,7 +1137,7 @@ class ZeitstromFocusBoxPartialView(
     watch_component = "focus_box"
 
     def get(self, request):
-        with _consistent_watch_render():
+        with consistent_read():
             state = resolve_zeitstrom_state(request.GET, request.current_facility)
             context = {"focus_box": build_focus_box(request.current_facility)}
             context.update(shown_record_holds(request.current_facility, context))
@@ -1171,7 +1159,7 @@ class ZeitstromBansPartialView(AssistantOrAboveRequiredMixin, ZeitstromWatchFoll
     watch_component = "bans"
 
     def get(self, request):
-        with _consistent_watch_render():
+        with consistent_read():
             facility = request.current_facility
             state = resolve_zeitstrom_state(request.GET, facility)
             active_bans = get_active_bans(facility, user=request.user)

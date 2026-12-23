@@ -335,7 +335,7 @@ Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](
 
 **Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
 
-**Day and shift:** The **Day and shift** button in the toolbar switches on a day selection. It shows a day with arrows to the previous and the next day and, next to it, the choice of **All day** or a configured shift with its times; a night shift reaches into the following day. The list then shows the same contacts for this shift as the Timeline. **Off** removes the day and shift again; search, other filters and sorting stay. The selection also works with the keyboard and without JavaScript. The **Day and shift** widget on the [home page](#2a-work-center) opens the list with the selection switched on.
+**Day and shift:** The **Day and shift** button in the toolbar switches on a day selection. It shows a day with arrows to the previous and the next day and, next to it, the choice of **All day** or a configured shift with its times; a night shift reaches into the following day. The list then shows the same contacts for this shift as the Timeline. If a link or bookmark does not name a valid date, today opens. **Off** removes the day and shift again; search, other filters and sorting stay. The selection also works with the keyboard and without JavaScript. The **Day and shift** widget on the [home page](#2a-work-center) opens the list with the selection switched on.
 
 | Filter | Use |
 |---|---|
@@ -1485,5 +1485,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 023e98cffed31c785e88a3521e928cb483d8cc92 -->
+<!-- source-hash: b588bc5faf4cab6698c72071b6ad35965d37ff04 -->
 <!-- translation-date: 2026-12-22 -->

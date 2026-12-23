@@ -16,6 +16,7 @@ sind (Datenminimierung im append-only Log, Refs #1944).
 Übersicht der Helper:
 
 - :func:`log_audit_event` — View-Kontext mit Request-Objekt.
+- :func:`log_audit_after_read` — the same for lists that may read from a snapshot.
 - :func:`audit_event` — Service-/Cron-Kontext ohne Request (alle Felder explizit).
 - :func:`audit_client_event` — Client-CRUD-Events (CLIENT_CREATE, STAGE_CHANGE, …).
 - :func:`audit_retention_decision` — Retention-Proposals, Legal Holds,
@@ -38,6 +39,7 @@ Beispiele:
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any
 from uuid import UUID
 
@@ -115,6 +117,33 @@ def log_audit_event(
         detail=validate_audit_detail(detail, source=f"log_audit_event({action})") or {},
         ip_address=get_client_ip(request),
     )
+
+
+def log_audit_after_read(request, action: str, *, detail: dict) -> None:
+    """Write an entry about a list now or, inside :func:`audits_after_read`, at its end."""
+    pending = getattr(request, "audits_after_read", None)
+    if pending is None:
+        log_audit_event(request, action, detail=detail)
+    else:
+        pending.append((action, detail))
+
+
+@contextmanager
+def audits_after_read(request):
+    """Hold back the entries of :func:`log_audit_after_read` until the block has ended.
+
+    Put it around a database snapshot. The snapshot hides the entries other
+    sessions commit meanwhile; an entry written in there would link to an
+    outdated predecessor and fork the hash chain of the facility (Refs #3354).
+    A block that fails writes nothing.
+    """
+    request.audits_after_read = pending = []
+    try:
+        yield
+    finally:
+        request.audits_after_read = None
+    for action, detail in pending:
+        log_audit_event(request, action, detail=detail)
 
 
 def audit_event(

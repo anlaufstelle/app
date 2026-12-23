@@ -343,7 +343,7 @@ def current_tally_context(facility, *, time_filters=None, now=None) -> TallyLive
     return TallyLiveContext(None, shift_date, window_start, window_end)
 
 
-def tally_request_matches_live_context(facility, params, *, context: TallyLiveContext | None = None) -> bool:
+def tally_request_matches_live_context(facility, params, *, context: TallyLiveContext | None = None, now=None) -> bool:
     """Akzeptiere Kontextparameter nur, wenn sie die Live-Erfassung meinen.
 
     Nur parameterlose Requests sind immer live: ``occurred_at`` wird
@@ -351,6 +351,9 @@ def tally_request_matches_live_context(facility, params, *, context: TallyLiveCo
     braucht exakt dessen Live-Schichtdatum; ``all``/kein Filter mit Datum
     braucht das lokale heutige Datum. Abweichende Parameter werden abgewiesen
     statt als Nacherfassung zu wirken.
+
+    Pass the *now* that *context* was built for: a check that reads the clock
+    again can already be in the next day.
     """
     marker_names = ("tally_window_start", "tally_window_end")
     has_window_marker = any(name in params for name in marker_names)
@@ -362,15 +365,16 @@ def tally_request_matches_live_context(facility, params, *, context: TallyLiveCo
         try:
             parsed_start = datetime.fromisoformat(marker_start)
             parsed_end = datetime.fromisoformat(marker_end)
-        except (TypeError, ValueError):
-            return False
-        if parsed_start.utcoffset() is None or parsed_end.utcoffset() is None:
+            if parsed_start.utcoffset() is None or parsed_end.utcoffset() is None:
+                return False
+            # OverflowError: a valid time in year 1 or 9999 can lie outside the calendar in UTC (#3354).
+            parsed_window = (parsed_start.astimezone(UTC), parsed_end.astimezone(UTC))
+        except (TypeError, ValueError, OverflowError):
             return False
         context = context or current_tally_context(facility)
         # ISO serialisiert den Offset, aber nicht ZoneInfo/fold. Ein direkter
         # Vergleich mit dem Berliner Kontext ist an DST-Uebergaengen deshalb
         # trotz identischem Zeitpunkt falsch. Die Bindung gilt dem Instant.
-        parsed_window = (parsed_start.astimezone(UTC), parsed_end.astimezone(UTC))
         context_window = (context.window_start.astimezone(UTC), context.window_end.astimezone(UTC))
         if parsed_window != context_window:
             return False
@@ -392,7 +396,7 @@ def tally_request_matches_live_context(facility, params, *, context: TallyLiveCo
         if context.time_filter is None or requested_filter != str(context.time_filter.pk):
             return False
         return parsed_date == context.shift_date
-    return parsed_date is None or parsed_date == timezone.localdate()
+    return parsed_date is None or parsed_date == timezone.localdate(now)
 
 
 def new_tally_idempotency_key() -> str:

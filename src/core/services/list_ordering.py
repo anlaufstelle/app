@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 from core.constants import PERSON_LIST_COLLATION
 from core.models import AuditLog, DocumentTypeField
 from core.services.account_labels import visible_account_q
-from core.services.audit import log_audit_event
+from core.services.audit import log_audit_after_read
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dynamic_data import option_label_map
 from core.services.events.feed import last_contact_time
@@ -311,7 +311,7 @@ def ordering_context(request, kind, columns=None, *, page_rows=None):
     ):
         count = page_rows.paginator.count if hasattr(page_rows, "paginator") else len(page_rows)
         if count:
-            log_audit_event(
+            log_audit_after_read(
                 request,
                 AuditLog.Action.LIST_COLUMN_READ,
                 detail={

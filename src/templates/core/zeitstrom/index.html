@@ -48,9 +48,11 @@
          class="hidden md:flex md:flex-wrap md:items-center gap-3">
         <button type="button" data-sheet-close class="md:hidden self-end min-h-[44px] px-3 text-[13px] font-semibold text-accent">{% trans "Schließen" %}</button>
         <nav aria-label="{% trans 'Tag wechseln' %}" data-testid="zeitstrom-date-nav" class="flex items-center justify-center gap-2">
+            {% if prev_url %}
             <a href="{{ prev_url }}" data-date-nav-link aria-label="{% trans 'Vorheriger Tag' %}" class="{{ chevron_class }}">
                 <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
             </a>
+            {% endif %}
             <span class="font-semibold text-[15px] text-ink min-w-[8rem] text-center" data-testid="zeitstrom-date-text">{{ target_date|date:"D" }}, {% if target_date.year == today.year %}{{ target_date|date:"MONTH_DAY_FORMAT" }}{% else %}{{ target_date|date:"DATE_FORMAT" }}{% endif %}</span>
             {% if next_url %}
             <a href="{{ next_url }}" data-date-nav-link aria-label="{% trans 'Nächster Tag' %}" class="{{ chevron_class }}">
@@ -138,8 +140,8 @@
         {# Filter-Pills + DocType-Select #}
         <div class="flex flex-wrap gap-1.5 mb-3.5" data-filter-persist>
             {% for val, lbl in filter_options %}
-            <a href="?date={{ target_date|date:'Y-m-d' }}{% if val %}&type={{ val }}{% endif %}{% if selected_filter_id != 'all' %}&time_filter={{ selected_filter_id }}{% endif %}{% if selected_doc_type %}&doc_type={{ selected_doc_type }}{% endif %}"
-               data-testid="zeitstrom-filter-chip"
+            <a href="?date={{ target_date|date:'Y-m-d' }}{% if val %}&type={{ val }}{% endif %}&time_filter={{ selected_filter_id }}{% if selected_doc_type %}&doc_type={{ selected_doc_type }}{% endif %}"
+               data-testid="zeitstrom-filter-chip" data-type-filter-link
                class="inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1 rounded-full text-[12px] font-medium border {% if selected_type == val %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">
                 {{ lbl }}
             </a>
