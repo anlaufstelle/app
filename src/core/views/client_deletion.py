@@ -259,7 +259,7 @@ class ClientTrashView(FacilityAdminRequiredMixin, ClientsRequiredMixin, Standard
             # Tombstones als „zusammengeführt in …" aus — die Betreuung muss
             # sehen, WOHIN die Akte ging.
             .select_related("deleted_by", "merged_into")
-            .order_by("-deleted_at")
+            .order_by("-deleted_at", "-pk")
         )
         if columns["show_creator"]:
             clients = clients.select_related("created_by")

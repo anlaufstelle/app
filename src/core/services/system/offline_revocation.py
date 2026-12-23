@@ -99,7 +99,7 @@ def list_offline_client_revocations(facility, now=None) -> list[str]:
     qs = (
         OfflineClientRevocation.objects.for_facility(facility)
         .filter(revoked_at__gte=_cutoff(now))
-        .order_by("-revoked_at")
+        .order_by("-revoked_at", "-pk")
         .values_list("client_pk", flat=True)
     )
     entries = [str(pk) for pk in qs[: OFFLINE_REVOCATION_MAX_ENTRIES + 1]]

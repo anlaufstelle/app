@@ -3,7 +3,10 @@
 import pytest
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import QueryDict
 from django.template.loader import render_to_string
+from django.utils.datastructures import MultiValueDict
 
 from core.views._edit_errors import edit_error_context, is_version_conflict
 
@@ -54,9 +57,6 @@ def test_other_errors_do_not_refresh_tokens_or_show_server_state():
 
 
 def test_replacement_upload_requires_file_reselection():
-    from django.core.files.uploadedfile import SimpleUploadedFile
-    from django.utils.datastructures import MultiValueDict
-
     own = forms.Form(
         {},
         MultiValueDict({"attachment__replace__entry": [SimpleUploadedFile("scan.pdf", b"pdf")]}),
@@ -121,3 +121,71 @@ def test_field_only_the_own_form_offers_still_differs():
         current_version="fresh",
     )
     assert [row["differs"] for row in context["edit_conflict_rows"]] == [True]
+
+
+def _differs(own, current):
+    context = edit_error_context(
+        ValidationError("Conflict", code="version_conflict"),
+        None,
+        current_forms=[(own, current)],
+        current_version="fresh",
+    )
+    [row] = context["edit_conflict_rows"]
+    return row["differs"]
+
+
+@pytest.mark.parametrize(
+    ("value", "differs"),
+    [(None, False), ("", False), ([], False), ("Server", True), (0, True), (False, True)],
+    ids=["none", "empty", "empty-list", "text", "zero", "false"],
+)
+def test_lost_field_differs_only_if_it_shows_a_value(value, differs):
+    current = _dynamic_form("same", note=forms.Field())
+    current.initial["note"] = value
+    assert _differs(_dynamic_form("other", {}), current) is differs
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "differs"),
+    [
+        (forms.CharField(), "", False),
+        (forms.CharField(), "  ", False),
+        (forms.CharField(), "False", True),
+        (forms.IntegerField(), "0", True),
+        (forms.IntegerField(), "no number", True),
+        (forms.BooleanField(), None, False),
+        (forms.BooleanField(), "on", True),
+        (forms.MultipleChoiceField(choices=[("a", "A")]), None, False),
+        (forms.MultipleChoiceField(choices=[("a", "A")]), ["a"], True),
+    ],
+)
+def test_field_only_the_own_form_has_differs_only_if_it_is_filled(field, value, differs):
+    data = QueryDict(mutable=True)
+    if value is not None:
+        data.setlist("note", value if isinstance(value, list) else [value])
+    assert _differs(_dynamic_form("other", data, note=field), _dynamic_form("same")) is differs
+
+
+UPLOAD = SimpleUploadedFile("scan.pdf", b"pdf")
+
+
+@pytest.mark.parametrize(
+    ("data", "files", "differs"),
+    [
+        ({}, {}, False),
+        ({}, {"note": [UPLOAD]}, True),
+        ({}, {"note__replace__current": [UPLOAD]}, True),
+        ({}, {"note__replace__gone": [UPLOAD]}, False),
+        ({"note__remove": "gone, current"}, {}, True),
+        ({"note__remove": "gone"}, {}, False),
+    ],
+    ids=["unchanged", "added", "replaced", "replaced-gone", "removed", "removed-gone"],
+)
+def test_files_differ_only_if_the_own_edit_changes_them(data, files, differs):
+    """An action on a file that is not there any more does nothing when it is saved."""
+    own = _dynamic_form("same", data, note=forms.FileField())
+    own.files = MultiValueDict(files)
+    current = _dynamic_form("same", note=forms.FileField())
+    current._existing_file_slugs = {"note"}
+    current._edit_attachments = {"note": [{"entry_id": "current", "filename": "old.pdf", "size": "1 KB"}]}
+    assert _differs(own, current) is differs

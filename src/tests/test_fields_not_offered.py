@@ -36,8 +36,9 @@ from core.models import (
     User,
     WorkItem,
 )
+from core.services.attachments import build_attachment_context
 from core.services.case import update_workitem
-from core.services.file_vault import safe_decrypt
+from core.services.file_vault import safe_decrypt, store_encrypted_file
 from core.services.knowledge import save_article
 from core.services.knowledge_schema import assign_knowledge_core_fields
 from core.views._offline_replay import OFFLINE_REPLAY_RESULT_HEADER, OFFLINE_REPLAY_RESULT_SAVED
@@ -538,6 +539,179 @@ class TestConflictView:
         assert (rows["text"], rows["number"], rows["kept"]) == (True, True, True)
         assert submit(client, url, self.shown(refused)).status_code == 302
         assert stored(record) == {}
+
+
+class TestConflictViewWithFiles:
+    """The comparison marks a file field if saving again changes the stored files, and only then."""
+
+    OWNERS = ["client", "case"]
+
+    @pytest.fixture
+    def shared(self, client, staff_user, facility, make_type, make_record, settings, tmp_path):
+        """A record with a file, and a second type that has the file field as well."""
+        settings.MEDIA_ROOT = str(tmp_path)
+
+        def make(kind):
+            document_type, [template] = make_type(kind, "file")
+            other = DocumentType.objects.create(
+                facility=facility, entity_type=kind, name="Other type", sensitivity=NORMAL
+            )
+            DocumentTypeField.objects.create(document_type=other, field_template=template)
+            record, url = make_record(document_type, {"kept": "old"})
+            self.attach(record, template, staff_user, "first.pdf")
+            client.force_login(staff_user)
+            return record, url, template, other
+
+        return make
+
+    @staticmethod
+    def attach(record, template, user, *names):
+        uploads = [SimpleUploadedFile(name, b"%PDF-1.4\n", content_type="application/pdf") for name in names]
+        attachments = [store_encrypted_file(record.facility, upload, template, record, user) for upload in uploads]
+        entries = [{"id": str(attachment.pk), "sort": n} for n, attachment in enumerate(attachments)]
+        record.data_json = record.data_json | {template.slug: {"__files__": True, "entries": entries}}
+        record.save()
+
+    @staticmethod
+    def save_as_other_person(record):
+        """A case without any change is saved without a conflict, so change its main field."""
+        setattr(record, "pseudonym" if isinstance(record, Client) else "title", "Synthetic-02")
+        record.save()
+
+    @staticmethod
+    def names(record):
+        """File names that the record still shows."""
+        record = type(record).objects.get(pk=record.pk)
+        return [entry["filename"] for entries in build_attachment_context(record).values() for entry in entries]
+
+    def row(self, response, label="file"):
+        assert response.context["has_edit_conflict"]
+        [row] = [row for row in response.context["edit_conflict_rows"] if row["label"] == label]
+        return row
+
+    @pytest.mark.parametrize("changed_by", ["own", "server"])
+    @pytest.mark.parametrize("kind", OWNERS)
+    def test_shared_field_differs_if_saving_changes_the_type(self, client, shared, kind, changed_by):
+        record, url, _template, other = shared(kind)
+        form = open_form(client, url)
+        if changed_by == "own":
+            form = change(form, "document_type", str(other.pk))
+        else:
+            record.document_type = other
+        self.save_as_other_person(record)
+
+        refused = submit(client, url, form)
+
+        row = self.row(refused)
+        assert (row["differs"], "first.pdf" in row["value"]) == (True, True)
+        assert self.names(record) == ["first.pdf"]
+        assert submit(client, url, TestConflictView.shown(refused)).status_code == 302
+        assert self.names(record) == []
+        assert "file" not in stored(record)
+        assert not record.attachments.filter(deleted_at=None).exists()
+
+    @pytest.mark.parametrize("kind", OWNERS)
+    def test_field_does_not_differ_if_both_changed_to_the_same_type(self, client, shared, kind):
+        record, url, _template, other = shared(kind)
+        form = change(open_form(client, url), "document_type", str(other.pk))
+        record.document_type = other
+        self.save_as_other_person(record)
+
+        refused = submit(client, url, form)
+
+        assert self.row(refused)["differs"] is False
+        assert submit(client, url, TestConflictView.shown(refused)).status_code == 302
+        assert self.names(record) == ["first.pdf"]
+
+    @pytest.mark.parametrize("kind", ["event", *OWNERS])
+    def test_file_added_by_another_person_does_not_differ(self, client, staff_user, shared, kind):
+        record, url, template, _other = shared(kind)
+        form = open_form(client, url)
+        self.attach(record, template, staff_user, "first.pdf", "second.pdf")
+
+        refused = submit(client, url, change(form, "kept", "own"))
+
+        assert self.row(refused)["differs"] is False
+        assert self.row(refused, "kept")["differs"] is True
+        assert submit(client, url, TestConflictView.shown(refused)).status_code == 302
+        assert self.names(record) == ["first.pdf", "second.pdf"]
+
+    @pytest.mark.parametrize("kind", OWNERS)
+    def test_field_without_files_does_not_differ(self, client, shared, kind):
+        record, url, _template, other = shared(kind)
+        del record.data_json["file"]
+        record.save()
+        form = change(open_form(client, url), "document_type", str(other.pk))
+        self.save_as_other_person(record)
+
+        assert self.row(submit(client, url, form)) == {"label": "file", "value": "—", "differs": False}
+
+    @pytest.mark.parametrize("kind", ["event", *OWNERS])
+    def test_field_hidden_from_the_role_stays_hidden(self, client, staff_user, shared, kind):
+        record, url, template, _other = shared(kind)
+        restrict(template)
+        form = open_form(client, url)
+        self.attach(record, template, staff_user, "first.pdf", "second.pdf")
+
+        refused = submit(client, url, change(form, "kept", "own"))
+
+        assert "file" not in TestConflictView.rows(refused)
+        assert ".pdf" not in refused.content.decode()
+
+
+class TestConflictViewAfterATypeChange:
+    """Fields that only one of the two types has, compared after a change of the type."""
+
+    ONLY_NEW = {"text": "entered", "number": "7", "boolean": "on", "multi_select": "a", "select": "a"}
+
+    @pytest.fixture
+    def refused(self, client, staff_user, facility, make_type, make_record):
+        """Change to a type with the fields of ``ONLY_NEW`` while another person saves the record."""
+
+        def make(kind, values, *, hidden=None, **stored_values):
+            document_type, templates = make_type(kind, *self.ONLY_NEW)
+            for template in templates:
+                if template.slug == hidden:
+                    restrict(template)
+            other = DocumentType.objects.create(
+                facility=facility, entity_type=kind, name="Other type", sensitivity=NORMAL
+            )
+            DocumentTypeField.objects.filter(field_template__in=templates).update(document_type=other)
+            record, url = make_record(document_type, stored_values)
+            client.force_login(staff_user)
+            opened = open_form(client, url)
+            TestConflictViewWithFiles.save_as_other_person(record)
+            form = [pair for pair in change(opened, "document_type", str(other.pk)) if pair[0] not in {"kept", OFFERED}]
+            slugs = [template.slug for template in templates]
+            form += [(OFFERED, name) for name in ("", *slugs)]
+            # A browser sends neither an unset checkbox nor an empty multiple selection.
+            always = {"text": "", "number": "", "select": ""}
+            form += (always | values).items()
+            return submit(client, url, form)
+
+        return make
+
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_empty_field_does_not_differ(self, refused, kind):
+        rows = TestConflictView.rows(refused(kind, {}))
+
+        assert rows == rows | dict.fromkeys(["text", "number", "boolean", "multi-select", "select", "kept"], False)
+
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_filled_field_and_lost_value_differ(self, refused, kind):
+        values = {name.replace("_", "-"): value for name, value in self.ONLY_NEW.items()}
+
+        rows = TestConflictView.rows(refused(kind, values, kept="old"))
+
+        assert rows == rows | dict.fromkeys([*values, "kept"], True)
+
+    @pytest.mark.parametrize("values", [{}, {"text": "entered"}], ids=["empty", "filled"])
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_field_hidden_from_the_role_is_not_listed(self, refused, kind, values):
+        rows = TestConflictView.rows(refused(kind, values, hidden="text"))
+
+        assert "number" in rows
+        assert "text" not in rows
 
 
 class TestNewFieldWithACondition:

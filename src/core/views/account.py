@@ -87,7 +87,7 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
                     user=user, facility=facility, client__is_deleted=False, client__is_active=True
                 )
                 .select_related("client")
-                .order_by("-is_favorite", "-visited_at")[:8]
+                .order_by("-is_favorite", "-visited_at", "-pk")[:8]
             )
 
         # Last 10 created events (read-only)
@@ -96,7 +96,7 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
             .filter(readable_person_filter(facility))
             .filter(created_by=user, is_deleted=False, facility=facility)
             .select_related("document_type", "client")
-            .order_by("-occurred_at")[:10]
+            .order_by("-occurred_at", "-pk")[:10]
         )
 
         # Open tasks (assigned to the user)
@@ -104,7 +104,7 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
             workitems_for_read(facility)
             .filter(assigned_to=user, status__in=[WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS])
             .select_related("client")
-            .order_by("-created_at")[:10]
+            .order_by("-created_at", "-pk")[:10]
         )
 
         # Recently completed tasks
@@ -112,7 +112,7 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
             workitems_for_read(facility)
             .filter(assigned_to=user, status__in=[WorkItem.Status.DONE, WorkItem.Status.DISMISSED])
             .select_related("client")
-            .order_by("-completed_at")[:5]
+            .order_by("-completed_at", "-pk")[:5]
         )
 
         return context

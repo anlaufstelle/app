@@ -6,6 +6,8 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from core.services.attachments import replace_upload_key
+from core.services.conditions import is_empty
 from core.services.dynamic_data import remove_restricted_fields
 from core.views._dynamic_errors import add_dynamic_service_errors
 
@@ -26,12 +28,16 @@ def refresh_edit_visibility(user, data_form):
     return restricted
 
 
+def _attachments(bound_field):
+    """Stored files of a field, as listed by :func:`build_attachment_context`."""
+    return getattr(bound_field.form, "_edit_attachments", {}).get(bound_field.name, ())
+
+
 def _display_value(bound_field):
     """Render permitted values as text, without editable widgets or hidden data."""
     value = bound_field.value()
     if isinstance(bound_field.field, forms.FileField):
-        attachments = getattr(bound_field.form, "_edit_attachments", {}).get(bound_field.name, ())
-        if attachments:
+        if attachments := _attachments(bound_field):
             return "; ".join(f"{entry['filename']} ({entry['size']})" for entry in attachments)
         existing = getattr(bound_field.form, "_existing_file_slugs", ())
         return str(_("Datei vorhanden")) if value or bound_field.name in existing else "—"
@@ -43,20 +49,6 @@ def _display_value(bound_field):
 
 def _comparison_value(bound_field):
     """Compare field values rather than potentially ambiguous display labels."""
-    if bound_field is None:
-        return None
-    if isinstance(bound_field.field, forms.FileField):
-        form = bound_field.form
-        uploads = [
-            (key, [(upload.name, upload.size) for upload in form.files.getlist(key)])
-            for key in form.files
-            if key == bound_field.name or key.startswith(f"{bound_field.name}__replace__")
-        ]
-        return (
-            getattr(form, "_edit_file_state", {}).get(bound_field.name),
-            uploads,
-            form.data.get(f"{bound_field.name}__remove", ""),
-        )
     value = bound_field.value()
     with suppress(ValidationError):
         value = bound_field.field.prepare_value(bound_field.field.to_python(value))
@@ -71,6 +63,41 @@ def _keeps_unoffered_values(own, current):
     another document type drops them. Main forms have no type of their own.
     """
     return own is None or getattr(own, "document_type", None) == getattr(current, "document_type", None)
+
+
+def _files_differ(own_field, server_field, *, type_changed):
+    """Whether saving again changes the stored files.
+
+    A change of the document type discards them. Otherwise they stay, also those another
+    person added, except for what the own edit does; an action on a file that is not there
+    any more has no effect.
+    """
+    stored, has_files = (), False
+    if server_field is not None:
+        stored = _attachments(server_field)
+        has_files = bool(stored) or server_field.name in getattr(server_field.form, "_existing_file_slugs", ())
+    if type_changed and has_files:
+        return True
+    if own_field is None:
+        return False
+    form, name = own_field.form, own_field.name
+    removed = {entry_id.strip() for entry_id in form.data.get(f"{name}__remove", "").split(",")}
+    return bool(form.files.getlist(name)) or any(
+        entry["entry_id"] in removed or form.files.getlist(replace_upload_key(name, entry["entry_id"]))
+        for entry in stored
+    )
+
+
+def _differs(own_field, server_field, *, type_changed):
+    """Whether saving the own form again changes what is stored for a field (Refs #3374)."""
+    if isinstance((server_field or own_field).field, forms.FileField):
+        return _files_differ(own_field, server_field, type_changed=type_changed)
+    if own_field is None:
+        return type_changed and not is_empty(server_field.value())
+    if server_field is None:
+        # An unset checkbox is no entry of the person.
+        return own_field.value() is not False and any(_comparison_value(own_field))
+    return _comparison_value(server_field) != _comparison_value(own_field)
 
 
 def file_reselection_context(data_form):
@@ -126,6 +153,7 @@ def edit_error_context(
 
     rows = []
     for own, current in current_forms:
+        type_changed = not _keeps_unoffered_values(own, current)
         # Both field sets have already passed the role's visibility filter.
         for name in dict.fromkeys([*current.fields, *getattr(own, "fields", {})]):
             server_field = current[name] if name in current.fields else None
@@ -138,11 +166,7 @@ def edit_error_context(
                 {
                     "label": field.label,
                     "value": server_value,
-                    "differs": (
-                        not _keeps_unoffered_values(own, current)
-                        if own_field is None
-                        else _comparison_value(server_field) != _comparison_value(own_field)
-                    ),
+                    "differs": _differs(own_field, server_field, type_changed=type_changed),
                 }
             )
     context.update(

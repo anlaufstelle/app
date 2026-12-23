@@ -285,7 +285,7 @@ class CaseTrashView(FacilityAdminRequiredMixin, CasesRequiredMixin, StandardTabl
             Case.objects.for_facility(request.current_facility)
             .filter(is_deleted=True)
             .select_related("client", "deleted_by")
-            .order_by("-deleted_at")
+            .order_by("-deleted_at", "-pk")
         )
         if columns["show_creator"]:
             cases = cases.select_related("created_by")

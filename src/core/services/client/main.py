@@ -1138,7 +1138,9 @@ def track_client_visit(user, client, facility):
     # Prune (Anzahl): Subquery-Variante spart einen Roundtrip gegenüber
     # "erst SELECT LIMIT N holen, dann DELETE" — Refs #642.
     keep_qs = (
-        RecentClientVisit.objects.filter(user=user).order_by("-visited_at").values("pk")[:RECENT_VISIT_MAX_PER_USER]
+        RecentClientVisit.objects.filter(user=user)
+        .order_by("-visited_at", "-pk")
+        .values("pk")[:RECENT_VISIT_MAX_PER_USER]
     )
     RecentClientVisit.objects.filter(user=user).exclude(pk__in=keep_qs).delete()
     # Prune (Alter): Refs #1761.

@@ -37,7 +37,7 @@ class AuditLogListView(FacilityAdminRequiredMixin, StandardTableMixin, HTMXParti
 
     def get(self, request):
         facility = request.current_facility
-        queryset = AuditLog.objects.for_facility(facility).select_related("user", "actor")
+        queryset = AuditLog.objects.for_facility(facility).select_related("user", "actor").order_by("-timestamp", "-pk")
 
         queryset = self.apply_filters(queryset, request)
 

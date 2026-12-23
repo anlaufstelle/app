@@ -119,7 +119,7 @@ def _apply_auditlog_filters(request) -> tuple:
     * ``applied`` — dict nur der **tatsaechlich gesetzten** Filter (Werte
       normalisiert) fuer den Export-Audit-Eintrag (``filter_count``).
     """
-    queryset = AuditLog.objects.all().select_related("user", "facility")
+    queryset = AuditLog.objects.select_related("user", "facility").order_by("-timestamp", "-pk")
     critical_actions = {"system": SYSTEM_CRITICAL_ACTIONS, "compliance": _CRITICAL_AUDIT_ACTIONS}
     critical = request.GET.get("critical", "")
     raw = {
@@ -231,9 +231,6 @@ class SystemAuditLogExportView(SystemAuditMixin, RequireSudoModeMixin, View):
             export_format = "csv"
 
         queryset, _raw, applied_filters = _apply_auditlog_filters(request)
-        # Stabile Reihenfolge fuer den Export — neueste zuerst, analog
-        # zur Liste.
-        queryset = queryset.order_by("-timestamp")
         # ``count()`` ist eine extra Query, aber harmlos (Index auf
         # timestamp). Die Zahl landet im Audit-Eintrag.
         try:

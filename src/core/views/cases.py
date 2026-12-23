@@ -312,7 +312,7 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
 
         field_context = resolve_entity_list_filters(request.GET, facility, request.user, DocumentType.EntityType.CASE)
         qs = apply_entity_list_filters(qs, facility, request.user, field_context)
-        qs = qs.select_related("client", "lead_user").order_by("-created_at")
+        qs = qs.select_related("client", "lead_user").order_by("-created_at", "-pk")
 
         qs = apply_list_ordering(qs, request, "cases")
         params = preserve_ordering(request, preserve_saved_selection(request, field_context["filters"]))
@@ -673,11 +673,11 @@ class CaseUpdateView(StaffRequiredMixin, CasesRequiredMixin, OwnerUpdateView):
     def lock_before_discard(self, case, fields):
         lock_new_case_lead(case, fields.get("lead_user"))
 
-    def rejected_edit(self, request, case, form, data_form, restricted, old_data, error):
+    def rejected_edit(self, request, case, form, data_form, restricted, error):
         if _add_lead_error(form, error):
             # The dynamic form does not know this field and would hide the message.
             error = ValidationError(error.messages)
-        return super().rejected_edit(request, case, form, data_form, restricted, old_data, error)
+        return super().rejected_edit(request, case, form, data_form, restricted, error)
 
     def unavailable_redirect(self, case):
         if not cases_with_live_client().filter(pk=case.pk).exists():

@@ -205,7 +205,7 @@ class OwnerUpdateView(View):
                     )
             committed = True
         except ValidationError as error:
-            return self.rejected_edit(request, owner, form, data_form, restricted, old_data, error)
+            return self.rejected_edit(request, owner, form, data_form, restricted, error)
         finally:
             if not committed:
                 for staged in staged_all:
@@ -214,7 +214,7 @@ class OwnerUpdateView(View):
         messages.success(request, self.success_message)
         return redirect(self.detail_url_name, pk=owner.pk)
 
-    def rejected_edit(self, request, owner, form, data_form, restricted, old_data, error):
+    def rejected_edit(self, request, owner, form, data_form, restricted, error):
         response = self.unavailable_redirect(owner)
         if response is None and request.headers.get("HX-Request"):
             if any(getattr(item, "code", None) == "case_closed" for item in getattr(error, "error_list", [])):
@@ -246,10 +246,7 @@ class OwnerUpdateView(View):
                 initial_data=decrypt_dynamic_text_data(current.data_json),
                 existing_file_slugs=file_marker_slugs(current.data_json),
             )
-            current_data_form._edit_file_state = current.data_json
             current_data_form._edit_attachments = build_attachment_context(current)
-            if data_form is not None:
-                data_form._edit_file_state = old_data
             comparison = {
                 "current_forms": [(form, current_form), (data_form, current_data_form)],
                 "current_version": current.updated_at.isoformat(),

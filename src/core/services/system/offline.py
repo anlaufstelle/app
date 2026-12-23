@@ -441,7 +441,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         .visible_to(user)
         .filter(client=client, is_deleted=False, occurred_at__gte=cutoff)
         .select_related("document_type", "created_by", "case", "episode")
-        .order_by("-occurred_at")[:MAX_EVENTS_PER_BUNDLE]
+        .order_by("-occurred_at", "-pk")[:MAX_EVENTS_PER_BUNDLE]
     )
     events = list(events_qs)
 
@@ -472,7 +472,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         .for_facility(facility)
         .filter(client=client)
         .select_related("lead_user", "document_type")
-        .order_by("-created_at")
+        .order_by("-created_at", "-pk")
     )
     features = facility_features(facility)
     if "cases" not in features or not is_staff_or_above:
@@ -482,7 +482,7 @@ def build_client_offline_bundle(user, facility, client) -> dict[str, Any]:
         .filter(client=client)
         .filter(status__in=[WorkItem.Status.OPEN, WorkItem.Status.IN_PROGRESS])
         .select_related("assigned_to", "created_by")
-        .order_by("-created_at")
+        .order_by("-created_at", "-pk")
     )
 
     # Contact metadata follows role visibility without the bundle's lookback limit.

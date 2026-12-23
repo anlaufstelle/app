@@ -65,9 +65,8 @@ class ImportListView(FacilityAdminRequiredMixin, StandardTableMixin, View):
     search_fields = ["document_type__name"]
 
     def get(self, request):
-        queryset = ImportJob.objects.for_facility(request.current_facility).select_related(
-            "created_by", "document_type"
-        )
+        jobs = ImportJob.objects.for_facility(request.current_facility).order_by("-created_at", "-pk")
+        queryset = jobs.select_related("created_by", "document_type")
         filters = {}
         for field in ("status", "target_type"):
             value = request.GET.get(field, "")

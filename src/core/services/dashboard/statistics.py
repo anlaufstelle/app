@@ -335,7 +335,7 @@ def _aggregate_top_clients(base_qs) -> list[dict]:
         .exclude(client__isnull=True)
         .values("client__pseudonym")
         .annotate(count=Count("id"))
-        .order_by("-count")[:5]
+        .order_by("-count", "client__pseudonym")[:5]
     )
     return [{"pseudonym": row["client__pseudonym"], "count": row["count"]} for row in rows]
 

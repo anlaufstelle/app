@@ -49,7 +49,9 @@ class SystemLegalHoldListView(SystemAuditMixin, StandardTableMixin, TemplateView
         request = self.request
 
         queryset = (
-            LegalHold.objects.all().select_related("facility", "created_by", "dismissed_by").order_by("-created_at")
+            LegalHold.objects.all()
+            .select_related("facility", "created_by", "dismissed_by")
+            .order_by("-created_at", "-pk")
         )
 
         # Filter: facility

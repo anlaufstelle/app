@@ -237,7 +237,7 @@ class AttachmentOverviewMixin:
         # ausgeblendete Zeilen.
         show_removed = user.is_lead_or_admin and request.GET.get("removed") == "1"
 
-        attachments = visible_attachments_for_user(facility, user, removed=show_removed)
+        attachments = visible_attachments_for_user(facility, user, removed=show_removed).order_by("-created_at", "-pk")
 
         doc_type_id = request.GET.get("document_type")
         if doc_type_id:
