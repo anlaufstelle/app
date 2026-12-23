@@ -71,6 +71,9 @@ def verify_recovery_token(token: str) -> User | None:
     andere Entsperrung), gilt der Token als verbraucht und wird abgewiesen
     (Refs #1273).
 
+    A system account is never locked, so its link unlocks nothing and is
+    refused like a used one (Refs #3330).
+
     Returns:
         Den User bei gueltigem, noch nicht verbrauchtem Token, sonst ``None``.
     """
@@ -86,7 +89,8 @@ def verify_recovery_token(token: str) -> User | None:
     if not sep:
         return None  # Alt-Token ohne Anker -> nicht (mehr) vertrauenswuerdig.
     try:
-        user = User.objects.get(pk=int(pk_str), is_active=True)
+        # One query for every account, whether it has a facility or not.
+        user = User.objects.select_related("facility").get(pk=int(pk_str), is_active=True)
     except (User.DoesNotExist, ValueError):
         return None
 
@@ -122,6 +126,10 @@ def verify_recovery_token(token: str) -> User | None:
     # Verbraucht, sobald seit dem gebundenen Fehlversuch (bzw. ueberhaupt, wenn
     # keiner gebunden ist) eine Entsperrung stattgefunden hat.
     if last_unlock_ts is not None and (anchor_ts is None or last_unlock_ts > anchor_ts):
+        return None
+    # Last, after the queries every other account causes as well: an earlier
+    # refusal would show in the response time (Refs #3330).
+    if user.is_super_admin:
         return None
     return user
 

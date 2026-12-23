@@ -121,6 +121,7 @@ from core.services.audit import (
 )
 from core.services.audit.diff import _vergleichswert
 from core.services.audit.hash import _get_audit_hash_key
+from tests._audit_context import audit_insert_contexts
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
 
@@ -247,7 +248,8 @@ class TestLogAuditEventHasOverrideEinzelUeberschreibung:
     läuft unter einer Rolle, die den WITH-CHECK-Branch selbst bei
     nicht-synchronisierter GUC nicht sichtbar verletzt (verifiziert per
     Probe-Skript) — die GUC-Introspektion bleibt der einzige rollen-
-    unabhängige, direkte Nachweis dieses Zweigs."""
+    unabhängige, direkte Nachweis dieses Zweigs. Read at the insert: afterwards
+    the context from before is back (Refs #3330)."""
 
     def test_nur_facility_override_synct_die_session_guc(self, rf, facility):
         """Pins ``x_log_audit_event__mutmut_8`` (``or``→``and``: mit NUR
@@ -258,17 +260,15 @@ class TestLogAuditEventHasOverrideEinzelUeberschreibung:
         request = _anon_request(rf)
         with connection.cursor() as cur:
             cur.execute("SELECT set_config('app.current_facility_id', '', false)")
-        log_audit_event(
-            request,
-            AuditLog.Action.LOGIN_FAILED,
-            facility=facility,
-            target_type="Facility",
-            target_id=str(facility.pk),
-        )
-        with connection.cursor() as cur:
-            cur.execute("SELECT current_setting('app.current_facility_id', true)")
-            (value,) = cur.fetchone()
-        assert value == str(facility.pk)
+        with audit_insert_contexts() as contexts:
+            log_audit_event(
+                request,
+                AuditLog.Action.LOGIN_FAILED,
+                facility=facility,
+                target_type="Facility",
+                target_id=str(facility.pk),
+            )
+        assert [facility_id for facility_id, _is_super in contexts] == [str(facility.pk)]
 
     def test_nur_user_override_synct_die_session_guc(self, rf, facility, staff_user):
         """Pins ``x_log_audit_event__mutmut_8`` (``or``→``and``, hier mit NUR
@@ -280,17 +280,15 @@ class TestLogAuditEventHasOverrideEinzelUeberschreibung:
         request.current_facility = facility
         with connection.cursor() as cur:
             cur.execute("SELECT set_config('app.current_facility_id', '', false)")
-        log_audit_event(
-            request,
-            AuditLog.Action.LOGIN_FAILED,
-            user=staff_user,
-            target_type="User",
-            target_id=str(staff_user.pk),
-        )
-        with connection.cursor() as cur:
-            cur.execute("SELECT current_setting('app.current_facility_id', true)")
-            (value,) = cur.fetchone()
-        assert value == str(facility.pk)
+        with audit_insert_contexts() as contexts:
+            log_audit_event(
+                request,
+                AuditLog.Action.LOGIN_FAILED,
+                user=staff_user,
+                target_type="User",
+                target_id=str(staff_user.pk),
+            )
+        assert [facility_id for facility_id, _is_super in contexts] == [str(facility.pk)]
 
 
 class TestLogAuditEventAuthentifizierterRequestKeinErneutesSyncen:

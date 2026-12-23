@@ -68,6 +68,7 @@ from core.services.file_vault.encryption import (
 from core.services.file_vault.rotation import _reencrypt_events, _reencrypt_totp_devices
 from core.services.security.mfa import verify_totp_or_backup
 from core.services.security.totp import decrypt_totp_key
+from tests._audit_context import audit_insert_contexts
 
 # Bewusst KEIN modulweites ``django_db``: mutmut faehrt die hier versammelten
 # Tests fuer JEDEN Mutanten erneut (``pytest_add_cli_args_test_selection``),
@@ -322,6 +323,7 @@ class TestLogAuditEventSuperAdminGuc:
     ``core.signals.audit._set_session_vars`` schreibt (``"true"`` bzw. ``""``).
     Der Setter selbst liegt in ``core/signals/`` und damit ausserhalb des
     Mutations-Scope; gepinnt wird hier die **Aufrufstelle** im Service.
+    Read at the insert: afterwards the context from before is back (Refs #3330).
 
     **Bewusst ohne die ``rls_test_role``-Fixturen** aus
     ``tests/test_rls_functional.py`` (wie in § 4.6 vorgeschlagen):
@@ -342,16 +344,17 @@ class TestLogAuditEventSuperAdminGuc:
         """
         _set_guc("app.is_super_admin", "sentinel")
 
-        log_audit_event(
-            _preauth_request(),
-            AuditLog.Action.LOGIN_FAILED,
-            user=None,
-            facility=facility,
-            detail={"message": "Fehlgeschlagener Login-Versuch", "username": "unbekannt"},
-        )
+        with audit_insert_contexts() as contexts:
+            log_audit_event(
+                _preauth_request(),
+                AuditLog.Action.LOGIN_FAILED,
+                user=None,
+                facility=facility,
+                detail={"message": "Fehlgeschlagener Login-Versuch", "username": "unbekannt"},
+            )
 
-        assert _guc("app.is_super_admin") == ""
-        assert _guc("app.current_facility_id") == str(facility.pk)
+        assert contexts == [(str(facility.pk), "")]
+        assert _guc("app.is_super_admin") == "sentinel"
 
     def test_super_admin_does_claim_super_admin(self, super_admin_user):
         """Toetet die Attributnamen-Mutation und die ``bool(...)``-Negation.
@@ -363,15 +366,17 @@ class TestLogAuditEventSuperAdminGuc:
         """
         _set_guc("app.is_super_admin", "sentinel")
 
-        log_audit_event(
-            _preauth_request(),
-            AuditLog.Action.LOGIN_FAILED,
-            user=super_admin_user,
-            facility=super_admin_user.facility,
-            detail={"message": "Login blockiert durch Account-Lockout", "reason": "locked"},
-        )
+        with audit_insert_contexts() as contexts:
+            log_audit_event(
+                _preauth_request(),
+                AuditLog.Action.LOGIN_FAILED,
+                user=super_admin_user,
+                facility=super_admin_user.facility,
+                detail={"message": "Login blockiert durch Account-Lockout", "reason": "locked"},
+            )
 
-        assert _guc("app.is_super_admin") == "true"
+        assert [is_super for _facility, is_super in contexts] == ["true"]
+        assert _guc("app.is_super_admin") == "sentinel"
 
     def test_regular_user_does_not_claim_super_admin(self, staff_user):
         """Kontrolle: derselbe Pfad mit einem gewoehnlichen Konto laesst die
@@ -379,15 +384,17 @@ class TestLogAuditEventSuperAdminGuc:
         nicht daran, dass der Zweig ueberhaupt feuert."""
         _set_guc("app.is_super_admin", "sentinel")
 
-        log_audit_event(
-            _preauth_request(),
-            AuditLog.Action.LOGIN_FAILED,
-            user=staff_user,
-            facility=staff_user.facility,
-            detail={"message": "Login blockiert durch Account-Lockout", "reason": "locked"},
-        )
+        with audit_insert_contexts() as contexts:
+            log_audit_event(
+                _preauth_request(),
+                AuditLog.Action.LOGIN_FAILED,
+                user=staff_user,
+                facility=staff_user.facility,
+                detail={"message": "Login blockiert durch Account-Lockout", "reason": "locked"},
+            )
 
-        assert _guc("app.is_super_admin") == ""
+        assert [is_super for _facility, is_super in contexts] == [""]
+        assert _guc("app.is_super_admin") == "sentinel"
 
 
 # ---------------------------------------------------------------------------

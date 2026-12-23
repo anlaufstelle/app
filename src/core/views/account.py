@@ -27,8 +27,8 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
     """Profile page for the logged-in user with events and tasks.
 
     Jede:r authentifizierte Nutzer:in sieht das eigene Profil — inkl.
-    super_admin (Refs #975). Für super_admin ist ``current_facility`` ``None``,
-    wodurch die facility-gebundenen Widgets leer bleiben (kein 403, kein Crash).
+    super_admin (Refs #975). The widgets on facility records stay empty for that
+    role, also when the account is assigned to a facility (Refs #3330).
     """
 
     template_name = "core/account/profile.html"
@@ -49,7 +49,9 @@ class AccountProfileView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         user = self.request.user
-        facility = self.request.current_facility
+        # Tasks, contacts and persons are closed to system accounts; here they would
+        # show without an entry in the read log.
+        facility = None if user.is_super_admin else self.request.current_facility
         today = timezone.localdate()
 
         # Stats widget (from dashboard)

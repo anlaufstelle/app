@@ -39,7 +39,7 @@ Beispiele:
 
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from typing import Any
 from uuid import UUID
 
@@ -59,6 +59,7 @@ def log_audit_event(
     user: Any = _UNSET,
     facility: Any = _UNSET,
     actor: Any = None,
+    refused_login: bool = False,
 ):
     """Erzeugt einen AuditLog-Eintrag aus einem View-Request.
 
@@ -76,11 +77,18 @@ def log_audit_event(
     statt ``request.user`` (anonym) zu loggen. ``None`` ist ein gültiger
     Override-Wert; nur wenn das Argument weggelassen wird, fällt der
     Helper auf den Request zurück. Der Helper synct dabei die
-    RLS-Session-GUCs auf den übergebenen Kontext (Review R3).
+    RLS-Session-GUCs auf den übergebenen Kontext (Review R3) and puts the
+    context it found back afterwards (Refs #3330).
+
+    ``refused_login`` is for the login forms alone. A signed-in session can
+    post them for an account of another facility; the refusal is an event of
+    that account, as from an anonymous request. Every other entry of a
+    signed-in request keeps the context of the session, so that row-level
+    security refuses one that names the wrong facility.
     """
     # Lazy-Imports, um Zirkularitäten mit ``core.models`` zu vermeiden.
     from core.models import AuditLog
-    from core.signals.audit import get_client_ip
+    from core.signals.audit import _set_session_vars, get_client_ip, restored_session_vars
 
     if target_obj is not None:
         if target_type is None:
@@ -102,21 +110,21 @@ def log_audit_event(
     # (Migration 0085) verletzen und der Ketten-Vorgaenger-Read (chain.py)
     # saehe null Zeilen. GUCs daher vor dem Write auf den Ziel-Kontext
     # syncen — exakt wie signals.audit.on_user_login_failed.
-    if has_override and not getattr(request.user, "is_authenticated", False):
-        from core.signals.audit import _set_session_vars
-
-        _set_session_vars(facility, is_super_admin=bool(getattr(user, "is_super_admin", False)))
-
-    return AuditLog.objects.create(
-        facility=facility,
-        user=user,
-        actor=actor,
-        action=action,
-        target_type=target_type or "",
-        target_id=target_id or "",
-        detail=validate_audit_detail(detail, source=f"log_audit_event({action})") or {},
-        ip_address=get_client_ip(request),
-    )
+    pre_auth = has_override and not getattr(request.user, "is_authenticated", False)
+    foreign_context = pre_auth or refused_login
+    with restored_session_vars() if foreign_context else nullcontext():
+        if foreign_context:
+            _set_session_vars(facility, is_super_admin=bool(getattr(user, "is_super_admin", False)))
+        return AuditLog.objects.create(
+            facility=facility,
+            user=user,
+            actor=actor,
+            action=action,
+            target_type=target_type or "",
+            target_id=target_id or "",
+            detail=validate_audit_detail(detail, source=f"log_audit_event({action})") or {},
+            ip_address=get_client_ip(request),
+        )
 
 
 def log_audit_after_read(request, action: str, *, detail: dict) -> None:

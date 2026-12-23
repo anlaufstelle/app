@@ -1,11 +1,12 @@
 """Audit logging via Django auth signals."""
 
 import logging
+from contextlib import contextmanager
 from ipaddress import ip_address
 
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in, user_logged_out, user_login_failed
-from django.db import connection
+from django.db import Error, connection
 from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
@@ -37,12 +38,51 @@ def _set_session_vars(facility, is_super_admin=False):
         return
     facility_id = str(facility.pk) if facility is not None else ""
     is_super = "true" if is_super_admin else ""
+    _write_session_vars(facility_id, is_super)
+
+
+def _write_session_vars(facility_id, is_super):
     with connection.cursor() as cursor:
         cursor.execute(
             "SELECT set_config('app.current_facility_id', %s, false), "
             "       set_config('app.is_super_admin', %s, false)",
             [facility_id, is_super],
         )
+
+
+@contextmanager
+def restored_session_vars():
+    """End the block with the database context it began with, also after an error (Refs #3330).
+
+    For code that takes over the context of an account nobody is signed in
+    to: the rest of the request must not run with its facility or, for a
+    system account, with its access to every facility. Blocks may be nested.
+
+    Not for a block inside ``rls_bypass_for_read``: the value found there ends
+    with the transaction, the one written back here would outlive it.
+    """
+    if connection.vendor != "postgresql":
+        yield
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT coalesce(current_setting('app.current_facility_id', true), ''), "
+            "       coalesce(current_setting('app.is_super_admin', true), '')"
+        )
+        found = cursor.fetchone()
+    try:
+        yield
+    except BaseException:
+        try:
+            _write_session_vars(*found)
+        except Error:
+            # The error of the block is the one to report. An aborted transaction
+            # takes no statement, and its rollback restores the settings. Outside
+            # a transaction the connection is lost; a new one has no context.
+            if not connection.in_atomic_block:
+                connection.close()
+        raise
+    _write_session_vars(*found)
 
 
 def get_client_ip(request):
@@ -132,6 +172,10 @@ def on_user_logged_out(sender, request, user, **kwargs):
         action=AuditLog.Action.LOGOUT,
         ip_address=get_client_ip(request),
     )
+    # Nobody is signed in for the rest of the request (Refs #3330). Emptied, not
+    # put back: the context found here belongs to the same account or, when the
+    # session expires before ``FacilityScopeMiddleware``, to an earlier request.
+    _set_session_vars(None)
 
 
 @receiver(user_login_failed)
@@ -146,8 +190,9 @@ def on_user_login_failed(sender, credentials, request, **kwargs):
         logger.info("Failed login without facility", extra={"user_pk": user.pk} if user is not None else None)
 
     is_super = user is not None and user.is_super_admin
-    _set_session_vars(facility, is_super_admin=is_super)
-    try:
+    # A failed attempt must not lend the target's privileges to the request.
+    with restored_session_vars():
+        _set_session_vars(facility, is_super_admin=is_super)
         AuditLog.objects.create(
             facility=facility,
             user=user,
@@ -162,9 +207,6 @@ def on_user_login_failed(sender, credentials, request, **kwargs):
             from core.services.compliance.breach_detection import record_super_admin_login_alarm
 
             record_super_admin_login_alarm(user)
-    finally:
-        # A failed attempt must not lend the target's privileges to the anonymous request.
-        _set_session_vars(None)
 
 
 # --- User-Model: Rollenwechsel + Deaktivierung ----------------------------

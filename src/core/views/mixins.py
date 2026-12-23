@@ -15,6 +15,7 @@ from core.services.events.idempotency import (
     payload_fingerprint,
     remember_idempotent_result,
 )
+from core.signals.audit import restored_session_vars
 from core.views._json_contracts import _idempotency_mismatch_response
 
 logger = logging.getLogger(__name__)
@@ -154,13 +155,18 @@ def anonymous_session_required(view_func):
     touches the database context. The notice is a 403: the request is refused
     in the current session state, as with the other notices that carry a
     sign-out form (archived or missing facility).
+
+    The view itself may switch the database context to the account of the
+    link, also in steps that write no audit entry. The request gets its own
+    context back when the view returns or fails (Refs #3330).
     """
 
     @wraps(view_func)
     def _wrapped_view(request, *args, **kwargs):
         if request.user.is_authenticated:
             return render(request, SIGNED_IN_LINK_NOTICE_TEMPLATE, status=403)
-        return view_func(request, *args, **kwargs)
+        with restored_session_vars():
+            return view_func(request, *args, **kwargs)
 
     return _wrapped_view
 

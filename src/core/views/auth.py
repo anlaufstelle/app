@@ -136,6 +136,7 @@ class CustomLoginView(auth_views.LoginView):
                     "username": user.username,
                     "reason": "locked",
                 },
+                refused_login=True,
             )
             user.discard_deferred_rehash()
             form.add_error(None, form.get_invalid_login_error())
@@ -163,6 +164,7 @@ class CustomLoginView(auth_views.LoginView):
                     "username": user.username,
                     "reason": "facility_inactive",
                 },
+                refused_login=True,
             )
             user.discard_deferred_rehash()
             form.add_error(None, form.get_invalid_login_error())

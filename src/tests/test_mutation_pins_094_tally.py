@@ -306,6 +306,7 @@ class TestTallyStaticCandidateQueryset:
 
 @pytest.mark.django_db
 class TestCurrentTallyContextShiftSelection:
+    @pytest.mark.usefixtures("midday_clock")
     def test_sort_order_decides_between_two_covering_shifts(self, facility):
         """Pin: x_current_tally_context__mutmut_7 — ``.order_by("pk")`` statt ``("sort_order", "pk")``.
 
@@ -336,6 +337,7 @@ class TestCurrentTallyContextShiftSelection:
         assert context.time_filter is not None
         assert context.time_filter.label == "Kuratiert zuerst"
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_pk_breaks_ties_between_shifts_with_the_same_sort_order(self, facility):
         """Pin: x_current_tally_context__mutmut_8 — abschliessendes ``"pk"`` entfaellt.
 
@@ -545,6 +547,7 @@ class TestBuildTallySummaryNumericInput:
 
 @pytest.mark.django_db
 class TestBuildTallySummaryCounting:
+    @pytest.mark.usefixtures("midday_clock")
     def test_counts_only_undeleted_anonymous_events_inside_the_window(self, facility, staff_user):
         """Pin: x_build_tally_summary__mutmut_18 — ``is_deleted=False`` entfaellt;
         mutmut_20 — ``occurred_at__range=(…)`` entfaellt.

@@ -120,8 +120,8 @@ class TestAuditLogCreationAllowlist:
         },
         "core/services/audit/helpers.py": {
             4: "Docstring-Beispiel — kein echter Call",
-            110: "log_audit_event body — central request helper",
-            181: "audit_event body — generic service/cron helper",
+            118: "log_audit_event body — central request helper",
+            189: "audit_event body — generic service/cron helper",
         },
         "core/services/system/settings.py": {
             # Refs #2129 + #2136: +8 Zeilen durch ``max_storage_mb`` und +12 Zeilen
@@ -145,14 +145,14 @@ class TestAuditLogCreationAllowlist:
         },
         # Refs #3316: login failures share one write site with an explicit RLS scope.
         "core/signals/audit.py": {
-            114: "on_user_logged_in — auth signal",
-            129: "on_user_logged_out — auth signal",
-            151: "on_user_login_failed — all account roles",
-            234: "post_save User — request-driven creation (Refs #1871)",
-            262: "post_save User — role change detection (actor attribution, Refs #1369)",
-            281: "post_save User — deactivation detection (actor attribution, Refs #1369)",
-            313: "post_save User — MFA requirement change (Refs #2172)",
-            334: "post_save User — deletion approval permission change (Refs #1053/#1369)",
+            154: "on_user_logged_in — auth signal",
+            169: "on_user_logged_out — auth signal",
+            196: "on_user_login_failed — all account roles",
+            276: "post_save User — request-driven creation (Refs #1871)",
+            304: "post_save User — role change detection (actor attribution, Refs #1369)",
+            323: "post_save User — deactivation detection (actor attribution, Refs #1369)",
+            355: "post_save User — MFA requirement change (Refs #2172)",
+            376: "post_save User — deletion approval permission change (Refs #1053/#1369)",
         },
     }
 

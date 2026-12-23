@@ -109,6 +109,7 @@ class TestZeitstromWatchHttpContract:
         assert "html" not in serialized.lower()
         assert "count" not in serialized.lower().replace("tally_counts", "")
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_matching_if_none_match_returns_empty_304(self, client, staff_user):
         client.force_login(staff_user)
         first = _watch(client)
@@ -123,6 +124,7 @@ class TestZeitstromWatchHttpContract:
         assert "Cookie" in response["Vary"]
         assert AuditLog.objects.count() == audit_count
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_anonymous_event_moves_tally_and_kpi_validators(self, client, staff_user, facility, doc_type_contact):
         client.force_login(staff_user)
         params = {"type": "workitems"}
@@ -144,6 +146,7 @@ class TestZeitstromWatchHttpContract:
         assert sorted(changed.json()["components"]) == ["kpi", "tally_counts"]
         assert set(changed.json()["validators"]) == {"kpi", "tally_counts"}
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_type_filter_change_invalidates_only_the_feed_component(self, client, staff_user):
         client.force_login(staff_user)
         first = _watch(client)
@@ -158,6 +161,7 @@ class TestZeitstromWatchHttpContract:
         assert changed.json()["components"] == ["feed"]
         assert set(changed.json()["validators"]) == {"feed"}
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_tally_component_is_absent_outside_live_context(self, client, staff_user, facility, doc_type_contact):
         client.force_login(staff_user)
         yesterday = timezone.localdate() - timedelta(days=1)
@@ -185,6 +189,7 @@ class TestZeitstromWatchHttpContract:
         assert response.json()["components"] == []
         assert response.json()["validators"] == {}
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_uebergabenotiz_aendert_nur_ihren_validator(self, client, staff_user, facility):
         client.force_login(staff_user)
         params = {"view": "uebergabe"}
@@ -209,6 +214,7 @@ class TestZeitstromWatchHttpContract:
         assert unchanged.status_code == 304
         assert unchanged.content == b""
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_uebergabenotiz_followup_nutzt_bestehende_route(self, client, staff_user, facility):
         client.force_login(staff_user)
         params = {"view": "uebergabe"}
@@ -263,6 +269,7 @@ class TestZeitstromWatchHttpContract:
 
 @pytest.mark.django_db
 class TestZeitstromWatchVisibility:
+    @pytest.mark.usefixtures("midday_clock")
     def test_low_user_high_event_keeps_etag_and_returns_304(self, client, assistant_user, staff_user, facility):
         """A hidden HIGH event must not become a timing side channel."""
         high_type = make_document_type(
@@ -285,6 +292,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 304
         assert response["ETag"] == first["ETag"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_hidden_field_change_does_not_change_low_user_validator(
         self, client, assistant_user, staff_user, facility, doc_type_contact
     ):
@@ -307,6 +315,7 @@ class TestZeitstromWatchVisibility:
         response = _watch(client, etag=first["ETag"])
         assert response.status_code == 304
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_read_view_switch_refreshes_feed_but_hidden_value_changes_do_not(self, client, staff_user, sample_event):
         field = sample_event.document_type.fields.get(field_template__slug="notiz").field_template
         client.force_login(staff_user)
@@ -331,6 +340,7 @@ class TestZeitstromWatchVisibility:
         assert shown.status_code == 200
         assert shown.json()["components"] == ["feed"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_system_role_hides_a_previously_visible_creator(self, client, admin_user, staff_user, sample_event):
         assert sample_event.created_by == staff_user
         client.force_login(admin_user)
@@ -359,6 +369,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
 
+    @pytest.mark.usefixtures("midday_clock")
     @pytest.mark.parametrize("kind", ["activities", "workitems", "handover"])
     def test_system_role_hides_every_named_account(self, client, staff_user, facility, client_identified, kind):
         """Refs #3316: activities, tasks and the handover note follow the shared account rule."""
@@ -366,13 +377,15 @@ class TestZeitstromWatchVisibility:
             username="private-author", display_name="Author", role=User.Role.STAFF, facility=facility
         )
         if kind == "activities":
-            log_activity(
+            entry = log_activity(
                 facility=facility,
                 actor=author,
                 verb=Activity.Verb.UPDATED,
                 target=client_identified,
                 action=Activity.Action.CLIENT_UPDATED,
             )
+            # The field default calls the real clock, see ``midday_clock``.
+            Activity.objects.filter(pk=entry.pk).update(occurred_at=timezone.now())
             params, component = {"type": "activities"}, "feed"
         elif kind == "workitems":
             WorkItem.objects.create(
@@ -397,6 +410,7 @@ class TestZeitstromWatchVisibility:
         User.objects.filter(pk=author.pk).update(display_name="Private name")
         assert _watch(client, params=params, etag=hidden["ETag"]).status_code == 304
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_visible_dynamic_field_change_changes_feed_but_hidden_only_does_not(
         self, client, assistant_user, facility, doc_type_contact
     ):
@@ -417,6 +431,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_event_card_client_pseudonym_change_changes_only_feed(
         self,
         client,
@@ -448,6 +463,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert response.json()["components"] == ["feed"]
 
+    @pytest.mark.usefixtures("midday_clock")
     @pytest.mark.parametrize(
         ("field", "value"),
         [
@@ -474,6 +490,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_other_facility_change_keeps_validator(self, client, staff_user, second_facility, second_facility_user):
         client.force_login(staff_user)
         first = _watch(client)
@@ -498,6 +515,7 @@ class TestZeitstromWatchVisibility:
 
         assert assistant_response["ETag"] != staff_response["ETag"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_activity_targeting_hidden_event_does_not_change_low_etag(
         self, client, assistant_user, staff_user, facility
     ):
@@ -523,11 +541,13 @@ class TestZeitstromWatchVisibility:
             target_type=ContentType.objects.get_for_model(Event),
             target_id=hidden_event.pk,
             context={"schema": 1, "action": Activity.Action.EVENT_CREATED},
+            occurred_at=timezone.now(),
         )
 
         response = _watch(client, params={"type": "activities"}, etag=first["ETag"])
         assert response.status_code == 304
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_visible_activity_target_change_changes_feed_revision(
         self, client, staff_user, facility, client_identified
     ):
@@ -538,6 +558,7 @@ class TestZeitstromWatchVisibility:
             target_type=ContentType.objects.get_for_model(client_identified),
             target_id=client_identified.pk,
             context={"schema": 1, "action": Activity.Action.CLIENT_UPDATED},
+            occurred_at=timezone.now(),
         )
         client.force_login(staff_user)
         params = {"type": "activities"}
@@ -549,6 +570,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_activity_card_actor_name_change_changes_feed_revision(
         self,
         client,
@@ -563,6 +585,7 @@ class TestZeitstromWatchVisibility:
             target_type=ContentType.objects.get_for_model(client_identified),
             target_id=client_identified.pk,
             context={"schema": 1, "action": Activity.Action.CLIENT_UPDATED},
+            occurred_at=timezone.now(),
         )
         client.force_login(staff_user)
         params = {"type": "activities"}
@@ -574,6 +597,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_ban_feed_card_creator_name_change_changes_feed_revision(
         self,
         client,
@@ -605,6 +629,7 @@ class TestZeitstromWatchVisibility:
         assert response.status_code == 200
         assert "feed" in response.json()["components"]
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_safety_banner_changes_are_not_part_of_the_live_watcher(
         self, client, assistant_user, staff_user, facility, client_identified
     ):
@@ -696,6 +721,7 @@ class TestZeitstromWatchQueryBudget:
 
 @pytest.mark.django_db
 class TestZeitstromWatchChromeProjections:
+    @pytest.mark.usefixtures("midday_clock")
     @pytest.mark.parametrize(
         ("field", "value"),
         [
@@ -735,6 +761,7 @@ class TestZeitstromWatchChromeProjections:
 
 @pytest.mark.django_db
 class TestZeitstromWatchRefreshPartials:
+    @pytest.mark.usefixtures("midday_clock")
     def test_normal_time_filter_partial_advertises_its_consistent_feed_and_topology_snapshot(
         self,
         client,
@@ -837,6 +864,7 @@ class TestZeitstromWatchRefreshPartials:
         assert response.content == b""
         assert "X-Zeitstrom-Validators" not in response
 
+    @pytest.mark.usefixtures("midday_clock")
     @pytest.mark.parametrize("change", ["rename", "add", "eligibility"])
     def test_time_filter_transition_reloads_when_tally_structure_changed_since_page_render(
         self,
@@ -972,6 +1000,7 @@ class TestZeitstromWatchRefreshPartials:
         assert stale_scope.content == b""
         assert stale_scope["Cache-Control"] == "no-store, private"
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_followup_is_bound_to_scope_and_exact_watch_snapshot(
         self,
         client,
@@ -1052,6 +1081,7 @@ class TestZeitstromWatchRefreshPartials:
         assert stale_role.status_code == 409
         assert stale_role.content == b""
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_tally_topology_revision_tracks_visible_name_and_eligibility(
         self,
         client,
@@ -1120,6 +1150,7 @@ class TestZeitstromWatchRefreshPartials:
         assert match is not None
         assert match.group(1).startswith("&quot;")
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_tally_counts_partial_contains_only_authoritative_count_spans(
         self, client, staff_user, facility, doc_type_contact
     ):
@@ -1192,6 +1223,7 @@ class TestZeitstromWatchRefreshPartials:
         assert response.status_code == 200
         assert 'hx-swap-oob="innerHTML"' not in response.content.decode()
 
+    @pytest.mark.usefixtures("midday_clock")
     @pytest.mark.parametrize(
         ("url_name", "wrapper_id"),
         [

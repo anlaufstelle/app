@@ -117,6 +117,7 @@ class TestBuildHandoverSummary:
         ban_highlights = [h for h in result["highlights"] if h["type"] == "ban"]
         assert len(ban_highlights) == 1
 
+    @pytest.mark.usefixtures("midday_clock")
     def test_urgent_tasks_in_highlights(self, facility, staff_user, client_identified, time_filter_frueh):
         """Urgent/important workitems created today appear in highlights."""
         today = timezone.localdate()

@@ -22,6 +22,8 @@ from functools import wraps
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db.models import Q, TextField
+from django.db.models.functions import Cast
 from django.shortcuts import redirect
 from django.urls import URLPattern, URLResolver, reverse
 from django.utils.decorators import method_decorator
@@ -113,6 +115,7 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
                     "username": user.username,
                     "reason": "locked",
                 },
+                refused_login=True,
             )
             raise self.get_invalid_login_error()
 
@@ -156,6 +159,7 @@ class AdminLockoutAuthenticationForm(UnfoldAuthenticationForm):
                 "username": user.username,
                 "reason": "facility_inactive",
             },
+            refused_login=True,
         )
         raise self.get_invalid_login_error()
 
@@ -287,6 +291,23 @@ class AnlaufstelleAdminSite(UnfoldAdminSite):
         if request.user.is_super_admin:
             return list(User.Role.choices)
         return [choice for choice in User.Role.choices if choice[0] != User.Role.SUPER_ADMIN]
+
+    def get_log_entries(self, request):
+        """Leave out entries on accounts the facility may not see (Refs #3330).
+
+        Every entry stores the name its object had. "Recent actions" cuts the
+        list to 20 entries afterwards, so visible ones move up. The login page
+        asks as well, with nobody signed in.
+        """
+        from core.models import User
+        from core.services.account_labels import visible_account_q
+
+        entries = super().get_log_entries(request)
+        if getattr(request.user, "is_super_admin", False):
+            return entries
+        visible = User.objects.filter(visible_account_q("", getattr(request, "current_facility", None)))
+        on_account = Q(content_type__app_label=User._meta.app_label, content_type__model=User._meta.model_name)
+        return entries.filter(~on_account | Q(object_id__in=visible.values(key=Cast("pk", TextField()))))
 
     def has_permission(self, request):
         """Zugriff nur fuer super_admin/facility_admin mit aktivem Sudo-Mode."""
