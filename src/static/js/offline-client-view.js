@@ -644,8 +644,11 @@
                     const desc = window.offlineFormFields.fieldDescriptor(f, ev, window.offlineFormFields.fileNote);
                     // Refs #3374: a newer copy can offer a field the draft never had. The
                     // device does not know its stored value, so it must not require one.
-                    desc.isUnknown = !desc.isFile && ev.is_local_copy === true && !ev.was_new
-                        && window.offlineFormFields.getFieldValue(ev.data_fields, f.slug) === undefined;
+                    // This holds after an entry too; the draft keeps the field's name.
+                    // An entry the server does not have yet has no stored value.
+                    desc.isUnknown = !desc.isFile && ev.is_local_copy === true && ev.localStatus !== "new"
+                        && (window.offlineFormFields.getFieldValue(ev.data_fields, f.slug) === undefined
+                            || (ev.unknown_fields || []).includes(f.slug));
                     desc.hintId = desc.isUnknown ? "offline-edit-hint-" + f.slug : null;
                     if (desc.isUnknown) desc.isRequired = false;
                     descriptors.push(window.offlineFormFields.bindFieldValue(desc, values));
@@ -861,7 +864,14 @@
                             continue;
                         }
                         const value = window.offlineFormFields.getFieldValue(this.editValues, f.slug);
-                        if (f.isUnknown && _isBlank(value)) continue;
+                        if (f.isUnknown && _isBlank(value)) {
+                            // Refs #3374: blank means "not specified" here. An entry the
+                            // person removed again leaves the draft, it is no emptied field.
+                            if (window.offlineFormFields.getFieldValue(ev.data_fields, f.slug) !== undefined) {
+                                formData[f.slug] = undefined;
+                            }
+                            continue;
+                        }
                         formData[f.slug] = value;
                     }
                     const dt = this._findDocType(ev.document_type_pk);
@@ -872,6 +882,7 @@
                         documentTypePk: ev.document_type_pk || "",
                         expectedUpdatedAt: ev.updated_at || "",
                         fileMarkers: fileMarkers,
+                        unknownFields: this.editFields.filter((f) => f.isUnknown).map((f) => f.slug),
                     });
                     this.lastSyncPk = ev.pk;
                     this._setEditing(null);

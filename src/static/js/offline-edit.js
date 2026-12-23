@@ -489,6 +489,9 @@
         for (const slug of Object.keys(draft || {})) {
             if (!(slug in values) && _isFormValue(draft[slug])) values[slug] = draft[slug];
         }
+        // Refs #3374: fields whose stored value this device never had. After an
+        // entry such a field looks like any other in the draft, so its name is kept.
+        const unknownFields = new Set([...((draft && existing.data.unknownFields) || []), ...(opts.unknownFields || [])]);
         // Refs #2720: Keep the server's edit permission across the edit. The
         // clean bundle record carries it as ``can_edit``; this envelope replaces
         // that record, so without the copy a background-rejected edit could not
@@ -501,6 +504,7 @@
         const createdAt = previous.createdAt || existingData.createdAt || existingData.created_at || "";
         const data = {
             formData: values,
+            ...(unknownFields.size ? { unknownFields: [...unknownFields] } : {}),
             expectedUpdatedAt: token,
             canEdit: canEdit,
             createdAt: createdAt,

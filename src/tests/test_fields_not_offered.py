@@ -11,7 +11,9 @@ The online tests submit the page the server rendered, as a browser would, so
 they do not depend on how the form states which fields it offered.
 """
 
+import json
 from html.parser import HTMLParser
+from pathlib import Path
 from urllib.parse import urlencode
 
 import pytest
@@ -779,6 +781,20 @@ class TestDeviceTransfer:
 
         assert stored(contact)[slug] == self.values[slug]
         assert stored(contact)["kept"] == "new"
+
+    def test_entry_the_person_removed_again_keeps_the_value(self, client, contact):
+        """The correction form of a draft that never had these fields: entered, saved, emptied, saved.
+
+        ``tests/js/offline-field-not-offered.test.mjs`` records the inputs from the device.
+        """
+        path = Path(__file__).parent / "data" / "removed_entry_replay.json"
+        recorded = json.loads(path.read_text(encoding="utf-8"))
+        assert recorded["entries"].keys() == self.values.keys()
+        Event.objects.filter(pk=contact.pk).update(updated_at=recorded["updated_at"])
+
+        assert_saved(submit(client, self.url, [tuple(pair) for pair in recorded["sent"]], **REPLAY_HEADERS))
+
+        assert stored(contact) == {"kept": "third", **self.values}
 
     def test_draft_without_any_field_changes_nothing(self, client, contact):
         assert_saved(self.send(client, contact, (OFFERED, "")))

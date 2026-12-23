@@ -206,6 +206,13 @@
                         const data = record.data || {};
                         data.expectedUpdatedAt = this.updatedAt;
                         data.formData = _draftValues(formData, data.kind === "workitem");
+                        // The comparison showed these stored values, so emptying one
+                        // later is a decision of the person again (Refs #3374).
+                        if (data.unknownFields) {
+                            data.unknownFields = data.unknownFields.filter(
+                                (slug) => window.offlineFormFields.getFieldValue(this.serverData, slug) === undefined
+                            );
+                        }
                         record.data = data;
                         record.localStatus = "modified";
                         await window.offlineStore.saveOfflineEdit(record);

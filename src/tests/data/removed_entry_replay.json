@@ -1,0 +1,20 @@
+{
+    "updated_at": "2026-11-01T10:00:00+00:00",
+    "entries": {
+        "text": { "entered": "Entered", "removed": "" },
+        "textarea": { "entered": "Entered\nsecond line", "removed": "" },
+        "number": { "entered": "0", "removed": "" },
+        "date": { "entered": "2026-12-02", "removed": "" },
+        "time": { "entered": "10:30", "removed": "" },
+        "link": { "entered": "https://example.org/entered", "removed": "" },
+        "select": { "entered": "b", "removed": "" },
+        "boolean": { "entered": true, "removed": false },
+        "multi-select": { "entered": ["b"], "removed": [] }
+    },
+    "sent": [
+        ["kept", "third"],
+        ["_offered_fields", ""],
+        ["_offered_fields", "kept"],
+        ["expected_updated_at", "2026-11-01T10:00:00+00:00"]
+    ]
+}

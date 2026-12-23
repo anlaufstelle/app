@@ -331,6 +331,8 @@
             // Refs #3316: the values stay the person's own draft after the edit was
             // sent (status "clean"), until a bundle replaces the record.
             is_local_copy: true,
+            // Refs #3374: fields whose stored value this device never had.
+            unknown_fields: data.unknownFields || [],
             last_error: data.lastError || "",
         };
     }
@@ -413,7 +415,8 @@
             priority: fd.priority || "normal",
             item_type: fd.item_type || "task",
             due_date: fd.due_date || "",
-            due_time: fd.due_time || "",
+            // Not named by a draft from before the time existed (Refs #3179, #3374).
+            due_time: fd.due_time,
             remind_at: fd.remind_at || "",
             recurrence: fd.recurrence || "none",
             assigned_to_pk: fd.assigned_to || "",
@@ -500,7 +503,7 @@
                 priority: ov.priority,
                 item_type: ov.item_type,
                 due_date: ov.due_date,
-                due_time: ov.due_time,
+                due_time: ov.due_time ?? wi.due_time,
                 remind_at: ov.remind_at,
                 recurrence: ov.recurrence,
                 assigned_to_pk: ov.assigned_to_pk,

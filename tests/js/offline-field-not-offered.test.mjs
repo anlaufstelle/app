@@ -6,6 +6,7 @@
 // emptied one. Real store, crypto, bundle, replay and components; only the
 // network and the revocation check are replaced. The input name matches the
 // server contract in src/tests/test_fields_not_offered.py.
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Dexie from "dexie";
 
@@ -14,6 +15,11 @@ import { importOfflineStoreModules } from "./_offline_store_modules.mjs";
 const PK_CLIENT = "99999999-9999-4999-8999-999999999999";
 const PK_EVENT = "11111111-1111-4111-8111-111111111111";
 const URL_EDIT = `/events/${PK_EVENT}/edit/`;
+const TASK = {
+    pk: "22222222-2222-4222-8222-222222222222", title: "Call back", item_type: "task", priority: "normal",
+    status: "open", due_date: "2030-01-02", due_time: "09:05", remind_at: "", recurrence: "none",
+    assigned_to_pk: "", updated_at: "2026-11-01T10:00:00+00:00", can_edit: true,
+};
 const OFFERED = "_offered_fields";
 const OPTIONS = [{ slug: "a", label: "A" }, { slug: "b", label: "B" }];
 
@@ -24,6 +30,11 @@ const HIDDEN = [
     { slug: "choices", name: "Choices", field_type: "multi_select", options: OPTIONS },
 ];
 const STORED = { kept: "old", note: "Synthetic value 4711", flag: true, choices: ["a", "b"] };
+// One field of every type; src/tests/test_fields_not_offered.py posts the recorded inputs.
+const RECORDED = JSON.parse(readFileSync("src/tests/data/removed_entry_replay.json", "utf8"));
+const EVERY_TYPE = Object.keys(RECORDED.entries).map((slug) => ({
+    slug, name: slug, field_type: slug.replace("-", "_"), options: OPTIONS,
+}));
 
 const factories = {};
 let person;
@@ -34,7 +45,7 @@ function onLine(value) {
 }
 
 // A copy names the values of the fields it offers, like the server does.
-function savePerson(fields, updatedAt = "2026-11-01T10:00:00+00:00") {
+function savePerson(fields, updatedAt = "2026-11-01T10:00:00+00:00", tasks = []) {
     return store.saveClientBundle({
         generated_at: new Date().toISOString(),
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
@@ -54,7 +65,7 @@ function savePerson(fields, updatedAt = "2026-11-01T10:00:00+00:00") {
             },
         ],
         cases: [],
-        workitems: [],
+        workitems: tasks,
         assignable_users: [],
     });
 }
@@ -70,10 +81,10 @@ function answerWith(answer) {
     return post;
 }
 
-function sentBody(post) {
+function sentBody(post, target = URL_EDIT) {
     expect(post).toHaveBeenCalledTimes(1);
     const [url, options] = post.mock.calls[0];
-    expect(url).toBe(URL_EDIT);
+    expect(url).toBe(target);
     return new URLSearchParams(String(options.body));
 }
 
@@ -117,14 +128,18 @@ async function transfer(answer = saved) {
 
 // The edit is made while the fields are hidden and refused at the first
 // transfer. The copy that arrives in between offers them again.
-async function refusedDraft() {
+async function refusedDraft(fields = HIDDEN) {
     await savePerson([KEPT]);
     await edit({ kept: "first" });
     await transfer(() => refused("max_length"));
-    await savePerson([KEPT, ...HIDDEN]);
+    await savePerson([KEPT, ...fields]);
 }
 
-beforeEach(async () => {
+// A fresh page: every script starts anew, only the database and the key stay.
+async function loadPage() {
+    person?.destroy();
+    person = null;
+    document.body.innerHTML = "";
     vi.resetModules();
     for (const name of ["offlineStore", "offlineEdit", "offlineQueue", "offlineClient", "syncOrchestrator"]) {
         delete window[name];
@@ -156,6 +171,10 @@ beforeEach(async () => {
     // Replay classification assumes a previously validated revocation list.
     store.isRevocationPending = async () => false;
     store.applyClientRevocations = async () => ({ status: "ok" });
+}
+
+beforeEach(async () => {
+    await loadPage();
     for (const table of ["events", "clients", "queue"]) await store.db[table].clear();
 });
 
@@ -260,6 +279,20 @@ describe("the correction form of a refused edit", () => {
         expect(person.editFields.map((field) => field.isUnknown)).toEqual([false, false]);
     });
 
+    it("treats a field as new in an entry the server does not have yet", async () => {
+        // No stored value can exist, so nothing is kept and a required field stays required.
+        onLine(false);
+        await savePerson([KEPT]);
+        const { pk } = await window.offlineEdit.markEventNew(PK_CLIENT, "contact-type", { kept: "first" });
+        await savePerson([KEPT, { ...HIDDEN[0], is_required: true }]);
+        await openPerson();
+        person.startEdit(person.data.events.find((contact) => contact.pk === pk));
+
+        expect(person.editFields.map((field) => [field.slug, field.isUnknown, field.isRequired, field.hintId])).toEqual([
+            ["kept", false, false, null], ["note", false, true, null],
+        ]);
+    });
+
     it("still empties a field the draft had", async () => {
         await savePerson([KEPT, ...HIDDEN]);
         await edit({ kept: "first" });
@@ -267,6 +300,240 @@ describe("the correction form of a refused edit", () => {
         await edit({ note: "" });
 
         expect(sentBody(await transfer()).get("note")).toBe("");
+    });
+});
+
+describe("the correction form of a refused task", () => {
+    const URL_TASK = `/workitems/${TASK.pk}/edit/`;
+    const INPUTS = [
+        "assigned_to", "due_date", "due_time", "expected_updated_at", "item_type", "priority", "recurrence",
+        "remind_at", "title",
+    ];
+
+    async function editTask(values) {
+        onLine(false);
+        await openPerson();
+        const task = person.data.workitems.find((item) => item.pk === TASK.pk);
+        expect(task.can_edit_ui).toBe(true);
+        person.startEditWorkItem(task);
+        const shown = { ...person.wiValues };
+        Object.assign(person.wiValues, values);
+        await person.saveEditWorkItem(task);
+        expect(person.wiError).toBe("");
+        onLine(true);
+        return shown;
+    }
+
+    it("always holds every input, so an emptied one is the person's decision", async () => {
+        await savePerson([KEPT], undefined, [TASK]);
+        await editTask({ title: "First" });
+        await transfer(() => refused("max_length"));
+        await savePerson([KEPT, ...HIDDEN], undefined, [TASK]);
+        await loadPage();
+        expect(await editTask({ due_time: "" })).toMatchObject({ title: "First", due_time: "09:05" });
+
+        const body = sentBody(await transfer(), URL_TASK);
+
+        expect([...body.keys()].sort()).toEqual(INPUTS);
+        expect(body.get("due_time")).toBe("");
+    });
+
+    it("shows the time of the copy if the draft is older than the time field", async () => {
+        const formData = {
+            item_type: "task", title: "First", priority: "normal", due_date: "2030-01-02", remind_at: "",
+            recurrence: "none", assigned_to: "",
+        };
+        await store.saveOfflineEdit({
+            pk: TASK.pk, clientPk: PK_CLIENT, occurredAt: "", localStatus: "modified",
+            data: { kind: "workitem", formData, expectedUpdatedAt: TASK.updated_at, canEdit: true },
+        });
+        await savePerson([KEPT], undefined, [TASK]);
+        const shown = await editTask({ title: "Second" });
+
+        expect(sentBody(await transfer(), URL_TASK).get("due_time")).toBe("09:05");
+        expect(shown).toMatchObject({ title: "First", due_time: "09:05" });
+    });
+});
+
+describe("an entry in such a field that the person removes again", () => {
+    const entered = Object.fromEntries(Object.entries(RECORDED.entries).map(([slug, entry]) => [slug, entry.entered]));
+    const removed = Object.fromEntries(Object.entries(RECORDED.entries).map(([slug, entry]) => [slug, entry.removed]));
+    const draft = async () => (await store.getOfflineEvent(PK_EVENT)).data;
+    const byName = (pairs) => [...pairs].sort((a, b) => (a.join() < b.join() ? -1 : 1));
+
+    it("sends the recorded inputs, none of them for the removed entries", async () => {
+        await refusedDraft(EVERY_TYPE);
+        await edit({ kept: "second", ...entered });
+        await transfer(() => refused("max_length"));
+        await loadPage();
+        await edit({ kept: "third", ...removed });
+
+        expect(byName(sentBody(await transfer()))).toEqual(byName(RECORDED.sent));
+    });
+
+    it.each(EVERY_TYPE)("is not sent as an emptied $slug field", async (field) => {
+        await refusedDraft([field]);
+        await edit({ [field.slug]: entered[field.slug] });
+        await edit({ [field.slug]: removed[field.slug] });
+
+        expect((await draft()).formData).toEqual({ kept: "first" });
+        const body = sentBody(await transfer());
+        expect(body.has(field.slug)).toBe(false);
+        expect(offered(body)).toEqual(["", "kept"]);
+    });
+
+    it("keeps the hint, the entry and the optional input until then", async () => {
+        const fields = EVERY_TYPE.map((field) => ({ ...field, is_required: true }));
+        await refusedDraft(fields);
+        await edit(entered);
+        await transfer(() => refused("max_length"));
+        await loadPage();
+
+        for (let round = 0; round < 2; round += 1) {
+            const contact = await openPerson();
+            person.startEdit(contact);
+            expect({ ...person.editValues }).toEqual({ kept: "first", ...entered });
+            for (const field of person.editFields.slice(1)) {
+                expect([field.slug, field.isUnknown, field.isRequired]).toEqual([field.slug, true, false]);
+                expect(field.hintId).toBe(`offline-edit-hint-${field.slug}`);
+            }
+            // A further refusal and a newer copy change nothing.
+            await transfer(() => refused("max_length"));
+            await savePerson([KEPT, ...fields], "2026-11-01T12:00:00+00:00");
+        }
+    });
+
+    it("sends the entry as long as it stays", async () => {
+        await refusedDraft(EVERY_TYPE);
+        await edit(entered);
+        await transfer(() => refused("max_length"));
+        await loadPage();
+        await edit({ kept: "second" });
+
+        const body = sentBody(await transfer());
+
+        for (const [slug, value] of Object.entries(entered)) {
+            expect([slug, body.getAll(slug)]).toEqual([slug, [value].flat().map(String)]);
+        }
+        expect(offered(body)).toEqual(["", "kept", ...Object.keys(entered)].sort());
+    });
+
+    it("is not sent when the draft was still waiting for its first transfer", async () => {
+        await savePerson([KEPT]);
+        await edit({ kept: "first" });
+        await savePerson([KEPT, ...HIDDEN]);
+        await edit({ note: "entered" });
+        await edit({ note: "" });
+
+        expect(sentBody(await transfer()).has("note")).toBe(false);
+    });
+
+    it("is not sent when the field was missing from the form in between", async () => {
+        await refusedDraft();
+        await edit({ note: "entered" });
+        await savePerson([KEPT]);
+        await edit({ kept: "second" });
+        expect((await draft()).formData).toEqual({ kept: "second", note: "entered" });
+        await savePerson([KEPT, ...HIDDEN]);
+        await edit({ note: "" });
+
+        expect(sentBody(await transfer()).has("note")).toBe(false);
+    });
+
+    it("does not remove what another tab entered in the meantime", async () => {
+        await refusedDraft();
+        onLine(false);
+        const contact = await openPerson(); // shows the field empty
+        person.startEdit(contact);
+        const other = mount("offlineClientView", { pk: PK_CLIENT });
+        other.init();
+        await other.load();
+        other.startEdit(other.data.events[0]);
+        other.editValues.note = "entered";
+        await other.saveEdit(other.data.events[0]);
+        other.destroy();
+        await person.saveEdit(contact);
+
+        expect((await draft()).formData).toEqual({ kept: "first", note: "entered" });
+    });
+
+    it("still sends an emptied field whose value the draft had", async () => {
+        await savePerson([KEPT, HIDDEN[0]]);
+        await edit({ kept: "first" });
+        await transfer(() => refused("max_length"));
+        await savePerson([KEPT, ...HIDDEN]);
+        await edit({ note: "entered", flag: true });
+        await edit({ note: "", flag: false });
+
+        const body = sentBody(await transfer());
+
+        expect([body.get("note"), body.has("flag")]).toEqual(["", false]);
+    });
+
+    it("treats a draft from before the update as before", async () => {
+        await savePerson([KEPT, ...HIDDEN]);
+        await store.saveOfflineEdit({
+            pk: PK_EVENT, clientPk: PK_CLIENT, occurredAt: "", localStatus: "modified",
+            data: {
+                formData: { kept: "first", note: "entered" }, documentTypePk: "contact-type",
+                expectedUpdatedAt: "2026-11-01T10:00:00+00:00",
+            },
+        });
+        await edit({ note: "" });
+
+        expect(sentBody(await transfer()).get("note")).toBe("");
+    });
+
+    it("names the fields only in the encrypted part of the draft", async () => {
+        const output = ["log", "info", "warn", "error"].map((level) => vi.spyOn(console, level));
+        await refusedDraft();
+        await edit({ note: "entered" });
+        await edit({ note: "" });
+
+        const row = await store.db.events.get(PK_EVENT);
+        expect(Object.keys(row).sort()).toEqual(["clientPk", "data", "localStatus", "pk"]);
+        expect(Object.keys(row.data).sort()).toEqual(["ct", "iv", "v"]);
+        expect((await draft()).unknownFields).toEqual(["note", "flag", "choices"]);
+        expect(JSON.stringify(output.flatMap((spy) => spy.mock.calls))).not.toContain("entered");
+    });
+
+    describe("after a conflict", () => {
+        async function resolve(serverValues, action, choice) {
+            await refusedDraft();
+            await edit({ note: "entered" });
+            const answer = { server_state: { data_json: serverValues, updated_at: "2026-11-01T11:00:00+00:00" } };
+            await transfer(() => new Response(JSON.stringify(answer), { status: 409 }));
+            const resolver = mount("conflictResolver", { eventPk: PK_EVENT });
+            resolver.init();
+            await resolver.load();
+            expect(resolver.error).toBe("");
+            for (const row of resolver.diffRows) row.choice = choice;
+            // Refused once more, so that the draft opens in the form again.
+            answerWith(() => refused("max_length"));
+            await resolver[action]();
+            await loadPage();
+        }
+
+        it.each([["keepLocal", "local"], ["keepMerged", "local"], ["keepMerged", "server"]])(
+            "is sent as emptied once the comparison showed the stored value (%s, %s)",
+            async (action, choice) => {
+                await resolve({ kept: "old", note: STORED.note }, action, choice);
+                const contact = await openPerson();
+                person.startEdit(contact);
+                const note = person.editFields.find((field) => field.slug === "note");
+                expect([note.value, note.isUnknown]).toEqual([choice === "server" ? STORED.note : "entered", false]);
+                await edit({ note: "" });
+
+                expect(sentBody(await transfer()).get("note")).toBe("");
+            },
+        );
+
+        it("is not sent if the comparison did not name the field", async () => {
+            await resolve({ kept: "old" }, "keepLocal", "local");
+            await edit({ note: "" });
+
+            expect(sentBody(await transfer()).has("note")).toBe(false);
+        });
     });
 });
 
