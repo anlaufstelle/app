@@ -50,8 +50,9 @@ Rechtsgrundlagen sind Art. 6 Abs. 1 lit. b DSGVO in Verbindung mit § 26 BDSG
 für Zwecke des Beschäftigungsverhältnisses sowie Art. 6 Abs. 1 lit. c DSGVO
 in Verbindung mit Art. 32 und Art. 5 Abs. 2 DSGVO für gesetzliche Nachweis-
 und Sicherheitsmaßnahmen und Art. 6 Abs. 1 lit. f DSGVO für das Audit-Log.
-Soweit eine andere Rechtsgrundlage erforderlich ist, ergänzt die Einrichtung
-sie vor Ausgabe dieser Information.
+Berechtigtes Interesse ist der Nachweis, wer wann auf besonders schutzbedürftige
+Daten zugegriffen oder sie geändert hat. Soweit eine andere Rechtsgrundlage
+erforderlich ist, ergänzt die Einrichtung sie vor Ausgabe dieser Information.
 
 ## 3. Datenkategorien
 
@@ -112,6 +113,10 @@ Beschäftigte haben nach Maßgabe der gesetzlichen Voraussetzungen insbesondere
 Rechte auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung,
 Datenübertragbarkeit und Widerspruch sowie ein Beschwerderecht bei der
 zuständigen Datenschutz-Aufsichtsbehörde.
+
+**Widerspruchsrecht:** Soweit die Verarbeitung auf Art. 6 Abs. 1 lit. f DSGVO
+beruht, können Beschäftigte ihr aus Gründen, die sich aus ihrer besonderen
+Situation ergeben, jederzeit widersprechen (Art. 21 DSGVO).
 
 Anlaufstelle für die Ausübung der Rechte:
 [Kontakt und Verfahren eintragen]

@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- Keine.
+- **Datenschutzdokumente neu erzeugen** (#3255) — Einrichtungen, die Verarbeitungsverzeichnis, Löschkonzept, DSFA oder Informationspflichten für Beschäftigte schon weitergegeben haben, erzeugen sie nach dem Update unter `/gdpr/` neu und geben sie erneut aus.
 
 ### Security
 
@@ -61,7 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Docs
 
-- **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis, Systemansicht und Informationspflichten für Beschäftigte nennen für das Audit-Log dieselben Rechtsgrundlagen, ohne § 80 SGB X. Das Verzeichnis nennt die gespeicherten Angaben einer Anerkennung genauer; die Informationspflichten erklären, dass sie dauerhaft bleibt.
+- **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis, Systemansicht, DSFA und Informationspflichten für Beschäftigte nennen für das Audit-Log dieselben Rechtsgrundlagen, ohne § 80 SGB X. Die Informationspflichten nennen auch berechtigtes Interesse, Widerspruchsrecht und dauerhaft gespeicherte Anerkennungen; das Verzeichnis beschreibt diese genauer.
 - **Hash und Ablage der Datenschutzdokumente** (#3366) — Der Settings-Hash enthält nun auch den Kurznamen, wenn der vollständige Name fehlt, und ändert sich dort einmalig. `generate_dsgvo_package` legt je Lauf ein neues Verzeichnis `gdpr-package-…` an und überschreibt nichts mehr; Skripte müssen die Dateien dort abholen.
 
 ## [0.99.15] - 2026-12-18

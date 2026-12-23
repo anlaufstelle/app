@@ -2,9 +2,13 @@
 
 The record of processing activities (template, section 3.3) and the system
 area view (``vvt.py``) must name the same legal basis for the audit log. The
-reference to § 80 SGB X does not belong to the audit log. The information
-notice for employees (template, section 2) states the legal bases of the
-employee data, including those of the audit log.
+impact assessment (template, section 2.3) states it too, with the same
+wording. The reference to § 80 SGB X does not belong to the audit log.
+
+The information notice for employees states the legal bases of the employee
+data, including those of the audit log, and names the legitimate interest
+right after them (section 2). Section 6 points out the right to object to
+processing based on it in a paragraph of its own.
 """
 
 import re
@@ -27,9 +31,25 @@ EMPLOYEE_LEGAL_BASES = (
     "Art. 5 Abs. 2 DSGVO für gesetzliche Nachweis- und Sicherheitsmaßnahmen und "
     "Art. 6 Abs. 1 lit. f DSGVO für das Audit-Log."
 )
+EMPLOYEE_LEGITIMATE_INTEREST = (
+    "Berechtigtes Interesse ist der Nachweis, wer wann auf besonders schutzbedürftige Daten zugegriffen oder "
+    "sie geändert hat."
+)
 EMPLOYEE_FURTHER_BASIS = (
     "Soweit eine andere Rechtsgrundlage erforderlich ist, ergänzt die Einrichtung sie vor Ausgabe dieser Information."
 )
+EMPLOYEE_RIGHTS = (
+    "Beschäftigte haben nach Maßgabe der gesetzlichen Voraussetzungen insbesondere Rechte auf Auskunft, "
+    "Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch sowie ein "
+    "Beschwerderecht bei der zuständigen Datenschutz-Aufsichtsbehörde."
+)
+EMPLOYEE_RIGHT_TO_OBJECT = (
+    "**Widerspruchsrecht:** Soweit die Verarbeitung auf Art. 6 Abs. 1 lit. f DSGVO beruht, können Beschäftigte "
+    "ihr aus Gründen, die sich aus ihrer besonderen Situation ergeben, jederzeit widersprechen (Art. 21 DSGVO)."
+)
+EMPLOYEE_RIGHTS_CONTACT = "Anlaufstelle für die Ausübung der Rechte: [Kontakt und Verfahren eintragen]"
+
+DSFA_LEGAL_BASIS = f"- **Rechtsgrundlage des Audit-Logs:** {AUDIT_LOG_LEGAL_BASIS}"
 
 
 def _template_section_3_3() -> list[str]:
@@ -44,6 +64,20 @@ def _employee_notice_section_2() -> str:
     match = re.search(r"^## 2\. Zwecke und Rechtsgrundlagen\n(.*?)(?=^## )", text, re.MULTILINE | re.DOTALL)
     assert match, "section 2 of the employee notice not found"
     return " ".join(match.group(1).split())
+
+
+def _employee_notice_section_6() -> list[str]:
+    text = (TEMPLATES / "mitarbeiter_informationspflichten.md").read_text(encoding="utf-8")
+    match = re.search(r"^## 6\. Rechte\n(.*?)(?=^## )", text, re.MULTILINE | re.DOTALL)
+    assert match, "section 6 of the employee notice not found"
+    return [" ".join(paragraph.split()) for paragraph in match.group(1).split("\n\n") if paragraph.strip()]
+
+
+def _dsfa_section_2_3() -> str:
+    text = (TEMPLATES / "dsfa.md").read_text(encoding="utf-8")
+    match = re.search(r"^### 2\.3 Speicherbegrenzung\n(.*?)(?=^### )", text, re.MULTILINE | re.DOTALL)
+    assert match, "section 2.3 of the impact assessment not found"
+    return match.group(1)
 
 
 def _view_legal_basis(language: str) -> str:
@@ -70,5 +104,18 @@ def test_audit_log_does_not_cite_sgb_x_in_either_language():
     assert "SGB X" not in _view_legal_basis("en")
 
 
-def test_employee_notice_states_the_approved_legal_bases():
-    assert f"{EMPLOYEE_LEGAL_BASES} {EMPLOYEE_FURTHER_BASIS}" in _employee_notice_section_2()
+def test_impact_assessment_states_the_approved_legal_basis_once():
+    lines = _dsfa_section_2_3().splitlines()
+
+    assert lines.count(DSFA_LEGAL_BASIS) == 1
+    assert (TEMPLATES / "dsfa.md").read_text(encoding="utf-8").count(AUDIT_LOG_LEGAL_BASIS) == 1
+
+
+def test_employee_notice_names_the_legitimate_interest_between_the_legal_bases():
+    expected = f"{EMPLOYEE_LEGAL_BASES} {EMPLOYEE_LEGITIMATE_INTEREST} {EMPLOYEE_FURTHER_BASIS}"
+
+    assert expected in _employee_notice_section_2()
+
+
+def test_employee_notice_points_out_the_right_to_object_in_its_own_paragraph():
+    assert _employee_notice_section_6() == [EMPLOYEE_RIGHTS, EMPLOYEE_RIGHT_TO_OBJECT, EMPLOYEE_RIGHTS_CONTACT]
