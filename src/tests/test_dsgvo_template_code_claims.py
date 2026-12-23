@@ -566,6 +566,27 @@ def test_vvt_template_names_the_acknowledgement_retention_for_both_chains(facili
     assert "Historien-Redaktion" in audit_deadlines
 
 
+@pytest.mark.django_db
+def test_deletion_concept_section_names_the_permanent_acknowledgement(deletion_concept):
+    section = _flat(_section(deletion_concept, "### 3.3 Audit-Log", "### 3.4"))
+    exemptions = _section(section, "Dauerhaft ausgenommen sind", "Diese Ausnahmen gelten")
+    assert "Anerkennungen von Audit-Kettenbrüchen" in exemptions
+    assert "Diese Ausnahmen gelten auch für die Kette ohne Einrichtung" in section
+    assert "jeder andere Bruch bleibt offen" in section
+
+
+@pytest.mark.django_db
+def test_dpia_storage_limitation_names_the_permanent_acknowledgement(facility):
+    section = _section(render_document("dpia", facility)[0], "### 2.3 Speicherbegrenzung", "### 2.4")
+    row = next(line for line in section.splitlines() if line.startswith("| 7 | Audit-Log |"))
+    permanent = next(sentence for sentence in row.split(". ") if "bleiben dauerhaft" in sentence)
+    assert "Anerkennungen von Audit-Kettenbrüchen" in permanent
+    residual = _section(_flat(section), "**Restrisiko:** Das Audit-Log", "Aufbewahrungs-Job")
+    sentence = next(part for part in residual.split(". ") if part.startswith("Anerkennungen von Audit-Kettenbrüchen"))
+    assert "bleiben dauerhaft" in sentence
+    assert "die anerkennende Person und eine Begründung" in sentence
+
+
 @pytest.mark.architecture
 class TestAuditExemptionDocsNameTheAcknowledgement:
     def test_premise_the_acknowledgement_is_exempt_in_the_code(self):

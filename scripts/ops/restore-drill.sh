@@ -264,8 +264,6 @@ if [[ "$DRILL_FORMAT" == "prod" ]]; then
     # bereitstellen (Diagnose, Ergebnisblock, spaetere Schritte).
     MANIFEST_TIMESTAMP="$BACKUP_SET_TIMESTAMP"
     MANIFEST_DB_SHA256="$BACKUP_SET_DB_SHA256"
-    MANIFEST_MEDIA_SHA256="$BACKUP_SET_MEDIA_SHA256"
-    MANIFEST_HWM_SHA256="$BACKUP_SET_HWM_SHA256"
     MANIFEST_MEDIA_FILE="$(backup_set_media_path "$LATEST_DB")"
     MANIFEST_HWM_FILE="${BACKUP_DIR}/audit_hwm-${BACKUP_TIMESTAMP}.json"
     # Selbstpruefung des Drills zusaetzlich zur Satzbibliothek: die Bibliothek
@@ -624,10 +622,26 @@ fi
 # gruen und widersprach dem Exit-Code des Skripts.
 if [[ "$DRILL_FAILED" -eq 0 && "$DRILL_UNDETERMINED" -eq 0 && ${#DRILL_SKIPPED[@]} -eq 0 ]]; then
     NOTE="Restore-Drill $(date -u +%Y-%m-%dT%H:%MZ) gegen ${LATEST_DB##*/} -> ${DRILL_DB}"
-    if dc exec -T web python manage.py mark_restore_verified --note "$NOTE" --media-scope "$DRILL_MEDIA_SCOPE" >/dev/null 2>&1; then
+    MARK_ERR=$(dc exec -T web python manage.py mark_restore_verified --note "$NOTE" --media-scope "$DRILL_MEDIA_SCOPE" 2>&1 >/dev/null)
+    MARK_RC=$?
+    if [[ "$MARK_RC" -eq 0 ]]; then
         ok "Schritt 7: Restore-Test im AuditLog dokumentiert (mark_restore_verified)"
     else
-        fail "Schritt 7: mark_restore_verified fehlgeschlagen — Compliance-Check bleibt unknown (wahrscheinlich weil der web-Container nicht laeuft oder nicht healthy ist; siehe Runbook)"
+        # Never print the output itself: Compose and Django errors can quote values
+        # from the environment. Known causes and exception names carry none.
+        MARK_HINT=" (wahrscheinlich weil der web-Container nicht laeuft oder nicht healthy ist; siehe Runbook)"
+        MARK_REASON="unknown (exit code ${MARK_RC})"
+        if [[ "$MARK_ERR" == *"unrecognized arguments: --media-scope"* ]]; then
+            MARK_HINT=" (siehe Runbook)"
+            MARK_REASON="the image of the web container does not know --media-scope yet; update it and repeat the drill"
+        elif [[ "$MARK_ERR" == *"is not running"* ]]; then
+            MARK_REASON="the web container is not running"
+        elif [[ "${MARK_ERR##*$'\n'}" =~ ^([A-Za-z_][A-Za-z0-9_.]*(Error|Exception|ImproperlyConfigured))(:|$) ]]; then
+            MARK_HINT=" (siehe Runbook)"
+            MARK_REASON="the command stopped with ${BASH_REMATCH[1]} (exit code ${MARK_RC})"
+        fi
+        fail "Schritt 7: mark_restore_verified fehlgeschlagen — Compliance-Check bleibt unknown${MARK_HINT}"
+        echo "       Reason: ${MARK_REASON}"
     fi
 elif [[ "$DRILL_FAILED" -eq 0 && "$DRILL_UNDETERMINED" -eq 0 ]]; then
     echo "INFO - Schritt 7: kein Compliance-Nachweis geschrieben — ${#DRILL_SKIPPED[@]} Pflichtschritt(e) uebersprungen."

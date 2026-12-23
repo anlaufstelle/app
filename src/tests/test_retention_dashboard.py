@@ -888,6 +888,38 @@ class TestRetentionBulkViews:
             assert p.status == RetentionProposal.Status.DEFERRED
             assert p.deferred_until == target
 
+    def test_bulk_defer_accepts_the_maximum_offered_by_the_form(self, client, lead_user, two_pending_proposals):
+        client.force_login(lead_user)
+        assert 'name="days" min="1" max="365"' in client.get(reverse("core:retention_dashboard")).content.decode()
+
+        resp = client.post(
+            reverse("core:retention_bulk_defer"),
+            {"proposal_ids": [str(p.pk) for p in two_pending_proposals], "days": "365"},
+        )
+
+        assert resp.status_code == 302
+        for p in two_pending_proposals:
+            p.refresh_from_db()
+            assert p.deferred_until == timezone.localdate() + timedelta(days=365)
+
+    @pytest.mark.parametrize("days", ["366", "9999999", "99999999999"])
+    def test_bulk_defer_rejects_more_days_than_the_form_offers(self, client, lead_user, two_pending_proposals, days):
+        """Large values left the date range and ended in a server error (Refs #3313)."""
+        client.force_login(lead_user)
+        resp = client.post(
+            reverse("core:retention_bulk_defer"),
+            {"proposal_ids": [str(p.pk) for p in two_pending_proposals], "days": days},
+            headers={"HX-Request": "true"},
+        )
+
+        assert resp.status_code == 400
+        assert resp.content.decode() == "Zurückstellen ist für höchstens 365 Tage möglich."
+        assert resp["HX-Reswap"] == "none"
+        for p in two_pending_proposals:
+            p.refresh_from_db()
+            assert p.status == RetentionProposal.Status.PENDING
+            assert p.deferred_until is None
+
     def test_bulk_reject_sets_all_to_rejected(self, client, lead_user, two_pending_proposals):
         client.force_login(lead_user)
         resp = client.post(

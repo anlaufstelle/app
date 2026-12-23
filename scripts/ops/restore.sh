@@ -126,7 +126,6 @@ fi
 echo "Prüfe Integrität und Bindung des Backup-Satzes (Manifest, HMAC)..."
 backup_set_load "$MANIFEST_FILE"
 backup_set_verify_artifacts "$BACKUP_FILE" "$MEDIA_FILE"
-MANIFEST_MEDIA_SHA256="$BACKUP_SET_MEDIA_SHA256"
 
 if [[ -n "$MEDIA_FILE" && ! -f "$MEDIA_FILE" ]]; then
     echo "Fehler: Medien-Backup-Datei nicht gefunden: $MEDIA_FILE"
@@ -468,6 +467,22 @@ if [[ -n "$MEDIA_FILE" ]]; then
     checker=$(cat "${SCRIPT_DIR}/lib/check_attachments.py")
     backup_attachment_rows db_psql -d "$RESTORE_DB" \
         | "${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$checker" "$MEDIA_STAGE"
+else
+    # Same rule as step 6 of restore-drill.sh: a set without a media archive is
+    # complete only if the restored database has no attachments (Refs #3342).
+    if ! attachment_rows=$(backup_attachment_rows db_psql -d "$RESTORE_DB"); then
+        echo "ERROR: could not read the attachments of the restored database; not switching over." >&2
+        echo "  The previous database stays active." >&2
+        exit 1
+    fi
+    if [[ -n "$attachment_rows" ]]; then
+        checker=$(cat "${SCRIPT_DIR}/lib/check_attachments.py")
+        if ! "${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$checker" /dev/null <<<"$attachment_rows"; then
+            echo "ERROR: the restored database lists $(wc -l <<<"$attachment_rows") attachment(s), but this backup set has no media archive; not switching over." >&2
+            echo "  The previous database stays active. Restore a set that includes the media archive (*_media.tar.gz.enc)." >&2
+            exit 1
+        fi
+    fi
 fi
 
 # --- Schreibruhe + Umschaltung ---------------------------------------------

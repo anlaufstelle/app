@@ -49,7 +49,12 @@ def _load_splitter():
     spec = importlib.util.spec_from_file_location("e2e_slice_under_test", SCRIPT)
     assert spec is not None and spec.loader is not None, f"Splitter nicht ladbar: {SCRIPT}"
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    # Only ``python -m pytest`` puts the repository root on the path; a bare ``pytest`` does not.
+    sys.path.insert(0, str(REPO_ROOT))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(REPO_ROOT))
     return module
 
 

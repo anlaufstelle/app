@@ -534,6 +534,50 @@ def test_restore_allows_database_only_manifest_without_media_hash(tmp_path: Path
     assert 'printf "%s@" "$MEDIA_ROOT"' not in actions
 
 
+def _run_database_only_restore(tmp_path: Path, **overrides: str) -> tuple[list[str], subprocess.CompletedProcess[str]]:
+    """Restore a set that binds no media archive; return the logged actions."""
+    root, bindir, action_log, db_backup, _ = _make_sandbox(tmp_path)
+    _rewrite_manifest_media_hash(db_backup.with_name("anlaufstelle_2026-09-10_020000.manifest"), None)
+    host_media = tmp_path / "container" / "media"
+    host_media.mkdir(parents=True)
+    env = _base_env(root, bindir, action_log)
+    env |= {"HOST_MEDIA_ROOT": str(host_media), "CONTAINER_MEDIA_ROOT": "/data/media"}
+    if "TEST_ATTACHMENT_QUERY_FAIL" not in overrides:
+        _install_real_media_docker(bindir)
+    result = _run_restore(root, env | overrides, db_backup, None)
+    return action_log.read_text(encoding="utf-8").splitlines(), result
+
+
+def test_restore_without_media_archive_stops_before_the_switch_when_attachments_exist(tmp_path: Path) -> None:
+    actions, result = _run_database_only_restore(
+        tmp_path, ATTACHMENT_ROWS='["facility-123","document.enc"]\n["facility-123","second.enc"]'
+    )
+
+    assert result.returncode == 1, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    assert "the restored database lists 2 attachment(s), but this backup set has no media archive" in result.stderr
+    assert "The previous database stays active" in result.stderr
+    assert "facility-123/document.enc" in result.stderr
+    assert not [line for line in actions if "RENAME TO" in line or "stop web cron" in line]
+    # The recovery database is dropped once more on exit.
+    assert 'DROP DATABASE IF EXISTS "anlaufstelle_restore_' in actions[-1]
+
+
+def test_restore_without_media_archive_stops_when_attachments_cannot_be_read(tmp_path: Path) -> None:
+    actions, result = _run_database_only_restore(tmp_path, TEST_ATTACHMENT_QUERY_FAIL="1")
+
+    assert result.returncode == 1, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    assert "could not read the attachments of the restored database" in result.stderr
+    assert not [line for line in actions if "RENAME TO" in line or "stop web cron" in line]
+
+
+def test_restore_without_media_archive_switches_when_no_attachments_exist(tmp_path: Path) -> None:
+    actions, result = _run_database_only_restore(tmp_path, ATTACHMENT_ROWS="")
+
+    assert result.returncode == 0, f"STDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}"
+    assert [line for line in actions if "RENAME TO" in line]
+    assert "attachment(s)" not in result.stderr
+
+
 def test_restore_rejects_media_with_wrong_manifest_hash_before_database_import(tmp_path: Path) -> None:
     root, bindir, action_log, db_backup, media_backup = _make_sandbox(tmp_path)
     manifest = db_backup.with_name("anlaufstelle_2026-09-10_020000.manifest")

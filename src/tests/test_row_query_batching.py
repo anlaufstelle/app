@@ -123,6 +123,60 @@ class TestTaskCardsRemovedFields:
         assert lead_content.count("Unbound value") == 3
 
 
+class TestCompactTaskCards:
+    """The compact cards of dashboard, client page and focus box read nothing per card."""
+
+    def _make_cards(self, facility, user, person, doc_type, count):
+        today = timezone.localdate()
+        for task in _make_tasks(facility, user, doc_type, count, {"current": "Now", "former": "Before"}):
+            task.client = person
+            task.due_date = today
+            task.remind_at = today
+            task.priority = WorkItem.Priority.URGENT
+            task.recurrence = WorkItem.Recurrence.WEEKLY
+            task.save()
+
+    @pytest.mark.parametrize(
+        ("url_name", "section", "few_cards", "many_cards"),
+        [
+            # The dashboard shows at most three own tasks, the focus box eight.
+            pytest.param("core:dashboard", 'aria-labelledby="dashboard-my-tasks-heading"', 1, 3, id="my-tasks"),
+            pytest.param("core:client_detail", None, 2, 8, id="client-page"),
+            pytest.param("core:zeitstrom_focus_box_partial", None, 2, 8, id="focus-box"),
+        ],
+    )
+    def test_query_count_does_not_grow_with_the_cards(
+        self,
+        client,
+        facility,
+        staff_user,
+        client_identified,
+        task_type,
+        removed_field,
+        url_name,
+        section,
+        few_cards,
+        many_cards,
+    ):
+        url = reverse(url_name, args=[client_identified.pk] if url_name == "core:client_detail" else [])
+
+        def shown_cards(content):
+            if section is not None:
+                content = content.split(section, 1)[1].split("</section>", 1)[0]
+            return content.count('id="workitem-')
+
+        client.force_login(staff_user)
+        self._make_cards(facility, staff_user, client_identified, task_type, few_cards)
+        _count_queries(client, url, {})
+        few, few_content = _count_queries(client, url, {})
+
+        self._make_cards(facility, staff_user, client_identified, task_type, many_cards - few_cards)
+        many, many_content = _count_queries(client, url, {})
+
+        assert (shown_cards(few_content), shown_cards(many_content)) == (few_cards, many_cards)
+        assert many == few
+
+
 SEARCH = "core:search"
 CARD = 'data-testid="event-card-toggle"'
 

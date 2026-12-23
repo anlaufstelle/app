@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 21:57+0100\n"
+"POT-Creation-Date: 2026-12-23 00:21+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -14180,6 +14180,11 @@ msgid "%(count)d Löschvorschlag endgültig freigegeben."
 msgid_plural "%(count)d Löschvorschläge endgültig freigegeben."
 msgstr[0] "%(count)d Löschvorschlag endgültig freigegeben."
 msgstr[1] "%(count)d Löschvorschläge endgültig freigegeben."
+
+#: src/core/views/retention.py:354
+#, python-format
+msgid "Zurückstellen ist für höchstens %(days)d Tage möglich."
+msgstr "Zurückstellen ist für höchstens %(days)d Tage möglich."
 
 #: src/templates/components/_client_autocomplete.html:69
 msgid "Personen werden gesucht …"

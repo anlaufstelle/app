@@ -31,6 +31,9 @@ from core.services.scoping import get_scoped_object
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import HTMXPartialMixin, LeadOrAdminRequiredMixin, htmx_absage
 
+#: Longest deferral; matches ``max`` of the days field in ``dashboard_content.html``.
+MAX_DEFER_DAYS = 365
+
 
 class RetentionDashboardView(LeadOrAdminRequiredMixin, HTMXPartialMixin, View):
     """Retention dashboard showing proposals grouped by category."""
@@ -169,7 +172,7 @@ class _BulkActionMixin(LeadOrAdminRequiredMixin):
         RetentionProposal.Status.PENDING,
         RetentionProposal.Status.DEFERRED,
     )
-    extra_kwargs_fn = None  # Optional: callable(request) -> dict
+    extra_kwargs_fn = None  # Optional: callable(request) -> dict, ValidationError rejects the request
     #: Sperrt die Aktion vorab auch Person und Ereignis je Vorschlag (die
     #: Zielanker der Hold-Anlage)? Nur die Genehmigung prueft den Hold am Ziel.
     lock_targets = False
@@ -245,7 +248,10 @@ class _BulkActionMixin(LeadOrAdminRequiredMixin):
         if not proposals:
             return htmx_absage(_("Keine gültigen Vorschläge gefunden."), status=400)
 
-        extra_kwargs = self.extra_kwargs_fn(request) if self.extra_kwargs_fn else {}
+        try:
+            extra_kwargs = self.extra_kwargs_fn(request) if self.extra_kwargs_fn else {}
+        except ValidationError as exc:
+            return htmx_absage(exc.messages[0], status=400)
         count, skipped = self._apply_per_proposal(proposals, request.user, extra_kwargs)
         self._report_decisions(request, count, skipped)
 
@@ -343,6 +349,10 @@ class RetentionBulkDeferView(_BulkActionMixin, View):
             days = 30
         if days <= 0:
             days = 30
+        if days > MAX_DEFER_DAYS:
+            raise ValidationError(
+                _("Zurückstellen ist für höchstens %(days)d Tage möglich.") % {"days": MAX_DEFER_DAYS}
+            )
         return {"days": days}
 
 

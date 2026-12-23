@@ -33,9 +33,11 @@ from pathlib import Path
 
 import pytest
 
+from tests.test_architecture_guards_safe_markup import tracked_files
+
 pytestmark = pytest.mark.architecture
 
-SRC = Path(__file__).resolve().parent.parent
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 # Alle Namen, unter denen im Projekt uebersetzt wird — inklusive des ueblichen
 # Alias ``_`` (``gettext_lazy as _``). Bewusst namensbasiert: ``xgettext``
@@ -72,9 +74,12 @@ def _called_name(node: ast.Call) -> str | None:
 
 
 def _python_sources() -> list[Path]:
-    return sorted(
-        path for path in SRC.rglob("*.py") if not IGNORED_DIRECTORIES.intersection(path.relative_to(SRC).parts)
-    )
+    """Python files of the whole repository, not only of ``src/`` (Refs #3345)."""
+    return [
+        path
+        for path in tracked_files(REPO_ROOT, "*.py")
+        if not IGNORED_DIRECTORIES.intersection(path.relative_to(REPO_ROOT).parts)
+    ]
 
 
 def _translation_calls_in_fstrings(path: Path) -> list[str]:
@@ -85,8 +90,14 @@ def _translation_calls_in_fstrings(path: Path) -> list[str]:
             continue
         for inner in ast.walk(node):
             if isinstance(inner, ast.Call) and _called_name(inner) in TRANSLATION_CALLABLES:
-                findings.append(f"{path.relative_to(SRC.parent)}:{inner.lineno}: {_called_name(inner)}(...)")
+                findings.append(f"{path.relative_to(REPO_ROOT)}:{inner.lineno}: {_called_name(inner)}(...)")
     return findings
+
+
+def test_guard_reads_sources_outside_src():
+    top_level = {path.relative_to(REPO_ROOT).parts[0] for path in _python_sources()}
+
+    assert {"scripts", "src"} <= top_level
 
 
 def test_no_translation_call_inside_an_fstring_expression():

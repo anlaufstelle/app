@@ -16,6 +16,17 @@ class TimeFilterForm(TailwindFormMixin, forms.ModelForm):
             "end_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Admin and restored exports can store seconds; show them, so that saving
+        # an unchanged time keeps its value (Refs #3353).
+        for name in ("start_time", "end_time"):
+            stored = getattr(self.instance, name)
+            if stored is not None and stored.second:
+                widget = self.fields[name].widget
+                widget.format = "%H:%M:%S"
+                widget.attrs["step"] = "1"
+
     def clean_label(self):
         label = self.cleaned_data["label"]
         existing = TimeFilter.objects.for_facility(self.instance.facility_id).filter(label=label)

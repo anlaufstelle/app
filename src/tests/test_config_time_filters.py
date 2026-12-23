@@ -103,3 +103,40 @@ def test_time_filter_labels_are_unique_only_within_the_facility(client, admin_us
     )
     assert response.status_code == 302
     assert TimeFilter.objects.for_facility(facility).filter(label="Dienst").exists()
+
+
+def test_unchanged_times_keep_their_stored_seconds(client, admin_user, facility):
+    """Admin and restored backups can store seconds; saving another field must not drop them (Refs #3353)."""
+    window = TimeFilter.objects.create(
+        facility=facility, label="Nachtdienst", start_time=time(21, 30, 15), end_time=time(6)
+    )
+    client.force_login(admin_user)
+    edit = reverse("core:config_time_filter_update", args=[window.pk])
+
+    form = client.get(edit).context["form"]
+    shown = {name: form[name].value() for name in form.fields}
+    shown |= {name: form[name].subwidgets[0].data["value"] for name in ("start_time", "end_time")}
+    assert shown["start_time"] == "21:30:15"
+    assert shown["end_time"] == "06:00"
+    # Without step="1" browsers only offer full minutes from the stored value.
+    assert 'step="1"' in str(form["start_time"])
+    assert "step=" not in str(form["end_time"])
+
+    data = {**shown, "is_active": "on", "label": "Spätdienst"}
+    assert client.post(edit, data).status_code == 302
+
+    window.refresh_from_db()
+    assert (window.label, window.start_time, window.end_time) == ("Spätdienst", time(21, 30, 15), time(6))
+    change = AuditLog.objects.get(target_type="TimeFilter", target_id=str(window.pk))
+    assert change.detail["changed_fields"] == ["label"]
+
+
+def test_stored_seconds_can_be_removed(client, admin_user, facility):
+    window = TimeFilter.objects.create(facility=facility, label="Dienst", start_time=time(8, 0, 30), end_time=time(16))
+    client.force_login(admin_user)
+    data = {"label": "Dienst", "start_time": "08:00", "end_time": "16:00", "is_active": "on", "sort_order": 0}
+
+    assert client.post(reverse("core:config_time_filter_update", args=[window.pk]), data).status_code == 302
+
+    window.refresh_from_db()
+    assert window.start_time == time(8)
