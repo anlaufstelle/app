@@ -16,7 +16,13 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
 from core.models import AuditLog, EncryptedTOTPDevice, User
-from core.services.security import build_recovery_token, generate_backup_codes, invite_token_generator, lockout_recovery
+from core.services.security import (
+    build_recovery_token,
+    generate_backup_codes,
+    invite_token_generator,
+    lockout_recovery,
+    remaining_backup_codes,
+)
 from core.services.security.lockout_recovery import consume_recovery_token, verify_recovery_token
 from core.services.security.login_lockout import LOCKOUT_THRESHOLD, is_locked, unlock
 from core.services.security.recovery_mail import unlock_mail_anchor
@@ -97,6 +103,26 @@ class TestLockoutRecoveryUnderProdRole:
         unlock = AuditLog.objects.get(user=user, action=AuditLog.Action.LOGIN_UNLOCK)
         assert unlock.facility_id == facility_a_with_data.pk
         assert unlock.ip_address == "203.0.113.222"
+
+    def test_backup_code_of_a_system_account_stays_valid(
+        self,
+        client,
+        super_admin_user,
+        rls_test_role,  # noqa: F811
+    ):
+        EncryptedTOTPDevice.objects.create(user=super_admin_user, name="authenticator", confirmed=True)
+        code = generate_backup_codes(super_admin_user)[0]
+        before = AuditLog.objects.count()
+
+        with as_rls_role(rls_test_role, facility_id=""):
+            response = client.post(
+                reverse("core:lockout_recovery_backup_code"),
+                {"username": super_admin_user.username, "backup_code": code},
+            )
+
+        assert (response.status_code, response.url) == (302, "/login/?recovered=1")
+        assert remaining_backup_codes(super_admin_user) == 10
+        assert AuditLog.objects.count() == before
 
 
 IP = "192.0.2.19"

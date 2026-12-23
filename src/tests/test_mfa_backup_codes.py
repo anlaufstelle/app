@@ -289,6 +289,34 @@ class TestMFABackupCodesView:
         assert second.status_code == 200
         assert b"aaaa-bbbb" in second.content
 
+    @pytest.mark.parametrize(
+        ("language", "hint", "former"),
+        [
+            (
+                "de",
+                "Die Codes werden nur angezeigt, bis du bestätigst, dass du sie gesichert hast.",
+                "Die Codes werden nur einmal angezeigt.",
+            ),
+            (
+                "en",
+                "The codes are only shown until you confirm that you have saved them.",
+                "The codes are shown only once.",
+            ),
+        ],
+    )
+    def test_the_page_says_how_long_the_codes_are_shown(self, client, staff_user, language, hint, former):
+        """A reload shows them again, so the page must not say "once" (Refs #3365)."""
+        client.force_login(staff_user)
+        session = client.session
+        session["mfa_backup_codes"] = ["aaaa-bbbb"]
+        session.save()
+
+        for _visit in range(2):
+            html = client.get("/mfa/backup-codes/", {"lang": language}).content.decode()
+            assert "aaaa-bbbb" in html
+            assert hint in html
+            assert former not in html
+
     def test_view_redirects_when_no_codes_in_session(self, client, staff_user):
         client.login(username="teststaff", password="testpass123")
         response = client.get("/mfa/backup-codes/")

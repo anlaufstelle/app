@@ -419,7 +419,8 @@
 - TOTP-Code-Generierung im Test: `pyotp` mit gleichem Secret wie QR-Code (Base32-decoded aus `device.bin_key`).
 - Backup-Codes: 22-Zeichen URL-safe Base64 (case-sensitive!) ab Refs #790. Codes im alten Format `xxxx-xxxx` und alle vor der HMAC-Umstellung (Refs #2529) gespeicherten Codes sind ungültig. Eine Klartext-Zeile in der Datenbank ist kein gültiger Code.
 - `MFADisableView` ist `RequireSudoModeMixin` — vor Disable muss Sudo-Mode aktiv sein.
-- `request.user.is_mfa_enforced` = `True`, wenn `User.mfa_required=True` ODER `facility.settings.mfa_enforced_facility_wide=True`.
+- `request.user.is_mfa_enforced` = `True`, wenn `User.mfa_required=True` ODER `facility.settings.mfa_enforced_facility_wide=True` ODER die Rolle 2FA verlangt.
+- Rollenpflicht: Mit `MFA_ENFORCE_PRIVILEGED_ROLES=True` (Produktion) ist 2FA in der Voreinstellung für alle fünf Rollen Pflicht: für `super_admin` und `facility_admin` sofort (`MFA_ENFORCED_ROLES_IMMEDIATE`), für `lead`, `staff` und `assistant` nach einer Übergangsfrist von 30 Tagen (`MFA_ENFORCED_ROLES_GRACE`). In `settings/dev.py`, `settings/test.py`, `settings/demo.py` und `settings/e2e.py` ist die Rollenpflicht aus, im E2E-Stack außer mit `E2E_MFA_ENFORCE_ROLES=1`.
 
 ---
 
@@ -580,10 +581,10 @@
 - Session bleibt `mfa_verified=False`.
 - AuditLog: neuer `MFA_FAILED`-Eintrag mit `detail.event="mfa_token_invalid"`, `detail.mode="backup"`.
 - `device.throttle_increment()` wurde aufgerufen — wiederholte Misses verzögern weitere Verifies (django-otp ThrottlingMixin).
-- `verify_backup_code` returnt `False`, da `device.token_set.filter(token__in=[hashed, token]).first()` kein Match findet (Token wurde gelöscht).
+- `verify_backup_code` gibt `False` zurück: `device.token_set.filter(token=_hash_code(token)).delete()` löscht keine Zeile, weil der Code schon verbraucht ist.
 
 **DSGVO/Security-Note:**
-- Single-use ist Pflicht: Refs #790 — Match in EINER Query gegen Hash UND Cleartext (Legacy), aber Treffer wird direkt deleted.
+- Single-use ist Pflicht: Verglichen wird nur der HMAC-Wert der Eingabe, nie ein Klartext. Das Löschen der Zeile entscheidet, ob der Code gilt; bei zwei gleichzeitigen Eingaben gewinnt deshalb genau eine (Refs #2110).
 
 **Status:** ☐ Offen
 
@@ -631,7 +632,7 @@
 |---------|-------|---------|--------|-----|
 | MFA | fachkraft (`miriam`) | C/F/S | ⚪ | `test_mfa_setup_flow.py` |
 
-**Voraussetzung:** ENT-MFA-01; `is_mfa_enforced=False` (kein User-Flag, kein facility-weiter Zwang).
+**Voraussetzung:** ENT-MFA-01; `is_mfa_enforced=False` (kein User-Flag, kein facility-weiter Zwang, keine Rollenpflicht).
 
 **Vorbereitung:**
 - Login + MFA-Verify.
@@ -639,18 +640,19 @@
 
 **Schritte:**
 1. `/mfa/settings/` öffnen.
-2. Button „2FA deaktivieren" klicken → POST auf `/mfa/disable/`.
-3. Erste Reaktion: `RequireSudoModeMixin` redirected auf `/sudo/?next=/mfa/disable/`.
-4. Auf `/sudo/` Pwd `anlaufstelle2026` eingeben → Submit.
-5. Redirect zurück auf `/mfa/disable/` (POST).
-6. MFA-Disable-Action wird ausgeführt.
-7. Versuch B: User mit `is_mfa_enforced=True` versucht Disable.
+2. „2FA deaktivieren" klicken → GET auf `/mfa/disable/`.
+3. Erste Reaktion: `RequireSudoModeMixin` leitet auf `/sudo/` weiter, Rücksprungziel `/mfa/disable/`.
+4. Auf `/sudo/` Pwd `anlaufstelle2026` und einen aktuellen TOTP-Code (oder einen unbenutzten Backup-Code) eingeben → Submit.
+5. Redirect zurück auf `/mfa/disable/` (GET): Die Bestätigungsseite erscheint, noch ist nichts geändert.
+6. „Deaktivierung bestätigen" klicken → POST auf `/mfa/disable/`.
+7. Versuch B: User mit `is_mfa_enforced=True` und aktivem Sudo-Mode öffnet `/mfa/settings/` und ruft `/mfa/disable/` direkt auf (GET, danach POST).
 
 **Erwartetes Ergebnis:**
-- Schritt 6: `TOTPDevice.objects.filter(user=miriam).delete()` löscht alle Devices, `request.session.pop("mfa_verified")`. Redirect `/mfa/settings/`. Status zeigt „2FA nicht aktiv". Success-Message: „Zwei-Faktor-Authentifizierung deaktiviert."
+- Schritt 5: Die Seite nennt Authenticator-Geräte, Passkeys und Backup-Codes, die entfernt werden, und sagt, dass andere angemeldete Geräte abgemeldet werden. Wer sie verlässt, behält die 2FA.
+- Schritt 6: `disable_mfa` löscht alle TOTP-Geräte, Passkeys und Backup-Codes von `miriam`; `mfa_verified` ist aus der Session entfernt. Redirect `/mfa/settings/` mit „Zwei-Faktor-Authentifizierung deaktiviert." und „Andere angemeldete Geräte wurden abgemeldet.". Status: „Zwei-Faktor-Authentifizierung ist derzeit nicht aktiv.".
 - AuditLog: `MFA_DISABLED` mit `detail.event="mfa_disabled"` und der Zahl der entfernten Backup-Codes (`detail.backup_codes_removed`).
 - Rate-Limit `RATELIMIT_MUTATION` (Default: 60/h) auf `MFADisableView.post`.
-- Versuch B: Error-Message „Zwei-Faktor-Authentifizierung ist für dein Konto verpflichtend.", Redirect auf `/mfa/settings/`, Devices unverändert. Kein AuditLog `MFA_DISABLED`.
+- Versuch B: `/mfa/settings/` zeigt „2FA deaktivieren" nicht. GET und POST leiten auf `/mfa/settings/` um, der POST mit der Error-Message „Zwei-Faktor-Authentifizierung ist für dein Konto verpflichtend."; Devices unverändert. Kein AuditLog `MFA_DISABLED`.
 
 **DSGVO/Security-Note:**
 - `RequireSudoModeMixin` (Refs #683) erzwingt Re-Auth — gestohlene Session reicht nicht.
@@ -683,7 +685,7 @@
 - Nach erfolgreichem Setup (analog ENT-MFA-01) wird der reguläre Flow fortgesetzt.
 
 **DSGVO/Security-Note:**
-- Property `User.is_mfa_enforced` aggregiert User- und Facility-Flags (`mfa_required=True ODER facility.settings.mfa_enforced_facility_wide=True`).
+- Property `User.is_mfa_enforced` vereint User-Flag, Facility-Flag und Rollenpflicht (siehe Kopf des Bereichs).
 
 **Status:** ☐ Offen
 

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 17:41+0100\n"
+"POT-Creation-Date: 2026-12-23 18:10+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -5168,10 +5168,6 @@ msgstr "Backup codes"
 #: src/templates/auth/mfa_backup_codes.html:8
 msgid "Backup-Codes für 2FA"
 msgstr "2FA backup codes"
-
-#: src/templates/auth/mfa_backup_codes.html:13
-msgid "Die Codes werden nur einmal angezeigt."
-msgstr "The codes are shown only once."
 
 #: src/templates/auth/mfa_backup_codes.html:14
 msgid "Bewahre sie so sicher auf wie dein Passwort."
@@ -19866,3 +19862,8 @@ msgstr "The end value is less than the start value."
 
 msgid "Es wurde nichts übernommen: Gleichzeitig wurde etwas anderes in der Einrichtung geändert. Bitte versuchen Sie es erneut."
 msgstr "Nothing was applied: something else in the facility was changed at the same time. Please try again."
+
+#: src/templates/auth/mfa_backup_codes.html:13
+msgid ""
+"Die Codes werden nur angezeigt, bis du bestätigst, dass du sie gesichert hast."
+msgstr "The codes are only shown until you confirm that you have saved them."

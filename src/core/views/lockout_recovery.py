@@ -251,13 +251,20 @@ class _BackupCodeForm(forms.Form):
     )
 
 
+class _NeverLockedError(Exception):
+    """``unlock`` has nothing to do for this account; undoes the use of its backup code."""
+
+
 # Refs #2391: a valid code switches the database context to the account it
 # belongs to; a signed-in session gets a notice instead.
 @method_decorator(ratelimit(key="ip", rate="5/m", method=UNSAFE, block=True), name="dispatch")
 @method_decorator(ratelimit(key=_login_username_key, rate="10/h", method=UNSAFE, block=True), name="dispatch")
 @method_decorator(anonymous_session_required, name="dispatch")
 class LockoutRecoveryBackupCodeView(FormView):
-    """User + MFA-Backup-Code -> LOGIN_UNLOCK + BACKUP_CODES_USED (Refs #869, Var. C)."""
+    """User + MFA-Backup-Code -> LOGIN_UNLOCK + BACKUP_CODES_USED (Refs #869, Var. C).
+
+    An account that is never locked keeps its code and gets neither entry (Refs #3365).
+    """
 
     template_name = "auth/lockout_recovery_backup_code.html"
     form_class = _BackupCodeForm
@@ -269,24 +276,34 @@ class LockoutRecoveryBackupCodeView(FormView):
         username = form.cleaned_data["username"]
         code = form.cleaned_data["backup_code"]
         user = User.objects.filter(username=username, is_active=True).first()
-        # The code is used up only together with the unlock and both entries (Refs #3365).
-        if user is not None and verify_backup_code(
-            user, code, throttle_failures=False, require_confirmed_factor=True, on_used=partial(self._unlock, user)
-        ):
+        if user is not None and self._code_is_right(user, code):
             return HttpResponseRedirect("/login/?recovered=1")
 
         # Anti-Enumeration: gleicher Fehler, egal ob User existiert oder Code falsch ist.
         form.add_error(None, _("Code ungültig oder Konto nicht gefunden."))
         return self.form_invalid(form)
 
+    def _code_is_right(self, user: User, code: str) -> bool:
+        """Check the code; it is used up only together with the unlock and both entries (Refs #3365)."""
+        try:
+            return verify_backup_code(
+                user, code, throttle_failures=False, require_confirmed_factor=True, on_used=partial(self._unlock, user)
+            )
+        except _NeverLockedError:
+            # The code is right and stays valid. The answer is the usual one,
+            # so it does not tell which accounts are never locked.
+            return True
+
     def _unlock(self, user: User) -> None:
         _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
-        unlock_user(
+        entry = unlock_user(
             user,
             unlocked_by=None,
             ip_address=get_client_ip(self.request),
             trigger="backup_code",
         )
+        if entry is None:
+            raise _NeverLockedError
         log_audit_event(
             self.request,
             AuditLog.Action.BACKUP_CODES_USED,

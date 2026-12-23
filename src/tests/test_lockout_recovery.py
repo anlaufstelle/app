@@ -20,11 +20,12 @@ from django.core import mail
 from django.core.mail.backends.base import BaseEmailBackend
 from django.db import close_old_connections, connection
 from django.test import Client as DjangoTestClient
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core.models import AuditLog, EncryptedTOTPDevice
+from core.models import AuditLog, EncryptedTOTPDevice, User
 from core.services.security import generate_backup_codes, is_locked, remaining_backup_codes
 from tests.test_rls_functional import (  # noqa: F401
     as_rls_role,
@@ -442,6 +443,67 @@ class TestBackupCodeRecovery:
         assert remaining_backup_codes(staff_user) == 9
         assert is_locked(staff_user) is False
         assert sorted(entries.values_list("action", flat=True)) == sorted(written)
+
+    @pytest.mark.parametrize("assigned", [True, False], ids=["assigned", "unassigned"])
+    def test_a_code_of_a_system_account_stays_valid(self, client, super_admin_user, facility, assigned):
+        """There is never a lock to remove, so the code is neither used up nor recorded as used (Refs #3365)."""
+        if assigned:
+            super_admin_user.facility = facility
+            super_admin_user.save()
+        EncryptedTOTPDevice.objects.create(user=super_admin_user, name="test", confirmed=True)
+        code = generate_backup_codes(super_admin_user)[0]
+        data = {"username": super_admin_user.username, "backup_code": code}
+        before = AuditLog.objects.count()
+
+        for _attempt in range(2):
+            response = client.post(reverse("core:lockout_recovery_backup_code"), data)
+            assert (response.status_code, response.url) == (302, "/login/?recovered=1")
+
+        assert remaining_backup_codes(super_admin_user) == 10
+        assert super_admin_user.staticdevice_set.get().last_used_at is None
+        assert AuditLog.objects.count() == before
+
+        client.force_login(super_admin_user)
+        client.post(reverse("mfa_verify"), {"mode": "backup", "token": code})
+        assert client.session["mfa_verified"] is True
+        assert remaining_backup_codes(super_admin_user) == 9
+
+    def test_the_answers_do_not_tell_a_system_account_from_another(self, client, super_admin_user, staff_user):
+        """Right and wrong code get the same status, headers and page for both accounts (Refs #3365)."""
+
+        def answers(user):
+            EncryptedTOTPDevice.objects.create(user=user, name="test", confirmed=True)
+            seen = []
+            for code in (generate_backup_codes(user)[0], "A" * 22):
+                data = {"username": user.username, "backup_code": code}
+                with CaptureQueriesContext(connection) as queries:
+                    response = DjangoTestClient().post(reverse("core:lockout_recovery_backup_code"), data)
+                html = response.content.decode().replace(user.username, "").replace(code, "")
+                html = re.sub(r'name="csrfmiddlewaretoken" value="[^"]*"', "", html)
+                headers = {name: re.sub(r"nonce-[^']*", "", value) for name, value in response.headers.items()}
+                headers.pop("Content-Length", None)
+                seen.append(
+                    (response.status_code, headers, sorted(response.cookies), re.sub(r'nonce="[^"]*"', "", html))
+                )
+            return seen, len(queries)
+
+        assert answers(super_admin_user) == answers(staff_user)
+
+    @pytest.mark.parametrize("role", [role for role in User.Role if role != User.Role.SUPER_ADMIN])
+    def test_a_code_of_any_other_role_is_used_up_without_a_lock(self, client, staff_user, role):
+        staff_user.role = role
+        staff_user.save()
+        EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
+        code = generate_backup_codes(staff_user)[0]
+        assert is_locked(staff_user) is False
+
+        data = {"username": staff_user.username, "backup_code": code}
+        response = client.post(reverse("core:lockout_recovery_backup_code"), data)
+
+        assert (response.status_code, response.url) == (302, "/login/?recovered=1")
+        assert remaining_backup_codes(staff_user) == 9
+        for action in (AuditLog.Action.LOGIN_UNLOCK, AuditLog.Action.BACKUP_CODES_USED):
+            assert AuditLog.objects.filter(user=staff_user, action=action).count() == 1
 
     def test_unknown_user_renders_same_invalid_response(self, client, db):
         # Anti-Enumeration: gleiche Antwort wie falscher Code.
