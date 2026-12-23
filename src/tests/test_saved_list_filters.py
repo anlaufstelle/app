@@ -672,7 +672,9 @@ def test_a_filter_is_not_saved_without_its_shift(client, facility, staff_user, k
 
     assert not opened.context["valid"]
     assert saved.status_code == 400
-    assert saved.context["form"].non_field_errors() == ["Dieser Filter muss angepasst werden."]
+    assert saved.context["form"].non_field_errors() == [
+        "Nicht mehr verfügbare Bedingungen: Schicht. Es wurde nichts gespeichert."
+    ]
     assert not SavedListFilter.objects.exists()
 
 

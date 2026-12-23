@@ -14,6 +14,7 @@ from django.db.models import F
 from django.http import Http404, HttpResponse, HttpResponseRedirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
 from core import nav
 from core.models import Case, Client, DocumentType, FieldTemplate, SavedListFilter
@@ -45,8 +46,110 @@ def with_query(url, params):
     return url + ("&" if "?" in url else "?") + urlencode(params, doseq=True) if params else url
 
 
+# What the refusal calls a missing condition, in the order of the message. A name tells the
+# kind only: a title or an ID would show a record the person may not read.
+CONDITION_LABELS = {
+    "stage": gettext_lazy("Kontaktstufe"),
+    "age": gettext_lazy("Altersgruppe"),
+    "status": gettext_lazy("Status"),
+    "category": gettext_lazy("Kategorie"),
+    "field_type": gettext_lazy("Feldtyp"),
+    "is_active": gettext_lazy("Status"),
+    "range": gettext_lazy("Zeitraum"),
+    "date_from": gettext_lazy("Zeitraum"),
+    "date_to": gettext_lazy("Zeitraum"),
+    "doc_type": gettext_lazy("Dokumentationstyp"),
+    "client": gettext_lazy("Person"),
+    "case": gettext_lazy("Fall"),
+    "time_filter": gettext_lazy("Schicht"),
+    "created_by": gettext_lazy("Erfassendes Konto"),
+    "doc_type.not": gettext_lazy("Ausgeschlossener Dokumentationstyp"),
+    "created_by.not": gettext_lazy("Ausgeschlossenes Konto"),
+    "anonymous": gettext_lazy("Anonym"),
+    "created_via": gettext_lazy("Erfassungsweg"),
+    "active_bans": gettext_lazy("Gültiges Hausverbot"),
+    "e.doc_type": gettext_lazy("Kontakt-Eintrag"),
+    "e.not": gettext_lazy("Kontakt-Eintrag"),
+    "e.date_from": gettext_lazy("Kontakt-Eintrag"),
+    "e.date_to": gettext_lazy("Kontakt-Eintrag"),
+}
+PERSON_AND_CASE_CONDITIONS = ("doc_type", "e.doc_type", "e.not", "e.date_from", "e.date_to")
+LIST_CONDITIONS = {
+    "events": (
+        *PERIOD_KEYS,
+        *("doc_type", "client", "case", "time_filter", "created_by", "doc_type.not", "created_by.not"),
+        *("anonymous", "created_via", "active_bans"),
+    ),
+    "clients": ("stage", "age", "active_bans", *PERSON_AND_CASE_CONDITIONS),
+    "cases": ("status", *PERSON_AND_CASE_CONDITIONS),
+    "knowledge": (*PERIOD_KEYS, "status", "category", "doc_type"),
+    "field_templates": ("field_type", "is_active"),
+}
+# Field conditions of a list and the type they belong to.
+FIELD_TYPE_KEYS = {"f.": "doc_type", "e.f.": "e.doc_type"}
+FIELD_PREFIXES = tuple(FIELD_TYPE_KEYS)
+
+
 class SavedFilterConflictError(Exception):
     """The definition changed since the form was opened."""
+
+
+class MissingConditionsError(ValidationError):
+    """Chosen conditions cannot be resolved; ``missing`` maps their parameters to the lost values.
+
+    Deleted, foreign and unreadable records get the same answer (#3354).
+    """
+
+    def __init__(self, kind, missing):
+        self.missing = missing
+        super().__init__(
+            _("Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gespeichert.")
+            % {"conditions": missing_condition_names(kind, missing)}
+        )
+
+
+def missing_condition_names(kind, missing):
+    labels = CONDITION_LABELS
+    if kind in EXTENDED_LISTS:
+        labels = {
+            key: _("Zeitraum") if field.date else field.label
+            for key, field in EXTENDED_LISTS[kind].saved_filters.items()
+        }
+    names = [str(label) for key, label in labels.items() if key in missing]
+    if any(key.startswith(FIELD_PREFIXES) for key in missing):
+        names.append(_("Feld"))
+    return ", ".join(dict.fromkeys(names))
+
+
+def merge_missing(first, second):
+    return {key: first.get(key, set()) | second.get(key, set()) for key in {**first, **second}}
+
+
+def _refusal(kind, missing):
+    if missing:
+        return MissingConditionsError(kind, missing)
+    return ValidationError(_("Dieser Filter muss angepasst werden."))
+
+
+def _missing_conditions(params, state, keys):
+    missing = {}
+    for key in keys:
+        lost = set(_values(params, key)) - {""}
+        kept = state.get(key)
+        # Several choices are kept one by one; a single value may be stored in a normalized form.
+        lost = lost - set(kept) if isinstance(kept, list) else set() if kept else lost
+        if lost:
+            missing[key] = lost
+    return missing
+
+
+def without_conditions(query, missing):
+    """The query of the same list without the values of *missing*."""
+    query = query.copy()
+    for key, lost in missing.items():
+        if rest := [value for value in query.pop(key, []) if value and value not in lost]:
+            query.setlist(key, rest)
+    return query
 
 
 def _check_access(facility, user, kind):
@@ -97,10 +200,42 @@ def decode_definition(saved):
 
 
 def restore_saved_definition(saved, kind, facility, user):
+    return check_saved_definition(saved, kind, facility, user)[:2]
+
+
+def check_saved_definition(saved, kind, facility, user):
     definition = decode_definition(saved)
-    state, valid = restore_definition(definition, kind, facility, user)
+    state, valid, missing = check_definition(definition, kind, facility, user)
     is_view = isinstance(definition, dict) and definition.get("version") == 2
-    return state, valid and saved.is_view == is_view
+    if saved.is_view != is_view:
+        return state, False, {}
+    return state, valid, missing
+
+
+def lost_saved_conditions(request, kind):
+    """What the loaded filter lost and the request does not replace; None while it is complete.
+
+    The list leaves such a condition out of its links. Without this check, saving from there
+    would silently cover more records.
+    """
+    if not request.GET.get("saved"):
+        return None
+    facility, user = list_facility(request, kind), request.user
+    saved = read_saved_filter(facility, user, kind, request.GET["saved"])
+    _state, valid, missing = check_saved_definition(saved, kind, facility, user)
+    if valid or not missing:
+        return None
+    definition = decode_definition(saved)
+    stored = (definition["filters"] if saved.is_view else definition)["params"]
+    chosen = resolve_list_filter_state(kind, request.GET, facility, user)
+
+    def replaced(key):
+        if prefix := next((prefix for prefix in FIELD_PREFIXES if key.startswith(prefix)), None):
+            type_key = FIELD_TYPE_KEYS[prefix]
+            return chosen.get(type_key) not in (None, stored.get(type_key))
+        return key in chosen and not isinstance(chosen[key], list)
+
+    return {key: lost for key, lost in missing.items() if not replaced(key)}
 
 
 def dashboard_pinned_views(facility, user):
@@ -209,32 +344,40 @@ def _field_blocks(params, facility, user, *, kind=None):
         yield prefix, filterable_fields(document_type, user)
 
 
+def _without_inactive_types(state, facility):
+    for key, prefix in [("doc_type", "f."), ("e.doc_type", "e.")]:
+        if (
+            state.get(key)
+            and not DocumentType.objects.for_facility(facility).filter(pk=state[key], is_active=True).exists()
+        ):
+            state = {name: value for name, value in state.items() if name != key and not name.startswith(prefix)}
+    return state
+
+
 def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     resolved = resolve_list_filter_state(kind, params, facility, user)
     if _has_reversed_period(resolved):
         raise ValidationError(_("Dieser Filter muss angepasst werden."))
+    if kind == "events":
+        # The contacts list still filters by a deactivated type, a saved filter does not.
+        resolved = _without_inactive_types(resolved, facility)
     state = _relative_params(resolved)
     if kind in EXTENDED_LISTS:
         fields = EXTENDED_LISTS[kind].saved_filters
         meta = {"q", "sort", "saved", "adjust_saved", "saved_revision", "no_default", "page", "definition_kind", "cols"}
-        if any(params.get(key) and (key not in fields or key not in state) for key in set(params) - meta):
+        if any(params.get(key) and key not in fields for key in set(params) - meta):
             raise ValidationError(_("Dieser Filter muss angepasst werden."))
+        if missing := _missing_conditions(params, state, fields):
+            raise MissingConditionsError(kind, missing)
         return {"version": 1, "params": state, "fields": []}
-    filter_keys = {"stage", "age", "status", "field_type", "is_active", "doc_type", "e.doc_type", "e.not"}
-    if kind == "knowledge":
-        filter_keys.add("category")
-        if any(params.get(key) and key not in resolved for key in PERIOD_KEYS):
-            raise ValidationError(_("Dieser Filter muss angepasst werden."))
-    if kind == "events":
-        # A shift that is gone since the list was shown must not turn into "every shift" (#3354).
-        filter_keys.add("time_filter")
-    filter_keys.update(
+    keys = [*LIST_CONDITIONS[kind]]
+    keys += [
         key
         for key in params
-        if key.startswith(("f.", "e.f.")) and key not in ("f.doc_type_origin", "e.f.doc_type_origin")
-    )
+        if key.startswith(FIELD_PREFIXES) and key not in ("f.doc_type_origin", "e.f.doc_type_origin")
+    ]
     marker = params.get("f.doc_type_origin")
     if (
         kind in ("clients", "cases")
@@ -243,16 +386,10 @@ def make_definition(kind, params, facility, user):
         and "doc_type" not in state
         and resolve_list_filter_state(kind, {"doc_type": marker}, facility, user).get("doc_type") == marker
     ):
-        filter_keys.discard("doc_type")
-    if any(any(_values(params, key)) and key not in state for key in filter_keys):
-        raise ValidationError(_("Dieser Filter muss angepasst werden."))
-    if any(
-        key.startswith(("f.", "e.f."))
-        and key.endswith(".not")
-        and set(_values(params, key)) - {""} != set(_values(state, key))
-        for key in params
-    ):
-        raise ValidationError(_("Dieser Filter muss angepasst werden."))
+        keys.remove("doc_type")
+    # Without a condition that is gone the filter would silently cover more records (#3354).
+    if missing := _missing_conditions(params, resolved, keys):
+        raise MissingConditionsError(kind, missing)
     fields = []
     for prefix, available in _field_blocks(state, facility, user, kind=kind):
         for field in available:
@@ -273,12 +410,20 @@ def make_definition(kind, params, facility, user):
 
 def restore_definition(definition, kind, facility, user, *, today=None):
     """Return only readable conditions, and separately whether ALL survived."""
+    return check_definition(definition, kind, facility, user, today=today)[:2]
+
+
+def check_definition(definition, kind, facility, user, *, today=None):
+    """Like ``restore_definition``, and also the missing conditions (see ``MissingConditionsError``).
+
+    These stay empty for a definition that is broken in any other way.
+    """
     _check_access(facility, user, kind)
     if isinstance(definition, dict) and definition.get("version") == 2:
         if not isinstance(definition.get("filters"), dict) or definition["filters"].get("version") != 1:
-            return {}, False
-        state, valid = restore_definition(definition.get("filters"), kind, facility, user, today=today)
-        return state, valid and valid_view_definition(definition, kind, facility, user)
+            return {}, False, {}
+        state, valid, missing = check_definition(definition["filters"], kind, facility, user, today=today)
+        return state, valid and valid_view_definition(definition, kind, facility, user), missing
     if (
         not isinstance(definition, dict)
         or definition.get("version") != 1
@@ -286,7 +431,7 @@ def restore_definition(definition, kind, facility, user, *, today=None):
         or not isinstance(definition["params"], dict)
         or not isinstance(definition["fields"], list)
     ):
-        return {}, False
+        return {}, False, {}
     params = definition["params"].copy()
     if any(
         not isinstance(key, str)
@@ -301,21 +446,22 @@ def restore_definition(definition, kind, facility, user, *, today=None):
         )
         for key, value in params.items()
     ):
-        return {}, False
+        return {}, False, {}
     if "q" in params or any(key.startswith(("f.", "e.f.")) for key in params):
-        return {}, False
+        return {}, False, {}
     if kind in EXTENDED_LISTS:
         resolved = resolve_list_filter_state(kind, params, facility, user)
-        return resolved, not definition["fields"] and set(definition) == {
-            "version",
-            "params",
-            "fields",
-        } and resolved == params and not _has_reversed_period(resolved)
+        fields = EXTENDED_LISTS[kind].saved_filters
+        if definition["fields"] or set(params) - set(fields):
+            return resolved, False, {}
+        valid = resolved == params and not _has_reversed_period(resolved)
+        return resolved, valid, _missing_conditions(params, resolved, fields)
     available = {
         prefix: {str(field.pk): field for field in fields}
         for prefix, fields in _field_blocks(params, facility, user, kind=kind)
     }
-    valid = True
+    broken = False
+    missing = {}
     seen = set()
     for entry in definition["fields"]:
         if (
@@ -325,30 +471,33 @@ def restore_definition(definition, kind, facility, user, *, today=None):
             or not isinstance(entry["prefix"], str)
             or not isinstance(entry["conditions"], dict)
         ):
-            valid = False
+            broken = True
             continue
         field = available.get(entry["prefix"], {}).get(entry["id"])
         identity = (entry["prefix"], entry["id"])
-        if field is None or identity in seen or field.field_type != entry["type"] or not entry["conditions"]:
-            valid = False
+        if entry["prefix"] not in FIELD_PREFIXES or identity in seen or not entry["conditions"]:
+            broken = True
+            continue
+        if field is None or field.field_type != entry["type"]:
+            # Its name in the query is unknown now; the prefix is enough to call it a field.
+            missing[entry["prefix"]] = set()
             continue
         seen.add(identity)
         for suffix, value in entry["conditions"].items():
             if suffix not in ("", ".min", ".max", ".from", ".to", ".not") or not (
                 isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value)
             ):
-                valid = False
+                broken = True
                 continue
             params[entry["prefix"] + field.slug + suffix] = value
     resolved = resolve_list_filter_state(kind, params, facility, user, today=today)
-    for key, prefix in [("doc_type", "f."), ("e.doc_type", "e.")]:
-        if (
-            resolved.get(key)
-            and not DocumentType.objects.for_facility(facility).filter(pk=resolved[key], is_active=True).exists()
-        ):
-            resolved = {name: value for name, value in resolved.items() if name != key and not name.startswith(prefix)}
-    valid = valid and _relative_params(resolved) == _canonical_values(params) and not _has_reversed_period(resolved)
-    return resolved, valid
+    resolved = _without_inactive_types(resolved, facility)
+    valid = not broken and not missing and _relative_params(resolved) == _canonical_values(params)
+    valid = valid and not _has_reversed_period(resolved)
+    if broken:
+        return resolved, False, {}
+    keys = [*LIST_CONDITIONS[kind], *(key for key in params if key.startswith(FIELD_PREFIXES))]
+    return resolved, valid, missing | _missing_conditions(params, resolved, keys)
 
 
 def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=None, name=None, definition=None):
@@ -432,8 +581,10 @@ def mutate_saved_filter(facility, user, kind, operation, *, pk=None, revision=No
         is_view = isinstance(definition, dict) and definition.get("version") == 2
         if operation in ("overwrite", "copy") and saved.is_view != is_view:
             raise ValidationError(_("Filter und Ansichten müssen getrennt gespeichert werden."))
-        if operation in ("create", "overwrite", "copy") and not restore_definition(definition, kind, facility, user)[1]:
-            raise ValidationError(_("Dieser Filter muss angepasst werden."))
+        if operation in ("create", "overwrite", "copy"):
+            _state, valid, missing = check_definition(definition, kind, facility, user)
+            if not valid:
+                raise _refusal(kind, missing)
         if operation == "delete":
             saved.delete()
             return saved
@@ -461,8 +612,12 @@ def list_url(kind, filters=None, *, saved=None, revision=None, carry=None):
     return url + ("?" + urlencode(params, doseq=True) if params else "")
 
 
-def saved_filter_guard(request, kind, *, load_default=False):
-    """Call before any list query; stale saved queries must never broaden."""
+def saved_filter_guard(request, kind, *, load_default=False, names_missing=False):
+    """Call before any list query; stale saved queries must never broaden.
+
+    *names_missing* is for the save form alone: it refuses missing conditions itself, by name,
+    and keeps what was entered (see ``lost_saved_conditions``).
+    """
     identifier = request.GET.get("saved") or request.GET.get("adjust_saved")
     if not identifier:
         if load_default and not request.GET:
@@ -476,10 +631,10 @@ def saved_filter_guard(request, kind, *, load_default=False):
         return None
     saved = read_saved_filter(list_facility(request, kind), request.user, kind, identifier)
     changed = saved.is_view and request.GET.get("saved_revision", str(saved.revision)) != str(saved.revision)
-    invalid = (
-        bool(request.GET.get("saved"))
-        and not restore_saved_definition(saved, kind, list_facility(request, kind), request.user)[1]
-    )
+    invalid = False
+    if request.GET.get("saved"):
+        _state, valid, missing = check_saved_definition(saved, kind, list_facility(request, kind), request.user)
+        invalid = not valid and not (names_missing and missing)
     stale_draft = False
     if saved.is_view and not changed and not invalid:
         try:
@@ -698,9 +853,9 @@ def make_view_definition(kind, params, facility, user, columns, *, linked_column
     from core.services.list_ordering import catalogue_ordering
 
     filters = make_definition(kind, params, facility, user)
-    _restored, valid = restore_definition(filters, kind, facility, user)
+    _restored, valid, missing = check_definition(filters, kind, facility, user)
     if not valid:
-        raise ValidationError(_("Dieser Filter muss angepasst werden."))
+        raise _refusal(kind, missing)
     if (
         not isinstance(columns, list)
         or len(columns) > 100

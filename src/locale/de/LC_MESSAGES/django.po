@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 04:05+0100\n"
+"POT-Creation-Date: 2026-12-23 04:09+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19858,3 +19858,26 @@ msgstr "Der Zeitpunkt der Zeile enthält bereits eine andere Uhrzeit. Bitte in d
 #, python-format
 msgid "Alle %(rows)s Datenzeilen liegen auf 00:00 Uhr. Steht die Uhrzeit in einer eigenen Spalte der Datei, ordnen Sie dieser Spalte das Zielfeld „Uhrzeit“ zu."
 msgstr "Alle %(rows)s Datenzeilen liegen auf 00:00 Uhr. Steht die Uhrzeit in einer eigenen Spalte der Datei, ordnen Sie dieser Spalte das Zielfeld „Uhrzeit“ zu."
+
+msgid "Erfassendes Konto"
+msgstr "Erfassendes Konto"
+
+msgid "Ausgeschlossener Dokumentationstyp"
+msgstr "Ausgeschlossener Dokumentationstyp"
+
+msgid "Ausgeschlossenes Konto"
+msgstr "Ausgeschlossenes Konto"
+
+msgid "Gültiges Hausverbot"
+msgstr "Gültiges Hausverbot"
+
+#, python-format
+msgid "Nicht mehr verfügbare Bedingungen: %(missing_conditions)s."
+msgstr "Nicht mehr verfügbare Bedingungen: %(missing_conditions)s."
+
+#, python-format
+msgid "Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gespeichert."
+msgstr "Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gespeichert."
+
+msgid "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."
+msgstr "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."

@@ -301,6 +301,68 @@ def test_person_saved_filter_and_personal_columns(browser, staff_page, base_url,
             context.close()
 
 
+@pytest.mark.parametrize("loaded", [False, True], ids=["unloaded", "loaded"])
+def test_a_missing_condition_is_refused_and_the_rest_saved_afterwards(
+    staff_page, base_url, e2e_env, field_dataset, loaded
+):
+    """The person goes away while the form is open (#3354)."""
+    page = staff_page
+    name = f"{PREFIX} Weg {'geladen' if loaded else 'neu'}"
+    created = django_shell(
+        e2e_env,
+        f"""
+from core.models import Client, Facility
+person = Client.objects.create(facility=Facility.objects.get(name='Hauptstelle'), pseudonym='{name}')
+print('PERSON ' + str(person.pk))
+""",
+    )
+    person = next(line[7:] for line in created if line.startswith("PERSON "))
+    page.goto(base_url + "/events/?" + urlencode({"client": person, "mine": "1"}))
+    if loaded:
+        views_menu(page).get_by_role("link", name="Filter speichern").click()
+        page.get_by_label("Name").fill(name)
+        page.get_by_role("button", name="Filter speichern", exact=True).click()
+        page.wait_for_url("**/events/?**saved=**")
+        open_filter_panel(page)
+        filter_by(
+            page,
+            lambda: page.locator("#event-created_via").select_option("standard"),
+            expected={"created_via": ["standard"]},
+        )
+        page.keyboard.press("Escape")
+        page.locator("#saved-list-filters").get_by_role("link", name="Änderungen speichern").click()
+        button = page.get_by_role("button", name="Änderungen speichern", exact=True)
+    else:
+        views_menu(page).get_by_role("link", name="Filter speichern").click()
+        button = page.get_by_role("button", name="Filter speichern", exact=True)
+    field = page.get_by_label("Name")
+    field.fill(name + " neu")
+    conditions = page.locator("main .card").filter(has=page.get_by_role("heading", name="Bedingungen"))
+    expect(conditions).to_contain_text(name)
+    django_shell(
+        e2e_env, f"from core.models import Client; Client.objects.filter(pk='{person}').update(is_active=False)"
+    )
+
+    button.click()
+
+    alert = page.get_by_role("alert").filter(has_text="Nicht mehr verfügbare Bedingungen")
+    expect(alert).to_have_text("Nicht mehr verfügbare Bedingungen: Person. Es wurde nichts gespeichert.")
+    expect(field).to_have_value(name + " neu")
+    expect(conditions).to_contain_text("Nur meine")
+    expect(conditions).not_to_contain_text(name)
+    if loaded:
+        expect(conditions).to_contain_text("Ohne Strichliste")
+
+    button.click()
+
+    page.wait_for_url("**/events/?**saved=**")
+    query = parse_qs(urlsplit(page.url).query)
+    assert query["mine"] == ["1"]
+    assert "client" not in query
+    assert query.get("created_via") == (["standard"] if loaded else None)
+    expect(page.get_by_test_id("saved-active-name")).to_have_text(name + " neu")
+
+
 def test_field_switches_keep_read_search_filter_and_edit_independent(config_editor_page, base_url, field_dataset):
     page, data = config_editor_page, field_dataset
     edit = base_url + f"/config/field-templates/{data['switch_field']}/edit/"

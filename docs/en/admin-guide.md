@@ -626,7 +626,7 @@ Here you can manage:
 
 ### 2.2c Decommissioning a Facility: Archive Instead of Delete
 
-When a location closes, **archiving** is the intended route -- not deletion. Under **Anlaufstelle Core > Facilities**, clear the **Active** checkbox and save. Only `super_admin` may do this; facility management is reserved for that role.
+When a location closes, **archiving** is the intended route -- not deletion. Under **Anlaufstelle Core > Facilities**, clear the **Active** checkbox and save. Only `super_admin` may do this; facility management is reserved for that role. A facility or parent entity (**Organizations**) that has been in use cannot be deleted in the Django admin, because settings and the audit log are deliberately not deletable there.
 
 **What archiving does (as of #2067):**
 
@@ -2885,5 +2885,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 719ba44fbc91e9ff3a8269f31599b39e894cb0d9 -->
+<!-- source-hash: 0e19f964fbb9594d011f4fddae76715418a6bb67 -->
 <!-- translation-date: 2026-12-22 -->

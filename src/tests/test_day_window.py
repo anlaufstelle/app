@@ -428,7 +428,7 @@ def test_saved_filter_drops_or_rejects_the_day_window_for_a_period(facility, sta
     assert "day_window" not in state
     assert (state["date_from"], state["date_to"]) == ("2026-10-24", "2026-10-25")
 
-    with pytest.raises(ValidationError, match="Dieser Filter muss angepasst werden."):
+    with pytest.raises(ValidationError, match="Bedingungen: Tag und Schicht. Es wurde nichts"):
         make_definition("activities", params, facility, staff_user)
     stored = {"version": 1, "params": params, "fields": []}
     state, valid = restore_definition(stored, "activities", facility, staff_user)

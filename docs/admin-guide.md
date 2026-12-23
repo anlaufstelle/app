@@ -627,7 +627,7 @@ Hier können Sie verwalten:
 
 ### 2.2c Einrichtung stilllegen: archivieren statt löschen
 
-Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Löschen. Entfernen Sie unter **Anlaufstelle Core → Einrichtungen** den Haken bei **Aktiv** und speichern Sie. Nur `super_admin` darf das — die Einrichtungsverwaltung ist dieser Rolle vorbehalten.
+Schließt ein Standort, ist **Archivieren** der vorgesehene Weg, nicht das Löschen. Entfernen Sie unter **Anlaufstelle Core → Einrichtungen** den Haken bei **Aktiv** und speichern Sie. Nur `super_admin` darf das — die Einrichtungsverwaltung ist dieser Rolle vorbehalten. Löschen lässt sich eine benutzte Einrichtung oder ein benutzter Träger (**Organisationen**) im Django-Admin nicht, weil Einstellungen und Audit-Log dort absichtlich nicht löschbar sind.
 
 **Was das Archivieren bewirkt (ab #2067):**
 

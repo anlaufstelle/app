@@ -1,5 +1,6 @@
 """Explicit, CSRF-protected personal-filter actions, usable without JavaScript."""
 
+from contextlib import suppress
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -23,12 +24,18 @@ from core.services.extended_list_tables import list_facility
 from core.services.saved_list_filters import (
     DASHBOARD_PIN_ACTIONS,
     DASHBOARD_PINNABLE_KINDS,
+    MissingConditionsError,
     SavedFilterConflictError,
     carried_params,
+    check_definition,
+    check_saved_definition,
     decode_definition,
     list_url,
+    lost_saved_conditions,
     make_definition,
     make_view_definition,
+    merge_missing,
+    missing_condition_names,
     mutate_saved_filter,
     personal_filters,
     read_saved_filter,
@@ -39,6 +46,7 @@ from core.services.saved_list_filters import (
     saved_filter_name,
     saved_filter_preview,
     with_query,
+    without_conditions,
 )
 from core.utils.ratelimit import ratelimit
 
@@ -64,10 +72,32 @@ class SavedFilterView(LoginRequiredMixin, View):
         patch_cache_control(response, private=True, no_store=True)
         return response
 
+    def _definition(self, request, list_kind, params, is_view):
+        facility, user = list_facility(request, list_kind), request.user
+        if not is_view:
+            return make_definition(list_kind, params, facility, user)
+        from core.services.list_columns import column_configuration
+
+        config = column_configuration(request, list_kind, editor=True)
+        return make_view_definition(
+            list_kind,
+            params,
+            facility,
+            user,
+            config["column_keys"],
+            linked_columns=config["linked_columns"],
+            layout=config["layout"],
+        )
+
     def _context(self, request, list_kind, pk=None):
         facility, user = list_facility(request, list_kind), request.user
         personal_filters(facility, user, list_kind)
         saved = read_saved_filter(facility, user, list_kind, pk) if pk else None
+        lost = lost_saved_conditions(request, list_kind) if self.mode in ("create", "edit") else None
+        if lost is not None:
+            # From here on the loaded filter is one under repair, as after "adjust" on its page.
+            request.GET = request.GET.copy()
+            request.GET["adjust_saved"] = request.GET.pop("saved")[-1]
         current_filters = resolve_list_filter_state(list_kind, request.GET, facility, user)
         current_params = dict(current_filters)
         if request.GET.get("sort"):
@@ -94,6 +124,8 @@ class SavedFilterView(LoginRequiredMixin, View):
             "return_query": urlencode({**current_params, **carry}, doseq=True),
             "carry_query": urlencode(carry, doseq=True),
             "valid": True,
+            # Set when chosen conditions are gone: the form then sends the rest (#3354).
+            "retry_query": None,
         }
         if self.mode == "manage":
             context["saved_filters"] = [
@@ -102,31 +134,29 @@ class SavedFilterView(LoginRequiredMixin, View):
             return context
         if self.mode in ("create", "edit"):
             try:
-                if is_view:
-                    from core.services.list_columns import column_configuration
-
-                    config = column_configuration(request, list_kind, editor=True)
-                    context["definition"] = make_view_definition(
-                        list_kind,
-                        definition_params,
-                        facility,
-                        user,
-                        config["column_keys"],
-                        linked_columns=config["linked_columns"],
-                        layout=config["layout"],
-                    )
-                else:
-                    context["definition"] = make_definition(list_kind, definition_params, facility, user)
-                context["state"], context["valid"] = restore_definition(
-                    context["definition"], list_kind, facility, user
-                )
+                definition = self._definition(request, list_kind, definition_params, is_view)
+                context["state"], context["valid"], missing = check_definition(definition, list_kind, facility, user)
+                if missing or lost:
+                    raise MissingConditionsError(list_kind, missing)
+                context["definition"] = definition
+            except MissingConditionsError as exc:
+                missing = merge_missing(exc.missing, lost or {})
+                context["error"] = MissingConditionsError(list_kind, missing).messages[0]
+                context["valid"] = False
+                context["retry_query"] = without_conditions(request.GET, missing).urlencode()
+                rest = without_conditions(definition_params, missing)
+                context["state"] = resolve_list_filter_state(list_kind, rest, facility, user)
+                with suppress(ValidationError):
+                    # Shown on the page only; the refused request stores nothing.
+                    context["definition"] = self._definition(request, list_kind, rest, is_view)
             except ValidationError as exc:
                 context["error"] = exc.messages[0]
                 context["valid"] = False
                 context["state"] = {}
         elif saved:
             context["definition"] = decode_definition(saved)
-            context["state"], context["valid"] = restore_saved_definition(saved, list_kind, facility, user)
+            context["state"], context["valid"], missing = check_saved_definition(saved, list_kind, facility, user)
+            context["missing_conditions"] = missing_condition_names(list_kind, missing)
         state = context.get("state", {})
         context["preview"] = saved_filter_preview(list_kind, state, facility, user)
         definition = context.get("definition")
@@ -201,13 +231,13 @@ class SavedFilterView(LoginRequiredMixin, View):
                     carry=carried_params(request, list_kind),
                 )
             )
-        if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
+        if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind, names_missing=True)):
             return response
         return render(request, "core/saved_filters/page.html", self._context(request, list_kind, pk))
 
     @transaction.atomic
     def post(self, request, list_kind, pk=None):
-        if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind)):
+        if self.mode in ("create", "edit") and (response := saved_filter_guard(request, list_kind, names_missing=True)):
             return response
         context = self._context(request, list_kind, pk)
         carry = carried_params(request, list_kind)
@@ -331,6 +361,11 @@ class SavedFilterView(LoginRequiredMixin, View):
                     ),
                 )
                 status = 409
+            except MissingConditionsError as exc:
+                # Gone since the check above: show and offer the rest, as if it had failed there.
+                context = {**self._context(request, list_kind, pk), "form": form}
+                form.add_error(None, exc)
+                status = 400
             except ValidationError as exc:
                 form.add_error(None, exc)
                 status = 400

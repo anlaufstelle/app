@@ -4,12 +4,18 @@ import re
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.http import QueryDict
 from django.urls import reverse
 from django.utils import timezone
 
 from core.models import AuditLog, DocumentType, DocumentTypeField, Event, FieldTemplate
-from core.services.events.list_filters import event_list_active_filters, event_list_options, event_list_queryset
+from core.services.events.list_filters import (
+    event_list_active_filters,
+    event_list_options,
+    event_list_queryset,
+    resolve_event_list_filters,
+)
 from core.services.field_filters import apply_field_filters, filterable_fields, resolve_field_filters
 from core.services.saved_list_filters import make_definition, restore_definition
 
@@ -129,13 +135,15 @@ def test_contacts_fixed_exclusions_roundtrip_and_keep_contacts_without_creator(f
     Event.objects.filter(pk=without_creator.pk).update(created_by=None)
     cancelled = event({})
     Event.objects.filter(pk=cancelled.pk).update(document_type=cancelled_type, created_by=None)
-    params = {
-        "doc_type.not": [str(cancelled_type.pk), str(inaccessible_type.pk)],
-        "created_by.not": [str(staff_user.pk)],
-    }
+    params = {"doc_type.not": [str(cancelled_type.pk)], "created_by.not": [str(staff_user.pk)]}
+    # The list leaves an exclusion out that it cannot resolve; saving refuses it (#3354).
+    with_foreign_type = {**params, "doc_type.not": [str(cancelled_type.pk), str(inaccessible_type.pk)]}
+    assert resolve_event_list_filters(with_foreign_type, doc.facility, staff_user) == params
+    with pytest.raises(ValidationError, match="Ausgeschlossener Dokumentationstyp"):
+        make_definition("events", with_foreign_type, doc.facility, staff_user)
     definition = make_definition("events", params, doc.facility, staff_user)
     restored, valid = restore_definition(definition, "events", doc.facility, staff_user)
-    assert valid and restored == {**params, "doc_type.not": [str(cancelled_type.pk)]}
+    assert valid and restored == params
     found = event_list_queryset(doc.facility, staff_user, restored).filter(
         pk__in=[original.pk, without_creator.pk, cancelled.pk]
     )
