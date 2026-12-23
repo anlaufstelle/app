@@ -57,7 +57,7 @@ from core.services.compliance.breach_detection import run_all_detections, run_sy
 from core.services.fk_locks import lock_fk_targets
 from core.services.security import LOCKOUT_THRESHOLD, generate_backup_codes, is_locked
 from core.services.security.lockout_recovery import build_recovery_token, consume_recovery_token
-from core.services.security.mfa import disable_mfa
+from core.services.security.mfa import _hash_code, disable_mfa
 from core.services.system import update_settings
 from core.services.user_access import reset_user_mfa, update_user_access, user_access_basis_token
 from tests._lock_cycle_helpers import Session, run_sessions
@@ -202,6 +202,16 @@ def _backup_codes_renewed(place):
     return _submission(_browser(place.account), reverse("mfa_backup_codes_regenerate"), data)
 
 
+def _device_replaced(place):
+    """Acknowledge the new codes, which replaces the device and the codes."""
+    browser = _browser(place.account)
+    change = reverse("mfa_device_change")
+    assert browser.get(change).status_code == 200
+    pending = EncryptedTOTPDevice.objects.get(user=place.account, confirmed=False)
+    assert browser.post(change, {"token": f"{totp(pending.bin_key):06d}"}).status_code == 302
+    return _submission(browser, reverse("mfa_backup_codes"), {"confirm_saved": "on"})
+
+
 def _lock_out(account):
     for _ in range(LOCKOUT_THRESHOLD):
         audit_event(A.LOGIN_FAILED, user=account, facility=account.facility)
@@ -211,6 +221,11 @@ def _unlock_link(place):
     _lock_out(place.account)
     token = build_recovery_token(place.account)
     return lambda: consume_recovery_token(token, ip_address=None) is not None and CHANGED
+
+
+def _unlock_by_code(account, code):
+    data = {"username": account.username, "backup_code": code}
+    return lambda: HttpClient().post(reverse("core:lockout_recovery_backup_code"), data).status_code
 
 
 def _has_no_factor(account):
@@ -287,6 +302,19 @@ class TestAnEntryThatNamesTheAccount:
                 A.BACKUP_CODES_REGENERATED,
                 lambda account: account.staticdevice_set.get().token_set.count() == 10,
                 # The first transaction of the view only checks the factor; this is the second one.
+                park_after=_is_insert_into("otp_static_statictoken"),
+            ),
+            _case(
+                "device replaced",
+                _device_replaced,
+                A.BACKUP_CODES_GENERATED,
+                lambda account: account.staticdevice_set.get().token_set.count() == 10,
+            ),
+            _case(
+                "device replaced, codes stored",
+                _device_replaced,
+                A.MFA_ENABLED,
+                lambda account: account.staticdevice_set.get().token_set.count() == 10,
                 park_after=_is_insert_into("otp_static_statictoken"),
             ),
             _case("unlock link", _unlock_link, A.LOGIN_UNLOCK, lambda account: not is_locked(account)),
@@ -988,6 +1016,114 @@ class TestChangesOfOneAccountExcludeEachOther:
         assert finished == ["first", "second"]
         assert not AuditLog.objects.filter(action=A.BACKUP_CODES_USED, user=place.account).exists()
         assert place.account.staticdevice_set.get().token_set.count() == 10
+
+    def test_a_device_change_is_acknowledged_twice(self, places):
+        """Two submissions of one ceremony: the second one finds a revoked session and stores nothing."""
+        place = places[0]
+        generate_backup_codes(place.account)
+        browser = _browser(place.account)
+        change, acknowledge = reverse("mfa_device_change"), reverse("mfa_backup_codes")
+        browser.get(change)
+        pending = EncryptedTOTPDevice.objects.get(user=place.account, confirmed=False)
+        browser.post(change, {"token": f"{totp(pending.bin_key):06d}"})
+        shown = browser.get(acknowledge).context["codes"]
+        twin = HttpClient(raise_request_exception=False)
+        twin.cookies = browser.cookies.copy()
+
+        def submit(client):
+            return lambda: client.post(acknowledge, {"confirm_saved": "on"}).headers.get("Location")
+
+        # The first one still writes its session after the commit, so the order of the ends says nothing here.
+        results, _finished = self._run(submit(browser), submit(twin))
+
+        assert results == {"first": reverse("mfa_settings"), "second": acknowledge}
+        assert set(place.account.staticdevice_set.get().token_set.values_list("token", flat=True)) == {
+            _hash_code(code) for code in shown
+        }
+        assert EncryptedTOTPDevice.objects.get(user=place.account).pk == pending.pk
+        for action in (A.BACKUP_CODES_GENERATED, A.MFA_ENABLED):
+            assert AuditLog.objects.filter(action=action, user=place.account).count() == 1
+
+    @pytest.mark.parametrize("change_first", [True, False], ids=["change first", "code first"])
+    @pytest.mark.parametrize("route", ["sign-in", "sudo"])
+    def test_an_old_backup_code_is_used_while_the_device_is_replaced(self, places, settings, route, change_first):
+        settings.SUDO_MODE_ENABLED = False
+        account = places[0].account
+        old_codes = generate_backup_codes(account)
+        browser = _browser(account)
+        url, data = {
+            "sign-in": (reverse("mfa_verify"), {"mode": "backup", "token": old_codes[0]}),
+            "sudo": (reverse("sudo_mode"), {"password": PASSWORD, "otp_token": old_codes[0], "next": "/"}),
+        }[route]
+        change = _device_replaced(places[0])
+
+        def use_code():
+            return browser.post(url, data).status_code
+
+        jobs = (change, use_code) if change_first else (use_code, change)
+        # The sudo page writes its entry after the code is used; either side may end first.
+        results, _finished = self._run(*jobs, park_after=_is_delete_from("otp_static_statictoken"))
+
+        # Used before the change, or refused after it; the old set is gone either way.
+        if change_first:
+            assert results == {"first": CHANGED, "second": 403}
+        else:
+            assert results == {"first": 302, "second": CHANGED}
+        stored = set(account.staticdevice_set.get().token_set.values_list("token", flat=True))
+        assert len(stored) == 10
+        assert stored.isdisjoint(_hash_code(code) for code in old_codes)
+        assert AuditLog.objects.filter(action=A.BACKUP_CODES_GENERATED, user=account).count() == 1
+        uses = AuditLog.objects.filter(action=A.BACKUP_CODES_USED, user=account)
+        assert uses.count() == (0 if change_first else 1)
+
+    @pytest.mark.parametrize("removal_first", [True, False], ids=["removal first", "unlock first"])
+    @pytest.mark.parametrize(
+        ("removal", "action"),
+        [(_second_factor_disabled, A.MFA_DISABLED), (_second_factor_reset, A.MFA_RESET_BY_ADMIN)],
+        ids=["disabled by the person", "reset by the administration"],
+    )
+    def test_an_old_backup_code_unlocks_while_the_second_factor_is_removed(
+        self, places, removal, action, removal_first
+    ):
+        """Used before the codes are gone, or refused after it; a used code is not counted as removed."""
+        account = places[0].account
+        code = generate_backup_codes(account)[0]
+        _lock_out(account)
+        remove, unlock = removal(places[0]), _unlock_by_code(account, code)
+        jobs = (remove, unlock) if removal_first else (unlock, remove)
+        results, _finished = self._run(*jobs, park_after=_is_delete_from("otp_static_statictoken"))
+
+        assert results == ({"first": CHANGED, "second": 200} if removal_first else {"first": 302, "second": CHANGED})
+        assert _has_no_factor(account)
+        assert not account.staticdevice_set.exists()
+        assert is_locked(account) is removal_first
+        entry = AuditLog.objects.get(action=action, user=account)
+        assert entry.detail["backup_codes_removed"] == (10 if removal_first else 9)
+        for used in (A.BACKUP_CODES_USED, A.LOGIN_UNLOCK):
+            assert AuditLog.objects.filter(action=used, user=account).count() == (0 if removal_first else 1)
+
+    def test_the_last_factor_goes_while_an_old_backup_code_waits_for_its_lock(self, places):
+        """The factor is looked up under the lock of the codes, not before it (Refs #3365)."""
+        account = places[0].account
+        code = generate_backup_codes(account)[0]
+        _lock_out(account)
+
+        def remove_only_the_factor():
+            with transaction.atomic():
+                account.staticdevice_set.select_for_update().get()
+                EncryptedTOTPDevice.objects.filter(user=account).delete()
+            return CHANGED
+
+        results, finished = self._run(
+            remove_only_the_factor,
+            _unlock_by_code(account, code),
+            park_after=_is_row_lock_on("otp_static_staticdevice"),
+        )
+
+        assert results == {"first": CHANGED, "second": 200}
+        assert finished == ["first", "second"]
+        assert is_locked(account)
+        assert account.staticdevice_set.get().token_set.count() == 10
 
 
 def test_the_sign_in_name_is_the_only_changeable_key_of_an_account():

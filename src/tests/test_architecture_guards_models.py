@@ -945,7 +945,7 @@ class TestTenantModelScopeGuard:
             "``select_for_update()``-Reload des bereits aufgeloesten Users per eigener "
             "PK (Lock-Reihenfolge, Refs #1000) — kein Request-Input."
         ),
-        "security/mfa.py:generate_backup_codes:User": (
+        "security/mfa.py:store_backup_codes:User": (
             "Lock and clear the recovery proof for the authenticated account supplied by setup or renewal. "
             "The primary key comes from the resolved user. Backup codes are account-wide (Refs #2856)."
         ),

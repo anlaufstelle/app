@@ -12,9 +12,8 @@ Diese Tests dokumentieren den IST-Zustand:
 
 * ``TOTPDevice`` und ``StaticDevice`` sind per ``user``-FK an genau einen
   Benutzer gebunden — kein Cross-User-Leak.
-* Deaktivieren der MFA eines Users (Loeschen seiner TOTPDevices) hat
-  keinen Effekt auf MFA-Devices anderer User in derselben oder einer
-  anderen Facility.
+* Deaktivieren der MFA eines Users (``disable_mfa``) hat keinen Effekt auf
+  MFA-Devices anderer User in derselben oder einer anderen Facility.
 * Eine Abfrage ueber das reverse-related-Set (``user.totpdevice_set``)
   liefert ausschliesslich die Devices des betreffenden Users.
 """
@@ -22,6 +21,8 @@ Diese Tests dokumentieren den IST-Zustand:
 import pytest
 from django_otp.plugins.otp_static.models import StaticDevice
 from django_otp.plugins.otp_totp.models import TOTPDevice
+
+from core.services.security.mfa import disable_mfa
 
 
 @pytest.mark.django_db
@@ -62,14 +63,7 @@ class TestMfaScoping:
         assert device_a not in own_devices_b
 
     def test_disable_mfa_only_affects_own_user(self, staff_user, second_facility_user):
-        """Loeschen der TOTPDevices von User A laesst User Bs Devices unberuehrt.
-
-        Replicate-Pattern aus ``MFADisableView`` (siehe
-        ``src/core/views/mfa.py:266``):
-        ``TOTPDevice.objects.filter(user=user).delete()``
-        Diese Query ist per User gescoped — beruehrt keine Devices anderer User,
-        auch nicht aus derselben Organization/Facility.
-        """
+        """``disable_mfa`` removes the factors and backup codes of one account only."""
         # Beide haben aktive TOTPDevices.
         TOTPDevice.objects.create(user=staff_user, name="a", confirmed=True)
         TOTPDevice.objects.create(user=second_facility_user, name="b", confirmed=True)
@@ -78,18 +72,15 @@ class TestMfaScoping:
         StaticDevice.objects.create(user=staff_user, name="backup", confirmed=True)
         StaticDevice.objects.create(user=second_facility_user, name="backup", confirmed=True)
 
-        # MFA fuer staff_user deaktivieren — nur dessen TOTPDevices loeschen
-        # (entspricht der MFADisableView-Logik).
-        TOTPDevice.objects.filter(user=staff_user).delete()
+        assert disable_mfa(staff_user) is not None
 
         # staff_user hat keine TOTPDevices mehr.
         assert TOTPDevice.objects.filter(user=staff_user).count() == 0
         # second_facility_user behaelt sein TOTPDevice.
         assert TOTPDevice.objects.filter(user=second_facility_user).count() == 1
 
-        # StaticDevices der beiden bleiben unangetastet — disable_mfa
-        # adressiert nur TOTPDevices.
-        assert StaticDevice.objects.filter(user=staff_user).count() == 1
+        # Refs #3365: the backup codes end with the factor, but only the own ones.
+        assert StaticDevice.objects.filter(user=staff_user).count() == 0
         assert StaticDevice.objects.filter(user=second_facility_user).count() == 1
 
     def test_mfa_devices_have_no_direct_facility_fk(self):

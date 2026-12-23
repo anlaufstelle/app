@@ -125,6 +125,7 @@ class TestCleartextRowRejectedInLockoutRecovery:
     """Einstieg 3: Lockout-Recovery per Backup-Code."""
 
     def test_cleartext_row_does_not_unlock(self, client, staff_user):
+        _confirmed_totp(staff_user)
         device = _backup_device(staff_user, ALT_CODE)
         _lock_account(staff_user)
         assert is_locked(staff_user) is True
@@ -206,6 +207,7 @@ class TestBackupCodeWritePathsUnderRlsRole:
         staff_user,
         rls_test_role,  # noqa: F811
     ):
+        _confirmed_totp(staff_user)
         device = _backup_device(staff_user, _hash_code(MODERN_CODE))
         _lock_account(staff_user)
 

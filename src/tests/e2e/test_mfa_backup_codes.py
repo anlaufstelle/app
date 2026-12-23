@@ -384,3 +384,72 @@ class TestZZMFASettingsBackupSection:
                 context.close()
         finally:
             _cleanup_totp("admin", e2e_env)
+
+
+class TestZZMFARegenerationError:
+    """Refs #3365: a rejected renewal shows its form again and places the focus in the field to correct."""
+
+    @staticmethod
+    def _set_email(e2e_env, email: str) -> str:
+        output = django_shell(
+            e2e_env,
+            "from core.models import User; "
+            "user = User.objects.get(username='lena'); "
+            "print('EMAIL:' + user.email); "
+            f"User.objects.filter(pk=user.pk).update(email='{email}')",
+        )
+        return next(line for line in output if line.startswith("EMAIL:")).removeprefix("EMAIL:")
+
+    @pytest.mark.parametrize(
+        "context_options",
+        [pytest.param({}, id="default"), pytest.param({"viewport": MOBILE_VIEWPORT}, id="390x844")],
+    )
+    def test_form_is_open_and_the_rejected_field_has_the_focus(self, base_url, browser, e2e_env, context_options):
+        codes = _enable_totp_and_generate_codes("lena", e2e_env)
+        previous_email = self._set_email(e2e_env, "recovery@example.org")
+        try:
+            with browser.new_context(locale="de-DE", **context_options) as context:
+                page = context.new_page()
+                page.goto(f"{base_url}/login/")
+                page.fill("#id_username", "lena")
+                page.fill("#id_password", SEED_PASSWORD)
+                page.click("#login-form button[type=submit]")
+                page.wait_for_url(re.compile(r"/mfa/verify/"))
+                page.get_by_test_id("mfa-toggle-mode").click()
+                page.get_by_test_id("mfa-backup-input").fill(codes[0])
+                page.get_by_test_id("mfa-verify-button").click()
+                page.wait_for_url(f"{base_url}/")
+
+                page.goto(f"{base_url}/mfa/settings/")
+                toggle = page.get_by_test_id("backup-codes-regenerate-toggle")
+                password = page.locator("#id_regen_password")
+                token = page.get_by_test_id("backup-codes-regenerate-token")
+                message = page.locator("#mfa-settings-message")
+                expect(toggle).to_have_attribute("aria-expanded", "false")
+                expect(token).to_be_hidden()
+                toggle.click()
+
+                # Neither form of a code, so no device counts a failed attempt.
+                for entered_password, code, rejected, text in (
+                    (SEED_PASSWORD, "Ab12-_Cd", token, "fehlt oder ist ungültig"),
+                    ("wrong-password", codes[1], password, "Passwort ist ungültig"),
+                ):
+                    password.fill(entered_password)
+                    token.fill(code)
+                    page.locator("input[name='confirm_regeneration']").check()
+                    # Wait for the new document, so no assertion passes on the old one.
+                    with page.expect_navigation():
+                        page.get_by_test_id("backup-codes-regenerate-submit").click()
+                    expect(toggle).to_have_attribute("aria-expanded", "true")
+                    expect(rejected).to_be_visible()
+                    expect(rejected).to_be_focused()
+                    expect(rejected).to_have_attribute("aria-invalid", "true")
+                    expect(rejected).to_have_attribute("aria-describedby", "mfa-settings-message")
+                    expect(message).to_contain_text(text)
+
+                page.reload(wait_until="domcontentloaded")
+                expect(toggle).to_have_attribute("aria-expanded", "false")
+                expect(token).to_be_hidden()
+        finally:
+            self._set_email(e2e_env, previous_email)
+            _cleanup_totp("lena", e2e_env)

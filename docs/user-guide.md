@@ -90,7 +90,7 @@ Nach mehreren falschen Eingaben drosselt `django-otp` weitere Prüfungen zunehme
 
 **2FA deaktivieren:**
 
-Unter `/mfa/settings/` → **2FA deaktivieren**. Dies ist **nicht möglich**, wenn 2FA für Sie verpflichtend ist — über Ihre Rolle, Ihre Einrichtung oder Ihren Zugang. In diesem Fall wenden Sie sich an Ihre Administration.
+Unter `/mfa/settings/` → **2FA deaktivieren**. Damit verfallen auch Ihre Backup-Codes; sie entsperren den Zugang danach nicht mehr. Dies ist **nicht möglich**, wenn 2FA für Sie verpflichtend ist — über Ihre Rolle, Ihre Einrichtung oder Ihren Zugang. In diesem Fall wenden Sie sich an Ihre Administration.
 
 **Backup-Codes (für den Notfall):**
 

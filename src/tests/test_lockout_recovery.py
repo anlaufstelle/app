@@ -24,7 +24,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core.models import AuditLog
+from core.models import AuditLog, EncryptedTOTPDevice
 from core.services.security import generate_backup_codes, is_locked
 from tests.test_rls_functional import (  # noqa: F401
     as_rls_role,
@@ -367,7 +367,16 @@ class TestBackupCodeRecovery:
         assert b'name="username"' in response.content
         assert b'name="backup_code"' in response.content
 
+    def test_the_code_field_leaves_the_input_unchanged(self, client):
+        """Codes are case-sensitive: no automatic capitals and no spell check (Refs #3365)."""
+        html = client.get(reverse("core:lockout_recovery_backup_code")).content.decode()
+        field = re.search(r'<input[^>]*name="backup_code"[^>]*>', html).group()
+        assert 'autocapitalize="none"' in field
+        assert 'spellcheck="false"' in field
+        assert 'autocomplete="one-time-code"' in field
+
     def test_valid_backup_code_unlocks_and_consumes(self, client, staff_user):
+        EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
         codes = generate_backup_codes(staff_user)
         _lock_account(staff_user)
         assert is_locked(staff_user) is True
@@ -389,6 +398,7 @@ class TestBackupCodeRecovery:
         assert unlock_entry.ip_address == "203.0.113.212"
 
     def test_invalid_backup_code_keeps_lockout(self, client, staff_user):
+        EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
         generate_backup_codes(staff_user)
         _lock_account(staff_user)
 

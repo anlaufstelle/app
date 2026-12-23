@@ -1353,12 +1353,12 @@ The AuditLog holds every checked failed attempt (`LOGIN_FAILED`, with the correc
 These 2FA and sudo events each write one entry to the `AuditLog`:
 
 - `MFA_ENABLED` -- completion of the TOTP setup with the acknowledgement of the backup codes (`count` = number of TOTP devices replaced in the process).
-- `MFA_DISABLED` -- disabling at `/mfa/settings/` when a TOTP device or passkey was removed.
+- `MFA_DISABLED` -- disabling at `/mfa/settings/` when a TOTP device or passkey was removed. The backup codes are removed as well (`backup_codes_removed` = number of codes still unused).
 - `MFA_RESET_BY_ADMIN` -- reset by the administration (see above).
 - `MFA_FAILED` -- wrong TOTP or backup code at the 2FA sign-in.
 - `MFA_VERIFIED` -- successful TOTP or passkey check at the 2FA sign-in, with the method and no secrets.
 - `MFA_BACKUP_REGENERATE_DENIED` -- backup-code regeneration refused because the session is unverified, the TOTP device is missing, the confirmation or notification address is missing, the password or second factor is invalid, the recovery proof is invalid or the account changed in the meantime.
-- `BACKUP_CODES_GENERATED` -- backup codes generated during setup; `BACKUP_CODES_REGENERATED` -- regenerated at `/mfa/settings/`; `BACKUP_CODES_USED` -- backup code redeemed at the 2FA sign-in or for unlocking.
+- `BACKUP_CODES_GENERATED` -- backup codes generated during setup; `BACKUP_CODES_REGENERATED` -- regenerated at `/mfa/settings/`; `BACKUP_CODES_USED` -- backup code redeemed at the 2FA sign-in, for unlocking or at the sudo confirmation.
 - `WEBAUTHN_REGISTERED`, `WEBAUTHN_REMOVED` -- passkey added or removed; `WEBAUTHN_FAILED` -- failed passkey check.
 - `SUDO_MODE_ENTERED`, `SUDO_MODE_FAILED` -- sudo confirmation succeeded, or failed at the password or the second factor.
 
@@ -2887,5 +2887,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 6a07763dc3fd2423af286f29cd26a56de243a037 -->
+<!-- source-hash: 80d4906db06ec3bfbccea53c261d87f04a7380e0 -->
 <!-- translation-date: 2026-12-22 -->

@@ -199,6 +199,85 @@ describe("mfaModeSwitch focus", () => {
     });
 });
 
+describe("regenerateBackupCodes after an error", () => {
+    let root, password, token, panel, component, ticks, frames;
+
+    // jsdom has no layout: a field in the hidden panel has no client rects and
+    // cannot take the focus, as in a browser.
+    function modelVisibility(field) {
+        const focus = field.focus.bind(field);
+        field.getClientRects = () => (panel.hidden ? [] : [{}]);
+        field.focus = () => {
+            if (!panel.hidden) focus();
+        };
+    }
+
+    function mount({ open = false, invalid = null } = {}) {
+        document.body.innerHTML = `
+            <input id="outside" aria-invalid="true">
+            <div id="regeneration">
+                <button id="toggle"></button>
+                <div id="panel" hidden><input id="password"><input id="token"></div>
+            </div>`;
+        [root, panel, password, token] = ["regeneration", "panel", "password", "token"].map((id) =>
+            document.getElementById(id),
+        );
+        [password, token].forEach(modelVisibility);
+        if (open) root.setAttribute("data-open-regeneration", "");
+        if (invalid) document.getElementById(invalid).setAttribute("aria-invalid", "true");
+        component = factories.regenerateBackupCodes();
+        component.$el = root;
+        component.$nextTick = (callback) => ticks.push(callback);
+        component.init();
+    }
+
+    const run = (callbacks) => callbacks.splice(0).forEach((callback) => callback());
+
+    beforeEach(() => {
+        ticks = [];
+        frames = [];
+        vi.stubGlobal("requestAnimationFrame", (callback) => frames.push(callback));
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        document.body.replaceChildren();
+    });
+
+    it.each(["password", "token"])("opens and focuses the rejected %s field", (invalid) => {
+        mount({ open: true, invalid });
+        expect(component.regenOpen).toBe(true);
+        panel.hidden = false;
+        run(ticks);
+        expect(document.activeElement).toBe(document.getElementById(invalid));
+    });
+
+    it("waits for a panel that appears in the next frame", () => {
+        mount({ open: true, invalid: "token" });
+        run(ticks);
+        expect(document.activeElement).toBe(document.body);
+        panel.hidden = false;
+        run(frames);
+        expect(document.activeElement).toBe(token);
+    });
+
+    it("leaves the focus alone when it opens without an error", () => {
+        mount({ open: true });
+        panel.hidden = false;
+        run(ticks);
+        run(frames);
+        expect(component.regenOpen).toBe(true);
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it("stays closed without an error", () => {
+        mount();
+        run(ticks);
+        expect(component.regenOpen).toBe(false);
+        expect(document.activeElement).toBe(document.body);
+    });
+});
+
 describe("backupCodesAcknowledge.copyCodes", () => {
     it("reports success only after writeText resolved", async () => {
         let resolveWrite;

@@ -1,5 +1,6 @@
 """Tests fuer SudoMode (Refs #683)."""
 
+import re
 import time
 from urllib.parse import parse_qs, urlsplit
 
@@ -17,6 +18,7 @@ from core.services.security import (
     enter_sudo,
     generate_backup_codes,
     is_in_sudo,
+    remaining_backup_codes,
 )
 
 
@@ -319,6 +321,63 @@ class TestSudoModeTwoFactor:
         assert response.status_code == 302
         assert SUDO_SESSION_KEY in client.session
 
+    def _confirm(self, client, otp_token):
+        return client.post(
+            reverse("sudo_mode"),
+            {"password": "test-pw-123", "otp_token": otp_token, "next": "/clients/"},
+            REMOTE_ADDR="203.0.113.65",
+        )
+
+    def test_a_used_backup_code_is_audited_once(self, client, admin_user):
+        """Like the sign-in and the unlock (Refs #3365)."""
+        self._login_with_password(client, admin_user)
+        TOTPDevice.objects.create(user=admin_user, name="default", confirmed=True)
+        code = generate_backup_codes(admin_user)[0]
+
+        assert self._confirm(client, code).status_code == 302
+        # The same code again is a wrong code.
+        assert self._confirm(client, code).status_code == 403
+
+        entry = AuditLog.objects.get(action=AuditLog.Action.BACKUP_CODES_USED)
+        assert entry.detail == {"flow": "sudo_mode"}
+        assert (entry.user_id, entry.facility_id) == (admin_user.pk, admin_user.facility_id)
+        assert (entry.target_type, entry.target_id) == ("User", str(admin_user.pk))
+        assert entry.ip_address == "203.0.113.65"
+        entered = AuditLog.objects.filter(user=admin_user, action=AuditLog.Action.SUDO_MODE_ENTERED)
+        assert entered.count() == 1
+
+    @pytest.mark.parametrize("token", ["valid", "000000", "A" * 22, ""])
+    def test_no_other_input_is_audited_as_a_backup_code(self, client, admin_user, token):
+        self._login_with_password(client, admin_user)
+        device = TOTPDevice.objects.create(user=admin_user, name="default", confirmed=True)
+        generate_backup_codes(admin_user)
+        valid = token == "valid"
+
+        response = self._confirm(client, f"{oath_totp(device.bin_key):06d}" if valid else token)
+
+        assert response.status_code == (302 if valid else 403)
+        assert not AuditLog.objects.filter(action=AuditLog.Action.BACKUP_CODES_USED).exists()
+
+    def test_a_backup_code_stays_valid_if_its_entry_cannot_be_written(self, client, admin_user, monkeypatch):
+        self._login_with_password(client, admin_user)
+        TOTPDevice.objects.create(user=admin_user, name="default", confirmed=True)
+        code = generate_backup_codes(admin_user)[0]
+        original_save = AuditLog.save
+
+        def fail_for_the_action(entry, *args, **kwargs):
+            if entry.action == AuditLog.Action.BACKUP_CODES_USED:
+                raise RuntimeError("audit unavailable")
+            return original_save(entry, *args, **kwargs)
+
+        with monkeypatch.context() as fault:
+            fault.setattr(AuditLog, "save", fail_for_the_action)
+            with pytest.raises(RuntimeError, match="audit unavailable"):
+                self._confirm(client, code)
+
+        assert SUDO_SESSION_KEY not in client.session
+        assert remaining_backup_codes(admin_user) == 10
+        assert self._confirm(client, code).status_code == 302
+
     def test_non_totp_user_needs_only_password(self, client, admin_user):
         """Regression: User ohne TOTP-Gerät kommen weiterhin mit Passwort durch."""
         self._login_with_password(client, admin_user)
@@ -331,6 +390,18 @@ class TestSudoModeTwoFactor:
         self._login_with_password(client, admin_user)
         body = client.get(reverse("sudo_mode")).content.decode()
         assert 'name="otp_token"' in body
+
+    def test_code_field_accepts_both_kinds_of_code(self, client, admin_user):
+        """Refs #3365: a backup code has letters and is case-sensitive; a keypad or a corrected letter blocks it."""
+        TOTPDevice.objects.create(user=admin_user, name="default", confirmed=True)
+        self._login_with_password(client, admin_user)
+        body = client.get(reverse("sudo_mode")).content.decode()
+        field = re.search(r"<input[^>]*\bname=\"otp_token\"[^>]*>", body).group(0)
+        assert "inputmode" not in field
+        assert "pattern" not in field
+        assert 'autocapitalize="none"' in field
+        assert 'spellcheck="false"' in field
+        assert 'autocomplete="one-time-code"' in field
 
     def test_get_hides_otp_field_for_non_totp_user(self, client, admin_user):
         client.force_login(admin_user)

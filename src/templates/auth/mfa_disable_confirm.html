@@ -6,7 +6,7 @@
     {% back_link %}
     <h1 class="text-2xl font-bold mb-4">{% trans "2FA deaktivieren" %}</h1>
     <p class="text-sm text-ink-muted mb-4">
-        {% trans "Damit entfernst du deine Authenticator-Geräte und Passkeys. Dein Konto ist danach nur noch durch das Passwort geschützt." %}
+        {% trans "Damit entfernst du deine Authenticator-Geräte, Passkeys und Backup-Codes. Dein Konto ist danach nur noch durch das Passwort geschützt." %}
     </p>
     <p class="text-sm text-ink-muted mb-4">{% trans "Andere angemeldete Geräte werden abgemeldet." %}</p>
     <form method="post" action="{% url 'mfa_disable' %}">

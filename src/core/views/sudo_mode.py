@@ -2,6 +2,7 @@
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
@@ -46,6 +47,23 @@ class SudoModeView(LoginRequiredMixin, View):
             status=status,
         )
 
+    @staticmethod
+    def _second_factor_is_valid(request) -> bool:
+        def audit_backup_use():
+            log_audit_event(
+                request,
+                AuditLog.Action.BACKUP_CODES_USED,
+                target_obj=request.user,
+                detail={"flow": "sudo_mode"},
+                facility=request.user.audit_facility,
+            )
+
+        # A backup code is used up only together with its audit entry (Refs #3365).
+        with transaction.atomic():
+            return verify_totp_or_backup(
+                request.user, request.POST.get("otp_token", ""), on_backup_used=audit_backup_use
+            )
+
     def get(self, request):
         return self._render_form(request, safe_redirect_path(request.GET.get("next")))
 
@@ -74,9 +92,7 @@ class SudoModeView(LoginRequiredMixin, View):
             return self._render_form(request, next_url, status=403, invalid_factor="password")
 
         # A3.2: bei aktivem TOTP zusätzlich einen frischen 2. Faktor verlangen.
-        if request.user.has_confirmed_totp_device and not verify_totp_or_backup(
-            request.user, request.POST.get("otp_token", "")
-        ):
+        if request.user.has_confirmed_totp_device and not self._second_factor_is_valid(request):
             log_audit_event(
                 request,
                 AuditLog.Action.SUDO_MODE_FAILED,

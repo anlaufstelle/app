@@ -60,14 +60,14 @@ def _get_or_create_device(user) -> StaticDevice:
     return device
 
 
-@transaction.atomic
-def generate_backup_codes(user) -> list[str]:
-    """Generate a fresh set of backup codes for a user.
+def draw_backup_codes() -> list[str]:
+    """Return a new set of codes in clear text without making it valid for anyone."""
+    return [_generate_code() for _ in range(BACKUP_CODES_COUNT)]
 
-    Replaces any previously issued codes. Returns the codes in clear text —
-    the caller must display them exactly once and not persist them anywhere
-    else. Only server-keyed digests are stored in the database.
-    """
+
+@transaction.atomic
+def store_backup_codes(user, codes: list[str]) -> None:
+    """Make ``codes`` the only valid backup codes of the account; store their digests."""
     # Serialize account/device creation and lock the device before its tokens.
     # The same lock as ``mfa_change_transaction``, which may hold the account
     # already: a stronger one would turn it back into the lock an audit entry
@@ -75,11 +75,32 @@ def generate_backup_codes(user) -> list[str]:
     locked = User.objects.select_for_update(no_key=True).get(pk=user.pk)
     device = _get_or_create_device(locked)
     device.token_set.all().delete()
-    codes = [_generate_code() for _ in range(BACKUP_CODES_COUNT)]
     StaticToken.objects.bulk_create([StaticToken(device=device, token=_hash_code(code)) for code in codes])
     if locked.mfa_backup_recovery_digest:
         User.objects.filter(pk=locked.pk).update(mfa_backup_recovery_digest="", mfa_backup_recovery_expires_at=None)
+
+
+def generate_backup_codes(user) -> list[str]:
+    """Generate a fresh set of backup codes for a user.
+
+    Replaces any previously issued codes. Returns the codes in clear text —
+    the caller must display them exactly once and not persist them anywhere
+    else. Only server-keyed digests are stored in the database.
+    """
+    codes = draw_backup_codes()
+    store_backup_codes(user, codes)
     return codes
+
+
+def remove_backup_codes(locked: User) -> int:
+    """Remove the codes of a locked account; return how many were still unused."""
+    # Lock the device before its tokens: a code that is being used right now is
+    # either gone and not counted, or it finds no device any more.
+    devices = StaticDevice.objects.select_for_update().filter(user=locked)
+    device_pks = [device.pk for device in devices]
+    removed, _info = StaticToken.objects.filter(device__in=device_pks).delete()
+    StaticDevice.objects.filter(user=locked, pk__in=device_pks).delete()
+    return removed
 
 
 def remaining_backup_codes(user) -> int:
@@ -91,11 +112,17 @@ def remaining_backup_codes(user) -> int:
 
 
 @transaction.atomic
-def verify_backup_code(user, token: str, *, throttle_failures: bool = True) -> bool:
+def verify_backup_code(
+    user, token: str, *, throttle_failures: bool = True, require_confirmed_factor: bool = False
+) -> bool:
     """Consume one valid-format code atomically, returning whether it matched.
 
     Anonymous recovery uses endpoint limits instead of increasing the victim's
     device throttle. Authenticated verification keeps the device throttle.
+
+    ``require_confirmed_factor`` rejects every code of an account without a
+    confirmed second factor, such as after an unfinished first setup (Refs
+    #3365). Callers that have not checked the factor themselves must set it.
     """
     if not token:
         return False
@@ -112,8 +139,15 @@ def verify_backup_code(user, token: str, *, throttle_failures: bool = True) -> b
     # vollstaendig und ein Satz enthaelt jeden Code nur einmal; der Filter
     # trifft also hoechstens eine Zeile.
     deleted = 0
+    # Read under the device lock, which removing the last factor takes too.
+    usable = not require_confirmed_factor or user.has_confirmed_mfa_device
     if _has_backup_code_form(token):
-        deleted, _ = device.token_set.filter(token=_hash_code(token)).delete()
+        matching = device.token_set.filter(token=_hash_code(token))
+        if usable:
+            deleted, _ = matching.delete()
+        else:
+            # One lookup as for any other code, whether or not it is stored.
+            matching.exists()
     if deleted == 0:
         if throttle_failures:
             device.throttle_increment()
@@ -262,8 +296,16 @@ class MFASetupResult:
     sessions_revoked: bool
 
 
-def confirm_totp_setup(user: User, device_pk, *, ip_address: str | None = None) -> MFASetupResult | None:
-    """Confirm only the authorized device, atomically replacing the old factor."""
+def confirm_totp_setup(
+    user: User, device_pk, *, backup_codes: list[str] | None = None, ip_address: str | None = None
+) -> MFASetupResult | None:
+    """Confirm only the authorized device, atomically replacing the old factor.
+
+    ``backup_codes`` is the acknowledged set of a device change. It replaces
+    the previous set in the same transaction, so that device and codes change
+    together or not at all (Refs #3365). ``None`` keeps the stored codes: a
+    first setup stores its set with the first valid code.
+    """
     with mfa_change_transaction(user, require_current_session=True) as locked:
         device = TOTPDevice.objects.filter(user=locked, pk=device_pk, confirmed=False).first()
         if device is None:
@@ -274,6 +316,17 @@ def confirm_totp_setup(user: User, device_pk, *, ip_address: str | None = None) 
         device.confirmed = True
         device.save(update_fields=["confirmed"])
         replaced, _info = TOTPDevice.objects.filter(user=locked, confirmed=True).exclude(pk=device.pk).delete()
+        if backup_codes is not None:
+            store_backup_codes(locked, backup_codes)
+            # Audit entries come last: they take the chain lock.
+            audit_event(
+                AuditLog.Action.BACKUP_CODES_GENERATED,
+                user=locked,
+                facility=locked.audit_facility,
+                target_obj=locked,
+                detail={"count": len(backup_codes)},
+                ip_address=ip_address,
+            )
         audit_event(
             AuditLog.Action.MFA_ENABLED,
             user=locked,
@@ -286,7 +339,11 @@ def confirm_totp_setup(user: User, device_pk, *, ip_address: str | None = None) 
 
 
 def disable_mfa(user: User, *, ip_address: str | None = None) -> User | None:
-    """Remove TOTP and passkeys only together with session revocation and audit."""
+    """Remove every factor and its backup codes together with session revocation and audit.
+
+    A backup code unlocks the account without a sign-in, so it must not
+    outlive the last factor (Refs #3365).
+    """
     from django_otp_webauthn.models import WebAuthnCredential
 
     with mfa_change_transaction(user, require_current_session=True) as locked:
@@ -300,12 +357,18 @@ def disable_mfa(user: User, *, ip_address: str | None = None) -> User | None:
         revoke_mfa_sessions(locked)
         devices.delete()
         passkeys_deleted, _info = passkeys.delete()
+        backup_codes_removed = remove_backup_codes(locked)
         audit_event(
             AuditLog.Action.MFA_DISABLED,
             user=locked,
             facility=locked.audit_facility,
             target_obj=locked,
-            detail={"event": "mfa_disabled", "passkeys_removed": passkeys_deleted, "sessions_revoked": True},
+            detail={
+                "event": "mfa_disabled",
+                "passkeys_removed": passkeys_deleted,
+                "backup_codes_removed": backup_codes_removed,
+                "sessions_revoked": True,
+            },
             ip_address=ip_address,
         )
     return locked

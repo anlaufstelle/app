@@ -48,6 +48,13 @@ document.addEventListener("alpine:init", () => {
         regenOpen: false,
         init() {
             this.regenOpen = this.$el.hasAttribute("data-open-regeneration");
+            const rejected = this.$el.querySelector('[aria-invalid="true"]');
+            if (!this.regenOpen || !rejected) return;
+            this.$nextTick(() => {
+                // x-show can reveal the panel a frame later; a hidden field takes no focus.
+                if (rejected.getClientRects().length) rejected.focus();
+                else requestAnimationFrame(() => rejected.focus());
+            });
         },
         toggle() {
             this.regenOpen = !this.regenOpen;

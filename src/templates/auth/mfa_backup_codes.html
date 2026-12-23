@@ -52,6 +52,9 @@
     <p class="text-sm text-red-700 [&:not(:empty)]:mb-4" role="alert"
        data-testid="backup-codes-copy-error" x-text="copyError"></p>
 
+    {% if codes_not_stored %}
+    <p class="text-sm font-medium text-ink mb-4">{% trans "Die neuen Codes gelten erst, wenn du die Einrichtung abschließt. Bis dahin gelten deine bisherigen Backup-Codes." %}</p>
+    {% endif %}
     {% if setup_pending and sessions_will_be_revoked %}
     <p class="text-sm text-ink-muted mb-4">{% trans "Andere angemeldete Geräte werden abgemeldet." %}</p>
     {% endif %}

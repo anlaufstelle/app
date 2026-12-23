@@ -642,13 +642,13 @@
 
 **Erwartetes Ergebnis:**
 - Schritt 6: `TOTPDevice.objects.filter(user=miriam).delete()` löscht alle Devices, `request.session.pop("mfa_verified")`. Redirect `/mfa/settings/`. Status zeigt „2FA nicht aktiv". Success-Message: „Zwei-Faktor-Authentifizierung deaktiviert."
-- AuditLog: `MFA_DISABLED` mit `detail.event="mfa_disabled"`.
+- AuditLog: `MFA_DISABLED` mit `detail.event="mfa_disabled"` und der Zahl der entfernten Backup-Codes (`detail.backup_codes_removed`).
 - Rate-Limit `RATELIMIT_MUTATION` (Default: 60/h) auf `MFADisableView.post`.
 - Versuch B: Error-Message „Zwei-Faktor-Authentifizierung ist für dein Konto verpflichtend.", Redirect auf `/mfa/settings/`, Devices unverändert. Kein AuditLog `MFA_DISABLED`.
 
 **DSGVO/Security-Note:**
 - `RequireSudoModeMixin` (Refs #683) erzwingt Re-Auth — gestohlene Session reicht nicht.
-- Backup-Codes (`StaticDevice`) bleiben in DB — werden beim nächsten MFA-Setup überschrieben.
+- Backup-Codes (`StaticDevice`) werden in derselben Transaktion entfernt (Refs #3365); ein alter Code entsperrt das Konto danach nicht mehr.
 
 **Status:** ☐ Offen
 

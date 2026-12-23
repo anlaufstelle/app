@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 06:41+0100\n"
+"POT-Creation-Date: 2026-12-23 07:09+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -13579,8 +13579,8 @@ msgid "Empfänger und Zweck dürfen höchstens 200 Zeichen und keine E-Mail-Adre
 msgstr "Empfänger und Zweck dürfen höchstens 200 Zeichen und keine E-Mail-Adressen, Telefonnummern oder Klarnamen enthalten."
 
 #: src/templates/auth/mfa_disable_confirm.html:9
-msgid "Damit entfernst du deine Authenticator-Geräte und Passkeys. Dein Konto ist danach nur noch durch das Passwort geschützt."
-msgstr "Damit entfernst du deine Authenticator-Geräte und Passkeys. Dein Konto ist danach nur noch durch das Passwort geschützt."
+msgid "Damit entfernst du deine Authenticator-Geräte, Passkeys und Backup-Codes. Dein Konto ist danach nur noch durch das Passwort geschützt."
+msgstr "Damit entfernst du deine Authenticator-Geräte, Passkeys und Backup-Codes. Dein Konto ist danach nur noch durch das Passwort geschützt."
 
 #: src/templates/auth/mfa_disable_confirm.html:15
 msgid "Deaktivierung bestätigen"
@@ -14851,6 +14851,10 @@ msgid "Der zweite Faktor wurde nicht geändert. Bitte versuche es erneut oder we
 msgstr "Der zweite Faktor wurde nicht geändert. Bitte versuche es erneut oder wende dich an die Administration."
 
 #: src/templates/auth/mfa_backup_codes.html:48
+msgid "Die neuen Codes gelten erst, wenn du die Einrichtung abschließt. Bis dahin gelten deine bisherigen Backup-Codes."
+msgstr "Die neuen Codes gelten erst, wenn du die Einrichtung abschließt. Bis dahin gelten deine bisherigen Backup-Codes."
+
+#: src/templates/auth/mfa_backup_codes.html:51
 #: src/templates/auth/mfa_disable_confirm.html:11
 msgid "Andere angemeldete Geräte werden abgemeldet."
 msgstr "Andere angemeldete Geräte werden abgemeldet."

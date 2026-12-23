@@ -51,6 +51,7 @@ def test_legacy_format_is_rejected_even_with_matching_digest(client, staff_user,
         assert response.status_code == 200
         assert client.session.get("mfa_verified") is not True
     else:
+        EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
         response = client.post(
             "/account/recovery/backup-code/", {"username": staff_user.username, "backup_code": "abcd-1234"}
         )
@@ -66,6 +67,7 @@ def test_previous_sha_digest_cannot_verify(staff_user):
 
 
 def test_anonymous_failures_leave_device_throttle_unchanged(client, staff_user):
+    EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
     generate_backup_codes(staff_user)
     device = StaticDevice.objects.get(user=staff_user, name="backup")
     for _ in range(3):
@@ -82,6 +84,7 @@ def test_anonymous_failures_leave_device_throttle_unchanged(client, staff_user):
 
 
 def test_anonymous_username_limit_survives_ip_rotation(client, staff_user, ratelimit_enabled):
+    EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
     code = generate_backup_codes(staff_user)[0]
     for attempt in range(10):
         response = client.post(
@@ -100,6 +103,7 @@ def test_anonymous_username_limit_survives_ip_rotation(client, staff_user, ratel
 
 
 def test_anonymous_username_limit_uses_an_hourly_window(client, staff_user, ratelimit_enabled):
+    EncryptedTOTPDevice.objects.create(user=staff_user, name="test", confirmed=True)
     code = generate_backup_codes(staff_user)[0]
     for attempt in range(10):
         response = client.post(

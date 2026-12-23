@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core.models import AuditLog, User
+from core.models import AuditLog, EncryptedTOTPDevice, User
 from core.services.security import build_recovery_token, generate_backup_codes, invite_token_generator, lockout_recovery
 from core.services.security.lockout_recovery import consume_recovery_token, verify_recovery_token
 from core.services.security.login_lockout import LOCKOUT_THRESHOLD, is_locked, unlock
@@ -83,6 +83,7 @@ class TestLockoutRecoveryUnderProdRole:
         facility_a_with_data,  # noqa: F811
     ):
         user, _token = _user_with_anchor(facility_a_with_data, "rls-recovery-backup")
+        EncryptedTOTPDevice.objects.create(user=user, name="authenticator", confirmed=True)
         code = generate_backup_codes(user)[0]
 
         with as_rls_role(rls_test_role, facility_id=""):

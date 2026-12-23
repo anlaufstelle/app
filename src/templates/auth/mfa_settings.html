@@ -11,7 +11,7 @@
 
     {% if messages %}
         {% for message in messages %}
-        <div{% if 'mfa-token-error' in message.tags %} id="mfa-settings-message"{% endif %} class="mb-4 p-3 rounded-md text-sm {% if 'error' in message.tags %}bg-red-100 text-red-800{% else %}bg-green-100 text-green-800{% endif %}" role="alert">
+        <div{% if 'mfa-token-error' in message.tags or 'mfa-password-error' in message.tags %} id="mfa-settings-message"{% endif %} class="mb-4 p-3 rounded-md text-sm {% if 'error' in message.tags %}bg-red-100 text-red-800{% else %}bg-green-100 text-green-800{% endif %}" role="alert">
             {{ message }}
         </div>
         {% endfor %}
@@ -45,7 +45,7 @@
 
             {# Backup-Codes (Refs #588) #}
             <div class="mt-6 pt-4 border-t border-subtle" x-data="regenerateBackupCodes"
-                 {% if can_continue_backup_recovery %}data-open-regeneration{% endif %}>
+                 {% if can_continue_backup_recovery or password_error or token_error %}data-open-regeneration{% endif %}>
                 <h2 class="text-sm font-semibold text-ink-soft mb-1">{% trans "Backup-Codes" %}</h2>
                 <p class="text-xs text-ink-muted mb-2">
                     {% trans "Ersatz-Codes für den Fall, dass dein Authenticator-Gerät nicht verfügbar ist. Jeder Code ist einmalig." %}
@@ -82,7 +82,7 @@
                         <div class="flex flex-wrap gap-3">
                             <div class="flex-1 min-w-[12rem]">
                                 <label for="id_regen_password" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Aktuelles Passwort" %}</label>
-                                {% include "components/_password_input.html" with name="password" input_id="id_regen_password" autocomplete="current-password" required=True input_class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-accent px-3 py-2 border" only %}
+                                {% include "components/_password_input.html" with name="password" input_id="id_regen_password" autocomplete="current-password" required=True invalid=password_error described_by="mfa-settings-message" input_class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-accent px-3 py-2 border" only %}
                             </div>
                             {% if can_continue_backup_recovery %}
                                 <input type="hidden" name="method" value="last_backup">
@@ -90,7 +90,7 @@
                             <div class="flex-1 min-w-[12rem]">
                                 <label for="id_regen_token" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Authenticator- oder Backup-Code" %}</label>
                                 <input type="text" name="token" id="id_regen_token" required
-                                       {% for message in messages %}{% if 'mfa-token-error' in message.tags %}aria-invalid="true" aria-describedby="mfa-settings-message"{% endif %}{% endfor %}
+                                       {% if token_error %}aria-invalid="true" aria-describedby="mfa-settings-message"{% endif %}
                                        autocomplete="one-time-code" autocapitalize="none" spellcheck="false"
                                        data-testid="backup-codes-regenerate-token"
                                        class="w-full rounded-md border-subtle text-sm focus:border-accent focus:ring-accent px-3 py-2 border">

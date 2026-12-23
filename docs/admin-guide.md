@@ -1364,12 +1364,12 @@ Im AuditLog stehen jeder geprüfte Fehlversuch (`LOGIN_FAILED`, während der Spe
 Diese 2FA- und Sudo-Ereignisse schreiben je einen Eintrag im `AuditLog`:
 
 - `MFA_ENABLED` — Abschluss der TOTP-Einrichtung mit der Quittung der Backup-Codes (`count` = Zahl der dabei ersetzten TOTP-Geräte).
-- `MFA_DISABLED` — Deaktivieren unter `/mfa/settings/`, wenn dabei ein TOTP-Gerät oder Passkey entfernt wurde.
+- `MFA_DISABLED` — Deaktivieren unter `/mfa/settings/`, wenn dabei ein TOTP-Gerät oder Passkey entfernt wurde. Die Backup-Codes werden mit entfernt (`backup_codes_removed` = Zahl der noch unbenutzten Codes).
 - `MFA_RESET_BY_ADMIN` — Zurücksetzen durch die Administration (siehe oben).
 - `MFA_FAILED` — falscher TOTP- oder Backup-Code am 2FA-Login.
 - `MFA_VERIFIED` — erfolgreiche TOTP- oder Passkey-Prüfung am 2FA-Login, mit Methode ohne Geheimnisse.
 - `MFA_BACKUP_REGENERATE_DENIED` — abgewiesene Backup-Code-Erneuerung wegen unverifizierter Sitzung, fehlendem TOTP-Gerät, fehlender Bestätigung oder Benachrichtigungsadresse, ungültigem Passwort oder zweitem Faktor, ungültigem Wiederherstellungsnachweis oder zwischenzeitlich geändertem Konto.
-- `BACKUP_CODES_GENERATED` — Backup-Codes bei der Einrichtung erzeugt; `BACKUP_CODES_REGENERATED` — neu erzeugt unter `/mfa/settings/`; `BACKUP_CODES_USED` — Backup-Code am 2FA-Login oder bei der Entsperrung eingelöst.
+- `BACKUP_CODES_GENERATED` — Backup-Codes bei der Einrichtung erzeugt; `BACKUP_CODES_REGENERATED` — neu erzeugt unter `/mfa/settings/`; `BACKUP_CODES_USED` — Backup-Code am 2FA-Login, bei der Entsperrung oder bei der Sudo-Bestätigung eingelöst.
 - `WEBAUTHN_REGISTERED`, `WEBAUTHN_REMOVED` — Passkey hinzugefügt bzw. entfernt; `WEBAUTHN_FAILED` — fehlgeschlagene Passkey-Prüfung.
 - `SUDO_MODE_ENTERED`, `SUDO_MODE_FAILED` — Sudo-Bestätigung gelungen bzw. am Passwort oder zweiten Faktor gescheitert.
 

@@ -242,6 +242,8 @@ class _BackupCodeForm(forms.Form):
             attrs={
                 "class": "block w-full rounded-md border border-subtle bg-canvas text-[14px] text-ink px-3 py-2.5",
                 "autocomplete": "one-time-code",
+                "autocapitalize": "none",
+                "spellcheck": "false",
                 "required": "required",
             }
         ),
@@ -266,7 +268,7 @@ class LockoutRecoveryBackupCodeView(FormView):
         username = form.cleaned_data["username"]
         code = form.cleaned_data["backup_code"]
         user = User.objects.filter(username=username, is_active=True).first()
-        if user is not None and verify_backup_code(user, code, throttle_failures=False):
+        if user is not None and verify_backup_code(user, code, throttle_failures=False, require_confirmed_factor=True):
             _set_session_vars(getattr(user, "facility", None), is_super_admin=False)
             unlock_user(
                 user,

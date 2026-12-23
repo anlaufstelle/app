@@ -180,7 +180,7 @@ class TestFactorChangeWithoutSudoIsRefused:
 class TestFactorChangeWithSudo:
     """Mit Sudo laeuft der Wechsel wie bisher bis zur Quittung."""
 
-    def test_post_with_valid_code_replaces_codes_and_ack_confirms_device(self, client, staff_user, bestandsfaktor):
+    def test_ack_confirms_device_and_replaces_codes(self, client, staff_user, bestandsfaktor):
         codes_vorher = _stored_backup_tokens(staff_user)
         _verified(client, staff_user)
         _in_sudo(client)
@@ -190,8 +190,9 @@ class TestFactorChangeWithSudo:
 
         assert response.status_code == 302
         assert response.url == BACKUP_CODES_URL
-        assert _stored_backup_tokens(staff_user) != codes_vorher
-        assert _audit_count(staff_user, AuditLog.Action.BACKUP_CODES_GENERATED) == 1
+        # Refs #3365: until the acknowledgement the previous codes stay valid.
+        assert _stored_backup_tokens(staff_user) == codes_vorher
+        assert _audit_count(staff_user, AuditLog.Action.BACKUP_CODES_GENERATED) == 0
 
         ack = client.post(BACKUP_CODES_URL, {"confirm_saved": "1"})
 
@@ -199,6 +200,8 @@ class TestFactorChangeWithSudo:
         assert ack.url == SETTINGS_URL
         new_device.refresh_from_db()
         assert new_device.confirmed is True
+        assert set(_stored_backup_tokens(staff_user)).isdisjoint(codes_vorher)
+        assert _audit_count(staff_user, AuditLog.Action.BACKUP_CODES_GENERATED) == 1
         assert _audit_count(staff_user, AuditLog.Action.MFA_ENABLED) == 1
 
     def test_passkey_only_account_get_renders_setup(self, client, staff_user):
@@ -310,9 +313,12 @@ class TestFactorChangeUnderRlsRole:
 
         with as_rls_role(rls_test_role, facility_id=staff_user.facility_id):
             response = client.post(SETUP_URL, {"token": _valid_token(new_device)})
+            ack = client.post(BACKUP_CODES_URL, {"confirm_saved": "1"})
 
         assert response.status_code == 302
         assert response.url == BACKUP_CODES_URL
+        assert ack.status_code == 302
+        assert ack.url == SETTINGS_URL
         entry = AuditLog.objects.get(user=staff_user, action=AuditLog.Action.BACKUP_CODES_GENERATED)
         assert entry.facility_id == staff_user.facility_id
 
@@ -330,8 +336,11 @@ class TestFactorChangeUnderRlsRole:
 
         with as_rls_role(rls_test_role, facility_id=""):
             response = client.post(SETUP_URL, {"token": _valid_token(new_device)})
+            ack = client.post(BACKUP_CODES_URL, {"confirm_saved": "1"})
 
         assert response.status_code == 302
         assert response.url == BACKUP_CODES_URL
+        assert ack.status_code == 302
+        assert ack.url == SETTINGS_URL
         entry = AuditLog.objects.get(user=super_admin_user, action=AuditLog.Action.BACKUP_CODES_GENERATED)
         assert entry.facility_id is None

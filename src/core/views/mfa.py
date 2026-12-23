@@ -63,6 +63,7 @@ from core.services.security.mfa import (
     backup_notification_address,
     confirm_totp_setup,
     disable_mfa,
+    draw_backup_codes,
     has_backup_recovery_proof,
     issue_backup_recovery_proof,
     mfa_change_transaction,
@@ -89,6 +90,27 @@ _SESSION_SETUP_DEVICE_KEY = "mfa_setup_device_pk"
 # session was shown. A pending secret belongs to exactly one session; another
 # session of the same account gets a fresh one.
 _SESSION_PENDING_DEVICE_KEY = "mfa_pending_device_pk"
+# Set while the displayed codes are not valid yet: a device change stores them
+# only with its acknowledgement (Refs #3365). Without the marker the displayed
+# codes are already stored, by a first setup, a renewal, or a ceremony started
+# before this marker existed.
+_SESSION_CODES_NOT_STORED_KEY = "mfa_backup_codes_not_stored"
+# Everything a setup or a device change keeps in the session.
+_CEREMONY_KEYS = (
+    "mfa_setup_pending",
+    _SESSION_CODES_NOT_STORED_KEY,
+    _SESSION_SETUP_DEVICE_KEY,
+    _SESSION_PENDING_DEVICE_KEY,
+    _SESSION_BACKUP_CODES_KEY,
+)
+
+# Message tags that carry the rejected input of the renewal form across the
+# redirect to the settings page (Refs #3365).
+_REGENERATION_ERROR_TAGS = {"password": "mfa-password-error", "token": "mfa-token-error"}
+
+_FACTOR_NOT_CHANGED = _(
+    "Der zweite Faktor wurde nicht geändert. Bitte versuche es erneut oder wende dich an die Administration."
+)
 
 
 def _audit_backup_use(request, user) -> int:
@@ -278,18 +300,25 @@ class MFASetupView(LoginRequiredMixin, TemplateView):
             # damit ein vor dem Setup entwendetes Cookie sie nicht ueber
             # ``/mfa/backup-codes/`` mitliest.
             rotate_session_after_privilege_gain(request)
-            codes = generate_backup_codes(request.user)
+            if request.user.has_confirmed_mfa_device:
+                # Refs #3365: the previous device and its codes stay valid
+                # until the acknowledgement replaces both.
+                codes = draw_backup_codes()
+                request.session[_SESSION_CODES_NOT_STORED_KEY] = True
+            else:
+                codes = generate_backup_codes(request.user)
+                request.session.pop(_SESSION_CODES_NOT_STORED_KEY, None)
+                log_audit_event(
+                    request,
+                    AuditLog.Action.BACKUP_CODES_GENERATED,
+                    target_obj=request.user,
+                    detail={"count": len(codes)},
+                    facility=request.user.audit_facility,
+                )
             _store_session_backup_codes(request, codes)
             request.session["mfa_setup_pending"] = True
             # Refs #2287: Der Abschluss wird an genau dieses Geraet gebunden.
             request.session[_SESSION_SETUP_DEVICE_KEY] = device.pk
-            log_audit_event(
-                request,
-                AuditLog.Action.BACKUP_CODES_GENERATED,
-                target_obj=request.user,
-                detail={"count": len(codes)},
-                facility=request.user.audit_facility,
-            )
             messages.info(
                 request,
                 _("Fast geschafft: Sichere die Backup-Codes und bestätige unten, um die Einrichtung abzuschließen."),
@@ -466,6 +495,9 @@ class MFASettingsView(LoginRequiredMixin, TemplateView):
         context["backup_codes_low"] = context["backup_codes_remaining"] <= 3
         context["can_regenerate_backup_codes"] = bool(backup_notification_address(user))
         context["can_continue_backup_recovery"] = has_backup_recovery_proof(user, self.request.session.session_key)
+        message_tags = {tag for message in messages.get_messages(self.request) for tag in message.tags.split()}
+        for field, tag in _REGENERATION_ERROR_TAGS.items():
+            context[f"{field}_error"] = tag in message_tags
         # Passkeys/WebAuthn (ADR-032, Refs #1492): Liste + Verfuegbarkeit der
         # Registrierung. Ein Passkey ist nur ZUSAETZLICH zu TOTP moeglich —
         # ``can_add_passkey`` gated die Registrierungs-UI entsprechend.
@@ -501,7 +533,9 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
     Bestätigung
 
     * schaltet im Setup-Flow das ``TOTPDevice`` scharf (``confirmed=True``) und
-      entfernt beim Faktorwechsel das ersetzte Geraet (Refs #2328) und
+      entfernt beim Faktorwechsel das ersetzte Geraet (Refs #2328),
+    * ersetzt beim Faktorwechsel in derselben Transaktion die bisherigen
+      Backup-Codes, die bis dahin gueltig bleiben (Refs #3365), und
     * räumt die Codes aus der Session (danach keine Wiederanzeige mehr).
 
     Solange nicht quittiert wurde, bleibt der Setup-Status unvollständig: das
@@ -544,6 +578,7 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
         context = self.get_context_data(
             codes=codes,
             setup_pending=bool(request.session.get("mfa_setup_pending")),
+            codes_not_stored=bool(request.session.get(_SESSION_CODES_NOT_STORED_KEY)),
             sessions_will_be_revoked=request.user.has_confirmed_mfa_device,
             **kwargs,
         )
@@ -561,6 +596,7 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
             context = self.get_context_data(
                 codes=codes,
                 setup_pending=bool(request.session.get("mfa_setup_pending")),
+                codes_not_stored=bool(request.session.get(_SESSION_CODES_NOT_STORED_KEY)),
                 sessions_will_be_revoked=request.user.has_confirmed_mfa_device,
                 confirm_error=True,
                 **kwargs,
@@ -570,15 +606,19 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
         if request.session.get("mfa_setup_pending"):
             # Keep the ceremony markers and encrypted codes until the transaction commits.
             device_pk = request.session.get(_SESSION_SETUP_DEVICE_KEY)
+            new_codes = codes if request.session.get(_SESSION_CODES_NOT_STORED_KEY) else None
             response = redirect("mfa_settings")
             try:
                 with mfa_completion_session(request, response):
-                    result = confirm_totp_setup(request.user, device_pk, ip_address=get_client_ip(request))
-                    request.session.pop("mfa_setup_pending", None)
-                    request.session.pop(_SESSION_SETUP_DEVICE_KEY, None)
-                    request.session.pop(_SESSION_PENDING_DEVICE_KEY, None)
-                    request.session.pop(_SESSION_BACKUP_CODES_KEY, None)
+                    result = confirm_totp_setup(
+                        request.user, device_pk, backup_codes=new_codes, ip_address=get_client_ip(request)
+                    )
+                    for key in _CEREMONY_KEYS:
+                        request.session.pop(key, None)
                     if result is None:
+                        if new_codes is not None:
+                            # The person has just saved codes that will never be valid.
+                            messages.error(request, _FACTOR_NOT_CHANGED)
                         response = redirect("mfa_setup")
                     else:
                         request.user.password = result.user.password
@@ -591,13 +631,7 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
                 return response
             except Exception:  # noqa: BLE001 -- a failed factor change must preserve the ceremony
                 logger.error("Second-factor setup could not be committed.")
-                messages.error(
-                    request,
-                    _(
-                        "Der zweite Faktor wurde nicht geändert. "
-                        "Bitte versuche es erneut oder wende dich an die Administration."
-                    ),
-                )
+                messages.error(request, _FACTOR_NOT_CHANGED)
                 return redirect("mfa_backup_codes")
         else:
             messages.success(request, _("Backup-Codes gespeichert."))
@@ -648,9 +682,10 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
             facility=request.user.audit_facility,
         )
 
-    def _deny(self, request, reason, message, *, token_error=False):
+    def _deny(self, request, reason, message, *, field=None):
+        """Reject the renewal; ``field`` names the input the settings page marks and focuses."""
         self._audit_denial(request, reason)
-        messages.error(request, message, extra_tags="mfa-token-error" if token_error else "")
+        messages.error(request, message, extra_tags=_REGENERATION_ERROR_TAGS.get(field, ""))
         return redirect("mfa_settings")
 
     def post(self, request, *args, **kwargs):
@@ -672,7 +707,9 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
                         _("Bitte die Administration, eine gültige E-Mail-Adresse für dein Konto zu hinterlegen."),
                     )
                 if not locked.check_password(request.POST.get("password", ""), rehash=False):
-                    return self._deny(request, "invalid_password", _("Das eingegebene Passwort ist ungültig."))
+                    return self._deny(
+                        request, "invalid_password", _("Das eingegebene Passwort ist ungültig."), field="password"
+                    )
                 if not use_recovery_proof and not verify_totp_or_backup(
                     locked,
                     request.POST.get("token", ""),
@@ -682,7 +719,7 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
                         request,
                         "invalid_factor",
                         _("Der Authenticator- oder Backup-Code fehlt oder ist ungültig."),
-                        token_error=True,
+                        field="token",
                     )
 
             # Commit the single-use code and its audit before preparing the new set and session.
@@ -698,6 +735,11 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
 
                 codes = generate_backup_codes(locked)
                 _store_session_backup_codes(request, codes)
+                # The page now shows valid codes. A device change started before
+                # must neither finish with their acknowledgement nor store them
+                # a second time (Refs #3365).
+                for key in ("mfa_setup_pending", _SESSION_CODES_NOT_STORED_KEY, _SESSION_SETUP_DEVICE_KEY):
+                    request.session.pop(key, None)
                 log_audit_event(
                     request,
                     AuditLog.Action.BACKUP_CODES_REGENERATED,
@@ -715,6 +757,7 @@ class MFARegenerateBackupCodesView(LoginRequiredMixin, View):
                 request,
                 "invalid_recovery_proof" if use_recovery_proof else "account_changed",
                 _("Die Bestätigung ist nicht mehr gültig. Verwende einen aktuellen Authenticator- oder Backup-Code."),
+                field="token",
             )
         except Exception:  # noqa: BLE001 -- a failed replacement keeps the previously unused codes
             logger.error("MFA backup code regeneration could not be committed.")
@@ -767,6 +810,9 @@ class MFADisableView(LoginRequiredMixin, RequireSudoModeMixin, TemplateView):
                     update_session_auth_hash(request, user)
                     request.session.pop("mfa_verified", None)
                     request.session.pop("otp_device_id", None)
+                    # An open device change ends too; its codes will never be valid.
+                    for key in _CEREMONY_KEYS:
+                        request.session.pop(key, None)
                     messages.success(request, _("Zwei-Faktor-Authentifizierung deaktiviert."))
                     messages.info(request, _("Andere angemeldete Geräte wurden abgemeldet."))
         except Exception:  # noqa: BLE001 -- report failure only after the transaction has rolled back

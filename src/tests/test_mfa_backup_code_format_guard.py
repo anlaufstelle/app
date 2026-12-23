@@ -159,6 +159,7 @@ class TestDigestRejectedInLockoutRecovery:
     """Einstieg 3: Lockout-Recovery per Backup-Code (Refs #869, Var. C)."""
 
     def test_stored_digest_does_not_unlock(self, client, staff_user):
+        _confirmed_totp(staff_user)
         generate_backup_codes(staff_user)
         stored = _stored_tokens(staff_user)
         _lock_account(staff_user)
@@ -175,6 +176,7 @@ class TestDigestRejectedInLockoutRecovery:
         assert not AuditLog.objects.filter(user=staff_user, action=AuditLog.Action.LOGIN_UNLOCK).exists()
 
     def test_original_code_unlocks(self, client, staff_user):
+        _confirmed_totp(staff_user)
         codes = generate_backup_codes(staff_user)
         _lock_account(staff_user)
 

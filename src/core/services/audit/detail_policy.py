@@ -90,7 +90,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "passkeys_removed": "Zahl der beim MFA-Reset entfernten Passkeys",
     # Refs #2469: counters of the second-factor reset by facility administration.
     "totp_devices_removed": "number of TOTP devices removed by a second-factor reset",
-    "backup_codes_removed": "number of unused backup codes removed by a second-factor reset",
+    "backup_codes_removed": "number of unused backup codes removed with the second factor",
     "facilities": "Zahl der in einem Cron-Lauf verarbeiteten Einrichtungen",
     # Refs #1872: Ergebniszahlen des verify_audit_chain-Laufs. Beides sind reine
     # Mengenangaben ueber die Kette selbst — keine Zeileninhalte, kein Bezug auf
@@ -244,7 +244,7 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "event": "Unterart eines Auth-/MFA-Vorgangs — feste Slugs",
     "path_class": "Resolved route with placeholders, or unresolved; never query, body or live URL tokens",
     "mode": "MFA-Verfahren oder Anhang-Modus (add/replace) — feste Slugs",
-    "flow": "Zweig der Lockout-Wiederherstellung — feste Slugs",
+    "flow": "path that unlocked an account or used a backup code — fixed slugs",
     "factor": "Zweiter Faktor der Sudo-Bestaetigung — feste Slugs",
     "next": "Kennzeichen des Folgeschritts im Sudo-Flow",
     "code": "Fehlerschluessel eines WebAuthn-Vorgangs — feste Slugs",

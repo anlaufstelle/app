@@ -92,7 +92,7 @@ After several incorrect entries, `django-otp` increasingly throttles further che
 
 **Disabling 2FA:**
 
-Under `/mfa/settings/` > **Disable 2FA**. This is **not possible** if 2FA is mandatory for you -- through your role, your facility or your account. In that case, contact your administrator.
+Under `/mfa/settings/` > **Disable 2FA**. Your backup codes expire as well and no longer unlock the account. This is **not possible** if 2FA is mandatory for you -- through your role, your facility or your account. In that case, contact your administrator.
 
 **Backup codes (for emergencies):**
 
@@ -1492,5 +1492,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 0b157eb91fa1afa85ee2d31aef55289fb003e5cd -->
+<!-- source-hash: a639332a4d33b511263a79a3c1012d399dff18ec -->
 <!-- translation-date: 2026-12-22 -->

@@ -88,7 +88,12 @@ def test_disable_audit_names_the_stable_event(staff_user):
     assert disable_mfa(staff_user) is not None
 
     audit = AuditLog.objects.get(user=staff_user, action=AuditLog.Action.MFA_DISABLED)
-    assert audit.detail == {"event": "mfa_disabled", "passkeys_removed": 1, "sessions_revoked": True}
+    assert audit.detail == {
+        "event": "mfa_disabled",
+        "passkeys_removed": 1,
+        "backup_codes_removed": 0,
+        "sessions_revoked": True,
+    }
 
 
 def test_session_revocation_write_is_bound_to_the_account_facility(staff_user, other_facility):

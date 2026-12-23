@@ -300,6 +300,7 @@ class TestUnlockLinksInSignedInSessionUnderProdRole:
         target_facility,
     ):
         target = _target_user(target_facility, "backup-code")
+        EncryptedTOTPDevice.objects.create(user=target, name="authenticator", confirmed=True)
         code = generate_backup_codes(target)[0]
         url = reverse("core:lockout_recovery_backup_code")
         form = {"username": target.username, "backup_code": code}
@@ -579,6 +580,7 @@ class TestLinksInSessionWithPendingStepUnderProdRole:
         actor = _pending_step_actor(request, actor_fixture, target)
         _sign_in_with_pending_step(client, actor, pending_step)
         _lock(target)
+        EncryptedTOTPDevice.objects.create(user=target, name="authenticator", confirmed=True)
         code = generate_backup_codes(target)[0]
         url = reverse("core:lockout_recovery_backup_code")
         form = {"username": target.username, "backup_code": code}

@@ -1,5 +1,6 @@
 """Fresh MFA and last-code recovery for replacing an account's backup codes."""
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from datetime import timedelta
@@ -250,3 +251,69 @@ def test_notification_failure_keeps_the_committed_successor(client, recovery_acc
     assert client.session.session_key != old_key
     assert client.get(response.url).status_code == 200
     assert len(_stored(user)) == 10 and _hash_code(codes[0]) not in _stored(user)
+
+
+_MESSAGE_ID = "mfa-settings-message"
+
+
+def _opening_tag(html, element_id):
+    return re.search(rf'<input[^>]*\bid="{element_id}"[^>]*>', html, re.DOTALL).group(0)
+
+
+def _panel_is_open(html):
+    return "data-open-regeneration" in html
+
+
+class TestTheFormAfterAnError:
+    """The rejected form is open again, and the field to correct is marked; the script focuses it."""
+
+    @pytest.mark.parametrize(
+        ("rejected", "field", "other", "message"),
+        [
+            ({"token": "000000"}, "id_regen_token", "id_regen_password", "Der Authenticator- oder Backup-Code fehlt"),
+            ({"password": "wrong"}, "id_regen_password", "id_regen_token", "Das eingegebene Passwort ist ungültig."),
+        ],
+        ids=["wrong code", "wrong password"],
+    )
+    def test_it_is_open_and_the_field_points_to_the_message(
+        self, client, recovery_account, rejected, field, other, message
+    ):
+        user, _device, codes = recovery_account
+        _verified(client, user)
+        response = client.post(_REGENERATE, {**_CONFIRM, "token": codes[0], **rejected}, follow=True)
+
+        html = response.content.decode()
+        assert _panel_is_open(html)
+        assert 'aria-invalid="true"' in _opening_tag(html, field)
+        assert f'aria-describedby="{_MESSAGE_ID}"' in _opening_tag(html, field)
+        assert html.count('aria-invalid="true"') == 1
+        assert "aria-describedby" not in _opening_tag(html, other)
+        assert html.count(f'id="{_MESSAGE_ID}"') == 1
+        assert message in html.split(f'id="{_MESSAGE_ID}"')[1].split("</div>")[0]
+
+        # The message appears once; the next visit starts with a closed form again.
+        html = client.get("/mfa/settings/").content.decode()
+        assert not _panel_is_open(html)
+        assert 'aria-invalid="true"' not in html
+
+    def test_an_expired_continuation_asks_for_a_code(self, client, recovery_account):
+        user, _device, codes = recovery_account
+        _login_with_last_code(client, user, codes)
+        expired = timezone.now() - timedelta(seconds=1)
+        type(user).objects.filter(pk=user.pk).update(mfa_backup_recovery_expires_at=expired)
+
+        html = client.post(_REGENERATE, _CONTINUE, follow=True).content.decode()
+
+        assert _panel_is_open(html)
+        assert 'aria-invalid="true"' in _opening_tag(html, "id_regen_token")
+        assert "Verwende einen aktuellen Authenticator- oder Backup-Code." in html
+
+    def test_other_messages_leave_it_closed(self, client, recovery_account):
+        user, _device, _codes = recovery_account
+        _verified(client, user)
+
+        html = client.get("/mfa/backup-codes/", follow=True).content.decode()
+
+        assert "Die Codes werden nur einmal angezeigt." in html
+        assert not _panel_is_open(html)
+        assert 'aria-invalid="true"' not in html

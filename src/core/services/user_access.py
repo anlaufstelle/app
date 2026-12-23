@@ -15,13 +15,13 @@ The second-factor reset (Refs #2469) follows the same split:
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
-from django_otp.plugins.otp_static.models import StaticDevice, StaticToken
+from django_otp.plugins.otp_static.models import StaticDevice
 
 from core.models import AuditLog, User
 from core.models import EncryptedTOTPDevice as TOTPDevice
@@ -31,7 +31,7 @@ from core.services.form_state import require_form_state, sign_form_state
 from core.services.security import is_locked, send_invite_email, unlock
 from core.services.security.credentials import RevocationReason, revoke_credentials
 from core.services.security.login_lockout import locked_user_ids
-from core.services.security.mfa import mfa_change_transaction, revoke_mfa_sessions
+from core.services.security.mfa import mfa_change_transaction, remove_backup_codes, revoke_mfa_sessions
 
 logger = logging.getLogger(__name__)
 
@@ -405,19 +405,19 @@ def reset_user_mfa(target: User, *, actor, ip_address: str | None = None) -> MFA
         _assert_can_reset_mfa(locked, actor)
         totp_devices = TOTPDevice.objects.filter(user=locked)
         passkeys = _webauthn_credentials().filter(user=locked)
-        backup_devices = StaticDevice.objects.filter(user=locked)
         result = MFAResetResult(
             totp_devices=totp_devices.count(),
             passkeys=passkeys.count(),
-            backup_codes=StaticToken.objects.filter(device__user=locked).count(),
-            backup_devices=backup_devices.count(),
+            backup_codes=0,
+            backup_devices=StaticDevice.objects.filter(user=locked).count(),
         )
         if not result.removed_anything:
             return result
         revoke_mfa_sessions(locked)
         totp_devices.delete()
         passkeys.delete()
-        backup_devices.delete()
+        # Counted while they are removed: a code can be used until then (Refs #3365).
+        result = replace(result, backup_codes=remove_backup_codes(locked))
         audit_event(
             AuditLog.Action.MFA_RESET_BY_ADMIN,
             user=locked,
