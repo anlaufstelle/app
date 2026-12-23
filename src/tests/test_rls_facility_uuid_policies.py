@@ -33,7 +33,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditLog, Client, DocumentType, Event, TimeFilter
+from core.models import AuditLog, Client, DocumentType, Event, Facility, TimeFilter
 from core.services.compliance import user_can_see_document_type
 from tests.test_rls import EXPECTED_TABLES, JOIN_SCOPED_TABLES
 from tests.test_rls_functional import (  # noqa: F401
@@ -184,9 +184,12 @@ def _fill(table, facility, count, user):
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("facilities", [2, 3])
 @pytest.mark.parametrize("table", ["core_event", "core_client", "core_documenttype"])
 def test_policy_keeps_the_row_estimate_of_the_own_facility(
     table,
+    facilities,
+    organization,
     facility,
     second_facility,
     staff_user,
@@ -194,19 +197,26 @@ def test_policy_keeps_the_row_estimate_of_the_own_facility(
 ):
     """Contacts, persons and documentation types: the planner expects the average share of a facility.
 
-    A text comparison of the facility column is estimated at about one percent of the rows.
+    A text comparison of the facility column is estimated at about one percent of the rows,
+    whatever the number of facilities. The expected share is counted, not fixed: another
+    facility lowers the average without anything being wrong with the policy.
     """
+    others = [second_facility]
+    others += [Facility.objects.create(organization=organization, name=f"Estimate {n}") for n in range(2, facilities)]
     _fill(table, facility, 300, staff_user)
-    _fill(table, second_facility, 30, staff_user)
+    for other in others:
+        _fill(table, other, 30, staff_user)
     with connection.cursor() as cursor:
         cursor.execute(f"ANALYZE {table}")
+        cursor.execute(f"SELECT count(*) / count(DISTINCT facility_id)::float FROM {table}")
+        average = cursor.fetchone()[0]
     with _under_app_role(rls_test_role, str(facility.pk)) as cursor:
         visible = _count(cursor, table)
         cursor.execute(f"EXPLAIN (FORMAT JSON) SELECT id FROM {table}")
         raw = cursor.fetchone()[0]
     estimate = (json.loads(raw) if isinstance(raw, str) else raw)[0]["Plan"]["Plan Rows"]
     assert visible >= 300
-    assert estimate >= visible / 2, f"{table}: the planner expects {estimate} of {visible} visible rows"
+    assert estimate >= average / 2, f"{table}: the planner expects {estimate} rows, the average share is {average:g}"
 
 
 # Settings that name no facility; ``None`` stands for a connection that never set it.

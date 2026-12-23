@@ -21,6 +21,16 @@ def period_date(value):
     return parsed if 1 < parsed.year < 9999 else None
 
 
+def is_reversed_period(filters, prefix=""):
+    """Whether both days are usable and the end lies before the start.
+
+    No record lies in such a period. Lists keep both days and stay empty instead
+    of dropping them and showing everything (#3354).
+    """
+    start, end = period_date(filters.get(prefix + "date_from")), period_date(filters.get(prefix + "date_to"))
+    return bool(start and end and start > end)
+
+
 def _preset_dates(preset, today):
     """Return (start, end) of a known period preset, else None."""
     if preset == "today":
@@ -41,8 +51,6 @@ def resolve_list_period(params, *, today=None):
     today = today or timezone.localdate()
     state = {}
     start, end = period_date(params.get("date_from")), period_date(params.get("date_to"))
-    if start and end and start > end:
-        start = end = None
     preset = params.get("range")
     preset_dates = _preset_dates(preset, today)
     # Preset and explicit dates exclude each other: dates the user gave are never

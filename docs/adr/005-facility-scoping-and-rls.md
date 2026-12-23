@@ -146,6 +146,18 @@ Ohne gültige Einrichtung gibt der Vergleich keine Zeile frei und lässt keinen 
 
 **Schätzung:** Beim Planen kennt PostgreSQL das Ergebnis der Unterabfrage nicht. Der Planer rechnet deshalb für jede Einrichtung mit dem Durchschnitt, also dem Bestand geteilt durch die Zahl der Einrichtungen. Für große Einrichtungen ist das zu niedrig, für kleine zu hoch.
 
+**Grenze:** Der Lesegewinn der Kontaktliste endet bei etwa zehn Einrichtungen je Datenbank. Mit jeder Einrichtung sinkt der geschätzte Durchschnitt. Ab der elften hielt der Planer es in der Messung für günstiger, alle Kontakte zu lesen und dann zu sortieren, statt dem Datumsindex der Einrichtung nur bis zur vollen Seite zu folgen. Gelesene Kontakte der Abfrage für die erste Seite, als Fachkraft:
+
+| Einrichtungen in der Datenbank | Text (bis `0263`) | uuid (`0264`) |
+|---|---|---|
+| 1, 2 und 10, die weiteren mit je 20 Kontakten | 2.000 bis 2.180 | 28 |
+| 11, 12 und 13, die weiteren mit je 20 Kontakten | 2.200 bis 2.240 | 2.200 bis 2.240 |
+| 25, die weiteren mit je 20 Kontakten | 1.800 | 2.480 |
+| 2 und 10 gleich große | 2.000 | 28 |
+| 13 gleich große | 2.000 | 2.000 |
+
+Bedingungen: PostgreSQL-Testdatenbank unter der Testrolle, die den Policies unterliegt; 2.000 Kontakte in der eigenen Einrichtung, davon 1.800 für die Fachkraft sichtbar; Statistik unmittelbar vorher mit `ANALYZE` erneuert. Eine zweite Messung mit bis zu 50 Einrichtungen ergab dieselbe Grenze, auch für die Assistenz. Andere Bestände können sie verschieben. Oberhalb liest die Abfrage wieder ungefähr so viel wie vor `0264`; Ergebnis und Einrichtungsgrenze sind davon nicht berührt. [`test_event_list.py`](../../src/tests/test_event_list.py) prüft das Leselimit nur mit einer Einrichtung.
+
 **Gemessen** unter der Anwendungsrolle in einer Datenbank mit einer großen (21.000 Kontakte) und einer kleinen Einrichtung (200 Kontakte), Median der Datenbankzeit in ms, Fachkraft:
 
 | Abfrage | groß: Text | groß: uuid | klein: Text | klein: uuid |

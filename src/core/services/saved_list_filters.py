@@ -22,7 +22,7 @@ from core.services.extended_list_tables import EXTENDED_LISTS, list_facility, ta
 from core.services.field_filters import _values, filterable_fields
 from core.services.file_vault.encryption import encrypt_field, safe_decrypt
 from core.services.list_columns import IDENTIFIER_COLUMN, RECORD_LINK_LISTS, record_link_layout
-from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, period_url_params
+from core.services.list_periods import PERIOD_KEYS, PERIOD_PRESETS, is_reversed_period, period_url_params
 
 DASHBOARD_PINNABLE_KINDS = ("events", "clients", "cases")
 DASHBOARD_PIN_ACTIONS = ("pin_dashboard", "unpin_dashboard")
@@ -143,8 +143,6 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
         if kind == "activities":
             from core.services.day_window import selected_list_day
 
-            if {"date_from", "date_to"} <= state.keys() and state["date_from"] > state["date_to"]:
-                return {}
             if not selected_list_day(state):
                 state.pop("day_window", None)
         return state
@@ -174,6 +172,11 @@ def resolve_list_filter_state(kind, params, facility, user, *, today=None):
         if state.get(key) not in values:
             state.pop(key, None)
     return state
+
+
+def _has_reversed_period(state):
+    """Such a list is always empty: it opens from a link, but is no filter to keep (#3354)."""
+    return is_reversed_period(state) or is_reversed_period(state, "e.")
 
 
 def _canonical_values(state):
@@ -210,6 +213,8 @@ def make_definition(kind, params, facility, user):
     if params.get("q", "").strip():
         raise ValidationError(_("Entfernen Sie die Freitextsuche, bevor Sie den Filter speichern."))
     resolved = resolve_list_filter_state(kind, params, facility, user)
+    if _has_reversed_period(resolved):
+        raise ValidationError(_("Dieser Filter muss angepasst werden."))
     state = _relative_params(resolved)
     if kind in EXTENDED_LISTS:
         fields = EXTENDED_LISTS[kind].saved_filters
@@ -305,7 +310,7 @@ def restore_definition(definition, kind, facility, user, *, today=None):
             "version",
             "params",
             "fields",
-        } and resolved == params
+        } and resolved == params and not _has_reversed_period(resolved)
     available = {
         prefix: {str(field.pk): field for field in fields}
         for prefix, fields in _field_blocks(params, facility, user, kind=kind)
@@ -342,7 +347,7 @@ def restore_definition(definition, kind, facility, user, *, today=None):
             and not DocumentType.objects.for_facility(facility).filter(pk=resolved[key], is_active=True).exists()
         ):
             resolved = {name: value for name, value in resolved.items() if name != key and not name.startswith(prefix)}
-    valid = valid and _relative_params(resolved) == _canonical_values(params)
+    valid = valid and _relative_params(resolved) == _canonical_values(params) and not _has_reversed_period(resolved)
     return resolved, valid
 
 

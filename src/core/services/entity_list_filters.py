@@ -20,6 +20,7 @@ from core.services.field_filters import (
     resolve_field_filters,
     without_chip,
 )
+from core.services.list_periods import is_reversed_period
 from core.services.list_periods import period_date as _date_value
 from core.services.system.bans import active_ban_client_ids
 from core.services.workitem_visibility import readable_person_filter
@@ -83,11 +84,10 @@ def resolve_entity_list_filters(params, facility, user, entity_type):
         if params.get("e.not") == "1":
             event["filters"]["e.not"] = "1"
         start, end = _date_value(params.get("e.date_from")), _date_value(params.get("e.date_to"))
-        if not (start and end and start > end):
-            if start:
-                event["filters"]["e.date_from"] = start.isoformat()
-            if end:
-                event["filters"]["e.date_to"] = end.isoformat()
+        if start:
+            event["filters"]["e.date_from"] = start.isoformat()
+        if end:
+            event["filters"]["e.date_to"] = end.isoformat()
     filters = {**own["filters"], **event["filters"]}
     query = params.get("q", "").strip()
     if query:
@@ -159,6 +159,9 @@ def apply_entity_list_filters(queryset, facility, user, context):
             matching = matching.filter(occurred_at__lte=get_time_range(_date_value(filters["e.date_to"]))[1])
         exists = Exists(matching)
         queryset = queryset.filter(~exists if context["event_negative"] else exists)
+        if is_reversed_period(filters, "e."):
+            # "No contact in this period" would hold for every record.
+            queryset = queryset.none()
     if filters.get("active_bans"):
         context["active_ban_client_ids"] = active_ban_client_ids(facility, queryset.only("pk"))
         queryset = queryset.filter(pk__in=context["active_ban_client_ids"])

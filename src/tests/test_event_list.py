@@ -368,9 +368,8 @@ def test_quick_ranges(client, staff_user, facility, doc_type_contact, preset):
     assert (state["date_from"], state["date_to"]) == expected
 
 
-@pytest.mark.parametrize(
-    "params", [{"date_from": "bad"}, {"date_to": "9999-12-31"}, {"date_from": "2026-10-10", "date_to": "2026-10-01"}]
-)
+# Reversed days are usable and keep filtering, see test_reversed_list_periods (#3354).
+@pytest.mark.parametrize("params", [{"date_from": "bad"}, {"date_to": "9999-12-31"}])
 def test_invalid_dates_do_not_crash(client, staff_user, sample_event, params):
     assert event_ids(list_response(client, staff_user, params)) == {sample_event.pk}
 
