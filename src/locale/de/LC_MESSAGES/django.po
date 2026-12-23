@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 16:13+0100\n"
+"POT-Creation-Date: 2026-12-22 18:36+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12302,6 +12302,42 @@ msgstr "MFA für %(count)s Nutzende verpflichtend gesetzt."
 #: src/core/admin/users.py
 msgid "Keine Änderung — alle ausgewählten Nutzenden waren bereits MFA-pflichtig."
 msgstr "Keine Änderung — alle ausgewählten Nutzenden waren bereits MFA-pflichtig."
+
+#: src/core/admin/system.py
+msgid "Es wurde nichts gespeichert: Diese Einrichtung hat bereits Einstellungen oder ist nicht mehr vorhanden."
+msgstr "Es wurde nichts gespeichert: Diese Einrichtung hat bereits Einstellungen oder ist nicht mehr vorhanden."
+
+#: src/core/admin/users.py
+msgid "Account-Sperre aufheben (Login freigeben)"
+msgstr "Account-Sperre aufheben (Login freigeben)"
+
+#: src/core/admin/users.py
+#, python-format
+msgid "%(count)s Account-Sperre(n) aufgehoben."
+msgstr "%(count)s Account-Sperre(n) aufgehoben."
+
+#: src/core/admin/users.py
+msgid "Keiner der ausgewählten Accounts war gesperrt."
+msgstr "Keiner der ausgewählten Accounts war gesperrt."
+
+#: src/core/admin/users.py
+msgid "Einladung erneut senden (Setup-Link)"
+msgstr "Einladung erneut senden (Setup-Link)"
+
+#: src/core/admin/users.py
+#, python-format
+msgid "%(username)s: Erneuter Einladungsversand nicht erlaubt."
+msgstr "%(username)s: Erneuter Einladungsversand nicht erlaubt."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "Einladungslink an %(email)s gesendet"
+msgstr "Einladungslink an %(email)s gesendet"
+
+#: src/core/admin/users.py
+#, python-format
+msgid "Einladung an %(recipient)s konnte nicht versendet werden."
+msgstr "Einladung an %(recipient)s konnte nicht versendet werden."
 
 #: src/core/models/audit.py:146
 msgid "2FA durch Administration zurückgesetzt"

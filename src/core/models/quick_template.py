@@ -106,7 +106,8 @@ class QuickTemplate(models.Model):
 
     def validate_constraints(self, exclude=None):
         super().validate_constraints(exclude)
-        if not {"facility", "document_type", "name"}.intersection(exclude or ()):
+        # A form that shows the facility read-only excludes it; the record has it all the same.
+        if self.facility_id is not None and not {"document_type", "name"}.intersection(exclude or ()):
             self._validate_name()
 
     def has_name_conflict(self, name, document_type_id):

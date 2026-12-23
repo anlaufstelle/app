@@ -523,5 +523,15 @@ class Settings(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        """Insert new settings and never write them over those the facility has (Refs #3359).
+
+        The facility is the primary key. Django tries an ``UPDATE`` first for a
+        new object that has its key, which would replace the existing settings.
+        """
+        if self._state.adding and not kwargs.get("force_update") and not kwargs.get("update_fields"):
+            kwargs["force_insert"] = True
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"Einstellungen: {self.facility.name}"

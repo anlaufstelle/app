@@ -13,7 +13,7 @@ from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin, TabularInline
 
-from core.admin.mixins import FacilityScopedAdminMixin
+from core.admin.mixins import FacilityScopedAdminMixin, FixedFacilityAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.config import FieldTemplateForm
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, QuickTemplate, TimeFilter
@@ -400,7 +400,7 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
 
 
 @admin.register(QuickTemplate, site=anlaufstelle_admin_site)
-class QuickTemplateAdmin(FacilityScopedAdminMixin, ModelAdmin):
+class QuickTemplateAdmin(FixedFacilityAdminMixin, ModelAdmin):
     """Filter prefilled values using fresh configuration before persistence and audit."""
 
     list_display = ("name", "document_type", "facility", "is_active", "sort_order")
@@ -426,6 +426,6 @@ class QuickTemplateAdmin(FacilityScopedAdminMixin, ModelAdmin):
 
 
 @admin.register(TimeFilter, site=anlaufstelle_admin_site)
-class TimeFilterAdmin(FacilityScopedAdminMixin, ModelAdmin):
+class TimeFilterAdmin(FixedFacilityAdminMixin, ModelAdmin):
     list_display = ("label", "start_time", "end_time", "is_active", "facility")
     list_filter = ("is_active", "facility")

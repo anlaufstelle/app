@@ -18,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anmeldewarnungen bei Störungen und an der Zeitgrenze** (#3360) — Scheitert eine Prüfung des Alarmlaufs, laufen die übrigen weiter und ihre Warnungen gehen hinaus; erst danach endet der Lauf mit Fehler. Muss er auf eine Kontoänderung oder einen Protokolleintrag warten, zählt er trotzdem alle Vorfälle ab dem ursprünglichen Beginn des Zeitfensters.
 - **Offline-Kopie nicht mehr verfügbarer Personen** (#3358) — Lehnt der Server die Mitnahme einer nicht mehr verfügbaren Person ab, entfernt die Anwendung deren Offline-Kopie sofort, solange keine nicht übertragenen Änderungen zu ihr warten. Widerrufene Personen verschwinden auch bei vollem Gerätespeicher, und eine offene Offline-Akte speichert eine in einem anderen Tab entfernte Person nicht erneut.
 
+### Added
+
+- **Sammelaktionen für Konten auf Englisch** (#3359) — In der Benutzerliste der Django-Administration erscheinen „Account-Sperre aufheben“ und „Einladung erneut senden“ mit allen Meldungen in der Sprache des eigenen Kontos. Bisher gab es sie nur auf Deutsch.
+
 ### Changed
 
 - **Person und Fall im Ereignisfilter per Suchfeld** (#3343) — Im Filter der Ereignisliste wählt man Person und Fall über ein Suchfeld mit höchstens 30 Treffern statt aus einer Liste aller Einträge; die Seite bleibt so auch in großen Einrichtungen klein. Direkt aufgerufene Filterlinks zeigen den Namen der Auswahl, das Kreuz neben dem Feld hebt sie auf.
@@ -25,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Anerkennung eines Kettenbruchs bleibt erhalten** (#3255) — Die Anerkennung eines Audit-Kettenbruchs ist von der Audit-Frist ausgenommen, sodass der Bruch auch nach dem Löschlauf anerkannt bleibt. Verarbeitungsverzeichnis, Löschkonzept, DSFA und Admin-Handbuch nennen die dauerhafte Aufbewahrung.
 - **Suche bei großem Bestand** (#3340) — Die Suche antwortet in Einrichtungen mit vielen Kontakten schneller, weil die Datenbank die Einrichtungsgrenze günstiger prüft. Enthält eine Datenbanksitzung einen ungültigen Einrichtungswert, bricht eine Abfrage ab, sobald sie Zeilen prüft.
 - **Aufgaben, Episoden, Suche, Zeitstrom und Offline-Paket fragen seltener nach** (#3367) — Aufgabenliste, Episoden eines Falls, Ereignissuche, Aktivitäten im Zeitstrom und das Offline-Paket einer Person lesen Feldvorlagen, erfassende Konten und verlinkte Fälle einmal je Seite statt einmal je Zeile. Große Listen laden dadurch schneller.
+- **Feste Einrichtung in der Django-Administration** (#3359) — Bestehende Einstellungen, Schnellvorlagen und Zeitfilter behalten ihre Einrichtung; bisher überschrieb die Wahl einer anderen Einrichtung deren Einstellungen. Neue Einstellungen gibt es nur für Einrichtungen, die noch keine haben.
 - **Gescheiterter Alarmlauf sofort sichtbar** (#3360) — Scheitert bei einem vollständigen Alarmlauf eine Prüfung, zeigt die Karte „Breach-Detection-Scan“ unter `/system/compliance/` das sofort rot. Bisher fiel ein solcher Lauf erst nach Stunden als überfällig auf.
 
 ### Fixed

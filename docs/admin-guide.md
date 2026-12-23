@@ -619,10 +619,10 @@ Hier können Sie verwalten:
 |---|---|---|
 | Organisationen | Anlaufstelle Core → Organisationen | Träger (Mandantenebene) |
 | Einrichtungen | Anlaufstelle Core → Einrichtungen | Standorte einer Organisation |
-| Einstellungen | Anlaufstelle Core → Einstellungen | Konfiguration pro Einrichtung |
+| Einstellungen | Anlaufstelle Core → Einstellungen | Konfiguration pro Einrichtung. In bestehenden Einstellungen steht die Einrichtung fest. Neue lassen sich nur für Einrichtungen anlegen, die noch keine haben |
 | Benutzer | Anlaufstelle Core → Benutzer | Technischer Fallback; primäre Pflege unter Verwaltung → Zugänge |
 | Dokumentationstypen | Anlaufstelle Core → Dokumentationstypen | Technischer Fallback; primäre Pflege unter Verwaltung → Dokumentationstypen |
-| Zeitfilter | Anlaufstelle Core → Zeitfilter | Technischer Fallback; primäre Pflege unter Verwaltung → Zeitfenster. Benannte Zeiträume für Auswertungen. **Ein Zeitfilter, zu dem noch Übergabenotizen gespeichert sind, lässt sich nicht löschen** (#2042) — der Admin meldet die Schutzverletzung. Andernfalls verschwänden die Notizen dieser Schicht still, an ihrer Aufbewahrungsfrist und am Audit-Log vorbei. Umbenennen und Umsortieren bleiben jederzeit möglich; zum Löschen warten Sie das Ende der Frist **Aufbewahrung Übergabenotizen (Tage)** ab oder deaktivieren das Fenster statt es zu entfernen |
+| Zeitfilter | Anlaufstelle Core → Zeitfilter | Technischer Fallback; primäre Pflege unter Verwaltung → Zeitfenster. Benannte Zeiträume für Auswertungen. **Ein Zeitfilter, zu dem noch Übergabenotizen gespeichert sind, lässt sich nicht löschen** (#2042) — der Admin meldet die Schutzverletzung. Andernfalls verschwänden die Notizen dieser Schicht still, an ihrer Aufbewahrungsfrist und am Audit-Log vorbei. Die Einrichtung wählen Sie nur beim Anlegen, danach steht sie fest. Umbenennen und Umsortieren bleiben jederzeit möglich; zum Löschen warten Sie das Ende der Frist **Aufbewahrung Übergabenotizen (Tage)** ab oder deaktivieren das Fenster statt es zu entfernen |
 | Audit-Log | Anlaufstelle Core → Audit-Logs | Unveränderliches Protokoll |
 
 ### 2.2c Einrichtung stilllegen: archivieren statt löschen
@@ -1387,7 +1387,7 @@ Vom Ratelimit abgewiesene Anfragen (HTTP 429) schreiben höchstens eine `RATE_LI
 
 #### Vorlagen verwalten
 
-Die Anwendungsbetreuung (`facility_admin`) pflegt die Vorlagen der eigenen Einrichtung unter **Verwaltung → Schnellvorlagen** (`/config/quick-templates/`). Die Detailseite eines Dokumentationstyps führt über **Schnellvorlagen dieses Typs** direkt zur gefilterten Liste. Die Ansicht **Anlaufstelle Core → Quick-Templates** im Django-Admin bleibt als technischer Fallback erhalten.
+Die Anwendungsbetreuung (`facility_admin`) pflegt die Vorlagen der eigenen Einrichtung unter **Verwaltung → Schnellvorlagen** (`/config/quick-templates/`). Die Detailseite eines Dokumentationstyps führt über **Schnellvorlagen dieses Typs** direkt zur gefilterten Liste. Die Ansicht **Anlaufstelle Core → Quick-Templates** im Django-Admin bleibt als technischer Fallback erhalten; dort wählen Sie die Einrichtung nur beim Anlegen, danach steht sie fest.
 
 | Spalte | Bedeutung |
 |---|---|

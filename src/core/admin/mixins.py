@@ -762,6 +762,18 @@ class FacilityScopedAdminMixin(RoleBasedPermissionMixin):
         super().save_model(request, obj, form, change)
 
 
+class FixedFacilityAdminMixin(FacilityScopedAdminMixin):
+    """The facility of a record is chosen when it is added and read-only afterwards (Refs #3359).
+
+    A read-only field is no field of the form, so a submitted ``facility`` has
+    no effect either.
+    """
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return fields if obj is None else (*fields, "facility")
+
+
 class ReadOnlyDomainAdminMixin(FacilityScopedAdminMixin):
     """Fachobjekte im Admin strikt read-only (AUTHZ-1).
 

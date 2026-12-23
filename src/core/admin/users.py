@@ -172,7 +172,7 @@ class UserEditForm(_AssignedFacilityMixin, UserChangeForm):
         return cleaned_data
 
 
-@admin.action(description="Account-Sperre aufheben (Login freigeben)")
+@admin.action(description=_("Account-Sperre aufheben (Login freigeben)"))
 def unlock_selected_users(modeladmin, request, queryset):
     """Admin-Action: LOGIN_UNLOCK-AuditLog schreiben, damit is_locked() künftig
     alle bisherigen LOGIN_FAILED-Einträge dieser User ignoriert."""
@@ -198,9 +198,9 @@ def unlock_selected_users(modeladmin, request, queryset):
                 unlock_user(user, unlocked_by=request.user, ip_address=get_client_ip(request))
                 unlocked += 1
     if unlocked:
-        messages.success(request, f"{unlocked} Account-Sperre(n) aufgehoben.")
+        messages.success(request, gettext("%(count)s Account-Sperre(n) aufgehoben.") % {"count": unlocked})
     else:
-        messages.info(request, "Keine der ausgewählten Accounts war gesperrt.")
+        messages.info(request, gettext("Keiner der ausgewählten Accounts war gesperrt."))
 
 
 @admin.action(description=_("MFA für ausgewählte Nutzende verpflichtend setzen"))
@@ -335,7 +335,7 @@ def enforce_mfa_for_selected_users(modeladmin, request, queryset):
         messages.info(request, gettext("Keine Änderung — alle ausgewählten Nutzenden waren bereits MFA-pflichtig."))
 
 
-@admin.action(description="Einladung erneut senden (Setup-Link)")
+@admin.action(description=_("Einladung erneut senden (Setup-Link)"))
 def resend_invitation_for_selected_users(modeladmin, request, queryset):
     """Ausstehende Einladungen rollen- und einrichtungsgetreu erneut senden."""
     from core.signals.audit import get_client_ip
@@ -344,6 +344,7 @@ def resend_invitation_for_selected_users(modeladmin, request, queryset):
     ip_address = get_client_ip(request)
     is_super_admin = getattr(actor, "is_super_admin", False)
     facility = getattr(request, "current_facility", None) or getattr(actor, "facility", None)
+    not_allowed = gettext("%(username)s: Erneuter Einladungsversand nicht erlaubt.")
 
     for target in queryset:
         if not is_super_admin and (
@@ -352,7 +353,7 @@ def resend_invitation_for_selected_users(modeladmin, request, queryset):
             or target.facility_id != facility.pk
             or target.is_super_admin
         ):
-            messages.warning(request, f"{target.username}: Erneuter Einladungsversand nicht erlaubt.")
+            messages.warning(request, not_allowed % {"username": target.username})
             continue
 
         try:
@@ -362,7 +363,7 @@ def resend_invitation_for_selected_users(modeladmin, request, queryset):
                 sent = resend_user_invitation(target, facility=facility, actor=actor, ip_address=ip_address)
         except Http404:
             # Out of reach since the selection was read (Refs #3356).
-            messages.warning(request, f"{target.username}: Erneuter Einladungsversand nicht erlaubt.")
+            messages.warning(request, not_allowed % {"username": target.username})
             continue
         except (PermissionDenied, ValidationError) as exc:
             reason = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
@@ -370,9 +371,13 @@ def resend_invitation_for_selected_users(modeladmin, request, queryset):
             continue
 
         if sent:
-            messages.success(request, f"Einladungslink an {target.email} gesendet")
+            messages.success(request, gettext("Einladungslink an %(email)s gesendet") % {"email": target.email})
         else:
-            messages.error(request, f"Einladung an {target.email or target.username} konnte nicht versendet werden.")
+            messages.error(
+                request,
+                gettext("Einladung an %(recipient)s konnte nicht versendet werden.")
+                % {"recipient": target.email or target.username},
+            )
 
 
 @admin.action(description=_("Zweiten Faktor zurücksetzen (Authenticator-App, Passkeys, Backup-Codes)"))

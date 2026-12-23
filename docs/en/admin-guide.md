@@ -618,10 +618,10 @@ Here you can manage:
 |---|---|---|
 | Organizations | Anlaufstelle Core > Organizations | Parent entities (tenant level) |
 | Facilities | Anlaufstelle Core > Facilities | Locations within an organization |
-| Settings | Anlaufstelle Core > Settings | Configuration per facility |
+| Settings | Anlaufstelle Core > Settings | Configuration per facility. The facility of existing settings is fixed. New settings can only be added for facilities that have none yet |
 | Users | Anlaufstelle Core > User | Technical fallback; maintained primarily under Management > Access |
 | Document types | Anlaufstelle Core > Document types | Technical fallback; maintained primarily under Management > Document types |
-| Time filters | Anlaufstelle Core > Time filter | Technical fallback; maintained primarily under Management > Time windows. Named time periods for reports. **A time filter that still has handover notes cannot be deleted** (#2042) -- the admin reports the protection error. Otherwise that shift's notes would vanish silently, bypassing both their retention period and the audit log. Renaming and reordering stay possible at any time; to delete, wait for the **Retention handover notes (days)** period to elapse, or deactivate the window instead of removing it |
+| Time filters | Anlaufstelle Core > Time filter | Technical fallback; maintained primarily under Management > Time windows. Named time periods for reports. **A time filter that still has handover notes cannot be deleted** (#2042) -- the admin reports the protection error. Otherwise that shift's notes would vanish silently, bypassing both their retention period and the audit log. You choose the facility only when adding a time filter; afterwards it is fixed. Renaming and reordering stay possible at any time; to delete, wait for the **Retention handover notes (days)** period to elapse, or deactivate the window instead of removing it |
 | Audit log | Anlaufstelle Core > Audit logs | Immutable protocol |
 
 ### 2.2c Decommissioning a Facility: Archive Instead of Delete
@@ -1376,7 +1376,7 @@ Requests rejected by the rate limit (HTTP 429) write at most one `RATE_LIMITED` 
 
 #### Manage Templates
 
-Application support (`facility_admin`) maintains the templates of their own facility under **Management > Quick templates** (`/config/quick-templates/`). The detail page of a document type links to the filtered list through **Quick templates for this type**. The Django admin view **Anlaufstelle Core > Quick templates** remains as a technical fallback.
+Application support (`facility_admin`) maintains the templates of their own facility under **Management > Quick templates** (`/config/quick-templates/`). The detail page of a document type links to the filtered list through **Quick templates for this type**. The Django admin view **Anlaufstelle Core > Quick templates** remains as a technical fallback; there you choose the facility only when adding a template, afterwards it is fixed.
 
 | Column | Meaning |
 |---|---|
@@ -2883,5 +2883,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: fd9dd14672cfa7b218e543ad0c71014c5e4258dc -->
+<!-- source-hash: b8d9da901f415caa088d9638c1b16e92d9c0a817 -->
 <!-- translation-date: 2026-12-22 -->
