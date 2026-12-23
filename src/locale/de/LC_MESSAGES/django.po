@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 01:55+0100\n"
+"POT-Creation-Date: 2026-12-23 03:28+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19833,3 +19833,21 @@ msgstr "Wissensartikel"
 #, python-format
 msgid "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
 msgstr "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
+
+#: src/core/services/config/time_filters.py:17
+#, python-format
+msgid "Das Zeitfenster „%(name)s“ lässt sich nicht löschen, weil Übergabenotizen dazu gespeichert sind. Deaktivieren Sie es stattdessen."
+msgstr "Das Zeitfenster „%(name)s“ lässt sich nicht löschen, weil Übergabenotizen dazu gespeichert sind. Deaktivieren Sie es stattdessen."
+
+#: src/core/services/case/handover_note.py:331
+#, python-format
+msgid "Die Schicht „%(name)s“ ist nicht mehr aktiv. Dafür lässt sich keine neue Übergabenotiz speichern."
+msgstr "Die Schicht „%(name)s“ ist nicht mehr aktiv. Dafür lässt sich keine neue Übergabenotiz speichern."
+
+#: src/templates/core/handover/partials/_note.html:29
+msgid "Ihre nicht gespeicherte Eingabe"
+msgstr "Ihre nicht gespeicherte Eingabe"
+
+#: src/templates/core/handover/partials/_note.html:34
+msgid "Kopieren Sie den Text, wenn Sie ihn noch brauchen. Er geht verloren, sobald Sie eine Notiz speichern oder die Seite verlassen."
+msgstr "Kopieren Sie den Text, wenn Sie ihn noch brauchen. Er geht verloren, sobald Sie eine Notiz speichern oder die Seite verlassen."

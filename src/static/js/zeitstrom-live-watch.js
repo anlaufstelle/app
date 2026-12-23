@@ -393,6 +393,8 @@
         }
 
         function handoverFormIsOpen(target) {
+            // The server refused this text and stored it nowhere (Refs #3344).
+            if (target.querySelector("[data-unsaved-note]")) return true;
             return Array.from(target.querySelectorAll("form")).some(function (form) {
                 if (form.contains(document.activeElement)) return true;
                 return Array.from(form.querySelectorAll("textarea")).some(function (field) {

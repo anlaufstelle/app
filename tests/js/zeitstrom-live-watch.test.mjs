@@ -209,6 +209,26 @@ describe("Zeitstrom live watch", () => {
         expect(navigate).not.toHaveBeenCalled();
     });
 
+    it("keeps a refused handover note on the page", async () => {
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValueOnce(
+                watchResponse(["handover_note"], { handover_note: '"note-v2"' }),
+            );
+        const original = document.getElementById("handover-note");
+        original.innerHTML = "<div data-unsaved-note><textarea readonly>Refused text</textarea></div>";
+        const watcher = window.createZeitstromLiveWatch(
+            document.getElementById("zeitstrom-live-watch"),
+            { fetch: fetchMock },
+        );
+
+        await watcher.checkNow();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(original.isConnected).toBe(true);
+        expect(original.querySelector("textarea").value).toBe("Refused text");
+    });
+
     it("sends the opaque page scope on watch and follow-ups", async () => {
         const fetchMock = vi
             .fn()

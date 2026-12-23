@@ -12,6 +12,7 @@ from django.views import View
 from core.constants import DEFAULT_PAGE_SIZE, RATELIMIT_MUTATION
 from core.forms.time_filters import TimeFilterForm
 from core.models import TimeFilter
+from core.services.config import ConfigDeleteBlocked
 from core.services.config.time_filters import delete_time_filter, save_time_filter
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.utils.ratelimit import ratelimit
@@ -90,6 +91,11 @@ class ConfigTimeFilterDeleteView(FacilityAdminRequiredMixin, View):
     def post(self, request, pk):
         lock_dynamic_protection(request.current_facility.pk, exclusive=True)
         window = _facility_time_filter(request, pk, lock=True)
-        delete_time_filter(request, window)
+        try:
+            delete_time_filter(request, window)
+        except ConfigDeleteBlocked as blocked:
+            for reason in blocked.reasons:
+                messages.error(request, reason)
+            return redirect("core:config_time_filter_update", pk=window.pk)
         messages.success(request, _("Zeitfenster gelöscht."))
         return redirect(LIST_ROUTE)

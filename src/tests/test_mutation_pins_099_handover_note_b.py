@@ -316,13 +316,17 @@ class TestIsShiftEditable:
         assert is_shift_editable(facility, schicht, now=_berlin(2026, 6, 15, 3, 0), note=notiz) is True
 
     def test_ohne_gespeicherte_notiz_nutzt_das_fenster_den_uebergebenen_zeitfilter_snapshot(self, facility, tf):
-        """Toetet mutmut_{21,24} (``time_filters`` → ``None``/Keyword
-        entfernt im ``compute_shift_window``-Aufruf) — ein bewusst LEERER
-        Snapshot (``time_filters=[]``, „zum Anfragezeitpunkt kein aktives
-        Zeitfenster") muss die GROSSZUEGIGE Ganztags-Folgetag-Grenze liefern,
-        nicht die engere Grenze der tatsaechlich aktiven Konfiguration."""
+        """Kills mutmut_{21,24} (``time_filters`` replaced by ``None`` or dropped
+        in the ``compute_shift_window`` call): the snapshot knows only the early
+        shift, so its next shift is the one of the following day and the wider
+        limit applies, not the one of the late shift that was added since."""
+        TimeFilter.objects.create(
+            facility=facility, label="Spätdienst", start_time=time(14, 0), end_time=time(22, 0), sort_order=1
+        )
         schicht = Shift(date(2026, 6, 15), tf)
-        assert is_shift_editable(facility, schicht, now=_berlin(2026, 6, 16, 20, 0), time_filters=[]) is True
+        jetzt = _berlin(2026, 6, 16, 10, 0)
+        assert is_shift_editable(facility, schicht, now=jetzt) is False
+        assert is_shift_editable(facility, schicht, now=jetzt, time_filters=[tf]) is True
 
     def test_identitaetspruefung_verwendet_die_richtige_facility(self, facility, tf):
         """Toetet mutmut_33 (``facility`` → ``None`` im ``_identitaet_ok``-

@@ -23,6 +23,17 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
         </ul>
     </div>
     {% endif %}
+    {% if handover_note_rejected %}
+    {# The live watch leaves the page alone while this text is shown (zeitstrom-live-watch.js, Refs #3344). #}
+    <div class="rounded-[10px] border border-amber-300 bg-amber-50 p-3 mb-3" data-testid="handover-note-rejected" data-unsaved-note>
+        <label for="handover-note-rejected-text" class="block text-[12px] font-semibold text-amber-900 mb-1">{% trans "Ihre nicht gespeicherte Eingabe" %}</label>
+        <textarea id="handover-note-rejected-text" rows="3" readonly
+                  aria-describedby="handover-note-rejected-help"
+                  class="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 text-[13px] text-ink"
+                  autofocus>{{ handover_note_rejected }}</textarea>
+        <p id="handover-note-rejected-help" class="mt-1 text-[12px] text-amber-900">{% trans "Kopieren Sie den Text, wenn Sie ihn noch brauchen. Er geht verloren, sobald Sie eine Notiz speichern oder die Seite verlassen." %}</p>
+    </div>
+    {% endif %}
     <div aria-live="polite" class="sr-only" data-testid="handover-note-status">
         {% if handover_note_saved %}{% trans "Übergabenotiz gespeichert." %}{% endif %}
     </div>

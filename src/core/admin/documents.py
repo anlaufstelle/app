@@ -19,6 +19,7 @@ from core.forms.config import FieldTemplateForm, validate_slugifiable_name
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, QuickTemplate, TimeFilter
 from core.services.audit import log_audit_event
 from core.services.audit.chain import lock_chains
+from core.services.config.time_filters import time_filter_delete_blockers
 from core.services.dynamic_protection import lock_dynamic_protection, lock_dynamic_protection_many
 
 logger = logging.getLogger(__name__)
@@ -466,6 +467,14 @@ class QuickTemplateAdmin(FixedFacilityAdminMixin, ModelAdmin):
 
 
 @admin.register(TimeFilter, site=anlaufstelle_admin_site)
-class TimeFilterAdmin(FixedFacilityAdminMixin, ModelAdmin):
+class TimeFilterAdmin(ConfigurationSelectionAdminMixin, FixedFacilityAdminMixin, ModelAdmin):
     list_display = ("label", "start_time", "end_time", "is_active", "facility")
     list_filter = ("is_active", "facility")
+
+    def undeletable_reasons(self, request, pks):
+        return time_filter_delete_blockers(self.get_queryset(request).filter(pk__in=pks))
+
+    def report_undeletable(self, request, undeletable):
+        """Pass over the shifts with handover notes and say why (Refs #3344)."""
+        for reason in undeletable.values():
+            self.message_user(request, reason, messages.ERROR)

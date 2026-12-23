@@ -1,16 +1,20 @@
 """Concurrent transactions preserve the dynamic protection lock order (Refs #2525)."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import time
 from threading import Event as ThreadEvent
 
 import pytest
 from django.db import connection, connections, transaction
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
 from core.admin.documents import FieldTemplateAdmin
 from core.admin_site import anlaufstelle_admin_site
-from core.models import FieldTemplate, QuickTemplate
+from core.models import FieldTemplate, QuickTemplate, ShiftHandoverNote, TimeFilter
+from core.services.case.handover_note import Shift, save_note
+from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
 from tests.test_admin_config_audit import _request
 from tests.test_sensitivity_write_locking import run_connection, wait_for_completion_or_lock
 
@@ -84,27 +88,111 @@ def test_setup_facility_and_bulk_activation_both_commit(facility, admin_user, mo
     assert QuickTemplate.objects.for_facility(facility).exists()
 
 
-@pytest.mark.parametrize("existing_facility", [False, True])
-@pytest.mark.parametrize("package", [False, True])
-def test_setup_gate_precedes_the_first_write(facility, monkeypatch, existing_facility, package):
+def _run_setup(monkeypatch, facility, *, name=None, package=False):
     from io import StringIO
 
     from django.core.management import call_command
 
-    name = facility.name if existing_facility else "New setup facility"
-    answers = iter([facility.organization.name, name, "early-gate-admin"])
+    answers = iter([facility.organization.name, name or facility.name, "early-gate-admin"])
     monkeypatch.setattr("builtins.input", lambda prompt: next(answers))
     monkeypatch.setattr("getpass.getpass", lambda prompt: "Test-only-strong-password-42")
+    call_command("setup_facility", no_default_package=not package, stdout=StringIO())
+
+
+def _add_shift(facility):
+    return TimeFilter.objects.create(facility=facility, label="Day", start_time=time(0), end_time=time(23, 59))
+
+
+@pytest.mark.parametrize("has_shifts", [False, True])
+@pytest.mark.parametrize("existing_facility", [False, True])
+@pytest.mark.parametrize("package", [False, True])
+def test_setup_gate_precedes_the_first_write(facility, monkeypatch, existing_facility, package, has_shifts):
+    """Without a package and without new shifts the gate stays shared; both cases never take the other one (#3348)."""
+    if has_shifts:
+        _add_shift(facility)
     with CaptureQueriesContext(connection) as captured:
-        call_command("setup_facility", no_default_package=not package, stdout=StringIO())
+        _run_setup(monkeypatch, facility, name=None if existing_facility else "New setup facility", package=package)
     queries = [entry["sql"] for entry in captured.captured_queries]
-    gate_sql = "pg_advisory_xact_lock(2525" if package else "pg_advisory_xact_lock_shared(2525"
+    creates_configuration = package or not (existing_facility and has_shifts)
+    exclusive, shared = "pg_advisory_xact_lock(2525", "pg_advisory_xact_lock_shared(2525"
+    gate_sql, other_gate_sql = (exclusive, shared) if creates_configuration else (shared, exclusive)
     gates = [index for index, sql in enumerate(queries) if gate_sql in sql]
     writes = [index for index, sql in enumerate(queries) if sql.startswith(("INSERT", "UPDATE", "DELETE"))]
     assert gates and writes, queries
     assert gates[0] < writes[0], queries
+    assert any('INSERT INTO "core_timefilter"' in sql for sql in queries) is not (existing_facility and has_shifts)
     if not package:
-        assert not any("pg_advisory_xact_lock(2525" in sql for sql in queries), queries
+        assert not any(other_gate_sql in sql for sql in queries), queries
+
+
+def _save_day_note(facility, user):
+    return save_note(facility, Shift(timezone.localdate(), None), user, "Note of the whole day") and "saved"
+
+
+def test_a_reader_does_not_miss_the_shifts_a_setup_without_package_creates(facility, staff_user, monkeypatch):
+    """A note of the whole day exists only without shifts; it must not pass while the first ones are on their way."""
+    results = run_sessions(
+        Session(
+            "setup",
+            lambda: _run_setup(monkeypatch, facility),
+            park_after=lambda sql, params: sql.startswith('INSERT INTO "core_timefilter"'),
+        ),
+        Session("note", lambda: _save_day_note(facility, staff_user)),
+    )
+
+    assert results["setup"] is None
+    assert "Schichten konfiguriert" in results["note"]
+    assert TimeFilter.objects.for_facility(facility).exists()
+    assert not ShiftHandoverNote.objects.exists()
+
+
+def test_a_setup_without_new_shifts_does_not_stop_the_operation(facility, staff_user, monkeypatch):
+    shift = Shift(timezone.localdate(), _add_shift(facility))
+    setup = Session(
+        "setup",
+        lambda: _run_setup(monkeypatch, facility),
+        park_after=lambda sql, params: sql.startswith('INSERT INTO "core_user"'),
+    )
+    setup_was_running = []
+
+    def write_note():
+        save_note(facility, shift, staff_user, "Written meanwhile")
+        setup_was_running.append(setup.parked.is_set() and not setup.resume.is_set())
+
+    results = run_sessions(setup, Session("note", write_note))
+
+    assert results == {"setup": None, "note": None}
+    assert setup_was_running == [True]
+
+
+def test_shifts_deleted_before_the_shared_gate_restart_the_setup(facility, monkeypatch):
+    """The setup never upgrades its shared gate: it ends the transaction and starts again with the exclusive one."""
+    shift = _add_shift(facility)
+    deleted = []
+
+    def delete_before_the_gate(execute, sql, params, many, context):
+        if "pg_advisory_xact_lock_shared(2525" in sql and not deleted:
+            deleted.append(run_in_another_session(lambda: TimeFilter.objects.filter(pk=shift.pk).delete()[0]))
+        return execute(sql, params, many, context)
+
+    with CaptureQueriesContext(connection) as captured, connection.execute_wrapper(delete_before_the_gate):
+        _run_setup(monkeypatch, facility)
+
+    assert deleted == [1]
+    steps = [
+        step
+        for entry in captured.captured_queries
+        for step in ("lock_shared(2525", "ROLLBACK", "lock(2525", 'INSERT INTO "core_timefilter"', "COMMIT")
+        if step in entry["sql"] and "SAVEPOINT" not in entry["sql"]
+    ]
+    assert list(dict.fromkeys(steps)) == [
+        "lock_shared(2525",
+        "ROLLBACK",
+        "lock(2525",
+        'INSERT INTO "core_timefilter"',
+        "COMMIT",
+    ]
+    assert TimeFilter.objects.for_facility(facility).filter(is_active=True).exists()
 
 
 def test_setup_retries_when_another_transaction_creates_the_facility(facility, monkeypatch):

@@ -21,7 +21,16 @@ from django.db import DataError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import AuditLog, DocumentType, EncryptedTOTPDevice, Facility, Organization, TimeFilter, User
+from core.models import (
+    AuditLog,
+    DocumentType,
+    EncryptedTOTPDevice,
+    Facility,
+    Organization,
+    ShiftHandoverNote,
+    TimeFilter,
+    User,
+)
 from core.services.audit.chain import verify_chain
 from core.services.case.handover_note import Shift, save_note
 from core.services.security.mfa import disable_mfa
@@ -236,7 +245,36 @@ def test_what_arrives_right_before_the_facility_goes_refuses_the_deletion(super_
 
 
 def test_a_row_that_protects_another_one_refuses_the_deletion(super_admin_user, closed):
-    """A handover note keeps its time window; Django raises this itself, before it deletes a row."""
+    """A handover note keeps its time window; Django raises this itself, before it deletes a row.
+
+    The note is written without the gate of its service, which would let it wait for the deletion.
+    """
+    window = TimeFilter.objects.create(facility=closed, label="Day", start_time=time(8), end_time=time(16))
+    now = timezone.now()
+
+    def write():
+        ShiftHandoverNote.objects.create(
+            facility=closed,
+            shift_date=timezone.localdate(now),
+            time_filter=window,
+            window_start=now,
+            window_end=now,
+            editable_until=now,
+        )
+        return "written"
+
+    results = run_sessions(
+        Session("deletion", _deletion(super_admin_user, closed, "facility"), park_after=_writes_its_entry),
+        Session("note", write),
+    )
+
+    assert results == {"deletion": REFUSED, "note": "written"}
+    _assert_untouched(closed, {"staying"})
+    assert ShiftHandoverNote.objects.filter(time_filter=window).exists()
+
+
+def test_a_handover_note_waits_for_the_deletion_and_is_refused(super_admin_user, closed):
+    """Saving a note takes the shared gate (Refs #3344), so it cannot arrive in the middle of the deletion."""
     window = TimeFilter.objects.create(facility=closed, label="Day", start_time=time(8), end_time=time(16))
     author = User.objects.create_user(username="writing", role=User.Role.STAFF, facility=closed)
     during = timezone.localtime().replace(hour=9)
@@ -250,8 +288,11 @@ def test_a_row_that_protects_another_one_refuses_the_deletion(super_admin_user, 
         Session("note", write),
     )
 
-    assert results == {"deletion": REFUSED, "note": "written"}
-    _assert_untouched(closed, {"staying", "writing"})
+    assert results["deletion"][0] == 302, results
+    assert [level for level, _text in results["deletion"][1]] == [message_levels.SUCCESS]
+    assert results["note"] == "ValidationError:None:['Die Einrichtung ist nicht mehr vorhanden.']"
+    _assert_deleted(closed)
+    assert not ShiftHandoverNote.objects.exists()
 
 
 def test_any_other_database_error_surfaces(super_admin_user, closed):

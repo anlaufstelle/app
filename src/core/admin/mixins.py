@@ -50,12 +50,12 @@ def require_admin_read_audit(request, target_obj=None, *, target_type=None, **de
 
 def _configuration_facility_ids(objects):
     """Include configuration removed through facility/organization cascades."""
-    from core.models import DocumentType, FieldTemplate, Organization
+    from core.models import DocumentType, FieldTemplate, Organization, TimeFilter
 
     facility_ids = set()
     organization_ids = set()
     for obj in objects:
-        if isinstance(obj, (DocumentType, FieldTemplate)):
+        if isinstance(obj, (DocumentType, FieldTemplate, TimeFilter)):
             facility_ids.add(obj.facility_id)
         elif isinstance(obj, Facility):
             facility_ids.add(obj.pk)

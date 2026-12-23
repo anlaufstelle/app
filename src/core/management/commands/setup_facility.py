@@ -49,7 +49,7 @@ import yaml
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from core.models import AuditLog, Facility, Organization, Settings, User
+from core.models import AuditLog, Facility, Organization, Settings, TimeFilter, User
 from core.packages.catalog import PACKAGE_INFO, UnknownPackageError, list_packages
 from core.packages.loader import PackageLoadError
 from core.packages.schema import PackageValidationError
@@ -134,14 +134,24 @@ class Command(BaseCommand):
             return
 
         # Keep setup atomic (Refs #1883) and gate every write (Refs #2525).
-        # A new UUID needs no existing row; catalog setup requires exclusive
-        # from the start, while the opt-out writes only shared-gated data.
+        # A new UUID needs no existing row. The gate is exclusive from the start
+        # if configuration will be written: the catalog, or the standard shifts
+        # of a facility without any, which --no-default-package creates as well
+        # (Refs #3348). Only the opt-out for a facility with shifts writes no
+        # configuration and shares the gate with the running operation.
         while True:
             with transaction.atomic():
                 facility_id = (
                     Facility.objects.filter(name=facility_name).values_list("pk", flat=True).first() or uuid4()
                 )
-                lock_dynamic_protection_gate(facility_id, exclusive=package_name is not None)
+                shifts = TimeFilter.objects.for_facility(facility_id)
+                exclusive = package_name is not None or not shifts.exists()
+                lock_dynamic_protection_gate(facility_id, exclusive=exclusive)
+                if not exclusive and not shifts.exists():
+                    # The last shift was deleted before the gate was free. Never upgrade
+                    # the shared gate: start again and take the exclusive one.
+                    transaction.set_rollback(True)
+                    continue
                 org, _ = Organization.objects.get_or_create(name=org_name)
                 facility, _ = Facility.objects.get_or_create(
                     organization=org,

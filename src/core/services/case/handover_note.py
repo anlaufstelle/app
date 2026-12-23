@@ -37,6 +37,7 @@ from django.utils.translation import gettext_lazy
 from core.models import AuditLog, ShiftHandoverNote, TimeFilter
 from core.services.account_labels import account_text
 from core.services.audit import audit_event
+from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events import current_tally_context, get_time_range
 from core.services.file_vault import encrypt_field, safe_decrypt
 
@@ -307,7 +308,12 @@ def assert_shift_date_supported(shift: Shift, *, today=None) -> None:
 
 
 def assert_shift_identity(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> None:
-    """Eine Ganztags-Notiz gibt es nur ohne konfigurierte Zeitfilter (E-07).
+    """A new note needs an active shift, or the whole day where no shifts are configured.
+
+    A form can still be open for a shift that was deactivated or deleted
+    meanwhile; its page no longer offers that shift (Refs #3344).
+
+    Eine Ganztags-Notiz gibt es nur ohne konfigurierte Zeitfilter (E-07).
 
     ``time_filter = NULL`` ist laut R-E-2/R-E-4 der Kalenderfall — „diese
     Einrichtung hat keine Schichten". Der POST akzeptierte einen leeren Filter
@@ -318,9 +324,14 @@ def assert_shift_identity(facility, shift: Shift, *, time_filters: list[TimeFilt
     keine Zeitfilter gab, bleibt bearbeitbar, auch wenn spaeter welche
     konfiguriert werden.
     """
-    if shift.time_filter is not None:
-        return
     kandidaten = time_filters if time_filters is not None else _active_time_filters(facility)
+    if shift.time_filter is not None:
+        if shift.time_filter not in kandidaten:
+            raise ValidationError(
+                _("Die Schicht „%(name)s“ ist nicht mehr aktiv. Dafür lässt sich keine neue Übergabenotiz speichern.")
+                % {"name": shift.label}
+            )
+        return
     if kandidaten:
         raise ValidationError(
             _(
@@ -438,6 +449,10 @@ def save_note(
         raise ValidationError(NOTE_FOREIGN_FACILITY_MESSAGE)
     assert_shift_date_supported(shift)
 
+    # Shifts change under the exclusive gate only. Taken shared before the note
+    # row, it keeps the shifts read below as they are until the commit (Refs #3344).
+    lock_dynamic_protection(facility_id)
+
     inhalt = (text or "").strip()
     bestand = _locked_existing_note(facility, shift)
 
@@ -462,8 +477,12 @@ def save_note(
         # Neuanlage: die Identitaetsregel greift, und das Fenster kommt aus der
         # gegenwaertigen Konfiguration — sie ist in diesem Moment die Wahrheit
         # und wird gleich mit der Zeile eingefroren.
-        assert_shift_identity(facility, shift)
-        fenster = compute_shift_window(facility, shift)
+        time_filters = _active_time_filters(facility)
+        assert_shift_identity(facility, shift, time_filters=time_filters)
+        if shift.time_filter is not None:
+            # The caller read the shift before the gate; its times may have changed since.
+            shift = Shift(shift.shift_date, time_filters[time_filters.index(shift.time_filter)])
+        fenster = compute_shift_window(facility, shift, time_filters=time_filters)
         offen = _window_is_open(fenster, now, ab_schichtbeginn=True)
     else:
         # Bestandszeile: ausschliesslich die eingefrorene Grenze entscheidet

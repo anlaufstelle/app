@@ -791,10 +791,16 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
         sichtbar, und der Client-Fehler ist im Netzwerk-Log eindeutig.
         """
         angezeigt = self._display_shift(request, facility, today=today, now=now)
+        notes = build_handover_note_context(facility, request.user, angezeigt, now=now)
+        # A refused text must not get lost (Refs #3344). A conflict shows it in the block of
+        # its shift; that block is missing once the shift is no longer active.
+        text = request.POST.get("note", "")
+        in_conflict_block = konflikt is not None and any(block.shift == konflikt["shift"] for block in notes["blocks"])
         context = {
-            "handover_notes": build_handover_note_context(facility, request.user, angezeigt, now=now),
+            "handover_notes": notes,
             "handover_note_display": angezeigt,
             "handover_note_errors": fehler,
+            "handover_note_rejected": text if fehler and text.strip() and not in_conflict_block else "",
             "handover_note_saved": gespeicherte_schicht is not None,
             # Refs #2042: NUR der gerade gespeicherte Block bekommt den Fokus
             # zurueck. Ein ``autofocus`` an jedem Block schickte ihn nach dem

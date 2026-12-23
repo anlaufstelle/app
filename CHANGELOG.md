@@ -60,6 +60,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Feste Reihenfolge in der Suche** (#3340) — Kontakte mit gleichem Zeitpunkt und gleich ähnliche Personen erscheinen immer in derselben Reihenfolge. Bisher konnte am Rand einer Seite oder gekürzten Liste ein Treffer fehlen oder doppelt vorkommen.
 - **Tag, Zeitraum und Schicht in Listen** (#3354) — Ein Tageslink mit unbrauchbarem Datum öffnet in Listen, Zeitstrom und Übergabe heute; liegt „Bis“ vor „Von“, bleibt die Liste leer, statt alle Einträge zu zeigen. Typfilter und Tagespfeile im Zeitstrom behalten Schicht und Dokumentationstyp, und eine gerade endende oder gelöschte Schicht verfälscht weder Strichliste noch gespeicherte Filter.
 - **Ein Stand der Schichten je Seite** (#3351) — Wird eine Schicht geändert, während Zeitstrom, Übergabe oder Startseite laden, beruhen Liste, Kennzahlen, Strichliste und Auswahl auf demselben Stand der Schichten statt auf einer Mischung. An Tagen der Zeitumstellung nennt die Schichtauswahl in Zeitstrom und Übergabe die Zeiten dieses Tages.
+- **Gelöschte und deaktivierte Zeitfenster bei Übergabenotizen** (#3344) — Gehören zu einem Zeitfenster noch Übergabenotizen, lehnen Konfiguration und Django-Administration das Löschen mit Grund ab und raten zum Deaktivieren. Für eine inzwischen deaktivierte Schicht entsteht keine neue Notiz mehr; der abgelehnte Text bleibt zum Kopieren stehen.
+- **Ersteinrichtung ohne Standardkatalog im laufenden Betrieb** (#3348) — Legt `setup_facility --no-default-package` die ersten Zeitfenster einer Einrichtung an, warten gleichzeitige Eingaben, bis der Befehl fertig ist. Bisher ließ sich in diesem Moment noch eine Übergabenotiz für den ganzen Tag speichern.
 
 ### Docs
 
