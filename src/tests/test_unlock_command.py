@@ -56,6 +56,8 @@ class TestUnlockCommand:
         assert unlock_entry.detail.get("unlocked_by") is None, (
             f"detail.unlocked_by sollte None sein im CLI-Kontext, erhalten: {unlock_entry.detail!r}"
         )
+        # Refs #3356: the entry names the way the unlock took.
+        assert unlock_entry.detail["trigger"] == "cli"
         # Facility wird vom Service automatisch aus user.facility gezogen.
         assert unlock_entry.facility == facility
         assert unlock_entry.target_id == str(user.pk)

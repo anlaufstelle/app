@@ -206,6 +206,23 @@ def test_import_reads_both_languages_whatever_the_account_uses(run, language, va
 
 
 @pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("25.10.2026 02:30 (Sommerzeit)", FIRST),
+        ("25.10.2026 02:30 (Winterzeit)", SECOND),
+        ("2026-10-25T02:30 (WINTERZEIT)", SECOND),
+        ("25.10.2026 02:30 (daylight-saving time)", FIRST),
+        ("25.10.2026 02:30 (Standard time)", SECOND),
+    ],
+)
+def test_import_reads_a_marker_in_one_pair_of_parentheses(run, value, expected):
+    result, stored = run(value)
+
+    assert result["errors"] == []
+    assert stored == [expected]
+
+
+@pytest.mark.parametrize(
     "value",
     [
         "25.10.2026 01:59 Sommerzeit",
@@ -215,6 +232,18 @@ def test_import_reads_both_languages_whatever_the_account_uses(run, language, va
         "25.10.2026 02:30 Winter",
         "25.10.2026 02:30 Sommerzeit Winterzeit",
         "Winterzeit",
+        "25.10.2026 02:30 (Sommerzeit",
+        "25.10.2026 02:30 Sommerzeit)",
+        "25.10.2026 02:30 ((Sommerzeit))",
+        "25.10.2026 02:30 )Sommerzeit(",
+        "25.10.2026 02:30 [Sommerzeit]",
+        "25.10.2026 02:30 ()",
+        "25.10.2026 02:30 (Winter)",
+        "25.10.2026 02:30 (Sommerzeit) (Winterzeit)",
+        "25.10.2026 02:30 (Sommerzeit) Winterzeit",
+        "25.10.2026 (02:30 Sommerzeit)",
+        "25.10.2026 03:00 (Winterzeit)",
+        "(Winterzeit)",
     ],
 )
 def test_import_refuses_a_marker_that_decides_nothing(run, value):

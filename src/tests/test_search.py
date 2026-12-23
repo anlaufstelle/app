@@ -1,5 +1,8 @@
 """Tests für Suche (C.8)."""
 
+import uuid
+from datetime import timedelta
+
 import pytest
 from django.urls import reverse
 from django.utils import timezone
@@ -552,3 +555,53 @@ class TestSearchExcludesEventsOfTrashedClients:
         event_ids = {item["object"].pk for item in items}
         assert event_of_trashed.pk not in event_ids
         assert personless_event.pk in event_ids
+
+
+@pytest.mark.django_db
+class TestOrderOfEqualHits:
+    """Refs #3340: hits with the same rank keep one order, so a cut or a page never swaps them."""
+
+    def test_events_of_one_moment_follow_the_primary_key(
+        self, facility, staff_user, doc_type_contact, client_identified
+    ):
+        from core.services.dashboard import event_search_queryset, search_clients_and_events
+
+        moment = timezone.now()
+        pks = [uuid.UUID(int=number) for number in (3, 1, 6, 2, 5, 4)]
+        later = uuid.UUID(int=0)
+        for pk, occurred_at in [*((pk, moment) for pk in pks), (later, moment + timedelta(minutes=1))]:
+            Event.objects.create(
+                pk=pk,
+                facility=facility,
+                client=client_identified,
+                document_type=doc_type_contact,
+                occurred_at=occurred_at,
+                created_by=staff_user,
+            )
+        expected = [later, *sorted(pks, reverse=True)]
+
+        queryset = event_search_queryset(facility, staff_user, "ID-01")
+        _clients, overview = search_clients_and_events(facility, staff_user, "ID-01", max_events=4)
+
+        assert [event.pk for event in queryset] == expected
+        assert [event.pk for event in overview] == expected[:4]
+        assert [event.pk for start in range(0, 7, 2) for event in queryset[start : start + 2]] == expected
+
+    def test_equally_similar_people_follow_the_person_list(self, facility, staff_user):
+        from core.models import Client
+        from core.services.dashboard import search_similar_clients
+
+        closest = "Schmid"
+        same_rank = ["Schmitt A", "Schmitt Ä", "Schmitt B", "Schmitt Y", "Schmitt Z"]
+        for pseudonym in ["Schmitt Z", "Schmitt B", "Schmitt Y", closest, "Schmitt Ä", "Schmitt A"]:
+            Client.objects.create(facility=facility, pseudonym=pseudonym, created_by=staff_user)
+
+        people = search_similar_clients(facility, "Schmidt")
+
+        assert len({person.similarity for person in people[1:]}) == 1
+        assert people[0].similarity > people[1].similarity
+        assert [person.pseudonym for person in people] == [closest, *same_rank]
+        assert [person.pseudonym for person in search_similar_clients(facility, "Schmidt", max_results=3)] == [
+            closest,
+            *same_rank[:2],
+        ]

@@ -1,36 +1,15 @@
 """Dynamic field contracts for episodes and work items."""
 
 import pytest
-from cryptography.fernet import Fernet
 from django.core.exceptions import ValidationError
-from django.utils import timezone
 
 from core.forms.config import DocumentTypeForm
-from core.models import DocumentType, DocumentTypeField, Episode, FieldTemplate, WorkItem
+from core.models import DocumentType
 from core.packages.loader import load_package
 from core.packages.schema import parse_package
 from core.services.file_vault import is_encrypted_value, safe_decrypt
-
-
-@pytest.fixture(params=["episode", "workitem"])
-def carrier(request, facility, case_open, staff_user, settings):
-    settings.ENCRYPTION_KEYS = Fernet.generate_key().decode()
-    kind = request.param
-    doc_type = DocumentType.objects.create(facility=facility, name=f"Dynamic {kind}", entity_type=kind)
-    field = FieldTemplate.objects.create(
-        facility=facility, name="Protected detail", slug="protected-detail", field_type="textarea", is_encrypted=True
-    )
-    assignment = DocumentTypeField.objects.create(document_type=doc_type, field_template=field)
-    model = Episode if kind == "episode" else WorkItem
-    kwargs = {"case": case_open, "started_at": timezone.localdate()} if kind == "episode" else {"facility": facility}
-    return kind, model, kwargs | {"created_by": staff_user, "title": "Dynamic record"}, doc_type, field, assignment
-
-
-def make_record(carrier, **overrides):
-    _kind, model, kwargs, doc_type, field, _assignment = carrier
-    return model.objects.create(
-        **(kwargs | {"document_type": doc_type, "data_json": {field.slug: "Secret detail"}} | overrides)
-    )
+from tests._field_deletion_helpers import carrier as carrier
+from tests._field_deletion_helpers import make_record
 
 
 @pytest.mark.django_db

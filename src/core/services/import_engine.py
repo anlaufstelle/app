@@ -25,13 +25,13 @@ Probelauf koennte nur den ersten Fehler melden statt aller.
 wenn KEINE Zeile scheitert; sonst rollt er zurueck und bleibt ``VALIDATED``.
 Teilimporte waeren in einem Klientendatensatz nicht nachvollziehbar reparierbar.
 
-**PII-Disziplin.** ``result_json`` traegt je Fehler nur Zeilennummer,
-Spaltenname, Fehlercode und einen Text aus dem festen Katalog
-:data:`ERROR_MESSAGES`. Zusaetzlich filtert :func:`_pii_safe_message` fail-safe
-jede Meldung, in der ein Zellwert derselben Zeile auftaucht (relevant fuer
-Meldungen, die aus dem Service-Layer hochkommen). Die Klassifikation
+**No cell values in the report.** ``result_json`` holds per error only the row
+number, the column name, the error code and a message. That message is either a
+text of the fixed catalog :data:`ERROR_MESSAGES`, which never takes a value, or
+one from the service layer; :func:`_pii_safe_message` replaces the latter when
+it contains a cell value of the row. The classification
 ``core_importjob.result_json = non_pii`` in ``src/tests/_residue_expectations.py``
-haengt an genau dieser Invariante.
+depends on this invariant.
 
 **Was v1 NICHT kann** (bewusst): kein Upsert/Update (bestehendes Pseudonym =
 Zeilenfehler), kein Teilimport, keine Fall-Zeilen, keine FILE-Felder als Ziel,
@@ -1038,13 +1038,11 @@ def _import_event_row(
 
 
 def _pii_safe_message(message: str, row: list[str]) -> str:
-    """Fail-safe-Filter: Meldungen mit Zellwert werden generisch ersetzt.
+    """Replace a message from the service layer that contains a cell value.
 
-    Der feste Katalog :data:`ERROR_MESSAGES` interpoliert nie Werte — aber
-    Meldungen aus dem Service-Layer (``ValidationError``) sind fremder Text.
-    Ein Treffer ist bewusst grob definiert (jeder nicht-leere Zellwert der
-    Zeile, der woertlich in der Meldung vorkommt); ein Fehlalarm kostet nur
-    Detailtiefe, ein uebersehener Wert waere ein PII-Leck in ``result_json``.
+    A hit is broad on purpose: any non-empty cell value of the row that occurs
+    literally in the message. A false alarm only costs detail, a missed value
+    would put personal data into ``result_json``.
     """
     for cell in row:
         value = (cell or "").strip()
@@ -1054,12 +1052,20 @@ def _pii_safe_message(message: str, row: list[str]) -> str:
 
 
 def _error_entry(row_number: int, column: str | None, code: str, row: list[str], message: str | None = None) -> dict:
-    text = message if message is not None else str(ERROR_MESSAGES.get(code, _GENERIC_MESSAGE))
+    """Build one entry of the error report.
+
+    Refs #3353: the fixed text of the code carries no cell value and stays as it
+    is; a short value such as "n" would otherwise hide nearly every text. Any
+    other message passes the filter.
+    """
+    text = str(ERROR_MESSAGES.get(code, _GENERIC_MESSAGE))
+    if message is not None and message != text:
+        text = _pii_safe_message(message, row)
     return {
         "row": row_number,
         "column": column or "",
         "code": code,
-        "message": _pii_safe_message(text, row),
+        "message": text,
     }
 
 

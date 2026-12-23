@@ -5,8 +5,8 @@ from io import StringIO
 import pytest
 from django.core.management import call_command
 
-from tests.test_episode_workitem_dynamic_data import carrier as carrier
-from tests.test_episode_workitem_dynamic_data import make_record
+from tests._field_deletion_helpers import carrier as carrier
+from tests._field_deletion_helpers import make_record
 
 
 @pytest.mark.django_db

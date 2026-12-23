@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 19:17+0100\n"
+"POT-Creation-Date: 2026-12-22 20:20+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4208,17 +4208,6 @@ msgstr "Default value must be 'true' or 'false'."
 #, python-format
 msgid "Default-Wert '%(value)s' ist kein aktiver Options-Slug."
 msgstr "Default value '%(value)s' is not an active option slug."
-
-#: src/core/signals/field_template.py:52
-#, python-format
-msgid ""
-"Feldvorlage „%(name)s“ kann nicht gelöscht werden — es existieren Datensätze "
-"mit Daten unter dem Slug „%(slug)s“. Alternativ: Feldvorlage deaktivieren "
-"(is_active=False)."
-msgstr ""
-"Field template \"%(name)s\" cannot be deleted — records exist with data "
-"under slug \"%(slug)s\". Alternative: deactivate the field template "
-"(is_active=False)."
 
 #: src/core/utils/dates.py:74
 msgid "Morgen fällig"
@@ -19692,3 +19681,13 @@ msgstr "Sorting clears the selection."
 #: src/core/services/compliance/backup.py:149
 msgid "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> nach jedem Test ausführen."
 msgstr "Run manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> after every test."
+
+#: src/core/signals/field_template.py:53
+msgctxt "plural"
+msgid "Wissensartikel"
+msgstr "Knowledge articles"
+
+#: src/core/signals/field_template.py:55
+#, python-format
+msgid "Feldvorlage „%(name)s“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „%(slug)s“ gespeichert sind. Betroffen: %(kinds)s. Stattdessen können Sie die Feldvorlage deaktivieren."
+msgstr "Field template \"%(name)s\" cannot be deleted because data is still stored under the slug \"%(slug)s\". Affected: %(kinds)s. You can deactivate the field template instead."

@@ -7,8 +7,8 @@ from core.models import AuditLog, DocumentType, Episode
 from core.services.case.episodes import create_episode, episode_basis_token, update_episode
 from core.services.case.workitems import create_workitem, update_workitem
 from core.services.file_vault import safe_decrypt
-from tests.test_episode_workitem_dynamic_data import carrier as carrier
-from tests.test_episode_workitem_dynamic_data import make_record
+from tests._field_deletion_helpers import carrier as carrier
+from tests._field_deletion_helpers import make_record
 
 
 def service_create(carrier, staff_user, **data):

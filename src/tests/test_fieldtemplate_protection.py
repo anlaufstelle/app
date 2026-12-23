@@ -1,8 +1,8 @@
-"""Tests für FieldTemplate-Löschschutz (Issue #356).
+"""Field templates that still carry data cannot be deleted (Refs #356).
 
-Verhindert Datenverlust: Eine FieldTemplate darf nicht hart gelöscht werden,
-solange Events im selben Facility-Scope Werte unter ihrem Slug enthalten.
-Soft-Delete (is_active=False) bleibt als Alternative verfügbar.
+A hard delete is refused while a record of the same facility holds a value
+under the slug of the template. Deactivating it (``is_active=False``) stays
+possible.
 """
 
 import uuid
@@ -13,23 +13,34 @@ from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.db import transaction
 from django.db.models import ProtectedError
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 
-from core.models import AuditLog, Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate
+from core.models import (
+    AuditLog,
+    Case,
+    Client,
+    DocumentType,
+    DocumentTypeField,
+    Episode,
+    Event,
+    FieldTemplate,
+    KnowledgeArticleRevision,
+    WorkItem,
+)
 from core.services.case.episodes import episode_basis_token
 from core.services.case.workitems import workitem_form_state_token
 from core.services.file_vault import safe_decrypt
-from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _logged_deletions, _notices, _proof
-from tests.test_episode_workitem_dynamic_data import carrier as carrier
-from tests.test_episode_workitem_dynamic_data import make_record
+from tests._field_deletion_helpers import PROOF_FIELD, listing_proof, logged_deletions, make_record, response_notices
+from tests._field_deletion_helpers import carrier as carrier
+from tests.conftest import _published_knowledge_article
 
 
 @pytest.mark.django_db
 class TestFieldTemplateDeleteProtection:
-    """Schutz vor Hard-Delete einer FieldTemplate, die in Events referenziert ist."""
+    """A field template with values in events survives a hard delete."""
 
     def test_delete_fieldtemplate_with_data_raises_protected_error(self, facility, staff_user, doc_type_contact):
-        """Event.data_json enthält den Slug → ProtectedError beim delete()."""
+        """An event holds a value under the slug: ``delete()`` raises ``ProtectedError``."""
         ft = FieldTemplate.objects.get(facility=facility, slug="dauer")
         Event.objects.create(
             facility=facility,
@@ -48,7 +59,7 @@ class TestFieldTemplateDeleteProtection:
         assert FieldTemplate.objects.filter(pk=ft.pk).exists()
 
     def test_delete_fieldtemplate_without_data_succeeds(self, facility):
-        """Keine Events mit dem Slug → Hard-Delete funktioniert."""
+        """No event uses the slug: the hard delete works."""
         ft = FieldTemplate.objects.create(
             facility=facility,
             name="Ungenutzt",
@@ -60,7 +71,7 @@ class TestFieldTemplateDeleteProtection:
         assert not FieldTemplate.objects.filter(pk=ft.pk).exists()
 
     def test_delete_fieldtemplate_with_only_empty_events_succeeds(self, facility, staff_user):
-        """Events ohne Wert unter dem Slug blockieren nicht."""
+        """Events without a value under the slug do not block."""
         doc_type = DocumentType.objects.create(
             facility=facility,
             name="Andere Doku",
@@ -85,7 +96,7 @@ class TestFieldTemplateDeleteProtection:
         assert not FieldTemplate.objects.filter(pk=ft_unused.pk).exists()
 
     def test_deactivate_fieldtemplate_succeeds_with_data(self, facility, staff_user, doc_type_contact):
-        """Soft-Delete via is_active=False bleibt auch mit Event-Daten möglich."""
+        """Deactivating stays possible while events hold values."""
         ft = FieldTemplate.objects.get(facility=facility, slug="dauer")
         Event.objects.create(
             facility=facility,
@@ -101,11 +112,11 @@ class TestFieldTemplateDeleteProtection:
 
         ft.refresh_from_db()
         assert ft.is_active is False
-        # Der Soft-Delete darf die Löschung NICHT auslösen.
+        # Deactivating must not delete the template.
         assert FieldTemplate.objects.filter(pk=ft.pk).exists()
 
     def test_queryset_delete_blocks_with_data(self, facility, staff_user, doc_type_contact):
-        """Auch Bulk-Delete via QuerySet löst den Schutz aus."""
+        """A bulk delete through the queryset is refused as well."""
         ft = FieldTemplate.objects.get(facility=facility, slug="dauer")
         Event.objects.create(
             facility=facility,
@@ -122,7 +133,7 @@ class TestFieldTemplateDeleteProtection:
         assert FieldTemplate.objects.filter(pk=ft.pk).exists()
 
     def test_cross_facility_data_does_not_block(self, facility, other_facility, staff_user):
-        """Events in einer anderen Facility dürfen das Löschen nicht blockieren."""
+        """Events of another facility do not block the deletion."""
         ft_a = FieldTemplate.objects.create(
             facility=facility,
             name="Dauer",
@@ -149,17 +160,15 @@ class TestFieldTemplateDeleteProtection:
             created_by=other_user,
         )
 
-        # ft_a (im Hauptfacility) darf gelöscht werden — keine Events dort.
+        # ft_a belongs to the first facility, which has no events.
         ft_a.delete()
         assert not FieldTemplate.objects.filter(pk=ft_a.pk).exists()
 
     def test_facility_cascade_is_not_blocked_by_signal(self, facility, staff_user, doc_type_contact):
-        """Facility-Cascade löst den FieldTemplate-Schutz nicht aus.
+        """The cascade from a deleted facility passes the protection.
 
-        Hintergrund: Beim Löschen einer Facility werden sowohl ihre FieldTemplates
-        als auch ihre Events gelöscht. Unser Signal darf diesen Cascade nicht
-        blockieren — Events werden in derselben Operation mitentfernt, es entsteht
-        kein Datenverlust. (``origin`` ist die Facility, nicht die FieldTemplate.)
+        It removes the events together with the templates, so no value is
+        orphaned. ``origin`` is the facility, not the field template.
         """
         ft = FieldTemplate.objects.get(facility=facility, slug="dauer")
         Event.objects.create(
@@ -171,23 +180,21 @@ class TestFieldTemplateDeleteProtection:
             created_by=staff_user,
         )
 
-        # Events vorab entfernen (ungleicher on_delete-Typ: Event→DocumentType=PROTECT blockiert sonst
-        # den Facility-Cascade — unabhängig von unserem FieldTemplate-Schutz).
+        # Remove the events first: Event.document_type is PROTECT and would stop the
+        # cascade regardless of the protection tested here.
         Event.objects.filter(facility=facility).delete()
 
-        # Facility-Cascade darf jetzt NICHT durch unseren FieldTemplate-Schutz scheitern.
-        # (Falls das Signal naiv prüfte, würde es den Slug zwar nicht mehr in Events finden —
-        #  der wichtigere Test ist: Origin-Heuristik greift für nicht-direkte Cascades.)
+        # With the events gone this only shows that the cascade works; the next test
+        # covers the check of the origin while an event still holds a value.
         facility.delete()
 
         assert not FieldTemplate.objects.filter(pk=ft.pk).exists()
 
     def test_cascade_origin_heuristic_allows_non_fieldtemplate_delete(self, facility, staff_user, doc_type_contact):
-        """Auch bei bestehenden Events im Facility-Scope blockiert ein nicht-direkter Delete nicht.
+        """A deletion started elsewhere is not checked, even while an event holds a value.
 
-        Szenario: Ein Nicht-FieldTemplate-Origin (z.B. theoretischer Cascade oder manuelle
-        Löschung eines Dokumenttyps) erreicht das FieldTemplate-pre_delete. Da ``origin``
-        keine FieldTemplate ist, wird die Schutzprüfung übersprungen.
+        ``origin`` is not a field template here, for example the document type
+        whose deletion reaches the template.
         """
         ft = FieldTemplate.objects.get(facility=facility, slug="dauer")
         Event.objects.create(
@@ -199,19 +206,19 @@ class TestFieldTemplateDeleteProtection:
             created_by=staff_user,
         )
 
-        # Signal manuell mit Origin=DocumentType feuern — Schutz darf NICHT greifen.
+        # Send the signal by hand with a document type as its origin.
         from django.db.models.signals import pre_delete
 
-        # Sollte nicht werfen (kein direkter FieldTemplate-Delete).
+        # Must not raise.
         pre_delete.send(sender=FieldTemplate, instance=ft, origin=doc_type_contact, using="default")
 
 
 @pytest.mark.django_db
 class TestFieldTemplateDeleteProtectionClientCase:
-    """M2/Final-Review B (Refs #1058): Personen und Fälle tragen seit den
-    entitätsübergreifenden dynamischen Feldern dieselben (auch verschlüsselten)
-    Werte unter dem Slug wie Ereignisse. Der Löschschutz kannte nur
-    ``Event.data_json`` — Client-/Case-Werte wären verwaist zurückgeblieben."""
+    """Refs #1058: persons and cases hold values under the slug like events do.
+
+    Checking only ``Event.data_json`` would leave their values orphaned.
+    """
 
     def test_delete_with_client_data_raises_protected_error(self, facility, staff_user):
         ft = FieldTemplate.objects.create(facility=facility, name="Diagnose", field_type=FieldTemplate.FieldType.TEXT)
@@ -277,9 +284,9 @@ def _delete_over_http(client, route, *templates):
     data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(template.pk) for template in templates]}
     page = client.post(path, data, HTTP_ACCEPT_LANGUAGE="de")
     assert page.status_code == 200
-    proof = _proof(page)
+    proof = listing_proof(page)
     assert proof
-    return client.post(path, {**data, "post": "yes", _PROOF_FIELD: proof}, HTTP_ACCEPT_LANGUAGE="de")
+    return client.post(path, {**data, "post": "yes", PROOF_FIELD: proof}, HTTP_ACCEPT_LANGUAGE="de")
 
 
 def _deletion_audits(pk):
@@ -288,7 +295,7 @@ def _deletion_audits(pk):
 
 def _assert_kept_without_trace(template):
     assert FieldTemplate.objects.filter(pk=template.pk).exists()
-    assert _logged_deletions(template.pk) == []
+    assert logged_deletions(template.pk) == []
     assert _deletion_audits(template.pk) == 0
 
 
@@ -324,7 +331,7 @@ class TestFieldTemplateDeleteProtectionEpisodeWorkItem:
         response = _delete_over_http(client, route, template)
 
         assert response.status_code == 302
-        notices = _notices(response)
+        notices = response_notices(response)
         assert {level for level, _text in notices} == {message_levels.ERROR}
         assert any(f"Daten unter dem Slug „{template.slug}“" in text for _level, text in notices)
         if route == "configuration":
@@ -345,7 +352,7 @@ class TestFieldTemplateDeleteProtectionEpisodeWorkItem:
         response = _delete_over_http(client, "admin-bulk", used, unused)
 
         assert response.status_code == 302
-        ((level, text),) = _notices(response)
+        ((level, text),) = response_notices(response)
         assert level == message_levels.ERROR
         assert used.name in text and "Feldvorlage deaktivieren" in text
         _assert_kept_without_trace(used)
@@ -364,7 +371,7 @@ class TestFieldTemplateDeleteProtectionEpisodeWorkItem:
         response = _delete_over_http(client, route, namesake)
 
         assert response.status_code == 302
-        assert [level for level, _text in _notices(response)] == [message_levels.SUCCESS]
+        assert [level for level, _text in response_notices(response)] == [message_levels.SUCCESS]
         assert not FieldTemplate.objects.filter(pk=namesake.pk).exists()
         assert _deletion_audits(namesake.pk) == 1
         with pytest.raises(ProtectedError), transaction.atomic():
@@ -401,3 +408,84 @@ class TestFieldTemplateDeleteProtectionEpisodeWorkItem:
         assert record.title == "Edited title"
         assert safe_decrypt(record.data_json[template.slug]) == "Secret detail"
         assert FieldTemplate.objects.filter(pk=template.pk).exists()
+
+
+@pytest.mark.django_db
+class TestRefusalNamesTheKindsOfRecords:
+    """Refs #3357: the refusal says where values remain, without details of the records."""
+
+    @pytest.fixture
+    def template(self, facility):
+        return FieldTemplate.objects.create(facility=facility, name="Shoe size", slug="shoe-size")
+
+    @pytest.fixture
+    def add_value(self, facility, staff_user, lead_user, client_identified, case_open, doc_type_contact, template):
+        data = {template.slug: "Value-4711"}
+        shared = {"facility": facility, "created_by": staff_user, "data_json": data}
+
+        def add(kind):
+            if kind == "person":
+                return Client.objects.create(pseudonym=f"Person-4711-{Client.objects.count()}", **shared)
+            if kind == "case":
+                return Case.objects.create(client=client_identified, title="Case-4711", **shared)
+            if kind == "event":
+                return Event.objects.create(
+                    client=client_identified, document_type=doc_type_contact, occurred_at=timezone.now(), **shared
+                )
+            if kind == "episode":
+                return Episode.objects.create(
+                    case=case_open,
+                    title="Episode-4711",
+                    started_at=timezone.localdate(),
+                    created_by=staff_user,
+                    data_json=data,
+                )
+            if kind == "workitem":
+                return WorkItem.objects.create(title="Task-4711", **shared)
+            article = _published_knowledge_article(lead_user, "Article-4711")
+            return KnowledgeArticleRevision.objects.create(article=article, facility=facility, data_json=data)
+
+        return add
+
+    @staticmethod
+    def _refusal(template):
+        with pytest.raises(ProtectedError) as excinfo, transaction.atomic():
+            template.delete()
+        return str(excinfo.value.args[0])
+
+    @pytest.mark.parametrize(
+        ("kind", "german", "english"),
+        [
+            ("person", "Personen", "People"),
+            ("case", "Fälle", "Cases"),
+            ("event", "Ereignisse", "Events"),
+            ("episode", "Episoden", "Episodes"),
+            ("workitem", "Arbeitsaufträge", "Work items"),
+            ("article", "Wissensartikel", "Knowledge articles"),
+        ],
+    )
+    def test_only_the_kind_that_holds_a_value_is_named(self, template, add_value, kind, german, english):
+        add_value(kind)
+
+        with translation.override("de"):
+            assert self._refusal(template) == (
+                "Feldvorlage „Shoe size“ kann nicht gelöscht werden, weil noch Daten unter dem Slug „shoe-size“ "
+                f"gespeichert sind. Betroffen: {german}. Stattdessen können Sie die Feldvorlage deaktivieren."
+            )
+        with translation.override("en"):
+            assert self._refusal(template) == (
+                'Field template "Shoe size" cannot be deleted because data is still stored under the slug '
+                f'"shoe-size". Affected: {english}. You can deactivate the field template instead.'
+            )
+
+    def test_every_kind_is_named_once_without_details(self, template, add_value):
+        records = [add_value(kind) for kind in ("person", "person", "case", "event", "episode", "workitem", "article")]
+
+        with translation.override("de"):
+            message = self._refusal(template)
+
+        assert "Betroffen: Personen, Fälle, Ereignisse, Episoden, Arbeitsaufträge, Wissensartikel." in message
+        assert "is_active" not in message and "False" not in message
+        assert "4711" not in message
+        assert not any(str(record.pk) in message for record in records)
+        assert not any(character.isdigit() for character in message)

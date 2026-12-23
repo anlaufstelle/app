@@ -55,8 +55,12 @@ def format_clock_time(local: datetime) -> str:
 
 
 def split_pass_name(raw: str) -> tuple[str, int | None]:
-    """Split a trailing pass name off a time and return its ``fold``, else ``None``."""
+    """Split a trailing pass name off a time and return its ``fold``, else ``None``.
+
+    The name may stand in one pair of parentheses.
+    """
     for name, fold in _FOLD_BY_NAME.items():
-        if raw[-len(name) :].casefold() == name:
-            return raw[: -len(name)].rstrip(), fold
+        for marker in (name, f"({name})"):
+            if raw[-len(marker) :].casefold() == marker:
+                return raw[: -len(marker)].rstrip(), fold
     return raw, None

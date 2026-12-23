@@ -61,6 +61,8 @@ def event_search_queryset(facility, user, query):
         .filter(Q(client__pseudonym__ilike=query) | Q(search_text__ilike=query))
         # Each card names its recording account (Refs #3367).
         .select_related("document_type", "client", "created_by")
+        # Refs #3340: contacts of one moment need a second key, or a cut and the pages may swap them.
+        .order_by("-occurred_at", "-pk")
     )
 
 
@@ -141,7 +143,8 @@ def search_similar_clients(facility, query, exclude_pks=None, max_results=10, th
         .annotate(similarity=TrigramSimilarity("pseudonym", query))
         .filter(similarity__gte=threshold)
         .exclude(pseudonym__ilike=query)
-        .order_by("-similarity")
+        # Refs #3340: equal similarity is common; the order of the person list decides who makes the cut.
+        .order_by("-similarity", Collate("pseudonym", PERSON_LIST_COLLATION), "pk")
     )
     if exclude_pks is not None:
         qs = qs.exclude(pk__in=exclude_pks)

@@ -34,7 +34,6 @@ bounded and released by observation (``pg_locks``), never by a bare
 ``sleep``.
 """
 
-import html
 import re
 import threading
 import uuid
@@ -59,6 +58,10 @@ from core.models import AuditLog, Client, DocumentType, Facility, QuickTemplate,
 from core.retention.audit_pruning import prune_auditlog
 from core.services.audit import chain as chain_module
 from core.services.audit.chain import verify_chain
+from tests._field_deletion_helpers import PROOF_FIELD as _PROOF_FIELD
+from tests._field_deletion_helpers import listing_proof as _proof
+from tests._field_deletion_helpers import logged_deletions as _logged_deletions
+from tests._field_deletion_helpers import response_notices as _notices
 from tests.test_audit_prune_lock_order_writers import (
     _DELETION,
     _JOIN_TIMEOUT,
@@ -533,16 +536,6 @@ _ASK_AGAIN = (
 )
 
 
-# The form field of the confirmation page that carries the signed listing.
-_PROOF_FIELD = "_confirmed_selection"
-
-
-def _proof(page):
-    """The signed listing in the form of a confirmation page, as a browser posts it back; ``None`` without one."""
-    found = re.search(rf'<input type="hidden" name="{_PROOF_FIELD}" value="([^"]+)">', page.content.decode())
-    return html.unescape(found.group(1)) if found else None
-
-
 def _delete_action(client, pks, *, confirm=None):
     """Post the delete action; *confirm* is the confirmation page whose form confirms it, or a proof string."""
     data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(pk) for pk in pks]}
@@ -552,18 +545,6 @@ def _delete_action(client, pks, *, confirm=None):
         if proof is not None:
             data[_PROOF_FIELD] = proof
     return client.post(_USER_CHANGELIST, data, HTTP_ACCEPT_LANGUAGE="de")
-
-
-def _notices(response):
-    from django.contrib.messages import get_messages
-
-    return [(message.level, str(message.message)) for message in get_messages(response.wsgi_request)]
-
-
-def _logged_deletions(pk):
-    from django.contrib.admin.models import DELETION
-
-    return list(LogEntry.objects.filter(action_flag=DELETION, object_id=str(pk)).values_list("user_id", flat=True))
 
 
 @pytest.mark.django_db

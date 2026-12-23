@@ -18,7 +18,7 @@ import pytest
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import DEFAULT_DB_ALIAS, DatabaseError, IntegrityError, close_old_connections, connection, connections
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from core.models import (
     Activity,
@@ -1189,6 +1189,77 @@ class TestErrorReportIsPiiFree:
         leaky = "Ungueltig: RESIDUEPROBE-WERT"
         assert import_engine._pii_safe_message(leaky, row) != leaky
         assert import_engine._pii_safe_message("Ungueltiger Wert.", row) == "Ungueltiger Wert."
+
+    def test_a_short_cell_value_keeps_the_exact_message(self, facility, admin_user, media_root):
+        """Refs #3353: "n" is part of nearly every sentence and says nothing about a leak."""
+        job = import_engine.store_import_upload(
+            facility,
+            admin_user,
+            _upload("Pseudonym;Kontaktstufe\nIMP-01;n\n"),
+            target_type=ImportJob.TargetType.CLIENT,
+        )
+        import_engine.apply_mapping(job, {"Pseudonym": "pseudonym", "Kontaktstufe": "contact_stage"})
+
+        result = import_engine.run_import(job, admin_user, commit=False)
+
+        assert result["errors"] == [
+            {
+                "row": 2,
+                "column": "Kontaktstufe",
+                "code": "invalid_option",
+                "message": "Wert ist keine zulässige Auswahl für dieses Feld.",
+            }
+        ]
+
+    def test_an_unexpected_error_keeps_its_fixed_message_next_to_a_short_cell_value(
+        self, facility, admin_user, media_root
+    ):
+        job = _single_row_client_job(facility, admin_user, pseudonym="n")
+
+        with mock.patch.object(import_engine, "create_client", side_effect=RuntimeError("internal")):
+            result = import_engine.run_import(job, admin_user, commit=False)
+
+        assert [error["message"] for error in result["errors"]] == [
+            "Beim Import ist ein unerwarteter Fehler aufgetreten."
+        ]
+
+    @pytest.mark.parametrize("language", ["de", "en"])
+    @pytest.mark.parametrize("code", sorted(import_engine.ERROR_MESSAGES))
+    def test_catalog_texts_are_fixed_and_never_replaced(self, code, language):
+        with translation.override(language):
+            text = str(import_engine.ERROR_MESSAGES[code])
+            entry = import_engine._error_entry(2, None, code, [text, *text])
+
+        assert "%" not in text and "{" not in text, "A catalog text must not take a value."
+        assert entry["message"] == text
+
+    @pytest.mark.parametrize("cell", ["Qx7", "n"])
+    @pytest.mark.parametrize(
+        ("error", "code"),
+        [
+            (ValidationError, "validation"),
+            (PermissionDenied, "permission"),
+            (ValueError, "invalid_value"),
+            (IntegrityError, "duplicate"),
+            (DatabaseError, "invalid_value"),
+            (RuntimeError, "unexpected_error"),
+        ],
+    )
+    def test_a_foreign_message_with_a_cell_value_never_reaches_the_result(
+        self, facility, admin_user, media_root, error, code, cell
+    ):
+        job = _single_row_client_job(facility, admin_user, pseudonym=cell)
+        foreign = f"Refused: <{cell}>"
+
+        with mock.patch.object(import_engine, "create_client", side_effect=error(foreign)):
+            result = import_engine.run_import(job, admin_user, commit=False)
+
+        job.refresh_from_db()
+        assert job.result_json == result
+        assert [entry["code"] for entry in result["errors"]] == [code]
+        assert "Refused" not in str(result) and f"<{cell}>" not in str(result)
+        fixed = {str(import_engine._GENERIC_MESSAGE), str(import_engine.ERROR_MESSAGES[code])}
+        assert result["errors"][0]["message"] in fixed
 
 
 @pytest.mark.django_db

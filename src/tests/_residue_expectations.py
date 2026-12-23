@@ -335,14 +335,13 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
             "Spaltenüberschriften der Quelldatei + Ziel-Slugs/Delimiter/Encoding — Struktur der Datei, keine Zellwerte."
         ),
     ),
-    # INVARIANTE (Refs #1060): Fehlerreports tragen ausschliesslich Zeilen-/
-    # Spaltennummer, Fehlercode und einen FESTEN Meldungstext aus dem
-    # Meldungskatalog der Engine — nie einen Zellwert. Durchgesetzt in
-    # ``core.services.import_engine._pii_safe_message`` (fail-safe: eine
-    # Meldung, die einen Zellwert der Zeile enthaelt, wird durch den
-    # generischen Text ersetzt) und mit einem Negativ-Test gepinnt
-    # (``test_import_engine.py::TestErrorReportIsPiiFree``). Wer den Katalog
-    # um interpolierte Werte erweitert, muss diesen Eintrag mit aendern.
+    # INVARIANT (Refs #1060, #3353): an error report holds the row number, the
+    # column name, the error code and a message, never a cell value. The texts
+    # of the engine's catalog take no values; a message from the service layer
+    # that contains a cell value of the row is replaced by the generic text
+    # (``core.services.import_engine._pii_safe_message``). Both are pinned in
+    # ``test_import_engine.py::TestErrorReportIsPiiFree``. Whoever adds a value
+    # to a catalog text has to change this entry as well.
     non_pii(
         "core_importjob",
         "result_json",

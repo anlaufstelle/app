@@ -34,5 +34,5 @@ class Command(BaseCommand):
 
             # L14 (Refs #1375): Fuer super_admin ist ``unlock`` ein No-Op (die Rolle
             # ist nie gesperrt) und liefert ``None`` — der Command bleibt idempotent.
-            login_lockout.unlock(user, unlocked_by=None, ip_address=None)
+            login_lockout.unlock(user, unlocked_by=None, ip_address=None, trigger="cli")
         self.stdout.write(self.style.SUCCESS(str(_("Account-Sperre aufgehoben: %s")) % user.username))
