@@ -148,11 +148,11 @@ class TestAuditLogCreationAllowlist:
             114: "on_user_logged_in — auth signal",
             129: "on_user_logged_out — auth signal",
             151: "on_user_login_failed — all account roles",
-            242: "post_save User — request-driven creation (Refs #1871)",
-            270: "post_save User — role change detection (actor attribution, Refs #1369)",
-            289: "post_save User — deactivation detection (actor attribution, Refs #1369)",
-            321: "post_save User — MFA requirement change (Refs #2172)",
-            342: "post_save User — deletion approval permission change (Refs #1053/#1369)",
+            234: "post_save User — request-driven creation (Refs #1871)",
+            262: "post_save User — role change detection (actor attribution, Refs #1369)",
+            281: "post_save User — deactivation detection (actor attribution, Refs #1369)",
+            313: "post_save User — MFA requirement change (Refs #2172)",
+            334: "post_save User — deletion approval permission change (Refs #1053/#1369)",
         },
     }
 

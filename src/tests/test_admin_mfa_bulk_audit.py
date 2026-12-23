@@ -360,9 +360,12 @@ class TestEnforceMfaBulkOverHttp:
             assert chain.ok, chain.breaks
 
         statements = [query["sql"] for query in ctx.captured_queries]
-        [(locked_at, lock)] = _row_locks(statements)
+        (locked_at, lock), *compared = _row_locks(statements)
         assert " JOIN " not in lock
         assert lock.endswith('ORDER BY "core_user"."id" ASC FOR NO KEY UPDATE OF "core_user"')
+        # Refs #3356: each ``save()`` compares its row under the lock the action already holds.
+        assert len(compared) == len(accounts)
+        assert all('WHERE "core_user"."id" = ' in sql for _index, sql in compared)
         # Accounts, then every chain lock in key order, then the first audit row.
         after = statements[locked_at + 1 :]
         first_entry = next(i for i, sql in enumerate(after) if sql.startswith('INSERT INTO "core_auditlog"'))

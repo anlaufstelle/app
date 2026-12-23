@@ -96,6 +96,7 @@ class TestWirkungsMatrix:
             (RevocationReason.PASSWORD_CHANGE, True, False, True, True, False, True),
             (RevocationReason.PASSWORD_RESET, False, False, True, True, True, True),
             (RevocationReason.INVITE_SETUP, False, False, True, True, True, True),
+            (RevocationReason.CLI_PASSWORD_RESET, False, False, False, False, False, True),
             (RevocationReason.PRIVILEGE_REVOKED, True, True, False, False, False, False),
         ),
     )

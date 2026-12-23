@@ -127,6 +127,8 @@ export async function loginPage(
             loginPosts.push(status);
             if (status === 403) return { status, type: "basic", ok: false };
             browser.secret += 1;
+            // The scripted password change gets its own answer (Refs #3356).
+            if (formId === "password-change-form") return { status: 204, type: "basic", ok: true };
             return { status, type: "opaqueredirect", ok: false };
         }
         return { ok: true, text: async () => `<meta name="csrf-token" content="${browser.secret}">` };

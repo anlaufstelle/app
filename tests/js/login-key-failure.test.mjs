@@ -53,6 +53,8 @@ async function submitLogin() {
 }
 
 const accepted = { status: 302, type: "opaqueredirect", ok: false };
+// The answer to the scripted submit of a password change; a redirect is no success there (Refs #3356).
+const passwordChanged = { status: 204, type: "basic", ok: true };
 
 describe("login after the server accepted the credentials", () => {
     it("navigates home instead of re-posting when derivation throws after sign-in", async () => {
@@ -91,7 +93,7 @@ describe("password change after the server accepted the new password", () => {
             + '<form id="password-change-form" method="post"><input name="new_password1" value="pw"></form>';
         vi.spyOn(window.offlineStore, "countUnsyncedEvents").mockResolvedValue(0);
         vi.spyOn(window.offlineStore, "purgeAll").mockResolvedValue();
-        stubFetch(accepted, { salt: "!!!" });
+        stubFetch(passwordChanged, { salt: "!!!" });
         await import("../../src/static/js/auth-bootstrap.js");
         document.getElementById("password-change-form").dispatchEvent(new Event("submit", { cancelable: true }));
         await vi.waitFor(() => expect(navigations).toEqual(["/"]));

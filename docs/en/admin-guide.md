@@ -766,7 +766,7 @@ New accounts are created **without** a clear-text password. Instead, the applica
 
 Both generators are additionally separated by their own `key_salt` (a reset token is not valid on `/invite/` and vice versa) and invalidate the token automatically once the user has set their first password. While the account is deactivated, the page reports the link as invalid and accepts no new password; after reactivation, a link that has not expired yet is valid again (#3356).
 
-**Resend the setup link:** If the email did not arrive or the token has expired, the application support can issue a fresh token from the access detail view via **Resend invitation**. The button is only shown while account setup is still pending. For `super_admin` accounts and technical exceptions, the system administrator instead selects the relevant accounts under **Anlaufstelle Core → User** in the Django admin and chooses the **Einladung erneut senden (Setup-Link)** action. The action only processes accounts that have an email address and whose setup is still pending; any initial password that may still be usable is revoked. The audit log records the revocation as `CREDENTIALS_REVOKED`, even if the email cannot be sent afterwards.
+**Resend the setup link:** If the email did not arrive or the token has expired, the application support can issue a fresh token from the access detail view via **Resend invitation**. The button is only shown for active accounts whose setup is still pending. For `super_admin` accounts and technical exceptions, the system administrator instead selects the relevant accounts under **Anlaufstelle Core → User** in the Django admin and chooses the **Einladung erneut senden (Setup-Link)** action. The action only processes active accounts that have an email address and whose setup is still pending (#3356); any initial password that may still be usable is revoked. The audit log records the revocation as `CREDENTIALS_REVOKED`, even if the email cannot be sent afterwards.
 
 **SMTP requirements and troubleshooting:** None of these values is technically
 required — without any set, the application in the Compose stack starts with an
@@ -2130,8 +2130,10 @@ The web interface shows failed logins: as application support open **Privacy > A
 
 ```bash
 docker compose -f docker-compose.prod.yml exec web \
-  python manage.py changepassword <benutzername>
+  python manage.py changepassword <username>
 ```
+
+The command changes only the password (#3356). All sessions of the account end, and the audit log records `CREDENTIALS_REVOKED` with `reason: "cli_password_reset"`. The role, the 2FA requirement and a required password change remain, even if they changed while the password was being typed. A deactivated account stays deactivated: the new password only works after reactivation. The command does not lift an account lock, see [§ 2.7 Account Lockout](#account-lockout).
 
 ### Problem: Database Connection Fails
 
@@ -2881,5 +2883,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 63ddaeec3b0f3c6fc23f6b9d0c139d5565777c40 -->
+<!-- source-hash: fd9dd14672cfa7b218e543ad0c71014c5e4258dc -->
 <!-- translation-date: 2026-12-22 -->

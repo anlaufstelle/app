@@ -4,7 +4,8 @@ Three paths end with a new password: password change
 (``CustomPasswordChangeView``), self-service reset
 (``CustomPasswordResetConfirmView``) and invite setup (``InviteConfirmView``).
 A fourth one (privilege revocation) invalidates access without a password. A
-login against a locked account revokes nothing (Refs #3232).
+login against a locked account revokes nothing (Refs #3232). On the command
+line ``manage.py changepassword`` sets the password of any account (Refs #3356).
 Until #1965 each path carried its own subset of side effects in the body of
 its ``form_valid``: the change rotated the ``offline_key_salt``, cleared the
 sudo window and resolved the forced change; reset and invite lifted the lock
@@ -13,8 +14,9 @@ effect was missing where could only be seen by comparing the bodies, so an
 omission looked like a decision.
 
 :func:`revoke_credentials` is the only entry point. The three paths with a new
-password reach it through :func:`set_own_password`, which stores the password
-in the same transaction (Refs #3356). The differences between the paths remain,
+password reach it through :func:`set_own_password` and the command through
+:func:`set_password_from_command_line`; both store the password in the same
+transaction (Refs #3356). The differences between the paths remain,
 they have domain reasons, but they now stand as ONE explained effect matrix
 (:data:`REVOCATION_EFFECTS`) in one place instead of by chance in four.
 
@@ -98,11 +100,12 @@ _SESSION_SCAN_CHUNK = 2000
 class RevocationReason(StrEnum):
     """Ausloeser eines Credential-Widerrufs — zugleich der Slug im Audit-Detail."""
 
-    # Die beiden ``noqa: S105`` sind Fehlalarme des Bandit-Regelsatzes: das
+    # Die ``noqa: S105`` sind Fehlalarme des Bandit-Regelsatzes: das
     # sind Ausloeser-Slugs fuer das Audit-Detail, kein Passwort-Material.
     PASSWORD_CHANGE = "password_change"  # noqa: S105
     PASSWORD_RESET = "password_reset"  # noqa: S105
     INVITE_SETUP = "invite_setup"
+    CLI_PASSWORD_RESET = "cli_password_reset"  # noqa: S105
     PRIVILEGE_REVOKED = "privilege_revoked"
 
 
@@ -133,6 +136,11 @@ class RevocationEffects:
 #: change or lifting a lock would simply be wrong. It writes its own audit trail
 #: (``USER_ROLE_CHANGED`` / ``USER_DEACTIVATED`` via ``signals/audit.py``); a
 #: second row would describe the same event twice.
+#:
+#: The command line only leaves its entry, like a reset by the administration
+#: (``admin_password_reset``): the new password ends sessions and offline key by
+#: itself. The person did not choose it, so a forced change stays, and a lock is
+#: lifted by ``manage.py unlock`` (Refs #3356).
 REVOCATION_EFFECTS: dict[RevocationReason, RevocationEffects] = {
     RevocationReason.PASSWORD_CHANGE: RevocationEffects(
         rotate_offline_salt=True,
@@ -158,6 +166,14 @@ REVOCATION_EFFECTS: dict[RevocationReason, RevocationEffects] = {
         lift_lockout=True,
         write_audit=True,
     ),
+    RevocationReason.CLI_PASSWORD_RESET: RevocationEffects(
+        rotate_offline_salt=False,
+        flush_sessions=False,
+        clear_sudo_window=False,
+        reset_forced_change=False,
+        lift_lockout=False,
+        write_audit=True,
+    ),
     RevocationReason.PRIVILEGE_REVOKED: RevocationEffects(
         rotate_offline_salt=True,
         flush_sessions=True,
@@ -169,21 +185,52 @@ REVOCATION_EFFECTS: dict[RevocationReason, RevocationEffects] = {
 }
 
 
-@sensitive_variables("password", "new_hash")
+@sensitive_variables("password")
 def set_own_password(account, password, *, reason, request, proof_holds) -> User | None:
     """Store the password a person chose for the own account and revoke the old one (Refs #3356).
 
-    ``account`` is as old as the request, and checking and hashing passwords
-    takes long. Meanwhile the administration may deactivate the account, move
-    it or replace its password. So the row is read again under its lock, and
-    ``proof_holds`` decides on that row whether the person may still set a
-    password: the link is unspent, or the session is still signed in. Returns
-    the stored account, or ``None`` without any change if the account is
-    inactive or gone or the proof does not hold any more.
+    Meanwhile the administration may have deactivated the account, moved it or
+    replaced its password. So ``proof_holds`` decides on the locked account
+    whether the person may still set a password: the link is unspent, or the
+    session is still signed in. Returns the stored account, or ``None`` without
+    any change if the account is inactive or gone or the proof does not hold
+    any more.
+    """
+    return _store_new_password(
+        account,
+        password,
+        reason=reason,
+        request=request,
+        accepts=lambda current: current.is_active and proof_holds(current),
+    )
 
-    Only the password column is written here. Django's password forms save the
-    whole row as it was read, which takes back every change made since.
-    Password, revocation and audit entry are stored together or not at all.
+
+@sensitive_variables("password")
+def set_password_from_command_line(account, password) -> User | None:
+    """Store the password an operator typed for *account* and revoke the old one (Refs #3356).
+
+    A deactivated account gets it as well, like from Django's command and from
+    the administration. It stays deactivated, so the password opens nothing
+    until somebody activates the account. Returns ``None`` if the account is
+    gone.
+    """
+    return _store_new_password(
+        account, password, reason=RevocationReason.CLI_PASSWORD_RESET, request=None, accepts=lambda current: True
+    )
+
+
+@sensitive_variables("password", "new_hash")
+def _store_new_password(account, password, *, reason, request, accepts) -> User | None:
+    """Replace the password of the account as it is now, if ``accepts`` agrees.
+
+    ``account`` is as old as the request or the question of the command, and
+    checking and hashing passwords takes long. So the row is read again under
+    its lock.
+
+    Only the password column is written here. Django's password forms and its
+    command save the whole row as it was read, which takes back every change
+    made since. Password, revocation and audit entry are stored together or not
+    at all.
 
     Lock order: the account, the facility row, the chain lock. The audit entry
     needs the facility row only at commit, but then behind the chain lock, for
@@ -193,12 +240,13 @@ def set_own_password(account, password, *, reason, request, proof_holds) -> User
     new_hash = make_password(password)
     with transaction.atomic():
         # Not the key lock, see ``mfa_change_transaction``.
-        locked = User.objects.select_for_update(no_key=True).filter(pk=account.pk, is_active=True).first()
-        if locked is None or not proof_holds(locked):
+        locked = User.objects.select_for_update(no_key=True).filter(pk=account.pk).first()
+        if locked is None or not accepts(locked):
             return None
         lock_fk_targets(fk_lock_targets(AuditLog, {"facility_id": locked.facility_id}))
         # The entry goes to the chain of the account as it is now. The context
-        # of the request is the one of the account as the request began.
+        # of the request is the one of the account as the request began, and a
+        # command has none.
         _set_session_vars(locked.facility, is_super_admin=locked.is_super_admin)
         locked.password = new_hash
         locked.save(update_fields=["password"])

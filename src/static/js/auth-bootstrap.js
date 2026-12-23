@@ -269,13 +269,14 @@
             // Password change clears its old key before starting the new
             // derivation; login captures before its first request (#2528).
             var derivation = before ? null : window.crypto_session.beginKeyDerivation();
-            // Set once the server accepted the form (redirect). From then on
+            // Set once the server accepted the form. From then on
             // the CSRF token in this form is rotated (login) or the form is
             // spent (password change): a native re-submit can only fail.
             var accepted = false;
             return fetch(form.action || window.location.pathname, {
                 method: "POST",
                 body: formData,
+                headers: before ? { "X-Scripted-Submit": "1" } : {},
                 redirect: "manual",
                 credentials: "same-origin",
                 mode: "same-origin",
@@ -286,7 +287,15 @@
                         resp.status === 303 ||
                         resp.type === "opaqueredirect" ||
                         resp.status === 0;
-                    if (!redirected) {
+                    // Refs #3356: where a redirect leads is unreadable. A password
+                    // change is also redirected when the session has ended or the
+                    // second factor is missing, so only its own answer (204) means
+                    // that the old key is spent.
+                    var done = before ? resp.status === 204 : redirected;
+                    if (!done) {
+                        // Nothing was changed: keep the offline data, and let the
+                        // server decide again when the page is opened.
+                        if (redirected) return window.location.pathname;
                         if (resp.status === 200) return resp.text().then(showFormErrors);
                         showRetryMessage(resp.status === 429 ? errors.dataset.rateLimitMessage : errors.dataset.retryMessage);
                         return;

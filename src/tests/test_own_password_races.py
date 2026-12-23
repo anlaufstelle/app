@@ -12,6 +12,7 @@ right before it locks or writes the account, or it waits behind a change that
 is not committed yet.
 """
 
+import time
 from datetime import UTC, datetime
 from unittest.mock import patch
 
@@ -27,7 +28,7 @@ from django.utils.http import urlsafe_base64_encode
 
 from core.models import AuditLog, User
 from core.services.audit.chain import verify_chain
-from core.services.security import invite_token_generator, is_locked
+from core.services.security import SUDO_SESSION_KEY, invite_token_generator, is_locked
 from tests._lock_cycle_helpers import Session, run_sessions
 from tests.test_account_change_lock_cycles import (
     CHANGED,
@@ -37,6 +38,7 @@ from tests.test_account_change_lock_cycles import (
     _admin_form,
     _browser,
     _failed_sign_in,
+    _is_delete_from,
     _is_insert_into,
     _is_update_of,
     _lock_out,
@@ -375,6 +377,90 @@ class TestAllOrNothing:
 
         assert own.get(profile).status_code == 200
         assert other.get(profile)["Location"].startswith(reverse("login"))
+
+
+# --- a new role meanwhile ------------------------------------------------------------------------
+
+
+class TestTheRoleChangesDuringTheOwnChange:
+    """A new role deletes every session of the account; the own change then writes its session anew.
+
+    So the person stays signed in, having just proved to know the password.
+    That gives nothing the new role does not have: role and mandatory second
+    factor are read from the account with every request, not from the session.
+    """
+
+    @staticmethod
+    def _meet(name, race, account, administrator, **values):
+        """Change the password while *values* are stored; return the own browser and another one of the person."""
+        own, other = _browser(account), _browser(account)
+        session = own.session
+        session[SUDO_SESSION_KEY] = int(time.time()) + 900
+        session.save()
+        assert own.get(reverse("core:user_access_list")).status_code == 200
+        data = {"old_password": PASSWORD, "new_password1": NEW, "new_password2": NEW}
+
+        def way(user, account):
+            return lambda: _outcome(own.post(reverse(ROUTES[name]), data), WRONG_OLD_PASSWORD)
+
+        assert race(Way(way, None), administrator, account, **values) == DONE
+        assert User.objects.get(pk=account.pk).check_password(NEW)
+        return own, other
+
+    @both_races
+    @_each(CHANGES)
+    def test_the_new_role_counts_in_the_session_that_stays(self, super_admin_user, account, name, race):
+        own, other = self._meet(name, race, account, super_admin_user, role=User.Role.ASSISTANT)
+
+        assert own.get(reverse("core:account_profile")).status_code == 200
+        assert own.get(reverse("core:user_access_list")).status_code == 403
+        assert own.get(reverse("admin:core_user_changelist")).status_code in (302, 403)
+        assert SUDO_SESSION_KEY not in own.session
+        assert other.get(reverse("core:account_profile"))["Location"].startswith(reverse("login"))
+
+    @both_races
+    @pytest.mark.parametrize(
+        ("values", "by_role"),
+        [
+            ({"role": User.Role.LEAD, "mfa_required": True}, False),
+            ({"mfa_required": True}, False),
+            ({"role": User.Role.SUPER_ADMIN}, True),
+        ],
+        ids=["with the new role", "alone", "from the new role"],
+    )
+    @_each(CHANGES)
+    def test_a_new_mandatory_second_factor_is_asked_for(
+        self, settings, super_admin_user, account, name, values, by_role, race
+    ):
+        """The session says verified, but the account has no second factor yet."""
+        own, _other = self._meet(name, race, account, super_admin_user, **values)
+        settings.MFA_ENFORCE_PRIVILEGED_ROLES = by_role
+
+        assert own.session["mfa_verified"] is True
+        for route in ("core:account_profile", "core:home"):
+            assert own.get(reverse(route))["Location"].startswith(reverse("mfa_setup"))
+
+    @_each(CHANGES)
+    def test_a_role_changed_after_the_session_was_written_ends_it(self, super_admin_user, account, name):
+        """The other order: the new session is deleted with the others before the answer is sent."""
+        own = _browser(account)
+        data = {"old_password": PASSWORD, "new_password1": NEW, "new_password2": NEW}
+
+        results = run_sessions(
+            Session(
+                "password",
+                lambda: _status(own.post(reverse(ROUTES[name]), data)),
+                # Django stores the new session before it deletes the old one.
+                park_before=_is_delete_from("django_session"),
+            ),
+            Session("administration", _meanwhile(account, role=User.Role.ASSISTANT)),
+        )
+
+        assert results == {"password": 400, "administration": CHANGED}
+        assert own.get(reverse("core:account_profile"))["Location"].startswith(reverse("login"))
+        stored = User.objects.get(pk=account.pk)
+        assert (stored.role, stored.check_password(NEW), stored.offline_key_salt) == (User.Role.ASSISTANT, True, "")
+        assert _reasons(account) == [REASONS[name]]
 
 
 # --- the database role of the application --------------------------------------------------------

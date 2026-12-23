@@ -1552,6 +1552,8 @@ docker compose -f docker-compose.prod.yml exec web \
   python manage.py changepassword <benutzername>
 ```
 
+Der Befehl ändert nur das Passwort, beendet alle Sitzungen des Kontos und schreibt `CREDENTIALS_REVOKED` mit `reason: "cli_password_reset"` ins Audit-Log (#3356). Ein deaktiviertes Konto bleibt deaktiviert, und eine Account-Sperre bleibt bestehen (`unlock`, siehe [Admin-Guide § 2.7](admin-guide.md#account-lockout)).
+
 ### 6.5 Sentry (optionales Error-Tracking)
 
 Falls `SENTRY_DSN` in `.env` konfiguriert ist, werden unbehandelte Exceptions automatisch an Sentry gemeldet. Konfiguration:

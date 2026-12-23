@@ -767,7 +767,7 @@ Neue Konten werden **ohne** Klartext-Passwort angelegt. Stattdessen versendet di
 
 Beide Generatoren sind zudem über ein eigenes `key_salt` getrennt (ein Reset-Token gilt nicht auf `/invite/` und umgekehrt) und invalidieren den Token automatisch, sobald der Nutzer sein erstes Passwort gesetzt hat. Ist das Konto deaktiviert, meldet die Seite den Link als ungültig und nimmt kein neues Passwort an; nach dem Reaktivieren gilt ein noch nicht abgelaufener Link wieder (#3356).
 
-**Setup-Link erneut senden:** Ist die Mail nicht angekommen oder der Token abgelaufen, kann die Anwendungsbetreuung in der Zugangs-Detailansicht über **Einladung erneut senden** einen neuen Token ausstellen und eine frische Mail verschicken lassen. Der Button erscheint nur, solange die Einrichtung des Kontos aussteht. Für `super_admin`-Konten und technische Sonderfälle markiert die Systemadministration stattdessen die betreffenden Konten unter **Anlaufstelle Core → Benutzer** im Django-Admin und wählt die Aktion **Einladung erneut senden (Setup-Link)**. Die Aktion verarbeitet nur Konten mit hinterlegter E-Mail und noch ausstehender Einrichtung; ein gegebenenfalls noch nutzbares Initialpasswort wird dabei entwertet. Das Audit-Log hält die Entwertung als `CREDENTIALS_REVOKED` fest, auch wenn die Mail danach nicht versendet werden kann.
+**Setup-Link erneut senden:** Ist die Mail nicht angekommen oder der Token abgelaufen, kann die Anwendungsbetreuung in der Zugangs-Detailansicht über **Einladung erneut senden** einen neuen Token ausstellen und eine frische Mail verschicken lassen. Der Button erscheint nur bei aktiven Konten, deren Einrichtung noch aussteht. Für `super_admin`-Konten und technische Sonderfälle markiert die Systemadministration stattdessen die betreffenden Konten unter **Anlaufstelle Core → Benutzer** im Django-Admin und wählt die Aktion **Einladung erneut senden (Setup-Link)**. Die Aktion verarbeitet nur aktive Konten mit hinterlegter E-Mail und noch ausstehender Einrichtung (#3356); ein gegebenenfalls noch nutzbares Initialpasswort wird dabei entwertet. Das Audit-Log hält die Entwertung als `CREDENTIALS_REVOKED` fest, auch wenn die Mail danach nicht versendet werden kann.
 
 **SMTP-Voraussetzungen und Fehlersuche:** Technisch ist keiner dieser Werte
 Pflicht — ohne Angabe startet die Anwendung im Compose-Stack mit leerem
@@ -2141,6 +2141,8 @@ Fehlgeschlagene Anmeldungen zeigt die Oberfläche: als Anwendungsbetreuung **Dat
 docker compose -f docker-compose.prod.yml exec web \
   python manage.py changepassword <benutzername>
 ```
+
+Der Befehl ändert nur das Passwort (#3356). Alle Sitzungen des Kontos enden, und das Audit-Log hält `CREDENTIALS_REVOKED` mit `reason: "cli_password_reset"` fest. Rolle, 2FA-Pflicht und eine Pflicht zum Passwortwechsel bleiben bestehen, auch wenn sie sich während der Eingabe geändert haben. Ein deaktiviertes Konto bleibt deaktiviert: Das neue Passwort gilt erst nach dem Reaktivieren. Eine Account-Sperre hebt der Befehl nicht auf, siehe [§ 2.7 Account-Lockout](#account-lockout).
 
 ### Problem: Datenbankverbindung schlägt fehl
 

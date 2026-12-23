@@ -9,7 +9,7 @@ from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
-from django.http import HttpResponseRedirect, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -497,6 +497,11 @@ class CustomPasswordChangeView(auth_views.PasswordChangeView):
             return self.form_invalid(form)
         update_session_auth_hash(self.request, account)
         self.request.user = account
+        if self.request.headers.get("X-Scripted-Submit") == "1":
+            # ``auth-bootstrap.js`` deletes the offline data of the old password now.
+            # A redirect would not tell it whether the password was changed: an ended
+            # session and a missing second factor are redirected too (Refs #3356).
+            return HttpResponse(status=204)
         return HttpResponseRedirect(self.get_success_url())
 
 

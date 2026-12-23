@@ -45,24 +45,16 @@ from django.dispatch import receiver
 
 from core.models import User
 from core.services.security.credentials import RevocationReason, revoke_credentials
+from core.signals._stored_account import values_to_overwrite
 
 
 @receiver(pre_save, sender=User, dispatch_uid="offline_invalidation_capture_old")
-def _capture_old_privilege_state(sender, instance, **kwargs):
+def _capture_old_privilege_state(sender, instance, update_fields=None, **kwargs):
     """Snapshot von Rolle und ``is_active`` vor dem Save, für den Diff im
-    ``post_save``."""
-    if not instance.pk:
-        instance._offline_inval_old_role = None
-        instance._offline_inval_old_is_active = None
-        return
-    try:
-        old = User.objects.only("role", "is_active").get(pk=instance.pk)
-    except User.DoesNotExist:
-        instance._offline_inval_old_role = None
-        instance._offline_inval_old_is_active = None
-        return
-    instance._offline_inval_old_role = old.role
-    instance._offline_inval_old_is_active = old.is_active
+    ``post_save``. ``None`` for a column this ``save()`` does not write (Refs #3356)."""
+    old = values_to_overwrite(instance, ("role", "is_active"), update_fields)
+    instance._offline_inval_old_role = old.get("role")
+    instance._offline_inval_old_is_active = old.get("is_active")
 
 
 @receiver(post_save, sender=User, dispatch_uid="offline_invalidation_on_revoke")
@@ -82,9 +74,8 @@ def _invalidate_offline_cache_on_revoke(sender, instance, created, **kwargs):
         return
 
     # This writes the account after the audit row of the change, against the
-    # order "accounts before audit rows": both writers of a role change or a
-    # deactivation (``UserAdmin.save_model``, ``update_user_access``) hold the
-    # row since before their chain lock, so the write takes no new lock (Refs #3359).
+    # order "accounts before audit rows": ``User.save`` holds the row since
+    # before the comparison, so the write takes no new lock (Refs #3359, #3356).
     revoke_offline_access(instance)
 
 

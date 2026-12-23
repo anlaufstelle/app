@@ -9,7 +9,7 @@ from asgiref.sync import sync_to_async
 from django.conf import settings
 from django.contrib.auth import hashers
 from django.contrib.auth.models import AbstractUser
-from django.db import DatabaseError, models
+from django.db import DatabaseError, models, transaction
 from django.utils.crypto import get_random_string, salted_hmac
 from django.utils.functional import cached_property
 from django.utils.translation import gettext_lazy as _
@@ -159,6 +159,16 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.display_name or self.get_full_name() or self.username
+
+    def save(self, *args, **kwargs):
+        """Store the account together with what follows from the change (Refs #3356).
+
+        The receivers in ``core.signals`` compare with the stored row, write the
+        audit entry and end the offline access. In one transaction nobody else
+        changes the row after the comparison, and none of the three is missing.
+        """
+        with transaction.atomic(savepoint=False):
+            super().save(*args, **kwargs)
 
     def _revoked_password_hash(self) -> str | None:
         """The current password hash inside a revocation wrapper, else None."""

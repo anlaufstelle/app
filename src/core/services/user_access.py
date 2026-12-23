@@ -55,6 +55,11 @@ def user_access_basis_token(user):
     return sign_form_state(user, fields=_EDITABLE_FIELDS, facility_id=user.facility_id, salt=_ACCESS_STATE_SALT)
 
 
+def can_resend_invitation(user: User) -> bool:
+    """The setup page refuses the link of a deactivated account, so it gets no new one (Refs #3356)."""
+    return bool(user.is_active and user.email and user.must_change_password)
+
+
 @dataclass(frozen=True)
 class UserAccessRow:
     user: User
@@ -62,7 +67,7 @@ class UserAccessRow:
 
     @property
     def can_resend_invite(self) -> bool:
-        return bool(self.user.email and self.user.must_change_password)
+        return can_resend_invitation(self.user)
 
 
 @dataclass(frozen=True)
@@ -255,19 +260,25 @@ def update_user_access(
 
 
 def _renew_invitation(user: User, accounts, *, actor, ip_address: str | None) -> bool:
-    """Send a new setup link to *user* while the account is among *accounts* and not set up yet.
+    """Send a new setup link to *user* while the account is among *accounts*, active and not set up yet.
 
     Right, setup state and the revocation of an initial password are decided
     and written under one row lock, together with the entry of the revocation
     (Refs #3356). The mail follows after the commit: a slow mail server must
     not hold the account and the audit chain of the facility.
+
+    Returns whether a mail left; a deactivated account gets none.
     """
     with transaction.atomic():
         target = get_object_or_404(accounts.select_for_update(no_key=True), pk=user.pk)
+        # The caller names the address the link goes to.
+        user.email = target.email
         if not target.email or not target.must_change_password:
             raise ValidationError(
                 _("Ein Setup-Link kann nur für einen noch nicht eingerichteten Zugang versendet werden.")
             )
+        if not can_resend_invitation(target):
+            return False
         # Der E-Mail-lose Legacy-Fallback kann nach dem Nachtragen einer Adresse
         # noch ein nutzbares Initialpasswort tragen. Vor dem neuen Setup-Link wird
         # es samt Offline-/Session-Zugang explizit entwertet.
@@ -289,8 +300,6 @@ def _renew_invitation(user: User, accounts, *, actor, ip_address: str | None) ->
                 },
                 ip_address=ip_address,
             )
-    # The caller names the address the link goes to.
-    user.email = target.email
     return _deliver_invitation(target, actor, "invite_resend", ip_address)
 
 

@@ -174,29 +174,21 @@ def on_user_login_failed(sender, credentials, request, **kwargs):
 # Eintrag. Wir setzen temporäre ``_audit_old_*``-Attribute auf der Instanz —
 # die sind request-lokal und überleben nicht über den Signal-Fan-Out hinaus.
 from core.models import User  # noqa: E402  (nach AppConfig.ready() geladen)
+from core.signals._stored_account import values_to_overwrite  # noqa: E402
+
+_AUDITED_COLUMNS = ("role", "is_active", "mfa_required", "can_confirm_deletion")
 
 
 @receiver(pre_save, sender=User)
-def _capture_old_user_state(sender, instance, **kwargs):
-    """Snapshot des alten User-Zustands, bevor save() den neuen Zustand schreibt."""
-    if not instance.pk:
-        instance._audit_old_role = None
-        instance._audit_old_is_active = None
-        instance._audit_old_mfa_required = None
-        instance._audit_old_can_confirm_deletion = None
-        return
-    try:
-        old = User.objects.only("role", "is_active", "mfa_required", "can_confirm_deletion").get(pk=instance.pk)
-    except User.DoesNotExist:
-        instance._audit_old_role = None
-        instance._audit_old_is_active = None
-        instance._audit_old_mfa_required = None
-        instance._audit_old_can_confirm_deletion = None
-        return
-    instance._audit_old_role = old.role
-    instance._audit_old_is_active = old.is_active
-    instance._audit_old_mfa_required = old.mfa_required
-    instance._audit_old_can_confirm_deletion = old.can_confirm_deletion
+def _capture_old_user_state(sender, instance, update_fields=None, **kwargs):
+    """Snapshot des alten User-Zustands, bevor save() den neuen Zustand schreibt.
+
+    ``None`` means "not compared": a new account, or a column this ``save()``
+    does not write (Refs #3356).
+    """
+    old = values_to_overwrite(instance, _AUDITED_COLUMNS, update_fields)
+    for name in _AUDITED_COLUMNS:
+        setattr(instance, f"_audit_old_{name}", old.get(name))
 
 
 def _resolve_audit_actor(instance):

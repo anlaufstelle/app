@@ -136,6 +136,8 @@ except ValueError as exc:  # pragma: no cover - Startabbruch, in Subprozess-Test
 INSTALLED_APPS = [
     "unfold",
     "django.contrib.admin",
+    # Before django.contrib.auth, whose ``changepassword`` it replaces (Refs #3356).
+    "anlaufstelle.apps.ProjectCommandsConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
