@@ -56,7 +56,7 @@
          @retention-bulk-change.window="updateCount">
 
     {# Sticky bulk toolbar — visible when at least one proposal is selected #}
-    <div class="sticky top-0 z-10 bg-surface border border-subtle rounded-[10px] p-3 mb-4 shadow-xs flex flex-wrap items-center gap-3"
+    <div class="no-print sticky top-0 z-10 bg-surface border border-subtle rounded-[10px] p-3 mb-4 shadow-xs flex flex-wrap items-center gap-3"
          x-show="hasCount" x-cloak x-transition
          role="toolbar" aria-label="{% trans 'Massenaktionen für Löschvorschläge' %}">
         <span class="text-sm font-medium text-ink-soft" data-testid="retention-bulk-count">
@@ -100,7 +100,7 @@
     </div>
 
     {# Global select-all convenience (above the first category) #}
-    <label class="inline-flex items-center gap-2 text-sm text-ink-muted mb-3">
+    <label class="no-print inline-flex items-center gap-2 text-sm text-ink-muted mb-3">
         <input type="checkbox" @change="onSelectAll"
                class="rounded border-subtle text-accent focus:ring-accent"
                data-testid="retention-select-all">

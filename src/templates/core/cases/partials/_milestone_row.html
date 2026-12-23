@@ -18,9 +18,13 @@
                 <span class="sr-only">{% blocktranslate with title=milestone.title %}{{ title }} – Meilenstein umschalten{% endblocktranslate %}</span>
             </button>
         </form>
+        {# On paper the symbol is the only sign of the state; the button around it does not print. #}
+        <span class="hidden print:grid place-items-center size-8 shrink-0 -ml-2">
+            {% include "core/cases/partials/_goal_check_symbol.html" with done=milestone.is_completed size="size-[18px]" %}
+        </span>
         {% endif %}
         <button type="button" id="milestone-{{ milestone.pk }}-toggle" data-disclosure aria-expanded="false" aria-controls="milestone-{{ milestone.pk }}-body"
-                class="group flex flex-1 min-w-0 items-center gap-2 min-h-11 md:min-h-8 py-1 text-left">
+                class="print-content group flex flex-1 min-w-0 items-center gap-2 min-h-11 md:min-h-8 py-1 text-left">
             <span class="flex min-w-0 flex-1 flex-col gap-y-0.5 md:flex-row md:items-center md:gap-2">
                 {% if case_read_only %}
                 <span data-milestone-title="{{ milestone.pk }}" class="flex-1 min-w-0 text-[13px] break-words {% if milestone.is_completed %}text-ink-muted line-through{% else %}text-ink{% endif %}">{{ milestone.title }} · {% if milestone.is_completed %}{% trans "abgeschlossen" %}{% else %}{% trans "offen" %}{% endif %}</span>
@@ -29,7 +33,7 @@
                 {% endif %}
                 {% if milestone.summary %}<span class="min-w-0 shrink-0 break-words text-[12px] text-ink-muted">{{ milestone.summary }}</span>{% endif %}
             </span>
-            <svg aria-hidden="true" class="w-3.5 h-3.5 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+            <svg aria-hidden="true" class="no-print w-3.5 h-3.5 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
         </button>
     </div>
     <div id="milestone-{{ milestone.pk }}-body" hidden class="mb-2.5 grid gap-2.5 rounded-lg bg-canvas px-3 py-2.5">

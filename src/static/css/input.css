@@ -780,7 +780,9 @@
 }
 
 @media print {
-    nav, .no-print, button, [role="navigation"] {
+    /* A button that is itself a line of content carries ``print-content`` (#3368): it keeps the display
+       it has on screen, so nothing hidden or collapsed opens on paper. Its arrow carries ``no-print``. */
+    nav, .no-print, button:not(.print-content), [role="navigation"] {
         display: none !important;
     }
     /* Refs #1660: vormals Inline-``<style>`` in core/system/vvt.html.
@@ -789,11 +791,15 @@
     [data-testid="system-cross-facility-banner"] {
         display: none !important;
     }
-    /* The event row is a button, but on paper it is the entry itself (#3368); only its arrow goes. */
-    .event-list-card > .feed-row > button.feed-row-header {
+    /* Feed rows and handover highlights are buttons, but on paper they are the entries themselves
+       (#3368); only their arrows go. */
+    .feed-row > button.feed-row-header {
         display: grid !important;
     }
-    .event-list-card .feed-row-by > [aria-hidden="true"] {
+    button.handover-highlight-row {
+        display: flex !important;
+    }
+    .feed-row-by > [aria-hidden="true"] {
         display: none !important;
     }
     body {

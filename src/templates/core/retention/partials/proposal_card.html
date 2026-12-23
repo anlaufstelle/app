@@ -8,7 +8,7 @@
     <div class="flex items-center justify-between mb-2">
         <div class="flex items-center gap-2">
             {% if proposal.status == 'pending' or proposal.status == 'deferred' %}
-            <label class="inline-flex items-center" aria-label="{% trans 'Auswählen' %}">
+            <label class="no-print inline-flex items-center" aria-label="{% trans 'Auswählen' %}">
                 <input type="checkbox" name="proposal_ids" value="{{ proposal.pk }}"
                        data-bulk-proposal
                        @change="notifyBulkChange"

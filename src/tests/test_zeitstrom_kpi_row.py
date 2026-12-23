@@ -16,6 +16,8 @@ from core.services.events.tally import build_tally_summary
 from core.services.zeitstrom_filters import resolve_zeitstrom_state
 from core.services.zeitstrom_kpis import build_zeitstrom_kpis
 from tests import test_bans as _bans
+from tests import test_event_list_feed_layout as layout
+from tests.test_a11y_board_navigation import find
 
 # Reuse the ban fixtures of the ban tests.
 doc_type_hausverbot = _bans.doc_type_hausverbot
@@ -609,3 +611,29 @@ def test_handover_stats_grid_follows_the_modules(features, cards, wide):
     assert html.count("tabular-nums") == cards
     assert ("Neue Personen" in html) is ("clients" in features)
     assert ("sm:grid-cols-3" in html) is wide
+
+
+def _wraps(row, width):
+    """Whether the utilities of the flex row let it wrap at *width* on ``layout.MEDIUM``."""
+    tokens = [token.split(":") for token in layout.classes(row)]
+    assert not {"flex-nowrap", "flex-wrap-reverse"} & {name for *_, name in tokens}
+    return any(
+        name == "flex-wrap" and all(layout.variant_state(variant, width)[0] for variant in variants)
+        for *variants, name in tokens
+    )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("name", ["core:zeitstrom", "core:home"])
+def test_figures_wrap_on_paper(client, staff_user, full_day_shift, active_ban_event, monkeypatch, name):
+    """Paper has no sideways scrolling: a row that does not wrap loses its last figures (Refs #3368)."""
+    root = layout.page(client, staff_user, name)
+    row = next(node for node in find(root, "id", "zeitstrom-kpi-slot") if node.tag == "ul")
+    cascade = layout.Cascade(root)
+    monkeypatch.setattr(layout, "MEDIUM", "print")
+    # A4 portrait: margins of 2 cm, 1 cm and none; landscape. Below that, a print scale of 150 %.
+    for width in (479, 643, 718, 794, 1123):
+        assert _wraps(row, width) or cascade.display(row, width) == "grid", width
+    if name == "core:zeitstrom":
+        monkeypatch.setattr(layout, "MEDIUM", "screen")
+        assert [_wraps(row, width) for width in (390, 643, 767, 768, 1280)] == [False, False, False, True, True]

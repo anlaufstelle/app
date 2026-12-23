@@ -25,15 +25,17 @@
     <h1 data-mobile-heading class="text-[22px] font-bold text-ink">{% if uebergabe_mode %}{% trans "Übergabe" %}{% else %}{% trans "Zeitstrom" %}{% endif %}</h1>
 
     {# Mobile: date and shift are one tap target that opens the sheet below. #}
+    {# Paper: the same element names date and shift at every width; the selection and the hint below do not print. #}
+    {# The handover card names the shift and its times itself. #}
     {# Keep the returned sheet focus through the feed swap (#2655). #}
     <button type="button" id="zeitstrom-selection-trigger" data-testid="zeitstrom-selection-trigger" data-hx-no-focus x-data x-cloak
             aria-expanded="false" aria-controls="zeitstrom-selection" aria-haspopup="dialog" data-live-label="{% trans 'läuft' %}"
-            class="md:hidden order-last w-full text-left min-h-[44px] px-3 py-1.5 bg-surface border border-subtle rounded-[10px]">
+            class="print-content md:hidden print:block order-last w-full text-left min-h-[44px] print:min-h-0 px-3 print:px-0 py-1.5 bg-surface border print:border-0 border-subtle rounded-[10px]">
         <span class="block text-[13px] font-semibold text-ink">
             <span data-sheet-date>{{ target_date|date:"D" }}, {% if target_date.year == today.year %}{{ target_date|date:"MONTH_DAY_FORMAT" }}{% else %}{{ target_date|date:"DATE_FORMAT" }}{% endif %}</span>
-            · <span data-sheet-shift>{% if selected_filter %}{{ selected_filter.label }}{% else %}{% trans "Ganzer Tag" %}{% endif %}</span> <span aria-hidden="true">▾</span>
+            <span{% if uebergabe_summary %} class="no-print"{% endif %}>· <span data-sheet-shift>{% if selected_filter %}{{ selected_filter.label }}{% else %}{% trans "Ganzer Tag" %}{% endif %}</span></span> <span class="no-print" aria-hidden="true">▾</span>
         </span>
-        <span class="block text-[12px] text-ink-muted" data-sheet-range>{% if selected_filter %}{{ shift_ranges|get_item:selected_filter.pk }}{% if selection_is_live %} · {% trans "läuft" %}{% endif %}{% endif %}</span>
+        <span class="{% if uebergabe_summary %}no-print {% endif %}block text-[12px] text-ink-muted" data-sheet-range>{% if selected_filter %}{{ shift_ranges|get_item:selected_filter.pk }}{% if selection_is_live %}<span class="no-print"> · {% trans "läuft" %}</span>{% endif %}{% endif %}</span>
     </button>
     <noscript>
         <nav aria-label="{% trans 'Schicht' %}" class="md:hidden flex flex-wrap gap-2">
@@ -42,10 +44,12 @@
             <a class="inline-flex items-center min-h-[44px] px-3 text-accent" href="{{ shift_urls|get_item:tf.pk }}">{{ tf.label }}</a>
             {% endfor %}
         </nav>
+        {# Without script the element above stays cloaked. #}
+        <p class="hidden print:block text-[13px] font-semibold text-ink">{{ target_date|date:"D" }}, {% if target_date.year == today.year %}{{ target_date|date:"MONTH_DAY_FORMAT" }}{% else %}{{ target_date|date:"DATE_FORMAT" }}{% endif %}{% if not uebergabe_summary %} · {% if selected_filter %}{{ selected_filter.label }} {{ shift_ranges|get_item:selected_filter.pk }}{% else %}{% trans "Ganzer Tag" %}{% endif %}{% endif %}</p>
     </noscript>
-    <div id="zeitstrom-selection-backdrop" data-sheet-backdrop aria-hidden="true" class="hidden fixed inset-0 z-40 bg-black/40"></div>
+    <div id="zeitstrom-selection-backdrop" data-sheet-backdrop aria-hidden="true" class="no-print hidden fixed inset-0 z-40 bg-black/40"></div>
     <div id="zeitstrom-selection" data-testid="zeitstrom-selection" data-sheet
-         class="hidden md:flex md:flex-wrap md:items-center gap-3">
+         class="no-print hidden md:flex md:flex-wrap md:items-center gap-3">
         <button type="button" data-sheet-close class="md:hidden self-end min-h-[44px] px-3 text-[13px] font-semibold text-accent">{% trans "Schließen" %}</button>
         <nav aria-label="{% trans 'Tag wechseln' %}" data-testid="zeitstrom-date-nav" class="flex items-center justify-center gap-2">
             {% if prev_url %}

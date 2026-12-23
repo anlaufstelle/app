@@ -43,7 +43,7 @@ vollzuschreiben.
     </svg>
 </button>
 <div id="workitem-filter-panel" :class="panelClass"
-     class="flex flex-wrap gap-3 mb-5 px-4 py-3 bg-surface rounded-[10px] border border-subtle" data-filter-persist data-filter-persist-url>
+     class="no-print flex flex-wrap gap-3 mb-5 px-4 py-3 bg-surface rounded-[10px] border border-subtle" data-filter-persist data-filter-persist-url>
     {% if saved_filter_ui.selected %}<input type="hidden" name="{{ saved_filter_ui.selection_key }}" value="{{ saved_filter_ui.selected.pk }}">{% endif %}
     <div>
         <label for="filter-item-type" class="block text-[12px] font-bold uppercase tracking-wider text-ink-muted mb-1">{% trans "Typ" %}</label>
@@ -242,7 +242,7 @@ vollzuschreiben.
         </form>
     </dialog>
 
-    <div class="list-toolbar">
+    <div class="list-toolbar no-print">
         <div class="inline-flex items-center gap-2" x-cloak>
             <input type="checkbox" id="workitem-select-all"
                 class="h-4 w-4 rounded border-subtle text-accent"

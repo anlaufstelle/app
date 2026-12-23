@@ -7,11 +7,13 @@ input.css against the delivered markup; they do not measure a layout.
 import functools
 
 import pytest
+from django.urls import reverse
 
 from core.models import PersonalListColumns
 from core.services.knowledge import save_article
+from core.services.saved_list_filters import mutate_saved_filter
 from tests import test_event_list_feed_layout as layout
-from tests.test_a11y_board_navigation import find
+from tests.test_a11y_board_navigation import TreeParser, find
 
 pytestmark = pytest.mark.django_db
 
@@ -277,6 +279,70 @@ def test_selection_checkboxes_are_not_printed(open_list, monkeypatch, case):
         assert shown["print"] == [0, 0], (width, shown)
 
 
+TASKS = ("workitem_inbox", "staff_user", "sample_workitem", None)
+RETENTION = ("retention_dashboard", "lead_user", "retention_proposal", None)
+
+
+@pytest.mark.parametrize("case", [TASKS, RETENTION], ids=list_id)
+def test_selection_of_tasks_and_deletion_proposals_is_not_printed(open_list, monkeypatch, case):
+    """These lists have their own checkboxes; the printout keeps the rows and drops the selection."""
+    root = open_list(case)
+    content = find(root, "data-page-content", "")
+    for node in (node for node in content.iter() if node.get("x-cloak") is not None):
+        del node.attrib["x-cloak"]  # The page as Alpine leaves it while a row is selected.
+    for dialog in list(content.iter("dialog")):
+        dialog.clear()  # Closed; Cascade does not know the display of a dialog.
+    cascade = layout.Cascade(root)
+    boxes = [node for node in content.iter("input") if node.get("type") == "checkbox"]
+    assert len(boxes) == 2
+    parents = [cascade.parents[box] for box in boxes]
+    cards = [node for node in content.iter("div") if {"card", "proposal-card"} & layout.classes(node)]
+    assert len(cards) == 1
+    for width in (718, 794, 1123):  # A4 portrait with margins, portrait and landscape at 96 dpi
+        shown = {}
+        for medium in ("screen", "print"):
+            monkeypatch.setattr(layout, "MEDIUM", medium)
+            shown[medium] = [cascade.rendered(node, width) for node in [*boxes, *parents]]
+            assert cascade.rendered(cards[0], width), (medium, width)
+        assert all(shown["screen"]), (width, shown)
+        assert not any(shown["print"]), (width, shown)
+        paper = layout.normalized(cascade.rendered_text(content, width))
+        assert "auswählen" not in paper and "ausgewählt" not in paper and "markieren" not in paper, (width, paper)
+        assert ("Test-Aufgabe" if case is TASKS else "Frist:") in paper, (width, paper)
+
+
+@pytest.mark.parametrize("case", [TASKS, CLIENTS, CASES, EVENTS], ids=list_id)
+def test_filters_and_views_are_not_printed(client, request, monkeypatch, case):
+    """The task list prints like the other lists: rows and headings, neither filters nor saved views."""
+    route, user, data, _ = case
+    request.getfixturevalue(data)
+    user = request.getfixturevalue(user)
+    kind = route.removesuffix("_list").removesuffix("_inbox") + "s"
+    definition = {"version": 1, "params": {}, "fields": []}
+    saved = mutate_saved_filter(user.facility, user, kind, "create", name="Print filter", definition=definition)
+    root = layout.page(client, user, f"core:{route}", {"saved": saved.pk})
+    content = find(root, "data-page-content", "")
+    for dialog in list(content.iter("dialog")):
+        dialog.clear()  # Closed; Cascade does not know the display of a dialog.
+    cascade = layout.Cascade(root)
+    menu = next(node for node in content.iter("summary") if node.get("data-testid") == "list-views-menu")
+    name = find(content, "data-testid", "saved-active-name")
+    selects = [node for node in content.iter("select") if node.get("id") != "list-sort"]
+    assert selects
+    for width in (718, 794, 1123):  # A4 portrait with margins, portrait and landscape at 96 dpi
+        shown = {}
+        for medium in ("screen", "print"):
+            monkeypatch.setattr(layout, "MEDIUM", medium)
+            shown[medium] = [cascade.rendered(node, width) for node in (menu, name, *selects)]
+        assert all(shown["screen"][:2]), (width, shown)
+        assert not any(shown["print"]), (width, shown)
+        if case is TASKS:
+            assert all(shown["screen"][2:7]), (width, shown)
+            paper = layout.normalized(cascade.rendered_text(content, width))
+            for text in ("Aufgaben", "Offen (1)", "Test-Aufgabe", "In Bearbeitung (0)"):
+                assert text in paper, (width, text, paper)
+
+
 @pytest.mark.parametrize("selected_by", ["checkbox", "attribute"])
 def test_room_below_the_list_lasts_as_long_as_the_selection_sheet(font, selected_by):
     """The sheet covers the last rows wherever the bar is fixed to the bottom edge."""
@@ -297,3 +363,74 @@ def test_room_below_the_list_lasts_as_long_as_the_selection_sheet(font, selected
             ]
             sheet = layout.variant_state("max-md", width)[0]
             assert room == (["12rem"] if sheet else []), (size, width)
+
+
+@pytest.fixture
+def offline_people(client):
+    """The offline person list as Alpine leaves it with saved people: loaded, nothing cloaked."""
+    root = TreeParser(client.get(reverse("core:offline_client_list_shell")).content.decode()).root
+    frame = find(root, "data-list-frame", "")
+    parents = layout.Cascade(root).parents
+    node = find(root, "id", "list-sort")
+    header = next(link for link in root.iter("a") if link.get("data-testid") == "list-sort-header")
+    for start in (node, header):
+        while start is not None:
+            start.attrib.pop("x-cloak", None)
+            start = parents.get(start)
+    return root, frame
+
+
+def test_offline_people_have_one_sort_control_at_every_width(offline_people, font):
+    root, frame = offline_people
+    cascade = layout.Cascade(root)
+    select = find(frame, "id", "list-sort")
+    (label,) = [node for node in frame.iter("label") if node.get("for") == "list-sort"]
+    links = [node for node in frame.iter("a") if node.get("data-testid") == "list-sort-header"]
+    assert len(links) == 4
+    for size in SIZES:
+        font(size)
+        for width in widths(size):
+            by_select = width < 48 * size
+            assert cascade.rendered(select, width) is by_select, (size, width)
+            assert cascade.rendered(label, width) is by_select, (size, width)
+            # display: none also takes a link from the keyboard and from screen readers.
+            assert {cascade.rendered(link, width) for link in links} == {not by_select}, (size, width)
+
+
+def test_offline_headings_keep_their_names_where_the_select_sorts(offline_people, font):
+    root, frame = offline_people
+    cascade = layout.Cascade(root)
+    headings_ = [node for node in frame.iter() if node.get("role") == "columnheader"]
+    names = ["Pseudonym", "Stufe", "Alter", "Letzter sichtbarer Kontakt", "Offline"]
+    for size in (12, 16, 32):
+        font(size)
+        for width in widths(size):
+            shown = [node for node in headings_ if cascade.rendered(node, width)]
+            assert bool(shown) is (width >= 40 * size), (size, width)
+            texts = [
+                layout.normalized(
+                    " ".join(
+                        [
+                            cascade.rendered_text(node, width),
+                            *(
+                                part.get("data-list-sort-name")
+                                for part in node
+                                if part.get("data-list-sort-name") and cascade.rendered(part, width)
+                            ),
+                        ]
+                    )
+                )
+                for node in shown
+            ]
+            # Age and last contact show from md on, together with their cells.
+            expected = names if width >= 48 * size else [names[0], names[1], names[4]]
+            assert texts == (expected if shown else []), (size, width)
+
+
+def test_offline_sort_select_never_loads_the_page(offline_people):
+    """The shared script of the list frames sends the form of a sort select; offline it must stay."""
+    _, frame = offline_people
+    select = find(frame, "id", "list-sort")
+    (form,) = [node for node in frame.iter("form") if select in list(node.iter("select"))]
+    assert form.get("@submit.prevent") is not None
+    assert select.get("@change") == "updateFilter"

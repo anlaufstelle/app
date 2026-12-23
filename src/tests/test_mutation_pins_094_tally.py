@@ -305,6 +305,7 @@ class TestTallyStaticCandidateQueryset:
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("midday_clock")  # both shifts end at 23:59, so neither covers the last minute of the day
 class TestCurrentTallyContextShiftSelection:
     @pytest.mark.usefixtures("midday_clock")
     def test_sort_order_decides_between_two_covering_shifts(self, facility):

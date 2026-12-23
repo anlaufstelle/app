@@ -1,12 +1,14 @@
 """Tests for handover summary service."""
 
 from datetime import datetime, time, timedelta
+from uuid import UUID
 
 import pytest
 from django.utils import timezone
 
 from core.models import DocumentType, Event, TimeFilter, WorkItem
 from core.services.case import build_handover_summary
+from core.services.case.handover import _collect_stats
 
 
 @pytest.fixture
@@ -121,7 +123,7 @@ class TestBuildHandoverSummary:
     def test_urgent_tasks_in_highlights(self, facility, staff_user, client_identified, time_filter_frueh):
         """Urgent/important workitems created today appear in highlights."""
         today = timezone.localdate()
-        # WorkItem.created_at is auto_now_add, so it will be "now" which is today
+        # WorkItem.created_at is auto_now_add, so it is the pinned midday and lies inside the shift
         WorkItem.objects.create(
             facility=facility,
             client=client_identified,
@@ -211,3 +213,55 @@ class TestBuildHandoverSummary:
         assert result["shift_label"] == "Ganzer Tag"
         assert result["shift_range"] == "00:00 – 23:59"
         assert result["stats"]["events_total"] == 1
+
+
+@pytest.mark.django_db
+class TestEventsByTypeOrder:
+    """Types that are equally frequent keep one order; the rows stay grouped by name and color (Refs #3368)."""
+
+    TIME_RANGE = tuple(timezone.make_aware(datetime(2026, 3, 10, hour)) for hour in (8, 20))
+
+    def _rows(self, facility, events):
+        for facility_, user, document_type, count in events:
+            Event.objects.bulk_create(
+                Event(
+                    facility=facility_,
+                    document_type=document_type,
+                    occurred_at=self.TIME_RANGE[0] + timedelta(hours=1),
+                    is_anonymous=True,
+                    created_by=user,
+                )
+                for _ in range(count)
+            )
+        stats = _collect_stats(facility, Event.objects.all(), self.TIME_RANGE)
+        return [tuple(row.values()) for row in stats["events_by_type"]]
+
+    def test_equal_counts_follow_the_name(self, facility, staff_user):
+        names = ["Kilo", "Alfa", "India", "Echo", "Golf", "Bravo", "Hotel", "Delta"]
+        # The colors run against the names, so an order by color shows as well.
+        types = [
+            DocumentType.objects.create(facility=facility, name=name, color=f"{90 - ord(name[0])}") for name in names
+        ]
+        rows = self._rows(facility, [(facility, staff_user, kind, 3 if kind.name == "Hotel" else 2) for kind in types])
+        assert [(name, count) for name, _color, count in rows] == [
+            ("Hotel", 3),
+            *((name, 2) for name in sorted(names) if name != "Hotel"),
+        ]
+
+    @pytest.mark.parametrize("colors", [("red", "blue"), ("blue", "red")])
+    def test_types_of_one_name_follow_their_key(self, facility, other_facility, staff_user, colors):
+        """The name is unique per facility only; the key decides, not the color."""
+        low, high = (
+            DocumentType.objects.create(pk=UUID(int=key), facility=owner, name="Kontakt", color=color)
+            for key, owner, color in ((1, other_facility, colors[0]), (2, facility, colors[1]))
+        )
+        rows = self._rows(facility, [(facility, staff_user, high, 1), (other_facility, None, low, 1)])
+        assert rows == [("Kontakt", colors[0], 1), ("Kontakt", colors[1], 1)]
+
+    def test_sorting_by_key_splits_no_row(self, facility, other_facility, staff_user):
+        same = [
+            DocumentType.objects.create(facility=owner, name="Kontakt", color="red")
+            for owner in (facility, other_facility)
+        ]
+        rows = self._rows(facility, [(facility, staff_user, same[0], 2), (other_facility, None, same[1], 1)])
+        assert rows == [("Kontakt", "red", 3)]

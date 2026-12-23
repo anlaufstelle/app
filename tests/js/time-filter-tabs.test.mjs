@@ -68,6 +68,8 @@ describe("shift select keeps the filter state in sync", () => {
         choose("night");
         expect(document.querySelector("[data-sheet-shift]").textContent).toBe("Nachtdienst");
         expect(document.querySelector("[data-sheet-range]").textContent).toBe("22:00–06:00 (+1) · läuft");
+        // Paper leaves out that the shift is running (Refs #3368).
+        expect(document.querySelector("[data-sheet-range] > .no-print").textContent).toBe(" · läuft");
         choose("all");
         expect(document.querySelector("[data-sheet-shift]").textContent).toBe("Ganzer Tag");
         expect(document.querySelector("[data-sheet-range]").textContent).toBe("");

@@ -16,8 +16,9 @@
 {% endblock %}
 {% block filter_disclosure %}{% endblock %}
 {% block filter_sort %}
-<label for="list-sort" class="sr-only">{% trans "Sortierung" %}</label>
-<select id="list-sort" name="sort" x-model="sort" @change="updateFilter" data-testid="list-ordering"
+{# As in the online lists (#3368): below md this select sorts, from md the column headings do. #}
+<label for="list-sort" class="md:hidden sr-only">{% trans "Sortierung" %}</label>
+<select id="list-sort" name="sort" data-list-sort-select x-model="sort" @change="updateFilter" data-testid="list-ordering"
         class="md:hidden flex-1 basis-36 min-w-0 min-h-[44px] bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
     <option value="">{% trans "Standardreihenfolge" %}</option>
     {% for column in local_sort_columns %}

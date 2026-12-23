@@ -1,6 +1,7 @@
 """Service for building structured handover summaries."""
 
-from django.db.models import Count
+from django.db.models import Count, Min, TextField
+from django.db.models.functions import Cast
 
 from core.models import Client, Event
 from core.modules import module_enabled
@@ -27,7 +28,9 @@ def _collect_stats(facility, visible_events, time_range, *, time_filter=None):
     events_by_type = list(
         visible_events.values("document_type__name", "document_type__color")
         .annotate(count=Count("id"))
-        .order_by("-count")
+        # Sorting by the key itself would add it to the grouping and split rows; a row's lowest key does not (#3368).
+        .alias(type_key=Min(Cast("document_type_id", TextField())))
+        .order_by("-count", "document_type__name", "type_key")
     )
 
     created = window_lookups(*time_range, "created_at", time_filter=time_filter)

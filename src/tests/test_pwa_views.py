@@ -941,7 +941,9 @@ class TestPrecachedShellBumpGuard:
     # people list replaces that block, so its markup is unchanged; only this hash moves.
     # Refs #3350: the task form of the person record asks for the document type; v104
     # has not shipped yet, so only this hash moves.
-    _PINNED_SHELL_HASH = "b6b0fccf7a7a1816dd9625438955356567b631c8cbbc8d605f67f5a21719d3af"
+    # Refs #3368: the sort select of the online lists hides its label, too, and the offline
+    # people list sorts by one control at every width; only this hash moves.
+    _PINNED_SHELL_HASH = "5fcac02efee555355aef6ccd0d55c570fdf2d660f0bc82a8ca17eb4ebd4ec013"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

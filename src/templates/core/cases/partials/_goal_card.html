@@ -22,7 +22,7 @@
         {% endif %}
         <h3 class="flex-1 min-w-0">
             <button type="button" id="goal-{{ goal.pk }}-toggle" data-disclosure aria-expanded="true" aria-controls="goal-{{ goal.pk }}-body"
-                    class="group flex w-full items-center gap-2 min-h-11 md:min-h-[34px] py-1.5 pl-1 text-left">
+                    class="print-content group flex w-full items-center gap-2 min-h-11 md:min-h-[34px] py-1.5 pl-1 text-left">
                 <span class="flex-1 min-w-0">
                     <span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span data-goal-title="{{ goal.pk }}" class="text-sm font-semibold text-ink break-words">{{ goal.title }}</span>
@@ -34,7 +34,7 @@
                     </span>
                     {% if goal.summary %}<span class="block mt-0.5 text-[12px] font-normal text-ink-muted">{{ goal.summary }}</span>{% endif %}
                 </span>
-                <svg aria-hidden="true" class="w-4 h-4 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                <svg aria-hidden="true" class="no-print w-4 h-4 shrink-0 text-ink-muted transition-transform group-aria-expanded:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
             </button>
         </h3>
     </div>

@@ -13,6 +13,9 @@ import pytest
 from django.urls import reverse
 
 from core.models import DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, User
+from tests import test_event_list_feed_layout as layout
+from tests.test_a11y_board_navigation import TreeParser, find
+from tests.test_feed_printout import PAPER, assert_only_these_buttons_print, texts
 
 BOARD_PARTIAL = "core/config/document_types/partials/field_board.html"
 
@@ -55,6 +58,28 @@ class TestDetailPreviewPane:
         body = response.content.decode()
         assert 'x-data="configPreview"' in body
         assert "data-start-open" in body
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("collapsed", [False, True], ids=["open", "collapsed"])
+def test_heading_of_the_preview_prints(client, admin_user, doc_type_contact, monkeypatch, collapsed):
+    """The heading is the button that collapses the preview; on paper only the heading stays (Refs #3368)."""
+    client.force_login(admin_user)
+    response = client.get(reverse("core:config_doctype_detail", kwargs={"pk": doc_type_contact.pk}))
+    root = TreeParser(response.content.decode()).root
+    preview = find(root, "id", "config-preview")
+    toggle = find(preview, "data-testid", "config-preview-toggle")
+    body = find(preview, "x-show", "open")
+    if collapsed:
+        body.set("style", "display: none;")  # Alpine leaves this inline style.
+    cascade = layout.Cascade(root)
+    (arrow,) = toggle.iter("svg")
+    for width in PAPER:
+        for medium in ("screen", "print"):
+            assert texts(cascade, [toggle], width, monkeypatch, medium) == ["Live-Vorschau"], (width, medium)
+            assert cascade.rendered(arrow, width) is (medium == "screen"), (width, medium)
+            assert cascade.rendered(body, width) is not collapsed, (width, medium)
+    assert_only_these_buttons_print(preview, cascade, [toggle], monkeypatch)
 
 
 # ---------------------------------------------------------------------------

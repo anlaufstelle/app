@@ -1,11 +1,12 @@
 """HTTP-Ebene der Schichtnotiz (Refs #2042).
 
-Eigene Datei, weil diese Faelle den Django-Test-Client brauchen und mit der
-**echten** Uhr laufen: die View zieht ``now`` aus ``timezone.localtime()`` und
-nimmt keinen Parameter entgegen. Um trotzdem deterministisch zu sein, richten
-die Fixtures genau EIN Ganztags-Zeitfenster (00:00–23:59) ein — damit ist die
-laufende Schicht immer ``(heute, tf)`` und die zuletzt abgeschlossene immer
-``(gestern, tf)``, unabhaengig von der Uhrzeit des Testlaufs.
+Eigene Datei, weil diese Faelle den Django-Test-Client brauchen: die View
+zieht ``now`` aus ``timezone.localtime()`` und nimmt keinen Parameter entgegen.
+Um deterministisch zu sein, richten die Fixtures genau EIN Ganztags-Zeitfenster
+(00:00–23:59) ein, und ``heute`` stellt die Uhr auf 12:00 (``midday_clock``) —
+damit ist die laufende Schicht immer ``(heute, tf)`` und die zuletzt
+abgeschlossene immer ``(gestern, tf)``. Mit der echten Uhr galt das nicht in
+der letzten Minute des Tages: das Fensterende 23:59 zaehlt nicht mehr dazu.
 
 Abgedeckt:
 
@@ -31,7 +32,7 @@ HANDOVER_NOTE_URL = "core:handover_note"
 
 @pytest.fixture
 def ganztags_filter(facility):
-    """Ein einziges Zeitfenster ueber den vollen Tag — macht die Uhr egal."""
+    """Ein einziges Zeitfenster ueber den vollen Tag."""
     return TimeFilter.objects.create(
         facility=facility,
         label="Tagdienst",
@@ -42,7 +43,7 @@ def ganztags_filter(facility):
 
 
 @pytest.fixture
-def heute():
+def heute(midday_clock):
     return timezone.localdate()
 
 

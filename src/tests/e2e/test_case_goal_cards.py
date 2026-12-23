@@ -507,3 +507,51 @@ def test_goal_controls_keep_3_to_1_against_their_background(staff_page, base_url
     ratios = [locator.first.evaluate(_CONTRAST, prop) for locator, prop in controls.values()]
     low = {name: round(ratio, 2) for name, ratio in zip(controls, ratios, strict=True) if ratio < 3}
     assert low == {}
+
+
+_PRINTED_CASE = """() => {
+    const shown = el => el.checkVisibility() && el.getBoundingClientRect().height > 0;
+    const content = document.querySelector('[data-page-content]');
+    const lines = Array.from(content.querySelectorAll('#episodes-section h3 > button, [data-goal-card] h3 > button, '
+        + '[data-goal-card] li button[id$="-toggle"]'));
+    return {
+        lines: lines.map(el => shown(el) ? el.innerText.trim().replace(/\\s+/g, ' ') : null),
+        arrows: lines.map(el => el.querySelector(':scope > svg')).filter(shown).length,
+        controls: Array.from(content.querySelectorAll('button')).filter(el => !lines.includes(el) && shown(el))
+            .map(el => el.id || el.innerText),
+        checks: Array.from(content.querySelectorAll('li[id^=milestone-]')).map(row => Array.from(
+            row.querySelectorAll('svg')).filter(el => el.querySelector('circle') && shown(el))
+            .map(el => el.querySelector('path') ? 'done' : 'open')),
+        bodies: Array.from(content.querySelectorAll('[id^=episode-][id$=-body], [id^=milestone-][id$=-body]'))
+            .filter(shown).length,
+    };
+}"""
+
+
+def test_case_file_prints_its_lines_without_controls(staff_page, base_url, e2e_env, request):
+    """Episodes, goals and milestones expand by a button; on paper it is the line itself (Refs #3368)."""
+    page = staff_page
+    ids = _scene(e2e_env, request)
+    django_shell(
+        e2e_env,
+        "from datetime import date; from core.models import Episode, Milestone; "
+        f"m = Milestone.objects.get(pk={ids['milestone']!r}); "
+        "Milestone.objects.create(goal=m.goal, title='GC-Fertig', is_completed=True, sort_order=9); "
+        "Episode.objects.create(case=m.goal.case, title='GC-Phase', started_at=date(2026, 1, 5), "
+        "ended_at=date(2026, 2, 6))",
+    )
+    _open(page, base_url, ids, DESKTOP)
+    expect(page.get_by_text("GC-Phase", exact=True)).to_be_visible()
+    for width in (718, 794, 1123):  # A4 portrait with margins, portrait and landscape at 96 dpi
+        page.set_viewport_size({"width": width, "height": 1000})
+        page.emulate_media(media="screen")
+        screen = page.evaluate(_PRINTED_CASE)
+        page.emulate_media(media="print")
+        paper = page.evaluate(_PRINTED_CASE)
+        assert screen["arrows"] == 5 and screen["controls"], (width, screen)
+        assert paper["arrows"] == 0 and paper["controls"] == [], (width, paper)
+        assert len(paper["lines"]) == 5 and paper["lines"] == screen["lines"], (width, paper, screen)
+        for start in ("GC-Phase abgeschlossen 5. Januar 2026", "GC-Ziel offen", "GC-Schritt", "GC-Fertig"):
+            assert [line.startswith(start) for line in paper["lines"]].count(True) == 1, (width, start, paper)
+        assert screen["checks"] == paper["checks"] == [["open"], ["done"]], (width, paper, screen)
+        assert paper["bodies"] == screen["bodies"] == 0, (width, paper)

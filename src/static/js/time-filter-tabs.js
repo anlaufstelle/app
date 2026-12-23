@@ -82,10 +82,14 @@
         if (shift) shift.textContent = option.dataset.label || option.textContent.trim();
         if (range) {
             var text = option.dataset.range || "";
-            if (text && option.dataset.live === "1" && trigger.dataset.liveLabel) {
-                text += " · " + trigger.dataset.liveLabel;
-            }
             range.textContent = text;
+            if (text && option.dataset.live === "1" && trigger.dataset.liveLabel) {
+                // A printout outlives the running shift.
+                var live = document.createElement("span");
+                live.className = "no-print";
+                live.textContent = " · " + trigger.dataset.liveLabel;
+                range.append(live);
+            }
         }
     }
 

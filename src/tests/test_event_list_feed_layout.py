@@ -324,6 +324,7 @@ UTILITY_VALUES = {
 # Utilities that set neither display nor visibility. Extend only after checking the generated CSS;
 # ``line-clamp-*``, for example, sets display and does not belong here.
 HARMLESS_UTILITIES = {
+    "[overflow-anchor:none]",
     "absolute",
     "align-top",
     "border",
@@ -337,30 +338,41 @@ HARMLESS_UTILITIES = {
     "font-mono",
     "font-normal",
     "font-semibold",
+    "grow",
     "italic",
+    "line-through",
     "list-decimal",
     "list-disc",
     "list-none",
     "no-underline",
+    "normal-case",
+    "order-last",
+    "outline",
     "outline-hidden",
     "relative",
     "rounded",
+    "select-none",
+    "self-end",
     "self-stretch",
+    "shadow",
     "shrink-0",
     "sr-only",
     "static",
+    "sticky",
+    "tabular-nums",
     "transition",
     "truncate",
     "underline",
     "uppercase",
+    "wrap-anywhere",
 }
 HARMLESS_UTILITY_FAMILIES = re.compile(
-    r"-?(basis|bg|border|bottom|col-span|col-start|cursor|divide|duration|focus-visible:outline|gap|grid-cols|h|inset|items|justify|leading|left"
-    r"|max-h|max-w|mb|min-h|min-w|ml|mt|mx|opacity|outline|overflow|p|pb|pl|pr|pt|px|py|ring|rounded|right|row-span|row-start"
-    r"|shadow|space-y|text|top|tracking|transition|w|z)-.+"
+    r"-?(basis|bg|border|bottom|col-span|col-start|cursor|divide|duration|flex|focus-visible:outline|gap|grid-cols|grow|h|inset|items|justify|leading|left"
+    r"|m|max-h|max-w|mb|min-h|min-w|ml|mr|mt|mx|my|opacity|outline|overflow|p|pb|pl|pr|place-items|pt|px|py|ring|rounded|right|rotate|row-span|row-start"
+    r"|scroll-mt|shadow|size|space-y|text|top|tracking|transition|underline-offset|w|whitespace|z)-.+"
 )
 # Classes in the markup that only name an element: no utility and no rule in input.css.
-MARKER_CLASSES = {"feed-row", "client-list"}
+MARKER_CLASSES = {"feed-row", "client-list", "group", "proposal-card", "time-filter-tab"}
 # A page as rendered: no pointer or focus, light scheme, scripting on; tests of the printout set MEDIUM.
 MEDIUM = "screen"
 INACTIVE_VARIANTS = {"hover", "focus", "focus-visible", "focus-within", "active", "group-hover", "dark"}

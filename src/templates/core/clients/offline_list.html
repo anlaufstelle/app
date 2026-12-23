@@ -62,12 +62,14 @@
         <div role="row" class="hidden sm:grid sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_7rem] gap-4 px-4 py-2.5 text-[12px] font-bold text-ink-muted uppercase tracking-wider bg-canvas border-b border-subtle-soft rounded-t-[9px]">
             {% for column in local_sort_columns %}
             <div role="columnheader" :aria-sort="sortHeaders.{{ column.base }}.ariaSort" {% if column.base == "age" or column.base == "last_contact" %}class="hidden md:block"{% endif %}>
-                <a href="?sort={{ column.key|urlencode }}" :href="sortHeaders.{{ column.base }}.href" @click="sortColumn" data-sort-column="{{ column.base }}" data-testid="list-sort-header"
+                <a href="?sort={{ column.key|urlencode }}" :href="sortHeaders.{{ column.base }}.href" @click="sortColumn" data-list-sort-link data-sort-column="{{ column.base }}" data-testid="list-sort-header"
                    class="inline-flex min-h-11 min-w-11 items-center gap-1 hover:underline focus-visible:outline-2 focus-visible:outline-accent">
                     {{ column.label }}
                     <span aria-hidden="true" x-show="sortHeaders.{{ column.base }}.ascending">↑</span>
                     <span aria-hidden="true" x-show="sortHeaders.{{ column.base }}.descending">↓</span>
                 </a>
+                {# input.css shows the plain name in place of the link where the select sorts (#3368). #}
+                <span class="hidden min-h-11 items-center" data-list-sort-name="{{ column.label }}"></span>
             </div>
             {% endfor %}
             <div role="columnheader" class="text-right">{% trans "Offline" %}</div>

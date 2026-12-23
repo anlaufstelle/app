@@ -298,11 +298,3 @@ def test_printout_leaves_out_every_control(client, lead_user, sample_event, rem,
             assert not [node.get("class") for node in buttons if cascade.rendered(node, width)], width
             for name in ("data-list-toolbar", "data-list-selbar"):
                 assert not cascade.rendered(find(root, name, ""), width), (width, name)
-
-
-@pytest.mark.django_db
-def test_printout_of_other_feeds_is_unchanged(client, lead_user, sample_event, printed):
-    root = layout.page(client, lead_user, "core:zeitstrom_feed_partial", {"time_filter": "all"})
-    toggle = find(root, "data-testid", "event-card-toggle")
-    with printed():
-        assert not layout.Cascade(root).rendered(toggle, 794)

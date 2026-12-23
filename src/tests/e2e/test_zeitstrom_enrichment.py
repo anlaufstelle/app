@@ -193,6 +193,79 @@ class TestActivityCards:
         expect(links).to_have_count(2)
 
 
+_PRINTED_FEED = """() => {
+    const shown = el => el.checkVisibility();
+    const cells = ['time', 'type', 'person', 'details'];
+    return {
+        rows: Array.from(document.querySelectorAll('#feed-list .feed-row-header')).map(row => ({
+            shown: shown(row), height: row.getBoundingClientRect().height, tag: row.tagName,
+            texts: cells.map(name => row.querySelector(`[data-feed-column=${name}]`)).map(
+                cell => shown(cell) ? cell.innerText.trim().replace(/\\s+/g, ' ') : null),
+        })),
+        arrows: Array.from(document.querySelectorAll('#feed-list .feed-row-by > [aria-hidden=true]'))
+            .filter(shown).length,
+        buttons: Array.from(document.querySelectorAll('[data-page-content] button'))
+            .filter(el => !el.matches('.feed-row-header, .print-content') && shown(el))
+            .map(el => el.dataset.testid || el.innerText),
+    };
+}"""
+
+
+_FIGURES = """() => {
+    const row = document.querySelector('#zeitstrom-kpi-slot ul');
+    const box = row.getBoundingClientRect();
+    const right = Math.min(box.right, document.documentElement.clientWidth);
+    const text = el => el.innerText.trim().replace(/\\s+/g, ' ');
+    const figures = Array.from(row.children).filter(el => el.checkVisibility());
+    const cut = figures.filter(el => [el, ...el.querySelectorAll('*')].some(part => {
+        const rect = part.getBoundingClientRect();
+        return rect.left < box.left - 1 || rect.right > right + 1 || rect.bottom > box.bottom + 1;
+    }));
+    return {figures: figures.map(text), cut: cut.map(text)};
+}"""
+
+
+class TestPrintedTimeline:
+    """On paper the feed holds the same rows as on screen and no controls (Refs #3368)."""
+
+    def test_rows_print_without_controls(self, authenticated_page, base_url, feed_fixture):
+        page = authenticated_page
+        _open_settled_feed(page, base_url)
+        expect(page.get_by_test_id("tally-group")).to_have_count(2)
+        for width in (718, 794, 1123):  # A4 portrait with margins, portrait and landscape at 96 dpi
+            page.set_viewport_size({"width": width, "height": 1000})
+            page.emulate_media(media="screen")
+            screen = page.evaluate(_PRINTED_FEED)
+            page.emulate_media(media="print")
+            paper = page.evaluate(_PRINTED_FEED)
+            assert screen["arrows"] and screen["buttons"], (width, screen)
+            assert paper["arrows"] == 0 and paper["buttons"] == [], (width, paper)
+            assert len(paper["rows"]) >= 5, (width, paper)
+            assert {row["tag"] for row in paper["rows"]} == {"A", "BUTTON"}, (width, paper)
+            assert all(row["shown"] and row["height"] > 0 for row in paper["rows"]), (width, paper)
+            assert [row["texts"] for row in paper["rows"]] == [row["texts"] for row in screen["rows"]], width
+            # The day and the shift print from one element at every width.
+            expect(page.get_by_test_id("zeitstrom-selection-trigger")).to_be_visible()
+            expect(page.get_by_test_id("zeitstrom-selection")).to_be_hidden()
+            contact = [f"{PREFIX} Kontakt", f"{PREFIX}-Person"]
+            assert [row["texts"][:3] for row in paper["rows"]].count(["11:00", *contact]) == 1, (width, paper)
+
+    def test_no_figure_is_cut_off(self, authenticated_page, base_url, feed_fixture):
+        """On screen a narrow row of figures scrolls sideways; paper cannot, so the row wraps."""
+        page = authenticated_page
+        _open_settled_feed(page, base_url)
+        # A4 portrait at 96 dpi: 2 cm margins, 1 cm margins, none; 479 px is 1 cm margins printed at 150 %.
+        for width in (479, 643, 718, 794):
+            page.set_viewport_size({"width": width, "height": 1000})
+            page.emulate_media(media="screen")
+            screen = page.evaluate(_FIGURES)
+            page.emulate_media(media="print")
+            paper = page.evaluate(_FIGURES)
+            assert screen["cut"] or width > 479, (width, screen)  # Otherwise this test proves nothing.
+            assert len(paper["figures"]) >= 3 and paper["figures"] == screen["figures"], (width, paper, screen)
+            assert paper["cut"] == [], (width, paper)
+
+
 class TestHandoverPage:
     """Die eigene Übergabe-Seite ist erreichbar und zeigt die Schichtzusammenfassung (Refs #1124)."""
 
