@@ -364,6 +364,10 @@ class DynamicDataForm(forms.Form):
         self.facility = facility
         self.file_vault_enabled = facility is None or module_enabled(facility, "file_vault")
         self.document_type = document_type
+        #: Readable values of the edited record, ``None`` for a new one (Refs #3374).
+        self.stored_values: dict[str, Any] | None = initial_data
+        #: Fields the opened page did not offer and that are only asked for if required.
+        self.unanswered_fields: set[str] = set()
         # M0/P4 (Refs #1056): slug -> FieldGroup | None. Aus dem select_related
         # unten (kein Extra-Query). ``grouped_fields`` liest daraus die Gruppe je
         # Feld — auch nachdem ``remove_restricted_fields`` (#774) Felder entfernt.
@@ -428,6 +432,16 @@ class DynamicDataForm(forms.Form):
             ft = self._field_templates[slug]
             self.fields[slug].required = False
             self.fields[slug].is_conditionally_required = ft.is_required  # type: ignore[attr-defined]
+
+    @property
+    def dynamic_field_names(self) -> list[str]:
+        """The fields of the document type that this form still has."""
+        return [name for name in self._field_templates if name in self.fields]
+
+    @property
+    def offered_inputs(self) -> list[str]:
+        """What the page states as offered (``OFFERED_FIELDS_INPUT``, Refs #3374)."""
+        return [self.add_prefix(name) for name in self.dynamic_field_names]
 
     def _field_assignments(self, document_type):
         return block_ordered_dtf_queryset(document_type)
@@ -670,4 +684,7 @@ class DynamicDataForm(forms.Form):
         # M1/P4 (Refs #1057): Hidden-Required im Anschluss an die File-Checks —
         # laeuft jetzt IMMER, unabhaengig von facility.
         self._enforce_conditional_required(cleaned)
+        # Not asked for after all: an empty value would be a change nobody made (Refs #3374).
+        for name in self.unanswered_fields:
+            cleaned.pop(name, None)
         return cleaned

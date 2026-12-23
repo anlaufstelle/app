@@ -102,6 +102,7 @@ from typing import NamedTuple
 
 from django.core.cache import cache
 
+from core.services.dynamic_data import OFFERED_FIELDS_INPUT
 from core.services.file_vault.encryption import EncryptionKeyMissing, _get_keys
 
 CSRF_FIELD = "csrfmiddlewaretoken"
@@ -110,7 +111,9 @@ IDEMPOTENCY_FORM_FIELD = "idempotency_key"
 # Transport-Metadaten sind kein fachlicher Payload: CSRF rotiert bei einem
 # Stale-CSRF-Retry; der Tally-Key kann kanonisch im Header und für No-JS als
 # Formular-Fallback ankommen. Beides darf keinen False-Positive-422 erzeugen.
-PAYLOAD_FINGERPRINT_EXCLUDED_FIELDS = frozenset({CSRF_FIELD, IDEMPOTENCY_FORM_FIELD})
+# The list of offered fields can be new in a repeated transfer, after the device
+# received an update between two attempts (Refs #3374).
+PAYLOAD_FINGERPRINT_EXCLUDED_FIELDS = frozenset({CSRF_FIELD, IDEMPOTENCY_FORM_FIELD, OFFERED_FIELDS_INPUT})
 
 # R6/N14: Der Client generiert UUIDs — alles ausserhalb dieses engen Formats
 # (ueberlang/binaer/Steuerzeichen) wird verworfen statt in DB-Spalte

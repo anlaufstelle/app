@@ -9,6 +9,7 @@ Follows test_mutation_pins_0998_forms_dynamic.py.
 import pytest
 from django.core.exceptions import ValidationError
 from django.db import connection
+from django.http import QueryDict
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -38,6 +39,14 @@ def form_data(record, **overrides):
         "started_at": record.started_at.isoformat(),
         "document_type": str(record.document_type_id) if record.document_type_id else "",
     } | overrides
+
+
+def offered_form_data(record, field):
+    """Form data that names its detail field like the page does, but holds no input for it (Refs #3374)."""
+    data = QueryDict(mutable=True)
+    data.update(form_data(record))
+    data.setlist("_offered_fields", ["", field.slug])
+    return data
 
 
 @pytest.fixture(params=[False, True], ids=["assign", "clear"])
@@ -119,7 +128,7 @@ def test_invalid_dynamic_input_has_a_non_field_message(typed_episode, facility, 
     record, _target, field = typed_episode
     field.is_required = True
     field.save(update_fields=["is_required"])
-    form = EpisodeForm(form_data(record), instance=record, facility=facility, user=staff_user)
+    form = EpisodeForm(offered_form_data(record, field), instance=record, facility=facility, user=staff_user)
     assert not form.is_valid()
     assert list(form.non_field_errors()) == [_("Bitte prüfen Sie die zusätzlichen Angaben.")]
 
@@ -168,7 +177,7 @@ def test_explicit_type_clears_omitted_optional_values(typed_episode, facility, s
     xǁEntityDetailsMixinǁconfigure_details__mutmut_76
     """
     record, _target, field = typed_episode
-    form = EpisodeForm(form_data(record), instance=record, facility=facility, user=staff_user)
+    form = EpisodeForm(offered_form_data(record, field), instance=record, facility=facility, user=staff_user)
     assert form.is_valid(), form.errors
     assert form.dynamic_payload() == {"data_json": {field.slug: ""}}
 

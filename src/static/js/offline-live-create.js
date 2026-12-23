@@ -103,6 +103,7 @@
         data.delete("csrfmiddlewaretoken");
         data.delete("client");
         data.delete("_save_and_new");
+        data.delete("_offered_fields");
 
         const focused = document.activeElement;
         const locked = formParts(form).filter(part => !part.hasAttribute("inert"));

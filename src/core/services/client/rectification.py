@@ -384,12 +384,11 @@ def approve_rectification(rr: RectificationRequest, reviewer: Any, review_note: 
 def _apply_rectification(client: Client, reviewer: Any, field_path: str, new_value: Any) -> None:
     """Schreibt den korrigierten Wert — ausschliesslich ueber ``update_client``.
 
-    Bei ``data_json.<slug>`` wird das GANZE Dict uebergeben: ``update_client``
-    laesst es durch die Slug-Whitelist des aktuellen Typs laufen und ersetzt es
-    komplett; ein Teil-Update gaebe es dort nicht. Bereits verschluesselte
-    Fremd-Slugs bleiben dabei unangetastet (``_encrypt_sensitive_fields``
-    ueberspringt Marker-Dicts), der neue Klartext-Wert wird beim Save
-    verschluesselt, sofern das Feld ``is_encrypted`` traegt.
+    For ``data_json.<slug>`` the WHOLE dict is passed: ``update_client`` filters
+    it by the fields of the current type and keeps the stored value of a missing
+    one (Refs #3374). Values of other slugs that are already encrypted stay
+    untouched (``_encrypt_sensitive_fields`` skips marker dicts); the new plain
+    value is encrypted on save if the field has ``is_encrypted``.
 
     ``expected_updated_at`` kommt vom frisch gelesenen Client — der Guard
     schuetzt gegen Schreiber, die zwischen unserem Lesen und dem Save

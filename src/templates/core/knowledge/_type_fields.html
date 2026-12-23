@@ -5,4 +5,7 @@
     <legend class="mb-3 text-[13px] font-bold uppercase tracking-wider text-ink-muted">{% trans "Zusatzfelder" %}</legend>
     {% include "core/partials/dynamic_fields.html" with data_form=form article_fields=True only %}
 </fieldset>
+{% else %}
+{# Refs #3374: without a field this renders only the empty entry of the offered fields, so that the page differs from an older one. #}
+{% include "core/partials/dynamic_fields.html" with data_form=form article_fields=True only %}
 {% endif %}

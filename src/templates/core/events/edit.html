@@ -38,14 +38,15 @@
         <input type="hidden" name="expected_updated_at" value="{{ expected_updated_at }}">
         {% if form_state_token %}<input type="hidden" name="expected_form_state" value="{{ form_state_token }}">{% endif %}
 
-        {% if data_form.fields %}
         {% comment %}
         M0/P4 (Refs #1056): Felder werden über das gemeinsame Partial gerendert —
         gruppiert nach FieldGroup, einklappbar. ``event``/``existing_attachments``
         aus dem View-Kontext werden vom Include mitgereicht (Datei-Steuerung #622).
         {% endcomment %}
+        {# Refs #3374: also without a field, so that the page states that it offered none. #}
         {% include "core/events/partials/dynamic_fields.html" %}
 
+        {% if data_form.fields %}
         <div class="flex flex-col sm:flex-row gap-3">
             <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent">
                 {% trans "Änderungen speichern" %}

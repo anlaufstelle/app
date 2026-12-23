@@ -49,6 +49,11 @@
     function _entryFingerprint(entry, keys) {
         return _sortedJson(keys.map((key) => (entry[key] === undefined ? null : entry[key])));
     }
+    // What an untouched input holds; the server reads blanks as empty too (Refs #3374).
+    function _isBlank(value) {
+        if (typeof value === "string") return value.trim() === "";
+        return value === undefined || value === null || value === false || (Array.isArray(value) && !value.length);
+    }
 
     // Refs #1828: Die Datums-Input-, WorkItem-Form- und Datei-Marker-Helfer
     // (frueher hier + als Spiegel in offline-create.js) leben genau einmal in
@@ -637,6 +642,12 @@
                 const values = Object.create(null);
                 for (const f of fields) {
                     const desc = window.offlineFormFields.fieldDescriptor(f, ev, window.offlineFormFields.fileNote);
+                    // Refs #3374: a newer copy can offer a field the draft never had. The
+                    // device does not know its stored value, so it must not require one.
+                    desc.isUnknown = !desc.isFile && ev.is_local_copy === true && !ev.was_new
+                        && window.offlineFormFields.getFieldValue(ev.data_fields, f.slug) === undefined;
+                    desc.hintId = desc.isUnknown ? "offline-edit-hint-" + f.slug : null;
+                    if (desc.isUnknown) desc.isRequired = false;
                     descriptors.push(window.offlineFormFields.bindFieldValue(desc, values));
                     if (!desc.isFile) {
                         const cur = window.offlineFormFields.getFieldValue(ev.data_fields, f.slug);
@@ -849,7 +860,9 @@
                             if (cur) fileMarkers[f.slug] = cur;
                             continue;
                         }
-                        formData[f.slug] = window.offlineFormFields.getFieldValue(this.editValues, f.slug);
+                        const value = window.offlineFormFields.getFieldValue(this.editValues, f.slug);
+                        if (f.isUnknown && _isBlank(value)) continue;
+                        formData[f.slug] = value;
                     }
                     const dt = this._findDocType(ev.document_type_pk);
                     const record = await window.offlineEdit.markEventModified(ev.pk, formData, {

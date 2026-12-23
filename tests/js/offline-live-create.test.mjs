@@ -46,6 +46,25 @@ it("keeps a warm task form and focus when local storage fails, then queues it on
     expect(message.textContent).toBe("Confirmed");
 });
 
+it("does not take the list of offered fields into a new entry", async () => {
+    // It is transport data of an edit (Refs #3374); in a draft it would be shown and exported.
+    Object.defineProperty(navigator, "onLine", {configurable: true, value: false});
+    document.body.innerHTML = `<form data-live-offline-create="workitem" data-local-saved="Saved">
+        <input name="title" value="Draft">
+        <input type="hidden" name="_offered_fields" value="">
+        <input type="hidden" name="_offered_fields" value="note">
+        <input name="note" value="Text">
+        <p role="status" data-live-offline-status></p>
+    </form>`;
+    const markWorkItemNew = vi.fn().mockResolvedValue({pk: "queued-task"});
+    window.offlineEdit = { markWorkItemNew };
+
+    submitForm(document.querySelector("form"));
+
+    await vi.waitFor(() => expect(markWorkItemNew).toHaveBeenCalledTimes(1));
+    expect(markWorkItemNew).toHaveBeenCalledWith("", {title: "Draft", note: "Text"});
+});
+
 function eventForm({timeZone = null, occurredAt}) {
     const zone = timeZone ? ` data-app-timezone="${timeZone}"` : "";
     document.body.innerHTML = `<form data-live-offline-create="event"${zone} data-local-saved="Saved"

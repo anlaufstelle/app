@@ -235,8 +235,13 @@ def orphan_gating_sensitivity(field_template: FieldTemplate | None) -> str:
     return (field_template.sensitivity or "") if field_template is not None else DocumentType.Sensitivity.HIGH
 
 
+#: Input that names every dynamic field a form offered, plus one empty entry. The
+#: empty one tells a form without any field from a request without the list (Refs #3374).
+OFFERED_FIELDS_INPUT = "_offered_fields"
+
+
 def remove_restricted_fields(user: Any, document_type: DocumentType, data_form: forms.Form) -> list[str]:
-    """Remove fields from *data_form* that *user* may not see.
+    """Remove fields from *data_form* that *user* may not see or was not offered.
 
     Returns a list of removed field names so callers can re-inject the
     original values on update.
@@ -250,7 +255,51 @@ def remove_restricted_fields(user: Any, document_type: DocumentType, data_form: 
         if not user_can_see_field(user, doc_sensitivity, field_sensitivity):
             del data_form.fields[name]
             restricted.append(name)
-    return restricted
+    return restricted + withhold_unoffered_fields(data_form)
+
+
+def withhold_unoffered_fields(data_form: forms.Form) -> list[str]:
+    """Remove the fields a submitted edit form did not offer when it was opened (Refs #3374).
+
+    A field can be restricted, inactive or unassigned while the form is open and
+    be available again when it is saved. Its missing input does not mean that
+    the person emptied it. Runs after the restricted fields are gone: the list
+    is only a claim of the client and never decides about a hidden field.
+
+    A submitted value always counts. A request without the list comes from a page
+    or a queue entry older than it. There only an input that browsers always send
+    proves that the field was not offered; an unset checkbox or selection is read
+    as emptied. A required field without a stored value stays, so that the person
+    is asked for it; the form stores nothing for it if a condition hides it.
+    Returns the removed names; callers keep the stored values.
+    """
+    from django.forms import FileField
+
+    stored = getattr(data_form, "stored_values", None)
+    if stored is None or not data_form.is_bound:
+        return []
+    data, files = data_form.data, data_form.files
+    has_list = OFFERED_FIELDS_INPUT in data
+    offered = set(data.getlist(OFFERED_FIELDS_INPUT)) if has_list else None  # type: ignore[attr-defined]
+    withheld: list[str] = []
+    for name in data_form.dynamic_field_names:  # type: ignore[attr-defined]
+        field, input_name = data_form.fields[name], data_form.add_prefix(name)
+        # Files have their own inputs and keep their marker without one.
+        if input_name in data or isinstance(field, FileField):
+            continue
+        if offered is None:
+            was_offered = not field.widget.value_omitted_from_data(data, files, input_name)
+        else:
+            was_offered = input_name in offered
+        required = field.required or getattr(field, "is_conditionally_required", False)
+        if was_offered:
+            continue
+        if required and name not in stored:
+            data_form.unanswered_fields.add(name)  # type: ignore[attr-defined]
+            continue
+        del data_form.fields[name]
+        withheld.append(name)
+    return withheld
 
 
 def check_document_type(
@@ -324,6 +373,10 @@ def clean_dynamic_data(
         else {}
     )
     if document_type is None:
+        # Refs #3374: the form of a record without a type has no detail field, so
+        # saving it says nothing about values an earlier type left behind.
+        if keep_unassigned and (not data_json or data_json == old_data):
+            return dict(old_data or {})
         if data_json:
             raise ValidationError(_("Ohne Dokumentationstyp können keine dynamischen Daten gespeichert werden."))
         return preserved
@@ -385,6 +438,9 @@ def validate_data_json(
     in ``old_data`` whose field assignment was removed are carried over as
     stored. Submitted input for such a slug is still ignored. Callers leave it
     off for a type change, which discards the old type's values (ADR-039 §7).
+    The same holds for an assigned field missing in ``data_json`` (Refs #3374):
+    a form passes every field it has, so this one was assigned after the form
+    was read and before the caller locked the configuration.
     """
     # M24/AP2 (Refs #1738): ``is_file_marker`` ist jetzt modul-lokal (SSOT hier).
     # Nur ``_serialize_json_value`` bleibt event-seitig und wird funktionslokal
@@ -444,7 +500,7 @@ def validate_data_json(
                         raise ValidationError({k: error.messages}) from error
             cleaned[k] = serialized
     if keep_unassigned:
-        cleaned.update({k: v for k, v in (old_data or {}).items() if k not in allowed_slugs})
+        cleaned.update({k: v for k, v in (old_data or {}).items() if k not in allowed_slugs or k not in data_json})
     return cleaned
 
 

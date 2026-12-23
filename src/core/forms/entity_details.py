@@ -69,6 +69,8 @@ class EntityDetailsMixin(forms.ModelForm):
         initial = initial_data if initial_data is not None else decrypt_dynamic_text_data(self.details_visible_old_data)
         data = self.data if self.is_bound and not self.details_preserve else None
         self.data_form = _DetailForm(data, document_type=self.details_type, initial_data=initial, facility=facility)
+        if self.instance._state.adding:
+            self.data_form.stored_values = None
         self.details_restricted = []
         if user is not None and self.details_type is not None:
             if not user_can_see_document_type(user, self.details_type):

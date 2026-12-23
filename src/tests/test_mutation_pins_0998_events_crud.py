@@ -66,14 +66,16 @@ def test_anonymous_deletion_audit_records_null_client(sample_event, staff_user):
 
 
 def test_update_accepts_missing_in_memory_data(sample_event, staff_user):
-    """An update with missing in-memory data persists a fresh draft and empty history baseline.
+    """An update with missing in-memory data has an empty history baseline.
 
     x_update_event__mutmut_49.
+    The update passes no field, so the stored values stay (Refs #3374).
     """
+    stored = dict(sample_event.data_json)
     sample_event.data_json = None
     updated = crud.update_event(sample_event, staff_user, {})
     updated.refresh_from_db()
-    assert updated.data_json == {}
+    assert updated.data_json == stored
     history = EventHistory.objects.get(event=sample_event, action=EventHistory.Action.UPDATE)
     assert history.data_before == {}
-    assert history.data_after == {}
+    assert history.data_after == stored

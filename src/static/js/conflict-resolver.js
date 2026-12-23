@@ -168,7 +168,8 @@
                         const hasDiff = localValue !== serverValue;
                         return {
                             key: key,
-                            choice: hasDiff ? "local" : "server",
+                            // Without an own version the server value is kept either way (Refs #3374).
+                            choice: hasDiff && localValue !== undefined ? "local" : "server",
                             localFmt: _formatValue(localValue, options),
                             serverFmt: _formatValue(serverValue, options),
                             hasDiff: hasDiff,

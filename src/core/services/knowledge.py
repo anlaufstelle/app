@@ -361,6 +361,11 @@ def save_article(facility, user, values, *, article=None, document_type=None, ex
 
     latest = article.latest_revision
     form = KnowledgeArticleForm(values, facility=facility, revision=latest, document_type=article.document_type)
+    if latest:
+        # ``values`` holds every field of the submitted form. One that is missing was not
+        # offered there or came back since, so its stored value stays (Refs #3374).
+        for name in set(latest.data_json) & set(form.fields) - set(values):
+            del form.fields[name]
     if not form.is_valid():
         raise ValidationError(_("Die Artikelfelder haben sich geändert. Prüfen Sie Ihre Eingaben."))
     if article._state.adding:

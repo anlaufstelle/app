@@ -668,6 +668,62 @@ class TestOfflineEditReplay:
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
             context.close()
 
+    def test_correction_names_a_field_the_draft_never_had(self, browser, base_url, e2e_env):
+        """Refs #3374: the edit is made while ``notiz`` is out of use and refused. The next copy
+        offers the field again. The correction form shows it empty with a hint, and saving
+        without an entry keeps the value the device does not know."""
+        client_pk, event_pk = _seed_client_with_event(e2e_env, notiz="Synthetic value 4711")
+        change_field = (
+            "from core.models import FieldTemplate;"
+            " FieldTemplate.objects.filter(facility__name='Hauptstelle', slug='{slug}').update({change})"
+        )
+        context = browser.new_context(locale="de-DE")
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        try:
+            _do_real_login(page, base_url)
+            _shell(e2e_env, change_field.format(slug="notiz", change="is_active=False"))
+            assert _cache_bundle(page, client_pk)["ok"]
+            _open_offline_detail(page, base_url, client_pk)
+
+            _go_offline(page)
+            page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
+            page.locator("[data-testid='offline-edit-input-dauer']").fill("99")
+            assert page.locator("[data-testid='offline-edit-input-notiz']").count() == 0
+            page.locator("[data-testid='offline-edit-save']").click()
+            page.locator("[data-testid='event-unsynced-badge']").first.wait_for(state="visible", timeout=10000)
+
+            _shell(e2e_env, change_field.format(slug="dauer", change="max_value=20"))
+            _go_online(page)
+            page.locator("[data-testid='event-dead-badge']").first.wait_for(state="visible", timeout=20000)
+
+            _shell(e2e_env, change_field.format(slug="notiz", change="is_active=True"))
+            assert _cache_bundle(page, client_pk)["ok"]
+            _open_offline_detail(page, base_url, client_pk)
+            page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
+            note = page.locator("[data-testid='offline-edit-input-notiz']")
+            expect(note).to_have_value("")
+            hint = page.locator("[data-testid='offline-edit-unknown-notiz']")
+            expect(hint).to_contain_text("Nicht Teil dieses Entwurfs.")
+            expect(note).to_have_attribute("aria-describedby", hint.get_attribute("id"))
+            assert page.locator("[data-testid='offline-edit-unknown-dauer']").count() == 0
+
+            page.locator("[data-testid='offline-edit-input-dauer']").fill("15")
+            page.locator("[data-testid='offline-edit-save']").click()
+            page.locator("[data-testid='event-dead-badge']").first.wait_for(state="hidden", timeout=20000)
+            page.locator("[data-testid='event-unsynced-badge']").first.wait_for(state="hidden", timeout=20000)
+
+            page.wait_for_timeout(500)
+            assert _server_notiz(e2e_env, event_pk) == "Synthetic value 4711"
+        finally:
+            with suppress(Exception):
+                _shell(e2e_env, change_field.format(slug="notiz", change="is_active=True"))
+            with suppress(Exception):
+                _shell(e2e_env, change_field.format(slug="dauer", change="max_value=None"))
+            with suppress(Exception):
+                page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+            context.close()
+
     def test_open_edit_form_survives_counter_rebuild(self, browser, base_url, e2e_env):
         """Refs #2688: a sync counter event rebuilds the offline view from
         IndexedDB; an inline edit form opened before must stay open with the

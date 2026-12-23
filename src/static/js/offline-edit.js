@@ -628,6 +628,22 @@
     }
 
     /*
+     * Refs #3374: names the fields the edit form offered, plus an empty entry
+     * that marks the list. An emptied selection sends no input, so without the
+     * list the server cannot tell it from a field the person never saw. The
+     * draft holds exactly these fields, also one from an older version; a newer
+     * copy of the person can already offer more.
+     */
+    function _appendOfferedFields(form, fd) {
+        form.append("_offered_fields", "");
+        for (const [key, value] of Object.entries(fd || {})) {
+            // Only older drafts still hold file markers; a file is no input here.
+            const isMarker = value !== null && typeof value === "object" && !Array.isArray(value);
+            if (value !== undefined && !isMarker) form.append("_offered_fields", key);
+        }
+    }
+
+    /*
      * Refs #2187/#2720: Keep only field names and error codes for the
      * dead-letter detail; server messages can contain input values.
      */
@@ -932,6 +948,7 @@
         // An edited task carries no details, so this is its own status from an
         // older merge. It is changed by its own action only (Refs #3352).
         if (_isWorkItemRecord(record)) form.delete("status");
+        else _appendOfferedFields(form, record.data?.formData);
         // Refs #1109 (F-07): Token mitschicken, damit der Server-Konflikt-Check
         // greift. Fehlt er am Record (z.B. ein vor diesem Fix angelegter Edit),
         // einmalig aus dem gecachten Bundle-Event nachladen.

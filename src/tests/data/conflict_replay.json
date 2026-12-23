@@ -106,6 +106,15 @@
                 ["flag", "true"],
                 ["note", "Server note\nsecond line"],
                 ["site", "https://example.org/server"],
+                ["_offered_fields", ""],
+                ["_offered_fields", "amount"],
+                ["_offered_fields", "at"],
+                ["_offered_fields", "choice"],
+                ["_offered_fields", "choices"],
+                ["_offered_fields", "day"],
+                ["_offered_fields", "flag"],
+                ["_offered_fields", "note"],
+                ["_offered_fields", "site"],
                 ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
             ],
             "local": [
@@ -118,6 +127,15 @@
                 ["flag", "false"],
                 ["note", "Local note"],
                 ["site", "https://example.org/local"],
+                ["_offered_fields", ""],
+                ["_offered_fields", "amount"],
+                ["_offered_fields", "at"],
+                ["_offered_fields", "choice"],
+                ["_offered_fields", "choices"],
+                ["_offered_fields", "day"],
+                ["_offered_fields", "flag"],
+                ["_offered_fields", "note"],
+                ["_offered_fields", "site"],
                 ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
             ],
             "mixed": [
@@ -130,6 +148,15 @@
                 ["flag", "true"],
                 ["note", "Server note\nsecond line"],
                 ["site", "https://example.org/local"],
+                ["_offered_fields", ""],
+                ["_offered_fields", "amount"],
+                ["_offered_fields", "at"],
+                ["_offered_fields", "choice"],
+                ["_offered_fields", "choices"],
+                ["_offered_fields", "day"],
+                ["_offered_fields", "flag"],
+                ["_offered_fields", "note"],
+                ["_offered_fields", "site"],
                 ["expected_updated_at", "2026-10-09T10:00:00+00:00"]
             ]
         },

@@ -28,6 +28,7 @@ from core.forms.knowledge import KnowledgeArticleForm, KnowledgeStatisticForm, K
 from core.models import DocumentType, KnowledgeArticleRevision, Settings
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
+from core.services.dynamic_data import withhold_unoffered_fields
 from core.services.facility import ensure_settings_for_facility
 from core.services.field_filters import field_filter_controls
 from core.services.field_measures import measure_fields
@@ -457,6 +458,8 @@ class KnowledgeEditView(LeadOrAdminRequiredMixin, KnowledgeScopeMixin, View):
             revision=article.latest_revision if article else None,
             document_type=document_type,
         )
+        if article:
+            withhold_unoffered_fields(form)
         if article and article.archived_at:
             return self._render(form, document_type=document_type, status=409, current=article)
         if not form.is_valid():

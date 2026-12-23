@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 18:36+0100\n"
+"POT-Creation-Date: 2026-12-22 18:46+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6467,6 +6467,10 @@ msgstr "Save without the value"
 #: src/templates/core/events/conflict_list.html:149
 msgid "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
 msgstr "“Save without the value” sends the entry without the listed fields and removes their content from this device. Export it first if you still need it."
+
+#: src/templates/core/clients/offline_detail.html:410
+msgid "Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen."
+msgstr "Not part of this draft. An existing value is kept if you enter nothing."
 
 #: src/templates/core/clients/offline_detail.html:11
 #: src/templates/core/events/conflict_list.html:10

@@ -195,4 +195,4 @@ class KnowledgeArticleForm(DynamicDataForm):
 
     @property
     def values(self):
-        return {key: self.cleaned_data[key] for key in self.fields if key != "revision"}
+        return {key: self.cleaned_data[key] for key in self.fields if key != "revision" and key in self.cleaned_data}

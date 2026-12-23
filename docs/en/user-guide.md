@@ -592,6 +592,8 @@ A file can be attached to each event -- for example, a scanned form, a photo of 
 
 > **Concurrent editing:** A version conflict saves nothing. While you still have permission to edit the record and fields, your own input remains in the form; the “Current state” section shows permitted server values and marks differences. Review or copy the input, then deliberately save again: your form values replace the corresponding server values. Permitted text also remains in the form after save or upload errors. Select files again (#2539).
 
+> **Field available only later** (#3374): If the form does not offer a field when you open it, for example because it was deactivated or restricted for your role, saving keeps the stored value of that field, even if the field is available again by then. You can only empty fields that the form shows. The same applies to tasks, episodes, persons, cases and knowledge articles.
+
 ### Deleting a Contact
 
 1. Open the event.
@@ -1191,7 +1193,7 @@ If an event was edited online (by someone else) and offline (by you) at the same
 
 - **Keep my version** -- your offline edit wins.
 - **Use server version** -- the online edit wins, your offline version is discarded.
-- **Merge manually** -- you decide field by field which content is kept.
+- **Merge manually** -- you decide field by field which content is kept. For a field your version does not contain, “Server” is preselected.
 
 “Keep my version” and “Merge manually” check the revocation list again before sending, within the same exclusive run. If that check or its local storage fails, the form stays usable and shows “Synchronization is waiting for the revocation check”; the selection remains stored in encrypted form. Clicking again performs a fresh check and sends only after valid approval has been successfully stored. If the new list removed the local record, it is not sent and the dialog asks you to reload the conflict overview.
 
@@ -1202,6 +1204,7 @@ If an event was edited online (by someone else) and offline (by you) at the same
 - **"Awaiting decision"** -- open conflicts; click through to the side-by-side diff above.
 - **"Non-transferable"** -- entries that could not be sent permanently, each with a reason (e.g. deleted on the server, access revoked, rejected by the server as invalid, no permission). For “Rejected by the server as invalid”, the row lists the affected fields under **Rejected fields** with their technical name and error code, for example when a case chosen offline may no longer be assigned. **Retry** sends an entry created offline as a new entry again, even if it was rejected earlier because a module was switched off. You can **retry** or **discard** these entries -- contacts, tasks and forms can be **exported** first, so nothing is lost.
 - **A field you filled in is gone** (#3352) -- If a field you filled in offline is no longer available when the entry is sent, for example because the application administration deactivated it or replaced it with a field of another type, the server does not accept the entry. It stays complete on the device and appears under **Non-transferable** with the field name. **Export** saves the content as a readable text file, **Save without the value** sends the rest of the entry and removes the content of the listed fields from the device, **Discard** deletes the whole entry after a confirmation. If the field is offered again, **Retry** is enough.
+- **A field was missing while you edited** (#3374) -- If a field was not available while you edited the contact offline, its value on the server is kept during the transfer. If you open a refused edit again and the form now offers the field, the line below it reads “Not part of this draft. An existing value is kept if you enter nothing.” The line appears whether or not a value is stored; what you enter replaces it. To empty such a field, edit the contact online.
 
 > **Important -- avoid data loss:** **Logout** and **password change** delete the locally stored offline data -- always **sync first** before signing out or changing your password. After a period of inactivity, offline access is **locked** for security reasons; after signing in again, any not-yet-synced entries become available again. Simply **closing the tab**, however, deletes nothing. If you have not-yet-synced entries when changing your password, Anlaufstelle warns you before you submit, showing the number of affected entries.
 
@@ -1487,5 +1490,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: f0932a87bc3243cdae15e6d38aaafc8bb04658c6 -->
+<!-- source-hash: bc197decc23031c622410a28f53b6e70080c9cf4 -->
 <!-- translation-date: 2026-12-22 -->

@@ -27,12 +27,20 @@ from django.core.exceptions import NON_FIELD_ERRORS
 from django.http import JsonResponse
 from django.utils.translation import gettext_lazy as _
 
+from core.services.dynamic_data import OFFERED_FIELDS_INPUT
 from core.services.submitted_values import CHECKED, SubmittedValue
 
 #: Inputs any queued form can carry beside its fields (Refs #3352). A new hidden
 #: input belongs here or in the list of its view, otherwise its transfer is refused.
 TRANSPORT_INPUTS = frozenset(
-    {"csrfmiddlewaretoken", "next", "idempotency_key", "expected_updated_at", "expected_form_state"}
+    {
+        "csrfmiddlewaretoken",
+        "next",
+        "idempotency_key",
+        "expected_updated_at",
+        "expected_form_state",
+        OFFERED_FIELDS_INPUT,
+    }
 )
 _ATTACHMENT_REMOVE_SUFFIX = "__remove"
 _ATTACHMENT_REMOVE_PREFIX = "__remove_checkbox__"

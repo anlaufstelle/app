@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 18:36+0100\n"
+"POT-Creation-Date: 2026-12-22 18:46+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6516,6 +6516,10 @@ msgstr "Ohne den Wert speichern"
 #: src/templates/core/events/conflict_list.html:149
 msgid "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
 msgstr "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
+
+#: src/templates/core/clients/offline_detail.html:410
+msgid "Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen."
+msgstr "Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen."
 
 #: src/templates/core/clients/offline_detail.html:11
 #: src/templates/core/events/conflict_list.html:10

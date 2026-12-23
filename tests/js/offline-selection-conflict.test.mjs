@@ -148,7 +148,7 @@ describe("Inherited field slugs", () => {
         await component.load();
         expect(component.showForm).toBe(true);
         expect(component.error).toBe("");
-        expect(component.diffRows).toEqual([{ key: slug, choice: "local", localFmt: "", serverFmt: "a\nb\na", hasDiff: true, diffClass: "bg-yellow-50" }]);
+        expect(component.diffRows).toEqual([{ key: slug, choice: "server", localFmt: "", serverFmt: "a\nb\na", hasDiff: true, diffClass: "bg-yellow-50" }]);
         expect(component.serverData[slug]).toEqual(["a", "b", "a"]);
     });
 

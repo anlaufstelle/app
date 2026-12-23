@@ -935,7 +935,9 @@ class TestPrecachedShellBumpGuard:
     # APP_SHELL entries still match this pin, and v103 has not shipped yet.
     # Refs #3352: the person record and the conflict list explain a value without a
     # field; v104 has not shipped yet, so only this hash moves.
-    _PINNED_SHELL_HASH = "f8b875db7037483cd9e1084efbd77790f8ee33df953b9eecde0d4f6923d66c3b"
+    # Refs #3374: the edit form of the person record explains a field its draft never
+    # had; v104 has not shipped yet, so only this hash moves.
+    _PINNED_SHELL_HASH = "d4487ae689ef8603c582e667e1053e2f87b3805a8aca06d91cbc7f1fb7eb7d89"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

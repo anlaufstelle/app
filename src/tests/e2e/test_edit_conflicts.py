@@ -4,10 +4,15 @@ Scenario per form: context B saves, context A then sends a long text of its own.
 A keeps its draft, sees the current state with the differences, and only the
 deliberate second save takes A over. All objects are throw-away data of their own,
 so other files are not influenced.
+
+``TestFieldNotOffered`` (Refs #3374) covers the other way to lose a value: a field
+becomes available while the form is open. The browser itself collects the inputs
+here, also after a type change and with hidden conditional fields.
 """
 
 from __future__ import annotations
 
+import json
 import re
 import uuid
 from datetime import date, timedelta
@@ -19,6 +24,7 @@ from ._date_helpers import expect_date_value, fill_date
 from ._goal_cards import goal_check
 from ._helpers import django_shell, enter_sudo_mode
 from ._selectors import save_button
+from .test_client_dynamic_fields import switch_document_type
 
 pytestmark = pytest.mark.e2e
 
@@ -391,3 +397,139 @@ class TestUserAccessConflict:
             assert _db(e2e_env, security) == "(True, False, 'staff', False)"
         finally:
             context_b.close()
+
+
+STORED_VALUE = "Synthetic value 4711"
+
+
+@pytest.fixture
+def offer(e2e_env):
+    """Throw-away types and fields for the forms below; the types are retired at the end."""
+    suffix = uuid.uuid4().hex[:6]
+    lines = django_shell(
+        e2e_env,
+        f"""
+import json
+from django.utils import timezone
+from core.models import (Client, DocumentType, DocumentTypeField, Event, Facility, FieldCondition, FieldTemplate,
+                         User)
+facility = Facility.objects.get(name='Hauptstelle')
+author = User.objects.get(username='miriam')
+slugs, types, assigned = {{}}, {{}}, {{}}
+for key, kind in (('kept', 'text'), ('flag', 'boolean'), ('target', 'text'), ('late', 'text'), ('other', 'text')):
+    name = 'e2e-offer-' + key + '-{suffix}'
+    slugs[key] = name
+    FieldTemplate.objects.create(facility=facility, name=name, slug=name, field_type=kind)
+for key, entity, fields in (('person', 'client', ('kept', 'flag', 'target', 'late')),
+                            ('second', 'client', ('other',)), ('contact', 'event', ('kept', 'late'))):
+    types[key] = DocumentType.objects.create(facility=facility, entity_type=entity, sensitivity='normal',
+                                             name='E2E-Offer-' + key + '-{suffix}')
+    for position, field in enumerate(fields):
+        assigned[key, field] = DocumentTypeField.objects.create(
+            document_type=types[key], sort_order=position,
+            field_template=FieldTemplate.objects.get(facility=facility, slug=slugs[field]))
+FieldCondition.objects.create(target_field=assigned['person', 'target'], operator='equals', value='show',
+                              depends_on_field=assigned['person', 'kept'])
+person = Client.objects.create(
+    facility=facility, contact_stage='identified', pseudonym='E2E-Offer-{suffix}', created_by=author,
+    document_type=types['person'], data_json={{slugs['kept']: 'old', slugs['flag']: True,
+                                               slugs['target']: 'hidden text', slugs['late']: '{STORED_VALUE}'}})
+contact = Event.objects.create(
+    facility=facility, client=person, document_type=types['contact'], occurred_at=timezone.now(),
+    created_by=author, data_json={{slugs['kept']: 'old', slugs['late']: '{STORED_VALUE}'}})
+print('JSON|' + json.dumps({{'person': str(person.pk), 'contact': str(contact.pk), 'slugs': slugs,
+                             'types': {{key: str(value.pk) for key, value in types.items()}}}}))
+""",
+    )
+    seeded = json.loads([line for line in lines if line.startswith("JSON|")][-1][5:])
+    yield seeded
+    django_shell(
+        e2e_env,
+        "from core.models import DocumentType\n"
+        f"for document_type in DocumentType.objects.filter(pk__in={list(seeded['types'].values())}):\n"
+        "    document_type.is_active = False\n"
+        "    document_type.save()\n",
+    )
+
+
+def _change_late_field(e2e_env, offer: dict, **values) -> None:
+    changes = "; ".join(f"field.{name} = {value!r}" for name, value in values.items())
+    django_shell(
+        e2e_env,
+        "from core.models import FieldTemplate; "
+        f"field = FieldTemplate.objects.get(facility__name='Hauptstelle', slug='{offer['slugs']['late']}'); "
+        f"{changes}; field.save()",
+    )
+
+
+def _stored_values(e2e_env, model: str, pk: str, offer: dict) -> dict:
+    lines = django_shell(
+        e2e_env,
+        f"import json; from core.models import {model}; from core.services.file_vault import safe_decrypt; "
+        f"data = {model}.objects.get(pk='{pk}').data_json; "
+        "print('JSON|' + json.dumps({key: safe_decrypt(value) for key, value in data.items()}))",
+    )
+    stored = json.loads([line for line in lines if line.startswith("JSON|")][-1][5:])
+    names = {slug: key for key, slug in offer["slugs"].items()}
+    return {names[slug]: value for slug, value in stored.items()}
+
+
+def _offered(page, offer: dict) -> list[str]:
+    """The fields the browser would name as offered, by their short key."""
+    names = {slug: key for key, slug in offer["slugs"].items()} | {"": ""}
+    sent = page.evaluate(
+        "() => new FormData(document.querySelector('[data-conditional-fields]').closest('form'))"
+        ".getAll('_offered_fields')"
+    )
+    return sorted(names[slug] for slug in sent)
+
+
+class TestFieldNotOffered:
+    """A field that was missing when the form was opened keeps its value (Refs #3374)."""
+
+    def test_field_restricted_on_opening_and_readable_on_saving(self, staff_page, base_url, e2e_env, offer):
+        page, slugs = staff_page, offer["slugs"]
+        _change_late_field(e2e_env, offer, sensitivity="high")
+        page.goto(f"{base_url}/events/{offer['contact']}/edit/", wait_until="domcontentloaded")
+        expect(page.locator(f"[name='{slugs['kept']}']")).to_have_value("old")
+        expect(page.locator(f"[name='{slugs['late']}']")).to_have_count(0)
+        assert _offered(page, offer) == ["", "kept"]
+
+        _change_late_field(e2e_env, offer, sensitivity="")
+        page.fill(f"[name='{slugs['kept']}']", "new")
+        _submit(page)
+        _wait_saved(page, re.compile(r"/events/[0-9a-f-]{36}/$"))
+
+        assert _stored_values(e2e_env, "Event", offer["contact"], offer) == {"kept": "new", "late": STORED_VALUE}
+
+    def test_list_follows_the_type_and_covers_hidden_fields(self, staff_page, base_url, e2e_env, offer):
+        page, slugs, types = staff_page, offer["slugs"], offer["types"]
+        _change_late_field(e2e_env, offer, is_active=False)
+        page.goto(f"{base_url}/clients/{offer['person']}/edit/", wait_until="domcontentloaded")
+        kept, target = page.locator(f"[name='{slugs['kept']}']"), page.locator(f"[name='{slugs['target']}']")
+        expect(kept).to_have_value("old")
+        # The conditional field is not shown, but it is part of the form.
+        expect(target).to_be_hidden()
+        assert _offered(page, offer) == ["", "flag", "kept", "target"]
+
+        switch_document_type(page, value=types["second"])
+        assert _offered(page, offer) == ["", "other"]
+        switch_document_type(page, value=types["person"])
+        assert _offered(page, offer) == ["", "flag", "kept", "target"]
+
+        _change_late_field(e2e_env, offer, is_active=True)
+        kept.fill("show")
+        expect(target).to_be_visible()
+        expect(target).to_have_value("hidden text")
+        kept.fill("new")
+        expect(target).to_be_hidden()
+        page.uncheck(f"[name='{slugs['flag']}']")
+        _submit(page)
+        _wait_saved(page, re.compile(r"/clients/[0-9a-f-]{36}/$"))
+
+        assert _stored_values(e2e_env, "Client", offer["person"], offer) == {
+            "kept": "new",
+            "flag": False,
+            "target": "hidden text",
+            "late": STORED_VALUE,
+        }

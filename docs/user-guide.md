@@ -590,6 +590,8 @@ An jedes Ereignis kann eine Datei angehängt werden – z. B. ein eingescanntes 
 
 > **Gleichzeitige Bearbeitung:** Bei einem Versionskonflikt wird nichts gespeichert. Solange Sie den Datensatz und die Felder weiterhin bearbeiten dürfen, stehen Ihre eigenen Eingaben im Formular; der Abschnitt „Aktueller Stand“ zeigt die zulässigen Serverwerte und markiert Abweichungen. Prüfen oder kopieren Sie die Eingaben und speichern Sie erst dann bewusst erneut: Ihre Formularwerte ersetzen dabei die entsprechenden Serverwerte. Auch nach Speicher- oder Uploadfehlern bleiben weiterhin zulässige Texte im Formular. Dateien müssen Sie erneut auswählen (#2539).
 
+> **Feld erst später verfügbar** (#3374): Bietet das Formular beim Öffnen ein Feld nicht an, etwa weil es deaktiviert oder für Ihre Rolle gesperrt war, bleibt dessen gespeicherter Wert beim Speichern erhalten, auch wenn das Feld inzwischen wieder verfügbar ist. Leeren können Sie nur Felder, die im Formular stehen. Das gilt ebenso für Aufgaben, Episoden, Personen, Fälle und Wissensartikel.
+
 ### Kontakt löschen
 
 1. Öffnen Sie das Ereignis.
@@ -1194,7 +1196,7 @@ Wurde ein Ereignis gleichzeitig online (durch jemand anderen) und offline (durch
 
 - **Meine Version behalten** — Ihre offline erfasste Änderung gewinnt.
 - **Server-Version übernehmen** — die Online-Änderung gewinnt, Ihre offline-Version wird verworfen.
-- **Manuell mergen** — Sie entscheiden Feld für Feld, welche Inhalte übernommen werden.
+- **Manuell mergen** — Sie entscheiden Feld für Feld, welche Inhalte übernommen werden. Enthält Ihre Fassung ein Feld nicht, ist „Server“ vorausgewählt.
 
 „Meine Version behalten“ und „Manuell mergen“ prüfen vor der Übertragung die Widerrufsliste erneut im selben exklusiven Lauf. Scheitert diese Prüfung oder ihre lokale Speicherung, bleibt das Formular bedienbar und zeigt „Synchronisation wartet auf Widerrufsprüfung“; die Auswahl bleibt verschlüsselt gespeichert. Ein erneuter Klick prüft frisch und überträgt erst nach gültiger, erfolgreich gespeicherter Freigabe. Hat die neue Liste den lokalen Datensatz entfernt, wird er nicht übertragen und der Dialog bittet darum, die Konfliktübersicht neu zu laden.
 
@@ -1205,6 +1207,7 @@ Unter **`/offline/conflicts/`** sehen Sie alle Einträge, die eine Entscheidung 
 - **„Wartet auf Entscheidung"** — offene Konflikte; ein Klick führt zum Side-by-Side-Diff oben.
 - **„Nicht übertragbar"** — Einträge, die dauerhaft nicht gesendet werden konnten, jeweils mit Grund (z. B. auf dem Server gelöscht, Zugriff entzogen, vom Server als ungültig abgelehnt, keine Berechtigung). Bei „Vom Server als ungültig abgelehnt“ nennt die Zeile unter **Abgelehnte Felder** die betroffenen Felder mit ihrem technischen Namen und Fehlercode, etwa wenn ein offline gewählter Fall nicht mehr zugeordnet werden darf. **Erneut versuchen** schickt einen offline neu angelegten Eintrag wieder als Neuanlage, auch wenn er zwischenzeitlich abgelehnt wurde, weil ein Modul ausgeschaltet war. Sie können diese Einträge **erneut versuchen** oder **verwerfen** — Ereignisse, Aufgaben und Formulare lassen sich vorher **exportieren**, um den Inhalt nicht zu verlieren.
 - **Ausgefülltes Feld entfallen** (#3352) — Steht ein offline ausgefülltes Feld beim Senden nicht mehr zur Verfügung, etwa weil die Anwendungsbetreuung es deaktiviert oder durch ein Feld anderer Art ersetzt hat, nimmt der Server den Eintrag nicht an. Er bleibt vollständig auf dem Gerät und steht mit dem Feldnamen unter **Nicht übertragbar**. **Exportieren** speichert den Inhalt als lesbare Textdatei, **Ohne den Wert speichern** sendet den übrigen Eintrag und entfernt den Inhalt der genannten Felder vom Gerät, **Verwerfen** löscht nach einer Rückfrage den ganzen Eintrag. Wird das Feld wieder angeboten, genügt **Erneut versuchen**.
+- **Feld fehlte beim Bearbeiten** (#3374) — War ein Feld nicht verfügbar, als Sie den Kontakt offline bearbeitet haben, bleibt sein Wert auf dem Server beim Übertragen erhalten. Öffnen Sie eine abgelehnte Änderung erneut und bietet das Formular das Feld nun an, steht darunter: „Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen.“ Der Satz erscheint unabhängig davon, ob ein Wert gespeichert ist; Ihr Eintrag ersetzt ihn. Zum Leeren eines solchen Felds bearbeiten Sie den Kontakt online.
 
 > **Wichtig — Datenverlust vermeiden:** **Logout** und **Passwort-Änderung** löschen die lokal gespeicherten Offline-Daten — synchronisieren Sie daher **immer zuerst**, bevor Sie sich abmelden oder Ihr Passwort ändern. Bei längerer Inaktivität wird der Offline-Zugriff aus Sicherheitsgründen **gesperrt**; nach erneuter Anmeldung sind noch nicht synchronisierte Einträge wieder verfügbar. Das bloße **Schließen des Tabs** löscht dagegen nichts. Haben Sie beim Passwort-Ändern noch nicht synchronisierte Einträge, warnt Anlaufstelle Sie vor dem Absenden mit der Anzahl der betroffenen Einträge.
 
