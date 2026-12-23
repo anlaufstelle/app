@@ -427,7 +427,7 @@ The list sorts by **one column** at a time. The **ID** can be sorted in all four
 
 People, Contacts, Cases and the field-template overview have the **Views** menu on the right of the toolbar; field templates remain limited to Application support. The menu contains the saved entries to load as well as **Save filter**, **Save view**, **Customize columns** and **Manage**. On smartphones it opens as a sheet at the bottom edge; **Esc** closes it and returns focus to the button. Set the list conditions, choose **Views → Save filter** and enter a name. This filter saves conditions only. Free-text search terms are not saved; remove the term before saving. The filter belongs only to your account, facility and list kind. It is never applied as a default or in the background.
 
-If a chosen condition is no longer available when you save, for example because a person was deleted or the **Cases** module was switched off, nothing is saved. The message names the kind of every missing condition, such as “Person” or “Case”, but neither a name nor the reason. The name and the remaining conditions stay in the form; if you save again, the filter applies without the missing conditions. The same holds for views.
+If a chosen condition is no longer available when you save, for example because a person was deleted or the **Cases** module was switched off, nothing is saved. The message names the kind of every missing condition, such as “Person” or “Case”, but neither a name nor the reason. The name and the remaining conditions stay in the form; if you save again, the filter applies without the missing conditions. The same holds for views; if a loaded view is missing a column at the same time, the message names it too. If you can no longer choose the column, for example because your role no longer sees the field, it only says “Column”.
 
 Choose a saved entry in the **Views** menu to load it explicitly; a line below each name says what it holds: **Filter · conditions only** or **View · conditions, columns and sort order**. The name of the loaded entry then appears beside the menu. After editing, **· modified** follows the name and the **Save changes** button appears. It opens a review before overwriting; **Save as a new filter** preserves the earlier definition. **Manage** opens the **Saved filters and views** page: the overview says below each entry what it holds. The detail page shows the kind (filter or view), the conditions and, for views, columns and sort order; it offers **Rename**, **Copy** and **Delete filter**. Deletion removes only the definition, not records. **Reset all** clears the selection and current conditions. If the entry was changed elsewhere in the meantime, your change is not saved: a notice shows the current version and offers **Load current filter** or **Load current view**. Every step works without JavaScript.
 
@@ -1492,5 +1492,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: a639332a4d33b511263a79a3c1012d399dff18ec -->
-<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 0fe84b7fac746576366f8e86a1a90d244995b042 -->
+<!-- translation-date: 2026-12-23 -->

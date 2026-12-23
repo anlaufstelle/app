@@ -78,3 +78,46 @@ def test_distinct_choice_values_with_equal_labels_are_marked():
         current_version="fresh",
     )
     assert context["edit_conflict_rows"][0]["differs"]
+
+
+def _dynamic_form(document_type, data=None, **fields):
+    form = forms.Form(data, initial={name: "Server" for name in fields})
+    form.fields.update(fields)
+    form.document_type = document_type
+    return form
+
+
+@pytest.mark.parametrize(
+    ("own_type", "differs"), [("same", False), ("other", True), (None, True)], ids=["same", "other", "removed"]
+)
+def test_field_the_own_form_did_not_offer_differs_only_if_its_value_is_lost(own_type, differs):
+    """Saving keeps such a value (Refs #3374), but a change of the type drops it."""
+    current = _dynamic_form("same", note=forms.CharField(), flag=forms.BooleanField())
+    context = edit_error_context(
+        ValidationError("Conflict", code="version_conflict"),
+        _dynamic_form(own_type, {}),
+        current_forms=[(_dynamic_form(own_type, {}), current)],
+        current_version="fresh",
+    )
+    assert [(row["value"], row["differs"]) for row in context["edit_conflict_rows"]] == [("Server", differs)] * 2
+
+
+def test_without_an_own_form_every_value_is_kept():
+    """The type was locked when the edit was sent, so there is no own form of its fields."""
+    context = edit_error_context(
+        ValidationError("Conflict", code="version_conflict"),
+        None,
+        current_forms=[(None, _dynamic_form("same", note=forms.CharField()))],
+        current_version="fresh",
+    )
+    assert [row["differs"] for row in context["edit_conflict_rows"]] == [False]
+
+
+def test_field_only_the_own_form_offers_still_differs():
+    context = edit_error_context(
+        ValidationError("Conflict", code="version_conflict"),
+        None,
+        current_forms=[(_dynamic_form("same", {"note": "Own"}, note=forms.CharField()), _dynamic_form("same"))],
+        current_version="fresh",
+    )
+    assert [row["differs"] for row in context["edit_conflict_rows"]] == [True]

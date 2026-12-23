@@ -455,10 +455,10 @@ NAMED = "Nicht mehr verfügbare Bedingungen: %s."
 COLUMNS = ["own:base:occurred_at", "own:base:id"]
 
 
-def _loaded(records, kind, params, *, is_view=False):
+def _loaded(records, kind, params, *, is_view=False, columns=COLUMNS):
     """A saved entry and the query of its list while it is loaded."""
     if is_view:
-        definition = make_view_definition(kind, params, records.facility, records.user, COLUMNS)
+        definition = make_view_definition(kind, params, records.facility, records.user, columns)
     else:
         definition = make_definition(kind, params, records.facility, records.user)
     saved = mutate_saved_filter(records.facility, records.user, kind, "create", name="Alt", definition=definition)
@@ -624,6 +624,229 @@ def test_a_view_that_lost_only_a_column_still_opens_its_check_page(client, recor
     detail = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
     assert (response.status_code, response.url) == (302, detail)
     assert "Nicht mehr verfügbare Bedingungen" not in client.get(detail).content.decode()
+
+
+NOT_AVAILABLE = "Nicht mehr verfügbare Angaben: %s. Es wurde nichts gespeichert."
+NAMED_COLUMN = f"Spalte „Eigene Angaben · {SECRET} Spalte“"
+
+
+@pytest.fixture
+def column(records):
+    """A field shown as a column, of a type that no condition uses."""
+    field = FieldTemplate.objects.create(facility=records.facility, name=f"{SECRET} Spalte", field_type="number")
+    DocumentTypeField.objects.create(document_type=records.other_type, field_template=field)
+    return SimpleNamespace(field=field, key=f"own:field:{field.pk}", columns=[*COLUMNS, f"own:field:{field.pk}"])
+
+
+def _unassign(field):
+    DocumentTypeField.objects.filter(field_template=field).delete()
+
+
+def _assign_once_more(field):
+    document_type = _type(field.facility, "Dritter")
+    DocumentTypeField.objects.create(document_type=document_type, field_template=field)
+
+
+# How a column is lost, and what the message calls it. The name stands there only while the
+# person may choose the column again.
+LOST_COLUMNS = {
+    "unassigned": (_unassign, "Spalte"),
+    "deleted": (lambda field: (_unassign(field), field.delete()), "Spalte"),
+    "no-right": (lambda field: _update(sensitivity="high")(None, field), "Spalte"),
+    "not-in-read-views": (lambda field: _update(show_in_read_views=False)(None, field), "Spalte"),
+    "other-field-type": (lambda field: _update(field_type="text")(None, field), NAMED_COLUMN),
+    "other-assignment": (_assign_once_more, NAMED_COLUMN),
+}
+
+
+def _loaded_view(records, column, params, **extra):
+    saved, before, query = _loaded(records, "events", {**params, **extra}, is_view=True, columns=column.columns)
+    return saved, before, query
+
+
+@pytest.mark.parametrize("operation", ["overwrite", "create"])
+@pytest.mark.parametrize("loss", LOST_COLUMNS)
+def test_a_view_names_a_lost_column_together_with_the_condition(client, records, column, loss, operation):
+    lose, name = LOST_COLUMNS[loss]
+    saved, before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    lose(column.field)
+    message = NOT_AVAILABLE % f"Person, {name}"
+
+    opened = client.get(_edit_url(saved, query))
+    refused = _save(client, _edit_url(saved, query), operation)
+
+    assert opened.context["error"] == message
+    assert refused.status_code == 400
+    assert refused.context["form"].non_field_errors() == [message]
+    for page in (opened.content.decode(), refused.content.decode()):
+        assert page.count(message) == 1
+        assert page.count(f"{SECRET} Spalte") == name.count(SECRET)
+        assert "geschieht das ohne die fehlenden Angaben" in page
+    assert refused.context["form"]["name"].value() == "Neuer Name"
+    stored = SavedListFilter.objects.get()
+    assert (decode_definition(stored), stored.revision) == (before, 1)
+
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), operation).status_code == 302
+    result = SavedListFilter.objects.exclude(definition_encrypted=stored.definition_encrypted).get()
+    assert _conditions(result) == KEPT
+    assert decode_definition(result)["columns"] == COLUMNS
+
+
+@pytest.mark.parametrize("loss", LOST_COLUMNS)
+def test_a_lost_column_is_named_when_the_condition_was_replaced(client, records, column, loss):
+    lose, name = LOST_COLUMNS[loss]
+    saved, before, query = _loaded_view(records, column, _params(records, "person"))
+    other = Client.objects.create(facility=records.facility, pseudonym="Andere Person", created_by=records.user)
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    lose(column.field)
+
+    refused = _save(client, _edit_url(saved, {**query, "client": str(other.pk)}), "overwrite")
+
+    assert refused.status_code == 400
+    assert refused.context["form"].non_field_errors() == [NOT_AVAILABLE % name]
+    stored = SavedListFilter.objects.get()
+    assert (decode_definition(stored), stored.revision) == (before, 1)
+
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), "overwrite").status_code == 302
+    saved.refresh_from_db()
+    assert _conditions(saved) == {"client": str(other.pk)}
+    assert decode_definition(saved)["columns"] == COLUMNS
+
+
+@pytest.mark.parametrize(
+    ("role", "sensitivity", "name"),
+    [
+        (User.Role.ASSISTANT, "elevated", "Spalte"),
+        (User.Role.ASSISTANT, "high", "Spalte"),
+        (User.Role.STAFF, "high", "Spalte"),
+        # Both may still read the field. Protecting it encrypts it, which changes the column.
+        (User.Role.LEAD, "high", NAMED_COLUMN),
+        (User.Role.FACILITY_ADMIN, "high", NAMED_COLUMN),
+    ],
+)
+def test_a_column_hidden_from_the_role_is_not_named(client, records, column, role, sensitivity, name):
+    User.objects.filter(pk=records.user.pk).update(role=role)
+    records.user.refresh_from_db()
+    saved, _before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    column.field.sensitivity = sensitivity
+    column.field.save()
+
+    refused = _save(client, _edit_url(saved, query), "overwrite")
+    detail = client.get(reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk}))
+
+    assert refused.context["form"].non_field_errors() == [NOT_AVAILABLE % f"Person, {name}"]
+    for page in (refused.content.decode(), detail.content.decode()):
+        assert f"Nicht mehr verfügbare Angaben: Person, {name}." in page
+        assert page.count(f"{SECRET} Spalte") == name.count(SECRET)
+        assert str(column.field.pk) not in page
+
+
+def test_the_check_page_names_the_column_with_the_condition(client, records, column):
+    saved, _before, _query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    client.force_login(records.user)
+    detail = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+    _update(is_active=False)(records, records.person)
+    assert "Nicht mehr verfügbare Bedingungen: Person." in client.get(detail).content.decode()
+    _unassign(column.field)
+
+    page = client.get(detail).content.decode()
+
+    assert "Nicht mehr verfügbare Angaben: Person, Spalte." in page
+    assert "Nicht mehr verfügbare Bedingungen" not in page
+
+
+def test_a_column_the_person_removed_is_not_missing(client, records, column):
+    saved, _before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    client.force_login(records.user)
+    editor = reverse("core:list_columns", kwargs={"list_kind": "events"}, query=query)
+    assert client.post(editor, {"operation": "save", "revision": 1, "columns": COLUMNS[::-1]}).status_code == 302
+    _update(is_active=False)(records, records.person)
+    _unassign(column.field)
+
+    refused = _save(client, _edit_url(saved, query), "overwrite")
+
+    assert refused.context["form"].non_field_errors() == [REFUSED % "Person"]
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), "overwrite").status_code == 302
+    saved.refresh_from_db()
+    assert decode_definition(saved)["columns"] == COLUMNS[::-1]
+
+
+@pytest.mark.parametrize(
+    ("definition_kind", "message"), [("filter", REFUSED % "Person"), ("view", NOT_AVAILABLE % "Person, Spalte")]
+)
+def test_the_menu_entries_of_a_loaded_view_name_what_they_would_save(client, records, column, definition_kind, message):
+    """A filter has no columns."""
+    _saved, _before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    _unassign(column.field)
+
+    refused = _save(client, _create_url("events", {**query, "definition_kind": definition_kind}), "create")
+
+    assert refused.context["form"].non_field_errors() == [message]
+
+
+@pytest.mark.parametrize("replaced", [False, True], ids=["condition-lost", "condition-replaced"])
+def test_a_view_sorted_by_the_lost_column_is_saved_with_the_second_click(client, records, column, replaced):
+    saved, before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")}, sort=f"-{column.key}")
+    assert before["sort"] == f"-{column.key}"
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    _unassign(column.field)
+    expected, names = KEPT, "Person, Spalte, Sortierung"
+    if replaced:
+        other = Client.objects.create(facility=records.facility, pseudonym="Andere Person", created_by=records.user)
+        expected, names = {**KEPT, "client": str(other.pk)}, "Spalte, Sortierung"
+        query |= expected
+
+    refused = _save(client, _edit_url(saved, query), "overwrite")
+
+    assert refused.context["form"].non_field_errors() == [NOT_AVAILABLE % names]
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), "overwrite").status_code == 302
+    saved.refresh_from_db()
+    after = decode_definition(saved)
+    assert (_conditions(saved), after["columns"], after["sort"]) == (expected, COLUMNS, "")
+
+
+@pytest.mark.parametrize(
+    ("is_view", "message"),
+    [(False, REFUSED % "Person"), (True, NOT_AVAILABLE % "Person, Spalte")],
+    ids=["filter", "view"],
+)
+def test_another_refusal_names_the_loss_as_well(client, records, column, is_view, message):
+    """The way back from here leaves the loss out, so this page is the last one that can name it."""
+    params = {**KEPT, **_params(records, "person")}
+    saved, before, query = _loaded(records, "events", params, is_view=is_view, columns=column.columns)
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    _unassign(column.field)
+
+    refused = _save(client, _edit_url(saved, {**query, "q": "Wort"}), "overwrite")
+
+    [shown] = refused.context["form"].non_field_errors()
+    assert shown.startswith("Entfernen Sie die Freitextsuche")
+    assert shown.endswith(f" {message}")
+    assert decode_definition(SavedListFilter.objects.get()) == before
+
+
+def test_the_message_about_a_column_is_translated(client, records, column):
+    saved, _before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    User.objects.filter(pk=records.user.pk).update(preferred_language="en")
+    client.force_login(records.user)
+    client.cookies["django_language"] = "en"
+    _update(is_active=False)(records, records.person)
+    LOST_COLUMNS["other-field-type"][0](column.field)
+
+    refused = _save(client, _edit_url(saved, query), "overwrite")
+
+    [message] = refused.context["form"].non_field_errors()
+    assert message.startswith("No longer available: Person, Column “")
+    assert message.endswith(f"{SECRET} Spalte”. Nothing was saved.")
 
 
 @pytest.mark.parametrize("route", ["event_list", "list_columns"])

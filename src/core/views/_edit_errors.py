@@ -64,6 +64,15 @@ def _comparison_value(bound_field):
     return [str(item) if item is not None else "" for item in values]
 
 
+def _keeps_unoffered_values(own, current):
+    """Whether saving again keeps the stored values of fields that *own* does not have (Refs #3374).
+
+    A form states which fields it offered, and the others stay as they are. Only a form of
+    another document type drops them. Main forms have no type of their own.
+    """
+    return own is None or getattr(own, "document_type", None) == getattr(current, "document_type", None)
+
+
 def file_reselection_context(data_form):
     """Name the file fields whose uploads a failed submit could not keep.
 
@@ -129,7 +138,11 @@ def edit_error_context(
                 {
                     "label": field.label,
                     "value": server_value,
-                    "differs": _comparison_value(server_field) != _comparison_value(own_field),
+                    "differs": (
+                        not _keeps_unoffered_values(own, current)
+                        if own_field is None
+                        else _comparison_value(server_field) != _comparison_value(own_field)
+                    ),
                 }
             )
     context.update(

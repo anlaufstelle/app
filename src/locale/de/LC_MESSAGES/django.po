@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 08:06+0100\n"
+"POT-Creation-Date: 2026-12-23 08:19+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19887,6 +19887,21 @@ msgstr "Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gesp
 
 msgid "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."
 msgstr "Unter „Bedingungen“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Bedingungen."
+
+#, python-format
+msgid "Nicht mehr verfügbare Angaben: %(names)s. Es wurde nichts gespeichert."
+msgstr "Nicht mehr verfügbare Angaben: %(names)s. Es wurde nichts gespeichert."
+
+#, python-format
+msgid "Nicht mehr verfügbare Angaben: %(names)s."
+msgstr "Nicht mehr verfügbare Angaben: %(names)s."
+
+#, python-format
+msgid "Spalte „%(column)s“"
+msgstr "Spalte „%(column)s“"
+
+msgid "Unter „Bedingungen“, „Spalten in Ausgabereihenfolge“ und „Sortierung“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Angaben."
+msgstr "Unter „Bedingungen“, „Spalten in Ausgabereihenfolge“ und „Sortierung“ steht, was übrig bleibt. Wenn Sie jetzt speichern, geschieht das ohne die fehlenden Angaben."
 
 msgid "Anlaufstelle Verwaltung"
 msgstr "Anlaufstelle Verwaltung"

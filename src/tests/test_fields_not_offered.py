@@ -472,6 +472,74 @@ class TestFormOpenedWithoutTheField:
         assert entry.detail["changed_fields"] == ["kept"]
 
 
+class TestConflictView:
+    """What the comparison after a conflict says about a field the own form does not have."""
+
+    OWNERS = ["event", "client", "case"]
+
+    @pytest.fixture
+    def conflict(self, client, staff_user, make_type, make_record):
+        """Open a form without the field, let another person save, and send the form."""
+
+        def make(kind, field_type="text", show=lift, **changes):
+            document_type, [template, both] = make_type(kind, field_type, "number")
+            value = FIELDS[field_type][0]
+            record, url = make_record(document_type, {"kept": "old", "number": 15, template.slug: value})
+            client.force_login(staff_user)
+            restrict(template)
+            form = open_form(client, url)
+            show(template)
+            record.refresh_from_db()
+            record.data_json["kept"] = "server"
+            record.save()
+            for name, new in changes.items():
+                form = change(form, name, new)
+            return record, url, value, submit(client, url, form)
+
+        return make
+
+    @staticmethod
+    def rows(response):
+        assert response.status_code == 200
+        assert response.context["has_edit_conflict"]
+        return {row["label"]: row["differs"] for row in response.context["edit_conflict_rows"]}
+
+    @staticmethod
+    def shown(response):
+        [pairs] = [pairs for pairs in _Forms(response.content.decode()).forms if "expected_updated_at" in dict(pairs)]
+        return pairs
+
+    @pytest.mark.parametrize("field_type", ["text", "boolean", "multi_select"])
+    @pytest.mark.parametrize("kind", OWNERS)
+    def test_field_that_keeps_its_value_does_not_differ(self, client, conflict, kind, field_type):
+        record, url, value, refused = conflict(kind, field_type, number="16")
+
+        rows = self.rows(refused)
+        # What the person filled in differently stays marked: a change of their own and one of the other person.
+        assert (rows[field_type.replace("_", "-")], rows["number"], rows["kept"]) == (False, True, True)
+
+        assert submit(client, url, self.shown(refused)).status_code == 302
+        assert stored(record) == {"kept": "old", "number": 16, field_type.replace("_", "-"): value}
+
+    @pytest.mark.parametrize("kind", OWNERS)
+    def test_field_still_hidden_from_the_role_is_not_shown(self, conflict, kind):
+        _record, _url, value, refused = conflict(kind, show=lambda template: None)
+
+        assert "text" not in self.rows(refused)
+        assert value not in refused.content.decode()
+
+    @pytest.mark.parametrize("kind", OWNERS[1:])
+    def test_field_lost_with_a_change_of_the_type_differs(self, client, facility, conflict, kind):
+        other = DocumentType.objects.create(facility=facility, entity_type=kind, name="Other type", sensitivity=NORMAL)
+
+        record, url, _value, refused = conflict(kind, document_type=str(other.pk))
+
+        rows = self.rows(refused)
+        assert (rows["text"], rows["number"], rows["kept"]) == (True, True, True)
+        assert submit(client, url, self.shown(refused)).status_code == 302
+        assert stored(record) == {}
+
+
 class TestNewFieldWithACondition:
     """A required field assigned while the form is open. It only applies if ``kept`` is "show"."""
 

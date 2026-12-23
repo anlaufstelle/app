@@ -21,6 +21,7 @@ from core.forms.saved_list_filters import SavedListFilterForm
 from core.models import AuditLog
 from core.services.audit import log_audit_event
 from core.services.extended_list_tables import list_facility
+from core.services.list_ordering import resolve_ordering
 from core.services.saved_list_filters import (
     DASHBOARD_PIN_ACTIONS,
     DASHBOARD_PINNABLE_KINDS,
@@ -32,6 +33,8 @@ from core.services.saved_list_filters import (
     decode_definition,
     list_url,
     lost_saved_conditions,
+    lost_saved_view_parts,
+    lost_view_parts,
     make_definition,
     make_view_definition,
     merge_missing,
@@ -93,11 +96,20 @@ class SavedFilterView(LoginRequiredMixin, View):
         facility, user = list_facility(request, list_kind), request.user
         personal_filters(facility, user, list_kind)
         saved = read_saved_filter(facility, user, list_kind, pk) if pk else None
+        is_view = saved.is_view if saved else request.GET.get("definition_kind") == "view"
         lost = lost_saved_conditions(request, list_kind) if self.mode in ("create", "edit") else None
+        lost_parts = []
         if lost is not None:
+            query = request.GET.copy()
+            if is_view:
+                lost_parts = lost_saved_view_parts(request, list_kind)
+                if query.get("sort") and not resolve_ordering(facility, user, list_kind, query["sort"]):
+                    # The remaining view could not be saved with it.
+                    lost_parts.append(_("Sortierung"))
+                    del query["sort"]
             # From here on the loaded filter is one under repair, as after "adjust" on its page.
-            request.GET = request.GET.copy()
-            request.GET["adjust_saved"] = request.GET.pop("saved")[-1]
+            query["adjust_saved"] = query.pop("saved")[-1]
+            request.GET = query
         current_filters = resolve_list_filter_state(list_kind, request.GET, facility, user)
         current_params = dict(current_filters)
         if request.GET.get("sort"):
@@ -111,7 +123,6 @@ class SavedFilterView(LoginRequiredMixin, View):
         for key in carry:
             definition_params.pop(key)
         back_url = list_url(list_kind, current_params, carry=carry)
-        is_view = saved.is_view if saved else request.GET.get("definition_kind") == "view"
         context = {
             "list_kind": list_kind,
             "dashboard_pinning": list_kind in DASHBOARD_PINNABLE_KINDS,
@@ -136,14 +147,15 @@ class SavedFilterView(LoginRequiredMixin, View):
             try:
                 definition = self._definition(request, list_kind, definition_params, is_view)
                 context["state"], context["valid"], missing = check_definition(definition, list_kind, facility, user)
-                if missing or lost:
+                if missing or lost or lost_parts:
                     raise MissingConditionsError(list_kind, missing)
                 context["definition"] = definition
             except MissingConditionsError as exc:
                 missing = merge_missing(exc.missing, lost or {})
-                context["error"] = MissingConditionsError(list_kind, missing).messages[0]
+                context["error"] = MissingConditionsError(list_kind, missing, lost_parts).messages[0]
                 context["valid"] = False
                 context["retry_query"] = without_conditions(request.GET, missing).urlencode()
+                context["lost_view_parts"] = lost_parts
                 rest = without_conditions(definition_params, missing)
                 context["state"] = resolve_list_filter_state(list_kind, rest, facility, user)
                 with suppress(ValidationError):
@@ -151,12 +163,17 @@ class SavedFilterView(LoginRequiredMixin, View):
                     context["definition"] = self._definition(request, list_kind, rest, is_view)
             except ValidationError as exc:
                 context["error"] = exc.messages[0]
+                if lost or lost_parts:
+                    # The way back to the list leaves them out, so they are named here or never.
+                    context["error"] += " " + MissingConditionsError(list_kind, lost, lost_parts).messages[0]
                 context["valid"] = False
                 context["state"] = {}
         elif saved:
             context["definition"] = decode_definition(saved)
             context["state"], context["valid"], missing = check_saved_definition(saved, list_kind, facility, user)
             context["missing_conditions"] = missing_condition_names(list_kind, missing)
+            if missing:
+                context["lost_view_parts"] = ", ".join(lost_view_parts(saved, list_kind, facility, user))
         state = context.get("state", {})
         context["preview"] = saved_filter_preview(list_kind, state, facility, user)
         definition = context.get("definition")

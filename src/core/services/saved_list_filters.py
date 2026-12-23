@@ -97,15 +97,22 @@ class SavedFilterConflictError(Exception):
 class MissingConditionsError(ValidationError):
     """Chosen conditions cannot be resolved; ``missing`` maps their parameters to the lost values.
 
-    Deleted, foreign and unreadable records get the same answer (#3354).
+    Deleted, foreign and unreadable records get the same answer (#3354). *view_parts* names what a
+    view loses besides its conditions, see ``lost_view_parts``.
     """
 
-    def __init__(self, kind, missing):
+    def __init__(self, kind, missing, view_parts=()):
         self.missing = missing
-        super().__init__(
-            _("Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gespeichert.")
-            % {"conditions": missing_condition_names(kind, missing)}
-        )
+        names = missing_condition_names(kind, missing)
+        if view_parts:
+            message = _("Nicht mehr verfügbare Angaben: %(names)s. Es wurde nichts gespeichert.") % {
+                "names": ", ".join([*filter(None, [names]), *view_parts])
+            }
+        else:
+            message = _("Nicht mehr verfügbare Bedingungen: %(conditions)s. Es wurde nichts gespeichert.") % {
+                "conditions": names
+            }
+        super().__init__(message)
 
 
 def missing_condition_names(kind, missing):
@@ -968,6 +975,40 @@ def repair_view_columns(definition, kind, facility, user):
             continue
         result.append(key)
     return result[:100]
+
+
+def lost_view_parts(saved, kind, facility, user):
+    """Names of the columns that repairing the view leaves out.
+
+    A name comes from the current catalogue alone: a column that the person cannot choose any
+    more, because it is gone or hidden from the role, is only called a column (#3354).
+    """
+    from core.services.list_columns import column_catalogue
+
+    definition = decode_definition(saved)
+    if not saved.is_view or not isinstance(definition, dict) or not isinstance(definition.get("columns"), list):
+        return []
+    kept = repair_view_columns(definition, kind, facility, user)
+    catalogue = column_catalogue(facility, user, kind)
+    names = [
+        _("Spalte „%(column)s“") % {"column": catalogue[key]["label"]}
+        if isinstance(key, str) and key in catalogue
+        else _("Spalte")
+        for key in definition["columns"]
+        if key not in kept
+    ]
+    return list(dict.fromkeys(names))
+
+
+def lost_saved_view_parts(request, kind):
+    """``lost_view_parts`` of the loaded view; columns chosen since then have replaced its own."""
+    facility, user = list_facility(request, kind), request.user
+    saved = read_saved_filter(facility, user, kind, request.GET["saved"])
+    # A draft that became unusable is refused with a message of its own.
+    with suppress(ValidationError):
+        if _view_draft(request, kind, saved) is not None:
+            return []
+    return lost_view_parts(saved, kind, facility, user)
 
 
 def repair_view_sort(definition, kind, facility, user):
