@@ -43,7 +43,7 @@
             </td>
             {% endif %}
         </tr>
-    {% empty %}<tr class="block sm:table-row"><td colspan="{% if show_case_budgets %}{{ list_columns.columns|length|add:2 }}{% else %}{{ list_columns.columns|length|add:1 }}{% endif %}" class="block sm:table-cell p-6 text-sm text-ink-muted">{% trans "Keine Einträge gefunden." %}</td></tr>{% endfor %}
+    {% empty %}<tr class="block sm:table-row"><td colspan="{% if show_case_budgets %}{{ list_columns.columns|length|add:2 }}{% else %}{{ list_columns.columns|length|add:1 }}{% endif %}" class="block sm:table-cell p-6 text-sm text-ink-muted">{% if empty_list_reasons %}{{ empty_list_reasons|join:" " }}{% else %}{% trans "Keine Einträge gefunden." %}{% endif %}</td></tr>{% endfor %}
     </tbody>
 </table>
 </div>

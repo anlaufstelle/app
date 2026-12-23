@@ -146,7 +146,7 @@ Ohne gültige Einrichtung gibt der Vergleich keine Zeile frei und lässt keinen 
 
 **Schätzung:** Beim Planen kennt PostgreSQL das Ergebnis der Unterabfrage nicht. Der Planer rechnet deshalb für jede Einrichtung mit dem Durchschnitt, also dem Bestand geteilt durch die Zahl der Einrichtungen. Für große Einrichtungen ist das zu niedrig, für kleine zu hoch.
 
-**Grenze:** Der Lesegewinn der Kontaktliste endet bei etwa zehn Einrichtungen je Datenbank. Mit jeder Einrichtung sinkt der geschätzte Durchschnitt. Ab der elften hielt der Planer es in der Messung für günstiger, alle Kontakte zu lesen und dann zu sortieren, statt dem Datumsindex der Einrichtung nur bis zur vollen Seite zu folgen. Gelesene Kontakte der Abfrage für die erste Seite, als Fachkraft:
+**Grenze:** Der Lesegewinn der Kontaktliste endet je nach Verteilung der Kontakte zwischen 11 und 13 Einrichtungen je Datenbank. Mit jeder Einrichtung sinkt der geschätzte Durchschnitt. Ab einer Zahl in dieser Spanne hielt der Planer es in den Messungen für günstiger, alle Kontakte zu lesen und dann zu sortieren, statt dem Datumsindex der Einrichtung nur bis zur vollen Seite zu folgen. Gelesene Kontakte der Abfrage für die erste Seite, als Fachkraft:
 
 | Einrichtungen in der Datenbank | Text (bis `0263`) | uuid (`0264`) |
 |---|---|---|

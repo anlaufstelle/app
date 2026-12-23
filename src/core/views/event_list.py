@@ -26,6 +26,7 @@ from core.services.events.list_filters import (
 from core.services.field_filters import field_filter_controls, filterable_fields
 from core.services.list_columns import column_configuration, list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
+from core.services.list_periods import reversed_period_reasons
 from core.services.saved_list_filters import (
     preserve_saved_filter_chips,
     preserve_saved_selection,
@@ -97,6 +98,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 if not column_config["customized"]
                 else [],
                 "filters": filters,
+                "empty_list_reasons": reversed_period_reasons(filters),
                 "day_window": list_day_window("core:event_list", request.list_ordering_params, options["time_filters"]),
                 "show_cases": request.user.is_staff_or_above and module_enabled(facility, "cases"),
                 "selected_client": options["clients"][0] if filters.get("client") else None,

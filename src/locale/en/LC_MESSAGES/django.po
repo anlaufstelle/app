@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 08:19+0100\n"
+"POT-Creation-Date: 2026-12-23 13:15+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19847,3 +19847,19 @@ msgstr "Test the restore against a fresh DB."
 #, python-format
 msgid "Bitte eine ganze Zahl von 1 bis %(days)d Tagen angeben."
 msgstr "Please enter a whole number of days from 1 to %(days)d."
+
+#: src/core/management/commands/unlock.py:62
+#, python-format
+msgid "Konten mit der Rolle „%(role)s“ werden nie gesperrt."
+msgstr "Accounts with the role “%(role)s” are never locked."
+
+#: src/templates/core/workitems/form.html:30
+msgid "Aktuellen Stand bearbeiten (neuer Tab)"
+msgstr "Edit the current version (new tab)"
+
+#: src/core/views/workitem_actions.py:66
+msgid "Die Aufgabe wurde zwischenzeitlich bearbeitet. Es wurde nichts gespeichert, Ihre Eingaben stehen noch hier."
+msgstr "The task was edited in the meantime. Nothing was saved; your input is still here."
+
+msgid "Der Bis-Wert ist kleiner als der Von-Wert."
+msgstr "The end value is less than the start value."

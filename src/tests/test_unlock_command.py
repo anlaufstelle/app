@@ -5,6 +5,8 @@ Der Command hebt die Account-Sperre eines Users auf und schreibt einen
 es gibt keinen anderen User, der den Unlock vornimmt).
 """
 
+from io import StringIO
+
 import pytest
 from django.core.management import CommandError, call_command
 
@@ -98,3 +100,21 @@ class TestUnlockCommand:
 
         unlocks = AuditLog.objects.filter(user=super_admin_user, action=AuditLog.Action.LOGIN_UNLOCK)
         assert unlocks.count() == 0, "super_admin ist nie gesperrt -> CLI-Unlock schreibt keinen Audit (No-Op)."
+
+    @pytest.mark.parametrize(
+        ("role", "message"),
+        [
+            (User.Role.STAFF, "Account-Sperre aufgehoben: some-account"),
+            (User.Role.SUPER_ADMIN, "Konten mit der Rolle „Systemadministration“ werden nie gesperrt."),
+        ],
+    )
+    def test_the_output_says_what_happened(self, facility, role, message):
+        """A system account was never locked, so nothing was lifted (Refs #3356)."""
+        User.objects.create_user(
+            username="some-account", role=role, facility=None if role == User.Role.SUPER_ADMIN else facility
+        )
+        out = StringIO()
+
+        call_command("unlock", "some-account", stdout=out)
+
+        assert out.getvalue().strip() == message

@@ -97,7 +97,7 @@ from functools import partial
 from urllib.parse import urlparse
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import Error, connection, transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 
@@ -1030,6 +1030,11 @@ def record_system_finding(finding: dict, *, notify=True, run_id: str | None = No
     return _record_one(None, finding, notify=notify, run_id=run_id)
 
 
+def _log_further_error(event, exc) -> None:
+    """Class and stack only: the message of a database error can quote values of a row."""
+    logger.error("%s: %s\n%s", event, type(exc).__name__, "".join(traceback.format_tb(exc.__traceback__)))
+
+
 @contextmanager
 def _independent_step(errors):
     """Keep the error of one step of a run in *errors*, so that the next step follows (Refs #3360).
@@ -1048,12 +1053,20 @@ def _independent_step(errors):
         if errors is None:
             raise
         if errors:
-            # Class and stack only: the message of a database error can quote values of a row.
-            stack = "".join(traceback.format_tb(exc.__traceback__))
-            logger.error("breach_scan_step_failed: %s\n%s", type(exc).__name__, stack)
+            _log_further_error("breach_scan_step_failed", exc)
         errors.append(exc)
         if not connection.is_usable():
             connection.close()
+
+
+def _commits_each_step(errors) -> bool:
+    """Whether the steps of this run commit on their own, that is, no caller has a transaction open.
+
+    A caller that collects ``errors`` found that out before its first step. Asking
+    again needs a connection: after a failed step the database may be away, and
+    that error would hide the first one (Refs #3360).
+    """
+    return errors is not None or transaction.get_autocommit()
 
 
 def raise_first_error(errors) -> None:
@@ -1068,8 +1081,9 @@ def run_all_detections(facility, *, run_id: str | None = None, collect=None, err
     Each detector commits its alarms before the next runs, and a failing one
     stops no other: the rows may have left the short window by the next run,
     which would then never warn (Refs #3316, #3360).
-    A full scan passes ``errors`` to collect the failures of all its steps;
-    without it the first one is raised once every detector has run.
+    A full scan passes ``errors`` to collect the failures of all its steps,
+    never inside a transaction; without it the first one is raised once every
+    detector has run.
     The chains in ``collect`` get their open alarms delivered by the system
     scan; a facility scanned alone sends them itself, also after a failure.
     Inside an outer transaction all candidates get one decision at the end.
@@ -1079,7 +1093,7 @@ def run_all_detections(facility, *, run_id: str | None = None, collect=None, err
     sign_in_detectors = (detect_failed_login_burst, detect_mfa_failure_burst, detect_distributed_login_attack)
     mass_detectors = (detect_mass_export, detect_mass_delete, detect_mass_client_destruction)
     full_scan = collect is not None
-    if transaction.get_autocommit():
+    if _commits_each_step(errors):
         failures = [] if errors is None else errors
         if full_scan:
             # Before the first step: the run sends this chain's open alarms also after a failure.
@@ -1150,12 +1164,14 @@ SYSTEM_DELIVERY_LOCK = "system-breach-delivery"
 @contextmanager
 def _chain_scope(scope):
     """Use one transaction-local RLS context and restore the caller's even inside an outer transaction."""
+    from core.services.system import atomic_with_first_error
+
     if connection.vendor != "postgresql":
-        with transaction.atomic():
+        with atomic_with_first_error():
             yield
         return
     setting, value = ("app.is_super_admin", "true") if scope is None else ("app.current_facility_id", str(scope.pk))
-    with transaction.atomic(), connection.cursor() as cur:
+    with atomic_with_first_error(), connection.cursor() as cur:
         cur.execute("SELECT current_setting(%s, true)", [setting])
         previous = cur.fetchone()[0] or ""
         cur.execute("SELECT set_config(%s, %s, true)", [setting, value])
@@ -1168,6 +1184,33 @@ def _chain_scope(scope):
 def _delivery_lock(scope) -> str:
     """Name of the session lock that serialises the webhook deliveries of one chain."""
     return SYSTEM_DELIVERY_LOCK if scope is None else f"facility-breach-delivery-{scope.pk}"
+
+
+@contextmanager
+def _delivery_turn(scope):
+    """Hold the delivery lock of one chain; an error of the body is not replaced by one of the release.
+
+    On a lost connection the release fails as well, but the lock ended with the
+    session (Refs #3360).
+    """
+    if connection.vendor != "postgresql":
+        yield
+        return
+
+    def call(function):
+        with connection.cursor() as cur:
+            cur.execute(f"SELECT {function}(hashtextextended(%s, 0))", [_delivery_lock(scope)])
+
+    call("pg_advisory_lock")
+    try:
+        yield
+    except BaseException:
+        try:
+            call("pg_advisory_unlock")
+        except Error as exc:
+            _log_further_error("breach_delivery_unlock_failed", exc)
+        raise
+    call("pg_advisory_unlock")
 
 
 def _deliver(scope, *, run_id: str | None = None, only=None) -> None:
@@ -1185,11 +1228,7 @@ def _deliver(scope, *, run_id: str | None = None, only=None) -> None:
     own short transaction under the chain's RLS context, so no request
     holds a chain lock either.
     """
-    serialised = connection.vendor == "postgresql"
-    if serialised:
-        with connection.cursor() as cur:
-            cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))", [_delivery_lock(scope)])
-    try:
+    with _delivery_turn(scope):
         with _chain_scope(scope):
             queue = _open_deliveries(scope, run_id=run_id)
         for entry in queue:
@@ -1200,10 +1239,6 @@ def _deliver(scope, *, run_id: str | None = None, only=None) -> None:
             delivered = _post_webhook(_payload_from_entry(entry), error_details=error_details)
             with _chain_scope(scope):
                 _record_delivery(entry, delivered, error_details, run_id)
-    finally:
-        if serialised:
-            with connection.cursor() as cur:
-                cur.execute("SELECT pg_advisory_unlock(hashtextextended(%s, 0))", [_delivery_lock(scope)])
 
 
 def _deliver_scan(scopes, entries, *, run_id: str | None, errors=None) -> None:
@@ -1239,7 +1274,7 @@ def run_system_detections(*, run_id: str | None = None, collected=None, errors=N
     facility candidates together and delivers after the commit.
     """
     scopes = (*(collected or {}), None)
-    if collected is not None and transaction.get_autocommit() and not any(collected.values()):
+    if collected is not None and not any(collected.values()) and _commits_each_step(errors):
         failures = [] if errors is None else errors
         entries: list[AuditLog] = []
         for detect in _system_detectors(full_scan=True):

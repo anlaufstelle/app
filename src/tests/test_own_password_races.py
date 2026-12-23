@@ -19,14 +19,15 @@ from unittest.mock import patch
 import pytest
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.tokens import default_token_generator
-from django.db import connection
+from django.db import connection, transaction
 from django.test import Client as HttpClient
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
-from core.models import AuditLog, User
+from core.models import AuditLog, Facility, User
+from core.services.audit import audit_event
 from core.services.audit.chain import verify_chain
 from core.services.security import SUDO_SESSION_KEY, invite_token_generator, is_locked
 from tests._lock_cycle_helpers import Session, run_sessions
@@ -34,6 +35,7 @@ from tests.test_account_change_lock_cycles import (
     CHANGED,
     PASSWORD,
     Place,
+    _access_hub,
     _account_is_locked,
     _admin_form,
     _browser,
@@ -247,11 +249,11 @@ class TestADeactivatedAccount:
 
     @pytest.mark.parametrize("opened_before", [True, False])
     @_each(LINKS)
-    def test_a_link_without_any_race(self, client, super_admin_user, account, name, opened_before):
+    def test_a_link_without_any_race(self, client, place, account, name, opened_before):
         """Neither the form nor a new password, whether the link was opened before or not."""
         path = _path(*TOKENS[name], account)
-        submit = WAYS[name](super_admin_user, account)
-        User.objects.filter(pk=account.pk).update(is_active=False)
+        submit = WAYS[name](place.system_admin, account)
+        assert _access_hub(is_active=False)(place)() == CHANGED
 
         if opened_before:
             assert submit() == REFUSED
@@ -261,8 +263,8 @@ class TestADeactivatedAccount:
         assert User.objects.get(pk=account.pk).password == account.password
         assert _reasons(account) == []
         # The link is not used up: it counts again once the account is active.
-        User.objects.filter(pk=account.pk).update(is_active=True)
-        assert WAYS[name](super_admin_user, account)() == DONE
+        assert _access_hub(is_active=True)(place)() == CHANGED
+        assert WAYS[name](place.system_admin, account)() == DONE
 
 
 # --- a proof that does not hold any more ---------------------------------------------------------
@@ -529,7 +531,11 @@ class TestUnderTheRoleOfTheApplication:
 
 @pytest.fixture
 def place(facility, super_admin_user, account):
-    return Place(facility, account, account, super_admin_user)
+    """The person with the new password, a second administrator of the facility and the system administration."""
+    administrator = User.objects.create_user(
+        username="second-administrator", password=PASSWORD, facility=facility, role=User.Role.FACILITY_ADMIN
+    )
+    return Place(facility, administrator, account, super_admin_user)
 
 
 password_first = pytest.mark.parametrize("password_first", [True, False], ids=["password first", "other change first"])
@@ -604,6 +610,37 @@ class TestLockOrder:
 
         assert results == {"password": DONE, "other": CHANGED}
         assert User.objects.get(pk=place.account.pk).check_password(NEW)
+        assert _reasons(place.account) == [REASONS[name]]
+        chain = verify_chain(place.facility)
+        assert chain.ok, chain.breaks
+
+    @password_first
+    @_each(WAYS)
+    def test_the_facility_row_is_held_before_the_chain_lock(self, place, name, password_first):
+        """The entry of the new password needs the facility row at commit, by then behind the chain lock.
+
+        The other side holds that row and asks for the chain lock, so the
+        password has to take the row first.
+        """
+
+        def rename_and_record():
+            with transaction.atomic():
+                Facility.objects.filter(pk=place.facility.pk).update(name="Renamed meanwhile")
+                audit_event(A.SETTINGS_CHANGE, user=place.system_admin, facility=place.facility)
+            return CHANGED
+
+        results = self._meet(
+            name,
+            place,
+            rename_and_record,
+            password_first=password_first,
+            password_holds=_is_insert_into("core_auditlog"),
+            other_holds=_is_update_of("core_facility"),
+        )
+
+        assert results == {"password": DONE, "other": CHANGED}
+        assert User.objects.get(pk=place.account.pk).check_password(NEW)
+        assert Facility.objects.get(pk=place.facility.pk).name == "Renamed meanwhile"
         assert _reasons(place.account) == [REASONS[name]]
         chain = verify_chain(place.facility)
         assert chain.ok, chain.breaks

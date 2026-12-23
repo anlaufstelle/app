@@ -2,5 +2,6 @@
 <p id="event-list-status" role="status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" aria-live="polite" class="sr-only"{% if result_count_oob %} hx-swap-oob="innerHTML"{% endif %}>
     {% if events.paginator.count %}
     {% blocktrans count total=events.paginator.count with current=events.number pages=events.paginator.num_pages %}{{ total }} Ereignis gefunden, Seite {{ current }} von {{ pages }}.{% plural %}{{ total }} Ereignisse gefunden, Seite {{ current }} von {{ pages }}.{% endblocktrans %}
+    {% elif empty_list_reasons %}{{ empty_list_reasons|join:" " }}
     {% else %}{% trans "Kein Ereignis gefunden." %}{% endif %}
 </p>

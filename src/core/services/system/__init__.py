@@ -16,6 +16,7 @@ Module:
 """
 
 from core.services.system._db_admin import (
+    atomic_with_first_error,
     bypass_replication_triggers,
     current_connection_owns,
     has_rls_bypass_context,
@@ -100,6 +101,7 @@ __all__ = [
     "_visible_data_fields",
     "build_client_offline_bundle",
     "build_facility_offline_bundle",
+    "atomic_with_first_error",
     "bypass_replication_triggers",
     "can_filter_active_bans",
     "current_connection_owns",

@@ -204,7 +204,7 @@ def test_the_refusal_after_an_htmx_submission_names_the_reason(kind, record, cho
 
 
 def test_the_service_refuses_the_chosen_recipient(facility, stored, chosen, second_facility, client, staff_user):
-    """This page is opened again instead: the refusal is above the form and the stored account is selected."""
+    """The refusal is above the form, which keeps the input, and the stored account is selected."""
     task = WorkItem.objects.create(facility=facility, title="Stored", created_by=staff_user, assigned_to=stored)
     client.force_login(staff_user)
     page = client.get(_url(TASK, task))
@@ -214,9 +214,11 @@ def test_the_service_refuses_the_chosen_recipient(facility, stored, chosen, seco
         return update_workitem(*args, **kwargs)
 
     with patch("core.views.workitem_actions.update_workitem", meanwhile):
-        refused = client.post(_url(TASK, task), _values(TASK, task, page, assigned_to=str(chosen.pk)), follow=True)
+        values = _values(TASK, task, page, title="Typed title", assigned_to=str(chosen.pk))
+        refused = client.post(_url(TASK, task), values)
 
-    assert refused.redirect_chain == [(_url(TASK, task), 302)]
+    assert refused.status_code == 200
+    assert refused.context["form"]["title"].value() == "Typed title"
     assert refused.content.decode().count("Die Zielperson muss aktiv") == 1
     offered, selected = _options(TASK, refused)
     assert str(chosen.pk) not in offered

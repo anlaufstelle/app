@@ -75,6 +75,11 @@ from core.views.mixins import (
 from core.views.utils import refuse_held_form, safe_redirect_path, submitted_client_context
 from core.views.workitems import workitem_card_context
 
+# The general text asks to reload the page, but here that would send the refused form again.
+WORKITEM_CONFLICT_MESSAGE = _(
+    "Die Aufgabe wurde zwischenzeitlich bearbeitet. Es wurde nichts gespeichert, Ihre Eingaben stehen noch hier."
+)
+
 
 def _workitem_hold_response(error: ActiveLegalHoldError):
     """Keep the draft with the other rejected changes, outside version resolution."""
@@ -645,6 +650,7 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
             pinned_client=pinned_client,
         )
 
+        outdated_version = False
         if form.is_valid():
             expected_updated_at = request.POST.get("expected_updated_at") or None
             wants_json = _wants_json_response(request)
@@ -705,8 +711,12 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
                         return _workitem_conflict_response(workitem, None, error="missing-token")
                     return _workitem_conflict_response(workitem, expected_updated_at)
                 else:
-                    messages.error(request, e.message if hasattr(e, "message") else str(e))
-                    return redirect("core:workitem_update", pk=workitem.pk)
+                    # The same form keeps the input (Refs #3356). It also keeps the version it
+                    # was opened with, see below: with the current one the next save would
+                    # overwrite the change that caused the conflict.
+                    code = getattr(e, "code", None)
+                    outdated_version = code in ("version_conflict", "invalid_token")
+                    form.add_error(None, WORKITEM_CONFLICT_MESSAGE if code == "version_conflict" else e)
             else:
                 # Confirm a committed update to offline replay clients (Refs #2289).
                 confirmation = saved_confirmation(request, workitem.pk, updated_at=workitem.updated_at)
@@ -742,6 +752,7 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
             # Leer bleibt leer: ein fehlender Token wird nicht nachgeliefert,
             # sonst entginge ein HTMX-Absenden ohne Token der Ablehnung.
             "expected_updated_at": request.POST.get("expected_updated_at", ""),
+            "outdated_version": outdated_version,
         }
         context.update(entity_details_context(form))
         return render(request, "core/workitems/form.html", context)

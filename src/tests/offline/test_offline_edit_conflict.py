@@ -767,6 +767,16 @@ class TestWorkItemUpdateConflict:
         payload.update(overrides)
         return payload
 
+    @staticmethod
+    def _assert_form_keeps_input(response, workitem, message):
+        stored_title = workitem.title
+        assert response.status_code == 200
+        form = response.context["form"]
+        assert message in form.non_field_errors()[0]
+        assert form["title"].value() == "Typed title"
+        workitem.refresh_from_db()
+        assert workitem.title == stored_title
+
     def test_workitem_update_returns_409_json_on_conflict(self, client, staff_user, sample_workitem):
         """Ein JSON/HTMX-Client mit veraltetem ``expected_updated_at`` muss
         409 mit maschinenlesbarem Server-Stand bekommen — heute (vor Task 7)
@@ -796,16 +806,15 @@ class TestWorkItemUpdateConflict:
         assert response.json()["error"] == "conflict"
 
     def test_workitem_update_html_fallback_remains_rerender(self, client, staff_user, sample_workitem):
-        """Wächter (bereits heute grün): ein normaler Browser-POST (kein
-        Accept-Header, kein HX-Request) behält den bestehenden
-        redirect-mit-Flash-Fallback — *kein* 409-JSON. Task 7 darf den
-        HTML-Pfad nicht veraendern."""
+        """A plain browser submission (no Accept header, no HX-Request) gets
+        the same form again with its input and the message (Refs #3356),
+        never the 409 JSON of the offline replay. Nothing is written."""
         client.force_login(staff_user)
         response = client.post(
             reverse("core:workitem_update", kwargs={"pk": sample_workitem.pk}),
-            self._payload(expected_updated_at=_stale_timestamp()),
+            self._payload(title="Typed title", expected_updated_at=_stale_timestamp()),
         )
-        assert response.status_code == 302
+        self._assert_form_keeps_input(response, sample_workitem, "zwischenzeitlich bearbeitet")
 
     def test_conflict_response_includes_server_state(self, client, staff_user, sample_workitem):
         """Body trägt die WorkItem-Felder, die der Konflikt-Resolver braucht:
@@ -908,16 +917,15 @@ class TestWorkItemUpdateConflict:
         assert payload["error"] == "conflict"
         assert payload["client_expected"] == "nicht-iso"
 
-    def test_workitem_update_corrupt_token_html_path_redirects_not_500(self, client, staff_user, sample_workitem):
-        """Gegenprobe: derselbe korrupte Token im klassischen HTML-Pfad
-        bleibt beim bisherigen messages+redirect-Verhalten (kein 500).
-        Bereits heute gruen."""
+    def test_workitem_update_corrupt_token_html_path_keeps_the_form_not_500(self, client, staff_user, sample_workitem):
+        """The same corrupt token on the plain HTML path: the form with its
+        input and a message (Refs #3356), no 500. Nothing is written."""
         client.force_login(staff_user)
         response = client.post(
             reverse("core:workitem_update", kwargs={"pk": sample_workitem.pk}),
-            self._payload(expected_updated_at="nicht-iso"),
+            self._payload(title="Typed title", expected_updated_at="nicht-iso"),
         )
-        assert response.status_code == 302
+        self._assert_form_keeps_input(response, sample_workitem, "Versions-Token ist ungültig")
 
     def test_workitem_update_returns_422_json_on_invalid_form(self, client, staff_user, sample_workitem):
         """Ein Offline-Replay (Accept: application/json) mit einem

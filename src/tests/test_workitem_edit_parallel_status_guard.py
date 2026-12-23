@@ -146,11 +146,10 @@ class TestParallelFormFieldChangeStaysConflict:
         response = client.post(
             reverse("core:workitem_update", kwargs={"pk": urgent_workitem.pk}),
             _form_payload(snapshot, hidden, priority=WorkItem.Priority.NORMAL),
-            follow=True,
         )
 
-        assert response.redirect_chain[0][1] == 302
-        assert response.redirect_chain[0][0] == reverse("core:workitem_update", kwargs={"pk": urgent_workitem.pk})
+        # The refused form is shown again with its input (Refs #3356).
+        assert response.status_code == 200
         assert "zwischenzeitlich bearbeitet" in response.content.decode()
         urgent_workitem.refresh_from_db()
         assert urgent_workitem.title == "Titel aus Tab B", "Paralleler Titel darf nicht still überschrieben werden"
@@ -168,8 +167,8 @@ class TestParallelFormFieldChangeStaysConflict:
             _form_payload(snapshot, hidden, title="Titel aus Tab A"),
         )
 
-        assert response.status_code == 302
-        assert response.url == reverse("core:workitem_update", kwargs={"pk": urgent_workitem.pk})
+        assert response.status_code == 200
+        assert "zwischenzeitlich bearbeitet" in response.content.decode()
         urgent_workitem.refresh_from_db()
         assert urgent_workitem.title == "Titel aus Tab B"
 
@@ -186,8 +185,8 @@ class TestParallelFormFieldChangeStaysConflict:
             _form_payload(snapshot, hidden, priority=WorkItem.Priority.NORMAL),
         )
 
-        assert response.status_code == 302
-        assert response.url == reverse("core:workitem_update", kwargs={"pk": urgent_workitem.pk})
+        assert response.status_code == 200
+        assert "zwischenzeitlich bearbeitet" in response.content.decode()
         urgent_workitem.refresh_from_db()
         assert urgent_workitem.priority == WorkItem.Priority.URGENT
 

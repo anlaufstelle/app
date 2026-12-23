@@ -7,7 +7,7 @@ Datenbank-Topologie und darf nicht in Models/Views auftauchen.
 
 from contextlib import contextmanager
 
-from django.db import connection, transaction
+from django.db import Error, connection, transaction
 
 
 def has_rls_bypass_context() -> bool:
@@ -161,6 +161,30 @@ def bypass_replication_triggers(tables=None):
 
 
 @contextmanager
+def atomic_with_first_error():
+    """``transaction.atomic()`` that ends with the error of its body, also while the database is away.
+
+    Leaving the outermost block, Django switches autocommit on again. If the
+    connection was lost, that opens a new one, and a refused connection then
+    replaces the error that ended the block (Refs #3360).
+    """
+    first = None
+    try:
+        with transaction.atomic():
+            try:
+                yield
+            except BaseException as exc:
+                first = exc
+                raise
+    except Error as exc:
+        if first is None or exc is first:
+            raise
+    else:
+        return
+    raise first
+
+
+@contextmanager
 def rls_bypass_for_read():
     """Transaktionslokaler ``app.is_super_admin``-Bypass fuer lesende Zugriffe auf
     facility-lose (``facility_id IS NULL``) RLS-geschuetzte Zeilen (Refs #1335).
@@ -194,7 +218,7 @@ def rls_bypass_for_read():
     with connection.cursor() as cur:
         cur.execute("SELECT current_setting('app.is_super_admin', true)")
         previous = cur.fetchone()[0] or ""
-    with transaction.atomic(), connection.cursor() as cur:
+    with atomic_with_first_error(), connection.cursor() as cur:
         cur.execute("SELECT set_config('app.is_super_admin', 'true', true)")
         yield
         cur.execute("SELECT set_config('app.is_super_admin', %s, true)", [previous])

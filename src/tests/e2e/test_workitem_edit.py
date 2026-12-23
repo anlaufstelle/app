@@ -454,7 +454,7 @@ class TestWorkItemEditRerenderKeepsConflict:
             tab_a.fill('input[name="title"]', f"{title}-TabA")
             with tab_a.expect_response(lambda r: r.url == edit_url and r.request.method == "POST") as resp:
                 tab_a.locator("#main-content button[type='submit']").click()
-            assert resp.value.status == 302, "Konflikt führt per Redirect zurück ins Formular"
+            assert resp.value.status == 200, "Der Konflikt zeigt dasselbe Formular mit den Eingaben (Refs #3356)"
             tab_a.locator("text=zwischenzeitlich bearbeitet").wait_for(state="visible", timeout=10000)
 
             assert _read_title(wi_pk, e2e_env) == title_b

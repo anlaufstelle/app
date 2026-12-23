@@ -128,8 +128,8 @@ class TestInvalidRerenderKeepsVersionToken:
             _form_payload(snapshot, rerendered, title="Titel aus Tab A", priority=WorkItem.Priority.NORMAL),
         )
 
-        assert response.status_code == 302
-        assert response.url == _edit_url(workitem), "Konflikt führt zurück ins Formular, nicht in die Inbox"
+        assert response.status_code == 200, "Der Konflikt bleibt im Formular mit den Eingaben (Refs #3356)"
+        assert "zwischenzeitlich bearbeitet" in response.content.decode()
         workitem.refresh_from_db()
         assert workitem.title == "Titel aus Tab B", "Parallele Änderung darf nicht still überschrieben werden"
         assert workitem.priority == WorkItem.Priority.URGENT, "Konflikt darf nichts teilweise schreiben"

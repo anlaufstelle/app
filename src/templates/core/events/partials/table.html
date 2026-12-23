@@ -50,6 +50,8 @@
 {% endfor %}
 </div>
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}
+{% elif empty_list_reasons %}
+<p class="p-6 text-ink-soft">{{ empty_list_reasons|join:" " }}</p>
 {% else %}
 <p class="p-6 text-ink-muted">{% translate "Keine Ereignisse gefunden." %}</p>
 {% endif %}

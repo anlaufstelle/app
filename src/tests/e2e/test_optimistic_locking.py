@@ -7,8 +7,8 @@ Szenario:
 2. Admin-Session B öffnet dasselbe WorkItem, ändert Titel und speichert
    erfolgreich (``updated_at`` rückt auf v2).
 3. Session A submittet das Formular mit dem alten v1-Timestamp →
-   ``ValidationError`` aus ``check_version_conflict``; der View hängt die
-   Message an die Session und redirected zurück auf die Edit-URL.
+   ``ValidationError`` aus ``check_version_conflict``; the view shows the
+   same form again, with the message, the input and the old v1 token (Refs #3356).
 
 Der Test verifiziert das End-to-End-Verhalten in der UI: die Konflikt-
 Message ist sichtbar, die Änderung von Session A ist *nicht* persistiert,
@@ -83,8 +83,8 @@ class TestOptimisticLockingTwoSessions:
             page_a.fill("input[name='title']", title_a)
             page_a.click("button:has-text('Speichern')")
 
-            # Der View redirected bei Konflikt zurück auf workitem_update.
-            # Wir prüfen, dass die URL die Edit-Seite bleibt UND die Message rendert.
+            # The view answers a conflict with the same form (Refs #3356): the URL
+            # stays the edit page, and the message is shown above the input.
             page_a.wait_for_url(re.compile(r"/workitems/[0-9a-f-]{36}/edit/"), timeout=10000)
             page_a.wait_for_load_state("domcontentloaded")
 

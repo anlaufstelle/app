@@ -2,6 +2,7 @@
 
 from calendar import monthrange
 from datetime import date, timedelta
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.utils import timezone
@@ -21,14 +22,41 @@ def period_date(value):
     return parsed if 1 < parsed.year < 9999 else None
 
 
+def _reversed_days(filters, prefix=""):
+    start, end = period_date(filters.get(prefix + "date_from")), period_date(filters.get(prefix + "date_to"))
+    return bool(start and end and start > end)
+
+
 def is_reversed_period(filters, prefix=""):
-    """Whether both days are usable and the end lies before the start.
+    """Whether both days, or both bounds of a field condition, are usable and the end lies before the start.
 
     No record lies in such a period. Lists keep both days and stay empty instead
     of dropping them and showing everything (#3354).
     """
-    start, end = period_date(filters.get(prefix + "date_from")), period_date(filters.get(prefix + "date_to"))
-    return bool(start and end and start > end)
+    return _reversed_days(filters, prefix) or bool(reversed_field_bounds(filters, prefix + "f."))
+
+
+def reversed_field_bounds(filters, prefix="f."):
+    """Kinds ("date", "number") of the resolved field conditions whose upper bound lies below the lower one."""
+    kinds = set()
+    for kind, low, high, convert in (("date", ".from", ".to", date.fromisoformat), ("number", ".min", ".max", Decimal)):
+        for key, value in filters.items():
+            if key.startswith(prefix) and key.endswith(low):
+                upper = filters.get(key.removesuffix(low) + high)
+                if value and upper and convert(value) > convert(upper):
+                    kinds.add(kind)
+    return kinds
+
+
+def reversed_period_reasons(filters):
+    """Why a list with reversed days or bounds is empty, in the words of the activity list."""
+    field_kinds = reversed_field_bounds(filters)
+    reasons = []
+    if _reversed_days(filters) or "date" in field_kinds:
+        reasons.append(_("Das Bis-Datum liegt vor dem Von-Datum."))
+    if "number" in field_kinds:
+        reasons.append(_("Der Bis-Wert ist kleiner als der Von-Wert."))
+    return reasons
 
 
 def _preset_dates(preset, today):

@@ -1,7 +1,6 @@
 """Single assignments validate fresh recipients without blocking historical ones."""
 
 import pytest
-from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 
@@ -75,10 +74,11 @@ def test_http_update_rechecks_recipient_after_form_validation(
         **({"HTTP_ACCEPT": "application/json"} if wants_json else {}),
     )
     assert calls == [lead_user.pk]
-    assert response.status_code == (409 if wants_json else 302)
+    # The refused form is shown again with its input (Refs #3356).
+    assert response.status_code == (409 if wants_json else 200)
     if not wants_json:
-        assert response["Location"] == url
-        assert any("aktiv" in str(message) for message in get_messages(response.wsgi_request))
+        assert any("aktiv" in message for message in response.context["form"].non_field_errors())
+        assert 'value="Refused title"' in response.content.decode()
     item.refresh_from_db()
     assert item.assigned_to_id is None
     assert item.title == "Single assignment"

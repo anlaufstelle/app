@@ -170,7 +170,6 @@ def test_invalid_bounds_and_type_switch_are_discarded(field_setup, staff_user):
     slug = fields["number"].slug
     for value in (
         f"f.{slug}.min=NaN",
-        f"f.{slug}.min=2&f.{slug}.max=1",
         f"f.doc_type_origin=other&f.{slug}.min=1",
         "f.unknown=1",
     ):

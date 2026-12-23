@@ -14,6 +14,9 @@
         {% csrf_token %}
         {{ form.confirm_data_loss }}
         {% include "core/_form_errors.html" %}
+        {% if outdated_version %}
+        <p><a href="{% url 'core:workitem_update' workitem.pk %}" target="_blank" rel="noopener" data-testid="workitem-current-state" class="inline-flex items-center min-h-[44px] text-[13px] font-medium text-accent hover:underline">{% trans "Aktuellen Stand bearbeiten (neuer Tab)" %}</a></p>
+        {% endif %}
         {% if workitem %}
         {# Token aus dem View-Kontext: beim ersten Laden der aktuelle Stand, bei der Neu-Anzeige der mitgeschickte Wert (Refs #2361). #}
         <input type="hidden" name="expected_updated_at" value="{{ expected_updated_at }}">

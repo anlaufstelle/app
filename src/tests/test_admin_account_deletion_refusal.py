@@ -275,7 +275,7 @@ class TestTheConfirmationPageNamesWhatStays:
     _CONFIRMED = '<input type="hidden" name="post" value="yes">'
 
     @pytest.fixture
-    def browser(self, client, super_admin_user):
+    def signed_in(self, client, super_admin_user):
         client.force_login(super_admin_user)
         return client
 
@@ -286,12 +286,12 @@ class TestTheConfirmationPageNamesWhatStays:
         text = html.unescape(re.sub(r"<[^>]*>", "", found.group())) if found else ""
         return [line.strip() for line in text.splitlines() if line.strip()]
 
-    def test_the_accounts_that_stay_are_named_with_their_reasons(self, browser, facility, lead_user):
+    def test_the_accounts_that_stay_are_named_with_their_reasons(self, signed_in, facility, lead_user):
         recorded, holder, other = (_account(facility, name) for name in ("<recorded>", "holder", "other-account"))
         _EVIDENCE["audit actor"][0](facility, lead_user, recorded)
         _EVIDENCE["hold creator"][0](facility, lead_user, holder)
 
-        page = _delete_action(browser, [recorded.pk, holder.pk, other.pk])
+        page = _delete_action(signed_in, [recorded.pk, holder.pk, other.pk])
 
         kept = self._kept(page)
         assert kept[0] == "Folgende Objekte werden nicht gelöscht:"
@@ -299,12 +299,12 @@ class TestTheConfirmationPageNamesWhatStays:
         assert reverse("admin:core_user_change", args=[holder.pk]) in page.content.decode()
         assert self._CONFIRMED in page.content.decode()
 
-    def test_without_an_account_to_delete_there_is_nothing_to_confirm(self, browser, facility):
+    def test_without_an_account_to_delete_there_is_nothing_to_confirm(self, signed_in, facility):
         accounts = [_account(facility, f"named-account-{number}") for number in range(2)]
         for account in accounts:
             _audit_row(facility, user=account)
 
-        page = _delete_action(browser, [account.pk for account in accounts])
+        page = _delete_action(signed_in, [account.pk for account in accounts])
 
         kept = self._kept(page)
         assert kept[0] == "Keines der ausgewählten Objekte lässt sich löschen."
@@ -312,11 +312,34 @@ class TestTheConfirmationPageNamesWhatStays:
         assert self._CONFIRMED not in page.content.decode()
         assert _proof(page) is None
 
-    def test_a_selection_without_such_an_account_shows_no_notice(self, browser, facility):
-        page = _delete_action(browser, [_account(facility, "other-account").pk])
+    def test_a_selection_without_such_an_account_shows_no_notice(self, signed_in, facility):
+        page = _delete_action(signed_in, [_account(facility, "other-account").pk])
 
         assert self._kept(page) == []
         assert self._CONFIRMED in page.content.decode()
+
+    def test_a_selection_that_is_gone_offers_nothing_to_confirm(self, signed_in, facility):
+        """Somebody else deleted the chosen account while the list was open: no row is left, so none is named."""
+        account = _account(facility, "gone-account")
+        chosen = account.pk
+        account.delete()
+
+        page = _delete_action(signed_in, [chosen])
+
+        assert page.status_code == 200
+        assert self._kept(page) == ["Keines der ausgewählten Objekte lässt sich löschen."]
+        assert self._CONFIRMED not in page.content.decode()
+        assert _proof(page) is None
+
+    def test_without_a_choice_the_list_answers_itself(self, signed_in, facility):
+        account = _account(facility, "other-account")
+
+        data = {"action": "delete_selected", "index": "0"}  # the browser sends the number of the action form
+        response = signed_in.post(reverse("admin:core_user_changelist"), data)
+
+        assert response.status_code == 302
+        assert [level for level, _text in _notices(response)] == [message_levels.WARNING]
+        assert User.objects.filter(pk=account.pk).exists()
 
 
 def _hidden_client(facility, account):

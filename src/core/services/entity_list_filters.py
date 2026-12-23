@@ -160,7 +160,7 @@ def apply_entity_list_filters(queryset, facility, user, context):
         exists = Exists(matching)
         queryset = queryset.filter(~exists if context["event_negative"] else exists)
         if is_reversed_period(filters, "e."):
-            # "No contact in this period" would hold for every record.
+            # "No contact in this period", or between reversed bounds, would hold for every record.
             queryset = queryset.none()
     if filters.get("active_bans"):
         context["active_ban_client_ids"] = active_ban_client_ids(facility, queryset.only("pk"))

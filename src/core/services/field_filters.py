@@ -11,6 +11,7 @@ from core.models import DocumentTypeField, FieldTemplate
 from core.services.compliance.sensitivity import allowed_sensitivities_for_user, field_is_filterable
 from core.services.config.block_order import block_ordered_dtf_queryset
 from core.services.json_keys import ObjectKey, ObjectKeyText
+from core.services.list_periods import reversed_field_bounds
 from core.services.system.field_types import get_spec
 
 
@@ -49,7 +50,10 @@ def _bound(value, kind):
 
 
 def resolve_field_filters(params, document_type, user, *, prefix="f.", fields=None):
-    """Discard unknown and forbidden conditions without an existence signal."""
+    """Discard unknown and forbidden conditions without an existence signal.
+
+    Reversed bounds stay in the filter and match nothing, like a reversed period (#3354).
+    """
     # An empty marker names no other type and counts like an absent one.
     if document_type is None or params.get(prefix + "doc_type_origin") not in (None, "", str(document_type.pk)):
         return {}
@@ -74,8 +78,6 @@ def resolve_field_filters(params, document_type, user, *, prefix="f.", fields=No
                     value = params.get(name + "." + suffix, "")
                     if value:
                         bounds[suffix] = _bound(value, kind)
-                if low in bounds and high in bounds and bounds[low] > bounds[high]:
-                    continue
             except (ValueError, InvalidOperation, TypeError):
                 continue
             result.update({name + "." + suffix: str(value) for suffix, value in bounds.items()})
@@ -163,7 +165,7 @@ def apply_field_filters(queryset, document_type, user, filters, *, prefix="f."):
         }
         if not values and not bounds and not excluded:
             continue
-        if set(values).intersection(excluded):
+        if set(values).intersection(excluded) or reversed_field_bounds(supplied, prefix):
             return queryset.none()
         kind = get_spec(field.field_type).filter_kind
         if kind is None:

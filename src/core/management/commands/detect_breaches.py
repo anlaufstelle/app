@@ -109,10 +109,11 @@ class Command(BaseCommand):
         finish = partial(
             self._finish, run_id, processed=processed, findings=total, full_scan=not facility_name, errors=errors
         )
-        if _webhook_configured():
+        if errors is None and _webhook_configured():
             # The webhooks follow the commit of their alarms; the run's result
             # follows them, so it reports no success before they were sent
-            # (Refs #3316). Without an outer transaction that is now.
+            # (Refs #3316). Without an outer transaction that is now, and asking
+            # the database for one could hide the first error (Refs #3360).
             transaction.on_commit(finish)
         else:
             finish()
