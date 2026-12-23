@@ -5,6 +5,7 @@ Facilities und schreibt SECURITY_VIOLATION-AuditLog-Eintraege fuer
 neue Findings. Geeignet als Cron-Job (z.B. stuendlich).
 """
 
+import logging
 from functools import partial
 from uuid import uuid4
 
@@ -25,6 +26,8 @@ from core.services.compliance.breach_detection import (
 # Refs #1016/#1070/#1512: zentrale Fail-Loud-Pruefung in services/system/_db_admin —
 # als Modul-Name re-exportiert, damit Tests sie auf Command-Ebene patchen koennen.
 from core.services.system import has_rls_bypass_context as _has_rls_bypass_context
+
+logger = logging.getLogger(__name__)
 
 
 class Command(BaseCommand):
@@ -157,8 +160,13 @@ class Command(BaseCommand):
                         },
                     )
             if failed_deliveries:
-                raise CommandError(
+                message = (
                     f"Breach webhook delivery failed {failed_deliveries} time(s); the findings are in the audit log. "
                     "Check BREACH_NOTIFICATION_WEBHOOK_URL and the cron egress network (ops runbook section 6.5b)."
                 )
+                if errors:
+                    # The run ends with an earlier error, and the step logs only class and stack of
+                    # this one. Its text names no more than a number (Refs #3360).
+                    logger.error(message)
+                raise CommandError(message)
         raise_first_error(errors)

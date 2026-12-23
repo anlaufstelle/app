@@ -1,0 +1,268 @@
+"""An account or an entry arrives while its facility is being deleted (Refs #3360).
+
+The deletion of a facility or an organization in the admin locks the accounts
+it clears, then the facility rows, then its audit chain. A new account does not
+need any of these locks: its foreign key takes ``FOR KEY SHARE`` on the
+facility, which the lock of the deletion allows. It can commit at any moment
+until the facility row itself is deleted.
+
+Whatever arrives, the deletion either clears only accounts it holds or leaves
+everything as it was and says so. The audit entries of the facility stay
+append-only: one that arrives refuses the deletion.
+"""
+
+from datetime import time
+
+import pytest
+from django.contrib import messages as message_levels
+from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.contrib.admin.models import DELETION, LogEntry
+from django.db import DataError, connection, transaction
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import AuditLog, DocumentType, EncryptedTOTPDevice, Facility, Organization, TimeFilter, User
+from core.services.audit.chain import verify_chain
+from core.services.case.handover_note import Shift, save_note
+from core.services.security.mfa import disable_mfa
+from core.services.user_access import create_invited_user
+from tests._lock_cycle_helpers import Session, run_in_another_session, run_sessions
+from tests.test_account_change_lock_cycles import (
+    CHANGED,
+    _browser,
+    _is_delete_from,
+    _is_insert_into,
+    _status,
+    _submission,
+)
+from tests.test_admin_audit_completeness import form_data
+from tests.test_admin_deletion_lock_order import _PROOF_FIELD, _notices, _proof
+
+pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
+
+A = AuditLog.Action
+REFUSED = (
+    302,
+    [
+        (
+            message_levels.ERROR,
+            "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die "
+            "Auswahl verweisen. Bitte versuchen Sie es erneut.",
+        )
+    ],
+)
+
+routes = pytest.mark.parametrize("route", ["facility", "organization", "selected facilities", "selected organizations"])
+
+
+def _takes_the_first_gate(sql, params):
+    """The deletion has checked its confirmation and holds no row yet."""
+    return "pg_advisory_xact_lock(2525" in sql
+
+
+def _writes_its_entry(sql, params):
+    """Every lock is taken; the rows are deleted next."""
+    return _is_insert_into("core_auditlog")(sql, params) and A.CONFIG_DELETE in params
+
+
+_deletes_the_facility = _is_delete_from("core_facility")
+
+
+@pytest.fixture
+def closed():
+    """A facility the admin may delete: without settings, which nobody deletes there, and without audit entries."""
+    facility = Facility.objects.create(
+        organization=Organization.objects.create(name="Closed organization"), name="Closed facility"
+    )
+    DocumentType.objects.create(facility=facility, name="Contact")
+    User.objects.create_user(username="staying", role=User.Role.SUPER_ADMIN, facility=facility)
+    return facility
+
+
+def _deletion(system_admin, closed, route):
+    """The confirmed deletion as a job; it returns the status and the notices of the page."""
+    target = closed.organization if "organization" in route else closed
+    model = target._meta.model_name
+    browser = _browser(system_admin)
+    browser.defaults["HTTP_ACCEPT_LANGUAGE"] = "de"
+    if route.startswith("selected"):
+        path = reverse(f"admin:core_{model}_changelist")
+        data = {"action": "delete_selected", ACTION_CHECKBOX_NAME: [str(target.pk)]}
+        data |= {"post": "yes", _PROOF_FIELD: _proof(browser.post(path, data))}
+    else:
+        path, data = reverse(f"admin:core_{model}_delete", args=[target.pk]), {"post": "yes"}
+
+    def delete():
+        response = browser.post(path, data)
+        return _status(response), _notices(response)
+
+    return delete
+
+
+def _late_account(closed):
+    return User.objects.create_user(username="arriving", role=User.Role.SUPER_ADMIN, facility=closed)
+
+
+def _assert_deleted(closed):
+    assert not Facility.objects.filter(pk=closed.pk).exists()
+    assert not DocumentType.objects.filter(facility_id=closed.pk).exists()
+    assert set(User.objects.values_list("facility", flat=True)) == {None}
+
+
+def _assert_untouched(closed, accounts):
+    """No part of the deletion remains, neither its rows nor the entry about it."""
+    assert Facility.objects.get(pk=closed.pk).organization == closed.organization
+    assert DocumentType.objects.filter(facility=closed).exists()
+    assert set(User.objects.filter(facility=closed).values_list("username", flat=True)) == accounts
+    assert not AuditLog.objects.filter(action=A.CONFIG_DELETE).exists()
+    assert not LogEntry.objects.filter(action_flag=DELETION).exists()
+    for scope in (closed, None):
+        chain = verify_chain(scope)
+        assert chain.ok, chain.breaks
+
+
+def _assignment(system_admin, closed):
+    """An account is assigned in the admin, which records it in the facility."""
+    assigned = User.objects.create_user(username="assigned", role=User.Role.STAFF)
+    browser = _browser(system_admin)
+    path = reverse("admin:core_user_change", args=[assigned.pk])
+    return _submission(browser, path, form_data(browser.get(path)) | {"facility": str(closed.pk)})
+
+
+@routes
+def test_an_account_assigned_before_the_confirmation_is_sent_refuses_the_deletion(super_admin_user, closed, route):
+    """The page listed no audit entry yet; nobody may delete one, but the admin did nothing forbidden."""
+    delete = _deletion(super_admin_user, closed, route)
+    assert _assignment(super_admin_user, closed)() == CHANGED
+
+    assert delete() == REFUSED
+    _assert_untouched(closed, {"staying", "assigned"})
+
+
+@routes
+def test_an_account_assigned_right_before_the_locks_refuses_the_deletion(super_admin_user, closed, route):
+    assignment = _assignment(super_admin_user, closed)
+
+    results = run_sessions(
+        Session("deletion", _deletion(super_admin_user, closed, route), park_after=_takes_the_first_gate),
+        Session("assignment", assignment),
+    )
+
+    assert results == {"deletion": REFUSED, "assignment": CHANGED}
+    _assert_untouched(closed, {"staying", "assigned"})
+
+
+@routes
+def test_the_deletion_does_not_wait_for_an_account_that_arrived_after_its_locks(super_admin_user, closed, route):
+    """Somebody holds the new account and waits for the chain the deletion holds: waiting would close a cycle."""
+
+    def arrive():
+        EncryptedTOTPDevice.objects.create(user=_late_account(closed), name="Authenticator", confirmed=True)
+        return "arriving"
+
+    def switch_the_second_factor_off():
+        return disable_mfa(User.objects.get(username="arriving")) is not None and CHANGED
+
+    results = run_sessions(
+        Session("deletion", _deletion(super_admin_user, closed, route), park_after=_writes_its_entry),
+        Session("arrival", arrive),
+        Session("second factor", switch_the_second_factor_off),
+    )
+
+    assert results == {"deletion": REFUSED, "arrival": "arriving", "second factor": CHANGED}
+    _assert_untouched(closed, {"staying", "arriving"})
+
+
+def _names_of_the_free(accounts):
+    with transaction.atomic():
+        return list(accounts.select_for_update(no_key=True, skip_locked=True).values_list("username", flat=True))
+
+
+@routes
+def test_the_deletion_clears_only_accounts_it_holds(super_admin_user, closed, route):
+    """Right before it clears them, another session finds none that it could lock."""
+    free = []
+
+    def look_before_the_accounts_are_cleared(execute, sql, params, many, context):
+        if sql.startswith('UPDATE "core_user" SET "facility_id" ='):
+            accounts = User.objects.filter(facility=closed)
+            assert accounts.count() == 2
+            free.append(run_in_another_session(lambda: _names_of_the_free(accounts)))
+        return execute(sql, params, many, context)
+
+    delete = _deletion(super_admin_user, closed, route)
+
+    def observed():
+        with connection.execute_wrapper(look_before_the_accounts_are_cleared):
+            return delete()
+
+    results = run_sessions(
+        Session("deletion", observed, park_after=_writes_its_entry),
+        Session("arrival", lambda: _late_account(closed).username),
+    )
+
+    assert results["deletion"][0] == 302, results
+    assert [level for level, _text in results["deletion"][1]] == [message_levels.SUCCESS]
+    assert free == [[]]
+    _assert_deleted(closed)
+
+
+def _invited(closed):
+    """An invitation from the access hub, recorded in the facility."""
+    administrator = User.objects.create_user(username="inviting", role=User.Role.FACILITY_ADMIN, facility=closed)
+
+    def invite():
+        values = {"username": "arriving", "email": "arriving@example.invalid", "display_name": "Arriving"}
+        values |= {"role": User.Role.STAFF, "mfa_required": False, "can_confirm_deletion": False}
+        return create_invited_user(facility=closed, actor=administrator, **values).user.username
+
+    return invite
+
+
+@pytest.mark.parametrize("recorded", [False, True], ids=["account", "account and entry"])
+@routes
+def test_what_arrives_right_before_the_facility_goes_refuses_the_deletion(super_admin_user, closed, route, recorded):
+    """The accounts are cleared and the other rows deleted; only the foreign key still sees the new row."""
+    accounts = {"staying", "arriving"} | ({"inviting"} if recorded else set())
+    arrival = _invited(closed) if recorded else (lambda: _late_account(closed).username)
+
+    results = run_sessions(
+        Session("deletion", _deletion(super_admin_user, closed, route), park_before=_deletes_the_facility),
+        Session("arrival", arrival),
+    )
+
+    assert results == {"deletion": REFUSED, "arrival": "arriving"}
+    _assert_untouched(closed, accounts)
+
+
+def test_a_row_that_protects_another_one_refuses_the_deletion(super_admin_user, closed):
+    """A handover note keeps its time window; Django raises this itself, before it deletes a row."""
+    window = TimeFilter.objects.create(facility=closed, label="Day", start_time=time(8), end_time=time(16))
+    author = User.objects.create_user(username="writing", role=User.Role.STAFF, facility=closed)
+    during = timezone.localtime().replace(hour=9)
+
+    def write():
+        save_note(closed, Shift(shift_date=during.date(), time_filter=window), author, "Quiet day", now=during)
+        return "written"
+
+    results = run_sessions(
+        Session("deletion", _deletion(super_admin_user, closed, "facility"), park_after=_writes_its_entry),
+        Session("note", write),
+    )
+
+    assert results == {"deletion": REFUSED, "note": "written"}
+    _assert_untouched(closed, {"staying", "writing"})
+
+
+def test_any_other_database_error_surfaces(super_admin_user, closed):
+    """Only a late arrival is worth another attempt."""
+
+    def fail(execute, sql, params, many, context):
+        if _deletes_the_facility(sql, params):
+            return execute("SELECT 1 / 0", None, many, context)
+        return execute(sql, params, many, context)
+
+    with pytest.raises(DataError), connection.execute_wrapper(fail):
+        _deletion(super_admin_user, closed, "facility")()
+
+    _assert_untouched(closed, {"staying"})

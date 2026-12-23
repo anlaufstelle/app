@@ -119,15 +119,18 @@ def _system_chain_latest_link_raw():
     unbekannten User) saehe den Ketten-Tail sonst NICHT und wuerde faelschlich
     ``prev_hash=""`` setzen — die System-Kette risse.
 
-    Die GUC wird transient (``SET LOCAL`` / ``is_local=true``, Transaktions-
-    scoped) angehoben und im ``finally`` exakt auf den Vorwert zurueckgesetzt
-    (kein Leak auf gepoolter Connection). **Das angehobene Fenster umschliesst
+    ``rls_bypass_for_read`` raises the setting for the transaction only and
+    puts the previous value back, after an error by rolling back to its own
+    savepoint, so that the error itself surfaces (Refs #3360).
+
+    **Das angehobene Fenster umschliesst
     ausschliesslich den einen ``SELECT``** — bewusst KEINE ORM-Query (die die
     volle Instanz unter Super-Admin-Sicht materialisieren wuerde); gelesen
     werden nur Hash-/Ordnungs-Metadaten der eigenen Kette, keine PII. Ein
     Reentrancy-Guard bricht eine geschachtelte Elevation fail-loud ab.
     """
     from core.models import AuditLog
+    from core.services.system import rls_bypass_for_read
 
     if getattr(_system_read_active, "flag", False):
         raise RuntimeError(
@@ -142,24 +145,18 @@ def _system_chain_latest_link_raw():
     id_col = connection.ops.quote_name(AuditLog._meta.get_field("id").column)
     fac_col = connection.ops.quote_name(AuditLog._meta.get_field("facility").column)
 
+    # Every identifier comes from ``_meta`` and ``quote_name`` (constant, no
+    # user input); the WHERE condition is a literal.
+    sql = (
+        f"SELECT {ts_col}, {hash_col} FROM {table} "  # noqa: S608 — constant, quoted identifiers
+        f"WHERE {fac_col} IS NULL AND {hash_col} <> '' "
+        f"ORDER BY {ts_col} DESC, {id_col} DESC LIMIT 1"
+    )
     _system_read_active.flag = True
     try:
-        with connection.cursor() as cur:
-            cur.execute("SELECT current_setting('app.is_super_admin', true)")
-            previous = cur.fetchone()[0] or ""
-            cur.execute("SELECT set_config('app.is_super_admin', 'true', true)")
-            try:
-                # Alle Identifier stammen aus ``_meta`` + ``quote_name`` (konstant,
-                # kein User-Input); die WHERE-Bedingung ist literal.
-                sql = (
-                    f"SELECT {ts_col}, {hash_col} FROM {table} "  # noqa: S608 — konstante, gequotete Identifier
-                    f"WHERE {fac_col} IS NULL AND {hash_col} <> '' "
-                    f"ORDER BY {ts_col} DESC, {id_col} DESC LIMIT 1"
-                )
-                cur.execute(sql)
-                return cur.fetchone()
-            finally:
-                cur.execute("SELECT set_config('app.is_super_admin', %s, true)", [previous])
+        with rls_bypass_for_read(), connection.cursor() as cur:
+            cur.execute(sql)
+            return cur.fetchone()
     finally:
         _system_read_active.flag = False
 

@@ -2,11 +2,13 @@
 
 from django import forms
 from django.contrib import admin
-from django.db import OperationalError, transaction
+from django.db import DatabaseError, OperationalError, connection, transaction
+from django.db.models import ProtectedError
+from django.db.models.deletion import Collector
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
-from core.admin.mixins import DeletionReferences, SuperAdminOnlyAdminMixin
+from core.admin.mixins import DeletionOvertakenError, DeletionReferences, SuperAdminOnlyAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import Facility, Organization, User
 from core.packages.catalog import PACKAGE_INFO, list_packages
@@ -27,6 +29,10 @@ def _package_choices():
             domain = _(info.domain)
             label = f"{display_name} — {domain}"
         yield name, label
+
+
+class _FacilityGoneError(Exception):
+    """The facility to save was deleted since the form read it."""
 
 
 class FacilityAdminForm(forms.ModelForm):
@@ -76,8 +82,60 @@ class FacilityAccounts(DeletionReferences):
         return set(self._accounts.values_list("pk", flat=True)) <= self._locked
 
 
+class _HeldAccountsCollector(Collector):
+    """Clears the facility only on accounts that this transaction holds (Refs #3360).
+
+    A new account needs none of the locks of the deletion: its foreign key
+    may refer to the facility until the facility row is deleted. Whoever holds
+    such an account may wait for a chain lock of the deletion, so the deletion
+    does not wait for it. An account that arrives after this lock keeps its
+    facility, and the foreign key refuses the deletion.
+    """
+
+    def add_field_update(self, field, value, objs):
+        if field.model is User:
+            held = objs.select_for_update(no_key=True, nowait=True).values_list("pk", flat=True)
+            objs = User.objects.filter(pk__in=list(held))
+        super().add_field_update(field, value, objs)
+
+
+# How the database refuses the deletion because of a row that arrived after the page was confirmed: an
+# append-only audit or history entry, a foreign key, an account that somebody holds.
+_OVERTAKEN = {"P0001", "23503", "55P03"}
+
+
+class _WholeDeletion:
+    """Deletes a facility or an organization with everything in it, or nothing (Refs #3360).
+
+    The confirmation page and the locks come first. What arrives after them
+    makes the database refuse the deletion; the admin then says so instead of
+    failing. The foreign keys are checked here and not at COMMIT, where no
+    answer would be left.
+    """
+
+    def get_deleted_objects(self, objs, request):
+        listed, counts, perms_needed, protected = super().get_deleted_objects(objs, request)
+        # With a row that nobody may delete the page offers no confirmation: the row arrived since.
+        if request.POST.get("post") and perms_needed and not protected:
+            raise DeletionOvertakenError
+        return listed, counts, perms_needed, protected
+
+    def delete_model(self, request, obj):
+        try:
+            with transaction.atomic():
+                collector = _HeldAccountsCollector(using=connection.alias, origin=obj)
+                collector.collect([obj])
+                collector.delete()
+                connection.check_constraints()
+        except DatabaseError as exc:
+            # Django refuses the row under ``PROTECT`` itself; the confirmation page lists the earlier ones.
+            if isinstance(exc, ProtectedError) or getattr(exc.__cause__, "sqlstate", None) in _OVERTAKEN:
+                raise DeletionOvertakenError from exc
+            raise
+
+
 @admin.register(Organization, site=anlaufstelle_admin_site)
-class OrganizationAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
+class OrganizationAdmin(SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
     """Organization liegt ueber der Facility-Ebene -> nur super_admin (A2.3, Refs #1021)."""
 
     list_display = ("name", "created_at")
@@ -89,7 +147,7 @@ class OrganizationAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
 
 
 @admin.register(Facility, site=anlaufstelle_admin_site)
-class FacilityAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
+class FacilityAdmin(SuperAdminOnlyAdminMixin, _WholeDeletion, ModelAdmin):
     """Facility liegt oberhalb der facility_admin-Zustaendigkeit -> nur super_admin (L1, Refs #1375).
 
     Wie ``Organization`` (A2.3) ist die Facility ein installationsweites
@@ -114,6 +172,14 @@ class FacilityAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
         if obj is not None:
             form.base_fields.pop("package", None)
         return form
+
+    def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        try:
+            return super().changeform_view(request, object_id, form_url, extra_context)
+        except _FacilityGoneError:
+            # Refs #3360: the answer of the admin for an object that does not
+            # exist; the transaction of the view rolled back.
+            return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
 
     @staticmethod
     def _lock_row_and_chain(obj):
@@ -202,7 +268,11 @@ class FacilityAdmin(SuperAdminOnlyAdminMixin, ModelAdmin):
         nimmt die halb angelegte Einrichtung wieder mit — besser als eine
         Einrichtung, die es gibt, in der aber nichts dokumentiert werden kann.
         """
-        if change and not self._lock_row_and_chain(obj):
+        try:
+            renamed = change and self._lock_row_and_chain(obj)
+        except Facility.DoesNotExist as exc:
+            raise _FacilityGoneError from exc
+        if change and not renamed:
             # Deferred, the unchanged name stays out of the UPDATE. Listed there, it takes the
             # key lock on the row, because the table has a BEFORE UPDATE trigger (Refs #3360).
             del obj.name

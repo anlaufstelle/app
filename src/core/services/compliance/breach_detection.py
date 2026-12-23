@@ -75,9 +75,10 @@ turns ``detect_breaches`` red.
 Failures (Refs #3360): outside a transaction of its caller, every detector of
 a run commits its alarms on its own, also for a single facility. A failing
 detector or facility stops neither the other steps nor the delivery of the
-stored alarms; the run then ends with its first error. Inside an outer
-transaction the first error ends the run at once, because PostgreSQL accepts
-no further statement there.
+stored alarms; the run then ends with its first error. After a lost
+connection it goes on with a new one. Inside an outer transaction the first
+error ends the run at once, because PostgreSQL accepts no further statement
+there.
 """
 
 from __future__ import annotations
@@ -1036,6 +1037,10 @@ def _independent_step(errors):
     The run ends with the first error (:func:`raise_first_error`); every
     further one is logged here. With ``None`` instead of a list the error
     passes: inside an outer transaction no further statement can run.
+
+    A lost connection is closed, so that the next step opens a new one. The
+    session starts anew there: each step has to set its row access and to take
+    its locks itself.
     """
     try:
         yield
@@ -1047,6 +1052,8 @@ def _independent_step(errors):
             stack = "".join(traceback.format_tb(exc.__traceback__))
             logger.error("breach_scan_step_failed: %s\n%s", type(exc).__name__, stack)
         errors.append(exc)
+        if not connection.is_usable():
+            connection.close()
 
 
 def raise_first_error(errors) -> None:
@@ -1089,11 +1096,10 @@ def run_all_detections(facility, *, run_id: str | None = None, collect=None, err
                     entries.extend(stored)
         for detect_mass in mass_detectors:
             with _independent_step(failures):
-                found = detect_mass(facility)
-                if found:
-                    with _chain_scope(facility):
-                        stored = _record_candidates({facility: found})
-                    entries.extend(stored)
+                with _chain_scope(facility):
+                    found = detect_mass(facility)
+                    stored = _record_candidates({facility: found}) if found else []
+                entries.extend(stored)
         if full_scan:
             for entry in entries:
                 # The account may have moved to a facility that this run does not scan.

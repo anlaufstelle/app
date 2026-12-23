@@ -20,13 +20,15 @@ retried for 24 hours.
 
 import logging
 import threading
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from io import StringIO
 from unittest.mock import patch
 
 import pytest
-from django.core.management import call_command
-from django.db import DatabaseError, DataError, connection, transaction
+from django.core.management import CommandError, call_command
+from django.db import DatabaseError, DataError, OperationalError, connection, transaction
+from django.db.backends.signals import connection_created
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
@@ -40,12 +42,14 @@ from core.services.compliance.breach_detection import (
     run_system_detections,
 )
 from core.services.compliance.cron import _breach_scan_checks
+from tests._lock_cycle_helpers import run_in_another_session
 from tests._retention_race_helpers import (
     backend_pid,
     park_until_the_other_session_waits,
     session_thread,
     waits_for_a_lock,
 )
+from tests.test_rls_functional import rls_test_role  # noqa: F401 - fixture
 from tests.test_system_account_scope import _backdate
 
 A = AuditLog.Action
@@ -93,6 +97,51 @@ def _fail(name, when, error=_DetectorFailed):
         return original(*args, **kwargs)
 
     return patch.object(breach_detection, name, detect)
+
+
+def _end_the_connection():
+    """The server ends the connection of the run, as in a restart or a failover."""
+    pid = backend_pid()
+
+    def terminate():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_terminate_backend(%s, 5000)", [pid])
+            return cursor.fetchone()[0]
+
+    assert run_in_another_session(terminate) is True
+
+
+@pytest.fixture(autouse=True)
+def _a_connection_for_the_cleanup():
+    """A test that fails with a lost connection leaves none to the next one."""
+    yield
+    if connection.connection is not None and connection.connection.closed:
+        connection.close()
+
+
+def _lose_the_connection(name, when):
+    """End the connection once, right before the detector *name* reads in a call *when* selects."""
+    original, lost = getattr(breach_detection, name), []
+
+    def detect(*args, **kwargs):
+        if not lost and when(*args, **kwargs):
+            lost.append(name)
+            _end_the_connection()
+        return original(*args, **kwargs)
+
+    return patch.object(breach_detection, name, detect)
+
+
+troubles = pytest.mark.parametrize(
+    ("trouble", "error"),
+    [(_fail, _DetectorFailed), (_lose_the_connection, OperationalError)],
+    ids=["error", "lost connection"],
+)
+
+
+def _failed_marker():
+    marker = AuditLog.objects.get(target_type="BreachScanRun")
+    return marker.detail["job_run"]["status"], marker.detail["job_run"]["failed"]
 
 
 def _candidates_of(scope):
@@ -182,12 +231,16 @@ FAILURES = {
 
 
 @pytest.mark.django_db(transaction=True)
+@troubles
 @pytest.mark.parametrize("failing", list(FAILURES))
-def test_stored_alarms_are_sent_in_the_run_in_which_a_detector_fails(facility, second_facility, settings, failing):
+def test_stored_alarms_are_sent_in_the_run_in_which_a_detector_fails(
+    facility, second_facility, settings, failing, trouble, error
+):
     """The run sends every stored alarm before it ends with the error.
 
     Covers the last mass detector too: its alarm is kept and sent when an
-    earlier one fails, and the others are when it fails itself.
+    earlier one fails, and the others are when it fails itself. If the
+    connection to the database is lost, the run goes on with a new one.
     """
     settings.BREACH_NOTIFICATION_WEBHOOK_URL = WEBHOOK
     settings.BREACH_EXPORT_THRESHOLD = settings.BREACH_DELETE_THRESHOLD = 2
@@ -206,16 +259,16 @@ def test_stored_alarms_are_sent_in_the_run_in_which_a_detector_fails(facility, s
     when = _always if scope is None else _candidates_of(scope)
 
     with (
-        _fail(name, when),
+        trouble(name, when),
         patch.object(breach_detection, "_post_webhook", return_value=True) as deliver,
-        pytest.raises(_DetectorFailed),
+        pytest.raises(error),
     ):
         call_command("detect_breaches", stdout=StringIO())
 
     kinds = {kind for kind, *_ in _stored()}
     assert kinds == {"mass_export", "mass_delete", "mass_client_destruction", "super_admin_bruteforce"} - {lost}
     assert _sent(deliver) == _every_alarm()
-    assert _no_successful_run()
+    assert _failed_marker() == ("failed", 1)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -565,6 +618,33 @@ def test_a_run_with_failed_steps_is_marked_as_failed_with_their_number(facility,
 
 
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("detector", ["succeeds", "fails"])
+def test_a_failed_delivery_is_named_also_next_to_a_failed_step(facility, second_facility, settings, core_log, detector):
+    """The runbook tells how to find a failed delivery by its text; it holds a number and no value of a row."""
+    settings.BREACH_NOTIFICATION_WEBHOOK_URL = WEBHOOK
+    settings.BREACH_DELETE_THRESHOLD = 2
+    first, second = Facility.objects.all()
+    _rows(A.DELETE, 2, user=None, facility=second)
+    fails = detector == "fails"
+
+    with (
+        _fail("detect_mass_export", lambda *args, **kwargs: fails and args == (first,)),
+        patch.object(breach_detection, "_post_webhook", return_value=False),
+        pytest.raises(_DetectorFailed if fails else CommandError) as ended,
+    ):
+        call_command("detect_breaches", stdout=StringIO())
+
+    named = [line for line in core_log() if "Breach webhook delivery failed 1 time(s)" in line]
+    if fails:
+        assert len(named) == 1
+        assert not [line for line in core_log() if PRIVATE in line]
+    else:
+        # The run ends with it, so the log does not repeat it.
+        assert named == []
+        assert str(ended.value).startswith("Breach webhook delivery failed 1 time(s)")
+
+
+@pytest.mark.django_db(transaction=True)
 def test_a_run_without_a_finding_does_not_claim_success_after_a_failed_step(facility):
     with _fail("detect_mass_export", _always), pytest.raises(_DetectorFailed):
         call_command("detect_breaches", stdout=(out := StringIO()))
@@ -654,25 +734,119 @@ def test_a_step_the_database_aborts_leaves_the_rest_of_the_run(facility, second_
     ],
     ids=["facility", "system scan"],
 )
-def test_inside_an_outer_transaction_the_first_error_ends_the_run(facility, settings, failing, next_step):
+@pytest.mark.parametrize("connection_is_lost", [False, True], ids=["error", "lost connection"])
+def test_inside_an_outer_transaction_the_first_error_ends_the_run(
+    facility, settings, failing, next_step, connection_is_lost
+):
     """PostgreSQL accepts no statement after an error there: a later step would only hide it behind its own."""
     settings.BREACH_FAILED_LOGIN_THRESHOLD = 2
     _rows(A.LOGIN_FAILED, 2, user=_system_account(), facility=None)
 
     def fail(*args):
+        if connection_is_lost:
+            _end_the_connection()
         with connection.cursor() as cursor:
             cursor.execute("SELECT 1 / 0")
 
     with (
         patch.object(breach_detection, failing, fail),
         patch.object(breach_detection, next_step) as later,
-        pytest.raises(DataError),
+        pytest.raises(OperationalError if connection_is_lost else DataError),
         transaction.atomic(),
     ):
         call_command("detect_breaches", stdout=StringIO())
 
     later.assert_not_called()
     assert _stored() == set()
+
+
+@contextmanager
+def _as_the_app_with_a_bypass_of_the_session(role):
+    """Every connection of this thread has the restricted *role*, but only the first one its bypass setting."""
+    thread = threading.current_thread()
+
+    def assume_the_role(sender, connection, **kwargs):
+        if threading.current_thread() is thread:
+            with connection.cursor() as cursor:
+                cursor.execute(f"SET ROLE {role}")
+
+    connection.close()
+    connection_created.connect(assume_the_role)
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('app.is_super_admin', 'true', false)")
+        yield
+    finally:
+        connection_created.disconnect(assume_the_role)
+        connection.close()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_after_a_lost_connection_every_step_sets_its_own_row_access(
+    facility,
+    second_facility,
+    settings,
+    rls_test_role,  # noqa: F811
+):
+    """The setting of the session is gone with it. A detector without access counts no row and reports no error."""
+    settings.BREACH_NOTIFICATION_WEBHOOK_URL = WEBHOOK
+    settings.BREACH_EXPORT_THRESHOLD = settings.BREACH_DELETE_THRESHOLD = 2
+    settings.BREACH_CLIENT_DESTRUCTION_THRESHOLD = settings.BREACH_ANON_LOGIN_IP_THRESHOLD = 2
+    first, second = Facility.objects.all()
+    exporter = User.objects.create_user(username="private-exporting-name", role=User.Role.STAFF, facility=second)
+    _rows(A.EXPORT, 2, user=exporter, facility=second)
+    _rows(A.MFA_FAILED, 10, user=exporter, facility=second)
+    for scope in (first, second):
+        _rows(A.DELETE, 2, user=None, facility=scope)
+        _rows(A.CLIENT_SOFT_DELETED, 2, user=None, facility=scope)
+    _rows(A.LOGIN_FAILED, 2, user=None, facility=None, ip_address="198.51.100.7")
+
+    with (
+        _as_the_app_with_a_bypass_of_the_session(rls_test_role),
+        _lose_the_connection("detect_mass_export", _candidates_of(first)),
+        patch.object(breach_detection, "_post_webhook", return_value=True) as deliver,
+        pytest.raises(OperationalError),
+    ):
+        call_command("detect_breaches", stdout=StringIO())
+
+    assert _stored() == {
+        *(("mass_delete", 2, None, scope.pk) for scope in (first, second)),
+        *(("mass_client_destruction", 2, None, scope.pk) for scope in (first, second)),
+        ("mass_export", 2, exporter.pk, second.pk),
+        ("mfa_failure_burst", 10, exporter.pk, second.pk),
+        ("anonymous_login_burst", 2, None, None),
+    }
+    assert _sent(deliver) == _every_alarm()
+    assert _failed_marker() == ("failed", 1)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_connection_lost_during_a_delivery_leaves_the_next_chain_its_own_lock(facility, second_facility, settings):
+    """The lock that keeps overlapping deliveries apart ends with the connection; no request follows without it."""
+    settings.BREACH_NOTIFICATION_WEBHOOK_URL = WEBHOOK
+    settings.BREACH_DELETE_THRESHOLD = 2
+    first, second = Facility.objects.all()
+    for scope in (first, second):
+        _rows(A.DELETE, 2, user=None, facility=scope)
+    held = {}
+
+    def send(payload, *, error_details=None):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND granted"
+            )
+            held[payload["facility"]] = cursor.fetchone()[0]
+        if payload["facility"] == first.name:
+            _end_the_connection()
+        return True
+
+    with patch.object(breach_detection, "_post_webhook", side_effect=send), pytest.raises(OperationalError):
+        call_command("detect_breaches", stdout=StringIO())
+
+    assert held == {first.name: 1, second.name: 1}
+    receipts = AuditLog.objects.filter(detail__category=WEBHOOK_DELIVERY_CATEGORY)
+    assert list(receipts.values_list("facility", "detail__result")) == [(second.pk, "delivered")]
+    assert _failed_marker() == ("failed", 1)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -707,7 +881,8 @@ def test_the_chain_scope_reraises_the_database_error_of_its_body(facility, scope
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_filtered_run_keeps_and_sends_the_alarms_found_before_a_detector_fails(facility, settings):
+@troubles
+def test_a_filtered_run_keeps_and_sends_the_alarms_found_before_a_detector_fails(facility, settings, trouble, error):
     """``--facility`` decided all findings at the end: one failing detector discarded the others.
 
     v0.99.14 stored and sent each finding right after its detector.
@@ -719,9 +894,9 @@ def test_a_filtered_run_keeps_and_sends_the_alarms_found_before_a_detector_fails
     _rows(A.LOGIN_FAILED, 2, user=exporter, facility=facility)
 
     with (
-        _fail("detect_mass_delete", _always),
+        trouble("detect_mass_delete", _always),
         patch.object(breach_detection, "_post_webhook", return_value=True) as deliver,
-        pytest.raises(_DetectorFailed),
+        pytest.raises(error),
     ):
         call_command("detect_breaches", "--facility", facility.name, stdout=StringIO())
 
@@ -798,17 +973,26 @@ def test_every_transaction_of_the_system_scan_locks_accounts_before_chains(facil
 
 
 @pytest.mark.django_db(transaction=True)
-def test_every_transaction_of_the_system_scan_starts_with_the_serialisation_lock(facility, settings):
-    """Overlapping system scans stay apart in every detector's transaction, before any other lock (Refs #2719)."""
+@pytest.mark.parametrize("connection_is_lost", [False, True], ids=["one connection", "lost connection"])
+def test_every_transaction_of_the_system_scan_starts_with_the_serialisation_lock(
+    facility, settings, connection_is_lost
+):
+    """Overlapping system scans stay apart in every detector's transaction, before any other lock (Refs #2719).
+
+    The lock ends with its transaction, so a step on a new connection takes it again.
+    """
     settings.BREACH_NOTIFICATION_WEBHOOK_URL = WEBHOOK
     system = _system_account()
     _rows(A.MFA_FAILED, 10, user=system, facility=None)
     settings.BREACH_ANON_LOGIN_IP_THRESHOLD = 2
     _rows(A.LOGIN_FAILED, 2, user=None, facility=None, ip_address="198.51.100.7")
 
+    lost = _lose_the_connection("detect_anonymous_login_bursts", _always) if connection_is_lost else nullcontext()
     with (
+        lost,
         patch.object(breach_detection, "_post_webhook", return_value=True),
         CaptureQueriesContext(connection) as queries,
+        pytest.raises(OperationalError) if connection_is_lost else nullcontext(),
     ):
         run_system_detections(collected={facility: []})
 
@@ -823,4 +1007,5 @@ def test_every_transaction_of_the_system_scan_starts_with_the_serialisation_lock
     serialised = [steps for steps in transactions if "serialisation" in steps]
     assert len(serialised) == len(SYSTEM_DETECTORS)
     assert all(steps[0] == "serialisation" and steps.count("serialisation") == 1 for steps in serialised)
-    assert {kind for kind, *_ in _stored()} == {"mfa_failure_burst", "anonymous_login_burst"}
+    kept = {"mfa_failure_burst"} if connection_is_lost else {"mfa_failure_burst", "anonymous_login_burst"}
+    assert {kind for kind, *_ in _stored()} == kept

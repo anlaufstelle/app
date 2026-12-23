@@ -110,6 +110,18 @@ class DeletionRefusedError(Exception):
     """The rows have to stay; the message tells the admin why and what to do instead (Refs #3331)."""
 
 
+class DeletionOvertakenError(DeletionRefusedError):
+    """Rows that refer to the target arrived during the deletion."""
+
+    def __init__(self):
+        super().__init__(
+            _(
+                "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die "
+                "Auswahl verweisen. Bitte versuchen Sie es erneut."
+            )
+        )
+
+
 class DeletionReferences:
     """The rows a deletion writes besides its targets; none, unless an admin provides a subclass (Refs #3331)."""
 
@@ -462,12 +474,7 @@ class AdminWriteAuditMixin:
                     return sorted(objects, key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)))
             except _ReferenceAddedError:
                 continue
-        raise DeletionRefusedError(
-            _(
-                "Die Löschung wurde nicht ausgeführt: Während des Löschens kamen neue Einträge hinzu, die auf die "
-                "Auswahl verweisen. Bitte versuchen Sie es erneut."
-            )
-        )
+        raise DeletionOvertakenError
 
     def _lock_deletion_target(self, request, obj):
         """Take the locks of a single deletion and return the row as it is now."""
