@@ -563,9 +563,9 @@ def ratelimit_enabled(settings, monkeypatch):
     zurueck, damit ein Test den Fensterwechsel bei Bedarf gezielt herbeifuehren
     kann.
 
-    Die Ablaufzeit des Cache-Eintrags (``Periode + 5 s``) laeuft weiter auf der
-    echten Uhr des Cache-Backends. Das ist unkritisch, solange eine
-    Zaehlschleife deutlich unter einer Minute bleibt.
+    The counter's cache entry expires on the real clock of the cache backend
+    (period plus ``EXPIRATION_FUDGE``). The fudge is raised to a day, so a
+    counting loop on a slow host cannot outlast the counter (Refs #3341).
     """
     from django.core.cache import cache
 
@@ -573,6 +573,7 @@ def ratelimit_enabled(settings, monkeypatch):
     cache.clear()
     clock = RatelimitClock(RATELIMIT_FIXED_TS)
     monkeypatch.setattr("django_ratelimit.core.time", clock)
+    monkeypatch.setattr("django_ratelimit.core.EXPIRATION_FUDGE", 86_400)
     try:
         yield clock
     finally:
