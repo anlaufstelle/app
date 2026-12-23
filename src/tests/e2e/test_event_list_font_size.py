@@ -1,10 +1,13 @@
 """The event list at default font sizes from 12 to 32 px, on narrow phones and on paper (Refs #3368).
 
+People and deletion requests are measured for their sort control beside a selection.
+
 The default font size is switched in the open page (CDP), as the browser setting does: rem lengths and
 the rem conditions of media queries follow it. One login therefore covers every size.
 """
 
 import json
+import re
 import uuid
 from itertools import combinations
 from urllib.parse import parse_qs, urlsplit
@@ -312,13 +315,136 @@ def test_sorting_clears_the_selection_for_the_next_bulk_action(lead_page, base_u
     assert parse_qs(info.value.post_data)["selected"] == [contacts[1]]
 
 
-def test_print_keeps_ids_and_hold_text_without_controls(lead_page, base_url, contacts):
+LIST_MEASURE = r"""() => {
+    const shown = selector => Array.from(document.querySelectorAll(selector)).filter(el => el.checkVisibility());
+    const bar = document.querySelector('[data-list-selbar]');
+    const frame = document.querySelector('[data-list-frame]');
+    return {
+        select: shown('[data-list-sort-select]').length,
+        label: shown('label[for=list-sort]').length,
+        links: shown('[data-list-sort-link]').length,
+        names: shown('[data-list-sort-name]').length,
+        bar: bar.checkVisibility(),
+        sheet: bar.checkVisibility() && getComputedStyle(bar).position === 'fixed',
+        room: parseFloat(getComputedStyle(frame).marginBottom),
+    };
+}"""
+
+
+@pytest.fixture
+def deletion_request(e2e_env, contacts):
+    """A pending request of another person, which the lead may select."""
+    lines = django_shell(
+        e2e_env,
+        f"""
+from core.models import DeletionRequest, Facility, User
+item = DeletionRequest.objects.create(
+    facility=Facility.objects.get(name='Hauptstelle'), target_type='Event', target_id='{contacts[1]}',
+    reason='Schrifttest', requested_by=User.objects.get(username='miriam'),
+)
+print('DATA ' + str(item.pk))
+""",
+    )
+    identifier = next(line[5:].strip() for line in lines if line.startswith("DATA "))
+    try:
+        yield identifier
+    finally:
+        django_shell(
+            e2e_env,
+            f"from core.models import DeletionRequest\nDeletionRequest.objects.filter(pk='{identifier}').delete()",
+        )
+
+
+@pytest.fixture
+def open_other_list(lead_page, base_url, request):
+    """Open the list of people or of deletion requests; return the row to select."""
+
+    def load(kind):
+        if kind == "people":
+            request.getfixturevalue("contacts")
+            lead_page.goto(f"{base_url}/clients/?q=Schrift-", wait_until="domcontentloaded")
+            box = lead_page.locator("#client-table [data-list-bulk-item]").first
+        else:
+            identifier = request.getfixturevalue("deletion_request")
+            lead_page.goto(f"{base_url}/deletion-requests/", wait_until="domcontentloaded")
+            box = lead_page.locator(f"[data-list-bulk-item][value='{identifier}']")
+        expect(box).to_be_visible()
+        return box
+
+    return load
+
+
+@pytest.mark.parametrize("kind", ["people", "deletion_requests"])
+def test_other_lists_offer_one_sort_control_with_and_without_selection(lead_page, open_other_list, kind):
+    page = lead_page
+    box = open_other_list(kind)
+    screen = Screen(page)
+    for selected in (False, True):
+        screen.font(16)
+        screen.width(1280)
+        if selected:
+            box.check()
+            expect(page.locator("[x-text=selectionCount]")).to_have_text("1")
+        for size in (16, 32):
+            screen.font(size)
+            for width in sorted({390, 700, 767, 768, 1024, 40 * size, 48 * size - 1, 48 * size}):
+                screen.width(width)
+                found, where = page.evaluate(LIST_MEASURE), (kind, selected, size, width)
+                headings = kind == "people" and width >= 48 * size
+                assert found["select"] == found["label"] == (not headings), (where, found)
+                assert (found["links"] > 0) is headings, (where, found)
+                # Between sm and md the head of the table is there, but only names its columns.
+                assert (found["names"] > 0) is (kind == "people" and 40 * size <= width < 48 * size), (where, found)
+                assert found["bar"] is selected, (where, found)
+                assert found["sheet"] is (selected and width < 48 * size), (where, found)
+                assert found["room"] == (12 * size if found["sheet"] else 0), (where, found)
+
+
+def test_a_heading_is_plain_text_where_the_select_sorts(lead_page, open_other_list):
+    """Below md the name stays for screen readers, but nothing there can be reached or activated."""
+    page = lead_page
+    open_other_list("people")
+    heading = page.get_by_role("columnheader", name=re.compile("Pseudonym"))
+    link = heading.get_by_role("link", name="Pseudonym")
+    for width in (700, 1280):
+        page.set_viewport_size({"width": width, "height": 1000})
+        expect(heading).to_have_count(1)
+        expect(link).to_have_count(1 if width == 1280 else 0)
+        expect(heading).to_have_text(re.compile(r"^\s*Pseudonym\s*·\s*ID\s*$"))
+
+
+@pytest.mark.parametrize("kind", ["people", "deletion_requests"])
+def test_sorting_another_list_clears_its_selection(lead_page, open_other_list, kind):
+    page = lead_page
+    page.set_viewport_size({"width": 1280, "height": 1000})
+    box = open_other_list(kind)
+    heading = page.locator("[data-list-sort-link]").first
+    sort = heading if kind == "people" else page.get_by_test_id("list-ordering")
+    box.check()
+    bar = page.locator("[data-list-selbar]")
+    expect(bar).to_contain_text(HINT)
+    expect(sort).to_be_visible()
+    expect(sort).to_have_accessible_description(HINT)
+    if kind == "people":
+        sort.click()
+    else:
+        sort.select_option(index=1)
+    page.wait_for_url(lambda url: bool(parse_qs(urlsplit(url).query).get("sort")))
+    expect(bar).to_be_hidden()
+    expect(page.locator("[data-list-bulk-item]:checked")).to_have_count(0)
+
+
+def test_print_shows_the_entries_without_controls(lead_page, base_url, contacts):
     page = lead_page
     open_list(page, base_url)
     choose(page, contacts[0])
     page.emulate_media(media="print")
     screen = Screen(page)
-    controls = page.locator("[data-list-toolbar], [data-list-selbar], [data-list-sort-select], #event-table button")
+    controls = page.locator(
+        "[data-list-toolbar], [data-list-selbar], [data-list-sort-select], "
+        "[data-list-bulk-item], [data-list-bulk-master], .event-list-hold, "
+        "#event-table button:not([data-testid=event-card-toggle]), #event-table .feed-row-by > [aria-hidden=true]"
+    )
     hold = page.locator(".event-list-card > span").filter(has_text=HOLD_TEXT)
     for size in SIZES:
         screen.font(size)
@@ -332,4 +458,10 @@ def test_print_keeps_ids_and_hold_text_without_controls(lead_page, base_url, con
             assert len(rows) == 3, where
             for row in rows:
                 assert row["id"]["bottom"] <= row["row"]["bottom"] + 1, (where, row)
+                assert {"time", "type", "person"} <= {cell["name"] for cell in row["cells"]}, (where, row)
+                for cell in row["cells"]:
+                    assert cell["height"] > 0 and cell["bottom"] <= row["row"]["bottom"] + 1, (where, cell)
             assert not overlapping([row["row"] for row in rows]), (where, rows)
+            for column, texts in {"time": ["11:00", "10:00", "09:00"], "person": ["Schrift-"] * 3}.items():
+                shown = page.locator(f"[data-testid=event-list-row] [data-feed-column={column}]").all_inner_texts()
+                assert [text.strip()[: len(want)] for text, want in zip(shown, texts, strict=True)] == texts, where

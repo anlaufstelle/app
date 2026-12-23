@@ -1,11 +1,13 @@
 """Event list layout at different browser default font sizes and in print (Refs #3318)."""
 
 import re
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
+from django.utils import timezone
 
-from core.models import LegalHold, PersonalListColumns
+from core.models import Event, LegalHold, PersonalListColumns
 from tests import test_event_list_feed_layout as layout
 from tests.test_a11y_board_navigation import TreeParser, find
 
@@ -115,13 +117,6 @@ def test_selection_bar_says_that_sorting_clears_the_selection(client, lead_user,
     assert [node.get("id") for node in root.iter() if node.get("id") == hint.get("id")] == ["bulk-events-sort-hint"]
 
 
-@pytest.mark.django_db
-def test_other_lists_carry_no_sort_hint(client, lead_user, client_identified, case_open, deletion_request):
-    for name in ("client_list", "case_list", "deletion_request_list", "knowledge_editorial"):
-        root = layout.page(client, lead_user, f"core:{name}")
-        assert not [node for node in root.iter() if node.get("data-list-sort-hint") is not None], name
-
-
 def one_line_tracks():
     tracks = layout.rule(".event-list-row .feed-row-header", (layout.WIDE,))["grid-template-columns"]
     return re.sub(r"minmax\(0,(\d+px)\)", r"\1", tracks).split()
@@ -201,7 +196,7 @@ def test_custom_column_height_only_applies_to_table_cells(rem):
 
 
 @pytest.mark.django_db
-def test_legal_hold_prints_outside_the_hidden_button(client, lead_user, admin_user, sample_event):
+def test_legal_hold_prints_in_full_below_the_row(client, lead_user, admin_user, sample_event):
     (free,) = layout.rows_of(layout.page(client, lead_user))
     assert not [node for node in free.iter() if "print:block" in layout.classes(node)]
     LegalHold.objects.create(
@@ -217,4 +212,97 @@ def test_legal_hold_prints_outside_the_hidden_button(client, lead_user, admin_us
     assert "hidden" in layout.classes(notice)
     assert notice.get("aria-hidden") == "true"
     assert layout.visible_text(notice) == layout.HOLD_TEXT
-    assert layout.rule("button", ("print",))["display"] == "none !important"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("columns", [None, ["own:base:occurred_at"]], ids=["default", "custom"])
+def test_legal_hold_prints_once(client, lead_user, admin_user, sample_event, printed, columns):
+    """Paper shows ``aria-hidden`` text, too, but no text for screen readers only."""
+    if columns:
+        PersonalListColumns.objects.create(
+            facility=lead_user.facility, owner=lead_user, list_kind="events", columns=columns
+        )
+    LegalHold.objects.create(
+        facility=sample_event.facility,
+        target_type="Event",
+        target_id=sample_event.pk,
+        created_by=admin_user,
+        reason="print test",
+    )
+    root = layout.page(client, lead_user)
+    cascade = layout.Cascade(root)
+    frame = find(root, "data-list-frame", "")
+    hidden = {node for clipped in frame.iter() if "sr-only" in layout.classes(clipped) for node in clipped.iter()}
+    notices = [node for node in frame.iter() if "Legal Hold" in (node.text or "") and node not in hidden]
+    for width in (794, 1123):
+        with printed():
+            texts = [layout.normalized(node.text) for node in notices if cascade.rendered(node, width)]
+        assert texts == [layout.HOLD_TEXT], width
+
+
+@pytest.fixture
+def printed(monkeypatch):
+    """Resolve the styles for paper instead of the screen while the context is open."""
+
+    @contextmanager
+    def medium():
+        with monkeypatch.context() as patch:
+            patch.setattr(layout, "MEDIUM", "print")
+            yield
+
+    return medium
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("params", [{}, {"sort": "-own:base:occurred_at"}], ids=["day-groups", "sorted"])
+@pytest.mark.parametrize("anonymous", [False, True], ids=["identified", "anonymous"])
+@pytest.mark.parametrize("user", ["assistant_user", "lead_user"])
+def test_printout_shows_the_row_as_on_screen(client, request, sample_event, printed, params, anonymous, user):
+    """The row is a button, but on paper it is the entry: time, type and person, masked as on screen."""
+    if anonymous:
+        Event.objects.filter(pk=sample_event.pk).update(is_anonymous=True)
+    root = layout.page(client, request.getfixturevalue(user), params=params)
+    cascade = layout.Cascade(root)
+    (row,) = layout.rows_of(root)
+    toggle = find(row, "data-testid", "event-card-toggle")
+    person = "Anonym" if anonymous else sample_event.client.pseudonym
+    expected = {
+        "time": f"{timezone.localtime(sample_event.occurred_at):%H:%M}",
+        "type": sample_event.document_type.name,
+        "person": person,
+    }
+    for width in (794, 1123):  # A4 portrait and landscape at 96 dpi
+        on_screen = layout.normalized(cascade.rendered_text(toggle, width))
+        with printed():
+            assert cascade.rendered(toggle, width), width
+            assert layout.normalized(cascade.rendered_text(toggle, width)) == on_screen, width
+            for column, text in expected.items():
+                cell = find(toggle, "data-feed-column", column)
+                assert layout.normalized(cascade.rendered_text(cell, width)).startswith(text), (width, column)
+
+
+@pytest.mark.django_db
+def test_printout_leaves_out_every_control(client, lead_user, sample_event, rem, printed):
+    root = layout.page(client, lead_user)
+    find(root, "data-list-bulk-item", "").set("checked", "")
+    frame = find(root, "data-list-frame", "")
+    cascade = layout.Cascade(root)
+    (row,) = layout.rows_of(root)
+    arrow = list(find(row, "data-feed-column", "by"))[-1]
+    buttons = [node for node in frame.iter("button") if node.get("data-testid") != "event-card-toggle"]
+    assert buttons
+    for width in (794, 1123):
+        assert cascade.rendered(arrow, width), width
+        with printed():
+            assert not cascade.rendered(arrow, width), width
+            assert not [node.get("class") for node in buttons if cascade.rendered(node, width)], width
+            for name in ("data-list-toolbar", "data-list-selbar"):
+                assert not cascade.rendered(find(root, name, ""), width), (width, name)
+
+
+@pytest.mark.django_db
+def test_printout_of_other_feeds_is_unchanged(client, lead_user, sample_event, printed):
+    root = layout.page(client, lead_user, "core:zeitstrom_feed_partial", {"time_filter": "all"})
+    toggle = find(root, "data-testid", "event-card-toggle")
+    with printed():
+        assert not layout.Cascade(root).rendered(toggle, 794)

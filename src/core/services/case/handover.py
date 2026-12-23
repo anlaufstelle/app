@@ -59,13 +59,13 @@ def _collect_highlights(facility, visible_events, time_range, user, *, time_filt
     crisis_events = (
         visible_events.filter(document_type__system_type="crisis")
         .select_related("document_type", "client", "created_by")
-        .order_by("-occurred_at")[:10]
+        .order_by("-occurred_at", "-pk")[:10]
     )
 
     ban_events = (
         visible_events.filter(document_type__system_type="ban")
         .select_related("document_type", "client", "created_by")
-        .order_by("-occurred_at")[:10]
+        .order_by("-occurred_at", "-pk")[:10]
     )
 
     urgent_tasks = (
@@ -74,7 +74,7 @@ def _collect_highlights(facility, visible_events, time_range, user, *, time_filt
             priority__in=["urgent", "important"], **window_lookups(*time_range, "created_at", time_filter=time_filter)
         )
         .select_related("client", "assigned_to")
-        .order_by("-created_at")[:10]
+        .order_by("-created_at", "-pk")[:10]
     )
 
     highlights = []

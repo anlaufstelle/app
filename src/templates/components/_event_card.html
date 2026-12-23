@@ -14,7 +14,7 @@
         </span>
         <span data-feed-column="details" class="feed-row-details">
             {# Refs #3169, #3318: the event list opens its details line with the short status. #}
-            {% if event.pk in active_legal_hold_event_ids %}{% if id_detail_link %}<span class="event-list-hold">{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True short=True only %}</span>{% else %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}{% endif %}
+            {% if event.pk in active_legal_hold_event_ids %}{% if id_detail_link %}<span class="event-list-hold no-print">{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True short=True only %}</span>{% else %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}{% endif %}
             {% if show_case and event.case and not event.case.is_deleted %}<span>{% trans "Fall" %}: {{ event.case.title }} · </span>{% endif %}
             {% for pf in event.preview_fields %}<span>{{ pf.label }}: {{ pf.value }}{% if not forloop.last %} · {% endif %}</span>{% endfor %}
         </span>

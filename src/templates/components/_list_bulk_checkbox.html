@@ -1,7 +1,7 @@
 {% load i18n %}
 {% comment %}Refs #3169: every case bulk action is a write the service refuses under a legal hold; held cases are not selectable.{% endcomment %}
 {% if bulk %}
-<label for="bulk-{{ bulk.kind }}-{{ object.pk }}-{{ variant|default:'row' }}" class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+<label for="bulk-{{ bulk.kind }}-{{ object.pk }}-{{ variant|default:'row' }}" class="no-print inline-flex min-h-[44px] min-w-[44px] items-center justify-center cursor-pointer has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
     <span class="sr-only">{% blocktrans %}Eintrag auswählen: {{ label }}{% endblocktrans %}</span>
     <input id="bulk-{{ bulk.kind }}-{{ object.pk }}-{{ variant|default:'row' }}" type="checkbox" name="selected"
            value="{{ object.pk }}" form="{{ bulk.form_id }}" data-list-bulk-item @change="syncSelection"

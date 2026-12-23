@@ -309,7 +309,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
         rows = list(
             _with_hold(events.exclude(created_via=Event.CreatedVia.TALLY), event_hold_condition(facility))
             .values(*_EVENT_VALUES, "legal_hold")
-            .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
+            .order_by("-occurred_at", "-created_at", "-pk")[:FEED_MAX_PER_TYPE]
         )
         groups = build_tally_feed_groups(
             facility, start_dt, end_dt, user, state.doc_type_id, time_filter=state.time_filter
@@ -329,7 +329,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
         activity_rows = (
             activities.select_related("actor", "target_type")
             .prefetch_related(activity_target_prefetch())
-            .order_by("-occurred_at")[:FEED_MAX_PER_TYPE]
+            .order_by("-occurred_at", "-pk")[:FEED_MAX_PER_TYPE]
         )
         activities_by_id = {activity.id: activity for activity in activity_rows}
         rows = [
@@ -360,7 +360,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
             _with_hold(workitems_for_read(facility), workitem_hold_condition(facility))
             .filter(**window_lookups(start_dt, end_dt, "created_at", time_filter=state.time_filter))
             .values(*_WORKITEM_VALUES, "legal_hold")
-            .order_by("-created_at")[:FEED_MAX_PER_TYPE]
+            .order_by("-created_at", "-pk")[:FEED_MAX_PER_TYPE]
         )
         items.extend({"type": "workitem", "time": row["created_at"], "row": row} for row in rows)
 
@@ -372,7 +372,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
             _with_hold(bans, event_hold_condition(facility))
             .filter(document_type__system_type="ban", **window)
             .values(*_EVENT_VALUES, "legal_hold")
-            .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
+            .order_by("-occurred_at", "-created_at", "-pk")[:FEED_MAX_PER_TYPE]
         )
         items.extend(
             {"type": "ban", "time": row["occurred_at"], "recorded_at": row["created_at"], "row": row} for row in rows

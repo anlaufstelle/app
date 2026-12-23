@@ -574,7 +574,7 @@
     .list-table > tbody > [data-activity-row]:has([data-activity-details][open]) + [data-activity-detail-row] {
         display: table-row;
     }
-    @media (max-width: 639px) {
+    @media (width < 40rem) {
         .list-table, .list-table > tbody, .list-table > tbody > tr, .list-table > tbody > tr > td {
             display: block;
         }
@@ -640,12 +640,13 @@
 [data-list-frame]:has([data-list-bulk-item]:checked) [data-list-selbar] {
     display: flex;
 }
-@media (min-width: 768px) {
-    [data-list-frame]:has([data-list-bulk-item]:checked) > [data-list-toolbar] {
+/* Only headings can take over from the toolbar's sort select (#3368): without them it stays. */
+@media (min-width: 48rem) and (min-width: 768px) {
+    [data-list-frame]:has([data-list-sort-link]):has([data-list-bulk-item]:checked) > [data-list-toolbar] {
         display: none;
     }
 }
-@media (max-width: 767px) {
+@media (width < 48rem) {
     [data-list-frame]:has([data-list-bulk-item]:checked),
     [data-list-frame][data-workitem-selection] {
         margin-bottom: 12rem;
@@ -708,9 +709,29 @@
         box-shadow: inset 3px 0 0 var(--kind-event);
     }
 }
+/* One sort control per list (#3368): below md the toolbar's select sorts and the headings only
+   name their columns, also in the visually hidden head of a card list. */
+@media (width < 48rem) {
+    [data-list-frame]:has([data-list-sort-select]):not(:has(.event-feed-table)) [data-list-sort-link] {
+        display: none;
+    }
+    [data-list-frame]:has([data-list-sort-select]):not(:has(.event-feed-table)) [data-list-sort-name] {
+        display: inline-flex;
+    }
+}
+[data-list-sort-name]::before {
+    content: attr(data-list-sort-name);
+}
+/* A card list has its "select all" above the cards; the one in the hidden head would take the focus unseen. */
+@media (width < 40rem) {
+    .list-table > thead label:has([data-list-bulk-master]) {
+        display: none;
+    }
+}
 /* Event list (#3318): below the one-line grid the sort select stands in for the heading. */
 @media (width < 70rem), (width < 1120px) {
-    [data-list-frame]:has(.event-list-heading) [data-list-sort-select] {
+    [data-list-frame]:has(.event-list-heading) [data-list-sort-select],
+    [data-list-frame]:has(.event-list-heading) [for="list-sort"] {
         display: block;
     }
     [data-list-frame]:has(.event-list-heading) [data-list-sort-select] ~ noscript > button {
@@ -721,6 +742,7 @@
 /* Custom event columns (#3368): the table shows its head from sm on, so the select ends there, not at md. */
 @media (min-width: 40rem) {
     [data-list-frame]:has(.event-feed-table) [data-list-sort-select],
+    [data-list-frame]:has(.event-feed-table) [for="list-sort"],
     [data-list-frame]:has(.event-feed-table) [data-list-sort-select] ~ noscript > button {
         display: none;
     }
@@ -729,14 +751,8 @@
 .event-list-heading .feed-row-time > a {
     min-width: min(2.75rem, 100%);
 }
-/* With selected rows the event list keeps its sort control (#3368). Where the bar is a sheet,
-   the toolbar stays whole; above that, up to the one-line grid, only the sort field is left of
-   it and forms the first line of the selection bar. */
-@media (width < 48rem) {
-    [data-list-frame]:has(.event-list-heading, .event-feed-table):has([data-list-bulk-item]:checked) > [data-list-toolbar] {
-        display: flex;
-    }
-}
+/* With selected rows the event list keeps its sort control (#3368). Up to the one-line grid only
+   the sort field is left of the toolbar and forms the first line of the selection bar. */
 @media (min-width: 48rem) and (min-width: 768px) and (width < 70rem), (min-width: 48rem) and (min-width: 768px) and (width < 1120px) {
     [data-list-frame]:has(.event-list-heading):has([data-list-bulk-item]:checked) > [data-list-toolbar] {
         display: flex;
@@ -771,6 +787,13 @@
        ``.no-print`` deckt Banner/Subnav bereits ab; der data-testid-Selektor
        bleibt als Gurt-und-Hosentraeger fuer den Cross-Facility-Banner. */
     [data-testid="system-cross-facility-banner"] {
+        display: none !important;
+    }
+    /* The event row is a button, but on paper it is the entry itself (#3368); only its arrow goes. */
+    .event-list-card > .feed-row > button.feed-row-header {
+        display: grid !important;
+    }
+    .event-list-card .feed-row-by > [aria-hidden="true"] {
         display: none !important;
     }
     body {

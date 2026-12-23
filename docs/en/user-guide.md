@@ -417,7 +417,7 @@ In People, Contacts, Cases, field templates, document types, **Quick templates**
 
 ### Sorting the complete results list
 
-Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. Narrow windows and smartphones have no column headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
+Sort People, Contacts, Cases and the field-template overview with the **column headings**, in three steps: the first click on a sortable heading sorts ascending, the second descending, and the third restores the list's **Default order**. In narrow windows and on smartphones you do not sort by the headings; there the toolbar offers the **Sort order** selection with column, direction and **Default order**. Without JavaScript, a **Sort** button appears beside that selection. Sorting applies to all filtered results before pagination. Filters and the selected personal view are retained; changing the sort starts on the first page.
 
 Pseudonyms sort like a dictionary under German rules: upper and lower case sit together, umlauts sort with their base letter (ä like a, ß like ss), and numbers by their value (“Stern-2” before “Stern-10”). This applies to the person list, person search and person selection, online and offline alike; the “Person” column in the contact and case lists and the list under **Privacy → Data subject rights** still follow the previous order, with capitals before lower case and umlauts after “z”.
 
@@ -461,7 +461,7 @@ Delivering dynamic person or case values produces one `LIST_COLUMN_READ` entry p
 
 ### Working on several entries
 
-Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. Select rows on the **current page**. **Select all on this page** is a checkbox in the table header; on Contacts, Deletion requests and smartphones it is a line above the entries. As soon as at least one row is selected, the selection bar appears with the number of selected entries, **Deselect all**, the hint “Applies to this page. A review page appears before execution.”, the action selection and **Review selection**. On desktop it takes the place of the toolbar above the list; on smartphones it is a sheet at the bottom edge and the toolbar stays visible. On Contacts, the **Sort order** selection stays above the selection bar at medium widths. Sorting clears the selection there; the selection bar says so. Choose the action and review the preview. There is no selection of every matching record across pages. Filtering, pagination and refreshed lists clear the selection; it is not stored in the browser. Individual checkboxes, preview and confirmation work without JavaScript; page-wide selection and the live counter require JavaScript.
+Contacts, People, Cases and Deletion requests offer permitted **bulk actions**. Select rows on the **current page**. **Select all on this page** is a checkbox in the table header; on Contacts, Deletion requests and smartphones it is a line above the entries. As soon as at least one row is selected, the selection bar appears with the number of selected entries, **Deselect all**, the hint “Applies to this page. A review page appears before execution.”, the action selection and **Review selection**. On desktop it takes the place of the toolbar above the list; on smartphones it is a sheet at the bottom edge and the toolbar stays visible. On Deletion requests the toolbar also stays on desktop, and on Contacts the **Sort order** selection stays at medium widths. Sorting clears the selection; the selection bar says so. Choose the action and review the preview. There is no selection of every matching record across pages. Filtering, pagination and refreshed lists clear the selection; it is not stored in the browser. Individual checkboxes, preview and confirmation work without JavaScript; page-wide selection and the live counter require JavaScript.
 
 | List | Action | Permission |
 |---|---|---|
@@ -1490,5 +1490,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: c52d31c5e87bef55d5272fbd5e2fdcc344d96601 -->
+<!-- source-hash: b8439be05018c5855d241048f0d8486f3d31e7ca -->
 <!-- translation-date: 2026-12-22 -->

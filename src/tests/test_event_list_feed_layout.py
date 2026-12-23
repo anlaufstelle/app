@@ -308,7 +308,15 @@ BREAKPOINTS = {"sm": 40 * REM, "md": 48 * REM, "lg": 64 * REM, "xl": 80 * REM, "
 LAYERS = {"base": 1, "components": 2, "utilities": 3}
 UNLAYERED, INLINE_STYLE = 4, 5
 DISPLAY_UTILITIES = ("block", "inline", "inline-block", "flex", "inline-flex", "grid", "inline-grid", "contents")
-DISPLAY_UTILITIES += ("flow-root", "list-item", "table", "table-row", "table-cell", "table-header-group")
+DISPLAY_UTILITIES += (
+    "flow-root",
+    "list-item",
+    "table",
+    "table-row",
+    "table-cell",
+    "table-header-group",
+    "table-row-group",
+)
 UTILITY_VALUES = {
     "display": {"hidden": "none", **{name: name for name in DISPLAY_UTILITIES}},
     "visibility": {"visible": "visible", "invisible": "hidden", "collapse": "collapse"},
@@ -322,6 +330,7 @@ HARMLESS_UTILITIES = {
     "break-words",
     "fixed",
     "flex-1",
+    "flex-auto",
     "flex-wrap",
     "font-bold",
     "font-medium",
@@ -332,27 +341,31 @@ HARMLESS_UTILITIES = {
     "list-decimal",
     "list-disc",
     "list-none",
+    "no-underline",
     "outline-hidden",
     "relative",
     "rounded",
     "self-stretch",
+    "shrink-0",
     "sr-only",
     "static",
+    "transition",
     "truncate",
     "underline",
     "uppercase",
 }
 HARMLESS_UTILITY_FAMILIES = re.compile(
-    r"-?(basis|bg|border|bottom|col-span|col-start|cursor|divide|focus-visible:outline|gap|h|inset|items|justify|leading"
-    r"|max-h|max-w|mb|min-h|min-w|ml|mt|mx|opacity|outline|overflow|p|pb|pl|pr|pt|px|py|ring|rounded|row-span|row-start"
-    r"|shadow|space-y|text|top|tracking|w|z)-.+"
+    r"-?(basis|bg|border|bottom|col-span|col-start|cursor|divide|duration|focus-visible:outline|gap|grid-cols|h|inset|items|justify|leading|left"
+    r"|max-h|max-w|mb|min-h|min-w|ml|mt|mx|opacity|outline|overflow|p|pb|pl|pr|pt|px|py|ring|rounded|right|row-span|row-start"
+    r"|shadow|space-y|text|top|tracking|transition|w|z)-.+"
 )
 # Classes in the markup that only name an element: no utility and no rule in input.css.
-MARKER_CLASSES = {"feed-row"}
-# A page as rendered: no pointer, focus or print, light scheme, scripting on.
-INACTIVE_VARIANTS = {"hover", "focus", "focus-visible", "focus-within", "active", "group-hover", "print", "dark"}
+MARKER_CLASSES = {"feed-row", "client-list"}
+# A page as rendered: no pointer or focus, light scheme, scripting on; tests of the printout set MEDIUM.
+MEDIUM = "screen"
+INACTIVE_VARIANTS = {"hover", "focus", "focus-visible", "focus-within", "active", "group-hover", "dark"}
 INACTIVE_PSEUDO_CLASSES = {"hover", "focus", "focus-visible", "focus-within", "active"}
-INACTIVE_MEDIA = {"print", "(scripting: none)", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"}
+INACTIVE_MEDIA = {"(scripting: none)", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"}
 
 
 def split_top(text, separator):
@@ -433,6 +446,8 @@ def variant_state(variant, width):
     if variant.removeprefix("max-") in BREAKPOINTS:
         name = variant.removeprefix("max-")
         return width < BREAKPOINTS[name], 1 + list(reversed(BREAKPOINTS)).index(name)
+    if variant == "print":
+        return MEDIUM == "print", 20
     assert variant in INACTIVE_VARIANTS, f"unknown variant {variant!r}"
     return False, 0
 
@@ -467,8 +482,8 @@ def utility(token, prop):
 
 def media_holds(query, width):
     def condition(text):
-        if text in ("screen", "all"):
-            return True
+        if text in ("screen", "print", "all"):
+            return text in (MEDIUM, "all")
         if text in INACTIVE_MEDIA:
             return False
         match = re.fullmatch(r"\((min|max)-width:\s*([\d.]+)(px|rem)\)", text) or re.fullmatch(

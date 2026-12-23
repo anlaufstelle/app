@@ -330,7 +330,7 @@ def _feed_events(facility, start_dt, end_dt, user, include_all, document_type_id
     events = (
         events_qs.exclude(created_via=Event.CreatedVia.TALLY)
         .select_related("document_type", "client", "created_by")
-        .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
+        .order_by("-occurred_at", "-created_at", "-pk")[:FEED_MAX_PER_TYPE]
     )
     groups = build_tally_feed_groups(facility, start_dt, end_dt, user, document_type_id, time_filter=time_filter)
     return [
@@ -360,7 +360,7 @@ def _feed_activities(facility, window, user, include_all):
     activities = (
         activities_qs.select_related("actor", "target_type")
         .prefetch_related(activity_target_prefetch())
-        .order_by("-occurred_at")[:FEED_MAX_PER_TYPE]
+        .order_by("-occurred_at", "-pk")[:FEED_MAX_PER_TYPE]
     )
     items = []
     for activity in activities:
@@ -375,7 +375,7 @@ def _feed_workitems(facility, window):
         workitems_for_read(facility)
         .filter(**window)
         .select_related("client", "assigned_to")
-        .order_by("-created_at")[:FEED_MAX_PER_TYPE]
+        .order_by("-created_at", "-pk")[:FEED_MAX_PER_TYPE]
     )
     return [{"type": "workitem", "occurred_at": wi.created_at, "object": wi} for wi in workitems]
 
@@ -388,7 +388,7 @@ def _feed_bans(facility, window, user, *, exclude_tally=False):
     bans = (
         bans_qs.filter(document_type__system_type="ban", **window)
         .select_related("document_type", "client", "created_by")
-        .order_by("-occurred_at", "-created_at")[:FEED_MAX_PER_TYPE]
+        .order_by("-occurred_at", "-created_at", "-pk")[:FEED_MAX_PER_TYPE]
     )
     return [{"type": "ban", "occurred_at": e.occurred_at, "recorded_at": e.created_at, "object": e} for e in bans]
 

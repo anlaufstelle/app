@@ -1,6 +1,6 @@
 {% load i18n %}
 {# Selection bar (#2946). input.css shows it only while a row is checked; the check page stays. #}
-{# ``sort_hint`` (#3368): sorting this list drops the selection, and the bar says so. #}
+{# Sorting drops the selection, and the bar says so (#3368). #}
 {% if bulk %}
 <form id="{{ bulk.form_id }}" method="post" novalidate action="{% url 'core:list_bulk_review' list_kind=bulk.kind %}" data-list-selbar
       class="list-selection-bar no-print"
@@ -8,7 +8,7 @@
     {% csrf_token %}<input type="hidden" name="return_to" value="{{ bulk.return_to }}">
     <span class="text-sm font-semibold text-ink" aria-live="polite" x-cloak><span x-text="selectionCount"></span> {% trans "ausgewählt" %}</span>
     <button type="reset" @click="clear" class="text-[13px] text-accent underline min-h-[44px] md:min-h-9 hover:no-underline cursor-pointer focus-visible:outline-2 focus-visible:outline-accent">{% trans "Auswahl aufheben" %}</button>
-    <span class="flex-1 basis-56 text-xs text-ink-soft">{% trans "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite." %}{% if sort_hint %} <span id="bulk-{{ bulk.kind }}-sort-hint" data-list-sort-hint>{% trans "Sortieren hebt die Auswahl auf." %}</span>{% endif %}</span>
+    <span class="flex-1 basis-56 text-xs text-ink-soft">{% trans "Gilt für diese Seite. Vor der Ausführung folgt eine Prüfseite." %} <span id="bulk-{{ bulk.kind }}-sort-hint" data-list-sort-hint>{% trans "Sortieren hebt die Auswahl auf." %}</span></span>
     <label class="sr-only" for="bulk-{{ bulk.kind }}-action">{% trans "Sammelaktion" %}</label>
     <select id="bulk-{{ bulk.kind }}-action" name="action" class="min-h-[44px] md:min-h-9 bg-surface border border-subtle rounded-[10px] px-3 text-[13px] text-ink-soft cursor-pointer">
         {% for value, label in bulk.actions %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
