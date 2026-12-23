@@ -432,7 +432,7 @@ fi
 docker compose "${compose_files[@]}" stop cron || exit 1
 docker compose "${compose_files[@]}" up -d db || exit 1
 
-# 2. Backup wiederherstellen — DB plus optional Medien.
+# 2. Backup wiederherstellen — DB und Medien.
 #    restore.sh fuellt eine frische Wiederherstellungs-Datenbank, verifiziert sie
 #    gegen das signierte Manifest, hebt die Revisionen des Mitschauen-Schutzes
 #    ueber die der bisherigen Datenbank (#3098) und schaltet erst danach unter
@@ -452,6 +452,10 @@ docker compose "${compose_files[@]}" up -d db || exit 1
 #    Ein Satz ohne signiertes Manifest wird nicht eingespielt. Bindet der Satz
 #    einen Audit-Anker, verwendet es den eigenen Pfad oder den Compose-Default.
 #    Nur --skip-audit-anchor auf einem Host ohne eigenen Pfad lässt den Anker aus.
+#    Das Medienarchiv (zweites Argument) darf nur fehlen, wenn das Manifest keines
+#    bindet und die Datenbank keine Anhänge enthält; sonst bricht das Skript vor
+#    dem Umschalten ab. Ist nur das Archiv verloren und das Medien-Volume noch da:
+#    --accept-missing-media, siehe disaster-recovery.md § 6, Medienarchiv verloren.
 #    Die Backup-Dateien haben Modus 0600 (Manifest 0640) und gehören dem Konto von backup.sh (im
 #    empfohlenen Setup root): restore.sh als dieser Eigentümer starten (sudo);
 #    Lesen über die Gruppe reicht nicht. Die .env liest das Skript selbst.
@@ -1840,11 +1844,11 @@ Die Karte nennt zusätzlich den **Umfang** des Nachweises (Refs #3342). Er steht
 | „keine Anhänge im Satz“ | `no_attachments` | Die wiederhergestellte Datenbank enthielt keine Anhänge. Die Wiederherstellung von Medien ist damit nicht belegt, auch wenn der Satz ein Medienarchiv ohne Anhänge enthält. |
 | „nicht angegeben“ | – | Der Eintrag wurde ohne `--media-scope` von Hand gesetzt oder ist älter als diese Angabe. Er sagt nichts über Medien aus. |
 
-Hat die Datenbank Anhänge und fehlt das Medienarchiv oder eine der Dateien, endet der Drill mit `FAIL` und schreibt keinen Nachweis.
+Hat die Datenbank Anhänge und fehlt das Medienarchiv oder eine der Dateien, endet der Drill mit `FAIL` und schreibt keinen Nachweis. Eine Option wie `--accept-missing-media` hat der Drill nicht.
 
 Ohne je gelaufenen Drill bleibt das Dashboard auf `unknown`. Manuell nachziehen (z.B. nach einem dokumentierten Out-of-Band-Restore) geht weiterhin:
 
-`--media-scope media_verified` stimmt nur, wenn die wiederhergestellte Datenbank Anhänge enthält und bei diesem Restore zu jedem die Datei aus dem Medienarchiv vorlag; `--media-scope no_attachments` nur, wenn sie keine Anhänge enthält. Eine Wiederherstellung nur der Datenbank ist nur ohne Anhänge zulässig. Wurden die Anhänge nicht abgeglichen, die Option weglassen (Karte: „nicht angegeben“); andere Werte lehnt der Befehl ab.
+`--media-scope media_verified` stimmt nur, wenn die wiederhergestellte Datenbank Anhänge enthält und bei diesem Restore zu jedem die Datei aus dem Medienarchiv vorlag; `--media-scope no_attachments` nur, wenn sie keine Anhänge enthält. Nach `restore.sh --accept-missing-media` mit Anhängen in der Datenbank stimmt keiner der beiden Werte, auch wenn im Medien-Volume keine Datei fehlte: Geprüft wurde kein Medienarchiv ([Ablauf und Nacharbeit](disaster-recovery.md#medienarchiv-verloren-restore-mit---accept-missing-media)). Wurden die Anhänge nicht abgeglichen, die Option weglassen (Karte: „nicht angegeben“); andere Werte lehnt der Befehl ab.
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance \

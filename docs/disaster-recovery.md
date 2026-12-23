@@ -256,6 +256,8 @@ Der gesicherte Vorstand bleibt liegen und wird **nicht** automatisch gelöscht �
 
 Vor dem Medien-Restore `MEDIA_ROOT`, `MEDIA_ROOT_CONTAINER`, den persistenten Mount und den Wurzelnamen des Medienarchivs abgleichen. `restore.sh` vergleicht vor der Bestätigung den effektiven `MEDIA_ROOT` des `maintenance`-Containers mit `MEDIA_ROOT_CONTAINER` und bricht bei Abweichung ab.
 
+Ist das Medienarchiv des Satzes verloren, das Medien-Volume aber noch vorhanden, weiter mit [Medienarchiv verloren](#medienarchiv-verloren-restore-mit---accept-missing-media).
+
 [`restore.sh`](../scripts/ops/restore.sh) verlangt das signierte Manifest des Satzes, authentifiziert es sowie DB und Medien über ihre HMAC-Sidecars, erzwingt Satzkennung, Dump-Hash und den im Manifest gebundenen Medien-Hash (dieselbe Prüflogik nutzt `backup.sh --verify`) und spielt den Dump mit `ON_ERROR_STOP` in einer Transaktion in die Wiederherstellungs-Datenbank ein. Den zeitgleichen HWM prüft es im `maintenance`-Kontext zuerst auf Signatur und Struktur, schreibt ihn dann in eine temporäre Datei im Zielverzeichnis, vergleicht deren Größe und SHA-256 mit der Quelle und aktiviert sie per `mv -f`. Der Drill prüft zusätzlich Satzkennung, DB- und HWM-Hash des Manifests. Medien werden neben `MEDIA_ROOT` in ein Staging-Verzeichnis entpackt. Dort gleicht das Skript für jede Zeile aus `core_attachment` den Sollpfad `<MEDIA_ROOT>/<facility_id>/<storage_filename>` ab; erst danach aktiviert es Staging durch Umbenennen und versucht bei einem fehlgeschlagenen Tausch, den bisherigen Medienbestand zurückzuholen. Scheitert Extraktion, Pfadprüfung oder Tausch vor der erfolgreichen Aktivierung, bleibt der bisherige Medienbestand unangetastet bzw. wird seine Rücknahme versucht; bei einem weiteren Dateisystemfehler sind die genannten aktiven und bisherigen Pfade von Hand zu prüfen. Nach erfolgreicher Aktivierung löscht das Skript den ersetzten Medienbestand; die Rückfallmöglichkeit ist daher keine dauerhafte Sicherungszusage. Auf einem **Bestandssystem** (vorhandene Installation mit Medien) deshalb **vor** dem Restore-Lauf den vorhandenen Medienbestand eigenständig sichern (etwa ein frischer `backup.sh`-Lauf oder ein `tar` von `MEDIA_ROOT_CONTAINER`) — der Restore stellt ausschließlich den Stand des Archivs her. Auf einem fabrikfrischen Host ist das folgenlos, weil dort kein Medienbestand existiert. Die Abschlusszeile `RESTORE-SATZ WIEDERHERGESTELLT: <timestamp>` muss exakt `RESTORE_TIMESTAMP` nennen.
 
 Die Medienprüfungen haben getrennte Aussagen:
@@ -423,6 +425,40 @@ Retention, Audit-Verifikation, Snapshots, Bereinigung und Breach-Erkennung laufe
 
 Danach weiter mit der [Smoke-Verifikation](#7-smoke-verifikation-nach-restore).
 
+### Medienarchiv verloren: Restore mit `--accept-missing-media`
+
+Fehlt zu einem Satz mit Dateianhängen das Medienarchiv, bricht `restore.sh` ab: Verlangt das Manifest das Archiv, schon in der Vorprüfung, sonst nach dem DB-Import und vor dem Umschalten. In beiden Fällen bleibt die bisherige Datenbank aktiv (#3342).
+
+Die Option `--accept-missing-media` ist nur dann richtig, wenn das Archiv **endgültig verloren** ist (auch das Off-Site-Ziel hat keine Kopie) und das **Medien-Volume noch vorhanden** ist. Auf einem fabrikfrischen Host ist das Volume leer: Die Datenbank verweist danach auf Anhänge, die es nicht mehr gibt. Gibt es einen anderen vollständigen Satz, abwägen, ob dessen Stand die bessere Wahl ist.
+
+1. **Vor dem Restore** das Medien-Volume eigenständig sichern (etwa ein `tar` von `MEDIA_ROOT_CONTAINER`). Dateien, die erst nach dem Backup hochgeladen wurden, kennt die wiederhergestellte Datenbank nicht; `cleanup_orphan_storage_files` löscht sie nach dem Start des `cron`-Dienstes.
+2. **Restore ohne zweites Argument** starten. `--yes` allein genügt nicht, auch ein nicht interaktiver Lauf braucht die Option ausdrücklich:
+
+   ```bash
+   sudo ./scripts/ops/restore.sh --yes --accept-missing-media \
+       backups/daily/anlaufstelle_YYYY-MM-DD_HHMMSS.sql.gz.enc || exit 1
+   ```
+
+   Vor dem Umschalten nennt das Skript die Zahl der Anhänge in der wiederhergestellten Datenbank und, wie viele Dateien davon im Medien-Volume fehlen. Konnte es das Volume nicht prüfen, sagt es das. Es schaltet danach ohne weitere Rückfrage um und lässt das Volume unverändert.
+3. **Anhänge prüfen**, nach Schritt 4b und nach den Migrationen aus Schritt 5, aber vor dem Start von `web` und `cron`. Der Lauf entschlüsselt jeden Anhang, ohne Dateien zu ändern, nennt fehlende und unlesbare mit ihrer Kennung und schreibt eine Zeile ins Audit-Log:
+
+   ```bash
+   # Vollständige Compose-Dateiliste in fester Reihenfolge (admin-guide.md § 1).
+   compose_files=(-f docker-compose.prod.yml)
+   [[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+   [[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+   # Let Compose read the complete opt-in list from the environment or .env.
+   if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+       compose_files=()
+   fi
+   docker compose "${compose_files[@]}" run --rm maintenance reencrypt_files --dry-run
+   ```
+
+   Fehlende Dateien lassen sich nur aus einem anderen Backup-Satz zurückholen. Sonst den Verlust im Restore-Protokoll festhalten und die Leitung der betroffenen Einrichtung informieren; ob eine Meldung nach Art. 33 DSGVO nötig ist, klärt der Träger.
+4. **Neues Backup** erstellen (`backup.sh`), sobald der Stack läuft, und prüfen, dass das Medienarchiv dabei ist. Der alte Satz bleibt ohne Archiv.
+
+Die Option hebt nur das Fehlen des Archivs auf. Liegt das Archiv neben dem Dump, verlangt das Skript es als zweites Argument; ein übergebenes Archiv wird mit und ohne Option vollständig geprüft, ein beschädigtes oder unvollständiges führt weiter zum Abbruch. Lassen sich die Anhänge der wiederhergestellten Datenbank nicht lesen oder enthält sie einen ungültigen Anhangpfad, bricht der Lauf auch mit der Option vor dem Umschalten ab. Für den Restore-Nachweis gilt [§ 7](#7-smoke-verifikation-nach-restore): Mit Anhängen passt keiner der beiden Werte von `--media-scope`.
+
 ---
 
 ## 7. Smoke-Verifikation nach Restore
@@ -471,7 +507,7 @@ Ist der Token bewusst nicht gesetzt, gibt es keinen Token-Pfad; dann als **Alter
 
 Für jede benötigte Generation in `ENCRYPTION_KEYS` mindestens einen bereits vor dem Backup damit verschlüsselten Datensatz in der App öffnen und lesbaren Klartext bestätigen. Zusätzlich einen echten Vault-Anhang herunterladen, öffnen und seinen Dateinamen sowie seine Byte-Größe mit den wiederhergestellten DB-Metadaten abgleichen. Die Tabelle führt keine Prüfsumme; der echte Download ist daher unverzichtbar.
 
-**Restore dokumentieren (DSGVO Art. 32 Abs. 1 lit. c):** Nach erfolgreichem Recovery den Wiederherstellungs-Nachweis ins AuditLog schreiben — analog zum Restore-Drill. `--media-scope media_verified` stimmt, wenn `restore.sh` mit dem Medienarchiv durchlief (dabei gleicht es jeden Anhang der wiederhergestellten Datenbank mit dem Archiv ab) und die Datenbank Anhänge enthält; enthält sie keine, stattdessen `no_attachments` angeben. Eine Wiederherstellung nur der Datenbank ist nur ohne Anhänge zulässig.
+**Restore dokumentieren (DSGVO Art. 32 Abs. 1 lit. c):** Nach erfolgreichem Recovery den Wiederherstellungs-Nachweis ins AuditLog schreiben — analog zum Restore-Drill. `--media-scope media_verified` stimmt, wenn `restore.sh` mit dem Medienarchiv durchlief (dabei gleicht es jeden Anhang der wiederhergestellten Datenbank mit dem Archiv ab) und die Datenbank Anhänge enthält; enthält sie keine, stattdessen `no_attachments` angeben. Nach einem Restore mit `--accept-missing-media` und Anhängen in der Datenbank stimmt **keiner** der beiden Werte, auch wenn das Medien-Volume vollständig war: Geprüft wurde kein Medienarchiv. Dann `--media-scope` weglassen (Karte: „nicht angegeben“) und das fehlende Archiv in `--note` nennen.
 
 ```bash
 # Vollständige Compose-Dateiliste in fester Reihenfolge (admin-guide.md § 1).

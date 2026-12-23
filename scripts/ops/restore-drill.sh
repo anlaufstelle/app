@@ -631,12 +631,15 @@ if [[ "$DRILL_FAILED" -eq 0 && "$DRILL_UNDETERMINED" -eq 0 && ${#DRILL_SKIPPED[@
         # from the environment. Known causes and exception names carry none.
         MARK_HINT=" (wahrscheinlich weil der web-Container nicht laeuft oder nicht healthy ist; siehe Runbook)"
         MARK_REASON="unknown (exit code ${MARK_RC})"
+        # A message can span several lines, so take the first line that starts with an
+        # exception name after the last traceback (its frames are indented).
+        MARK_EXCEPTION=$'\n([A-Za-z_][A-Za-z0-9_.]*(Error|Exception|ImproperlyConfigured))(:|\n|$)'
         if [[ "$MARK_ERR" == *"unrecognized arguments: --media-scope"* ]]; then
             MARK_HINT=" (siehe Runbook)"
             MARK_REASON="the image of the web container does not know --media-scope yet; update it and repeat the drill"
         elif [[ "$MARK_ERR" == *"is not running"* ]]; then
             MARK_REASON="the web container is not running"
-        elif [[ "${MARK_ERR##*$'\n'}" =~ ^([A-Za-z_][A-Za-z0-9_.]*(Error|Exception|ImproperlyConfigured))(:|$) ]]; then
+        elif [[ $'\n'"${MARK_ERR##*Traceback (most recent call last):}" =~ $MARK_EXCEPTION ]]; then
             MARK_HINT=" (siehe Runbook)"
             MARK_REASON="the command stopped with ${BASH_REMATCH[1]} (exit code ${MARK_RC})"
         fi

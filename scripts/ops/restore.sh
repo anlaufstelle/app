@@ -5,14 +5,19 @@ set -euo pipefail
 # Stellt verschlüsselte DB- und Medien-Backups wieder her.
 #
 # Verwendung:
-#   $0 [--yes] [--skip-audit-anchor] <db-backup.sql.gz.enc>                       # DB only
-#   $0 [--yes] [--skip-audit-anchor] <db-backup.sql.gz.enc> <media.tar.gz.enc>    # DB + media (Refs #720)
+#   $0 [options] <db-backup.sql.gz.enc>                       # DB only
+#   $0 [options] <db-backup.sql.gz.enc> <media.tar.gz.enc>    # DB + media (Refs #720)
+# Options: --yes, --skip-audit-anchor, --accept-missing-media, --help
 #
 # --yes (or RESTORE_CONFIRM=ja) confirms the destructive restore without a
 # prompt.
 # --skip-audit-anchor explicitly bypasses the Compose anchor default on a
 # host without a custom DJANGO_AUDIT_HWM_PATH. The anchor is neither checked
 # nor restored, so this override does not prove an anchored audit chain.
+# --accept-missing-media explicitly restores a database with attachments although
+# the media archive of the set is lost (Refs #3342). The media volume stays as it
+# is. The option covers only the absence of the archive: one that is passed is
+# checked in full, and such a restore does not prove that media can be restored.
 # Media restore stages data next to /media/media, checks every attachment,
 # then activates it. Archives contain media/... relative to the media parent.
 
@@ -61,21 +66,30 @@ source "${SCRIPT_DIR}/lib/env-file.sh"
 # liegt hinter der Bestaetigung.
 ASSUME_YES=0
 SKIP_AUDIT_ANCHOR=0
+ACCEPT_MISSING_MEDIA=0
+usage() {
+    echo "Usage: $0 [--yes] [--skip-audit-anchor] [--accept-missing-media] <db-backup.sql.gz.enc> [media-backup.tar.gz.enc]"
+    echo "  --yes                   confirm without prompting (alternatively RESTORE_CONFIRM=ja)"
+    echo "  --skip-audit-anchor     restore a set with a bound audit anchor although DJANGO_AUDIT_HWM_PATH"
+    echo "                          is not set; the anchor is then neither checked nor restored"
+    echo "  --accept-missing-media  restore a database with attachments although the media archive of the"
+    echo "                          set is lost; the media volume stays as it is"
+    echo "  --help                  show this help"
+}
 POSITIONAL=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --yes) ASSUME_YES=1; shift ;;
         --skip-audit-anchor) SKIP_AUDIT_ANCHOR=1; shift ;;
+        --accept-missing-media) ACCEPT_MISSING_MEDIA=1; shift ;;
+        --help) usage; exit 0 ;;
         --) shift; POSITIONAL+=("$@"); break ;;
-        --*) echo "ERROR: unknown option: $1 (allowed: --yes, --skip-audit-anchor)" >&2; exit 1 ;;
+        --*) echo "ERROR: unknown option: $1 (allowed: --yes, --skip-audit-anchor, --accept-missing-media, --help)" >&2; exit 1 ;;
         *) POSITIONAL+=("$1"); shift ;;
     esac
 done
 if [[ ${#POSITIONAL[@]} -lt 1 || ${#POSITIONAL[@]} -gt 2 ]]; then
-    echo "Usage: $0 [--yes] [--skip-audit-anchor] <db-backup.sql.gz.enc> [media-backup.tar.gz.enc]"
-    echo "  --yes                confirm without prompting (alternatively RESTORE_CONFIRM=ja)"
-    echo "  --skip-audit-anchor  restore a set with a bound audit anchor although DJANGO_AUDIT_HWM_PATH"
-    echo "                       is not set; the anchor is then neither checked nor restored"
+    usage
     exit 1
 fi
 
@@ -125,7 +139,37 @@ if [[ ! -f "$MANIFEST_FILE" ]]; then
 fi
 echo "Prüfe Integrität und Bindung des Backup-Satzes (Manifest, HMAC)..."
 backup_set_load "$MANIFEST_FILE"
-backup_set_verify_artifacts "$BACKUP_FILE" "$MEDIA_FILE"
+if [[ "$ACCEPT_MISSING_MEDIA" -eq 1 && -n "$MEDIA_FILE" ]]; then
+    echo "HINWEIS: --accept-missing-media hat hier keine Wirkung: Das übergebene Medienarchiv wird vollständig geprüft." >&2
+    ACCEPT_MISSING_MEDIA=0
+fi
+# backup.sh always binds a media archive, so a lost one already fails here. Only
+# the accepted absence lifts that binding; dump, set ID and anchor stay bound.
+BOUND_MEDIA_FILE=""
+if [[ -n "$BACKUP_SET_MEDIA_SHA256" ]]; then
+    BOUND_MEDIA_FILE="$(backup_set_media_path "$BACKUP_FILE")"
+fi
+if [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
+    if [[ -n "$BOUND_MEDIA_FILE" && -e "$BOUND_MEDIA_FILE" ]]; then
+        echo "ERROR: the media archive of this set is not missing; pass it as the second argument: ${BOUND_MEDIA_FILE}" >&2
+        exit 1
+    fi
+    BACKUP_SET_MEDIA_SHA256=""
+fi
+if ! backup_set_verify_artifacts "$BACKUP_FILE" "$MEDIA_FILE"; then
+    # Explain the way out only if the missing archive is the sole reason.
+    if [[ -n "$BOUND_MEDIA_FILE" && ! -f "$MEDIA_FILE" ]] \
+        && BACKUP_SET_MEDIA_SHA256="" backup_set_verify_artifacts "$BACKUP_FILE" 2>/dev/null; then
+        if [[ -e "$BOUND_MEDIA_FILE" ]]; then
+            echo "  The archive is not missing; pass it as the second argument: ${BOUND_MEDIA_FILE}" >&2
+        else
+            echo "  Look for the archive first, also at the off-site destination: ${BOUND_MEDIA_FILE##*/}" >&2
+            echo "  Only if it is lost for good and the media volume still exists, repeat without a second argument" >&2
+            echo "  and with --accept-missing-media (docs/disaster-recovery.md § 6, Medienarchiv verloren). Nothing was changed." >&2
+        fi
+    fi
+    exit 1
+fi
 
 if [[ -n "$MEDIA_FILE" && ! -f "$MEDIA_FILE" ]]; then
     echo "Fehler: Medien-Backup-Datei nicht gefunden: $MEDIA_FILE"
@@ -331,6 +375,8 @@ fi
 if [[ -n "$MEDIA_FILE" ]]; then
     echo "WARNUNG: Der MEDIA_ROOT-Inhalt wird ueberschrieben!"
     echo "Medien-Backup: ${MEDIA_FILE}"
+elif [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
+    echo "WARNUNG: --accept-missing-media gesetzt: Medien werden NICHT wiederhergestellt, das Medien-Volume bleibt unverändert."
 fi
 RESTORE_CONFIRMED=0
 if [[ "$ASSUME_YES" -eq 1 || "${RESTORE_CONFIRM:-}" == "ja" ]]; then
@@ -356,6 +402,10 @@ OLD_DB_KEPT=0
 MEDIA_STAGED=0
 RESTORE_PHASE="preparation"
 RESTORE_COMPLETE=0
+REPEAT_COMMAND="restore.sh --yes"
+if [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
+    REPEAT_COMMAND+=" --accept-missing-media"
+fi
 cleanup_restore_db() {
     if [[ "$SWITCHED" -eq 1 ]]; then
         if [[ "$RESTORE_COMPLETE" -ne 1 ]]; then
@@ -363,7 +413,7 @@ cleanup_restore_db() {
             echo "  database=${POSTGRES_DB}; previous_database=${OLD_DB}" >&2
             echo "  media=${MEDIA_ROOT_CONTAINER}; staging=${MEDIA_STAGE:-none}; previous_media=${MEDIA_OLD:-none}" >&2
             echo "  anchor=${DJANGO_AUDIT_HWM_PATH:-none}; signed_set=${BACKUP_FILE}" >&2
-            echo "  Repeat restore.sh --yes with the same signed DB/media archives after fixing the error; do not start web or cron." >&2
+            echo "  Repeat ${REPEAT_COMMAND} with the same signed DB/media archives after fixing the error; do not start web or cron." >&2
         fi
         return
     fi
@@ -440,6 +490,28 @@ if [[ "$VERIFY_FAILED" -ne 0 ]]; then
 fi
 echo "Verifikation bestanden: Wiederherstellungsstand entspricht dem Manifest."
 
+# Warn before a database with attachments goes live without their archive (Refs
+# #3342). Neither the warning nor the output of the check may name a file or an ID.
+MISSING_MEDIA_ACCEPTED=0
+warn_missing_media() {
+    local rows="$1" total missing counter status=0
+    total=$(wc -l <<<"$rows")
+    counter=$(cat "${SCRIPT_DIR}/lib/count_missing_attachments.py")
+    missing=$("${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$counter" 2>/dev/null <<<"$rows") || status=$?
+    if [[ "$status" -eq 3 ]]; then
+        echo "ERROR: the restored database lists an attachment with an invalid path; not switching over." >&2
+        echo "  --accept-missing-media does not cover this. The previous database stays active." >&2
+        return 1
+    fi
+    echo "WARNUNG: --accept-missing-media: Kein Medienarchiv zum Satz. Anhänge in der wiederhergestellten Datenbank: ${total}." >&2
+    if [[ "$status" -eq 0 && "$missing" =~ ^[0-9]+$ ]]; then
+        echo "  Davon fehlen im vorhandenen Medien-Volume: ${missing}. Der Inhalt der übrigen Dateien wurde nicht geprüft." >&2
+    else
+        echo "  Das vorhandene Medien-Volume wurde nicht geprüft." >&2
+    fi
+    MISSING_MEDIA_ACCEPTED=1
+}
+
 # Medien-Staging (Refs #720): neben dem aktiven App-Pfad entpacken und jede
 # Anhangzeile des WIEDERHERGESTELLTEN Stands gegen das Staging pruefen. Der
 # bisherige Bestand bleibt bis zur Aktivierung unangetastet.
@@ -475,11 +547,18 @@ else
         echo "  The previous database stays active." >&2
         exit 1
     fi
-    if [[ -n "$attachment_rows" ]]; then
+    if [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
+        if [[ -z "$attachment_rows" ]]; then
+            echo "Die wiederhergestellte Datenbank enthält keine Anhänge; das Medienarchiv wird nicht gebraucht."
+        else
+            warn_missing_media "$attachment_rows"
+        fi
+    elif [[ -n "$attachment_rows" ]]; then
         checker=$(cat "${SCRIPT_DIR}/lib/check_attachments.py")
         if ! "${COMPOSE[@]}" run --rm --entrypoint python3 -T maintenance -c "$checker" /dev/null <<<"$attachment_rows"; then
             echo "ERROR: the restored database lists $(wc -l <<<"$attachment_rows") attachment(s), but this backup set has no media archive; not switching over." >&2
             echo "  The previous database stays active. Restore a set that includes the media archive (*_media.tar.gz.enc)." >&2
+            echo "  Only if the archive is lost for good and the media volume still exists, repeat with --accept-missing-media." >&2
             exit 1
         fi
     fi
@@ -559,6 +638,10 @@ fi
 if [[ "$OLD_DB_KEPT" -eq 1 ]]; then
     echo "Bisheriger Datenbankstand gesichert als: ${OLD_DB}"
     echo "  Nach erfolgreicher Abnahme loeschbar: DROP DATABASE \"${OLD_DB}\";"
+fi
+if [[ "$MISSING_MEDIA_ACCEPTED" -eq 1 ]]; then
+    echo "Medien wurden nicht wiederhergestellt: Anhänge prüfen und ein neues Backup erstellen (docs/disaster-recovery.md § 6, Medienarchiv verloren)."
+    echo "  Dieser Lauf belegt keine Wiederherstellung von Medien: mark_restore_verified ohne --media-scope aufrufen."
 fi
 echo "web und cron sind gestoppt. Beachten Sie docs/disaster-recovery.md § 6 Schritt 4b."
 if [[ -n "$HWM_FILE" ]]; then

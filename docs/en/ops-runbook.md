@@ -433,7 +433,7 @@ fi
 docker compose "${compose_files[@]}" stop cron || exit 1
 docker compose "${compose_files[@]}" up -d db || exit 1
 
-# 2. Restore the backup — DB plus optional media.
+# 2. Restore the backup — DB and media.
 #    restore.sh fills a fresh recovery database, verifies it against the signed
 #    manifest, lifts the shoulder-surfing protection revisions above those of
 #    the previous database (#3098) and only then switches over under write
@@ -452,6 +452,10 @@ docker compose "${compose_files[@]}" up -d db || exit 1
 #    A set without a signed manifest is not restored. If the set binds an audit
 #    anchor, it uses the custom path or the Compose default. Only
 #    --skip-audit-anchor on a host without a custom path omits the anchor.
+#    The media archive (second argument) may be left out only if the manifest
+#    binds none and the database has no attachments; otherwise the script stops
+#    before the switch. If only the archive is lost and the media volume still
+#    exists: --accept-missing-media, see disaster-recovery.md.
 #    Backup files use mode 0600 (manifest 0640) and belong to the account of backup.sh (root in
 #    the recommended setup): run restore.sh as that owner (sudo); reading
 #    through the group is not enough. The script reads the .env itself.
@@ -1822,11 +1826,11 @@ The card also names the **scope** of the proof (Refs #3342). It is stored as its
 | “no attachments in the set” | `no_attachments` | The restored database contained no attachments. This does not demonstrate that media can be restored, even if the set includes a media archive without attachments. |
 | “not stated” | – | The entry was set by hand without `--media-scope` or is older than this information. It says nothing about media. |
 
-If the database has attachments and the media archive or one of the files is missing, the drill ends with `FAIL` and writes no proof.
+If the database has attachments and the media archive or one of the files is missing, the drill ends with `FAIL` and writes no proof. The drill has no option like `--accept-missing-media`.
 
 Without a drill ever having run, the dashboard stays at `unknown`. It can still be updated manually (e.g. after a documented out-of-band restore):
 
-`--media-scope media_verified` is correct only if the restored database contains attachments and this restore found the file for each of them in the media archive; `--media-scope no_attachments` only if it contains no attachments. A database-only restore is permitted only without attachments. If the attachments were not compared, leave the option out (card: “not stated”); the command rejects other values.
+`--media-scope media_verified` is correct only if the restored database contains attachments and this restore found the file for each of them in the media archive; `--media-scope no_attachments` only if it contains no attachments. After `restore.sh --accept-missing-media` with attachments in the database, neither value is correct, even if no file was missing from the media volume: no media archive was checked ([procedure and follow-up](disaster-recovery.md#media-archive-lost-restore-with---accept-missing-media)). If the attachments were not compared, leave the option out (card: “not stated”); the command rejects other values.
 
 ```bash
 docker compose -f docker-compose.prod.yml run --rm maintenance \
@@ -3627,4 +3631,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-22 -->
-<!-- source-hash: 102bdd57eeb98448a1b79be7199cb57756bd2b35 -->
+<!-- source-hash: c3b18f4c8f0be1d8afecabf59fd5be9f3b622a53 -->

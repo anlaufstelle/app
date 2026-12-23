@@ -110,6 +110,33 @@ def test_stopped_container_is_named(tmp_path: Path) -> None:
             "Reason: the command stopped with django.db.utils.OperationalError (exit code 1)",
         ),
         (
+            "Traceback (most recent call last):\n"
+            '  File "/app/db.py", line 9, in connect\n'
+            'psycopg.OperationalError: connection failed: connection to server at "10.9.8.7", port 5432 failed\n'
+            "\nThe above exception was the direct cause of the following exception:\n\n"
+            "Traceback (most recent call last):\n"
+            '  File "/app/manage.py", line 22, in <module>\n'
+            'django.db.utils.OperationalError: connection failed: connection to server at "10.9.8.7", port 5432 '
+            "failed: Connection refused\n"
+            "\tIs the server running on that host and accepting TCP/IP connections?\n",
+            "Reason: the command stopped with django.db.utils.OperationalError (exit code 1)",
+        ),
+        (
+            "Traceback (most recent call last):\n"
+            '  File "/app/manage.py", line 22, in <module>\n'
+            "django.core.exceptions.ImproperlyConfigured: two lines\n"
+            "secret.valueError: second line of the message\n",
+            "Reason: the command stopped with django.core.exceptions.ImproperlyConfigured (exit code 1)",
+        ),
+        (
+            "SystemCheckError: System check identified some issues:\n\nERRORS:\n?: secret-value\n",
+            "Reason: the command stopped with SystemCheckError (exit code 1)",
+        ),
+        (
+            'the setting quotes "secret.valueError: x"\n  secret.valueError: x\nand ends here\n',
+            "Reason: unknown (exit code 1)",
+        ),
+        (
             'invalid interpolation format for services.web.environment.API_KEY: "secret-value"\n',
             "Reason: unknown (exit code 1)",
         ),
@@ -122,3 +149,15 @@ def test_reason_is_one_line_without_quoted_values(tmp_path: Path, stderr: str, r
     assert [line.strip() for line in output.splitlines() if "Reason:" in line] == [reason]
     assert "secret" not in output
     assert "5432" not in output
+    assert "10.9.8.7" not in output
+
+
+def test_multi_line_database_error_does_not_blame_the_web_container(tmp_path: Path) -> None:
+    output = _run_step_seven(
+        tmp_path,
+        "Traceback (most recent call last):\n"
+        "django.db.utils.OperationalError: connection failed: Connection refused\n"
+        "\tIs the server running on that host and accepting TCP/IP connections?\n",
+    )
+
+    assert "web-Container nicht laeuft" not in output
