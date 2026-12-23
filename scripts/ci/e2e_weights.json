@@ -26,6 +26,7 @@
   "test_case_event_episode.py": 5.003,
   "test_case_event_goal.py": 5.433,
   "test_case_event_removal_boundary_acceptance.py": 11.4,
+  "test_case_file_frame.py": 37.54,
   "test_case_goal_cards.py": 85.672,
   "test_cases.py": 92.908,
   "test_client_autocomplete_empty.py": 12.327,
@@ -111,6 +112,7 @@
   "test_knowledge_editorial_views.py": 13.951,
   "test_knowledge_markdown_tables.py": 5.16,
   "test_layout.py": 25.478,
+  "test_legal_hold_trash_and_person.py": 9.904,
   "test_list_announcement.py": 18.692,
   "test_list_bulk_actions.py": 11.042,
   "test_list_field_filters.py": 61.1,
@@ -195,6 +197,7 @@
   "test_sw_robustness.py": 38.97,
   "test_sw_update_keeps_unsent_queue.py": 8.973,
   "test_sync_orchestrator.py": 14.586,
+  "test_system_audit_chain.py": 10.506,
   "test_system_compliance.py": 6.358,
   "test_system_compliance_maintenance_results.py": 11.836,
   "test_system_cron_card.py": 8.095,
@@ -208,6 +211,7 @@
   "test_version_footer.py": 2.621,
   "test_workflow_complete.py": 20.853,
   "test_workitem_due_filter.py": 3.674,
+  "test_workitem_due_time.py": 14.351,
   "test_workitem_edit.py": 42.785,
   "test_workitem_inbox_acceptance.py": 34.458,
   "test_workitem_ui.py": 107.326,
@@ -218,18 +222,13 @@
   "test_zeitstrom_events.py": 58.308,
   "test_zeitstrom_filter_bug.py": 3.473,
   "_meta": {
-    "source": "e2e-durations-1.xml, e2e-durations-2.xml, e2e-durations-3.xml, e2e-durations-4.xml, e2e-durations-5.xml, e2e-durations-6.xml, e2e-durations-7.xml, e2e-durations-8.xml, work-elefant M68B 20261213T004658Z-forms.xml and 20261213T004658Z-time.xml, work-elefant AP4 browser-case_goal_cards-1.log.xml, work-elefant AP4 browser-case_contact_actions-4.log.xml, local e2e-probe-3352.xml",
+    "source": "e2e-durations-1.xml, e2e-durations-2.xml, e2e-durations-3.xml, e2e-durations-4.xml, e2e-durations-5.xml, e2e-durations-6.xml, e2e-durations-7.xml, e2e-durations-8.xml, work-elefant M68B 20261213T004658Z-forms.xml and 20261213T004658Z-time.xml, work-elefant AP4 browser-case_goal_cards-1.log.xml, work-elefant AP4 browser-case_contact_actions-4.log.xml, local e2e-probe-3352.xml, local browser-klein3-messung.xml",
     "measured_at": "2026-12-07T10:48:00Z",
     "head": "5b515463fcf77f616f54de8ebe812d27d18f8182",
     "scale": 1.0,
     "fallback": {
       "seconds_per_test": 2.7805,
-      "test_counts": {
-        "test_case_file_frame.py": 3,
-        "test_legal_hold_trash_and_person.py": 1,
-        "test_system_audit_chain.py": 3,
-        "test_workitem_due_time.py": 2
-      }
+      "test_counts": {}
     }
   }
 }

@@ -693,7 +693,8 @@ class TestDomainConceptRetentionAndRls:
             if line.startswith("| Audit-Trail |")
         )
         assert AUDIT_WITHOUT_FACILITY in row
-        assert "unbefristet" in row
+        assert "`AUDITLOG_SYSTEM_RETENTION_MONTHS` (Vorgabe 24 Monate, `0` schaltet die Bereinigung ab)" in row
+        assert "unbefristet" not in row
 
     def test_retention_bullets_name_the_monthly_aggregate_remainder(self):
         """Erasure carries counts to the monthly snapshot, unlike tally undo."""

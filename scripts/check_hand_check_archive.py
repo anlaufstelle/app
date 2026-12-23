@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reject historical release checks in the active hand-check delta."""
+"""Reject historical release checks in the active hand-check delta, German and English."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 STEP = "python scripts/check_hand_check_archive.py"
+# The English file holds excerpts of the German one and has no archive of its own.
+CHECKLISTS = ("hand-checks.md", "en/hand-checks.md")
 
 
 def entries(text: str) -> set[tuple[str, str]]:
@@ -28,26 +30,29 @@ def unreleased(text: str) -> str:
 
 def findings(root: Path) -> list[str]:
     dev = root / "docs/dev"
-    active = unreleased((dev / "hand-checks.md").read_text())
     archived: set[tuple[str, str]] = set()
     archives = sorted(dev.glob("hand-checks-archive-*.md"))
     if not archives:
         return ["Missing hand-check archive"]
     for archive in archives:
         archived.update(entries(archive.read_text()))
-    checks = entries(active)
-    stale = checks & archived
     changelog = (root / "CHANGELOG.md").read_text()
     current_issues = set(re.findall(r"\[#(\d+)\]", unreleased(changelog)))
     releases = re.findall(r"^## \[(?!Unreleased\])[^\n]+\n(.*?)(?=^## |\Z)", changelog, re.M | re.S)
     released_issues = set(re.findall(r"\[#(\d+)\]", "\n".join(releases)))
-    stale.update(
-        (number, body) for number, body in checks if number.removeprefix("#") in released_issues - current_issues
-    )
-    errors = [
-        f"Historical hand-check in [Unreleased]: {number} — {body}"
-        for number, body in sorted(stale, key=lambda entry: (entry[0], entry[1]))
-    ]
+    errors = []
+    for name in CHECKLISTS:
+        if name != CHECKLISTS[0] and not (dev / name).exists():
+            continue
+        checks = entries(unreleased((dev / name).read_text()))
+        stale = checks & archived
+        stale.update(
+            (number, body) for number, body in checks if number.removeprefix("#") in released_issues - current_issues
+        )
+        errors += [
+            f"Historical hand-check in [Unreleased] of {name}: {number} — {body}"
+            for number, body in sorted(stale, key=lambda entry: (entry[0], entry[1]))
+        ]
     if STEP not in (dev / "release-checklist.md").read_text():
         errors.append("Missing hand-check archive guard in release checklist")
     return errors

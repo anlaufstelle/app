@@ -21,7 +21,9 @@ from django.http import JsonResponse
 from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
 from django.views import View
+from django_ratelimit.exceptions import Ratelimited
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import InvalidResponse, ResponseError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from core.services import ops_thresholds
@@ -37,8 +39,10 @@ logger = logging.getLogger(__name__)
 # Refs #3312, #3341: how Django reports a lost database. Any other exception, also
 # another database error such as ``ProgrammingError``, stays visible.
 DATABASE_OUTAGE_ERRORS = (InterfaceError, OperationalError)
-# Refs #3341: how the Redis cache reports that it was lost.
-REDIS_OUTAGE_ERRORS = (RedisConnectionError, RedisTimeoutError)
+# Refs #3341: how the Redis cache reports that it was lost or that it cannot serve
+# the request (memory full, read-only, ...). Errors of the client side such as
+# ``DataError`` are programming errors and stay visible.
+REDIS_CACHE_ERRORS = (RedisConnectionError, RedisTimeoutError, ResponseError, InvalidResponse)
 
 # Refs #796 (C-28) — Schwellen, die einen ``status=degraded`` ausloesen.
 # Refs #1872: konsolidiert — der Wert (unveraendert 48 h) kommt jetzt aus
@@ -379,9 +383,19 @@ def _health_ratelimit(handler):
 
     @wraps(handler)
     def wrapped(request, *args, **kwargs):
+        # Refs #3341: a middleware answers again when the outage starts later in
+        # the same request. That is not another request: keep the first decision.
+        if getattr(request, "health_rate_limit_counted", False):
+            if request.limited:
+                raise Ratelimited()
+            return handler(request, *args, **kwargs)
         try:
             probe(request)
-        except (RedisConnectionError, RedisTimeoutError, ConnectionError, *DATABASE_OUTAGE_ERRORS):
+            request.health_rate_limit_counted = True
+        except Ratelimited:
+            request.health_rate_limit_counted = True
+            raise
+        except (*REDIS_CACHE_ERRORS, ConnectionError, *DATABASE_OUTAGE_ERRORS):
             # Only the limiter probe is recoverable; errors in the view are not retried.
             logger.warning("health: rate-limit cache unavailable", exc_info=True)
             request.health_rate_limit_unavailable = True
@@ -529,10 +543,10 @@ class HealthView(View):
 
             try:
                 smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=cache_alive)
-            except (*DATABASE_OUTAGE_ERRORS, *REDIS_OUTAGE_ERRORS) as exc:
+            except (*DATABASE_OUTAGE_ERRORS, *REDIS_CACHE_ERRORS) as exc:
                 # Refs #3341: the cache can fail after its probe. Report the
                 # outage as JSON instead of an HTML 500 and repeat the checks
-                # without the cache, so the answer stays complete. A lost
+                # without the cache, so the answer stays complete. A failing
                 # Redis counts as in the probe: degraded, not an error.
                 logger.warning("health: cache unavailable during the cached checks", exc_info=True)
                 cache_alive = False
@@ -577,7 +591,7 @@ class HealthView(View):
             try:
                 try:
                     stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
-                except REDIS_OUTAGE_ERRORS:
+                except REDIS_CACHE_ERRORS:
                     # Refs #3341: same fallback as for the cached checks above.
                     logger.warning("health: cache unavailable during the scheduler check", exc_info=True)
                     cache_payload["status"] = "error"

@@ -1271,7 +1271,7 @@ Betroffenenrechte werden durch berechtigte Mitarbeitende bearbeitet. Ein Kliente
 | Maßnahme / Recht | Implementierte Funktion |
 |---|---|
 | Rollen und Kontaktstufen | Kontextbezogene Berechtigungen innerhalb der Einrichtung (§ 9) |
-| Audit-Trail | Append-Only-Protokoll ausgewählter Aktionen; eigene Aufbewahrungsfrist `auditlog_retention_months` je Einrichtung (§ 6), mit dauerhaften Ausnahmen; Einträge ohne Einrichtung (Systemadministration, Anmeldeversuche unter unbekanntem Benutzernamen, installationsweite Lauf-Marker) bleiben unbefristet |
+| Audit-Trail | Append-Only-Protokoll ausgewählter Aktionen; eigene Aufbewahrungsfrist `auditlog_retention_months` je Einrichtung (§ 6), mit dauerhaften Ausnahmen; für Einträge ohne Einrichtung (Systemadministration, Anmeldeversuche unter unbekanntem Benutzernamen, installationsweite Lauf-Marker) gilt die installationsweite Frist `AUDITLOG_SYSTEM_RETENTION_MONTHS` (Vorgabe 24 Monate, `0` schaltet die Bereinigung ab) mit denselben Ausnahmen |
 | Verschlüsselung | Feldverschlüsselung mit Schlüsselrotation |
 | Pseudonymisierung | Pseudonym als Personenidentifikator |
 | Löschfristen | Durchsetzung über `enforce_retention`, Ereignis-Soft-Delete, Vorschlagsprüfung über `RetentionProposal` und Legal Holds |

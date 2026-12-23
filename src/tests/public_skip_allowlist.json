@@ -1507,7 +1507,7 @@
   {
     "nodeid": "src/tests/test_hand_check_archive.py::test_repository_hand_check_delta_is_current",
     "profile": "public",
-    "reason": "Dev documentation is absent from public snapshots",
+    "reason": "docs/dev/ is absent from public snapshots",
     "exclusion": "docs/dev",
     "rationale": "The release strip list excludes docs/dev; this node checks that excluded artifact."
   },

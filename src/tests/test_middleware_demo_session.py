@@ -285,6 +285,27 @@ class TestHealthProbeWithOutageWhileSavingTheSession:
         assert "Cookie" in response["Vary"]
         assert [r.exc_info[0] for r in caplog.records if r.name == "core.middleware.demo_session"] == [error_class]
 
+    def test_probe_counts_once_when_only_saving_fails(self, signed_in_client, ratelimit_enabled):
+        """The view and the outage answer belong to one request (Refs #3341)."""
+        with _lose_database_in_view():
+            statuses = [signed_in_client.get("/health/").status_code for _ in range(121)]
+
+        assert statuses == [503] * 120 + [429]
+
+    def test_probe_counts_once_when_loading_and_saving_fail(self, signed_in_client, ratelimit_enabled):
+        with _database_outage(), _lose_database_in_view():
+            statuses = [signed_in_client.get("/health/").status_code for _ in range(121)]
+
+        assert statuses == [503] * 120 + [429]
+
+    def test_rejected_probe_stays_rejected_when_saving_fails(self, signed_in_client, ratelimit_enabled):
+        """An outage does not turn a rejection by the view into an answer."""
+        for _ in range(120):
+            assert signed_in_client.get("/health/").status_code == 200
+
+        with _lose_database_in_view():
+            assert signed_in_client.get("/health/").status_code == 429
+
     def test_other_pages_keep_failing(self, signed_in_client):
         with _lose_database_in_view(), pytest.raises(OperationalError):
             signed_in_client.get("/start/")

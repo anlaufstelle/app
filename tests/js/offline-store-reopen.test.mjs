@@ -64,7 +64,25 @@ async function rejection(promise) {
     return error;
 }
 
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+// Every wait below is for a state, not for a time: under load an open attempt or the
+// reset after it can take longer than any fixed delay.
+const waitFor = (condition) => vi.waitFor(condition, { interval: 5, timeout: 4000 });
+
+// The failed open is over and the store has reset its handle, so that the next access
+// runs a new open attempt. Until the attempt has settled the handle either still holds
+// the connection or reports the failure.
+const handleReset = () =>
+    waitFor(() => {
+        const db = window.offlineStore.db;
+        expect(failedOpenAttempts).toBeGreaterThan(0);
+        expect(db.isOpen()).toBe(false);
+        expect(db.hasFailed()).toBe(false);
+    });
+
+// A refresh of the tally panel that could not read the local store warns once, in the
+// same step in which it shows the notice.
+const failedRefreshes = () =>
+    console.warn.mock.calls.filter(([message]) => message === "[offline-tally] local state unavailable").length;
 
 beforeEach(() => {
     failedOpenAttempts = 0;
@@ -81,10 +99,10 @@ afterEach(() => {
 describe("local store that failed to open at page load", () => {
     it("rejects the first access and opens the store again on the next one", async () => {
         const store = await bootWithFailingOpen();
-        await settle();
+        await handleReset();
 
         await rejection(store.getMetaValue("probe"));
-        await settle();
+        await handleReset();
 
         failOpen = false;
         await expect(store.getMetaValue("probe")).resolves.toBeNull();
@@ -94,14 +112,14 @@ describe("local store that failed to open at page load", () => {
 
     it("keeps rejecting while the failure persists and recovers afterwards", async () => {
         const store = await bootWithFailingOpen();
-        await settle();
+        await handleReset();
 
         for (let attempt = 0; attempt < 3; attempt += 1) {
             const before = failedOpenAttempts;
             await rejection(store.getMetaValue("probe"));
             // Every access ran a new open attempt that failed again.
             expect(failedOpenAttempts).toBe(before + 1);
-            await settle();
+            await handleReset();
         }
 
         failOpen = false;
@@ -110,12 +128,12 @@ describe("local store that failed to open at page load", () => {
 
     it("lets the autosave read and write paths work again", async () => {
         const store = await bootWithFailingOpen();
-        await settle();
+        await handleReset();
 
         await rejection(store.listDecrypted("meta", () => true));
-        await settle();
+        await handleReset();
         await rejection(store.putEncrypted("drafts", { formKey: "f", data: { a: 1 } }));
-        await settle();
+        await handleReset();
 
         failOpen = false;
         await expect(store.listDecrypted("meta", () => true)).resolves.toEqual([]);
@@ -126,26 +144,32 @@ describe("local store that failed to open at page load", () => {
 
     it("recovers the tally panel through the retry button of the notice", async () => {
         await bootWithFailingOpen();
+        await handleReset();
         window.syncOrchestrator = { requestSync: vi.fn(async () => {}) };
         document.body.innerHTML = `<section id="tally-panel"><div data-testid="tally-row-${TYPE_A}"><span data-testid="tally-count-${TYPE_A}">12</span></div></section>`;
         await import("../../src/static/js/offline-tally.js");
         const ui = window.offlineTallyUi;
-        await settle();
+        // The panel refreshes itself once when the script loads.
+        await waitFor(() => expect(failedRefreshes()).toBe(1));
+        await handleReset();
 
         await ui.refreshOnlinePanel();
         expect(document.querySelectorAll(noticeSelector)).toHaveLength(1);
 
         // A repeated failure keeps the notice, it is neither dropped nor stacked; the
         // click ran a new open attempt that failed again.
+        await handleReset();
         const before = failedOpenAttempts;
+        const refreshesBefore = failedRefreshes();
         document.querySelector(`${noticeSelector} button`).click();
-        await vi.waitFor(() => expect(failedOpenAttempts).toBeGreaterThan(before));
-        await settle();
+        await waitFor(() => expect(failedRefreshes()).toBe(refreshesBefore + 1));
+        expect(failedOpenAttempts).toBeGreaterThan(before);
         expect(document.querySelectorAll(noticeSelector)).toHaveLength(1);
 
+        await handleReset();
         failOpen = false;
         document.querySelector(`${noticeSelector} button`).click();
-        await vi.waitFor(() => expect(document.querySelector(noticeSelector)).toBeNull());
+        await waitFor(() => expect(document.querySelector(noticeSelector)).toBeNull());
         expect(document.querySelector(`[data-testid="tally-count-${TYPE_A}"]`).textContent).toBe("12");
     });
 });

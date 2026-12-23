@@ -11,6 +11,7 @@ from django.core.management import call_command
 from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connections
 from django_ratelimit.exceptions import Ratelimited
 from redis.exceptions import ConnectionError as RedisConnectionError
+from redis.exceptions import DataError, InvalidResponse, OutOfMemoryError, ReadOnlyError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
@@ -27,8 +28,9 @@ def clean_cache():
     caches["default"].clear()
 
 
+@pytest.mark.parametrize("error_class", [RedisConnectionError, OutOfMemoryError, InvalidResponse])
 @pytest.mark.parametrize("authorized", [False, True])
-def test_health_full_decorated_path_survives_rate_limit_cache_outage(rf, settings, authorized):
+def test_health_full_decorated_path_survives_rate_limit_cache_outage(rf, settings, authorized, error_class):
     settings.RATELIMIT_ENABLE = True
     settings.HEALTH_DETAIL_TOKEN = "health-test-token"
     settings.CLAMAV_ENABLED = False
@@ -36,8 +38,8 @@ def test_health_full_decorated_path_survives_rate_limit_cache_outage(rf, setting
     request = rf.get("/health/", **headers)
     backend = caches["default"]
     with (
-        patch.object(backend, "add", side_effect=RedisConnectionError("redis unavailable")),
-        patch.object(backend, "set", side_effect=RedisConnectionError("redis unavailable")),
+        patch.object(backend, "add", side_effect=error_class("redis unavailable")),
+        patch.object(backend, "set", side_effect=error_class("redis unavailable")),
         patch("core.views.health._check_database", return_value=("connected", True)) as database,
         patch("core.views.health._check_encryption_key", return_value="ok"),
         patch("core.views.health._query_runtime_role_posture", return_value=(False, False)),
@@ -78,6 +80,13 @@ def test_health_recovery_reinstates_blocking_rate_limit(rf, ratelimit_enabled):
             assert view(rf.get("/health/")).status_code == 200
         with pytest.raises(Ratelimited):
             view(rf.get("/health/"))
+
+
+def test_health_rate_limit_does_not_hide_programming_errors(rf, settings):
+    settings.RATELIMIT_ENABLE = True
+    with patch.object(caches["default"], "add", side_effect=DataError("programming error")):
+        with pytest.raises(DataError):
+            HealthView.as_view()(rf.get("/health/"))
 
 
 def test_other_rate_limits_still_propagate_backend_failure(rf, settings):
@@ -277,19 +286,32 @@ def test_health_detail_survives_connection_loss_with_real_database_cache(detail_
 @pytest.mark.django_db
 @pytest.mark.parametrize("operations", [("get",), ("add", "set")], ids=["read", "write"])
 @pytest.mark.parametrize("key", ["health:smtp", _BACKUP_SIGNAL_CACHE_KEY, "health:disk_free_pct", "health:stale_jobs"])
-def test_health_detail_does_not_report_programming_errors_as_outage(detail_probe, key, operations):
-    """A programming error at the same place stays visible (Refs #3341)."""
-    with _fail_cache_access(operations, key, TypeError("programming error")):
+@pytest.mark.parametrize("error_class", [TypeError, DataError])
+def test_health_detail_does_not_report_programming_errors_as_outage(detail_probe, key, operations, error_class):
+    """A programming error at the same place stays visible, also a value Redis cannot store (Refs #3341)."""
+    with _fail_cache_access(operations, key, error_class("programming error")):
+        with pytest.raises(error_class, match="programming error"):
+            detail_probe()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("key", ["health:smtp", "health:stale_jobs"])
+@pytest.mark.parametrize("check", ["_check_disk_free_pct", "_check_stale_jobs"])
+def test_late_redis_error_does_not_hide_a_programming_error_in_a_check(detail_probe, key, check):
+    getattr(health, check).side_effect = TypeError("programming error")
+    with _fail_cache_access(("add", "set"), key, OutOfMemoryError("private connection details")):
         with pytest.raises(TypeError, match="programming error"):
             detail_probe()
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("error_class", [RedisConnectionError, RedisTimeoutError])
+@pytest.mark.parametrize(
+    "error_class", [RedisConnectionError, RedisTimeoutError, OutOfMemoryError, ReadOnlyError, InvalidResponse]
+)
 @pytest.mark.parametrize("operations", [("get",), ("add", "set")], ids=["read", "write"])
 @pytest.mark.parametrize("key", ["health:smtp", _BACKUP_SIGNAL_CACHE_KEY, "health:disk_free_pct", "health:stale_jobs"])
 def test_health_detail_answers_late_redis_outage_like_an_early_one(detail_probe, key, operations, error_class):
-    """Redis fails after the cache probe: same answer as when the probe itself fails (Refs #3341)."""
+    """Redis is lost or answers with an error after the cache probe: same answer as before it (Refs #3341)."""
     with _fail_cache_access(("get", "set"), "health:cache_probe", error_class("private connection details")):
         early = detail_probe()
     caches["default"].clear()
