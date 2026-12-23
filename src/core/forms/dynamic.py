@@ -364,7 +364,8 @@ class DynamicDataForm(forms.Form):
         self.facility = facility
         self.file_vault_enabled = facility is None or module_enabled(facility, "file_vault")
         self.document_type = document_type
-        #: Readable values of the edited record, ``None`` for a new one (Refs #3374).
+        #: Decrypted values the form started from; they can include fields the person may
+        #: not see. ``None`` without an edited record: no stored value can be lost (Refs #3374).
         self.stored_values: dict[str, Any] | None = initial_data
         #: Fields the opened page did not offer and that are only asked for if required.
         self.unanswered_fields: set[str] = set()

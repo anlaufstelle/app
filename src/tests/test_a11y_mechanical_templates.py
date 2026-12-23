@@ -170,8 +170,10 @@ def test_offline_client_fields_link_labels_to_unique_controls() -> None:
     event_fields = _source("core/clients/_offline_event_fields.html")
     workitem_fields = _source("core/clients/_offline_workitem_fields.html")
     detail = _source("core/clients/offline_detail.html")
-    assert ":for=\"'offline-create-field-' + field.slug\"" in event_fields
-    assert event_fields.count(":id=\"'offline-create-field-' + field.slug\"") == 5
+    # Refs #3350: the person record shows this loop for a contact and for a task at once.
+    field_id = "'{{ field_prefix|default:'offline-create' }}-field-' + field.slug"
+    assert f':for="{field_id}"' in event_fields
+    assert event_fields.count(f':id="{field_id}"') == 5
     # Refs #2796: the task document type is a labelled field of its own.
     expected_fields = (
         "title",
@@ -192,6 +194,7 @@ def test_offline_client_fields_link_labels_to_unique_controls() -> None:
     assert "wiValues.description" not in workitem_fields
     assert 'with id_prefix="offline-wi-create"' in detail
     assert 'with id_prefix="offline-wi-edit"' in detail
+    assert detail.count('with field_list="taskFields" field_prefix="offline-wi-detail"') == 2
     assert ":for=\"'offline-edit-field-' + field.slug\"" in detail
     assert detail.count(":id=\"'offline-edit-field-' + field.slug\"") == 5
 

@@ -92,7 +92,8 @@
     // current)` extrahiert -- war bereits pure (kein this).
     function initialValue(fieldType, current) {
         if (fieldType === "boolean") {
-            return current === true || current === "true" || current === "1";
+            // "on" comes from a form filled online and stored on the device (Refs #3350).
+            return current === true || ["true", "1", "on"].includes(current);
         }
         if (fieldType === "multi_select") {
             if (Array.isArray(current)) return current.slice();
@@ -109,7 +110,9 @@
         const values = Object.create(null);
         const fields = (documentType?.fields || []).map((field) => {
             const descriptor = fieldDescriptor(field, {data_fields: {}}, fileNote);
-            if (!descriptor.isFile) values[field.slug] = initialValue(field.field_type);
+            if (!descriptor.isFile) {
+                values[field.slug] = initialValue(field.field_type, null);
+            }
             return bindFieldValue(descriptor, values);
         });
         return {fields, values};
@@ -211,6 +214,378 @@
             formData.due_time = wiValues.due_time;
         }
         return formData;
+    }
+
+    // Refs #2720: lastError only ever holds the JSON the replay wrote
+    // (field name -> error codes). Anything else is ignored so neither
+    // input values nor server free text can show up here.
+    function rejectedFieldsText(lastError) {
+        if (typeof lastError !== "string" || !lastError) return "";
+        let parsed;
+        try {
+            parsed = JSON.parse(lastError);
+        } catch (_e) {
+            return "";
+        }
+        if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") return "";
+        const token = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+        const parts = [];
+        for (const field of Object.keys(parsed)) {
+            const codes = parsed[field];
+            if (!token.test(field) || !Array.isArray(codes) || !codes.length) continue;
+            if (codes.some((code) => typeof code !== "string" || !token.test(code))) continue;
+            parts.push(field + " (" + codes.join(", ") + ")");
+        }
+        if (!parts.length) return "";
+        return (document.body.dataset.i18nServerRejected || "Vom Server abgelehnt: {fields}").replace("{fields}", parts.join("; "));
+    }
+
+    // The fields every task has; a type's field of the same name is sent as "detail_<slug>".
+    const TASK_FIELDS = Object.keys(workItemFormData({due_time: ""}));
+
+    function detailName(slug) {
+        return TASK_FIELDS.includes(slug) ? "detail_" + slug : slug;
+    }
+
+    // An unticked checkbox is ``false``, the same as "not filled in"; the text "false" is input.
+    function isFilled(value) {
+        // Old drafts can hold a file marker; it is never sent and carries no input.
+        if (value && typeof value === "object") return Array.isArray(value) && value.length > 0;
+        return ![undefined, null, false].includes(value) && String(value).trim() !== "";
+    }
+
+    // The names of the type's values in a stored task, without the task's own fields.
+    function detailNames(formData) {
+        return Object.keys(formData || {}).filter((name) =>
+            name !== "document_type" && !name.startsWith("_") && !TASK_FIELDS.includes(name));
+    }
+
+    // Slugs hold no underscores, so no field has such a name and the server always refuses it.
+    const PREVIOUS = "__previous";
+
+    // The types the values were entered in, one "<input name>:<field type>" each (Refs #3350).
+    const FIELD_TYPES = "_field_types";
+
+    function fieldTypeList(entries) {
+        return entries.filter(({type}) => type).map(({name, type}) => name + ":" + type);
+    }
+
+    function detailSlug(name) {
+        const field = name.replace(/__previous\d*$/, "");
+        const own = field.startsWith("detail_") ? field.slice("detail_".length) : "";
+        return TASK_FIELDS.includes(own) ? own : field;
+    }
+
+    const CHOICE_TYPES = ["select", "multi_select"];
+    const PLAIN_TYPES = ["text", "textarea", "link", "number", "date", "time"];
+
+    function isCalendarDate(value) {
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(value + "T00:00:00Z") : null;
+        return date !== null && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
+    }
+
+    /*
+     * Refs #3350: whether a field of type ``to`` holds a value entered as
+     * ``from`` without changing it. A date or a number is text as it stands,
+     * but not every text is a number, and a ticked box or an option says
+     * nothing without its field. Mirrors ``_carries`` in workitem_actions.py.
+     */
+    function carriesValue(value, from, to) {
+        if (from === to) return true;
+        if (!PLAIN_TYPES.includes(from)) return false;
+        const text = String(value);
+        if (to === "textarea") return true;
+        if (to === "text") return !/[\r\n]/.test(text);
+        if (from !== "text" && from !== "textarea") return false;
+        if (to === "link") return linkHref(text) !== null;
+        if (to === "number") return /^(?:0|-?[1-9]\d*)$/.test(text) && Number.isSafeInteger(Number(text));
+        if (to === "date") return isCalendarDate(text);
+        if (to === "time") return /^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(text);
+        return false;
+    }
+
+    // The type of a value whose draft does not name it: from before the update.
+    function guessedType(value, field) {
+        if (value === true) return "boolean";
+        if (Array.isArray(value)) return "multi_select";
+        if (field?.isBoolean && ["true", "1", "on"].includes(value)) return "boolean";
+        const offered = field?.options?.some((option) => option.value === value);
+        if (offered) return field.fieldType;
+        return /[\r\n]/.test(String(value)) ? "textarea" : "text";
+    }
+
+    /*
+     * Split the entries of one slug, oldest first, into the value the field
+     * shows and the rest. An entry of the field's own type comes first, so a
+     * value returns once its type does; otherwise the latest suitable one. Of
+     * a selection the options still offered stay, the others go to the rest.
+     */
+    function placeEntries(field, entries) {
+        const typed = entries.map((entry) => ({...entry, type: entry.type || guessedType(entry.value, field)}));
+        const to = field.fieldType;
+        if (!CHOICE_TYPES.includes(to)) {
+            const fits = typed.filter((entry) => carriesValue(entry.value, entry.type, to));
+            const chosen = fits.filter((entry) => entry.type === to).pop() || fits.pop();
+            return {value: chosen?.value, kept: chosen?.kept, rest: typed.filter((entry) => entry !== chosen)};
+        }
+        const offered = new Set(field.options.map((option) => option.value));
+        const picked = new Set();
+        const rest = [];
+        let isKept = false;
+        for (const entry of typed.reverse()) {
+            const options = CHOICE_TYPES.includes(entry.type) ? [].concat(entry.value) : [];
+            const kept = options.filter((option) => offered.has(option));
+            // A single selection takes one option, never a part of several.
+            const takes = to === "multi_select" ? kept : kept.length === 1 && options.length === 1 && !picked.size ? kept : [];
+            takes.forEach((option) => picked.add(option));
+            if (takes.length) isKept ||= entry.kept;
+            const left = takes.length ? options.filter((option) => !takes.includes(option)) : entry.value;
+            if (isFilled(left)) rest.unshift({...entry, value: left});
+        }
+        return {value: to === "multi_select" ? [...picked] : [...picked][0], kept: isKept, rest};
+    }
+
+    /*
+     * Refs #3350: document type and additional fields of a task that has not
+     * been sent yet, shared by the dossier and by the standalone form. The
+     * component supplies ``facility``, ``unsentWorkItem`` (whether the open form
+     * holds such a task), ``workItemErrorId`` and ``wiError``.
+     *
+     * A type or field can go away or change its type while a form is open or a
+     * task waits. A filled value that no field holds any more is then kept in
+     * the draft: the server names it and the person decides. Only a deliberate
+     * change of the document type leaves values behind.
+     */
+    function withWorkItemDetails(component, options = {}) {
+        const {fields, values, prefix} = {
+            fields: "editFields", values: "editValues", prefix: "offline-create-input-", ...options,
+        };
+
+        function show(form, documentType) {
+            const details = emptyDetails(documentType);
+            details.fields.forEach((field, index) => {
+                field.fieldType = documentType.fields[index].field_type;
+                const entries = getFieldValue(form._otherDetails, field.slug);
+                if (!entries) return;
+                const {value, kept, rest} = placeEntries(field, entries);
+                if (value !== undefined) details.values[field.slug] = initialValue(field.fieldType, value);
+                field.isKept = Boolean(kept);
+                // The field exists, but it cannot hold these.
+                form._otherDetails[field.slug] = rest.map((entry) => ({...entry, lost: true}));
+            });
+            for (const entry of Object.values(form._otherDetails).flat()) entry.kept ||= entry.lost;
+            form._shownFields = JSON.stringify(documentType?.fields || []);
+            form[fields] = details.fields;
+            form[values] = details.values;
+        }
+
+        /*
+         * Put the open fields' values aside before other fields are shown.
+         * ``lost``: a value that finds no field has to be sent. ``kept``: that
+         * holds for every later change of the type as well.
+         */
+        function putAside(form, lost, kept = false) {
+            for (const field of form[fields]) {
+                if (field.isFile || !isFilled(field.value)) continue;
+                addEntry(form, field.slug, {
+                    value: field.value, type: field.fieldType,
+                    lost: lost || field.isKept === true, kept: kept || field.isKept === true,
+                });
+            }
+        }
+
+        function addEntry(form, slug, entry) {
+            form._otherDetails[slug] = [...(getFieldValue(form._otherDetails, slug) || []), entry];
+        }
+
+        function focus(form, selector) {
+            const move = () => form.$el?.querySelector?.(selector)?.focus();
+            move();
+            // Fields that were just replaced exist only after the next render.
+            form.$nextTick?.(move);
+        }
+
+        const details = {
+            [fields]: [],
+            [values]: {},
+            workitemDocumentType: "",
+            workitemTypeMissing: false,
+            workitemTypeWithdrawn: false,
+            _taskDraft: {},
+            _openedUnknown: false,
+            // Values by slug that no open field holds, oldest first.
+            _otherDetails: Object.create(null),
+            _shownFields: "[]",
+
+            get workitemDocumentTypes() {
+                return this.facility?.workitemDocumentTypes || [];
+            },
+            get showWorkitemDocumentType() {
+                return this.unsentWorkItem && this.workitemDocumentTypes.length > 0;
+            },
+            // The facility uses types for tasks, but this person may choose none.
+            get workitemTypeForbidden() {
+                return this.unsentWorkItem && !this.workitemDocumentTypes.length &&
+                    this.facility?.workitemTypeRequired === true;
+            },
+            // No copy of the facility on this device, or one from before the choice existed.
+            get workitemTypesUnknown() {
+                return this.unsentWorkItem && !this.workitemDocumentTypes.length &&
+                    typeof this.facility?.workitemTypeRequired !== "boolean";
+            },
+            get offersOnlineDetails() {
+                return !this.showWorkitemDocumentType && !this.workitemTypeForbidden;
+            },
+            // The missing type is reported in the form error line; the choice points to it.
+            get workitemTypeErrorId() {
+                return this.workitemTypeMissing ? this.workItemErrorId : null;
+            },
+            get showKeptDetails() {
+                return this.unsentWorkItem && Object.values(this._otherDetails).flat().some((entry) => entry.lost);
+            },
+
+            clearWorkItemDetails() {
+                this[fields] = [];
+                this[values] = {};
+                this.workitemDocumentType = "";
+                this.workitemTypeMissing = false;
+                this.workitemTypeWithdrawn = false;
+                this._taskDraft = {};
+                this._otherDetails = Object.create(null);
+                this._shownFields = "[]";
+            },
+            // ``draft`` is the form data of a waiting task, empty for a new one.
+            openWorkItemDetails(draft = {}) {
+                this.clearWorkItemDetails();
+                if (!this.unsentWorkItem) return;
+                this._taskDraft = draft || {};
+                this._openedUnknown = this.workitemTypesUnknown;
+                if (this._openedUnknown) return;
+                const types = this.workitemDocumentTypes;
+                const stored = draft?.document_type || "";
+                const selected = types.find((type) => type.pk === stored) || (!stored && types.length === 1 ? types[0] : null);
+                this.workitemDocumentType = selected?.pk || "";
+                // Oldest first: a value of the field's earlier type came before the current one.
+                const recorded = new Map([].concat(this._taskDraft[FIELD_TYPES] || []).map((item) => item.split(":")));
+                const isOlder = (name) => Number(name.includes(PREVIOUS));
+                for (const name of detailNames(this._taskDraft).sort((a, b) => isOlder(b) - isOlder(a))) {
+                    const value = this._taskDraft[name];
+                    if (isFilled(value)) addEntry(this, detailSlug(name), {value, type: recorded.get(name), lost: true});
+                }
+                show(this, selected);
+                if (stored && !selected && !this._usesNoTypes()) this._withdrawWorkItemType();
+            },
+            _usesNoTypes() {
+                return !this.showWorkitemDocumentType && !this.workitemTypeForbidden;
+            },
+            _withdrawWorkItemType() {
+                this.workitemTypeWithdrawn = true;
+                this._reportMissingType();
+            },
+            _reportMissingType() {
+                const texts = document.body.dataset;
+                this.workitemTypeMissing = this.showWorkitemDocumentType;
+                this.wiError = this.workitemTypeForbidden
+                    ? texts.i18nTypeForbidden || "Für Aufgaben steht Ihnen kein Dokumentationstyp zur Verfügung. Die Aufgabe lässt sich deshalb nicht speichern."
+                    : this.workitemTypeWithdrawn
+                        ? texts.i18nTypeWithdrawn || "Der gewählte Dokumentationstyp steht nicht mehr zur Verfügung. Bitte einen anderen wählen. Ihre Angaben bleiben erhalten."
+                        : texts.i18nSelectType || "Bitte einen Dokumentationstyp wählen.";
+            },
+            onWorkitemTypeChange() {
+                this.wiError = "";
+                this.workitemTypeMissing = false;
+                putAside(this, this.workitemTypeWithdrawn, this.workitemTypeWithdrawn);
+                this.workitemTypeWithdrawn = false;
+                show(this, this.workitemDocumentTypes.find((type) => type.pk === this.workitemDocumentType));
+            },
+            // Bring an open form in line with the catalogue that was just read.
+            syncWorkItemTypes() {
+                if (!this.unsentWorkItem || this.workitemTypesUnknown) return;
+                if (this._openedUnknown) {
+                    this.openWorkItemDetails(this._taskDraft);
+                    return;
+                }
+                const types = this.workitemDocumentTypes;
+                const selected = types.find((type) => type.pk === this.workitemDocumentType);
+                if (selected) {
+                    if (JSON.stringify(selected.fields || []) === this._shownFields) return;
+                    putAside(this, true);
+                    show(this, selected);
+                } else if (this._usesNoTypes()) {
+                    // Tasks need no type here any more; filled values have no field either.
+                    putAside(this, true);
+                    if (this.workitemTypeWithdrawn) this.wiError = "";
+                    this.workitemDocumentType = "";
+                    this.workitemTypeWithdrawn = false;
+                    this.workitemTypeMissing = false;
+                    show(this, null);
+                } else if (this.workitemDocumentType) {
+                    this.workitemDocumentType = "";
+                    this._withdrawWorkItemType();
+                } else if (!this.workitemTypeWithdrawn && types.length === 1) {
+                    this.workitemDocumentType = types[0].pk;
+                    show(this, types[0]);
+                }
+            },
+            // The catalogue can change while a form is open: read it once more before saving.
+            async refreshWorkItemTypes() {
+                if (!this.unsentWorkItem) return;
+                const facility = await window.offlineStore?.getOfflineFacility?.();
+                // Without a readable copy the open form keeps the one it was built from.
+                if (facility) this.facility = facility;
+                this.syncWorkItemTypes();
+            },
+            validateTaskDetails() {
+                if (this.workitemTypeForbidden || (this.showWorkitemDocumentType && !this.workitemDocumentType)) {
+                    this._reportMissingType();
+                    if (this.workitemTypeMissing) focus(this, "[data-offline-workitem-document-type]");
+                    return false;
+                }
+                this.workitemTypeMissing = false;
+                for (const field of this[fields]) {
+                    if (!field.isRequired || (!field.isFile && field.value?.length !== 0 && field.value)) {
+                        field.error = "";
+                        continue;
+                    }
+                    field.error = field.isFile
+                        ? this.$root?.dataset.wiFileRequired || "Bitte online speichern."
+                        : this.$root?.dataset.wiFieldRequired || "Dieses Feld ist erforderlich.";
+                }
+                const firstError = this[fields].find((field) => field.error);
+                if (!firstError) return true;
+                focus(this, "[data-testid='" + prefix + CSS.escape(firstError.slug) + "']");
+                return false;
+            },
+            // Every value to store with its input name and its type. A value whose
+            // field holds something else now gets a name of its own. An unticked
+            // box is left out: a field of another type would take "false" as text.
+            _detailEntries() {
+                const shown = new Set(this[fields].map((field) => field.slug));
+                const entries = this[fields].filter((field) => !field.isFile && field.value !== false).map((field) => (
+                    {name: detailName(field.slug), value: field.value, type: field.fieldType}));
+                for (const [slug, others] of Object.entries(this._otherDetails)) {
+                    others.filter((entry) => entry.lost).forEach((entry, index) => {
+                        const suffix = shown.has(slug) || index ? PREVIOUS + (index || "") : "";
+                        entries.push({name: detailName(slug) + suffix, value: entry.value, type: entry.type});
+                    });
+                }
+                return entries;
+            },
+            // The form data to store. ``undefined`` removes a value of the earlier draft.
+            workItemDetailData() {
+                const data = workItemFormData(this.wiValues);
+                if (!this.unsentWorkItem || this.workitemTypesUnknown) return data;
+                for (const name of detailNames(this._taskDraft)) data[name] = undefined;
+                const entries = this._detailEntries();
+                for (const {name, value} of entries) data[name] = value;
+                // Lets a later correction and the server recognise a field whose type changed.
+                data[FIELD_TYPES] = fieldTypeList(entries);
+                data.document_type = this.workitemDocumentType || undefined;
+                return data;
+            },
+        };
+        // Descriptors, not a spread: the getters have to stay live.
+        return Object.defineProperties(component, Object.getOwnPropertyDescriptors(details));
     }
 
     function validateWorkItemForm(values, root, focus = true) {
@@ -472,6 +847,8 @@
         workItemFormState: workItemFormState,
         workItemFormData: workItemFormData,
         validateWorkItemForm: validateWorkItemForm,
+        rejectedFieldsText: rejectedFieldsText,
+        withWorkItemDetails: withWorkItemDetails,
         wallClockStatus: wallClockStatus,
         isAmbiguousWallClock: (value, zone) => wallClockStatus(value, zone) === "ambiguous",
         checkEventWallClock: checkEventWallClock,

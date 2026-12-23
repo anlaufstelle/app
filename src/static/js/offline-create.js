@@ -316,7 +316,8 @@
         // GESAMTE Form ausgeblendet (Assistenz-Hinweis), weil ein trotzdem
         // gequeuetes Assistant-WorkItem gegen den StaffRequiredMixin-Create-View
         // zu 403 "revoked" replayt (Risiko #7 der Design-Spec).
-        Alpine.data("offlineWorkItemCreate", () => ({
+        // Document type and additional fields come from withWorkItemDetails (Refs #3350).
+        Alpine.data("offlineWorkItemCreate", () => window.offlineFormFields.withWorkItemDetails({
             ...saveResultState,
             editPk: window.URL_PATTERNS?.WORKITEM_EDIT.test(window.location.pathname)
                 ? window.location.pathname.split("/")[2].toLowerCase()
@@ -340,10 +341,7 @@
             // WorkItemForm-Felder flach (Feldnamen wie im Server-Form); das
             // geteilte Partial _offline_workitem_fields.html bindet an wiValues.*.
             wiValues: {},
-            workitemDocumentType: "",
-            workitemTypeMissing: false,
-            editFields: [],
-            editValues: {},
+            workItemErrorId: "offline-workitem-create-error",
             wiError: "",
             wiValidationActive: false,
             validateWorkItem() {
@@ -377,10 +375,7 @@
                         this.facility = await store.getOfflineFacility();
                     }
                     this.clientsEnabled = await store?.allowsCachedClients?.() ?? true;
-                    if (this.creating && this.workitemDocumentTypes.length === 1) {
-                        this.workitemDocumentType = this.workitemDocumentTypes[0].pk;
-                        this.onWorkitemTypeChange();
-                    }
+                    if (this.creating) this.openWorkItemDetails();
                     this.moduleDisabled = Array.isArray(this.facility?.features) && !this.facility.features.includes("workitems");
                     if (this.moduleDisabled) {
                         this.loading = false;
@@ -425,44 +420,9 @@
                 return client ? `/workitems/new/?${new URLSearchParams({ client })}` : "/workitems/new/";
             },
 
-            get workitemDocumentTypes() {
-                return this.facility?.workitemDocumentTypes || [];
-            },
-            get showWorkitemDocumentType() {
-                return this.creating && this.workitemDocumentTypes.length > 0;
-            },
-            // The missing type is reported in the form error line; the choice points to it.
-            get workitemTypeErrorId() {
-                return this.workitemTypeMissing ? "offline-workitem-create-error" : null;
-            },
-            onWorkitemTypeChange() {
-                this.wiError = "";
-                this.workitemTypeMissing = false;
-                const selected = this.workitemDocumentTypes.find((type) => type.pk === this.workitemDocumentType);
-                const details = window.offlineFormFields.emptyDetails(selected);
-                this.editFields = details.fields;
-                this.editValues = details.values;
-            },
-            validateTaskDetails() {
-                this.workitemTypeMissing = this.showWorkitemDocumentType && !this.workitemDocumentType;
-                if (this.workitemTypeMissing) {
-                    this.wiError = document.body.dataset.i18nSelectType;
-                    this.$el.querySelector("[data-offline-workitem-document-type]")?.focus();
-                    return false;
-                }
-                for (const field of this.editFields) {
-                    if (!field.isRequired || (!field.isFile && field.value?.length !== 0 && field.value)) {
-                        field.error = "";
-                        continue;
-                    }
-                    field.error = field.isFile
-                        ? this.$root?.dataset.wiFileRequired || "Bitte online speichern."
-                        : this.$root?.dataset.wiFieldRequired || "Dieses Feld ist erforderlich.";
-                }
-                const firstError = this.editFields.find((field) => field.error);
-                if (!firstError) return true;
-                this.$el.querySelector("[data-testid='offline-create-input-" + CSS.escape(firstError.slug) + "']")?.focus();
-                return false;
+            // Not known to the server yet, so the type can still be chosen.
+            get unsentWorkItem() {
+                return this.creating || this.workitem?.was_new === true;
             },
 
             get editing() {
@@ -484,6 +444,8 @@
             },
             prefillEdit() {
                 Object.assign(this, window.offlineFormFields.workItemFormState(this.workitem));
+                this.wiError = window.offlineFormFields.rejectedFieldsText(this.workitem.last_error);
+                this.openWorkItemDetails(this.workitem.draft);
             },
 
             // ── Staff+-Gate ─────────────────────────────────────────────────
@@ -524,11 +486,13 @@
             },
             get canEditWorkItem() {
                 const task = this.workitem;
-                return task?.can_edit === true && !task.active_legal_hold && !task.statusChange &&
-                    !["conflict", "dead"].includes(task.localStatus);
+                return task?.can_edit === true && !task.active_legal_hold && !this.showConflictLink;
             },
             get showConflictLink() {
-                return this.workitem?.statusChange || ["conflict", "dead"].includes(this.workitem?.localStatus);
+                const task = this.workitem;
+                // A refused new task can be corrected here if the refusal names a field (Refs #3350).
+                return task?.statusChange || task?.localStatus === "conflict" ||
+                    (task?.localStatus === "dead" && !(task.was_new && task.can_edit));
             },
             get protectedRecord() {
                 return this.requestedClientHeld || this.workitem?.active_legal_hold === true;
@@ -554,6 +518,7 @@
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
+                    await this.refreshWorkItemTypes();
                     if (!this.validateWorkItem() || !this.validateTaskDetails()) {
                         this.saved = false;
                         return;
@@ -562,14 +527,7 @@
                     // optional; replayNewWorkItem laesst `client` dann weg).
                     // KEIN Online-Dispatch hier: der Startup-Drain repliziert
                     // beim naechsten Online-Kontakt.
-                    const values = window.offlineFormFields.workItemFormData(this.wiValues);
-                    if (this.showWorkitemDocumentType) {
-                        const details = window.offlineFormFields.buildFormData(this.editFields, this.editValues);
-                        for (const [slug, value] of Object.entries(details)) {
-                            values[Object.hasOwn(values, slug) ? "detail_" + slug : slug] = value;
-                        }
-                        values.document_type = this.workitemDocumentType;
-                    }
+                    const values = this.workItemDetailData();
                     let record;
                     if (this.editing) {
                         const task = this.workitem;
@@ -597,11 +555,9 @@
                 this.saved = false;
                 this.wiValidationActive = false;
                 this.wiError = "";
-                this.workitemTypeMissing = false;
                 this.clientPk = "";
                 Object.assign(this, window.offlineFormFields.workItemFormState());
-                this.workitemDocumentType = this.workitemDocumentTypes.length === 1 ? this.workitemDocumentTypes[0].pk : "";
-                this.onWorkitemTypeChange();
+                this.openWorkItemDetails();
             },
         }));
     });

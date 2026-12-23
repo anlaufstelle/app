@@ -45,7 +45,7 @@ from core.views._offline_replay import OFFLINE_REPLAY_RESULT_HEADER, OFFLINE_REP
 pytestmark = pytest.mark.django_db
 
 REPLAY_HEADERS = {"HTTP_X_OFFLINE_REPLAY": "2", "HTTP_ACCEPT": "application/json"}
-#: Proposed input: one entry per field the form offered, and an empty one so that
+#: Input of every edit form: one entry per field the form offered, and an empty one so that
 #: a form without any field is told apart from an older client.
 OFFERED = "_offered_fields"
 STORED = "Synthetic value 4711"

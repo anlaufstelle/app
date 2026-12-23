@@ -96,6 +96,23 @@
         return values;
     }
 
+    const INPUT_TYPES = {url: "link", number: "number", date: "date", time: "time"};
+
+    // The field type an input stands for (Refs #3350). Only a yes/no box has no value of its own.
+    function fieldType(input) {
+        if (input.type === "checkbox") return input.hasAttribute("value") ? "multi_select" : "boolean";
+        if (input.matches("select")) return input.multiple ? "multi_select" : "select";
+        return input.matches("textarea") ? "textarea" : INPUT_TYPES[input.type] || "text";
+    }
+
+    // What the offline form records too: a field can change its type before the transfer.
+    function addFieldTypes(form, data) {
+        for (const name of new Set(data.keys())) {
+            const input = form.querySelector(`[name="${CSS.escape(name)}"]`);
+            if (input) data.append("_field_types", name + ":" + fieldType(input));
+        }
+    }
+
     async function save(form, data, state, fingerprint, saveAndContinue) {
         const isEvent = form.dataset.liveOfflineCreate === "event";
         const client = data.get("client") || "";
@@ -124,6 +141,8 @@
                 for (const key of ["document_type", "occurred_at", "occurred_at_fold", "case"]) data.delete(key);
                 record = await window.offlineEdit.markEventNew(client, type, takeFormData(data), options);
             } else {
+                // Only a document type brings fields whose type can change.
+                if (type) addFieldTypes(form, data);
                 record = await window.offlineEdit.markWorkItemNew(client, takeFormData(data));
             }
             state.pk = record?.pk;

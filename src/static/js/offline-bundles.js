@@ -392,6 +392,16 @@
         return Boolean(r && r.data && r.data.kind === "workitem");
     }
 
+    // The replay stores field names with error codes; "{}" names nothing to correct.
+    function _namesFields(lastError) {
+        try {
+            const fields = JSON.parse(lastError);
+            return fields !== null && typeof fields === "object" && Object.keys(fields).length > 0;
+        } catch (_e) {
+            return false;
+        }
+    }
+
     /*
      * Refs #1398 (P3): Einen dekryptierten WorkItem-``events``-Record in die
      * kanonische WorkItem-Anzeige-Form bringen (Spiegel von
@@ -407,6 +417,11 @@
     function normalizeOfflineWorkItemRecord(r) {
         const data = r.data || {};
         const fd = data.formData || {};
+        const wasNew = r.localStatus === "new" || data.wasNew === true;
+        // Refs #3350: a refused new task can be corrected if the refusal names a field.
+        const correctable = wasNew
+            ? r.localStatus === "dead" && data.deadReason === "invalid" && _namesFields(data.lastError)
+            : data.canEdit === true;
         return {
             pk: r.pk,
             title: fd.title || "",
@@ -422,8 +437,10 @@
             assigned_to_pk: fd.assigned_to || "",
             updated_at: data.expectedUpdatedAt || "",
             localStatus: r.localStatus || "clean",
-            // A re-edited local creation has no server record to correct after rejection.
-            can_edit: data.canEdit === true && data.wasNew !== true,
+            can_edit: correctable,
+            was_new: wasNew,
+            // Type and additional fields of a task the server does not know yet.
+            draft: wasNew ? fd : null,
             deadReason: data.deadReason || "",
             // Refs #2720: rejected field names + codes for the correction form.
             last_error: data.lastError || "",
@@ -1370,6 +1387,8 @@
         const envelope = await crypto.encryptPayload({
             document_types: bundle.document_types || [],
             workitem_document_types: bundle.workitem_document_types || [],
+            // Refs #3350: stays undefined for a bundle that does not say it.
+            workitem_document_type_required: bundle.workitem_document_type_required,
             assignable_users: bundle.assignable_users,
             features: bundle.features || null,
             navigation: bundle.navigation || null,
@@ -1449,6 +1468,7 @@
             lastSynced: row.lastSynced,
             documentTypes: envelope.document_types || [],
             workitemDocumentTypes: envelope.workitem_document_types || [],
+            workitemTypeRequired: envelope.workitem_document_type_required,
             assignableUsers: envelope.assignable_users,
             features: envelope.features || null,
             navigation: envelope.navigation || null,

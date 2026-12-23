@@ -19,6 +19,8 @@
      data-testid="offline-client-view"
      data-i18n-yes="{% trans 'Ja' %}"
      data-i18n-no="{% trans 'Nein' %}"
+     data-wi-field-required="{% trans 'Dieses Feld ist erforderlich.' %}"
+     data-wi-file-required="{% trans 'Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten.' %}"
      data-wi-title-required="{% trans 'Bitte einen Titel angeben.' %}"
      data-wi-title-too-long="{% trans 'Der Titel darf höchstens 200 Zeichen enthalten.' %}"
      data-wi-reminder-after-due="{% trans 'Die Erinnerung muss vor oder am Fälligkeitstag liegen.' %}"
@@ -250,10 +252,11 @@
                             <p class="text-sm text-ink" role="status" data-testid="offline-held-draft">{{ hold_draft_notice }}</p>
                         </template>
                         <fieldset class="min-w-0 space-y-3" :disabled="newTaskHeld">
-                            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-create" %}
+                            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-create" allow_type=True %}
+                            {% include "core/clients/_offline_event_fields.html" with field_list="taskFields" field_prefix="offline-wi-detail" %}
                         </fieldset>
                         <template x-if="wiError">
-                            <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-create-error"></p>
+                            <p id="offline-wi-create-error" role="alert" class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-create-error"></p>
                         </template>
                         <div class="flex gap-2">
                             <button type="submit" x-show="!newTaskHeld" :disabled="saving"
@@ -503,10 +506,11 @@
                                             <p class="text-sm text-ink" role="status" data-testid="offline-held-draft">{{ hold_draft_notice }}</p>
                                         </template>
                                         <fieldset class="min-w-0 space-y-3" :disabled="wi.active_legal_hold">
-                                            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-edit" %}
+                                            {% include "core/clients/_offline_workitem_fields.html" with id_prefix="offline-wi-edit" allow_type=True %}
+                                            {% include "core/clients/_offline_event_fields.html" with field_list="taskFields" field_prefix="offline-wi-detail" %}
                                         </fieldset>
                                         <template x-if="wiError">
-                                            <p class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-edit-error"></p>
+                                            <p id="offline-wi-edit-error" role="alert" class="text-sm text-red-600" x-text="wiError" data-testid="offline-wi-edit-error"></p>
                                         </template>
                                         <div class="flex gap-2">
                                             <button type="submit" x-show="!wi.active_legal_hold" :disabled="saving"

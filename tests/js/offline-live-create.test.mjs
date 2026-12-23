@@ -65,6 +65,34 @@ it("does not take the list of offered fields into a new entry", async () => {
     expect(markWorkItemNew).toHaveBeenCalledWith("", {title: "Draft", note: "Text"});
 });
 
+it("records the field types of a task with a document type", async () => {
+    // A field can change its type before the transfer (Refs #3350).
+    Object.defineProperty(navigator, "onLine", {configurable: true, value: false});
+    document.body.innerHTML = `<form data-live-offline-create="workitem" data-local-saved="Saved">
+        <input name="title" value="Draft">
+        <select name="document_type"><option value="type-1" selected>Request</option></select>
+        <input name="short" value="Text"><textarea name="long">Text</textarea>
+        <input type="number" name="count" value="05"><input type="date" name="day" value="2026-12-24">
+        <input type="time" name="hour" value="14:30"><input type="url" name="address" value="https://example.org/a">
+        <input type="checkbox" name="consent" checked><input type="checkbox" name="declined">
+        <input type="checkbox" name="topics" value="a" checked><input type="checkbox" name="topics" value="b" checked>
+        <select name="one"><option value="a" selected>A</option></select>
+        <p role="status" data-live-offline-status></p>
+    </form>`;
+    const markWorkItemNew = vi.fn().mockResolvedValue({pk: "queued-task"});
+    window.offlineEdit = { markWorkItemNew };
+
+    submitForm(document.querySelector("form"));
+
+    await vi.waitFor(() => expect(markWorkItemNew).toHaveBeenCalledTimes(1));
+    const [, values] = markWorkItemNew.mock.calls[0];
+    expect(values).toMatchObject({consent: "on", topics: ["a", "b"], count: "05"});
+    expect(values._field_types).toEqual([
+        "title:text", "document_type:select", "short:text", "long:textarea", "count:number", "day:date", "hour:time",
+        "address:link", "consent:boolean", "topics:multi_select", "one:select",
+    ]);
+});
+
 function eventForm({timeZone = null, occurredAt}) {
     const zone = timeZone ? ` data-app-timezone="${timeZone}"` : "";
     document.body.innerHTML = `<form data-live-offline-create="event"${zone} data-local-saved="Saved"

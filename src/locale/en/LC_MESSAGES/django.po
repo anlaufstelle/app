@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 07:09+0100\n"
+"POT-Creation-Date: 2026-12-23 08:06+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -17740,6 +17740,22 @@ msgstr "Offline entry is unavailable."
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Bitte einen Dokumentationstyp wählen."
 msgstr "Select a document type."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Der gewählte Dokumentationstyp steht nicht mehr zur Verfügung. Bitte einen anderen wählen. Ihre Angaben bleiben erhalten."
+msgstr "The selected document type is no longer available. Select another one. Your entries are kept."
+
+#: src/templates/core/clients/_offline_workitem_fields.html src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Für Aufgaben steht Ihnen kein Dokumentationstyp zur Verfügung. Die Aufgabe lässt sich deshalb nicht speichern."
+msgstr "No document type is available to you for tasks. The task therefore cannot be saved."
+
+#: src/templates/core/clients/_offline_workitem_fields.html
+msgid "Auf diesem Gerät fehlen die Dokumentationstypen für Aufgaben. Verlangt der Server eine Auswahl, bleibt die Aufgabe hier gespeichert und Sie wählen den Typ nach."
+msgstr "The document types for tasks are missing on this device. If the server requires a choice, the task stays stored here and you select the type afterwards."
+
+#: src/templates/core/clients/_offline_workitem_fields.html
+msgid "Für einige Ihrer Angaben gibt es hier kein Feld mehr. Sie bleiben im Entwurf. Nimmt der Server sie nicht an, steht die Aufgabe unter „Nicht übertragbar“; dort können Sie sie exportieren oder ohne diese Angaben senden."
+msgstr "There is no longer a field here for some of your entries. They stay in the draft. If the server does not accept them, the task is listed under “Non-transferable”; there you can export it or send it without these entries."
 
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Offline-Editor nicht verfügbar."

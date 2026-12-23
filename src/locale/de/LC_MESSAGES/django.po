@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 07:09+0100\n"
+"POT-Creation-Date: 2026-12-23 08:06+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -17826,6 +17826,22 @@ msgstr "Offline-Erfassung nicht verfügbar."
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Bitte einen Dokumentationstyp wählen."
 msgstr "Bitte einen Dokumentationstyp wählen."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Der gewählte Dokumentationstyp steht nicht mehr zur Verfügung. Bitte einen anderen wählen. Ihre Angaben bleiben erhalten."
+msgstr "Der gewählte Dokumentationstyp steht nicht mehr zur Verfügung. Bitte einen anderen wählen. Ihre Angaben bleiben erhalten."
+
+#: src/templates/core/clients/_offline_workitem_fields.html src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid "Für Aufgaben steht Ihnen kein Dokumentationstyp zur Verfügung. Die Aufgabe lässt sich deshalb nicht speichern."
+msgstr "Für Aufgaben steht Ihnen kein Dokumentationstyp zur Verfügung. Die Aufgabe lässt sich deshalb nicht speichern."
+
+#: src/templates/core/clients/_offline_workitem_fields.html
+msgid "Auf diesem Gerät fehlen die Dokumentationstypen für Aufgaben. Verlangt der Server eine Auswahl, bleibt die Aufgabe hier gespeichert und Sie wählen den Typ nach."
+msgstr "Auf diesem Gerät fehlen die Dokumentationstypen für Aufgaben. Verlangt der Server eine Auswahl, bleibt die Aufgabe hier gespeichert und Sie wählen den Typ nach."
+
+#: src/templates/core/clients/_offline_workitem_fields.html
+msgid "Für einige Ihrer Angaben gibt es hier kein Feld mehr. Sie bleiben im Entwurf. Nimmt der Server sie nicht an, steht die Aufgabe unter „Nicht übertragbar“; dort können Sie sie exportieren oder ohne diese Angaben senden."
+msgstr "Für einige Ihrer Angaben gibt es hier kein Feld mehr. Sie bleiben im Entwurf. Nimmt der Server sie nicht an, steht die Aufgabe unter „Nicht übertragbar“; dort können Sie sie exportieren oder ohne diese Angaben senden."
 
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Offline-Editor nicht verfügbar."

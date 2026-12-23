@@ -136,6 +136,29 @@ def _server_workitem_field(e2e_env, wi_pk, field):
 # Browser-Helfer (Muster aus test_offline_edit_conflict.py)
 
 
+def _seed_task_types(e2e_env, count=2):
+    """Additional active task types of the Hauptstelle, each with one required text field (Refs #3350)."""
+    suffix = uuid.uuid4().hex[:6]
+    script = (
+        "from core.models import DocumentType, DocumentTypeField, Facility, FieldTemplate\n"
+        "f = Facility.objects.get(name='Hauptstelle')\n"
+        f"for n in range({count}):\n"
+        f"    t = DocumentType.objects.create(facility=f, entity_type='workitem', name=f'E2E task {suffix} {{n}}')\n"
+        f"    v = FieldTemplate.objects.create(facility=f, name=f'e2e-{suffix}-{{n}}', field_type='text',"
+        " is_required=True)\n"
+        "    DocumentTypeField.objects.create(document_type=t, field_template=v)\n"
+        "    print(t.pk, v.slug)"
+    )
+    return [line.split() for line in _shell(e2e_env, script)[-count:]]
+
+
+def _deactivate_task_types(e2e_env, pks):
+    _shell(
+        e2e_env,
+        f"from core.models import DocumentType; DocumentType.objects.filter(pk__in={pks!r}).update(is_active=False)",
+    )
+
+
 def _cache_bundle(page, client_pk):
     return page.evaluate(
         """async (pk) => {
@@ -213,6 +236,62 @@ class TestOfflineWorkItemCreate:
             assert title in titles, f"neue Aufgabe fehlt serverseitig: {titles!r}"
             assert _server_workitem_assignee(e2e_env, client_pk, title) == "miriam"
         finally:
+            with suppress(Exception):
+                page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+            context.close()
+
+    def test_new_task_with_several_types_arrives_once_with_type_and_details(self, browser, base_url, e2e_env):
+        """Refs #3350: the person record asks for the type and its required field
+        before it stores the task; the server gets both, and only one task."""
+        client_pk = _seed_client(e2e_env)
+        types = _seed_task_types(e2e_env)
+        type_pk, slug = types[1]
+        title = f"Offline-Aufgabe {uuid.uuid4().hex[:6]}"
+        context = browser.new_context(locale="de-DE")
+        page = context.new_page()
+        page.set_default_timeout(30000)
+        try:
+            _do_real_login(page, base_url)
+            assert _cache_bundle(page, client_pk)["ok"]
+            assert page.evaluate("window.offlineStore.revalidateCachedFacility()") in ("refreshed", "not-modified")
+            _open_offline_detail(page, base_url, client_pk)
+
+            _go_offline(page)
+            page.locator("[data-testid='offline-new-workitem-btn']").click()
+            form = page.locator("[data-testid='offline-wi-create-form']")
+            form.wait_for(state="visible", timeout=10000)
+            save = form.locator("[data-testid='offline-wi-create-save']")
+            select = form.locator("[data-offline-workitem-document-type]")
+            field = form.locator(f"[data-testid='offline-wi-detail-input-{slug}']")
+            form.locator("[data-testid='offline-wi-input-title']").fill(title)
+
+            # Neither a missing type nor a missing required field stores the task.
+            save.click()
+            expect(select).to_be_focused()
+            select.select_option(type_pk)
+            expect(field).to_be_visible()
+            save.click()
+            expect(field).to_be_focused()
+            expect(page.locator("[data-testid='workitem-unsynced-badge']")).to_have_count(0)
+            expect(form.locator("[data-testid='offline-wi-input-title']")).to_have_value(title)
+
+            field.fill("Synthetic detail")
+            save.click()
+            page.locator("[data-testid='workitem-unsynced-badge']").first.wait_for(state="visible", timeout=10000)
+
+            _go_online(page)
+            page.locator("[data-testid='workitem-unsynced-badge']").first.wait_for(state="hidden", timeout=20000)
+            page.evaluate("window.offlineEdit.replayAllModifiedEvents()")
+
+            stored = _shell(
+                e2e_env,
+                "from core.models import WorkItem;"
+                f" [print(w.title, w.document_type_id, w.data_json['{slug}'], sep='|')"
+                f" for w in WorkItem.objects.filter(client_id='{client_pk}')]",
+            )
+            assert stored == [f"{title}|{type_pk}|Synthetic detail"]
+        finally:
+            _deactivate_task_types(e2e_env, [pk for pk, _slug in types])
             with suppress(Exception):
                 page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
             context.close()

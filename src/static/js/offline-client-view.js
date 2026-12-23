@@ -31,6 +31,7 @@
         "remind_at",
         "recurrence",
         "assigned_to_pk",
+        "draft",
     ];
     // These refusals keep the draft until the person decides, so the card says why.
     const SHOWN_DEAD_REASONS = ["legal-hold", "field-unavailable"];
@@ -61,7 +62,7 @@
     // laedt die Datei vor diesem Modul.
 
     document.addEventListener("alpine:init", () => {
-        Alpine.data("offlineClientView", () => ({
+        Alpine.data("offlineClientView", () => window.offlineFormFields.withWorkItemDetails({
             loading: true,
             _loadGeneration: 0,
             available: false,
@@ -110,6 +111,16 @@
             // traegt die WorkItemForm-Felder flach (Feldnamen wie im Server-Form).
             workitemsEnabled: true,
             creatingWorkItem: false,
+            // Refs #3350: the facility's catalogue, read again by every load().
+            facility: null,
+            // A task the server does not know yet: its type can still be chosen.
+            get unsentWorkItem() {
+                return this.creatingWorkItem ||
+                    Boolean(this.data?.workitems?.some((wi) => wi.editing && wi.was_new));
+            },
+            get workItemErrorId() {
+                return this.creatingWorkItem ? "offline-wi-create-error" : "offline-wi-edit-error";
+            },
             wiValues: {},
             wiError: "",
             wiValidationActive: false,
@@ -431,6 +442,10 @@
                     if (keepWorkItem) keepWorkItem.editing = true;
                     this.data = cached;
                     this.workitemsEnabled = workitemsEnabled;
+                    // An open form keeps its catalogue if none can be read for a moment.
+                    if (facility || !this.unsentWorkItem) this.facility = facility || null;
+                    if (this.unsentWorkItem) this.syncWorkItemTypes();
+                    else this.clearWorkItemDetails();
                     this._dataKeyEpoch = keyEpoch;
                     this.snapshotAt = cached.generatedAt || (cached.lastSynced ? new Date(cached.lastSynced).toISOString() : "");
                     this.snapshotAtLabel = this.formatTs(this.snapshotAt);
@@ -493,6 +508,8 @@
                 this.wiDates = {};
                 this.wiError = "";
                 this.wiValidationActive = false;
+                this.facility = null;
+                this.clearWorkItemDetails();
             },
             // Refs #2688: epoch of the persisted session key; null when there
             // is none or it cannot be read. A crypto session without keyEpoch
@@ -661,28 +678,8 @@
                 this.editValues = values;
                 this._setEditing(ev.pk);
             },
-            // Refs #2720: lastError only ever holds the JSON the replay wrote
-            // (field name -> error codes). Anything else is ignored so neither
-            // input values nor server free text can show up here.
             _deadFieldErrorText(lastError) {
-                if (typeof lastError !== "string" || !lastError) return "";
-                let parsed;
-                try {
-                    parsed = JSON.parse(lastError);
-                } catch (_e) {
-                    return "";
-                }
-                if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") return "";
-                const token = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-                const parts = [];
-                for (const field of Object.keys(parsed)) {
-                    const codes = parsed[field];
-                    if (!token.test(field) || !Array.isArray(codes) || !codes.length) continue;
-                    if (codes.some((code) => typeof code !== "string" || !token.test(code))) continue;
-                    parts.push(field + " (" + codes.join(", ") + ")");
-                }
-                if (!parts.length) return "";
-                return (document.body.dataset.i18nServerRejected || "Vom Server abgelehnt: {fields}").replace("{fields}", parts.join("; "));
+                return window.offlineFormFields.rejectedFieldsText(lastError);
             },
             cancelEdit() {
                 this._setEditing(null);
@@ -926,12 +923,14 @@
                 this._setEditingWorkItem(null);
                 Object.assign(this, window.offlineFormFields.workItemFormState());
                 this.creatingWorkItem = true;
+                this.openWorkItemDetails();
                 this._focusAfterRender("#offline-wi-create-title");
             },
             cancelCreateWorkItem() {
                 this.creatingWorkItem = false;
                 this.wiValues = {};
                 this.wiError = "";
+                this.clearWorkItemDetails();
                 this._focusAfterRender('[data-testid="offline-new-workitem-btn"]');
             },
             startEditWorkItem(wi) {
@@ -945,11 +944,13 @@
                 this.creatingWorkItem = false;
                 Object.assign(this, window.offlineFormFields.workItemFormState(wi));
                 this._setEditingWorkItem(wi.pk);
+                this.openWorkItemDetails(wi.draft);
             },
             cancelEditWorkItem() {
                 this._setEditingWorkItem(null);
                 this.wiValues = {};
                 this.wiError = "";
+                this.clearWorkItemDetails();
             },
             async saveCreateWorkItem() {
                 if (!this.workitemsEnabled || this.saving || this.newTaskHeld || this.data?.client?.can_create_workitem === false) return;
@@ -960,17 +961,19 @@
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
                     }
-                    if (!this.validateWorkItem()) {
+                    const open = this.creatingWorkItem;
+                    await this.refreshWorkItemTypes();
+                    // The record can be locked or held while the catalogue is read.
+                    if (open !== this.creatingWorkItem || this.newTaskHeld) return;
+                    if (!this.validateWorkItem() || !this.validateTaskDetails()) {
                         this.lastSyncResult = "";
                         return;
                     }
-                    const record = await window.offlineEdit.markWorkItemNew(
-                        this._pk,
-                        window.offlineFormFields.workItemFormData(this.wiValues)
-                    );
+                    const record = await window.offlineEdit.markWorkItemNew(this._pk, this.workItemDetailData());
                     this.lastSyncPk = record.pk;
                     this.creatingWorkItem = false;
                     this.wiValues = {};
+                    this.clearWorkItemDetails();
                     await this.load();
                     if (navigator.onLine && window.offlineEdit.replayModifiedEvent) {
                         const result = await this._replayExclusive(record);
@@ -996,7 +999,10 @@
                         this.wiError = (document.body.dataset.i18nEditorUnavailable || "Offline-Editor nicht verfügbar.");
                         return;
                     }
-                    if (!this.validateWorkItem()) {
+                    const unsent = this.unsentWorkItem;
+                    await this.refreshWorkItemTypes();
+                    if (unsent !== this.unsentWorkItem) return;
+                    if (!this.validateWorkItem() || !this.validateTaskDetails()) {
                         this.lastSyncResult = "";
                         return;
                     }
@@ -1005,7 +1011,7 @@
                     // ``new`` und replayt via /workitems/new/, das ``client`` als
                     // Pflichtfeld braucht (sonst 422-Schleife). Zusaetzlich haengt
                     // das Overlay (r.clientPk === pk) an diesem Feld.
-                    const record = await window.offlineEdit.markWorkItemModified(wi.pk, window.offlineFormFields.workItemFormData(this.wiValues), {
+                    const record = await window.offlineEdit.markWorkItemModified(wi.pk, this.workItemDetailData(), {
                         clientPk: this._pk,
                         expectedUpdatedAt: wi.updated_at || "",
                         canEdit: wi.can_edit === true,
@@ -1013,6 +1019,7 @@
                     this.lastSyncPk = wi.pk;
                     this._setEditingWorkItem(null);
                     this.wiValues = {};
+                    this.clearWorkItemDetails();
                     await this.load();
                     if (record.localStatus === "dead") return;
                     if (navigator.onLine && window.offlineEdit.replayModifiedEvent) {
@@ -1168,6 +1175,6 @@
                 this.lastSyncResult = "discarded";
                 await this.load();
             },
-        }));
+        }, { fields: "taskFields", values: "taskValues", prefix: "offline-wi-detail-input-" }));
     });
 })();

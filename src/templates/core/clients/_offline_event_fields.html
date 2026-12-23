@@ -5,9 +5,11 @@
 {# Field descriptors bind their fixed value property to editValues (Refs #2520). #}
 {# Verhaltensneutral aus offline_detail.html extrahiert (Create-Form-Variante:  #}
 {# FILE-Felder zeigen einen statischen Hinweis, testid-Praefix offline-create). #}
-<template x-for="field in editFields" :key="field.slug">
+{# Refs #3350: field_list and field_prefix let the person record show the fields #}
+{# of a task next to those of a contact, with their own state and element ids. #}
+<template x-for="field in {{ field_list|default:'editFields' }}" :key="field.slug">
     <div>
-        <label :for="'offline-create-field-' + field.slug" class="block text-xs font-medium text-ink-soft mb-1">
+        <label :for="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug" class="block text-xs font-medium text-ink-soft mb-1">
             <span x-text="field.name"></span><template x-if="field.isRequired"><span> *</span></template>
         </label>
         <template x-if="field.isFile">
@@ -15,29 +17,29 @@
         </template>
         <template x-if="field.isPlainInput">
             <input :type="field.inputType" :step="field.inputStep" :pattern="field.inputPattern" {% app_date_attrs "date" seconds=True %} x-model="field.value" :required="field.isRequired"
-                   :id="'offline-create-field-' + field.slug"
-                   :aria-invalid="field.error !== ''" :aria-describedby="'offline-create-field-' + field.slug + '-error'"
+                   :id="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug"
+                   :aria-invalid="field.error !== ''" :aria-describedby="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug + '-error'"
                    :min="field.minValue" :max="field.maxValue"
                    {% stopwatch_attrs %} :data-stopwatch-slug="field.stopwatch"
-                   class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'offline-create-input-' + field.slug">
+                   class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'{{ field_prefix|default:'offline-create' }}-input-' + field.slug">
         </template>
         <template x-if="field.isTextarea">
             <textarea x-model="field.value" :required="field.isRequired" rows="3"
-                      :id="'offline-create-field-' + field.slug"
-                      :aria-invalid="field.error !== ''" :aria-describedby="'offline-create-field-' + field.slug + '-error'"
-                      class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'offline-create-input-' + field.slug"></textarea>
+                      :id="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug"
+                      :aria-invalid="field.error !== ''" :aria-describedby="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug + '-error'"
+                      class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'{{ field_prefix|default:'offline-create' }}-input-' + field.slug"></textarea>
         </template>
         <template x-if="field.isBoolean">
             <input type="checkbox" x-model="field.value" :required="field.isRequired"
-                   :id="'offline-create-field-' + field.slug"
-                   :aria-invalid="field.error !== ''" :aria-describedby="'offline-create-field-' + field.slug + '-error'"
-                   class="rounded border-subtle text-accent" :data-testid="'offline-create-input-' + field.slug">
+                   :id="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug"
+                   :aria-invalid="field.error !== ''" :aria-describedby="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug + '-error'"
+                   class="rounded border-subtle text-accent" :data-testid="'{{ field_prefix|default:'offline-create' }}-input-' + field.slug">
         </template>
         <template x-if="field.isSelect">
             <select x-model="field.value" :required="field.isRequired"
-                    :id="'offline-create-field-' + field.slug"
-                    :aria-invalid="field.error !== ''" :aria-describedby="'offline-create-field-' + field.slug + '-error'"
-                    class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'offline-create-input-' + field.slug">
+                    :id="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug"
+                    :aria-invalid="field.error !== ''" :aria-describedby="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug + '-error'"
+                    class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'{{ field_prefix|default:'offline-create' }}-input-' + field.slug">
                 <option value="">{% trans "— Bitte auswählen —" %}</option>
                 <template x-for="opt in field.options" :key="opt.value">
                     <option :value="opt.value" x-text="opt.label"></option>
@@ -46,9 +48,9 @@
         </template>
         <template x-if="field.isMultiSelect">
             <select multiple x-model="field.value"
-                    :id="'offline-create-field-' + field.slug"
-                    :aria-invalid="field.error !== ''" :aria-describedby="'offline-create-field-' + field.slug + '-error'"
-                    class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'offline-create-input-' + field.slug">
+                    :id="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug"
+                    :aria-invalid="field.error !== ''" :aria-describedby="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug + '-error'"
+                    class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" :data-testid="'{{ field_prefix|default:'offline-create' }}-input-' + field.slug">
                 <template x-for="opt in field.options" :key="opt.value">
                     <option :value="opt.value" x-text="opt.label"></option>
                 </template>
@@ -57,6 +59,6 @@
         <template x-if="field.helpText">
             <p class="mt-1 text-xs text-ink-muted" x-text="field.helpText"></p>
         </template>
-        <p :id="'offline-create-field-' + field.slug + '-error'" class="mt-1 text-sm text-red-600" x-show="field.error" x-text="field.error" role="alert" x-cloak></p>
+        <p :id="'{{ field_prefix|default:'offline-create' }}-field-' + field.slug + '-error'" class="mt-1 text-sm text-red-600" x-show="field.error" x-text="field.error" role="alert" x-cloak></p>
     </div>
 </template>

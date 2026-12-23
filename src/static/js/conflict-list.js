@@ -181,13 +181,16 @@
                     // be changed in this list; "Erneut versuchen" resends it
                     // unchanged. The correction route is the person's offline view,
                     // where the edit form replaces the failed entry. Not offered for
-                    // entries that were never created on the server (re-editing
+                    // events that were never created on the server (re-editing
                     // those would target a missing record), nor for an event whose
                     // stored edit does not carry the server's edit permission (the
                     // person's view would not offer "Bearbeiten" either). Events
                     // and tasks both keep that permission in the stored edit.
-                    item.showEditCorrectionHint =
-                        reason === "invalid" && data.wasNew !== true && data.canEdit === true;
+                    // Refs #3350: a refused new task of a person can be corrected there,
+                    // too, if the refusal names a field.
+                    item.showEditCorrectionHint = reason === "invalid" && (data.wasNew === true
+                        ? isWorkItem && Boolean(r.clientPk) && item.hasFieldErrors
+                        : data.canEdit === true);
                 }
                 return item;
             },
@@ -224,9 +227,10 @@
 
             // Refs #3352: the reason already says what happened, so the name is
             // enough. Task forms send a detail field that shares its key with a
-            // task column as "detail_<key>".
+            // task column as "detail_<key>", and a value whose field changed its
+            // type as "<key>__previous" (Refs #3350).
             _unavailableField(name) {
-                return { key: name, text: name.replace(/^detail_/, "") };
+                return { key: name, text: name.replace(/^detail_/, "").replace(/__previous\d*$/, "") };
             },
 
             _queueItem(q, isDead) {
@@ -301,7 +305,11 @@
                               .sort()
                               .map((slug) => ({ slug: slug, value: formData[slug] }));
                 const fmt = (utils && utils.formatValue) || ((v) => (v == null ? "" : String(v)));
-                return list.map((pair) => pair.slug + ": " + fmt(pair.value)).join("\n");
+                // The recorded field types are for the transfer only (Refs #3350).
+                return list
+                    .filter((pair) => pair.slug !== "_field_types")
+                    .map((pair) => pair.slug + ": " + fmt(pair.value))
+                    .join("\n");
             },
 
             // Refs #1828: gemeinsames Skelett der fuenf Listen-Aktionen —

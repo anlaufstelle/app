@@ -10,6 +10,7 @@ function plain(source) {
         .replace(/{#[\s\S]*?#}/g, "")
         .replace(/{% (?:load|app_date_attrs|stopwatch_attrs)[^%]*%}/g, "")
         .replace(/{% trans (["'])(.*?)\1 %}/g, "$2")
+        .replace(/{{ \w+\|default:'([^']*)' }}/g, "$1")
         .replaceAll("{{ id_prefix }}", "offline-workitem-create");
 }
 

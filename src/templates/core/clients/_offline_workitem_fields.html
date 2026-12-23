@@ -19,7 +19,7 @@
 {% if allow_type %}
 <div x-show="showWorkitemDocumentType" x-cloak>
     <label for="{{ id_prefix }}-document-type" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Dokumentationstyp" %} *</label>
-    <select id="{{ id_prefix }}-document-type" x-model="workitemDocumentType" @change="onWorkitemTypeChange" required
+    <select id="{{ id_prefix }}-document-type" x-model="workitemDocumentType" @change="onWorkitemTypeChange" :required="showWorkitemDocumentType"
             :aria-invalid="workitemTypeMissing" :aria-describedby="workitemTypeErrorId"
             class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink" data-offline-workitem-document-type>
         <option value="">{% trans "– bitte wählen –" %}</option>
@@ -28,6 +28,10 @@
         </template>
     </select>
 </div>
+{# Refs #3350: say before saving what the server would refuse later. #}
+<p x-show="workitemTypeForbidden" x-cloak class="text-sm text-yellow-900 bg-yellow-50 border border-yellow-200 rounded-md px-3 py-2" data-testid="offline-wi-no-type">{% trans "Für Aufgaben steht Ihnen kein Dokumentationstyp zur Verfügung. Die Aufgabe lässt sich deshalb nicht speichern." %}</p>
+<p x-show="workitemTypesUnknown" x-cloak class="text-xs text-ink-muted" data-testid="offline-wi-unknown-types">{% trans "Auf diesem Gerät fehlen die Dokumentationstypen für Aufgaben. Verlangt der Server eine Auswahl, bleibt die Aufgabe hier gespeichert und Sie wählen den Typ nach." %}</p>
+<p x-show="showKeptDetails" x-cloak class="text-xs text-ink-muted" data-testid="offline-wi-kept-values">{% trans "Für einige Ihrer Angaben gibt es hier kein Feld mehr. Sie bleiben im Entwurf. Nimmt der Server sie nicht an, steht die Aufgabe unter „Nicht übertragbar“; dort können Sie sie exportieren oder ohne diese Angaben senden." %}</p>
 {% endif %}
 <div>
     <label for="{{ id_prefix }}-priority" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Priorität" %}</label>
@@ -37,7 +41,7 @@
         <option value="urgent">{% trans "Dringend" %}</option>
     </select>
 </div>
-<p class="text-xs text-ink-muted"{% if allow_type %} x-show="!showWorkitemDocumentType" x-cloak{% endif %}>{% trans "Details können Sie online ergänzen." %}</p>
+<p class="text-xs text-ink-muted"{% if allow_type %} x-show="offersOnlineDetails" x-cloak{% endif %}>{% trans "Details können Sie online ergänzen." %}</p>
 <div>
     <label for="{{ id_prefix }}-due-date" class="block text-xs font-medium text-ink-soft mb-1">{% trans "Zu erledigen bis" %}</label>
     <input id="{{ id_prefix }}-due-date" type="date" {% app_date_attrs "date" seconds=True %} x-model="wiValues.due_date" :min="wiDates.dueMin" :max="wiDates.dueMax"

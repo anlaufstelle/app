@@ -344,9 +344,34 @@ describe("#2720 — correction hint for a rejected edit", () => {
         expect(item({ deadReason: "not-found", canEdit: true }).showEditCorrectionHint).toBe(false);
     });
 
+    it("is shown for a refused new task of a person once the refusal names a field (#3350)", () => {
+        const c = makeComponent();
+        const refused = { kind: "workitem", wasNew: true, deadReason: "invalid", lastError: '{"document_type":["required"]}' };
+        const hint = (row) => c._eventItem({ pk: "wi", clientPk: "person", ...row }, true).showEditCorrectionHint;
+        expect(hint({ data: refused })).toBe(true);
+        expect(hint({ data: refused, clientPk: "" })).toBe(false);
+        expect(hint({ data: { ...refused, lastError: "{}" } })).toBe(false);
+        expect(hint({ data: { ...refused, kind: undefined } })).toBe(false);
+    });
+
     it("is not shown for a conflict entry", () => {
         const c = makeComponent();
         const conflict = c._eventItem({ pk: "ev-c", data: { deadReason: "invalid", canEdit: true } }, false);
         expect(conflict.showEditCorrectionHint).toBe(false);
     });
+});
+
+it("names a value by its field, also after the field changed its type", () => {
+    // Refs #3350: the earlier value is sent beside the field under a name of its own.
+    const names = ["code__previous", "code__previous1", "detail_priority__previous", "detail_priority", "code"];
+    expect(names.map((name) => makeComponent()._unavailableField(name))).toEqual([
+        { key: "code__previous", text: "code" }, { key: "code__previous1", text: "code" },
+        { key: "detail_priority__previous", text: "priority" }, { key: "detail_priority", text: "priority" },
+        { key: "code", text: "code" },
+    ]);
+});
+
+it("exports the values of a task without the recorded field types", () => {
+    const text = makeComponent()._buildNoteText({ code__previous: "desk", _field_types: ["code__previous:text"], title: "Call back" });
+    expect(text).toBe("code__previous: desk\ntitle: Call back");
 });

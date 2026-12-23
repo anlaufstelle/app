@@ -15,6 +15,7 @@ englischen Substrings — sowie ``required`` und den unveränderten Leerwert
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -211,25 +212,25 @@ class TestOfflineFormsPlaceholderIsGerman:
     from a translation, which is why they used to show the raw text
     ``"---------"``."""
 
+    @staticmethod
+    def assert_every_select_starts_with(body, label):
+        blocks = [block.split("</template>")[0] for block in body.split('x-if="field.isSelect"')[1:]]
+        prefixes = [re.search(r"'(offline-[a-z-]+)-input-'", block).group(1) for block in blocks]
+        assert prefixes == ["offline-create", "offline-wi-detail", "offline-edit", "offline-wi-detail"]
+        assert all(f'<option value="">{label}</option>' in block for block in blocks)
+
     def test_offline_client_shell_select_options(self, client):
         """``OfflineClientShellView`` (core/views/offline.py) renders
-        ``offline_detail.html`` with TWO independent ``field.isSelect``
-        blocks: the included capture select from ``_offline_event_fields.html``
-        (comes first in the template) and its own edit select (comes after)."""
+        ``offline_detail.html`` with one ``field.isSelect`` block per form:
+        the capture select from ``_offline_event_fields.html`` for a contact
+        and for a new task (Refs #3350), its own edit select, and the capture
+        select once more for a task that has not been sent yet."""
         response = client.get(reverse("core:offline_client_shell"))
         assert response.status_code == 200
         body = response.content.decode()
         assert ">---------<" not in body
 
-        first = body.index('x-if="field.isSelect"')
-        first_block = body[first : body.index("</template>", first)]
-        assert "offline-create-input-" in first_block
-        assert '<option value="">— Bitte auswählen —</option>' in first_block
-
-        second = body.index('x-if="field.isSelect"', first + 1)
-        second_block = body[second : body.index("</template>", second)]
-        assert "offline-edit-input-" in second_block
-        assert '<option value="">— Bitte auswählen —</option>' in second_block
+        self.assert_every_select_starts_with(body, "— Bitte auswählen —")
 
     def test_offline_event_create_shell_select_options(self, client):
         """``OfflineEventCreateShellView`` renders ``offline_create.html``
@@ -261,15 +262,7 @@ class TestOfflineFormsPlaceholderIsGerman:
         assert ">---------<" not in body
         assert "— Bitte auswählen —" not in body
 
-        first = body.index('x-if="field.isSelect"')
-        first_block = body[first : body.index("</template>", first)]
-        assert "offline-create-input-" in first_block
-        assert '<option value="">— Please select —</option>' in first_block
-
-        second = body.index('x-if="field.isSelect"', first + 1)
-        second_block = body[second : body.index("</template>", second)]
-        assert "offline-edit-input-" in second_block
-        assert '<option value="">— Please select —</option>' in second_block
+        self.assert_every_select_starts_with(body, "— Please select —")
 
     def test_offline_event_create_shell_select_options_are_english_for_en_preferring_user(self, client, staff_user):
         """Same translation check as above, for the standalone event-capture
