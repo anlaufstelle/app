@@ -86,6 +86,7 @@ def _outcome(response, title):
     assert "Entered text" in page
     assert "Test-ID-01" in page
     assert "Ungültige Eingabe." not in page
+    assert page.count(UNAVAILABLE) == 1
     return REFUSED
 
 

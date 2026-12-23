@@ -1341,7 +1341,7 @@ Hat sich eine Episode seit dem Öffnen ihres Bearbeitungsformulars geändert, wi
 
 1. Öffnen Sie die Fall-Detailseite.
 2. Klicken Sie auf **Bearbeiten**.
-3. Ändern Sie Titel, Fallverantwortung, Dokumentationstyp oder dessen Zusatzfelder. Die zugeordnete Person bleibt fest. Wer als fallverantwortlich eingetragen ist, bleibt es auch nach einer Deaktivierung des Kontos, bis Sie die Auswahl ändern.
+3. Ändern Sie Titel, Fallverantwortung, Dokumentationstyp oder dessen Zusatzfelder. Die zugeordnete Person bleibt fest. Wer als fallverantwortlich eingetragen ist, bleibt es auch nach einer Deaktivierung des Kontos oder nach dessen Wechsel in eine andere Einrichtung, bis Sie die Auswahl ändern; nach einem Wechsel steht dort „Nicht verfügbar“ statt des Namens.
 4. Klicken Sie auf **Speichern**.
 
 Bearbeiten lässt sich nur ein offener Fall ohne Aufbewahrungssperre. Wurde der Fall inzwischen geschlossen, öffnet sich das Formular nicht; beim Speichern erscheint der Hinweis „Der Fall ist geschlossen. Änderungen sind erst nach dem Wiedereröffnen möglich.“ und Ihre Eingaben bleiben im Formular stehen.

@@ -488,8 +488,8 @@ def lock_batch_attachment_rows(owner, entry_ids, *, creates_rows=False, user=Non
     und noch vor jedem Ketten-Lock: Legt der Batch
     Zeilen an (``creates_rows`` oder ``field_templates`` nicht leer — auch
     Ersetzen legt eine neue Version an), nimmt er zusaetzlich ``FOR KEY
-    SHARE`` auf JEDES Fremdschluessel-Ziel, das der Insert traegt: Einrichtung,
-    Owner, Feldvorlage, anlegende Person. Die Ziele leitet
+    SHARE`` auf die Fremdschluessel-Ziele, die der Insert traegt: Einrichtung,
+    Owner, Feldvorlage — nicht auf das Konto der anlegenden Person. Die Ziele leitet
     :mod:`core.services.fk_locks` aus dem Modell ab — derselbe Helfer wie im
     Importpfad (``_lock_job_fk_rows``); ein spaeter hinzukommender
     Fremdschluessel ist damit in beiden Pfaden dabei. Ohne diese Stufe nahm

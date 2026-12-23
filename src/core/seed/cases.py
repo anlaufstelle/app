@@ -19,6 +19,7 @@ from core.seed.constants import (
     MILESTONE_TITLES,
 )
 from core.seed.standard_fields import standard_field
+from core.services.case.cases import assignable_case_leads
 
 DEMO_TIME_BUDGETS = {
     "Zeitbudget · Erstberatung": 50,
@@ -107,6 +108,8 @@ def seed_cases(
         qualified_clients = clients
 
     document_type, field = standard_field(facility, "case")
+    eligible = set(assignable_case_leads(facility).values_list("pk", flat=True))
+    leads = [user for user in users if user.pk in eligible]
     to_create = []
     closures: dict[UUID, datetime] = {}
     for i in range(count - existing):
@@ -114,6 +117,10 @@ def seed_cases(
         title = CASE_TITLES[i % len(CASE_TITLES)]
         closes = random.random() >= 0.7
         closed_at = timezone.now() - timedelta(days=random.randint(1, 60)) if closes else None
+        created_by = random.choice(users)
+        # Draw from all accounts, so the random numbers of the rest of the seed stay as they were (Refs #3356).
+        drawn = random.choice(users)
+        spare = leads[i % len(leads)] if leads else None
         case = Case(
             facility=facility,
             client=client,
@@ -121,8 +128,8 @@ def seed_cases(
             document_type=document_type,
             data_json={field.slug: CASE_DESCRIPTIONS.get(title, f"Case work: {title}")},
             status=Case.Status.OPEN,
-            created_by=random.choice(users),
-            lead_user=random.choice(users),
+            created_by=created_by,
+            lead_user=drawn if drawn in leads else spare,
         )
         if closed_at is not None:
             closures[case.pk] = closed_at

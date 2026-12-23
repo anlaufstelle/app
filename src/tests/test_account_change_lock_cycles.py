@@ -46,7 +46,6 @@ from core.models import (
     EncryptedTOTPDevice,
     Facility,
     FieldTemplate,
-    ImportJob,
     Organization,
     Settings,
     TimeFilter,
@@ -55,7 +54,7 @@ from core.models import (
 from core.services.audit import audit_event
 from core.services.audit.chain import advisory_lock_id, advisory_lock_name, verify_chain
 from core.services.compliance.breach_detection import run_all_detections, run_system_detections
-from core.services.fk_locks import fk_lock_targets, fk_values_of, lock_fk_targets
+from core.services.fk_locks import lock_fk_targets
 from core.services.security import LOCKOUT_THRESHOLD, generate_backup_codes, is_locked
 from core.services.security.lockout_recovery import build_recovery_token, consume_recovery_token
 from core.services.security.mfa import disable_mfa
@@ -367,13 +366,12 @@ class TestAnEntryThatNamesTheAccount:
 
 
 def test_the_sign_in_check_does_not_wait_for_an_upload_of_the_same_person(facility, staff_user):
-    """An import upload keeps ``FOR KEY SHARE`` on the person until it commits."""
+    """The foreign key check of an upload takes ``FOR KEY SHARE`` on the person at its commit."""
     finished = []
 
     def upload():
         with transaction.atomic():
-            job = ImportJob(facility=facility, created_by=staff_user)
-            lock_fk_targets(fk_lock_targets(ImportJob, fk_values_of(job)))
+            lock_fk_targets([(User._meta.db_table, "id", staff_user.pk)])
         finished.append("upload")
 
     def check():

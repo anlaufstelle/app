@@ -8,8 +8,9 @@ from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import DynamicDataForm, configure_entity_document_type
-from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
-from core.models import Case, DocumentType, User
+from core.forms.fields import StoredAccountChoiceField
+from core.forms.mixins import PinnedClientMixin, TailwindFormMixin, stored_account
+from core.models import Case, DocumentType
 from core.modules import module_enabled
 from core.services.account_labels import account_text
 from core.services.case.cases import CLOSED_CASE_BUDGET_LOCKED, assignable_case_leads, case_form_state_token
@@ -87,6 +88,7 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
     class Meta:
         model = Case
         fields = ["title", "lead_user", "document_type"]
+        field_classes = {"lead_user": StoredAccountChoiceField}
         help_texts = {
             "title": _(
                 "Kurz halten: keine Klarnamen und keine Angaben nach Art. 9 DSGVO. "
@@ -139,13 +141,10 @@ class CaseForm(TailwindFormMixin, PinnedClientMixin, forms.ModelForm):
         if pinned_client is not None:
             self.fields["client"].required = False
         if facility:
-            leads = assignable_case_leads(facility)
-            if not self.instance._state.adding:
-                # Refs #3356: an edit keeps the stored lead, also after a deactivation or a role change.
-                leads = leads | User.objects.filter(facility=facility, pk=self.instance.lead_user_id)
             field = cast(forms.ModelChoiceField, self.fields["lead_user"])
-            field.queryset = leads
-            # A system account keeps its facility but is not named there (Refs #3316).
+            # Refs #3356: an edit keeps the stored lead, also after a deactivation, a role change or a move.
+            field.queryset = assignable_case_leads(facility) | stored_account(self.instance, "lead_user", facility)
+            # A system account and an account of another facility are not named here (Refs #3316, #3356).
             field.label_from_instance = lambda obj: account_text(obj, facility.pk)  # type: ignore[method-assign]
         self.fields["lead_user"].required = False
         # Refs #2381: Django 6.1 faellt ohne eigenes ``empty_label`` auf den

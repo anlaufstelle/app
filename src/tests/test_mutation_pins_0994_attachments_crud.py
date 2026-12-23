@@ -3,8 +3,8 @@
 Quelle: Mutations-Delta des Checkpoints release-0.99.3, 6 Mutanten.
 Gruppen:
 
-* ``apply_attachment_changes`` — die Vorsperre bekommt die anlegende Person
-  oder die Feldvorlagen der neuen Zeilen nicht mehr mit.
+* ``apply_attachment_changes`` — die Vorsperre bekommt die Feldvorlagen der
+  neuen Zeilen nicht mehr mit.
 * ``lock_batch_attachment_rows`` — ``creates_rows`` folgt nicht mehr den
   Feldvorlagen (reines Ersetzen) bzw. verliert den Parameter.
 * ``_new_row_fk_values`` — ohne anlegende Person bricht die Ableitung ab.
@@ -23,6 +23,9 @@ laufen in einer offenen Transaktion, weil die Vorsperre nur dort greift.
 Den zeitlichen Vertrag — die Vorsperre faellt vor den Ketten-Lock der
 Einrichtung — belegen sie nicht; den haelt der Reihenfolgenachweis in
 ``test_attachment_lock_order.py`` fest.
+
+The account of the acting person is no target of this lock (Refs #3356, #3359):
+an account change takes its key lock behind the chain lock.
 """
 
 import re
@@ -87,13 +90,12 @@ def fk_spy(monkeypatch):
 
 
 class TestApplyAttachmentChanges:
-    """``apply_attachment_changes``: die Vorsperre traegt Person und Feldvorlage."""
+    """``apply_attachment_changes``: die Vorsperre traegt die Feldvorlage."""
 
-    def test_zugang_sperrt_anlegende_person_und_feldvorlage_vor(self, sample_event, staff_user, fk_spy):
-        """x_apply_attachment_changes__mutmut_28 (``user=None``), _33 (``user``
-        fehlt -> Default ``None``): das ``core_user``-Ziel fehlt; _34
-        (``field_templates`` fehlt): die neue Zeile wird mit leerer Vorlage
-        abgeleitet, das ``core_fieldtemplate``-Ziel fehlt."""
+    def test_zugang_sperrt_die_feldvorlage_vor(self, sample_event, staff_user, fk_spy):
+        """x_apply_attachment_changes__mutmut_34 (``field_templates`` fehlt): die
+        neue Zeile wird mit leerer Vorlage abgeleitet, das
+        ``core_fieldtemplate``-Ziel fehlt."""
         dt, ft = _dokumenttyp(sample_event.facility, "Zugang")
         sample_event.data_json = {}
         sample_event.save(update_fields=["data_json"])
@@ -104,7 +106,6 @@ class TestApplyAttachmentChanges:
                 ("core_event", str(sample_event.pk)),
                 ("core_facility", str(sample_event.facility_id)),
                 ("core_fieldtemplate", str(ft.pk)),
-                ("core_user", str(staff_user.pk)),
             }
         ]
 
@@ -125,7 +126,6 @@ class TestApplyAttachmentChanges:
                 ("core_event", str(sample_event.pk)),
                 ("core_facility", str(sample_event.facility_id)),
                 ("core_fieldtemplate", str(ft.pk)),
-                ("core_user", str(staff_user.pk)),
             }
         ]
 
@@ -151,7 +151,6 @@ class TestLockBatchAttachmentRows:
                 ("core_event", str(sample_event.pk)),
                 ("core_facility", str(sample_event.facility_id)),
                 ("core_fieldtemplate", str(ft.pk)),
-                ("core_user", str(staff_user.pk)),
             }
         ]
 
@@ -165,7 +164,6 @@ class TestLockBatchAttachmentRows:
             {
                 ("core_event", str(sample_event.pk)),
                 ("core_facility", str(sample_event.facility_id)),
-                ("core_user", str(staff_user.pk)),
             }
         ]
 

@@ -88,6 +88,7 @@ from core.services.system import active_ban_client_ids, get_active_bans_for_clie
 from core.services.workitem_visibility import workitems_for_read
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
+from core.views._edit_errors import file_reselection_context
 from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
@@ -425,10 +426,12 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
         form = ClientForm(request.POST, facility=facility, user=request.user)
 
         if not form.is_valid():
+            data_form = _rerender_data_form(request, form["document_type"].value(), files=request.FILES)
             context = {
                 "form": form,
-                "data_form": _rerender_data_form(request, form["document_type"].value(), files=request.FILES),
+                "data_form": data_form,
                 "is_edit": False,
+                **file_reselection_context(data_form),
             }
             return render_quick_template_form(
                 request, "core/clients/form.html", context, DocumentType.EntityType.CLIENT
@@ -440,7 +443,7 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
             return render_quick_template_form(
                 request,
                 "core/clients/form.html",
-                {"form": form, "data_form": data_form, "is_edit": False},
+                {"form": form, "data_form": data_form, "is_edit": False, **file_reselection_context(data_form)},
                 DocumentType.EntityType.CLIENT,
             )
 
@@ -494,7 +497,7 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
             return render_quick_template_form(
                 request,
                 "core/clients/form.html",
-                {"form": form, "data_form": data_form, "is_edit": False},
+                {"form": form, "data_form": data_form, "is_edit": False, **file_reselection_context(data_form)},
                 DocumentType.EntityType.CLIENT,
             )
         except IntegrityError as exc:
@@ -506,7 +509,7 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
             return render_quick_template_form(
                 request,
                 "core/clients/form.html",
-                {"form": form, "data_form": data_form, "is_edit": False},
+                {"form": form, "data_form": data_form, "is_edit": False, **file_reselection_context(data_form)},
                 DocumentType.EntityType.CLIENT,
             )
 

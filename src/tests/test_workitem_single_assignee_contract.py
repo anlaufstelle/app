@@ -231,8 +231,8 @@ def test_edit_form_rejects_other_unassignable_recipient(
     assert item.assigned_to_id == lead_user.pk
 
 
-def test_edit_form_excludes_foreign_historical_recipient(client, item, staff_user, lead_user, other_facility):
-    WorkItem.objects.filter(pk=item.pk).update(assigned_to=lead_user)
+def test_edit_form_excludes_a_recipient_of_another_facility(client, item, staff_user, lead_user, other_facility):
+    """Only the stored recipient stays after a move (Refs #3356); see ``test_moved_account_in_edit_forms``."""
     User.objects.filter(pk=lead_user.pk).update(facility=other_facility)
     client.force_login(staff_user)
     url = reverse("core:workitem_update", args=[item.pk])

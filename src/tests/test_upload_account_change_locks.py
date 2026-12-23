@@ -1,0 +1,238 @@
+"""A file upload while the account of the uploading person changes (Refs #3356, #3359).
+
+A new sign-in name makes the ``UPDATE`` of the account take the key lock. The
+account change takes it behind the chain lock of its audit entry. An upload
+that holds ``FOR KEY SHARE`` on the account of the uploading person before it
+asks for the same chain lock closes a cycle, which PostgreSQL resolves with
+``40P01``: the account change is lost.
+
+Real transactions on two PostgreSQL connections (``tests._lock_cycle_helpers``).
+"""
+
+from collections.abc import Callable
+from unittest.mock import patch
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
+
+from core.models import Attachment, AuditLog, Case, Client, DocumentType, Event, ImportJob, User
+from core.services.attachments.crud import replace_upload_key
+from core.services.audit.chain import verify_chain
+from tests._lock_cycle_helpers import Session, run_sessions
+from tests.test_account_change_lock_cycles import (
+    CHANGED,
+    Place,
+    _access_hub,
+    _account_is_locked,
+    _account_is_updated,
+    _admin_form,
+    _browser,
+    _is_chain_lock,
+    _status,
+)
+from tests.test_attachment_lock_order import PDF_MINIMAL, _attach, _doc_type
+
+pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
+
+A = AuditLog.Action
+SAVED = 302
+
+
+def _account_is_key_shared(sql, params):
+    return ' FROM "core_user"' in sql and sql.endswith("FOR KEY SHARE")
+
+
+@pytest.fixture
+def account(facility):
+    """The person who uploads the file and whose account changes meanwhile; only this role may also import."""
+    return User.objects.create_user(
+        username="uploading-person",
+        facility=facility,
+        role=User.Role.FACILITY_ADMIN,
+        email="uploading-person@example.invalid",
+    )
+
+
+@pytest.fixture
+def place(facility, admin_user, account, super_admin_user):
+    return Place(facility, admin_user, account, super_admin_user)
+
+
+@pytest.fixture(autouse=True)
+def _no_virus_scanner():
+    with patch("core.services.file_vault.storage.run_virus_scan", lambda *args, **kwargs: None):
+        yield
+
+
+# --- the ways to write files ---------------------------------------------------------------------
+
+
+def _pdf():
+    return SimpleUploadedFile("letter.pdf", PDF_MINIMAL, content_type="application/pdf")
+
+
+def _values(kind, document_type, text):
+    """The fields every form of this kind of record needs besides the file."""
+    values = {"document_type": str(document_type.pk), text.slug: "Changed text"}
+    if kind == "case":
+        return values | {"title": "Housing search", "lead_user": ""}
+    if kind == "client":
+        return values | {
+            "pseudonym": "With-A-File",
+            "contact_stage": Client.ContactStage.IDENTIFIED,
+            "age_cluster": Client.AgeCluster.UNKNOWN,
+        }
+    return values | {"occurred_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M")}
+
+
+def _record(kind, facility, person, document_type):
+    fields = {"facility": facility, "document_type": document_type, "data_json": {}}
+    if kind == "case":
+        return Case.objects.create(client=person, title="Housing search", **fields)
+    if kind == "client":
+        return Client.objects.create(pseudonym="With-A-File", contact_stage=Client.ContactStage.IDENTIFIED, **fields)
+    return Event.objects.create(client=person, occurred_at=timezone.now(), **fields)
+
+
+def _submission(user, path, data) -> Callable:
+    browser = _browser(user)
+    return lambda: _status(browser.post(path, data))
+
+
+def _type_with_file(kind, facility):
+    return _doc_type(facility, entity_type=DocumentType.EntityType(kind), name=f"Letters {kind}")
+
+
+def _create(kind):
+    def prepare(user, person):
+        document_type, file_field, text = _type_with_file(kind, user.facility)
+        data = _values(kind, document_type, text) | {"client": str(person.pk), file_field.slug: _pdf()}
+        return _submission(user, reverse(f"core:{kind}_create"), data)
+
+    return prepare
+
+
+def _add(kind, **changes):
+    def prepare(user, person):
+        document_type, file_field, text = _type_with_file(kind, user.facility)
+        record = _record(kind, user.facility, person, document_type)
+        chosen = {name: str(user.pk) for name in changes}
+        data = _values(kind, document_type, text) | chosen | {file_field.slug: _pdf()}
+        return _submission(user, reverse(f"core:{kind}_update", args=[record.pk]), data)
+
+    return prepare
+
+
+def _change_stored(kind, key_and_value):
+    def prepare(user, person):
+        document_type, file_field, text = _type_with_file(kind, user.facility)
+        record = _record(kind, user.facility, person, document_type)
+        stored = _attach(user.facility, record, file_field, user)
+        key, value = key_and_value(file_field.slug, stored)
+        data = _values(kind, document_type, text) | {key: value}
+        return _submission(user, reverse(f"core:{kind}_update", args=[record.pk]), data)
+
+    return prepare
+
+
+def _replaced(slug, stored):
+    return replace_upload_key(slug, stored.entry_id), _pdf()
+
+
+def _removed(slug, stored):
+    return f"{slug}__remove", str(stored.entry_id)
+
+
+def _delete_for_good(user, person):
+    document_type, file_field, _text = _type_with_file("event", user.facility)
+    stored = _attach(user.facility, _record("event", user.facility, person, document_type), file_field, user)
+    return _submission(user, reverse("core:attachment_delete", args=[stored.pk]), {})
+
+
+def _upload_for_the_import(user, person):
+    rows = SimpleUploadedFile("people.csv", b"Pseudonym;Note\nImported-01;Text\n", content_type="text/csv")
+    data = {"target_type": ImportJob.TargetType.CLIENT, "source_file": rows, "delimiter": "", "encoding": ""}
+    return _submission(user, reverse("core:import_create"), data)
+
+
+WAYS = {
+    "add to a case": _add("case"),
+    "add to a case and take it over": _add("case", lead_user=True),
+    "add to a person": _add("client"),
+    "add to a contact": _add("event"),
+    "replace at a case": _change_stored("case", _replaced),
+    "replace at a person": _change_stored("client", _replaced),
+    "replace at a contact": _change_stored("event", _replaced),
+    "remove from a contact": _change_stored("event", _removed),
+    "delete for good": _delete_for_good,
+    "new case": _create("case"),
+    "new person": _create("client"),
+    "new contact": _create("event"),
+    "csv for the import": _upload_for_the_import,
+}
+
+all_ways = pytest.mark.parametrize("way", WAYS.values(), ids=WAYS)
+
+all_renames = pytest.mark.parametrize(
+    "rename",
+    [_access_hub(username="renamed-{}"), _admin_form(username="renamed-{}")],
+    ids=["access hub", "admin"],
+)
+
+
+# --- next to a new sign-in name ------------------------------------------------------------------
+
+
+def _check_both_arrived(facility, account):
+    account.refresh_from_db()
+    assert account.username == "renamed-uploading-person"
+    assert AuditLog.objects.filter(facility=facility, target_type="User", target_id=str(account.pk)).count() == 1
+    chain = verify_chain(facility)
+    assert chain.ok, chain.breaks
+
+
+@all_ways
+@all_renames
+def test_the_upload_holds_its_rows_first(facility, client_identified, account, place, way, rename):
+    upload = way(account, client_identified)
+
+    results = run_sessions(
+        # Every row lock of the upload is taken, the chain lock is not.
+        Session("upload", upload, park_after=_account_is_key_shared, park_before=_is_chain_lock),
+        Session("account", rename(place)),
+    )
+
+    assert results == {"upload": SAVED, "account": CHANGED}
+    _check_both_arrived(facility, account)
+
+
+@all_ways
+@all_renames
+@pytest.mark.parametrize(
+    "position",
+    [{"park_after": _account_is_locked}, {"park_before": _account_is_updated}],
+    ids=["account locked", "chain locked"],
+)
+def test_the_account_change_holds_its_locks_first(facility, client_identified, account, place, way, rename, position):
+    upload = way(account, client_identified)
+
+    results = run_sessions(Session("account", rename(place), **position), Session("upload", upload))
+
+    assert results == {"upload": SAVED, "account": CHANGED}
+    _check_both_arrived(facility, account)
+
+
+def test_the_file_names_the_uploading_person(facility, client_identified, account, place):
+    upload = _add("case")(account, client_identified)
+    rename = _access_hub(username="renamed-{}")(place)
+
+    run_sessions(
+        Session("upload", upload, park_after=_account_is_key_shared, park_before=_is_chain_lock),
+        Session("account", rename),
+    )
+
+    assert Attachment.objects.get().created_by == account
+    entry = AuditLog.objects.get(facility=facility, action=A.ATTACHMENT_UPLOAD)
+    assert entry.user == account

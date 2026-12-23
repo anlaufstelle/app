@@ -842,9 +842,14 @@ class TestTenantModelScopeGuard:
         ),
     }
 
-    # Forms bauen ausschliesslich facility-gefilterte Auswahl-Querysets
-    # (``assigned_to``/``lead_user``) — bewusst leer.
-    _FORMS_ALLOWLIST: dict[str, str] = {}
+    # Forms bauen facility-gefilterte Auswahl-Querysets
+    # (``assigned_to``/``lead_user``); eine Ausnahme fuer das gespeicherte Konto.
+    _FORMS_ALLOWLIST: dict[str, str] = {
+        "mixins.py:stored_account:User": (
+            "Reads only the account a record of the own facility already names, never a submitted "
+            "key; the forms label an account of another facility without its name (Refs #3356)."
+        ),
+    }
 
     # Fuenf legitime Kategorien: (1) deploymentweite Compliance-/Super-Admin-
     # Kennzahlen, (2) Identitaets-Reloads eines bereits serverseitig

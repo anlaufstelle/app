@@ -1,11 +1,13 @@
 """Wiederverwendbare Formularfelder mit projekteigener Fehlersemantik.
 
-Aktuell genau eines: :class:`DstAwareDateTimeField` (Refs #2117) samt seinem
-Zwischenwert :class:`AmbiguousWallClock` (Refs #2127). Es liegt bewusst in
+:class:`DstAwareDateTimeField` (Refs #2117) samt seinem
+Zwischenwert :class:`AmbiguousWallClock` (Refs #2127) liegt bewusst in
 einem eigenen Modul und nicht in :mod:`core.forms.events` — das Problem ist
 keines des Ereignis-Formulars, sondern jedes ``DateTimeField`` mit
 Wanduhrzeit-Eingabe in einer Zeitzone mit Sommerzeit. Ein zweiter Verbraucher
 soll die Klasse importieren, nicht nachbauen.
+
+:class:`StoredAccountChoiceField` is shared by the case and the task form (Refs #3356).
 """
 
 import dataclasses
@@ -16,6 +18,21 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext_lazy as _
+
+
+class StoredAccountChoiceField(forms.ModelChoiceField):
+    """An account select that shows the stored account again after it refused the submitted one (Refs #3356).
+
+    Otherwise no option is selected, the browser shows the empty one, and the
+    next save removes the stored account without a word.
+    """
+
+    def bound_data(self, data, initial):
+        try:
+            self.to_python(data)
+        except ValidationError:
+            return initial
+        return super().bound_data(data, initial)
 
 
 @dataclasses.dataclass(frozen=True)

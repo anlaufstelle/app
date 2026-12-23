@@ -468,7 +468,9 @@ def _lock_job_fk_rows(job) -> None:
     Deferred FK checks require KEY SHARE through commit. Taking the protection
     gate after those row locks can deadlock with a gated type rename, even if
     the gate itself locks no rows. Derive all targets from model metadata and
-    preserve their table/PK order and KEY SHARE strength (Refs #2337).
+    preserve their table/PK order and KEY SHARE strength (Refs #2337). The
+    account of the uploading person is the exception: the check at commit locks
+    it behind the chain lock, see :mod:`core.services.fk_locks` (Refs #3356).
     """
     if connection.vendor != "postgresql":
         return

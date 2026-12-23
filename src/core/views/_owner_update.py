@@ -255,11 +255,14 @@ class OwnerUpdateView(View):
                 "current_version": current.updated_at.isoformat(),
             }
             comparison.update(self.version_context(form, current_form))
+        # The form was valid before the service refused it: an error on it is that refusal, shown at
+        # its field, and needs no notice above the form (Refs #3356).
+        errors = None if form.errors else edit_error_context(error, data_form, restricted, **comparison)
         return self.render_edit(
             request,
             current,
             form,
             data_form,
             type_locked=current_locked,
-            errors=edit_error_context(error, data_form, restricted, **comparison),
+            errors=errors,
         )

@@ -10,6 +10,9 @@ Owner- und Personenzeile — Einrichtung, Feldvorlage und anlegende Person der
 neuen Anhangszeile fielen erst beim COMMIT an, und ein spaeter hinzukommender
 Fremdschluessel waere dort ebenfalls unbemerkt nachgerutscht.
 
+Both paths leave out accounts: ``FOR KEY SHARE`` on them before the chain lock
+closes a cycle with an account change (Refs #3356, #3359).
+
 Der Guard haengt beiden Modellen einen kuenstlichen Fremdschluessel an (auf
 ``Organization``, mit Default) und verlangt, dass seine Zielzeile in der
 Vorsperre BEIDER Pfade erscheint — in der festen Reihenfolge Tabelle, dann PK.
@@ -92,7 +95,6 @@ class TestImportpfad:
             ("core_documenttype", str(doc_type_contact.pk)),
             ("core_facility", str(facility.pk)),
             ("core_organization", str(facility.organization_id)),
-            ("core_user", str(staff_user.pk)),
         ]
 
 
@@ -121,8 +123,8 @@ class TestAnhangspfad:
         # nicht nur der Owner.
         assert ("core_facility", str(facility.pk)) in treffer, treffer
         assert ("core_fieldtemplate", str(ft.pk)) in treffer, treffer
-        assert ("core_user", str(staff_user.pk)) in treffer, treffer
         assert ("core_event", str(event.pk)) in treffer, treffer
+        assert "core_user" not in {tabelle for tabelle, _wert in treffer}, treffer
         assert _ist_sortiert(treffer), f"Vorsperre nicht in Tabelle-dann-PK-Ordnung: {treffer}"
 
     def test_ohne_neue_zeile_keine_fk_vorsperre(self, facility, staff_user, client_identified):
@@ -158,6 +160,14 @@ class TestAbleitung:
             ("core_facility", "id", facility.pk),
             ("core_organization", "id", facility.organization_id),
         ]
+
+    def test_accounts_are_left_to_the_check_at_commit(self, facility, staff_user):
+        """An account change takes the key lock behind the chain lock (Refs #3356, #3359)."""
+        from core.services.fk_locks import fk_lock_targets
+
+        values = {"facility_id": facility.pk, "created_by_id": staff_user.pk}
+        for model in (Attachment, ImportJob):
+            assert fk_lock_targets(model, values) == [("core_facility", "id", facility.pk)]
 
     def test_leere_werte_sperren_nichts(self):
         from core.services.fk_locks import fk_lock_targets

@@ -99,7 +99,7 @@ from core.views.mixins import (
     LeadOrAdminRequiredMixin,
     StaffRequiredMixin,
 )
-from core.views.utils import refuse_held_form
+from core.views.utils import refuse_held_form, submitted_client_context
 
 logger = logging.getLogger(__name__)
 
@@ -483,12 +483,13 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
         form = CaseForm(request.POST, facility=facility, user=request.user)
 
         if not form.is_valid():
+            data_form = _rerender_data_form(request, form["document_type"].value(), files=request.FILES)
             context = {
                 "form": form,
-                "data_form": _rerender_data_form(request, form["document_type"].value(), files=request.FILES),
+                "data_form": data_form,
                 "is_edit": False,
-                "client_id": request.POST.get("client", ""),
-                "client_pseudonym": "",
+                **submitted_client_context(request, form),
+                **file_reselection_context(data_form),
             }
             return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
 
@@ -499,8 +500,8 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
                 "form": form,
                 "data_form": data_form,
                 "is_edit": False,
-                "client_id": request.POST.get("client", ""),
-                "client_pseudonym": "",
+                **submitted_client_context(request, form),
+                **file_reselection_context(data_form),
             }
             return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
 
@@ -547,20 +548,16 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
             # Service-Fehler koennen als message_dict kommen (Randfall-Entscheid
             # am Ticket): e.messages flacht feldfrei ab — kein dict-repr, kein
             # add_error-Feld-Mapping auf Nicht-Formularfelder.
-            lead_refused = _add_lead_error(form, e)
-            if not lead_refused:
+            if not _add_lead_error(form, e):
                 for message in e.messages:
                     form.add_error(None, message)
             context = {
                 "form": form,
                 "data_form": data_form,
                 "is_edit": False,
-                "client_id": request.POST.get("client", ""),
-                "client_pseudonym": "",
+                **submitted_client_context(request, form),
+                **file_reselection_context(data_form),
             }
-            if lead_refused or getattr(e, "code", None) == "case_creation_blocked":
-                context.update(file_reselection_context(data_form))
-                context["client_pseudonym"] = form.cleaned_data["client"].pseudonym
             return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
 
         messages.success(request, _("Fall wurde erstellt."))

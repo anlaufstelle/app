@@ -11,12 +11,13 @@ Browser als protokoll-relativ interpretiert (Refs #770).
 """
 
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from functools import wraps
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.shortcuts import redirect
 from django.urls import Resolver404, resolve, reverse
@@ -169,6 +170,28 @@ def refuse_read_only_form(request, message, url_name, **kwargs):
     """
     messages.error(request, message)
     return redirect(url_name, **kwargs)
+
+
+def submitted_client_context(request, form):
+    """The person a refused form was submitted with, named only while the form may take them (Refs #3356).
+
+    A person of another facility, in the trash or anonymized comes back empty, as in the contact form (Refs #2365).
+    """
+    from core.services.client import resolve_writable_client
+
+    client = None
+    client_id = request.POST.get("client") if "client" in form.fields else None
+    if client_id:
+        with suppress(ValidationError):
+            client = resolve_writable_client(
+                request.current_facility,
+                client_id,
+                missing_error="",  # pragma: no mutate
+            )
+    return {
+        "client_id": str(client.pk) if client else "",
+        "client_pseudonym": client.pseudonym if client else "",
+    }
 
 
 def refuse_held_form(request, url_name, **kwargs):

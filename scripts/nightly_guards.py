@@ -72,6 +72,8 @@ SEED_CODE_GLOBS = (
     "src/core/services/events/tally.py",
     # Seeded tally timestamps follow the shift boundaries resolved here.
     "src/core/services/events/feed.py",
+    # The demo cases go only to the accounts this module accepts as case lead (Refs #3356).
+    "src/core/services/case/cases.py",
     "src/core/demo.py",
     "src/core/constants.py",
     # The models (defaults, save logic) and the k-threshold helpers the reserve size comes from.

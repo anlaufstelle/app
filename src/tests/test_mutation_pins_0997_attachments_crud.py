@@ -20,8 +20,8 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.postgres
-def test_deletion_only_batch_does_not_key_share_lock_the_actor(sample_event, facility, staff_user):
-    """A deletion-only batch does not acquire insertion FK locks on its actor.
+def test_deletion_only_batch_takes_no_insertion_locks(sample_event, facility, staff_user):
+    """A deletion-only batch does not acquire the FK locks of an insertion.
 
     Kills x_lock_batch_attachment_rows__mutmut_17 through lock_batch_attachment_rows.
     Lock strengths and target keys are observed, with no statement counts.
@@ -41,9 +41,9 @@ def test_deletion_only_batch_does_not_key_share_lock_the_actor(sample_event, fac
     )
     with transaction.atomic(), mitschnitt() as queries:
         lock_batch_attachment_rows(sample_event, [attachment.entry_id], user=staff_user)
-    assert not any(
-        lock.sperrart == "KEY SHARE" and lock.traegt(id=[staff_user.pk]) for lock in queries.sperren("core_user")
-    )
+    # No batch key-shares the account (Refs #3356), an insertion still key-shares the facility.
+    for table, key in (("core_user", staff_user.pk), ("core_facility", facility.pk)):
+        assert not any(lock.sperrart == "KEY SHARE" and lock.traegt(id=[key]) for lock in queries.sperren(table))
 
 
 def test_event_attachment_purge_preserves_person_activity(sample_event, facility, client_identified, staff_user):

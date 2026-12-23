@@ -58,7 +58,7 @@ from core.views.mixins import (
     htmx_absage,
     is_idempotency_conflict,
 )
-from core.views.utils import refuse_held_form, safe_redirect_path
+from core.views.utils import refuse_held_form, safe_redirect_path, submitted_client_context
 from core.views.workitems import workitem_card_context
 
 
@@ -500,8 +500,7 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
 
         context = {
             "form": form,
-            "client_id": request.POST.get("client", ""),
-            "client_pseudonym": "",
+            **submitted_client_context(request, form),
         }
         context.update(entity_details_context(form))
         return render_quick_template_form(
@@ -658,8 +657,7 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
             "form": form,
             "workitem": workitem,
             "client_locked": bool(pinned_client),  # Refs #1786
-            "client_id": request.POST.get("client", ""),
-            "client_pseudonym": "",
+            **submitted_client_context(request, form),
             # Refs #2331: den mitgeschickten Stand weiterreichen, nicht neu
             # berechnen — ``_post_clean()`` hat die Instanz bereits mutiert.
             "form_state_token": request.POST.get("expected_form_state", ""),

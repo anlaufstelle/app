@@ -1337,7 +1337,7 @@ If an episode has changed since its edit form was opened, saving is refused. A m
 
 1. Open the case detail page.
 2. Click **Edit**.
-3. Change the title, case owner, document type or its additional fields. The assigned person stays fixed. A stored case owner remains stored even after the account is deactivated, until you change the selection.
+3. Change the title, case owner, document type or its additional fields. The assigned person stays fixed. A stored case owner remains stored even after the account is deactivated or moved to another facility, until you change the selection; after a move the field shows “Unavailable” instead of the name.
 4. Click **Save**.
 
 You can edit an open case if there is no legal hold. If the case has been closed in the meantime, the form does not open; on saving, the notice “The case is closed. Changes are only possible after reopening it.” appears and your input stays in the form.
@@ -1490,5 +1490,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: b8439be05018c5855d241048f0d8486f3d31e7ca -->
+<!-- source-hash: 72e7095dba00556ef57e90467f92f1dc390bdd96 -->
 <!-- translation-date: 2026-12-22 -->

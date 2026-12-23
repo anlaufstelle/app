@@ -11,8 +11,9 @@ from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import configure_entity_document_type
 from core.forms.entity_details import EntityDetailsMixin
-from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
-from core.models import DocumentType, User, WorkItem
+from core.forms.fields import StoredAccountChoiceField
+from core.forms.mixins import PinnedClientMixin, TailwindFormMixin, stored_account
+from core.models import DocumentType, WorkItem
 from core.services.account_labels import account_text, visible_account_q
 from core.services.case.workitems import DUE_TIME_WITHOUT_DATE_MESSAGE, assignable_workitem_users
 from core.services.entity_details import WORKITEM_DETAIL_NAMES
@@ -58,6 +59,7 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             "recurrence",
             "assigned_to",
         ]
+        field_classes = {"assigned_to": StoredAccountChoiceField}
         help_texts = {
             "title": _(
                 "Kurz halten: keine Klarnamen und keine Angaben nach Art. 9 DSGVO. "
@@ -99,10 +101,10 @@ class WorkItemForm(EntityDetailsMixin, TailwindFormMixin, PinnedClientMixin, for
             assignee_field = cast(forms.ModelChoiceField, self.fields["assigned_to"])
             recipients = assignable_workitem_users(facility)
             if not self.instance._state.adding and self.instance.facility_id == facility.pk:
-                # Refs #2544: retain only this task's current facility member.
-                # New assignments remain subject to the service's locked check.
+                # Refs #2544: retain only this task's current recipient, also after a move to another
+                # facility (Refs #3356). New assignments remain subject to the service's locked check.
                 current_id = self.instance.assigned_to_id
-                recipients = recipients | User.objects.filter(facility=facility, pk=current_id)
+                recipients = recipients | stored_account(self.instance, "assigned_to", facility)
                 # A name the facility may not see neither sorts nor moves: such an account comes last (Refs #3316).
                 visible = visible_account_q("", facility)
                 recipients = recipients.order_by(

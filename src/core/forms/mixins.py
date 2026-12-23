@@ -9,6 +9,18 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.widgets import INPUT_CSS
+from core.models import User
+
+
+def stored_account(record, field_name, facility):
+    """The account a record of *facility* already names, also one that has left the facility (Refs #3356).
+
+    An edit form adds it to the choices, so that an untouched field keeps it. The number comes from the record,
+    never from the request. A new record and one of another facility contribute nobody.
+    """
+    if record._state.adding or record.facility_id != facility.pk:
+        return User.objects.none()
+    return User.objects.filter(pk=getattr(record, f"{field_name}_id"))
 
 
 class TailwindFormMixin:

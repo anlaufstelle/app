@@ -230,14 +230,9 @@ def test_workitem_detail_form_inbox_and_feed_hide_the_account(
         assert UNAVAILABLE in assert_hidden(client.get(reverse("core:workitem_detail", args=[workitem.pk])))
         form = client.get(reverse("core:workitem_update", args=[workitem.pk]))
         offered = [user.pk for user in form.context["form"].fields["assigned_to"].queryset]
-        if variant == "unassigned":
-            # Only a current member of the facility is kept as an option.
-            assert_hidden(form)
-            assert workitem.assigned_to_id not in offered
-        else:
-            assert UNAVAILABLE in assert_hidden(form)
-            # The current assignment stays selectable until someone changes it.
-            assert workitem.assigned_to_id in offered
+        assert UNAVAILABLE in assert_hidden(form)
+        # The current assignment stays selectable until someone changes it, also without a facility (Refs #3356).
+        assert workitem.assigned_to_id in offered
         assert_hidden(client.get(reverse("core:workitem_inbox")))
         assert_hidden(client.get(reverse("core:zeitstrom"), {"type": "workitems"}))
 
@@ -664,11 +659,10 @@ def test_workitem_form_lists_a_hidden_assignee_last_whatever_its_name(
             field = form.fields["assigned_to"]
             orders.append([user.pk for user in field.queryset])
             labels.append([str(label) for _value, label in field.choices][-1])
-    kept = [] if variant == "unassigned" else [hidden.pk]
     # Members without a stored name sort by username, ahead of the named ones.
-    expected = [lead_user.pk, staff_user.pk, members[0].pk, members[1].pk] + kept
+    expected = [lead_user.pk, staff_user.pk, members[0].pk, members[1].pk, hidden.pk]
     assert orders == [expected, expected]
-    assert labels == [f"{UNAVAILABLE} (aktuell)" if kept else str(members[1])] * 2
+    assert labels == [f"{UNAVAILABLE} (aktuell)"] * 2
 
 
 def test_offline_bundle_marks_whether_the_assignee_may_be_named(

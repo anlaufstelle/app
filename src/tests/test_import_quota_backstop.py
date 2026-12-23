@@ -493,7 +493,7 @@ CHAIN = "audit_chain"
 USER_TABELLE = get_user_model()._meta.db_table
 
 #: Die FK-Ziele der ``ImportJob``-Zeile: Einrichtung, Dokumentationstyp,
-#: anlegende Person. Auf genau diese Zeilen nimmt die aufgeschobene
+#: anlegende Person (not locked early, Refs #3356). Auf genau diese Zeilen nimmt die aufgeschobene
 #: FK-Pruefung ihre ``FOR KEY SHARE``-Sperren.
 FK_TABELLEN = frozenset({"core_facility", "core_documenttype", USER_TABELLE})
 
@@ -776,8 +776,8 @@ class TestSperrfolgeDerJobzeile:
     """Refs #2259: unter dem Ketten-Lock wird keine Zeile ERSTMALS gesperrt."""
 
     def test_fk_zielzeilen_werden_vor_dem_ketten_lock_gesperrt(self, quota_facility, admin_user, doku_typ):
-        """Sequenz-Guard am Mitschnitt: Einrichtung, Dokumentationstyp und
-        anlegende Person sind VOR dem Ketten-Lock gesperrt.
+        """Sequenz-Guard am Mitschnitt: Einrichtung und Dokumentationstyp
+        sind VOR dem Ketten-Lock gesperrt.
 
         Die FK-Pruefung des Inserts laeuft ``DEFERRABLE INITIALLY DEFERRED``,
         also serverseitig beim COMMIT — clientseitig ist sie nicht
@@ -786,6 +786,10 @@ class TestSperrfolgeDerJobzeile:
         findet die spaetere Pruefung nur noch bereits gehaltene Sperren vor und
         wartet nicht. Fehlt die Vorsperre, nimmt der COMMIT die erste Sperre
         unter dem Ketten-Lock — genau die verkehrte Folge.
+
+        The uploading person is the exception (Refs #3356, #3359): an account
+        change takes its key lock behind the chain lock, so an early lock here
+        closes a cycle with it.
         """
         with _Sperrmitschnitt() as mitschnitt:
             import_engine.store_import_upload(
@@ -809,13 +813,13 @@ class TestSperrfolgeDerJobzeile:
         erwartet = {
             ("core_facility", _kennung(quota_facility.pk)),
             ("core_documenttype", _kennung(doku_typ.pk)),
-            (USER_TABELLE, _kennung(admin_user.pk)),
         }
         fehlend = erwartet - set(vor)
         assert not fehlend, (
             f"FK-Zielzeilen der Jobzeile ohne Vorsperre — der COMMIT sperrt sie erstmals unter dem "
             f"Ketten-Lock: {sorted(fehlend)}; vorgesperrt wurde: {vor!r}"
         )
+        assert USER_TABELLE not in {tabelle for tabelle, _pk in vor}, vor
 
     def test_vorsperre_ist_kein_exklusiver_griff(self, quota_facility, admin_user, doku_typ):
         """Die Vorsperre darf gleichzeitige Importe nicht serialisieren.
