@@ -38,17 +38,25 @@ ENV = {
 }
 
 
+rd = None  # the script, loaded by the next fixture
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _script():
+    """The script is part of every export, so a missing one is an error and never a skip.
+
+    It is loaded here and not on import: the tree of a mutation run has no scripts/, and an import error there would
+    end the collection of all tests (test_architecture_guards_mutation_isolation.py).
+    """
+    global rd
+    rd = _load()
+
+
 def _load():
     spec = importlib.util.spec_from_file_location("release_database_under_test", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-if not SCRIPT.exists():
-    pytest.skip("scripts/ci/release_database.py is not in this tree", allow_module_level=True)
-
-rd = _load()
 
 
 class Stage:

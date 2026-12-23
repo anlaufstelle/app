@@ -82,7 +82,9 @@ def _transferred(script: Path) -> dict[str, Path]:
         args = args.replace("${SCRIPT_DIR}", script_dir).replace("$SCRIPT_DIR", script_dir)
         args = args.replace("${REPO_ROOT}", ".").replace("$REPO_ROOT", ".")
         tokens = shlex.split(args)
-        excludes = [t.split("=", 1)[1] for t in tokens if t.startswith("--exclude=")]
+        # A hidden path stays behind like an excluded one; it differs only in what --delete does on the host.
+        options = (t.partition("=hide ")[2] or t.partition("--exclude=")[2] for t in tokens if t.startswith("--"))
+        excludes = [pattern for pattern in options if pattern]
         operands = [t for t in tokens if not t.startswith("-")]
         dest_match = _REMOTE_DEST.match(operands[-1])
         assert dest_match, f"{script}: transfer target {operands[-1]!r} is not under $REMOTE_DIR"
