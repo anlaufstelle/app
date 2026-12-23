@@ -1,6 +1,7 @@
 """Calendar-day and shift links for the start page and occurrence lists."""
 
 from datetime import timedelta
+from uuid import UUID
 
 from django.urls import reverse
 from django.utils import timezone
@@ -30,6 +31,22 @@ def list_day_params(query):
     query = query.copy()
     query["date_from"] = query["date_to"] = timezone.localdate().isoformat()
     return query
+
+
+def link_names_missing_shift(params, applied_id):
+    """Whether a link names a shift the page could not apply (Refs #3344).
+
+    A deleted, a switched-off and a foreign shift and an unreadable value all
+    look the same here. *applied_id* is the canonical ID of the shift the page
+    uses, or whatever stands for the whole day.
+    """
+    requested = params.get("time_filter")
+    if requested in (None, "", "all"):
+        return False
+    try:
+        return str(UUID(requested)) != applied_id
+    except ValueError:
+        return True
 
 
 def _list_params(day, shift_id):

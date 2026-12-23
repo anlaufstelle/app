@@ -32,7 +32,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell, track_console_errors, wait_until_htmx_bound
+from ._helpers import _remove_doctypes_with_templates, django_shell, track_console_errors, wait_until_htmx_bound
 
 # M0-Muster wiederverwenden (test_config_ui.py bleibt unangetastet): DocType-CRUD
 # und Feld-Board-Zuordnung sind dort stabil etabliert.
@@ -103,42 +103,6 @@ def _wait_value_input(scope, expected_type):
     expect(value_input).to_be_visible(timeout=10000)
     expect(value_input).to_have_attribute("type", expected_type, timeout=10000)
     return value_input
-
-
-def _remove_doctypes_with_templates(e2e_env, doctype_names, template_names):
-    """Remove throwaway document types, their contacts and their field templates.
-
-    Deleting through the pages is not enough: a contact in the trash keeps its
-    type (PROTECT), the form of a person or case does not give up a type while
-    others are active (Refs #2666), and type and record keep the templates. A
-    template left behind turned up in the searches of other files (Refs #3374,
-    #3345). Persons, cases, episodes and tasks stay and only lose the type with
-    its values.
-
-    Whatever cannot be removed fails the test. Only names with the throwaway
-    prefix are accepted, so no other test loses its data.
-    """
-    names = [*doctype_names, *template_names]
-    assert all(name.startswith("E2E-") for name in names), f"not a throwaway name: {names}"
-    django_shell(
-        e2e_env,
-        f"""
-from django.db import connection
-from core.models import Case, Client, DocumentType, Episode, Event, EventHistory, FieldTemplate, WorkItem
-types = DocumentType.objects.filter(name__in={list(doctype_names)!r})
-with connection.cursor() as cursor:
-    cursor.execute('ALTER TABLE core_eventhistory DISABLE TRIGGER eventhistory_no_delete')
-    try:
-        EventHistory.objects.filter(event__document_type__in=types).delete()
-        Event.objects.filter(document_type__in=types).delete()
-    finally:
-        cursor.execute('ALTER TABLE core_eventhistory ENABLE ALWAYS TRIGGER eventhistory_no_delete')
-for model in (Client, Case, Episode, WorkItem):
-    model.objects.filter(document_type__in=types).update(document_type=None, data_json={{}})
-types.delete()
-FieldTemplate.objects.filter(name__in={list(template_names)!r}).delete()
-""",
-    )
 
 
 class TestFieldConditionsEndToEnd:

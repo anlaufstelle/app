@@ -20,7 +20,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import django_shell
+from ._helpers import _remove_doctype, django_shell
 from ._selectors import header_search, wait_for_transition_end
 from .test_config_ui import (
     _add_group,
@@ -28,7 +28,6 @@ from .test_config_ui import (
     _assign_free_field,
     _cfg_name,
     _create_doctype,
-    _delete_doctype,
 )
 
 pytestmark = pytest.mark.e2e
@@ -360,7 +359,7 @@ def _wait_for_board_refreshes(page):
 class TestFieldBoardKeyboard:
     """#2554 — operate the field board without a mouse; announcement through the live region."""
 
-    def test_order_and_move_with_keyboard_focus_and_announcement(self, authenticated_page, base_url):
+    def test_order_and_move_with_keyboard_focus_and_announcement(self, authenticated_page, base_url, e2e_env):
         page = authenticated_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-KBD"))
         try:
@@ -410,9 +409,9 @@ class TestFieldBoardKeyboard:
             page.keyboard.press("Enter")
             expect(page.locator('[data-testid="free-field-row"]', has_text="Notiz")).to_have_count(1, timeout=10000)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_down_move_free_field_and_group_announce_exact_positions(self, authenticated_page, base_url):
+    def test_down_move_free_field_and_group_announce_exact_positions(self, authenticated_page, base_url, e2e_env):
         """Successful keyboard moves of a field down, a free field up and a group, each with its exact position."""
         page = authenticated_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-POS"))
@@ -469,9 +468,9 @@ class TestFieldBoardKeyboard:
             expect(status).to_have_text(expected)
             assert block_names() == [group, "Straßenkontakt"], block_names()
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_focus_stays_on_counter_button_after_move(self, authenticated_page, base_url):
+    def test_focus_stays_on_counter_button_after_move(self, authenticated_page, base_url, e2e_env):
         page = authenticated_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-FOC"))
         try:
@@ -488,9 +487,9 @@ class TestFieldBoardKeyboard:
             expect(moved.locator('[data-board-order="down"]')).to_be_focused(timeout=3000)
             expect(page.locator("#field-board-status")).to_have_text("Feld Notiz: Position 1 von 2")
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_server_error_429_keeps_board_and_shows_message(self, authenticated_page, base_url):
+    def test_server_error_429_keeps_board_and_shows_message(self, authenticated_page, base_url, e2e_env):
         page = authenticated_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-429"))
         try:
@@ -510,4 +509,4 @@ class TestFieldBoardKeyboard:
             expect(page.locator('[data-testid="field-group"]')).to_have_count(2)
         finally:
             page.unroute(re.compile(r".*reorder.*"))
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)

@@ -9,7 +9,7 @@ from django.views import View
 
 from core.modules import module_enabled
 from core.retention.legal_holds import active_hold_event_ids
-from core.services.day_window import list_day_params, list_day_window
+from core.services.day_window import link_names_missing_shift, list_day_params, list_day_window
 from core.services.events.list_filters import (
     event_list_active_filters,
     event_list_day_groups,
@@ -99,6 +99,7 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
                 else [],
                 "filters": filters,
                 "empty_list_reasons": reversed_period_reasons(filters),
+                "shift_missing": link_names_missing_shift(params, filters.get("time_filter")),
                 "day_window": list_day_window("core:event_list", request.list_ordering_params, options["time_filters"]),
                 "show_cases": request.user.is_staff_or_above and module_enabled(facility, "cases"),
                 "selected_client": options["clients"][0] if filters.get("client") else None,

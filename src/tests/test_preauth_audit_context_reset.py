@@ -133,7 +133,11 @@ def test_an_anonymous_request_ends_without_the_context_of_the_account(
         response = call(client, account)
         left = _context(cursor)
     assert response.status_code < 500
-    if action is not None:
+    if path == "backup-code" and account.is_super_admin:
+        # A system account is never locked: its code stays valid and nothing is recorded (Refs #3365).
+        assert response.url == "/login/?recovered=1"
+        assert not AuditLog.objects.filter(action=action, user=account).exists()
+    elif action is not None:
         # The entry itself is still written in the chain of the account.
         entry = AuditLog.objects.filter(action=action, user=account).latest("timestamp")
         assert entry.facility == account.audit_facility

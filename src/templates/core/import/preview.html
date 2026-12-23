@@ -30,6 +30,12 @@
 </div>
 {% endif %}
 
+{% if result.other_types %}
+<div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-4" role="status" data-testid="import-other-types-hint">
+    <p class="text-sm text-amber-800">{% blocktrans count rows=result.other_types.rows %}{{ rows }} Datenzeile gehört laut Spalte „Dokumentationstyp“ zu einem anderen Typ.{% plural %}{{ rows }} Datenzeilen gehören laut Spalte „Dokumentationstyp“ zu anderen Typen.{% endblocktrans %} {% if other_type_names %}{% blocktrans with names=other_type_names|join:", " %}Dazu gehören: {{ names }}.{% endblocktrans %} {% endif %}{% trans "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an." %}</p>
+</div>
+{% endif %}
+
 {% if result.errors %}
 <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-4" role="alert">
     <p class="text-sm text-amber-800">{% trans "Solange Fehler bestehen, kann der Import nicht übernommen werden. Bitte die Datei korrigieren und neu hochladen." %}</p>

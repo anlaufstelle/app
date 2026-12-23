@@ -4,6 +4,7 @@ No record lies in such a period: the list is empty and keeps showing both days, 
 activity list and the audit log did before. The period cannot be saved as a filter.
 """
 
+import re
 from datetime import date, datetime, time, timedelta
 from urllib.parse import parse_qs, urlencode, urlsplit
 from zoneinfo import ZoneInfo
@@ -16,6 +17,7 @@ from django.utils import timezone
 
 from core.models import Activity, AuditLog, Event, KnowledgeArticle, TimeFilter
 from core.services.knowledge import save_article
+from core.services.list_columns import save_columns
 from core.services.list_periods import resolve_list_period
 from core.services.saved_list_filters import make_definition, restore_definition
 
@@ -102,6 +104,63 @@ def test_reversed_contact_days_open_an_empty_person_and_case_list(
     assert list(response.context[kind]) == []
     chips = {chip["key"] for chip in response.context["active_filters"]}
     assert {"e.date_from", "e.date_to"} <= chips
+
+
+REVERSED_DAYS = "Das Bis-Datum liegt vor dem Von-Datum."
+LISTS = [
+    ("clients", "client", "own:base:age", "Keine Person gefunden.", "Keine Personen gefunden"),
+    ("cases", "case", "own:base:status", "Kein Fall gefunden.", "Keine Fälle gefunden"),
+]
+
+
+def _messages(response, related):
+    """Text of the status line and of the empty list below it."""
+    html = response.content.decode()
+    status = re.search(rf'data-testid="{related}-list-status">(.*?)</p>', html, re.S)
+    return status[1].strip(), html.replace(status[0], "")
+
+
+@pytest.mark.parametrize("own_columns", [False, True], ids=["default-table", "own-columns"])
+@pytest.mark.parametrize("negative", [{}, {"e.not": "1"}], ids=["with-contact", "without-contact"])
+@pytest.mark.parametrize(("kind", "related", "column", "spoken", "shown"), LISTS, ids=["clients", "cases"])
+def test_reversed_contact_days_say_why_the_person_and_case_list_is_empty(
+    client, facility, staff_user, case_open, kind, related, column, spoken, shown, negative, own_columns
+):
+    """The words of the activity list, in the status line and in the list itself."""
+    if own_columns:
+        save_columns(facility, staff_user, kind, [column], preference_id=None, revision=0)
+        shown = "Keine Einträge gefunden."
+    client.force_login(staff_user)
+
+    status, body = _messages(
+        client.get(reverse(f"core:{related}_list"), {**REVERSED_CONTACT, **negative}, headers={"hx-request": "true"}),
+        related,
+    )
+
+    assert status == REVERSED_DAYS
+    assert body.count(REVERSED_DAYS) == 1
+    assert shown not in body
+    assert spoken not in body
+
+
+@pytest.mark.parametrize("own_columns", [False, True], ids=["default-table", "own-columns"])
+@pytest.mark.parametrize(("kind", "related", "column", "spoken", "shown"), LISTS, ids=["clients", "cases"])
+def test_a_list_that_is_empty_for_another_reason_keeps_its_message(
+    client, facility, staff_user, case_open, kind, related, column, spoken, shown, own_columns
+):
+    if own_columns:
+        save_columns(facility, staff_user, kind, [column], preference_id=None, revision=0)
+        shown = "Keine Einträge gefunden."
+    client.force_login(staff_user)
+    ordered = {"e.date_from": END, "e.date_to": START}
+
+    status, body = _messages(
+        client.get(reverse(f"core:{related}_list"), ordered, headers={"hx-request": "true"}), related
+    )
+
+    assert status == spoken
+    assert shown in body
+    assert REVERSED_DAYS not in body
 
 
 SAVED = [

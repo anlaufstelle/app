@@ -60,9 +60,10 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from core.constants import DATA_JSON_PREFIX
-from core.models import AuditLog, Client, FieldTemplate, ImportJob
+from core.models import AuditLog, Client, DocumentType, FieldTemplate, ImportJob
 from core.services.audit import audit_event
 from core.services.client import create_client
+from core.services.compliance import allowed_sensitivities_for_user
 from core.services.dynamic_data import build_field_template_lookup
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events import create_event
@@ -137,6 +138,9 @@ _OWN_LIST_TARGETS = (
     {"Datum": "occurred_at", "Uhrzeit": "occurred_time", "Person": "client_pseudonym"},
     {"Date": "occurred_at", "Time": "occurred_time", "Person": "client_pseudonym"},
 )
+
+#: Header of the document type column in the same lists, in the same order.
+_OWN_LIST_TYPE_COLUMNS = ("Dokumentationstyp", "Document type")
 
 #: Fester Meldungskatalog. Bewusst OHNE Interpolation von Zellwerten — der
 #: Fehlerbericht landet in ``result_json`` und ist als ``non_pii``
@@ -740,11 +744,17 @@ def suggested_mapping(job: ImportJob, header: list[str]) -> dict[str, str]:
     """
     if job.target_type != ImportJob.TargetType.EVENT:
         return {}
+    language = _own_list_language(header)
+    return {} if language is None else dict(_OWN_LIST_TARGETS[language])
+
+
+def _own_list_language(header: list[str]) -> int | None:
+    """Index of the header set of the own event list this file uses, ``None`` for any other file."""
     for column in header:
-        for targets in _OWN_LIST_TARGETS:
+        for index, targets in enumerate(_OWN_LIST_TARGETS):
             if targets.get(column) == "occurred_at" and targets.keys() <= set(header):
-                return dict(targets)
-    return {}
+                return index
+    return None
 
 
 type _MappingRule = tuple[Callable[[], bool], Callable[[], Any]]
@@ -1330,6 +1340,37 @@ def _all_rows_at_midnight(header: list[str], rows, columns_map: dict[str, str]) 
     return True
 
 
+def _rows_of_other_types(job: ImportJob, header: list[str], rows) -> dict[str, Any] | None:
+    """Rows of the own event list that name another document type than the chosen one (Refs #3353).
+
+    The import files every row under the chosen type. The result keeps the
+    number of rows and the primary keys of the types this facility knows, never
+    a name from the file.
+    """
+    language = _own_list_language(header)
+    if language is None or job.document_type is None or _OWN_LIST_TYPE_COLUMNS[language] not in header:
+        return None
+    column = header.index(_OWN_LIST_TYPE_COLUMNS[language])
+    # The export writes an apostrophe before a name that starts like a formula.
+    names = [row[column].strip().removeprefix("'") for _row_number, row in rows]
+    others = [name for name in names if name and name != job.document_type.name.strip().removeprefix("'")]
+    if not others:
+        return None
+    known = DocumentType.objects.for_facility(job.facility).filter(
+        entity_type=DocumentType.EntityType.EVENT, name__in=set(others)
+    )
+    return {"rows": len(others), "ids": [str(pk) for pk in known.order_by("name").values_list("pk", flat=True)]}
+
+
+def other_type_names(job: ImportJob, user) -> list[str]:
+    """Names of the other types the dry run found, as far as *user* may see them."""
+    ids = ((job.result_json or {}).get("other_types") or {}).get("ids", [])
+    visible = DocumentType.objects.for_facility(job.facility).filter(
+        pk__in=ids, sensitivity__in=allowed_sensitivities_for_user(user)
+    )
+    return list(visible.order_by("name").values_list("name", flat=True))
+
+
 def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
     """Fuehrt den Lauf aus — Probelauf (``commit=False``) oder Uebernahme.
 
@@ -1340,6 +1381,8 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
 
     ``midnight_rows`` with the number of rows is added only if several event
     rows all lie at 00:00; the preview then points to the target "Uhrzeit".
+    ``other_types`` (``{"rows", "ids"}``) is added only if the own event list
+    names other document types than the chosen one.
 
     ``row`` zaehlt die Zeile in der Datei inklusive Kopfzeile (erste Datenzeile
     = 2, unter der Infozeile der eigenen Ereignisliste = 3), damit die Nummer zu
@@ -1393,6 +1436,8 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
     }
     if job.target_type == ImportJob.TargetType.EVENT and _all_rows_at_midnight(header, rows, columns_map):
         result["midnight_rows"] = len(rows)
+    if job.target_type == ImportJob.TargetType.EVENT and (other_types := _rows_of_other_types(job, header, rows)):
+        result["other_types"] = other_types
     job.result_json = result
     job.status = ImportJob.Status.COMMITTED if committed else ImportJob.Status.VALIDATED
     job.save(update_fields=["result_json", "status", "updated_at"])

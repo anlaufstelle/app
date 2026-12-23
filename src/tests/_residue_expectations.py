@@ -345,7 +345,8 @@ COLUMN_CLASSIFICATION: tuple[ColRule, ...] = (
     non_pii(
         "core_importjob",
         "result_json",
-        reason="Zeilen-/Spaltennummern, Fehlercodes und feste Meldungstexte — nie Zellwerte (PII-Invariante).",
+        reason="Zeilen-/Spaltennummern, Zeilenzahlen, IDs von Dokumentationstypen, Fehlercodes und feste "
+        "Meldungstexte — nie Zellwerte (PII-Invariante).",
     ),
     # --- M4 Rectification (Refs #1060) ------------------------------------
     # ``RectificationRequest`` (ADR-041) haelt die Wertpaare eines

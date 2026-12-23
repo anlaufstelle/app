@@ -68,6 +68,7 @@ from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.entity_list_filters import (
     apply_entity_list_filters,
     audit_entity_list_filters,
+    entity_empty_list_reasons,
     entity_list_active_filters,
     resolve_entity_list_filters,
 )
@@ -269,6 +270,7 @@ class ClientListView(
                 preserve_ordering(request, preserve_saved_selection(request, field_context["filters"])), doseq=True
             ),
             "field_filter_context": field_context,
+            "empty_list_reasons": entity_empty_list_reasons(field_context),
             "active_filters": active_filters,
             "active_filter_count": len(active_filters),
             "filter_form_oob": self.is_htmx(),

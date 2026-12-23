@@ -1,0 +1,6 @@
+{% load i18n %}{% if shift_missing %}
+{# Refs #3344: the link named a shift that is gone, so the page shows more than the link promised. #}
+<div class="bg-amber-50 border border-amber-200 rounded-[10px] p-3 mb-4" role="status" data-testid="shift-missing-notice">
+    <p class="text-sm text-amber-800">{% trans "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag." %}</p>
+</div>
+{% endif %}

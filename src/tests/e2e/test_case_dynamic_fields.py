@@ -29,14 +29,13 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import track_console_errors
+from ._helpers import _remove_doctype, track_console_errors
 from .test_client_dynamic_fields import (
     DOC_TYPE_SELECT,
     DYNAMIC_SECTION,
     ENTITY_SUBMIT,
     _create_entity_doctype,
     _create_field_template,
-    _delete_doctype_safe,
     _slug_of,
     create_client,
     fill_dynamic_field,
@@ -122,7 +121,7 @@ class TestEventPickerExcludesNonEventTypes:
     """Regressionswächter: der Ereignis-Picker bleibt auf ``entity_type=event``."""
 
     @pytest.mark.smoke
-    def test_event_form_hides_client_and_case_types(self, config_editor_page, base_url):
+    def test_event_form_hides_client_and_case_types(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         client_type = _case_name("PersonTyp")
         case_type = _case_name("FallTyp")
@@ -140,4 +139,4 @@ class TestEventPickerExcludesNonEventTypes:
             expect(select.locator("option", has_text="Krisengespräch")).to_have_count(1)
         finally:
             for pk in (client_pk, case_type_pk):
-                _delete_doctype_safe(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)

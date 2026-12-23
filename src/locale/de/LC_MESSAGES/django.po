@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 18:10+0100\n"
+"POT-Creation-Date: 2026-12-23 18:36+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6501,10 +6501,6 @@ msgstr "Ohne den Wert speichern"
 #: src/templates/core/events/conflict_list.html:149
 msgid "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
 msgstr "„Ohne den Wert speichern“ sendet den Eintrag ohne die genannten Felder und entfernt deren Inhalt von diesem Gerät. Exportieren Sie ihn vorher, wenn Sie ihn noch brauchen."
-
-#: src/templates/core/clients/offline_detail.html:410
-msgid "Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen."
-msgstr "Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen."
 
 #: src/templates/core/clients/offline_detail.html:11
 #: src/templates/core/events/conflict_list.html:10
@@ -19961,3 +19957,26 @@ msgid ""
 "Die Codes werden nur angezeigt, bis du bestätigst, dass du sie gesichert hast."
 msgstr ""
 "Die Codes werden nur angezeigt, bis du bestätigst, dass du sie gesichert hast."
+
+#: src/templates/core/clients/offline_detail.html:410
+msgid "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
+msgstr "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
+
+msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
+msgstr "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
+
+msgid "Bitte eine Fachkraft oder „Niemand“ auswählen."
+msgstr "Bitte eine Fachkraft oder „Niemand“ auswählen."
+
+#, python-format
+msgid "%(rows)s Datenzeile gehört laut Spalte „Dokumentationstyp“ zu einem anderen Typ."
+msgid_plural "%(rows)s Datenzeilen gehören laut Spalte „Dokumentationstyp“ zu anderen Typen."
+msgstr[0] "%(rows)s Datenzeile gehört laut Spalte „Dokumentationstyp“ zu einem anderen Typ."
+msgstr[1] "%(rows)s Datenzeilen gehören laut Spalte „Dokumentationstyp“ zu anderen Typen."
+
+#, python-format
+msgid "Dazu gehören: %(names)s."
+msgstr "Dazu gehören: %(names)s."
+
+msgid "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."
+msgstr "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."

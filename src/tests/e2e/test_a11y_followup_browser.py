@@ -16,9 +16,9 @@ from playwright.sync_api import expect
 
 from ._axe import format_violations, run_axe, serious_or_critical
 from ._goal_cards import add_milestone
-from ._helpers import SEED_PASSWORD
+from ._helpers import SEED_PASSWORD, _remove_doctype
 from ._helpers import do_real_login as _do_real_login
-from .test_config_ui import FORM_SUBMIT, _delete_doctype
+from .test_config_ui import FORM_SUBMIT
 from .test_goals_htmx import _create_case, _create_goal_in_case
 from .test_mfa_setup_flow import _cleanup_totp, _ensure_no_totp, _generate_totp_code
 from .test_offline_detail_touch_targets import (
@@ -104,7 +104,7 @@ class TestLabelAssociations:
 
 
 class TestDocumentTypeDescription:
-    def test_description_is_a_term_and_definition_pair(self, config_editor_page, base_url):
+    def test_description_is_a_term_and_definition_pair(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         name = f"E2E-A11Y-DT-{uuid.uuid4().hex[:6]}"
         page.goto(f"{base_url}/config/document-types/new/", wait_until="domcontentloaded")
@@ -124,7 +124,7 @@ class TestDocumentTypeDescription:
             )
             _assert_axe_clean(page, base_url)
         finally:
-            _delete_doctype(page, base_url, page.url.rstrip("/").rsplit("/", 1)[-1])
+            _remove_doctype(e2e_env, page.url.rstrip("/").rsplit("/", 1)[-1])
 
 
 class TestMaintenancePageContrast:

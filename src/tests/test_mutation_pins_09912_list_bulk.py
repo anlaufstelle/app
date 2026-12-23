@@ -90,17 +90,18 @@ def test_assignment_rejects_unavailable_professionals_before_any_row(
     assert case_open.lead_user_id == lead_user.pk
 
 
-def test_assignment_without_assignee_argument_clears_the_lead(staff_user, lead_user, case_open):
-    """x_perform_bulk_action__mutmut_2."""
+def test_assignment_without_assignee_argument_is_refused(staff_user, lead_user, case_open):
+    """x_perform_bulk_action__mutmut_2: a missing choice no longer clears the lead (Refs #3356)."""
     case_open.lead_user = lead_user
     case_open.save(update_fields=["lead_user"])
     token = selection(staff_user, "cases", "assign", [case_open])["token"]
 
-    result = perform_bulk_action(request_for(staff_user), token)
+    with translation.override("de"), pytest.raises(ValidationError) as refused:
+        perform_bulk_action(request_for(staff_user), token)
 
+    assert refused.value.messages == ["Bitte eine Fachkraft oder „Niemand“ auswählen."]
     case_open.refresh_from_db()
-    assert case_open.lead_user_id is None
-    assert result[0]["status"] == "done"
+    assert case_open.lead_user_id == lead_user.pk
 
 
 def test_reassigning_the_same_lead_is_skipped_without_audit(staff_user, lead_user, case_open):

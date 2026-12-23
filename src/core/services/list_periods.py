@@ -48,11 +48,11 @@ def reversed_field_bounds(filters, prefix="f."):
     return kinds
 
 
-def reversed_period_reasons(filters):
+def reversed_period_reasons(filters, prefix=""):
     """Why a list with reversed days or bounds is empty, in the words of the activity list."""
-    field_kinds = reversed_field_bounds(filters)
+    field_kinds = reversed_field_bounds(filters, prefix + "f.")
     reasons = []
-    if _reversed_days(filters) or "date" in field_kinds:
+    if _reversed_days(filters, prefix) or "date" in field_kinds:
         reasons.append(_("Das Bis-Datum liegt vor dem Von-Datum."))
     if "number" in field_kinds:
         reasons.append(_("Der Bis-Wert ist kleiner als der Von-Wert."))

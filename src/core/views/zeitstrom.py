@@ -41,6 +41,7 @@ from core.services.dashboard.focus_box import dashboard_my_tasks
 from core.services.dashboard.layout import dashboard_layout_state
 from core.services.dashboard.main import facility_admin_dashboard_context
 from core.services.dashboard.widgets import dashboard_widget_context
+from core.services.day_window import link_names_missing_shift
 from core.services.events import (
     build_feed_items,
     build_tally_summary,
@@ -384,6 +385,18 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
             today=today,
             now=now,
         )
+        shift_missing = not state.is_handover and link_names_missing_shift(params, state.time_filter_id)
+        if shift_missing:
+            # The notice promises the whole day; without this, today would show the running shift instead.
+            state = resolve_zeitstrom_state(
+                {**params.dict(), "time_filter": "all"},
+                facility,
+                today=today,
+                now=now,
+                live_context=state.live_context,
+                time_filters=state.time_filters,
+            )
+        context["shift_missing"] = shift_missing
         summaries = HandoverSummaries(facility, user, state.time_filters)
 
         context.update(_feed_context(facility, user, state))

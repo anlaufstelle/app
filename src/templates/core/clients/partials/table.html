@@ -22,7 +22,7 @@ demselben ``id`` bereits mit, ein zweites Element ohne dieses Gate gaebe es
 beim Erstladen doppelt. ``hx-swap-oob="true"`` ersetzt dieses Element anhand
 der ID irgendwo im aktuellen DOM — unabhaengig davon, wo im Antwort-HTML es
 steht.{% endcomment %}
-<p id="client-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% trans "Keine Person gefunden." %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
+<p id="client-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" hx-swap-oob="true" role="status" aria-live="polite" class="sr-only" data-testid="client-list-status">{% if clients.paginator.count == 0 %}{% if empty_list_reasons %}{{ empty_list_reasons|join:" " }}{% else %}{% trans "Keine Person gefunden." %}{% endif %}{% elif clients.paginator.count == 1 %}{% trans "1 Person gefunden." %}{% else %}{% blocktrans with total=clients.paginator.count page=clients.number pages=clients.paginator.num_pages %}{{ total }} Personen gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
 {% endif %}
 
 {% list_bulk_config 'clients' as bulk %}
@@ -177,6 +177,8 @@ steht.{% endcomment %}
 
 {% include "components/_pagination.html" with page=clients extra_params=pagination_params %}
 
+{% elif empty_list_reasons %}
+{% include "components/_empty_state.html" with icon="users" message=empty_list_reasons|join:" " %}
 {% else %}
 {% include "components/_empty_state.html" with icon="users" message=_("Keine Personen gefunden") %}
 {% endif %}

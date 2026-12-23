@@ -58,6 +58,8 @@ LIST_ROUTES = {
     "deletion_requests": "deletion_request_list",
 }
 _SIGNING_NAMESPACE = "core.list-bulk-actions"
+# Explicit choice to leave the cases without a responsible person. An empty value is no decision (Refs #3356).
+ASSIGN_NOBODY = "nobody"
 
 
 def bulk_actions(user, list_kind):
@@ -436,7 +438,9 @@ def perform_bulk_action(request, token, *, reason="", assignee_id=""):
     if action in ("request_delete", "delete") and (not reason or len(reason) > 4000):
         raise ValidationError(_("Bitte eine Begründung mit höchstens 4000 Zeichen angeben."))
     assignee = None
-    if action == "assign" and assignee_id:
+    if action == "assign" and not assignee_id:
+        raise ValidationError(_("Bitte eine Fachkraft oder „Niemand“ auswählen."))
+    if action == "assign" and assignee_id != ASSIGN_NOBODY:
         try:
             assignee_id = int(assignee_id)
         except (ValueError, TypeError) as error:

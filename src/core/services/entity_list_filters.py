@@ -20,7 +20,7 @@ from core.services.field_filters import (
     resolve_field_filters,
     without_chip,
 )
-from core.services.list_periods import is_reversed_period
+from core.services.list_periods import is_reversed_period, reversed_period_reasons
 from core.services.list_periods import period_date as _date_value
 from core.services.system.bans import active_ban_client_ids
 from core.services.workitem_visibility import readable_person_filter
@@ -126,6 +126,13 @@ def resolve_entity_list_filters(params, facility, user, entity_type):
         "event_date_from": filters.get("e.date_from", ""),
         "event_date_to": filters.get("e.date_to", ""),
     }
+
+
+def entity_empty_list_reasons(context):
+    """Why the list is empty although nothing was searched for, in the words of the activity list."""
+    filters = context["filters"]
+    # Own fields and the fields of a contact can both be reversed; the same sentence is said once.
+    return list(dict.fromkeys(reversed_period_reasons(filters) + reversed_period_reasons(filters, "e.")))
 
 
 def apply_entity_list_filters(queryset, facility, user, context):

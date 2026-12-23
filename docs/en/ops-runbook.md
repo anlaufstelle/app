@@ -1234,7 +1234,7 @@ As soon as `GUNICORN_WORKERS > 1` is running (see [5.4](#54-gunicorn-timeout)), 
 - **No persistence** (`--save ""`, `--appendonly no`, no volume). The cache holds only regenerable data with a short TTL. Persistence would be a data-protection *minus* here: it would write rate-limit keys (including client IPs, user IDs) to disk, where no retention policy captures them. A Redis restart only costs a cold cache.
 - **Memory capped** (`--maxmemory 256mb`, `allkeys-lru`), so the container does not run into `mem_limit` OOM.
 
-Use only URL-safe characters for `REDIS_PASSWORD`: `@`, `:`, `/`, and `#` would otherwise break the embedded URL. A suitable value can be generated with `openssl rand -hex 32`. A syntactically invalid Redis URL aborts startup with `core.E004` and a clear hint; the message does not print the URL because it may contain a password.
+Use only URL-safe characters for `REDIS_PASSWORD`: `@`, `:`, `/`, and `#` would otherwise break the embedded URL. A suitable value can be generated with `openssl rand -hex 32`. A syntactically invalid Redis URL aborts startup with `core.E004` and a clear hint; the message does not print the URL because it may contain a password. A database number in `REDIS_URL` (the number at the end, such as `/1`) that does not exist or that a Redis cluster refuses is a setup error the startup check does not detect; `/health/` then answers with HTTP 500.
 
 The environment-variable route is not a Docker secret: in the `redis` container, the password appears as `--requirepass` in the process command line and therefore under `/proc`; in the consumers' Docker container configuration it is part of `REDIS_URL`. Both are visible through `docker inspect` or to people with Docker daemon access. Docker access is root-equivalent anyway and must be restricted accordingly.
 
@@ -3631,4 +3631,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-22 -->
-<!-- source-hash: c20d43f14db2ada564f6bcf142a5789a6c9261cd -->
+<!-- source-hash: 3a345bb64413bbb05fc6025aea362889a1f64dc4 -->

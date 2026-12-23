@@ -8,7 +8,7 @@ from django.db import connections
 from django.utils import timezone
 
 from core.models import AuditLog, Case, Client, DeletionRequest, Event, LegalHold, User
-from core.services.list_bulk_actions import bulk_actions, perform_bulk_action
+from core.services.list_bulk_actions import ASSIGN_NOBODY, bulk_actions, perform_bulk_action
 from tests.test_list_bulk_actions import request_for, selection
 
 pytestmark = pytest.mark.django_db
@@ -69,7 +69,9 @@ def test_bulk_approval_cannot_trash_a_held_record(request, staff_user, lead_user
 def test_cases_can_be_assigned_cleared_closed_and_reopened(staff_user, lead_user, case_open):
     for assignee in (lead_user, None):
         token = selection(staff_user, "cases", "assign", [case_open])["token"]
-        result = perform_bulk_action(request_for(staff_user), token, assignee_id=str(assignee.pk) if assignee else "")
+        result = perform_bulk_action(
+            request_for(staff_user), token, assignee_id=str(assignee.pk) if assignee else ASSIGN_NOBODY
+        )
         case_open.refresh_from_db()
         assert case_open.lead_user_id == (assignee.pk if assignee else None)
         assert result[0]["status"] == "done"

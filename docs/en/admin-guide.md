@@ -1600,6 +1600,8 @@ Each record must contain exactly as many cells as the header; empty optional cel
 
 **Time in a separate column.** If date and time are in two columns, map the date to the target field **Timestamp** and the time to the target field **Time**. `14:30` and `14:30:15` are accepted, with a marker for the repeated hour (`02:30 standard time`). In the event list (CSV) from the statistics, **Date**, **Time** and **Person** are already mapped; you map custom fields yourself. An empty time means 00:00. If **Timestamp** contains a time as well, both must match, otherwise the dry run reports a row error. If there are several data rows and all of them are at 00:00, the dry run points this out; you can still commit them.
 
+**Several document types.** An import creates every row under the chosen document type. If the **Document type** column of your own event list (CSV) names other types as well, the dry run states how many rows are affected. It names the types your account may see. You can still commit the file; to keep the types, split the file by type and import each part separately.
+
 The wizard has four steps:
 
 1. **File:** Choose people or events as the target, select the document type for events, and upload the CSV file.
@@ -2889,5 +2891,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 3295d7a4afa297b0372a4d195381edf2b2d42856 -->
+<!-- source-hash: a847dac16164b0764daa0f65bb1784682885ff13 -->
 <!-- translation-date: 2026-12-23 -->

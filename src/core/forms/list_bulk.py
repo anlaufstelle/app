@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from core.forms.mixins import TailwindFormMixin
 from core.models import User
 from core.services.case.cases import assignable_case_leads
+from core.services.list_bulk_actions import ASSIGN_NOBODY
 
 
 class ListBulkActionForm(TailwindFormMixin, forms.Form):
@@ -16,6 +17,24 @@ class ListBulkActionForm(TailwindFormMixin, forms.Form):
         self.fields["action"].choices = actions  # type: ignore[attr-defined]
 
 
+class _CaseLeadOptions(forms.models.ModelChoiceIterator):
+    """Offer "nobody" as its own option next to the empty one that stands for no decision."""
+
+    def __iter__(self):
+        yield ("", self.field.empty_label)
+        yield (ASSIGN_NOBODY, _("— Niemand —"))
+        yield from (self.choice(account) for account in self.queryset)
+
+
+class CaseLeadDecisionField(forms.ModelChoiceField):
+    """A person or :data:`ASSIGN_NOBODY`; without a decision the field is invalid (Refs #3356)."""
+
+    iterator = _CaseLeadOptions
+
+    def to_python(self, value):
+        return ASSIGN_NOBODY if value == ASSIGN_NOBODY else super().to_python(value)
+
+
 class ListBulkConfirmForm(TailwindFormMixin, forms.Form):
     token = forms.CharField(widget=forms.HiddenInput)
     reason = forms.CharField(
@@ -24,11 +43,11 @@ class ListBulkConfirmForm(TailwindFormMixin, forms.Form):
         max_length=4000,
         widget=forms.Textarea(attrs={"rows": 3}),
     )
-    assignee = forms.ModelChoiceField(
+    assignee = CaseLeadDecisionField(
         queryset=User.objects.none(),
         label=_("Fallverantwortliche Fachkraft"),
-        required=False,
-        empty_label=_("— Niemand —"),
+        empty_label=_("— Bitte auswählen —"),
+        error_messages={"required": _("Bitte eine Fachkraft oder „Niemand“ auswählen.")},
     )
 
     def __init__(self, *args, facility, needs_reason=False, needs_assignee=False, **kwargs):

@@ -208,7 +208,15 @@ class ImportPreviewView(FacilityAdminRequiredMixin, View):
         job = get_scoped_object(ImportJob, request, pk=pk)
         if job.status != ImportJob.Status.VALIDATED:
             return _error_redirect(request, job, _("Für diesen Importlauf liegt kein Probelauf vor."))
-        return render(request, "core/import/preview.html", {"job": job, "result": job.result_json or {}})
+        return render(
+            request,
+            "core/import/preview.html",
+            {
+                "job": job,
+                "result": job.result_json or {},
+                "other_type_names": import_engine.other_type_names(job, request.user),
+            },
+        )
 
 
 @method_decorator(

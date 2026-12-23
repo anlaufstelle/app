@@ -704,7 +704,7 @@ class TestOfflineEditReplay:
             note = page.locator("[data-testid='offline-edit-input-notiz']")
             expect(note).to_have_value("")
             hint = page.locator("[data-testid='offline-edit-unknown-notiz']")
-            expect(hint).to_contain_text("Nicht Teil dieses Entwurfs.")
+            expect(hint).to_contain_text("Der gespeicherte Wert ist auf diesem Gerät nicht bekannt.")
             expect(note).to_have_attribute("aria-describedby", hint.get_attribute("id"))
             assert page.locator("[data-testid='offline-edit-unknown-dauer']").count() == 0
 

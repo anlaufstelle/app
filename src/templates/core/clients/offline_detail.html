@@ -410,7 +410,7 @@
                                                     </template>
 
                                                     <template x-if="field.isUnknown">
-                                                        <p class="mt-1 text-xs text-ink-muted" :id="field.hintId" :data-testid="'offline-edit-unknown-' + field.slug">{% trans "Nicht Teil dieses Entwurfs. Ein vorhandener Wert bleibt erhalten, wenn Sie nichts eintragen." %}</p>
+                                                        <p class="mt-1 text-xs text-ink-muted" :id="field.hintId" :data-testid="'offline-edit-unknown-' + field.slug">{% trans "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen." %}</p>
                                                     </template>
                                                     <template x-if="field.helpText">
                                                         <p class="mt-1 text-xs text-ink-muted" x-text="field.helpText"></p>

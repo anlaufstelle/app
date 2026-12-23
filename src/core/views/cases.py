@@ -69,6 +69,7 @@ from core.services.dynamic_data import (
 from core.services.entity_list_filters import (
     apply_entity_list_filters,
     audit_entity_list_filters,
+    entity_empty_list_reasons,
     entity_list_active_filters,
     resolve_entity_list_filters,
 )
@@ -406,6 +407,7 @@ class CaseListView(StaffRequiredMixin, CasesRequiredMixin, FilteredPaginatedList
             "pagination_params": urlencode(params, doseq=True),
             "show_case_budgets": show_budgets,
             "field_filter_context": field_context,
+            "empty_list_reasons": entity_empty_list_reasons(field_context),
             "active_filters": active_filters,
             "active_filter_count": len(active_filters),
             "filter_form_oob": self.is_htmx(),

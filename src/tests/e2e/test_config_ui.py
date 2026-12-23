@@ -19,7 +19,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD, django_shell, do_real_login, enter_sudo_mode, track_console_errors
+from ._helpers import SEED_PASSWORD, _remove_doctype, django_shell, do_real_login, enter_sudo_mode, track_console_errors
 
 pytestmark = pytest.mark.e2e
 
@@ -256,21 +256,6 @@ def _create_doctype(page, base_url, name, system_type_value="") -> str:
     return match.group(1)
 
 
-def _delete_doctype(page, base_url, pk) -> None:
-    """Best-effort-Cleanup: Wegwerf-Dokumentationstyp löschen (ignoriert Fehler)."""
-    try:
-        page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/delete/", wait_until="domcontentloaded")
-        confirm = page.locator('[data-testid="doctype-delete-confirm"]')
-        if confirm.count() == 0:
-            return
-        confirm.click()
-        page.wait_for_url(re.compile(r"/config/document-types/$"), timeout=10000)
-    except Exception:
-        # Cleanup ist best-effort — ein bereits gelöschter/kaputter Zustand darf
-        # den Test-Abschluss nicht sprengen.
-        pass
-
-
 def _add_group(page, name) -> str:
     """Legt über das Board-„Neue Gruppe"-Formular eine Gruppe an; gibt deren pk zurück."""
     form = page.locator('form[data-testid="group-form"]:has(#id_group-new-name)')
@@ -448,7 +433,7 @@ class TestDocumentTypeCrud:
             table.get_by_test_id("configure-list-columns").click()
             expect(page.get_by_role("heading", name="Ansicht anpassen")).to_be_visible()
 
-    def test_doctype_crud_roundtrip(self, config_editor_page, base_url):
+    def test_doctype_crud_roundtrip(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         name = _cfg_name("DT")
         pk = _create_doctype(page, base_url, name)
@@ -476,7 +461,7 @@ class TestDocumentTypeCrud:
             page.goto(f"{base_url}{DOCTYPE_LIST}?q={new_name}", wait_until="domcontentloaded")
             expect(page.locator(f'[data-testid="doctype-row"]:has-text("{new_name}")')).to_have_count(0, timeout=10000)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
     def test_document_type_draft_dependencies_on_mobile(self, config_editor_page, base_url):
         page = config_editor_page
@@ -518,7 +503,7 @@ class TestDocumentTypeCrud:
         expect(page.locator("[data-tally-roles]")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
-    def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, config_editor_page, base_url):
+    def test_ban_system_type_prefills_and_requires_the_minimum_stage(self, config_editor_page, base_url, e2e_env):
         """A ban names a person: choosing the system type pre-fills "Nur Pseudonym"
         and marks the stage as required; clearing it on edit is refused once."""
         page = config_editor_page
@@ -557,9 +542,9 @@ class TestDocumentTypeCrud:
             expect(error).to_have_count(1, timeout=10000)
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
-    def test_icon_color_and_sort_order_roundtrip(self, config_editor_page, base_url):
+    def test_icon_color_and_sort_order_roundtrip(self, config_editor_page, base_url, e2e_env):
         """Manuell zuerst auf Port 8844 gepruefter Darstellungs-Workflow (#1886)."""
         page = config_editor_page
         errors = track_console_errors(page)
@@ -601,9 +586,9 @@ class TestDocumentTypeCrud:
             assert errors == [], f"Konsolen-Errors im Darstellungsformular: {errors}"
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
-    def test_tally_opt_in_controls_zeitstrom_visibility(self, config_editor_page, staff_page, base_url):
+    def test_tally_opt_in_controls_zeitstrom_visibility(self, config_editor_page, staff_page, base_url, e2e_env):
         """Die fachliche Config-UI schaltet einen geeigneten Typ in der Strichliste ein und aus."""
         admin = config_editor_page
         admin_errors = track_console_errors(admin)
@@ -651,7 +636,7 @@ class TestDocumentTypeCrud:
             assert staff_errors == [], f"Konsolen-Errors in der Strichliste: {staff_errors}"
         finally:
             if pk:
-                _delete_doctype(admin, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
 
 # ---------------------------------------------------------------------------
@@ -666,7 +651,7 @@ class TestDocumentTypeEntityScopedFields:
     ausgenommen. Die Sensibilität gilt für jeden dieser Entitätstypen.
     """
 
-    def test_scoped_fields_toggle_and_values_survive_saving(self, config_editor_page, base_url):
+    def test_scoped_fields_toggle_and_values_survive_saving(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         errors = track_console_errors(page)
         name = _cfg_name("Scope")
@@ -732,7 +717,7 @@ class TestDocumentTypeEntityScopedFields:
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Entitätstyp-Formular: {errors}"
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
 
 # ---------------------------------------------------------------------------
@@ -968,7 +953,7 @@ class TestFieldTemplateCrud:
 class TestFieldBoard:
     """Gruppe anlegen → Feld zuordnen → Gruppe umbenennen → Feld entfernen → Gruppe löschen."""
 
-    def test_field_board_group_and_field_lifecycle(self, config_editor_page, base_url):
+    def test_field_board_group_and_field_lifecycle(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-BOARD"))
         try:
@@ -1002,7 +987,7 @@ class TestFieldBoard:
             card.locator('[data-testid="group-delete-btn"]').click()
             expect(page.locator(f'[data-testid="field-group"][data-group-id="{gpk}"]')).to_have_count(0, timeout=10000)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
 
 class TestFieldBoardKeepsFocusPlace:
@@ -1036,7 +1021,7 @@ class TestFieldBoardKeepsFocusPlace:
             timeout=30000,
         )
 
-    def test_assigning_a_field_does_not_move_focus_to_the_preview(self, config_editor_page, base_url):
+    def test_assigning_a_field_does_not_move_focus_to_the_preview(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-FOCUS"))
         try:
@@ -1070,7 +1055,7 @@ class TestFieldBoardKeepsFocusPlace:
             # ... nor hand it to the condition board that reloads itself in the background.
             assert after["inConditionBoard"] is False, f"focus moved into the condition board: {after}"
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
     @staticmethod
     def _press_submit(form, page):
@@ -1121,7 +1106,9 @@ class TestFieldBoardKeepsFocusPlace:
         self._wait_for_preview_settled(page)
         page.wait_for_timeout(300)
 
-    def test_assigning_a_field_by_mouse_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+    def test_assigning_a_field_by_mouse_keeps_focus_and_view_at_the_field_board(
+        self, config_editor_page, base_url, e2e_env
+    ):
         page = config_editor_page
         pk = None
         try:
@@ -1131,9 +1118,11 @@ class TestFieldBoardKeepsFocusPlace:
             self._assert_stays_at_field_board(before, self._state(page))
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
-    def test_assigning_a_field_by_keyboard_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+    def test_assigning_a_field_by_keyboard_keeps_focus_and_view_at_the_field_board(
+        self, config_editor_page, base_url, e2e_env
+    ):
         page = config_editor_page
         pk = None
         try:
@@ -1149,9 +1138,11 @@ class TestFieldBoardKeepsFocusPlace:
             self._assert_stays_at_field_board(before, self._state(page))
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
-    def test_adding_a_group_by_mouse_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+    def test_adding_a_group_by_mouse_keeps_focus_and_view_at_the_field_board(
+        self, config_editor_page, base_url, e2e_env
+    ):
         page = config_editor_page
         pk = None
         try:
@@ -1161,9 +1152,11 @@ class TestFieldBoardKeepsFocusPlace:
             self._assert_stays_at_field_board(before, self._state(page))
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
-    def test_adding_a_group_by_keyboard_keeps_focus_and_view_at_the_field_board(self, config_editor_page, base_url):
+    def test_adding_a_group_by_keyboard_keeps_focus_and_view_at_the_field_board(
+        self, config_editor_page, base_url, e2e_env
+    ):
         page = config_editor_page
         pk = None
         try:
@@ -1177,7 +1170,7 @@ class TestFieldBoardKeepsFocusPlace:
             self._assert_stays_at_field_board(before, self._state(page))
         finally:
             if pk:
-                _delete_doctype(page, base_url, pk)
+                _remove_doctype(e2e_env, pk)
 
 
 # ---------------------------------------------------------------------------
@@ -1188,7 +1181,7 @@ class TestFieldBoardKeepsFocusPlace:
 class TestFieldBoardDragAndDrop:
     """Gruppen-Reorder + Cross-Gruppen-Feld-Move, beide ueber die native Maus-Sequenz."""
 
-    def test_group_reorder_persists(self, config_editor_page, base_url):
+    def test_group_reorder_persists(self, config_editor_page, base_url, e2e_env):
         """(a) Gruppen-Reihenfolge tauschen → nach Reload persistiert.
 
         Refs #1855: Hier stand bis 0.94 ein ``xfail`` — der Test
@@ -1224,9 +1217,9 @@ class TestFieldBoardDragAndDrop:
             expect(page.locator('[data-testid="field-group"]')).to_have_count(2, timeout=10000)
             assert _group_order(page) == [g2, g1], "Gruppen-Reihenfolge nicht persistiert"
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_move_field_across_groups_persists(self, config_editor_page, base_url):
+    def test_move_field_across_groups_persists(self, config_editor_page, base_url, e2e_env):
         """(b) Feld per Maus-Sequenz in die andere Gruppe → nach Reload persistiert.
 
         Cross-Container-Move über die native Maus-Sequenz (mouse.down auf dem
@@ -1261,9 +1254,9 @@ class TestFieldBoardDragAndDrop:
             # Und nicht mehr als freie Top-Level-Zeile.
             expect(page.locator(f'[data-testid="free-field-row"][data-dtf-id="{moved}"]')).to_have_count(0)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_move_free_field_into_group_persists(self, config_editor_page, base_url):
+    def test_move_free_field_into_group_persists(self, config_editor_page, base_url, e2e_env):
         """(c) Freies Top-Level-Feld per Maus-Sequenz in eine Gruppe → persistiert (#1713)."""
         page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-DND-FG"))
@@ -1287,9 +1280,9 @@ class TestFieldBoardDragAndDrop:
             # Keine freie Top-Level-Zeile mehr für dieses Feld.
             expect(page.locator(f'[data-testid="free-field-row"][data-dtf-id="{free_id}"]')).to_have_count(0)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_move_grouped_field_to_top_level_between_groups(self, config_editor_page, base_url):
+    def test_move_grouped_field_to_top_level_between_groups(self, config_editor_page, base_url, e2e_env):
         """(b) Feld aus Gruppe an Top-Level-Position ZWISCHEN zwei Gruppen (#1713).
 
         Der frühere „Lücken-Drop landet in der Nachbargruppe"-Effekt ist damit ein
@@ -1316,7 +1309,7 @@ class TestFieldBoardDragAndDrop:
                 f"Feld nicht als freier Block zwischen den Gruppen: {_block_order(page)}"
             )
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
     @staticmethod
     def _wait_for_preview_settled(page):
@@ -1459,7 +1452,7 @@ class TestEventFormInterleaving:
     """Ein Typ mit freiem Feld → Gruppe → freiem Feld rendert im Event-Formular
     interleaved (Gruppe ZWISCHEN den beiden freien Feldern)."""
 
-    def test_event_form_renders_interleaved_blocks(self, config_editor_page, base_url):
+    def test_event_form_renders_interleaved_blocks(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         name = _cfg_name("DT-IL")
         pk = _create_doctype(page, base_url, name)
@@ -1487,7 +1480,7 @@ class TestEventFormInterleaving:
                 f"Event-Formular nicht interleaved: dauer={dauer_y}, header={header_y}, strasse={strasse_y}"
             )
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
 
 # ---------------------------------------------------------------------------
@@ -1503,7 +1496,7 @@ class TestReportBindingsAndSlugVisibility:
     ``to_be_visible``/``to_contain_text`` genügen ohne Swap-bewusste Waits.
     """
 
-    def test_doctype_detail_shows_report_bindings_only_for_event(self, config_editor_page, base_url):
+    def test_doctype_detail_shows_report_bindings_only_for_event(self, config_editor_page, base_url, e2e_env):
         """Wegwerf-Typ crisis/event → Badge sichtbar; entity_type=client → Abschnitt fehlt."""
         page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-BIND"), system_type_value="crisis")
@@ -1527,11 +1520,11 @@ class TestReportBindingsAndSlugVisibility:
             client_pk = match.group(1)
             expect(page.locator('[data-testid="doctype-report-bindings"]')).to_have_count(0)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
             if client_pk:
-                _delete_doctype(page, base_url, client_pk)
+                _remove_doctype(e2e_env, client_pk)
 
-    def test_doctype_without_binding_shows_explicit_empty_state(self, config_editor_page, base_url):
+    def test_doctype_without_binding_shows_explicit_empty_state(self, config_editor_page, base_url, e2e_env):
         """Ohne Berichtsschlüssel erscheint der Typ in keinem Bericht — ausdrücklich gesagt."""
         page = config_editor_page
         pk = _create_doctype(page, base_url, _cfg_name("DT-NOBIND"))
@@ -1541,7 +1534,7 @@ class TestReportBindingsAndSlugVisibility:
             expect(bindings).to_be_visible(timeout=10000)
             expect(bindings).to_contain_text("Erscheint in keinem Bericht.")
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
     def test_fieldtemplate_edit_shows_report_binding(self, config_editor_page, base_url):
         """Seed-Feldvorlage „Dauer" (Slug ``dauer``) speist Beispiel: Beratungsstunden (E1).
@@ -1560,7 +1553,7 @@ class TestReportBindingsAndSlugVisibility:
         expect(bindings).to_be_visible(timeout=10000)
         expect(bindings).to_contain_text("Beratungsstunden")
 
-    def test_report_key_select_is_editable_until_it_carries_a_value(self, config_editor_page, base_url):
+    def test_report_key_select_is_editable_until_it_carries_a_value(self, config_editor_page, base_url, e2e_env):
         """E3 (Refs #1849): das ``report_key``-Select traegt die Registry-Optionen,
         und NULL→gesetzt geht ueber die UI (Entscheid E-K).
 
@@ -1590,9 +1583,9 @@ class TestReportBindingsAndSlugVisibility:
             page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/edit/", wait_until="domcontentloaded")
             expect(page.locator("select#id_report_key")).to_be_disabled()
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
-    def test_doctype_detail_and_list_show_slug(self, config_editor_page, base_url):
+    def test_doctype_detail_and_list_show_slug(self, config_editor_page, base_url, e2e_env):
         """Slug (E-F) sichtbar in Detail- UND Listenansicht, nicht editierbar."""
         page = config_editor_page
         name = _cfg_name("DT-SLUG")
@@ -1608,7 +1601,7 @@ class TestReportBindingsAndSlugVisibility:
             expect(row).to_be_visible(timeout=10000)
             expect(row.locator('[data-testid="doctype-slug"]')).to_contain_text(expected_slug)
         finally:
-            _delete_doctype(page, base_url, pk)
+            _remove_doctype(e2e_env, pk)
 
 
 # ---------------------------------------------------------------------------

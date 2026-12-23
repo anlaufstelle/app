@@ -22,13 +22,12 @@ import pytest
 from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
-from ._helpers import django_shell, enter_sudo_mode, track_console_errors
+from ._helpers import _remove_doctype, django_shell, enter_sudo_mode, track_console_errors
 from .test_client_dynamic_fields import (
     DOC_TYPE_SELECT,
     ENTITY_SUBMIT,
     _create_entity_doctype,
     _create_field_template,
-    _delete_doctype_safe,
     switch_document_type,
 )
 from .test_config_ui import _assign_free_field
@@ -214,7 +213,7 @@ def test_saving_without_a_type_choice_assigns_the_only_active_type(config_editor
     assert errors == [], f"console errors: {errors}"
 
 
-def test_configured_task_default_is_preselected_with_multiple_types(config_editor_page, base_url):
+def test_configured_task_default_is_preselected_with_multiple_types(config_editor_page, base_url, e2e_env):
     page = config_editor_page
     pk = _create_entity_doctype(page, base_url, f"E2E-Car-Default-{_suffix()}", "workitem")
     settings_url = f"{base_url}/administration/settings/"
@@ -238,4 +237,4 @@ def test_configured_task_default_is_preselected_with_multiple_types(config_edito
             task_default.select_option(original)
             save.click()
             expect(page.get_by_text("Einstellungen wurden gespeichert.", exact=True)).to_be_visible()
-        _delete_doctype_safe(page, base_url, pk)
+        _remove_doctype(e2e_env, pk)

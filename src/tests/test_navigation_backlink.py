@@ -240,7 +240,7 @@ PAGES_WITHOUT_DOCUMENT = {
     "core:attachment_name_search": "redirects to the attachment list, the search itself is posted",
     "core:quick_template_episode_case": "404 without a quick template in the query",
     "core:deletion_withdraw": "404, the request was made by somebody else",
-    "core:import_mapping": "redirects to the import, which is not at this step",
+    "core:import_mapping": "redirects to the import run, whose source file is missing",
     "core:import_preview": "redirects to the import, which is not at this step",
 }
 

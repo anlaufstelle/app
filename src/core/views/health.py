@@ -16,7 +16,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.cache import cache
 from django.core.mail.handler import DEFAULT_MAILER_ALIAS
-from django.db import InterfaceError, OperationalError, connection
+from django.db import DatabaseError, InterfaceError, OperationalError, connection
 from django.http import JsonResponse
 from django.utils.crypto import constant_time_compare
 from django.utils.decorators import method_decorator
@@ -39,6 +39,10 @@ logger = logging.getLogger(__name__)
 # Refs #3312, #3341: how Django reports a lost database. Any other exception, also
 # another database error such as ``ProgrammingError``, stays visible.
 DATABASE_OUTAGE_ERRORS = (InterfaceError, OperationalError)
+# Refs #3341: every error the database server reports to the cache probe, also a missing
+# cache table or a read-only server. The probe writes no SQL of its own, so none of them
+# is its mistake.
+DATABASE_CACHE_ERRORS = (InterfaceError, DatabaseError)
 # Refs #3341: how the Redis cache reports that it was lost or that it cannot serve
 # the request (memory full, read-only, ...). Errors of the client side such as
 # ``DataError`` are programming errors and stay visible; so do the answers that
@@ -271,12 +275,18 @@ def _check_cache() -> dict:
     wirkungslos).
 
     Bewusst NICHT gecacht — ein Cache-Check durch den Cache waere zirkulaer.
+
+    Only answers of the server, lost connections and errors of the operating
+    system count as an outage. A mistake in this probe, such as a wrong Redis
+    command, stays visible (Refs #3341).
     """
     backend = (settings.CACHES.get("default") or {}).get("BACKEND", "")
     try:
         cache.set("health:cache_probe", "1", _DETAIL_CACHE_TTL_SECONDS)
         alive = cache.get("health:cache_probe") == "1"
-    except Exception:
+    except (OSError, *DATABASE_CACHE_ERRORS, *REDIS_CACHE_ERRORS) as exc:
+        if _is_redis_command_error(exc):
+            raise
         logger.exception("health: cache check failed")
         alive = False
     return {"backend": backend, "status": "ok" if alive else "error"}

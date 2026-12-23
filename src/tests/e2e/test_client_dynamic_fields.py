@@ -134,26 +134,6 @@ def _set_doctype_active(page, base_url, pk, active) -> None:
     page.wait_for_url(re.compile(rf"/config/document-types/{pk}/$"))
 
 
-def _delete_doctype_safe(page, base_url, pk) -> None:
-    """Best-effort-Cleanup eines Wegwerf-Typs — ohne Hänger am disabled Button.
-
-    ``confirm_delete.html`` deaktiviert „Endgültig löschen", solange Ereignisse/
-    Personen/Fälle am Typ hängen (PROTECT). Ein Klick darauf würde in den
-    Actionability-Timeout laufen; deshalb wird der Zustand vorher geprüft.
-    """
-    try:
-        page.goto(f"{base_url}{DOCTYPE_LIST}{pk}/delete/", wait_until="domcontentloaded")
-        confirm = page.locator('[data-testid="doctype-delete-confirm"]')
-        if confirm.count() == 0 or not confirm.is_enabled():
-            return
-        confirm.click()
-        page.wait_for_url(re.compile(r"/config/document-types/$"), timeout=10000)
-    except Exception:
-        # Cleanup ist best-effort — ein bereits gelöschter/kaputter Zustand darf
-        # den Test-Abschluss nicht sprengen.
-        pass
-
-
 # ---------------------------------------------------------------------------
 # Formular-Helfer (HTMX-Swap)
 # ---------------------------------------------------------------------------

@@ -79,13 +79,13 @@ class ListBulkExecuteView(AssistantOrAboveRequiredMixin, View):
             needs_assignee=prepared["needs_assignee"],
         )
         if form.is_valid():
-            assignee = form.cleaned_data.get("assignee")
+            assignee = form.cleaned_data.get("assignee", "")
             try:
                 rows = perform_bulk_action(
                     request,
                     form.cleaned_data["token"],
                     reason=form.cleaned_data.get("reason", ""),
-                    assignee_id=str(assignee.pk) if assignee else "",
+                    assignee_id=str(getattr(assignee, "pk", assignee)),
                 )
             except ValidationError as error:
                 form.add_error(None, error)

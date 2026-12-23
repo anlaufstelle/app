@@ -155,6 +155,58 @@ def django_shell(e2e_env, script, timeout=SHELL_TIMEOUT_SECONDS):
     return [ln for ln in out.stdout.strip().splitlines() if ln.strip()]
 
 
+def _remove_doctypes_with_templates(e2e_env, doctype_names, template_names):
+    """Remove throwaway document types, their contacts and their field templates.
+
+    Deleting through the pages is not enough: a contact in the trash keeps its
+    type (PROTECT), the form of a person or case does not give up a type while
+    others are active (Refs #2666), and type and record keep the templates. A
+    template left behind turned up in the searches of other files (Refs #3374,
+    #3345). Persons, cases, episodes and tasks stay and only lose the type with
+    its values.
+
+    Whatever cannot be removed fails the test. Only names with the throwaway
+    prefix are accepted, so no other test loses its data.
+    """
+    names = [*doctype_names, *template_names]
+    assert all(name.startswith("E2E-") for name in names), f"not a throwaway name: {names}"
+    _remove_doctypes(e2e_env, {"name__in": list(doctype_names)}, template_names)
+
+
+def _remove_doctype(e2e_env, pk):
+    """Remove one throwaway document type by its primary key, with its contacts.
+
+    For tests that rename the type or only know it from the address of its
+    page. A type the test has already deleted is fine; whatever cannot be
+    removed fails the test (Refs #3345).
+    """
+    _remove_doctypes(e2e_env, {"pk": str(pk)}, [])
+
+
+def _remove_doctypes(e2e_env, lookup, template_names):
+    django_shell(
+        e2e_env,
+        f"""
+from django.db import connection
+from core.models import Case, Client, DocumentType, Episode, Event, EventHistory, FieldTemplate, WorkItem
+types = DocumentType.objects.filter(**{lookup!r})
+names = list(types.values_list('name', flat=True))
+assert all(name.startswith('E2E-') for name in names), f'not a throwaway type: {{names}}'
+with connection.cursor() as cursor:
+    cursor.execute('ALTER TABLE core_eventhistory DISABLE TRIGGER eventhistory_no_delete')
+    try:
+        EventHistory.objects.filter(event__document_type__in=types).delete()
+        Event.objects.filter(document_type__in=types).delete()
+    finally:
+        cursor.execute('ALTER TABLE core_eventhistory ENABLE ALWAYS TRIGGER eventhistory_no_delete')
+for model in (Client, Case, Episode, WorkItem):
+    model.objects.filter(document_type__in=types).update(document_type=None, data_json={{}})
+types.delete()
+FieldTemplate.objects.filter(name__in={list(template_names)!r}).delete()
+""",
+    )
+
+
 SHIFT_BOUNDARY_LEAD = timedelta(seconds=90)
 """Time a test needs between its first and last look at the running shift."""
 

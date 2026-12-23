@@ -1611,6 +1611,8 @@ Jeder Datensatz muss genau so viele Zellen wie die Kopfzeile enthalten; auch lee
 
 **Uhrzeit in eigener Spalte.** Stehen Datum und Uhrzeit in zwei Spalten, ordnen Sie das Datum dem Zielfeld **Zeitpunkt** und die Uhrzeit dem Zielfeld **Uhrzeit** zu. Es gelten `14:30` und `14:30:15`, bei der doppelten Stunde mit Kennzeichen (`02:30 Winterzeit`). In der Ereignisliste (CSV) aus der Statistik sind **Datum**, **Uhrzeit** und **Person** bereits zugeordnet; Zusatzfelder ordnen Sie selbst zu. Eine leere Uhrzeit bedeutet 00:00 Uhr. Enthält auch **Zeitpunkt** eine Uhrzeit, müssen beide übereinstimmen, sonst meldet der Probelauf einen Zeilenfehler. Liegen mehrere Datenzeilen vor und alle auf 00:00 Uhr, weist der Probelauf darauf hin; übernehmen können Sie sie trotzdem.
 
+**Mehrere Dokumentationstypen.** Ein Import legt alle Zeilen unter dem gewählten Dokumentationstyp an. Nennt die Spalte **Dokumentationstyp** der eigenen Ereignisliste (CSV) auch andere Typen, gibt der Probelauf an, wie viele Zeilen betroffen sind. Er nennt die Namen der Typen, die Ihr Konto sehen darf. Übernehmen können Sie die Datei trotzdem; sollen die Typen erhalten bleiben, teilen Sie die Datei nach Typ auf und importieren Sie jeden Teil einzeln.
+
 Der Assistent führt durch vier Schritte:
 
 1. **Datei:** Wählen Sie Personen oder Ereignisse als Ziel, bei Ereignissen den Dokumentationstyp, und laden Sie die CSV-Datei hoch.

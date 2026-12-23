@@ -8,7 +8,7 @@ import pytest
 from django.contrib.sessions.backends.db import SessionStore
 from django.core.cache import caches
 from django.core.management import call_command
-from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connections
+from django.db import DEFAULT_DB_ALIAS, InterfaceError, InternalError, OperationalError, ProgrammingError, connections
 from django_ratelimit.exceptions import Ratelimited
 from redis._parsers import BaseParser
 from redis.exceptions import ConnectionError as RedisConnectionError
@@ -356,6 +356,42 @@ def test_health_detail_does_not_report_a_wrong_redis_command_as_outage(detail_pr
     with _fail_cache_access(operations, key, BaseParser.parse_error(reply)):
         with pytest.raises(ResponseError):
             detail_probe()
+
+
+CACHE_PROBE_ERRORS = [TypeError("mistake"), DataError("mistake")] + [
+    BaseParser.parse_error(reply) for reply in REDIS_COMMAND_ERROR_REPLIES
+]
+CACHE_PROBE_OUTAGES = [
+    *(error("lost") for error in (OperationalError, InterfaceError, RedisConnectionError, RedisTimeoutError)),
+    ConnectionResetError("lost"),
+    # The cache table is missing, or the server accepts no writes.
+    ProgrammingError("lost"),
+    InternalError("lost"),
+    InvalidResponse("lost"),
+    *(BaseParser.parse_error(reply) for reply in REDIS_OUTAGE_REPLIES),
+]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("operation", ["get", "set"])
+@pytest.mark.parametrize("error", CACHE_PROBE_ERRORS, ids=lambda error: f"{type(error).__name__}-{error}"[:40])
+def test_cache_probe_does_not_report_its_own_mistake_as_outage(detail_probe, operation, error):
+    """A wrong command in the probe itself used to show as "degraded" (Refs #3341)."""
+    with _fail_cache_access((operation,), "health:cache_probe", error):
+        with pytest.raises(type(error)):
+            detail_probe()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("operation", ["get", "set"])
+@pytest.mark.parametrize("error", CACHE_PROBE_OUTAGES, ids=lambda error: f"{type(error).__name__}-{error}"[:40])
+def test_cache_probe_reports_an_outage_as_degraded(detail_probe, operation, error):
+    with _fail_cache_access((operation,), "health:cache_probe", error):
+        response = detail_probe()
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "degraded"
+    assert response.json()["cache"]["status"] == "error"
 
 
 @pytest.mark.django_db

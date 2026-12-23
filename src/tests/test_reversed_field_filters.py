@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from core.models import Case, Client, DocumentType, DocumentTypeField, Event, FieldTemplate
 from core.services.knowledge import save_article
+from core.services.list_columns import save_columns
 from core.services.saved_list_filters import make_definition, restore_definition
 
 pytestmark = pytest.mark.django_db
@@ -221,3 +222,42 @@ def test_an_unusable_bound_is_still_left_out(client, staff_user, events, unusabl
 
     assert not any(key.startswith("f.") for key in response.context["filters"])
     assert len(response.context["events"]) == len(BOUNDS["date"]["values"]) + 1
+
+
+REASONS = {"number": "Der Bis-Wert ist kleiner als der Von-Wert.", "date": "Das Bis-Datum liegt vor dem Von-Datum."}
+NOTHING_FOUND = {
+    "client": ("Keine Person gefunden.", "Keine Personen gefunden", "Keine Einträge gefunden."),
+    "case": ("Kein Fall gefunden.", "Keine Fälle gefunden", "Keine Einträge gefunden."),
+}
+
+
+@kinds
+@pytest.mark.parametrize("own_columns", [False, True], ids=["default-table", "own-columns"])
+@pytest.mark.parametrize("condition", ["own", "contact", "without-contact", "both"])
+@pytest.mark.parametrize("related", ["client", "case"])
+def test_the_person_and_case_list_name_the_reason(
+    client, facility, staff_user, case_open, events, kind, related, condition, own_columns
+):
+    """In the status line and in the list, each once, also when both conditions are reversed (Refs #3354)."""
+    own_type, own_field = _type(facility, kind, related)
+    contact_type, contact_field = events(kind)
+    own = {"doc_type": str(own_type.pk), **_reversed(kind, own_field)}
+    contact = {"e.doc_type": str(contact_type.pk), **_reversed(kind, contact_field, "e.f.")}
+    params = {
+        "own": own,
+        "contact": contact,
+        "without-contact": {**contact, "e.not": "1"},
+        "both": {**own, **contact},
+    }[condition]
+    if own_columns:
+        column = {"client": "own:base:age", "case": "own:base:status"}[related]
+        save_columns(facility, staff_user, f"{related}s", [column], preference_id=None, revision=0)
+    client.force_login(staff_user)
+
+    response = client.get(reverse(f"core:{related}_list"), params, headers={"hx-request": "true"})
+
+    page = response.content.decode()
+    assert list(response.context[f"{related}s"]) == []
+    assert response.context["empty_list_reasons"] == [REASONS[kind]]
+    assert page.count(REASONS[kind]) == 2
+    assert not any(text in page for text in NOTHING_FOUND[related])
