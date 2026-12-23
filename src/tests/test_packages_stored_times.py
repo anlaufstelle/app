@@ -95,6 +95,42 @@ def test_own_backup_passes_the_preview_in_every_mode(client, admin_user, facilit
     assert _bounds(facility) == [("Shift", time(8, 0, 30), time(16), True)]
 
 
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize(
+    ("stored", "wanted", "shown"),
+    [
+        pytest.param(time(8), "08:00:30", "08:00:00 → 08:00:30", id="only-the-seconds-change"),
+        pytest.param(time(8, 0, 30), "08:00", "08:00:30 → 08:00:00", id="seconds-removed"),
+        pytest.param(time(8, 0, 30), "09:00:30", "08:00:30 → 09:00:30", id="same-seconds"),
+        pytest.param(time(8, 0, 0, 5), "08:00", "08:00:00.000005 → 08:00:00.000000", id="microseconds"),
+    ],
+)
+def test_preview_shows_seconds_that_matter(client, admin_user, facility, language, stored, wanted, shown):
+    TimeFilter.objects.create(facility=facility, label="Shift", start_time=stored, end_time=time(16))
+
+    assert f'</dt> <dd class="inline break-words">{shown}</dd>' in _times_preview(client, admin_user, language, wanted)
+
+
+@pytest.mark.parametrize(("language", "shown"), [("de", "08:00 → 09:15"), ("en", "8 a.m. → 9:15 a.m.")])
+def test_preview_keeps_whole_minutes_short(client, admin_user, facility, language, shown):
+    TimeFilter.objects.create(facility=facility, label="Shift", start_time=time(8), end_time=time(16))
+
+    assert f">{shown}</dd>" in _times_preview(client, admin_user, language, "09:15")
+
+
+def _times_preview(client, admin_user, language, start_time):
+    admin_user.preferred_language = language
+    admin_user.save()
+    client.force_login(admin_user)
+    content = (
+        "schema_version: 2\npackage:\n  name: Backup\n  origin: facility\ntime_filters:\n"
+        f'  - label: Shift\n    start_time: "{start_time}"\n    end_time: "16:00"\n'
+    )
+    response = _preview(client, reverse("core:config_package_import"), content.encode(), "update")
+    assert response.status_code == 200
+    return response.content.decode()
+
+
 def test_commands_carry_precise_times_to_another_facility(facility, second_facility, tmp_path):
     TimeFilter.objects.create(facility=facility, label="Shift", start_time=time(8, 0, 30), end_time=time(16))
     path = tmp_path / "configuration.yaml"

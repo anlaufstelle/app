@@ -101,6 +101,18 @@ _ENCODING_CANDIDATES = SUPPORTED_ENCODINGS
 _SNIFF_DELIMITERS = ";,\t|"
 _DEFAULT_DELIMITER = ";"
 
+#: The line above the header of the own event list, exactly as
+#: ``services/system/export.py`` writes it: facility, user and the export time in
+#: UTC (Refs #3353). A spreadsheet that saves the file again fills the line up
+#: with empty cells. The name part ends its search at the first separator, so a
+#: long line costs one pass.
+_OWN_INFO_LINE_RE = re.compile(
+    r"""(?P<quote>"?)\#\ Export:\ (?>(?:[^"\r\n]|"")*?\ \|\ )(?:[^"\r\n]|"")*
+        \ \|\ [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{6})?\+00:00(?P=quote)
+        (?:(?P<delimiter>[;,\t|])(?P=delimiter)*)?(?=[\r\n])""",
+    re.VERBOSE,
+)
+
 _TRUE_VALUES = frozenset({"ja", "j", "true", "wahr", "1", "x", "yes", "y"})
 _FALSE_VALUES = frozenset({"nein", "n", "false", "falsch", "0", "no"})
 
@@ -335,12 +347,23 @@ def _decode(raw: bytes, encoding: str) -> tuple[str, str]:
     raise ValidationError(_("Die Datei konnte weder als UTF-8 noch als Windows-1252 gelesen werden."))
 
 
+def _own_info_line(text: str) -> re.Match[str] | None:
+    """The information line of the own event list at the start of the file, if there is one."""
+    return _OWN_INFO_LINE_RE.match(text)
+
+
 def _sniff_delimiter(text: str) -> str:
     """Delimiter aus einer Textprobe raten; Semikolon als Rueckfallwert.
 
     ``csv.Sniffer`` ist fehlbar (einspaltige Dateien, Freitext mit Kommata) —
     deshalb gibt es im Upload-Formular den manuellen Override.
+
+    The own event list needs no guess: it is written with commas, and a
+    spreadsheet that saved it again shows its delimiter behind the line.
     """
+    info_line = _own_info_line(text)
+    if info_line is not None:
+        return info_line["delimiter"] or ","
     try:
         return csv.Sniffer().sniff(text[:4096], delimiters=_SNIFF_DELIMITERS).delimiter
     except csv.Error:
@@ -378,15 +401,16 @@ def _csv_parse_error(line: int, record: int) -> ValidationError:
     )
 
 
-def _parse_csv_rows(reader: Any, width: int) -> list[tuple[int, list[str]]]:
+def _parse_csv_rows(reader: Any, width: int, header_record: int = 1) -> list[tuple[int, list[str]]]:
     """Read complete records, checking width before skipping empty records.
 
-    Each kept row carries its record number (header = 1). That is the row a
+    Each kept row carries its record number (header = 1, or 2 below the
+    information line of the own event list). That is the row a
     spreadsheet shows: a skipped empty record counts, a line break inside a
     quoted cell does not (unlike ``reader.line_num``).
     """
     rows: list[tuple[int, list[str]]] = []
-    record = 1
+    record = header_record
     while True:
         record += 1
         try:
@@ -448,13 +472,21 @@ def _validate_csv_quote_positions(text: str, delimiter: str) -> None:
 
 def _parse_csv(text: str, delimiter: str) -> tuple[list[str], list[tuple[int, list[str]]]]:
     """Validate the entire CSV before returning any numbered records for import."""
+    header_record = 1
+    info_line = _own_info_line(text)
+    if info_line is not None:
+        # Refs #3353: the emptied line stays, so lines and records still count it.
+        text = text[info_line.end() :]
+        header_record = 2
     _validate_csv_quote_positions(text, delimiter)
     reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
     try:
+        if info_line is not None:
+            next(reader)
         header = _parse_csv_header(reader)
     except csv.Error as exc:
-        raise _csv_parse_error(reader.line_num, 1) from exc
-    return header, _parse_csv_rows(reader, len(header))
+        raise _csv_parse_error(reader.line_num, header_record) from exc
+    return header, _parse_csv_rows(reader, len(header), header_record)
 
 
 # ---------------------------------------------------------------------------
@@ -1203,7 +1235,8 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
          "errors": [{"row", "column", "code", "message"}]}
 
     ``row`` zaehlt die Zeile in der Datei inklusive Kopfzeile (erste Datenzeile
-    = 2), damit die Nummer zu dem passt, was die Anwenderin in Excel sieht.
+    = 2, unter der Infozeile der eigenen Ereignisliste = 3), damit die Nummer zu
+    dem passt, was die Anwenderin in Excel sieht.
     """
     if job.is_final:
         raise ValidationError(_("Der Importlauf ist bereits abgeschlossen."))

@@ -1,6 +1,7 @@
 """Template tags and filters for Anlaufstelle Core."""
 
 import json
+from datetime import time
 
 from django import template
 from django.template.loader import render_to_string
@@ -18,6 +19,19 @@ def client_export_value(value):
     from core.services.client.export import ATTACHMENT_FIELD_PLACEHOLDER
 
     return _(ATTACHMENT_FIELD_PLACEHOLDER) if value == ATTACHMENT_FIELD_PLACEHOLDER else value
+
+
+@register.filter
+def exact_times(change):
+    """Both times of a change with their seconds if one of them has any, else the change as it is (Refs #3353)."""
+    times = [value for value in change if isinstance(value, time)]
+    if any(value.microsecond for value in times):
+        timespec = "microseconds"
+    elif any(value.second for value in times):
+        timespec = "seconds"
+    else:
+        return change
+    return tuple(value.isoformat(timespec) if isinstance(value, time) else value for value in change)
 
 
 @register.filter
