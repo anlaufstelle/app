@@ -24,6 +24,12 @@
     </dl>
 </div>
 
+{% if result.midnight_rows %}
+<div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-4" role="status" data-testid="import-midnight-hint">
+    <p class="text-sm text-amber-800">{% blocktrans with rows=result.midnight_rows %}Alle {{ rows }} Datenzeilen liegen auf 00:00 Uhr. Steht die Uhrzeit in einer eigenen Spalte der Datei, ordnen Sie dieser Spalte das Zielfeld „Uhrzeit“ zu.{% endblocktrans %}</p>
+</div>
+{% endif %}
+
 {% if result.errors %}
 <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-4 mb-4" role="alert">
     <p class="text-sm text-amber-800">{% trans "Solange Fehler bestehen, kann der Import nicht übernommen werden. Bitte die Datei korrigieren und neu hochladen." %}</p>

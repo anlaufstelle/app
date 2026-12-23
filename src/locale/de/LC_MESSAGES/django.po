@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 03:28+0100\n"
+"POT-Creation-Date: 2026-12-23 04:05+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19851,3 +19851,10 @@ msgstr "Ihre nicht gespeicherte Eingabe"
 #: src/templates/core/handover/partials/_note.html:34
 msgid "Kopieren Sie den Text, wenn Sie ihn noch brauchen. Er geht verloren, sobald Sie eine Notiz speichern oder die Seite verlassen."
 msgstr "Kopieren Sie den Text, wenn Sie ihn noch brauchen. Er geht verloren, sobald Sie eine Notiz speichern oder die Seite verlassen."
+
+msgid "Der Zeitpunkt der Zeile enthält bereits eine andere Uhrzeit. Bitte in der Datei nur eine der beiden angeben."
+msgstr "Der Zeitpunkt der Zeile enthält bereits eine andere Uhrzeit. Bitte in der Datei nur eine der beiden angeben."
+
+#, python-format
+msgid "Alle %(rows)s Datenzeilen liegen auf 00:00 Uhr. Steht die Uhrzeit in einer eigenen Spalte der Datei, ordnen Sie dieser Spalte das Zielfeld „Uhrzeit“ zu."
+msgstr "Alle %(rows)s Datenzeilen liegen auf 00:00 Uhr. Steht die Uhrzeit in einer eigenen Spalte der Datei, ordnen Sie dieser Spalte das Zielfeld „Uhrzeit“ zu."

@@ -14,18 +14,16 @@ abgeleitet (0 CSP-Violations, Store-Fallback bestätigt). Szenarien (Plan-P7 a�
   (c) Hidden-Required: das versteckte Pflicht-Ziel blockiert das Absenden NICHT
       (kein Validierungsfehler → Redirect auf die Event-Detailseite).
   (d) ``track_console_errors`` über Editor- UND Event-Seite: 0 Errors (deckt CSP).
-  (e) Cleanup in der geteilten E2E-DB (Risiko #9): Event soft-löschen, dann
-      DocType + Feld-Templates best-effort entfernen.
+  (e) Cleanup in der geteilten E2E-DB (Risiko #9): Event, DocType und
+      Feld-Templates vollständig entfernen.
 
 Wegwerf-Konvention: alle erzeugten Objekte tragen das Präfix ``E2E-Cond-…`` mit
-UUID-Suffix und werden in ``finally`` best-effort abgeräumt. Waits laufen über
+UUID-Suffix und werden in ``finally`` abgeräumt. Waits laufen über
 ``domcontentloaded`` und expect-Polling, NIE über ``networkidle``.
 
-Hinweis Cleanup-Grenze: der erfolgreiche Submit aus (c) legt ein Event an;
-``Event.document_type`` ist ``PROTECT``, das Soft-Delete lässt die Zeile bestehen
-und der DocType-Delete-Blocker zählt sie weiter — der Wegwerf-DocType samt
-Templates kann daher in derselben Session als (harmloses) Residuum verbleiben.
-Die E2E-DB wird pro Session frisch ``seed --flush`` aufgesetzt (keine Kumulation).
+Hinweis Cleanup: Der erfolgreiche Submit aus (c) legt ein Event an. Über die
+Oberfläche landet es nur im Papierkorb und hält DocType (``PROTECT``) und
+Templates fest; ``_remove_doctype_with_templates`` räumt deshalb über das ORM ab.
 """
 
 import re
@@ -44,7 +42,6 @@ from .test_config_ui import (
     _add_group,
     _assign_field,
     _create_doctype,
-    _delete_doctype,
 )
 
 pytestmark = pytest.mark.e2e
@@ -126,32 +123,35 @@ def _delete_field_template(page, base_url, name) -> None:
         pass
 
 
-def _delete_event(page, base_url, event_url) -> None:
-    """Best-effort: das in (c) angelegte anonyme Event soft-löschen."""
+def _remove_doctype_with_templates(e2e_env, doctype_name, template_names):
+    """Remove a throwaway document type, its contacts and its field templates.
+
+    Deleting through the pages is not enough: a contact in the trash keeps its
+    type (PROTECT), and type and contact keep the templates. A template left
+    behind turned up in the searches of other files (Refs #3374).
+    """
+    django_shell(
+        e2e_env,
+        f"""
+from django.db import connection
+from core.models import DocumentType, Event, EventHistory, FieldTemplate
+with connection.cursor() as cursor:
+    cursor.execute('ALTER TABLE core_eventhistory DISABLE TRIGGER eventhistory_no_delete')
     try:
-        match = re.search(r"/events/([0-9a-f-]+)/", event_url)
-        if not match:
-            return
-        page.goto(f"{base_url}/events/{match.group(1)}/delete/", wait_until="domcontentloaded")
-        reason = page.locator("textarea#id_reason")
-        if reason.count():
-            reason.fill("E2E-Cleanup")
-        # Anonymes Event → Direktlösch-Zweig; `data-testid="event-delete-confirm"`
-        # (Refs #2167) steht an BEIDEN Submit-Buttons des Templates (nur einer
-        # ist je Branch sichtbar) und ist stabiler als ein Text-Selektor.
-        # Vorher scopte `form:has(#id_reason)` — das Begründungsfeld rendert
-        # bei anonymen Events aber gar nicht, das Cleanup war ein No-op; danach
-        # ein Text-Selektor auf den Button-Inhalt.
-        page.locator('[data-testid="event-delete-confirm"]').click()
-        page.wait_for_url(lambda url: "/delete/" not in url, timeout=10000)
-    except Exception:
-        pass
+        EventHistory.objects.filter(event__document_type__name={doctype_name!r}).delete()
+        Event.objects.filter(document_type__name={doctype_name!r}).delete()
+    finally:
+        cursor.execute('ALTER TABLE core_eventhistory ENABLE ALWAYS TRIGGER eventhistory_no_delete')
+DocumentType.objects.filter(name={doctype_name!r}).delete()
+FieldTemplate.objects.filter(name__in={list(template_names)!r}).delete()
+""",
+    )
 
 
 class TestFieldConditionsEndToEnd:
     """Ein durchgehender Fluss (a)–(e); Cleanup im selben Test (geteilte E2E-DB)."""
 
-    def test_editor_live_visibility_and_hidden_required(self, config_editor_page, base_url):
+    def test_editor_live_visibility_and_hidden_required(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         # Ein Tracker über den GESAMTEN Fluss (Editor- UND Event-Seite) — Szenario (d).
         errors = track_console_errors(page)
@@ -161,15 +161,14 @@ class TestFieldConditionsEndToEnd:
         file_name = _cond_name("beleg")  # file (nur zur Quell-Dropdown-Gegenprobe)
         doctype_name = f"E2E-Cond-{uuid.uuid4().hex[:8]}"
 
-        # --- Setup: drei Feld-Templates ---------------------------------------
-        _create_field_template(page, base_url, source_name, "number")
-        _create_field_template(page, base_url, target_name, "textarea", required=True)
-        _create_field_template(page, base_url, file_name, "file")
-
-        # --- Setup: Wegwerf-DocType (ohne Systemtyp) + Zuordnung --------------
-        doctype_pk = _create_doctype(page, base_url, doctype_name)
-        created_event_url = None
         try:
+            # --- Setup: drei Feld-Templates -----------------------------------
+            _create_field_template(page, base_url, source_name, "number")
+            _create_field_template(page, base_url, target_name, "textarea", required=True)
+            _create_field_template(page, base_url, file_name, "file")
+
+            # --- Setup: Wegwerf-DocType (ohne Systemtyp) + Zuordnung ----------
+            _create_doctype(page, base_url, doctype_name)
             group = _cond_name("grp")
             _add_group(page, group)
             _assign_field(page, source_name, group)
@@ -284,18 +283,12 @@ class TestFieldConditionsEndToEnd:
             # Absenden MUSS erfolgreich sein (kein Validierungsfehler) → Detailseite.
             page.locator("#event-submit-btn").click()
             page.wait_for_url(re.compile(r"/events/[0-9a-f-]+/$"), timeout=15000)
-            created_event_url = page.url
 
             # (d) Editor- UND Event-Seite komplett CSP-/JS-fehlerfrei durchlaufen.
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße (Editor+Event): {errors}"
         finally:
-            # (e) Cleanup (geteilte E2E-DB): Event zuerst (PROTECT), dann DocType +
-            # Templates — alles best-effort, damit ein Zwischenabbruch nicht sprengt.
-            if created_event_url:
-                _delete_event(page, base_url, created_event_url)
-            _delete_doctype(page, base_url, doctype_pk)
-            for name in (source_name, target_name, file_name):
-                _delete_field_template(page, base_url, name)
+            # (e) Cleanup of the shared database.
+            _remove_doctype_with_templates(e2e_env, doctype_name, (source_name, target_name, file_name))
 
 
 def _seed_group_visibility_doctype(e2e_env, names):
@@ -340,18 +333,6 @@ def _seed_group_visibility_doctype(e2e_env, names):
     return django_shell(e2e_env, script)[-1].strip()
 
 
-def _delete_group_visibility_doctype(e2e_env, doctype_pk, names):
-    """ORM-Cleanup des Wegwerf-Szenarios (DocType zuerst — PROTECT der Vorlagen)."""
-    name_list = ", ".join(f"'{names[k]}'" for k in ("source", "solo_target", "mixed_target", "mixed_free"))
-    script = (
-        "from core.models import DocumentType, FieldTemplate;"
-        f" DocumentType.objects.filter(pk='{doctype_pk}').delete();"
-        f" FieldTemplate.objects.filter(name__in=[{name_list}]).delete();"
-        " print('ok')"
-    )
-    django_shell(e2e_env, script)
-
-
 class TestFieldGroupVisibilityEndToEnd:
     """Refs #1867: eine Gruppenkarte verschwindet komplett (inkl. Überschrift),
     wenn ALLE ihre Felder per Bedingung ausgeblendet sind; eine gemischte
@@ -379,7 +360,7 @@ class TestFieldGroupVisibilityEndToEnd:
         solo_group_name = names["solo_group"]
         mixed_group_name = names["mixed_group"]
 
-        doctype_pk = _seed_group_visibility_doctype(e2e_env, names)
+        _seed_group_visibility_doctype(e2e_env, names)
         try:
             # --- Event-Formular: Gruppen-Sichtbarkeit ohne Reload -----------
             page.goto(f"{base_url}/events/new/", wait_until="domcontentloaded")
@@ -420,4 +401,5 @@ class TestFieldGroupVisibilityEndToEnd:
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße: {errors}"
         finally:
-            _delete_group_visibility_doctype(e2e_env, doctype_pk, names)
+            templates = [names[key] for key in ("source", "solo_target", "mixed_target", "mixed_free")]
+            _remove_doctype_with_templates(e2e_env, doctype_name, templates)

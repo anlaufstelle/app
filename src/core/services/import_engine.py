@@ -49,7 +49,7 @@ import re
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -127,6 +127,16 @@ _DATE_FORMATS = ("%d.%m.%Y", "%d.%m.%y")
 _DATETIME_FORMATS = ("%d.%m.%Y %H:%M", "%d.%m.%Y %H:%M:%S", "%d.%m.%Y")
 _TIME_FORMATS = ("%H:%M", "%H:%M:%S")
 
+#: Headers of the own event list and their targets, one set per language the
+#: export writes (Refs #3353). Files outlive a changed translation: add a set,
+#: never remove one. The columns of the field templates are left to the user;
+#: their values do not all survive the way back (masked cells, numbers such as
+#: ``1.234``).
+_OWN_LIST_TARGETS = (
+    {"Datum": "occurred_at", "Uhrzeit": "occurred_time", "Person": "client_pseudonym"},
+    {"Date": "occurred_at", "Time": "occurred_time", "Person": "client_pseudonym"},
+)
+
 #: Fester Meldungskatalog. Bewusst OHNE Interpolation von Zellwerten — der
 #: Fehlerbericht landet in ``result_json`` und ist als ``non_pii``
 #: klassifiziert. Die Spalte steht separat im Bericht.
@@ -141,6 +151,9 @@ ERROR_MESSAGES: dict[str, Any] = {
     ),
     "dst_nonexistent": _("Diese Uhrzeit gibt es nicht: Bei der Umstellung auf Sommerzeit überspringt die Uhr sie."),
     "invalid_time": _("Wert ist keine gültige Uhrzeit (erwartet: HH:MM)."),
+    "time_conflict": _(
+        "Der Zeitpunkt der Zeile enthält bereits eine andere Uhrzeit. Bitte in der Datei nur eine der beiden angeben."
+    ),
     "invalid_boolean": _("Wert ist kein Ja/Nein-Wert."),
     "invalid_option": _("Wert ist keine zulässige Auswahl für dieses Feld."),
     "unknown_client": _("Zu diesem Pseudonym gibt es in der Einrichtung keine Person."),
@@ -701,6 +714,7 @@ def available_targets(job: ImportJob) -> list[ImportTarget]:
     else:
         targets = [
             ImportTarget("occurred_at", gettext("Zeitpunkt"), required=True),
+            ImportTarget("occurred_time", gettext("Uhrzeit"), required=False),
             ImportTarget("client_pseudonym", gettext("Pseudonym der Person"), required=True),
         ]
     targets.extend(
@@ -708,6 +722,22 @@ def available_targets(job: ImportJob) -> list[ImportTarget]:
         for slug, template in _dynamic_templates(job).items()
     )
     return targets
+
+
+def suggested_mapping(job: ImportJob, header: list[str]) -> dict[str, str]:
+    """Preselection for the headers of the own event list, empty for any other file.
+
+    All three headers of one language must be there. A field template may bear a
+    name of the other language ("Datum" in an English file); the fixed columns
+    come first, so the leftmost date column decides.
+    """
+    if job.target_type != ImportJob.TargetType.EVENT:
+        return {}
+    for column in header:
+        for targets in _OWN_LIST_TARGETS:
+            if targets.get(column) == "occurred_at" and targets.keys() <= set(header):
+                return dict(targets)
+    return {}
 
 
 type _MappingRule = tuple[Callable[[], bool], Callable[[], Any]]
@@ -940,17 +970,69 @@ def _coerce_datetime(raw: str, column: str | None) -> datetime:
         parsed = _parse_with_formats(clock, _DATETIME_FORMATS)
     if parsed is None:
         raise _CellError("invalid_datetime", column)
-    is_clock_time = timezone.is_naive(parsed) and not _is_date_only(clock)
-    if is_clock_time and is_skipped(parsed):
+    if timezone.is_naive(parsed) and not _is_date_only(clock):
+        return _resolve_clock_time(parsed, fold, column, "invalid_datetime")
+    if fold is not None:
+        raise _CellError("invalid_datetime", column)
+    return timezone.make_aware(parsed, timezone.get_current_timezone()) if timezone.is_naive(parsed) else parsed
+
+
+def _resolve_clock_time(moment: datetime, fold: int | None, column: str | None, unneeded_name_code: str) -> datetime:
+    """Local clock time plus the optional name of its pass → aware instant (Refs #3353)."""
+    if is_skipped(moment):
         raise _CellError("dst_nonexistent", column)
-    has_choice = is_clock_time and runs_twice(parsed)
+    has_choice = runs_twice(moment)
     if has_choice and fold is None:
         raise _CellError("dst_ambiguous", column)
     if fold is not None and not has_choice:
-        raise _CellError("invalid_datetime", column)
-    if timezone.is_naive(parsed):
-        parsed = timezone.make_aware(parsed.replace(fold=fold or 0), timezone.get_current_timezone())
-    return parsed
+        raise _CellError(unneeded_name_code, column)
+    return timezone.make_aware(moment.replace(fold=fold or 0), timezone.get_current_timezone())
+
+
+def _coerce_occurred_at(values: dict, columns: dict) -> datetime:
+    """The instant of an event row, one that the pages can show (Refs #3353).
+
+    At the edge of the calendar, such as the placeholder 01.01.0001, UTC or the
+    local time leaves the years 1 to 9999. The database would store the value,
+    but no page could read it back.
+    """
+    try:
+        occurred_at = _join_date_and_time(values, columns)
+        occurred_at.astimezone(UTC)
+        timezone.localtime(occurred_at)
+    except (OverflowError, ValueError):
+        raise _CellError("invalid_datetime", columns.get("occurred_at")) from None
+    return occurred_at
+
+
+def _join_date_and_time(values: dict, columns: dict) -> datetime:
+    """The instant from "Zeitpunkt" and, if mapped, "Uhrzeit" (Refs #3353).
+
+    An empty time cell leaves "Zeitpunkt" as it is, so a date alone means
+    midnight. If "Zeitpunkt" has a time of its own, both must name the same
+    instant; neither replaces the other silently.
+    """
+    raw = values.get("occurred_at", "")
+    if not raw:
+        raise _CellError("required_missing", columns.get("occurred_at"))
+    moment = _coerce_datetime(raw, columns.get("occurred_at"))
+    raw_time = values.get("occurred_time", "")
+    if not raw_time:
+        return moment
+
+    column = columns.get("occurred_time")
+    clock, fold = split_pass_name(raw_time)
+    # Not ``_coerce_time``: ISO also allows "14" or a time with an offset.
+    parsed = _parse_with_formats(clock, _TIME_FORMATS)
+    if parsed is None:
+        raise _CellError("invalid_time", column)
+    date_only = _is_date_only(raw)
+    day = moment.date() if date_only else timezone.localtime(moment).date()
+    joined = _resolve_clock_time(datetime.combine(day, parsed.time()), fold, column, "invalid_time")
+    # Timestamps: two times of the same zone compare equal whatever their ``fold``.
+    if not date_only and joined.timestamp() != moment.timestamp():
+        raise _CellError("time_conflict", column)
+    return joined
 
 
 def _coerce_field_value(template: FieldTemplate, raw: str, column: str | None):
@@ -1027,10 +1109,7 @@ def _import_event_row(
     templates: dict[str, FieldTemplate] | None = None,
     locked_persons: dict | None = None,
 ) -> None:
-    raw_occurred = values.get("occurred_at", "")
-    if not raw_occurred:
-        raise _CellError("required_missing", columns.get("occurred_at"))
-    occurred_at = _coerce_datetime(raw_occurred, columns.get("occurred_at"))
+    occurred_at = _coerce_occurred_at(values, columns)
 
     pseudonym = values.get("client_pseudonym", "")
     if not pseudonym:
@@ -1226,6 +1305,24 @@ def _lock_named_persons(job: ImportJob, header: list[str], rows, columns_map: di
     return dict(persons.order_by("pk").select_for_update().values_list("pseudonym", "pk"))
 
 
+def _all_rows_at_midnight(header: list[str], rows, columns_map: dict[str, str]) -> bool:
+    """Whether the file has several rows and every one lies at 00:00 local time (Refs #3353).
+
+    Reads the time only: a row that fails for another reason still counts, one
+    without a readable time does not lie at midnight.
+    """
+    if len(rows) < 2:
+        return False
+    for _row_number, row in rows:
+        try:
+            occurred_at = timezone.localtime(_coerce_occurred_at(*_row_values(header, row, columns_map)))
+        except _CellError:
+            return False
+        if occurred_at.time() != time.min:
+            return False
+    return True
+
+
 def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
     """Fuehrt den Lauf aus — Probelauf (``commit=False``) oder Uebernahme.
 
@@ -1233,6 +1330,9 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
 
         {"summary": {"rows", "created", "errors", "committed"},
          "errors": [{"row", "column", "code", "message"}]}
+
+    ``midnight_rows`` with the number of rows is added only if several event
+    rows all lie at 00:00; the preview then points to the target "Uhrzeit".
 
     ``row`` zaehlt die Zeile in der Datei inklusive Kopfzeile (erste Datenzeile
     = 2, unter der Infozeile der eigenen Ereignisliste = 3), damit die Nummer zu
@@ -1275,7 +1375,7 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
             # jede weitere Query in dieser Transaktion ab.
             transaction.set_rollback(True)
 
-    result = {
+    result: dict[str, Any] = {
         "summary": {
             "rows": len(rows),
             "created": created,
@@ -1284,6 +1384,8 @@ def run_import(job: ImportJob, user, *, commit: bool = False) -> dict:
         },
         "errors": errors,
     }
+    if job.target_type == ImportJob.TargetType.EVENT and _all_rows_at_midnight(header, rows, columns_map):
+        result["midnight_rows"] = len(rows)
     job.result_json = result
     job.status = ImportJob.Status.COMMITTED if committed else ImportJob.Status.VALIDATED
     job.save(update_fields=["result_json", "status", "updated_at"])

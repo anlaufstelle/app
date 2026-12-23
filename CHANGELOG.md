@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - **Meldungen der Django-Administration auf Englisch** (#3359) — In der Django-Administration erscheinen die Sammelaktionen für Konten und Feldvorlagen sowie die Meldungen beim Anlegen eines Kontos in der Sprache des eigenen Kontos. Bisher gab es sie nur auf Deutsch.
+- **Zielfeld „Uhrzeit“ im Datenimport** (#3353) — Stehen Datum und Uhrzeit in zwei Spalten, setzt der Import sie zusammen; bei der eigenen Ereignisliste (CSV) sind beide bereits zugeordnet. Liegen alle Zeilen einer Datei auf 00:00 Uhr, weist der Probelauf darauf hin.
 
 ### Changed
 
@@ -31,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Suche bei großem Bestand** (#3340) — Die Suche antwortet in Einrichtungen mit vielen Kontakten schneller, weil die Datenbank die Einrichtungsgrenze günstiger prüft. Enthält eine Datenbanksitzung einen ungültigen Einrichtungswert, bricht eine Abfrage ab, sobald sie Zeilen prüft.
 - **Aufgaben, Episoden, Suche, Zeitstrom und Offline-Paket fragen seltener nach** (#3367) — Aufgabenliste, Episoden eines Falls, Ereignissuche, Aktivitäten im Zeitstrom und das Offline-Paket einer Person lesen Feldvorlagen, erfassende Konten und verlinkte Fälle einmal je Seite statt einmal je Zeile. Große Listen laden dadurch schneller.
 - **Restore ohne Medienarchiv** (#3342) — `restore.sh` bricht vor dem Umschalten ab, wenn die wiederhergestellte Datenbank Dateianhänge enthält, der Backup-Satz aber kein Medienarchiv. Der bisherige Bestand bleibt aktiv; bisher schaltete das Skript ohne Hinweis um.
-- **Genauere Fehlermeldungen beim Datenimport** (#3353) — Der Probelauf nennt die Ursache eines Zeilenfehlers auch dann, wenn die Zeile einen kurzen Wert wie „n“ enthält. Das Kennzeichen der doppelten Stunde darf in Klammern stehen, etwa „02:30 (Sommerzeit)“.
+- **Genauere Fehlermeldungen beim Datenimport** (#3353) — Der Probelauf nennt die Ursache eines Zeilenfehlers auch bei kurzen Werten wie „n“ und lehnt Platzhalter wie „01.01.0001“ ab, nach deren Übernahme Ereignisliste und Personenseite nicht mehr luden. Das Kennzeichen der doppelten Stunde darf in Klammern stehen, etwa „02:30 (Sommerzeit)“.
 - **Grund beim Löschen einer Feldvorlage** (#3357) — Lehnt die Django-Administration das Löschen ab, nennt sie jetzt die Art der Datensätze, die noch Werte enthalten, zum Beispiel Personen oder Fälle. Der technische Hinweis `is_active=False` entfällt.
 - **„Manuell mergen“ wählt „Server“ vor** (#3374) — Enthält die eigene Offline-Fassung ein Feld nicht, ist im Abgleich jetzt „Server“ statt „Meine“ vorausgewählt. Die Ansicht zeigt damit, was gespeichert wird.
 - **Einstellungen in der Django-Administration** (#3359) — Bestehende Einstellungen, Schnellvorlagen und Zeitfilter behalten ihre Einrichtung; bisher überschrieb die Wahl einer anderen Einrichtung deren Einstellungen. Neue Einstellungen gibt es nur für Einrichtungen ohne eigene, und ein seit dem Öffnen überholtes Einstellungsformular wird abgelehnt.

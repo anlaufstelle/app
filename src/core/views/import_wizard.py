@@ -180,7 +180,7 @@ class ImportMappingView(FacilityAdminRequiredMixin, View):
         return redirect("core:import_preview", pk=job.pk)
 
     def _context(self, job, preview):
-        selected = (job.mapping_json or {}).get("columns", {})
+        selected = (job.mapping_json or {}).get("columns") or import_engine.suggested_mapping(job, preview["columns"])
         # Spalten samt Beispielwerten und Feldnamen fertig aufbereiten: der
         # ``get_item``-Filter kann nur Dicts, ein Index-Zugriff auf die
         # Zeilenlisten waere im Template nicht moeglich.

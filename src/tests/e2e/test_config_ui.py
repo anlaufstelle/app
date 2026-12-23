@@ -19,7 +19,7 @@ import uuid
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD, do_real_login, enter_sudo_mode, track_console_errors
+from ._helpers import SEED_PASSWORD, django_shell, do_real_login, enter_sudo_mode, track_console_errors
 
 pytestmark = pytest.mark.e2e
 
@@ -62,21 +62,36 @@ def _settle_after_delete(page) -> None:
     page.wait_for_load_state("load")
 
 
+@pytest.fixture(scope="class")
+def hub_template(e2e_env):
+    """A number template whose name no other template contains (Refs #3374)."""
+    name = _cfg_name("hub")
+    script = "from core.models import Facility, FieldTemplate;"
+    django_shell(
+        e2e_env,
+        f"{script} f = Facility.objects.get(name='Hauptstelle');"
+        f" FieldTemplate.objects.create(facility=f, name='{name}', field_type='number')",
+    )
+    yield name
+    django_shell(e2e_env, f"{script} FieldTemplate.objects.filter(name='{name}').delete()")
+
+
 class TestFieldTemplateHubSearch:
     """The header field of the administration hub suggests field templates (Refs #3188).
 
-    Reads the seeded template "Dauer" (number) only; nothing is created.
+    Searches for a template of its own, so "exactly one hit" holds whatever
+    other files created before.
     """
 
-    def test_keyboard_opens_the_matching_template(self, config_editor_page, base_url):
+    def test_keyboard_opens_the_matching_template(self, config_editor_page, base_url, hub_template):
         # Opening the edit page needs a fresh Sudo confirmation (#2782); the
         # list behind "Alle Feldvorlagen-Treffer" does not.
         page = config_editor_page
         errors = track_console_errors(page)
         page.goto(f"{base_url}/administration/", wait_until="domcontentloaded")
         search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
-        search.fill("Dau")
-        hit = page.get_by_role("option", name="Dauer Zahl", exact=True)
+        search.fill(hub_template[:-1])
+        hit = page.get_by_role("option", name=f"{hub_template} Zahl", exact=True)
         expect(hit).to_be_visible()
         expect(page.get_by_test_id("global-search-status")).to_have_text(re.compile(r"^1 "))
         search.press("ArrowDown")
@@ -84,10 +99,10 @@ class TestFieldTemplateHubSearch:
         search.press("Enter")
         page.wait_for_url(re.compile(r"/config/field-templates/[^/]+/edit/$"))
         page.wait_for_load_state("load")
-        expect(page.locator("#id_name")).to_have_value("Dauer")
+        expect(page.locator("#id_name")).to_have_value(hub_template)
         assert not errors, errors
 
-    def test_mobile_empty_state_and_jump_to_the_filtered_list(self, mobile_authenticated_page, base_url):
+    def test_mobile_empty_state_and_jump_to_the_filtered_list(self, mobile_authenticated_page, base_url, hub_template):
         page = mobile_authenticated_page
         page.goto(f"{base_url}/administration/", wait_until="domcontentloaded")
         search = page.get_by_role("combobox", name="Feldvorlagen durchsuchen")
@@ -97,10 +112,10 @@ class TestFieldTemplateHubSearch:
         expect(all_results).to_be_visible()
         expect(page.get_by_role("option", name="Überall suchen")).to_be_visible()
 
-        search.fill("Dauer")
-        expect(page.get_by_role("option", name="Dauer Zahl", exact=True)).to_be_visible()
+        search.fill(hub_template)
+        expect(page.get_by_role("option", name=f"{hub_template} Zahl", exact=True)).to_be_visible()
         all_results.click()
-        page.wait_for_url(f"{base_url}{FIELDTEMPLATE_LIST}?q=Dauer")
+        page.wait_for_url(f"{base_url}{FIELDTEMPLATE_LIST}?q={hub_template}")
         page.wait_for_load_state("load")
         expect(page.get_by_test_id("fieldtemplate-row")).to_have_count(1)
 
