@@ -93,6 +93,7 @@ class TestAktivitaetslogStartseite:
         assert nav.locator("a[href='/clients/']").is_visible()
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestZeitstromLiveWatchCsp:
     def test_initial_watch_and_service_worker_activation_have_no_csp_errors(
         self, browser, base_url, _staff_storage_state

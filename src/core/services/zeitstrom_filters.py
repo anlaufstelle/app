@@ -142,6 +142,7 @@ def resolve_zeitstrom_state(
     today: date | None = None,
     now=None,
     live_context: TallyLiveContext | None = None,
+    time_filters: tuple[TimeFilter, ...] | None = None,
 ) -> ZeitstromState:
     """Parse and normalize the five Zeitstrom fields once.
 
@@ -149,11 +150,19 @@ def resolve_zeitstrom_state(
     follow-up partial, and the JSON watcher. Invalid or cross-facility shift
     identifiers never reach a model filter; they fall back to the existing
     live-selection semantics.
+
+    The shifts are read once, and ``ZeitstromState.time_filters`` goes on to every
+    later step of an answer, so that no change can come in between (Refs #3351).
+    Pass the loaded *time_filters* to resolve a second state for the same answer.
     """
 
     today = today or timezone.localdate()
     now = now or timezone.localtime()
-    filters = tuple(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
+    filters = (
+        time_filters
+        if time_filters is not None
+        else tuple(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
+    )
     live_context = live_context or current_tally_context(facility, time_filters=filters, now=now)
     target_date = _target_date(params, today)
     raw_view = params.get("view", "")

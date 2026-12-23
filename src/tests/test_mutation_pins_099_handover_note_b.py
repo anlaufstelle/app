@@ -114,7 +114,7 @@ class TestNextShift:
         schicht = Shift(date(2026, 6, 15), tf)
         fixer_start = _berlin(2026, 6, 15, 8, 0)
         fixer_end = _berlin(2026, 6, 15, 16, 0)
-        monkeypatch.setattr(handover_note, "shift_window", lambda s: (fixer_start, fixer_end))
+        monkeypatch.setattr(handover_note, "shift_window", lambda s, *, time_filters: (fixer_start, fixer_end))
         assert next_shift(facility, schicht, time_filters=[tf]) == Shift(date(2026, 6, 16), None)
 
     def test_bei_gleichem_beginn_gewinnt_der_zuerst_uebergebene_kandidat(self, facility):

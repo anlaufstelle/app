@@ -98,7 +98,7 @@ def _collect_highlights(facility, visible_events, time_range, user, *, time_filt
     return highlights
 
 
-def build_handover_summary(facility, target_date, time_filter, user):
+def build_handover_summary(facility, target_date, time_filter, user, *, time_filters=None):
     """Build structured handover summary for a shift.
 
     Args:
@@ -114,7 +114,7 @@ def build_handover_summary(facility, target_date, time_filter, user):
     (#1128) bzw. die Aufgabenübersicht; übergaberelevante Aufgaben erscheinen
     schichtbezogen in ``highlights``.
     """
-    start_dt, end_dt = get_time_range(target_date, time_filter)
+    start_dt, end_dt = get_time_range(target_date, time_filter, time_filters=time_filters)
     shift_label, shift_range = _build_shift_metadata(time_filter, start_dt, end_dt)
 
     time_range = (start_dt, end_dt)

@@ -923,6 +923,7 @@ class TestZeitstromHeaderAndFiguresAt390:
         page.wait_for_url(re.compile(r"date=\d{4}-\d{2}-\d{2}.*time_filter=all"))
         expect(page.get_by_test_id("zeitstrom-shift-select")).to_have_value("all")
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_figures_scroll_inside_the_page_and_ban_details_stay_visible(self, iphone14_page, base_url, e2e_env):
         page = iphone14_page
         lines = django_shell(

@@ -252,6 +252,7 @@ def _reconnect_and_wait_for_empty_queue(page):
     )
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestOfflineTallyReconciliation:
     def test_direct_and_number_tallies_reconcile_from_warm_snapshot(self, browser, base_url):
         """Der Serverstand bleibt fachlich lesbar; nur echte Warteschlangen-

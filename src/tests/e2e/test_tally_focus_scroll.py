@@ -3,13 +3,13 @@
 A stroke swaps the tile and then asks the feed to reload itself.  That reload
 used to pull the focus into the feed and scroll the page down to it, so the
 tiles left the screen after every tap.  The scenarios run on a day whose feed
-is long enough for the page to scroll, at a desktop and a phone viewport.
+is long enough for the page to scroll, at a desktop and a phone viewport, and in
+a shift that does not end meanwhile: a shift change loads the page again.
 """
 
 import re
 
 import pytest
-from django.utils import timezone
 from playwright.sync_api import expect
 
 from ._helpers import (
@@ -22,7 +22,7 @@ from ._helpers import (
 )
 from .test_offline_tally import _cleanup_offline_state, _reconnect_via_online_event
 
-pytestmark = pytest.mark.e2e
+pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("steady_shift")]
 
 FEED_EVENT_COUNT = 45
 # A card far down the feed, so that it is out of sight until the page scrolls to it.
@@ -185,9 +185,7 @@ class TestTallyStrokeKeepsPlace:
 
     def _open(self, page, base_url, viewport_name):
         page.set_viewport_size(VIEWPORTS[viewport_name])
-        # The seeded night shift covers both sides of midnight. A calendar day covers the shift changes.
-        query = "" if timezone.localtime().hour in (23, 0) else "?time_filter=all"
-        page.goto(f"{base_url}/timeline/{query}", wait_until="domcontentloaded")
+        page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")
         tile = tally_tile(page, "Kontakt")
         expect(tile).to_be_visible()
         page.evaluate("() => window.scrollTo(0, 0)")

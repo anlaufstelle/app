@@ -44,6 +44,7 @@ def _wait_for_tally_feed_total(page, expected, timeout_ms=22000):
     )
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestCollaborativeTally:
     def test_second_staff_page_updates_without_losing_number_form(self, staff_page, browser, base_url):
         """A's tally changes reach B while B's open 17/4 form stays intact."""

@@ -158,7 +158,7 @@ class TestHandoverNoteProjectionShift:
 
         calls = []
 
-        def _spy(facility_arg, user_arg, displayed_shift, *, now=None):
+        def _spy(facility_arg, user_arg, displayed_shift, *, now=None, time_filters=None):
             calls.append(displayed_shift)
             return None
 

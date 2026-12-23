@@ -248,6 +248,7 @@ class TestZeitstromFigures:
         expect(page.get_by_test_id("zeitstrom-kpi-tally")).to_have_count(0)
         expect(page.get_by_test_id("current-shift")).to_have_count(0)
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_tally_and_undo_update_the_figure_in_another_tab(self, staff_page, base_url):
         page = staff_page
         page.goto(f"{base_url}/timeline/", wait_until="domcontentloaded")

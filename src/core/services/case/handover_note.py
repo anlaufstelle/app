@@ -22,6 +22,7 @@ Dieses Modul komponiert nur — es rechnet keine Wanduhrzeiten selbst.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -89,19 +90,19 @@ def _active_time_filters(facility) -> list[TimeFilter]:
     return list(TimeFilter.objects.for_facility(facility).filter(is_active=True).order_by("sort_order", "pk"))
 
 
-def shift_window(shift: Shift) -> tuple[datetime, datetime]:
+def shift_window(shift: Shift, *, time_filters: Sequence[TimeFilter] | None = None) -> tuple[datetime, datetime]:
     """Instants der Schicht — reiner Durchgriff auf ``get_time_range``."""
-    return get_time_range(shift.shift_date, shift.time_filter)
+    return get_time_range(shift.shift_date, shift.time_filter, time_filters=time_filters)
 
 
-def current_shift(facility, *, now=None) -> Shift:
+def current_shift(facility, *, now=None, time_filters: Sequence[TimeFilter] | None = None) -> Shift:
     """Die gerade laufende Schicht.
 
     Delegiert an ``current_tally_context`` — dieselbe Quelle, aus der die
     Strichliste ihr Live-Fenster zieht. Zwei Antworten auf „welche Schicht
     laeuft gerade" duerften an einer DST-Grenze nicht auseinanderlaufen.
     """
-    context = current_tally_context(facility, now=now or timezone.localtime())
+    context = current_tally_context(facility, now=now or timezone.localtime(), time_filters=time_filters)
     return Shift(context.shift_date, context.time_filter)
 
 
@@ -125,7 +126,7 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
     if not candidates:
         return following_day
 
-    shift_start, shift_end = shift_window(shift)
+    shift_start, shift_end = shift_window(shift, time_filters=candidates)
     start_utc = shift_start.astimezone(UTC)
     empty = shift_end.astimezone(UTC) <= start_utc
     for days in range(3):
@@ -134,7 +135,7 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
             if time_filter.start_time == time_filter.end_time:
                 continue
             candidate = Shift(shift.shift_date + timedelta(days=days), time_filter)
-            candidate_start, candidate_end = shift_window(candidate)
+            candidate_start, candidate_end = shift_window(candidate, time_filters=candidates)
             # Skip a shift without time on this day and one that is over by then.
             if candidate_end.astimezone(UTC) <= max(candidate_start.astimezone(UTC), start_utc):
                 continue
@@ -160,12 +161,12 @@ def editable_until(facility, shift: Shift, *, time_filters: list[TimeFilter] | N
     bestehende Notiz gilt ausschliesslich ihr eingefrorenes
     ``editable_until`` (Refs #2042, E-01).
     """
-    return shift_window(next_shift(facility, shift, time_filters=time_filters))[1]
+    return shift_window(next_shift(facility, shift, time_filters=time_filters), time_filters=time_filters)[1]
 
 
 def compute_shift_window(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> ShiftWindow:
     """Die drei Grenzen einer Schicht aus der aktuellen Konfiguration."""
-    start_dt, end_dt = shift_window(shift)
+    start_dt, end_dt = shift_window(shift, time_filters=time_filters)
     return ShiftWindow(
         window_start=start_dt,
         window_end=end_dt,
@@ -649,7 +650,9 @@ def _identitaet_ok(facility, shift: Shift, *, time_filters) -> bool:
     return True
 
 
-def build_handover_note_context(facility, user, displayed_shift: Shift, *, now=None) -> dict | None:
+def build_handover_note_context(
+    facility, user, displayed_shift: Shift, *, now=None, time_filters: Sequence[TimeFilter] | None = None
+) -> dict | None:
     """Kontext des Notiz-Partials der Uebergabe.
 
     Liefert ``None`` fuer Rollen ohne Leserecht — die Ansicht rendert dann
@@ -665,8 +668,9 @@ def build_handover_note_context(facility, user, displayed_shift: Shift, *, now=N
         return None
 
     now = now or timezone.localtime()
-    time_filters = _active_time_filters(facility)
-    laufend = current_shift(facility, now=now)
+    if time_filters is None:
+        time_filters = _active_time_filters(facility)
+    laufend = current_shift(facility, now=now, time_filters=time_filters)
 
     abgebend = displayed_shift
     if not time_filters and displayed_shift == laufend:

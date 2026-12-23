@@ -40,9 +40,9 @@ def _summary_calls(client, user, params):
     original = case_services.build_handover_summary
     calls = Counter()
 
-    def spy(facility, target_date, time_filter, request_user):
+    def spy(facility, target_date, time_filter, request_user, *, time_filters):
         calls[(target_date, time_filter.label if time_filter else None)] += 1
-        return original(facility, target_date, time_filter, request_user)
+        return original(facility, target_date, time_filter, request_user, time_filters=time_filters)
 
     client.force_login(user)
     with (

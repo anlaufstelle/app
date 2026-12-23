@@ -294,7 +294,7 @@ def _feed_projection(facility, user, state: ZeitstromState):
         window_lookups,
     )
 
-    start_dt, end_dt = get_time_range(state.target_date, state.time_filter)
+    start_dt, end_dt = get_time_range(state.target_date, state.time_filter, time_filters=state.time_filters)
     window = window_lookups(start_dt, end_dt, time_filter=state.time_filter)
     include_all = state.feed_type == ""
     items: list[dict] = []
@@ -549,7 +549,7 @@ def _handover_note_projection(facility, user, state: ZeitstromState):
     from core.services.case.handover_note import Shift, build_handover_note_context
 
     displayed_shift = Shift(state.target_date, state.time_filter)
-    context = build_handover_note_context(facility, user, displayed_shift)
+    context = build_handover_note_context(facility, user, displayed_shift, time_filters=state.time_filters)
     if context is None:
         return None
     return {

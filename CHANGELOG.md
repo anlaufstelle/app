@@ -55,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Zeitumstellung in Schichten und CSV-Dateien, Zeitfenster mit Sekunden** (#3353) — Die Ereignisliste (CSV) kennzeichnet die doppelte Stunde mit „Sommerzeit“ oder „Winterzeit“, der Datenimport verlangt das und lehnt im Frühjahr ausfallende Uhrzeiten ab. Im Frühjahr ausfallende Schichten lösen keine Serverfehler mehr aus und verkürzen keine Notizfrist; Zeitfenster mit Sekunden lassen sich exportieren und sichern.
 - **Feste Reihenfolge in der Suche** (#3340) — Kontakte mit gleichem Zeitpunkt und gleich ähnliche Personen erscheinen immer in derselben Reihenfolge. Bisher konnte am Rand einer Seite oder gekürzten Liste ein Treffer fehlen oder doppelt vorkommen.
 - **Tag und Schicht beim Öffnen** (#3354) — Ein Tageslink mit unbrauchbarem Datum öffnet in Listen, Zeitstrom und Übergabe heute; Typfilter und Tagespfeile im Zeitstrom behalten Schicht und Dokumentationstyp. Endet oder entfällt eine Schicht gerade, zählt ein Strich noch zu ihr, gespeicherte Listen zeigen eine einheitliche Auswahl, und kein Ereignisfilter wird ohne sie gespeichert.
+- **Ein Stand der Schichten je Seite** (#3351) — Wird eine Schicht geändert, während Zeitstrom, Übergabe oder Startseite laden, beruhen Liste, Kennzahlen, Strichliste und Auswahl auf demselben Stand der Schichten statt auf einer Mischung. An Tagen der Zeitumstellung nennt die Schichtauswahl in Zeitstrom und Übergabe die Zeiten dieses Tages.
 
 ### Docs
 

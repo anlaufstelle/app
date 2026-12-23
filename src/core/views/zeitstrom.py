@@ -44,8 +44,8 @@ from core.services.dashboard.widgets import dashboard_widget_context
 from core.services.events import (
     build_feed_items,
     build_tally_summary,
-    current_tally_context,
     enrich_events_with_preview,
+    get_time_range,
 )
 from core.services.list_periods import period_date
 from core.services.system import can_filter_active_bans, get_active_bans
@@ -133,9 +133,10 @@ class HandoverSummaries:
     One instance lives for one request only.
     """
 
-    def __init__(self, facility, user):
+    def __init__(self, facility, user, time_filters):
         self._facility = facility
         self._user = user
+        self._time_filters = time_filters
         self._built = {}
 
     @staticmethod
@@ -147,7 +148,9 @@ class HandoverSummaries:
     def __call__(self, target_date, time_filter):
         key = (target_date, self._shift_key(time_filter))
         if key not in self._built:
-            self._built[key] = build_handover_summary(self._facility, target_date, time_filter, self._user)
+            self._built[key] = build_handover_summary(
+                self._facility, target_date, time_filter, self._user, time_filters=self._time_filters
+            )
         return self._built[key]
 
 
@@ -184,6 +187,7 @@ def _feed_context(facility, user, state, *, limit=None):
         state.target_date,
         state.feed_type,
         time_filter=state.time_filter,
+        time_filters=state.time_filters,
         user=user,
         # The document-type filter (from Timeline) runs in the query, before
         # the feed cap.
@@ -274,6 +278,11 @@ def _filter_context(facility, user, state, *, today):
     return {
         **_selection_context(state, today=today),
         "time_filters": state.time_filters,
+        # The times on the clock that day; a clock change can move them (Refs #3351).
+        "shift_ranges": {
+            item.pk: format_shift_window(*get_time_range(state.target_date, item, time_filters=state.time_filters))
+            for item in state.time_filters
+        },
         "selected_filter": state.time_filter,
         "selected_filter_id": state.time_filter_id,
         "target_date": state.target_date,
@@ -322,7 +331,9 @@ def _handover_context(facility, user, state, summaries, *, now):
         {
             "uebergabe_mode": True,
             "uebergabe_summary": summaries(state.target_date, selected_filter),
-            "handover_notes": build_handover_note_context(facility, user, displayed_shift, now=now),
+            "handover_notes": build_handover_note_context(
+                facility, user, displayed_shift, now=now, time_filters=state.time_filters
+            ),
             "handover_note_display": displayed_shift,
         }
     )
@@ -372,9 +383,8 @@ class ZeitstromView(AssistantOrAboveRequiredMixin, TemplateView):
             facility,
             today=today,
             now=now,
-            live_context=current_tally_context(facility),
         )
-        summaries = HandoverSummaries(facility, user)
+        summaries = HandoverSummaries(facility, user, state.time_filters)
 
         context.update(_feed_context(facility, user, state))
         context.update(_filter_context(facility, user, state, today=today))
@@ -543,9 +553,20 @@ class OperationalDashboardView(AssistantOrAboveRequiredMixin, TemplateView):
         if "administration" in widgets and facility is not None:
             context.update(facility_admin_dashboard_context(user, facility))
         if "handover" in widgets:
-            handover = resolve_zeitstrom_state({"view": "uebergabe"}, facility, today=today, now=now)
+            handover = resolve_zeitstrom_state(
+                {"view": "uebergabe"},
+                facility,
+                today=today,
+                now=now,
+                live_context=state.live_context,
+                time_filters=state.time_filters,
+            )
             handover_notes = build_handover_note_context(
-                facility, user, Shift(handover.target_date, handover.time_filter), now=now
+                facility,
+                user,
+                Shift(handover.target_date, handover.time_filter),
+                now=now,
+                time_filters=state.time_filters,
             )
             note = handover_notes["blocks"][0] if handover_notes else None
             context.update(
@@ -609,6 +630,7 @@ class HandoverNoteUpdateView(StaffRequiredMixin, FeatureRequiredMixin, View):
                     request.user,
                     displayed_shift,
                     now=now,
+                    time_filters=state.time_filters,
                 ),
                 "handover_note_display": displayed_shift,
             }

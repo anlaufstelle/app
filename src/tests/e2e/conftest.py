@@ -321,6 +321,44 @@ def _restore_document_type_activation(e2e_env, _seeded_active_document_types):
     django_shell(e2e_env, _RESTORE_ACTIVE_TYPES.format(payload=_seeded_active_document_types))
 
 
+_CREATE_STEADY_SHIFT = """
+from datetime import timedelta
+from django.utils import timezone
+from core.models import Facility, TimeFilter
+start = timezone.localtime().replace(second=0, microsecond=0) - timedelta(hours=12)
+shift = TimeFilter.objects.create(
+    facility=Facility.objects.get(name="Hauptstelle"),
+    label="E2E steady shift",
+    start_time=start.time(),
+    end_time=(start - timedelta(minutes=1)).time(),
+    sort_order=-1,
+)
+print("SHIFT|" + str(shift.pk))
+"""
+_DELETE_STEADY_SHIFT = "from core.models import TimeFilter; TimeFilter.objects.filter(pk={pk!r}).delete()"
+
+
+@pytest.fixture
+def steady_shift(e2e_env):
+    """One shift that runs during the whole test, whatever the clock says (Refs #3351).
+
+    The live watch loads the Zeitstrom again when the running shift changes. A
+    test that spans 08:00, 16:00 or 22:00 loses its page, its focus and its open
+    form that way. This shift runs for twelve hours in both directions, also
+    across midnight, and sorts before the seeded ones: the first active shift
+    that covers the moment is the running one. The seeded shifts stay selectable.
+
+    Request it before the page, for example with ``usefixtures``, so that the
+    shift is still there when the page closes.
+    """
+    from tests.e2e._helpers import django_shell
+
+    lines = django_shell(e2e_env, _CREATE_STEADY_SHIFT)
+    pk = next(line.removeprefix("SHIFT|") for line in lines if line.startswith("SHIFT|"))
+    yield pk
+    django_shell(e2e_env, _DELETE_STEADY_SHIFT.format(pk=pk))
+
+
 @pytest.fixture(scope="session")
 def admin_url(base_url):
     """Admin-Base-URL — Single Source of Truth für den obfuskierten Admin-Pfad."""

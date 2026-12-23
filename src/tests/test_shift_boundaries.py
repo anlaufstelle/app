@@ -1,6 +1,7 @@
 """One owner per boundary in consecutive shifts, including the two clock changes."""
 
 import csv
+import re
 from collections import Counter
 from datetime import UTC, date, datetime, time, timedelta
 from unittest.mock import patch
@@ -495,3 +496,33 @@ def test_empty_window_sharing_a_start_never_wins_the_handover(client, facility, 
     note = save_note(facility, first, staff_user, "Follow up", now=now)
     note.refresh_from_db()
     assert note.editable_until == datetime(2026, 10, 25, 8, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("route", ["core:zeitstrom", "core:handover"])
+@pytest.mark.parametrize(
+    ("day", "times"),
+    [
+        (date(2026, 3, 22), {"Night": "20:00–02:45 (+1)", "Bridge": "02:45–03:15", "Early": "03:15–09:00"}),
+        (date(2026, 3, 28), {"Night": "20:00–03:15 (+1)", "Bridge": "02:45–03:15", "Early": "03:15–09:00"}),
+        (date(2026, 3, 29), {"Night": "20:00–02:45 (+1)", "Bridge": "03:15–03:15", "Early": "03:15–09:00"}),
+    ],
+    ids=["ordinary", "night-before", "spring-gap"],
+)
+def test_the_shift_choice_names_the_times_of_the_chosen_day(client, facility, staff_user, route, day, times):
+    """The wide list, the narrow header after a change and the narrow header on opening name the same times."""
+    bounds = {"Night": (time(20), time(2, 45)), "Bridge": (time(2, 45), time(3, 15)), "Early": (time(3, 15), time(9))}
+    shifts = {
+        label: TimeFilter.objects.create(
+            facility=facility, label=label, start_time=start, end_time=end, sort_order=position
+        )
+        for position, (label, (start, end)) in enumerate(bounds.items())
+    }
+    client.force_login(staff_user)
+
+    for chosen, shift in shifts.items():
+        page = client.get(reverse(route), {"date": day.isoformat(), "time_filter": str(shift.pk)}).content.decode()
+        options = re.findall(r'data-label="([^"]*)" data-range="([^"]*)"[^>]*>([^<]*)</option>', page)
+        assert options == [("Ganzer Tag", "", "Ganzer Tag")] + [
+            (label, span, f"{label} · {span}") for label, span in times.items()
+        ]
+        assert re.search(r"data-sheet-range>([^<]*)<", page)[1] == times[chosen]

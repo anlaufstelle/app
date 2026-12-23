@@ -45,12 +45,12 @@ class TestHandoverNoteProjection:
         zeitfenster = SimpleNamespace(pk=7)
         aufrufe = []
 
-        def _kontext(facility, user, shift):
+        def _kontext(facility, user, shift, *, time_filters):
             aufrufe.append(shift)
             return {"can_write": True, "blocks": [_block("7"), _block("")]}
 
         monkeypatch.setattr(handover_note, "build_handover_note_context", _kontext)
-        state = SimpleNamespace(target_date=TAG, time_filter=zeitfenster)
+        state = SimpleNamespace(target_date=TAG, time_filter=zeitfenster, time_filters=(zeitfenster,))
         projektion = zeitstrom_watch._handover_note_projection("einrichtung", "person", state)
         assert aufrufe == [Shift(TAG, zeitfenster)]
         assert projektion == {

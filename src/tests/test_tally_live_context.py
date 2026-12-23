@@ -419,7 +419,7 @@ class TestTallyLiveContextView:
             "rows": [],
         }
         summary_builder = Mock(return_value=summary)
-        monkeypatch.setattr(zeitstrom_views, "current_tally_context", context_lookup)
+        monkeypatch.setattr("core.services.zeitstrom_filters.current_tally_context", context_lookup)
         monkeypatch.setattr(zeitstrom_views, "build_tally_summary", summary_builder)
         client.force_login(staff_user)
 

@@ -259,7 +259,7 @@ Auch im Frühjahr kann eine Schicht ausfallen. Beginnt sie in der übersprungene
 
 Eine ausgefallene Schicht enthält an diesem Tag keine Einträge. Unter **Tag und Schicht** und im Kopf der Übergabe hat sie als Beginn und Ende dieselbe Uhrzeit, im ersten Beispiel 03:15–03:15. Kontakte stehen in der Schicht, die zu dieser Zeit wirklich läuft, und unter **Ganzer Tag**.
 
-Die Schichtauswahl in Zeitstrom und Übergabe nennt auch an diesen Tagen die eingerichteten Zeiten.
+Die Schichtauswahl in Zeitstrom und Übergabe nennt ebenfalls die Zeiten, die am gewählten Tag gelten. Außerhalb der Zeitumstellung sind das die eingerichteten Zeiten.
 
 **Die doppelte Stunde erfassen.** Ein Kontakt, der wirklich in dieser doppelten Stunde stattgefunden hat, lässt sich mit seiner echten Uhrzeit dokumentieren — Sie müssen nicht auf 01:59 oder 03:00 ausweichen. Tragen Sie den **Zeitpunkt** beim Anlegen wie gewohnt ein (etwa den 25.10.2026 um 02:30) und speichern Sie. Weil es diese Uhrzeit an diesem Tag zweimal gibt, fragt das Formular einmal nach: direkt unter dem Zeitpunkt erscheint das Auswahlfeld **„Welche der beiden Stunden?"** mit den beiden Möglichkeiten **Sommerzeit — erste Stunde (MESZ)** und **Winterzeit — zweite Stunde (MEZ)**. Wählen Sie die zutreffende Stunde und speichern Sie erneut. Das Auswahlfeld erscheint ausschließlich in diesem Grenzfall; an allen anderen Tagen und zu allen anderen Uhrzeiten sehen Sie es nicht.
 

@@ -261,7 +261,7 @@ A shift can also be dropped in spring. If it starts in the skipped hour, its sta
 
 A dropped shift contains no entries on that day. **Day and shift** and the header of the handover show the same time as its start and end, 03:15–03:15 in the first example. Contacts appear in the shift that is actually running at that time and under **All day**.
 
-The shift selection in the Timeline and the handover shows the configured times on these days as well.
+The shift selection in the Timeline and the handover also shows the times that apply on the selected day. Outside the daylight-saving changes these are the configured times.
 
 **Capturing the doubled hour.** A contact that really did take place during that doubled hour can be documented with its true time -- you do not have to fall back on 01:59 or 03:00. Enter the **timestamp** as usual when creating the contact (25 October 2026 at 02:30, say) and save. Because that clock time exists twice on that day, the form asks once: right below the timestamp the select **"Which of the two hours?"** appears, offering **Daylight-saving time -- first hour (CEST)** and **Standard time -- second hour (CET)**. Pick the hour that applies and save again. The select appears in this edge case only; on every other day and at every other time you will not see it.
 
@@ -1490,5 +1490,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: bc197decc23031c622410a28f53b6e70080c9cf4 -->
+<!-- source-hash: c52d31c5e87bef55d5272fbd5e2fdcc344d96601 -->
 <!-- translation-date: 2026-12-22 -->

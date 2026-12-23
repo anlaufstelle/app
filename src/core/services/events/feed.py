@@ -393,7 +393,9 @@ def _feed_bans(facility, window, user, *, exclude_tally=False):
     return [{"type": "ban", "occurred_at": e.occurred_at, "recorded_at": e.created_at, "object": e} for e in bans]
 
 
-def build_feed_items(facility, target_date, feed_type, time_filter=None, user=None, document_type_id=None):
+def build_feed_items(
+    facility, target_date, feed_type, time_filter=None, user=None, document_type_id=None, *, time_filters=None
+):
     """Build a unified feed of events, activities, work items, and bans for a given date.
 
     *user* is required for sensitivity-based event visibility — without it the
@@ -406,7 +408,7 @@ def build_feed_items(facility, target_date, feed_type, time_filter=None, user=No
     Refs #1892: je Feed-Sorte ein eigener ``_feed_<sorte>``-Builder; hier
     bleiben nur Zweig-Auswahl, Merge und Sortierung.
     """
-    start_dt, end_dt = get_time_range(target_date, time_filter)
+    start_dt, end_dt = get_time_range(target_date, time_filter, time_filters=time_filters)
     window = window_lookups(start_dt, end_dt, time_filter=time_filter)
     created = window_lookups(start_dt, end_dt, "created_at", time_filter=time_filter)
     include_all = feed_type == "" or feed_type == "all"

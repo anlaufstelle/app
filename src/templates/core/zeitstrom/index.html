@@ -33,7 +33,7 @@
             <span data-sheet-date>{{ target_date|date:"D" }}, {% if target_date.year == today.year %}{{ target_date|date:"MONTH_DAY_FORMAT" }}{% else %}{{ target_date|date:"DATE_FORMAT" }}{% endif %}</span>
             · <span data-sheet-shift>{% if selected_filter %}{{ selected_filter.label }}{% else %}{% trans "Ganzer Tag" %}{% endif %}</span> <span aria-hidden="true">▾</span>
         </span>
-        <span class="block text-[12px] text-ink-muted" data-sheet-range>{% if selected_filter %}{{ selected_filter.start_time|time:"H:i" }}–{{ selected_filter.end_time|time:"H:i" }}{% if selected_filter.start_time > selected_filter.end_time %} (+1){% endif %}{% if selection_is_live %} · {% trans "läuft" %}{% endif %}{% endif %}</span>
+        <span class="block text-[12px] text-ink-muted" data-sheet-range>{% if selected_filter %}{{ shift_ranges|get_item:selected_filter.pk }}{% if selection_is_live %} · {% trans "läuft" %}{% endif %}{% endif %}</span>
     </button>
     <noscript>
         <nav aria-label="{% trans 'Schicht' %}" class="md:hidden flex flex-wrap gap-2">
@@ -80,7 +80,7 @@
                     hx-sync="#feed-list:replace"{% endif %}>
                 <option value="all" data-label="{% trans 'Ganzer Tag' %}" data-range="" data-href="{{ shift_urls.all }}" {% if selected_filter_id == 'all' %}selected{% endif %}>{% trans "Ganzer Tag" %}</option>
                 {% for tf in time_filters %}
-                <option value="{{ tf.pk }}" data-label="{{ tf.label }}" data-range="{{ tf.start_time|time:'H:i' }}–{{ tf.end_time|time:'H:i' }}{% if tf.start_time > tf.end_time %} (+1){% endif %}" {% if tf == live_time_filter and target_date == live_shift_date %}data-live="1"{% endif %} data-href="{{ shift_urls|get_item:tf.pk }}" {% if tf == selected_filter %}selected{% endif %}>{{ tf.label }} · {{ tf.start_time|time:"H:i" }}–{{ tf.end_time|time:"H:i" }}{% if tf.start_time > tf.end_time %} (+1){% endif %}</option>
+                <option value="{{ tf.pk }}" data-label="{{ tf.label }}" data-range="{{ shift_ranges|get_item:tf.pk }}" {% if tf == live_time_filter and target_date == live_shift_date %}data-live="1"{% endif %} data-href="{{ shift_urls|get_item:tf.pk }}" {% if tf == selected_filter %}selected{% endif %}>{{ tf.label }} · {{ shift_ranges|get_item:tf.pk }}</option>
                 {% endfor %}
             </select>
         </div>

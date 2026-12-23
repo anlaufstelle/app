@@ -289,6 +289,7 @@ def test_dashboard_ban_count_toggles_the_personal_block(staff_page, base_url, e2
         _restore_ban_state(e2e_env, restore)
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestHausverbotBannerLiveWatch:
     """Refs #1917: 1:1-Abbildung des manuellen Playwright-Checks.
 
@@ -466,6 +467,7 @@ def _open_settled_zeitstrom(page, base_url, query=""):
     page.evaluate("() => window.zeitstromWatch.checkNow()")
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestBanDetailsToggle:
     """#2809: hide the ban details, bring them back through the figure, keep the choice per user."""
 

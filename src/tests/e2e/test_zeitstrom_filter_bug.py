@@ -113,6 +113,7 @@ def _select_and_wait_for_feed(page, control, value, feed_traffic, **expected_que
         ) from error
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestDocTypeFilterPreservedOnTimeFilterSwitch:
     """Bug #298: Zeitfilter-Tabs verlieren den doc_type-Parameter."""
 
