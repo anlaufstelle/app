@@ -308,18 +308,25 @@ def test_the_one_statement_reads_the_document_type_periods_like_the_retention_jo
     DocumentType.objects.create(
         facility=second_facility, name="Fremde Frist", retention_days=45, entity_type=DocumentType.EntityType.EVENT
     )
-    for name, days, order, entity in (
-        ("Beratung", 180, 2, DocumentType.EntityType.EVENT),
-        ("Vermittlung", 90, 1, DocumentType.EntityType.EVENT),
-        ("Anamnese", 60, 2, DocumentType.EntityType.EVENT),
-        ("Ohne eigene Frist", None, 0, DocumentType.EntityType.EVENT),
-        ("Personenblatt", 30, 0, DocumentType.EntityType.CLIENT),
+    # The retention job still deletes the events of an inactive type, so its period is listed as well (Refs #3345).
+    for name, days, order, entity, active in (
+        ("Beratung", 180, 2, DocumentType.EntityType.EVENT, True),
+        ("Vermittlung", 90, 1, DocumentType.EntityType.EVENT, True),
+        ("Anamnese", 60, 2, DocumentType.EntityType.EVENT, True),
+        ("Stillgelegt", 120, 1, DocumentType.EntityType.EVENT, False),
+        ("Ohne eigene Frist", None, 0, DocumentType.EntityType.EVENT, True),
+        ("Personenblatt", 30, 0, DocumentType.EntityType.CLIENT, True),
     ):
         DocumentType.objects.create(
-            facility=facility, name=name, retention_days=days, sort_order=order, entity_type=entity
+            facility=facility,
+            name=name,
+            retention_days=days,
+            sort_order=order,
+            entity_type=entity,
+            is_active=active,
         )
     fresh = Facility.objects.get(pk=facility.pk)
-    expected = (("Vermittlung", 90), ("Anamnese", 60), ("Beratung", 180))
+    expected = (("Stillgelegt", 120), ("Vermittlung", 90), ("Anamnese", 60), ("Beratung", 180))
 
     assert tuple(dsgvo_package._document_type_retention_overrides(fresh)) == expected
     assert dsgvo_package.package_state(fresh).document_type_overrides == expected

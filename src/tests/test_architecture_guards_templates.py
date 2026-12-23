@@ -5,12 +5,14 @@ import base64
 import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
 from typing import NamedTuple
 
 import pytest
 from django.template.base import Lexer, TokenType
 
+from tests.test_architecture_guards_safe_markup import REPO_ROOT, tracked_files
 from tests.test_i18n_fstring_extraction_guard import TRANSLATION_CALLABLES, _called_name
 
 pytestmark = pytest.mark.architecture
@@ -946,13 +948,15 @@ class TestNoFStringInGettextCallsGuard:
     ``_("...%(name)s...") % {"name": value}`` or pass a variable instead
     (Refs #662, #3317).
 
-    The check parses every module under ``src`` (tests included, the
-    catalogue gate extracts them too) and inspects calls by name or by
-    attribute, so ``translation.gettext(f"...")`` is caught as well.
+    The check parses every Python file under version control (tests and
+    scripts included) and inspects calls by name or by attribute, so
+    ``translation.gettext(f"...")`` is caught as well. The release snapshot
+    lacks some directories and may lack Git metadata: only files that exist
+    are read, and without Git the tree is walked instead (Refs #3345).
     """
 
-    _SRC_DIR = Path("src")
-    _SKIPPED_PARTS = frozenset({"__pycache__", "node_modules", "media", "staticfiles"})
+    # Dependencies and generated files; the walk without Git finds them on disk.
+    _SKIPPED_PARTS = frozenset({".venv", "__pycache__", "node_modules", "media", "staticfiles"})
     # Keyword -> (positional indexes, keyword names) of the message arguments
     # (context, singular, plural), mirroring the xgettext keyword specs.
     _SINGLE = ((0,), ("message",))
@@ -988,6 +992,22 @@ class TestNoFStringInGettextCallsGuard:
                 lines.append(node.lineno)
         return lines
 
+    @classmethod
+    def _modules(cls, root: Path) -> list[Path]:
+        return [
+            path
+            for path in tracked_files(root, "*.py")
+            if path.is_file() and not cls._SKIPPED_PARTS.intersection(path.relative_to(root).parts)
+        ]
+
+    @classmethod
+    def _violations(cls, root: Path) -> list[str]:
+        return [
+            f"{path.relative_to(root).as_posix()}:{line}"
+            for path in cls._modules(root)
+            for line in cls._fstring_lines(path.read_text(encoding="utf-8"))
+        ]
+
     def test_every_translation_callable_has_message_arguments(self):
         assert set(self._MESSAGE_ARGS) == TRANSLATION_CALLABLES
 
@@ -1006,7 +1026,19 @@ class TestNoFStringInGettextCallsGuard:
             ('ngettext("one", f"{count} many", count)', True),
             ('translation.ngettext_lazy(singular=f"{value}", plural="many", number=count)', True),
             ('npgettext("context", "one", f"{count} many", count)', True),
+            # Each message argument of its own, by position and by keyword (Refs #3345).
+            ('gettext(message=f"{value}")', True),
+            ('pgettext(context=f"{context}", message="message")', True),
+            ('pgettext(context="context", message=f"{value}")', True),
+            ('ngettext(f"{count} one", "many", count)', True),
+            ('ngettext(singular="one", plural=f"{count} many", number=count)', True),
+            ('npgettext(f"{context}", "one", "many", count)', True),
+            ('npgettext("context", f"{count} one", "many", count)', True),
+            ('npgettext(context=f"{context}", singular="one", plural="many", number=count)', True),
+            ('npgettext(context="context", singular=f"{count} one", plural="many", number=count)', True),
+            ('npgettext(context="context", singular="one", plural=f"{count} many", number=count)', True),
             ('ngettext("one", "many", f"{count}")', False),
+            ('npgettext("context", "one", "many", f"{count}")', False),
             ('gettext(value) + f"{suffix}"', False),
             ('translation.somegettext(f"{value}")', False),
             ('logger.info(f"{value}")', False),
@@ -1016,16 +1048,38 @@ class TestNoFStringInGettextCallsGuard:
     def test_gettext_check_flags_translation_calls_only(self, source, matched):
         assert bool(self._fstring_lines(source)) is matched
 
+    @staticmethod
+    def _write_offending_modules(root: Path, *relpaths: str) -> None:
+        for relpath in relpaths:
+            path = root / relpath
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('_(f"{value}")\n', encoding="utf-8")
+
+    def test_check_covers_tracked_files_outside_src(self, tmp_path):
+        """Tracked modules anywhere count; untracked, vendored and deleted ones do not."""
+        tracked = ("locustfile.py", "scripts/tool.py", "src/core/a.py", "src/gone.py", "node_modules/pkg/a.py")
+        self._write_offending_modules(tmp_path, *tracked)
+        subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+        subprocess.run(["git", "add", "-f", "--", *tracked], cwd=tmp_path, check=True)
+        self._write_offending_modules(tmp_path, "scripts/untracked.py")
+        (tmp_path / "src/gone.py").unlink()
+
+        assert self._violations(tmp_path) == ["locustfile.py:1", "scripts/tool.py:1", "src/core/a.py:1"]
+
+    def test_check_walks_a_tree_without_git(self, tmp_path, monkeypatch):
+        """A release snapshot without Git metadata and without ``src`` is still checked."""
+        monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+        self._write_offending_modules(tmp_path, "scripts/tool.py", ".venv/lib/a.py", "node_modules/pkg/a.py")
+
+        assert self._violations(tmp_path) == ["scripts/tool.py:1"]
+
+    def test_check_does_not_depend_on_the_working_directory(self, tmp_path, monkeypatch):
+        monkeypatch.chdir(tmp_path)
+
+        assert Path(__file__).resolve() in self._modules(REPO_ROOT)
+
     def test_no_fstring_in_gettext_calls(self):
-        if not self._SRC_DIR.exists():
-            pytest.skip(f"{self._SRC_DIR} missing")
-        modules = [
-            path for path in sorted(self._SRC_DIR.rglob("*.py")) if not self._SKIPPED_PARTS.intersection(path.parts)
-        ]
-        assert modules
-        violations = [
-            f"{path}:{line}" for path in modules for line in self._fstring_lines(path.read_text(encoding="utf-8"))
-        ]
+        violations = self._violations(REPO_ROOT)
         assert not violations, (
             "f-string literals in gettext calls: the runtime looks up the interpolated "
             "text, and xgettext 0.21 extracts the raw literal as msgid while 0.23 skips it. "

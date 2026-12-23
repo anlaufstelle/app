@@ -149,6 +149,16 @@ describe("mfaModeSwitch focus", () => {
             expect(document.activeElement).toBe(other);
         });
 
+        it("keeps focus when the user returns to the toggle before the field appears", () => {
+            other.focus();
+            runTick();
+            expect(document.activeElement).toBe(other);
+            toggle.focus();
+            reveal(to);
+            runFrame();
+            expect(document.activeElement).toBe(toggle);
+        });
+
         it("respects a focus set while waiting for the frame", () => {
             runTick();
             other.focus();
