@@ -29,9 +29,8 @@ Based on successful manual browser checks. Covered workflows:
       die Feldanzahl, und ein Abbruch lässt Formular wie Datensatz unangetastet.
 
 Wegwerf-Konvention (die E2E-DB ist geteilt!): alle Objekte tragen das Präfix
-``E2E-Cli-…`` mit uuid4-Suffix und werden in ``finally`` best-effort abgeräumt —
-zuerst wird der Typ von der Person gelöst („— Kein Typ —"), weil
-``Client.document_type`` PROTECT ist und der Lösch-Dialog sonst blockiert.
+``E2E-Cli-…`` mit uuid4-Suffix und werden in ``finally`` über das ORM abgeräumt
+(``_remove_doctypes_with_templates``); schlägt das fehl, schlägt der Test fehl.
 Cleanup-Grenze: die Wegwerf-**Person** bleibt bestehen (die UI kennt nur den
 Vier-Augen-Löschworkflow); die E2E-DB wird pro Session frisch ``seed --flush``
 aufgesetzt, es kumuliert also nichts.
@@ -57,7 +56,7 @@ from .test_config_ui import (
     FORM_SUBMIT,
     _assign_free_field,
 )
-from .test_field_conditions import _delete_field_template
+from .test_field_conditions import _remove_doctypes_with_templates
 
 pytestmark = pytest.mark.e2e
 
@@ -155,31 +154,6 @@ def _delete_doctype_safe(page, base_url, pk) -> None:
         pass
 
 
-def _detach_document_type(page, base_url, edit_url, detail_re) -> None:
-    """Wegwerf-Typ von Person/Fall lösen (Select auf „— Kein Typ —" + speichern).
-
-    Muss VOR ``_delete_doctype_safe`` laufen: ``Client.document_type`` /
-    ``Case.document_type`` sind PROTECT, der Lösch-Dialog wäre sonst blockiert.
-    Nebeneffekt (gewollt): der Service leert dabei ``data_json`` — auch der
-    verschlüsselte Wegwerf-Wert verschwindet.
-
-    Refs #1733: genau dieser Nebeneffekt löst jetzt die Rückfrage vor dem
-    Speichern aus. Ohne Dialog-Handler dismisst Playwright sie automatisch, der
-    Submit würde abgebrochen und das Aufräumen liefe still ins Leere.
-    """
-    try:
-        page.goto(edit_url, wait_until="domcontentloaded")
-        select = page.locator(DOC_TYPE_SELECT)
-        if select.count() == 0:
-            return
-        select.select_option(value="")
-        page.once("dialog", lambda dialog: dialog.accept())
-        page.locator(ENTITY_SUBMIT).click()
-        page.wait_for_url(detail_re, timeout=15000)
-    except Exception:
-        pass
-
-
 # ---------------------------------------------------------------------------
 # Formular-Helfer (HTMX-Swap)
 # ---------------------------------------------------------------------------
@@ -268,7 +242,7 @@ def create_client(page, base_url, pseudonym) -> str:
 class TestClientDynamicFields:
     """Anlegen → Detail (Klartext) → Bearbeiten (Prefill) → Typwechsel (verwirft)."""
 
-    def test_client_dynamic_fields_full_roundtrip(self, config_editor_page, base_url):
+    def test_client_dynamic_fields_full_roundtrip(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         # Ein Tracker über den GESAMTEN Fluss (Config-UI, Personen-Formular,
         # Detail, Ereignis-Picker) — 0 Konsolen-Errors deckt die CSP-Prüfung ab.
@@ -286,18 +260,17 @@ class TestClientDynamicFields:
         value_secret = "Substitution seit 2024, Hausarzt Dr. Muster"
         value_other = "Kurzkontakt am Automaten"
 
-        _create_field_template(page, base_url, ft_plain, "text")
-        _create_field_template(page, base_url, ft_secret, "textarea", encrypted=True)
-        _create_field_template(page, base_url, ft_other, "text")
-
-        pk_a = _create_entity_doctype(page, base_url, type_a, "client")
-        _assign_free_field(page, ft_plain)
-        _assign_free_field(page, ft_secret)
-        pk_b = _create_entity_doctype(page, base_url, type_b, "client")
-        _assign_free_field(page, ft_other)
-
-        client_pk = None
         try:
+            _create_field_template(page, base_url, ft_plain, "text")
+            _create_field_template(page, base_url, ft_secret, "textarea", encrypted=True)
+            _create_field_template(page, base_url, ft_other, "text")
+
+            _create_entity_doctype(page, base_url, type_a, "client")
+            _assign_free_field(page, ft_plain)
+            _assign_free_field(page, ft_secret)
+            _create_entity_doctype(page, base_url, type_b, "client")
+            _assign_free_field(page, ft_other)
+
             # --- Person anlegen -------------------------------------------------
             pseudonym = _cli_name("Person")
             page.goto(f"{base_url}/clients/new/", wait_until="domcontentloaded")
@@ -379,12 +352,7 @@ class TestClientDynamicFields:
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Personen-Fluss: {errors}"
         finally:
-            if client_pk:
-                _detach_document_type(page, base_url, f"{base_url}/clients/{client_pk}/edit/", CLIENT_DETAIL_RE)
-            for pk in (pk_a, pk_b):
-                _delete_doctype_safe(page, base_url, pk)
-            for name in (ft_plain, ft_secret, ft_other):
-                _delete_field_template(page, base_url, name)
+            _remove_doctypes_with_templates(e2e_env, [type_a, type_b], [ft_plain, ft_secret, ft_other])
 
 
 # ---------------------------------------------------------------------------
@@ -395,7 +363,7 @@ class TestClientDynamicFields:
 class TestInactiveAssignedClientType:
     """P7: der deaktivierte Ist-Typ übersteht Weg-und-Zurück im Select."""
 
-    def test_inactive_assigned_type_survives_switch_away_and_back(self, config_editor_page, base_url):
+    def test_inactive_assigned_type_survives_switch_away_and_back(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         errors = track_console_errors(page)
 
@@ -406,15 +374,14 @@ class TestInactiveAssignedClientType:
         type_away = _cli_name("TypAlt")
         value_own = "WG-Platz im Nordviertel"
 
-        _create_field_template(page, base_url, ft_own, "text")
-        _create_field_template(page, base_url, ft_away, "text")
-        pk_own = _create_entity_doctype(page, base_url, type_own, "client")
-        _assign_free_field(page, ft_own)
-        pk_away = _create_entity_doctype(page, base_url, type_away, "client")
-        _assign_free_field(page, ft_away)
-
-        client_pk = None
         try:
+            _create_field_template(page, base_url, ft_own, "text")
+            _create_field_template(page, base_url, ft_away, "text")
+            pk_own = _create_entity_doctype(page, base_url, type_own, "client")
+            _assign_free_field(page, ft_own)
+            _create_entity_doctype(page, base_url, type_away, "client")
+            _assign_free_field(page, ft_away)
+
             # Person mit dem (noch aktiven) Ist-Typ anlegen.
             pseudonym = _cli_name("PersonInaktiv")
             page.goto(f"{base_url}/clients/new/", wait_until="domcontentloaded")
@@ -474,12 +441,7 @@ class TestInactiveAssignedClientType:
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Inaktiv-Fluss: {errors}"
         finally:
-            if client_pk:
-                _detach_document_type(page, base_url, f"{base_url}/clients/{client_pk}/edit/", CLIENT_DETAIL_RE)
-            for pk in (pk_own, pk_away):
-                _delete_doctype_safe(page, base_url, pk)
-            for name in (ft_own, ft_away):
-                _delete_field_template(page, base_url, name)
+            _remove_doctypes_with_templates(e2e_env, [type_own, type_away], [ft_own, ft_away])
 
 
 # ---------------------------------------------------------------------------
@@ -507,7 +469,7 @@ class TestTypeChangeDiscardConfirm:
     Datenwirkung ohne Rückfrage. Geprüft wird beides — dass sie kommt, wenn
     etwas zu verlieren ist, und dass sie ausbleibt, wenn nicht."""
 
-    def test_confirm_only_when_values_are_at_risk_and_dismiss_keeps_data(self, config_editor_page, base_url):
+    def test_confirm_only_when_values_are_at_risk_and_dismiss_keeps_data(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         errors = track_console_errors(page)
 
@@ -516,13 +478,6 @@ class TestTypeChangeDiscardConfirm:
         type_own = _cli_name("TypConfirm")
         type_other = _cli_name("TypAndere")
         value_own = "Erstkontakt am Bahnhofsvorplatz"
-
-        _create_field_template(page, base_url, ft_own, "text")
-        pk_own = _create_entity_doctype(page, base_url, type_own, "client")
-        _assign_free_field(page, ft_own)
-        # Ein bestehender Typ lässt sich nicht mehr entfernen, solange aktive Typen der Entität
-        # bestehen (31dc64200, Refs #2666): der Verlust-Fall ist der Wechsel auf einen Typ ohne dieses Feld.
-        pk_other = _create_entity_doctype(page, base_url, type_other, "client")
 
         # Ein einziger Dialog-Handler für den ganzen Fluss; ``mode`` schaltet
         # zwischen Bestätigen und Abbrechen um (mehrere ``page.once``-Handler
@@ -536,8 +491,14 @@ class TestTypeChangeDiscardConfirm:
 
         page.on("dialog", _handle)
 
-        client_pk = None
         try:
+            _create_field_template(page, base_url, ft_own, "text")
+            _create_entity_doctype(page, base_url, type_own, "client")
+            _assign_free_field(page, ft_own)
+            # Ein bestehender Typ lässt sich nicht mehr entfernen, solange aktive Typen der Entität
+            # bestehen (31dc64200, Refs #2666): der Verlust-Fall ist der Wechsel auf einen Typ ohne dieses Feld.
+            _create_entity_doctype(page, base_url, type_other, "client")
+
             # --- Anlage: Feldset wird nachgeladen, aber nichts kann verloren gehen
             pseudonym = _cli_name("PersonConfirm")
             page.goto(f"{base_url}/clients/new/", wait_until="domcontentloaded")
@@ -595,8 +556,4 @@ class TestTypeChangeDiscardConfirm:
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Confirm-Fluss: {errors}"
         finally:
             page.remove_listener("dialog", _handle)
-            # The person keeps a type (it cannot be removed), so the throw-away types cannot be deleted
-            # while it exists; deactivate them so that they do not offer themselves to other tests.
-            _set_doctype_active(page, base_url, pk_other, False)
-            _set_doctype_active(page, base_url, pk_own, False)
-            _delete_field_template(page, base_url, ft_own)
+            _remove_doctypes_with_templates(e2e_env, [type_own, type_other], [ft_own])

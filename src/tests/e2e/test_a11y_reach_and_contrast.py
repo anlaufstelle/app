@@ -346,6 +346,16 @@ class TestBannerContrast:
             context.close()
 
 
+def _wait_for_board_refreshes(page):
+    """Wait until the board, the preview and the conditions are in place after a board action.
+
+    Call it once the new board is visible: its answer starts the reload of the
+    preview and the conditions before it is swapped in, so htmx has marked both
+    already. The checks that follow then also see what these reloads leave behind.
+    """
+    expect(page.locator(".htmx-request, .htmx-swapping, .htmx-added, .htmx-settling")).to_have_count(0, timeout=10000)
+
+
 @pytest.mark.usefixtures("config_editor_page")
 class TestFieldBoardKeyboard:
     """#2554 — operate the field board without a mouse; announcement through the live region."""
@@ -428,7 +438,7 @@ class TestFieldBoardKeyboard:
             card.locator('[data-testid="field-row"]', has_text="Dauer").locator('[data-board-order="down"]').focus()
             page.keyboard.press("Enter")
             expect(card.locator('[data-testid="field-row"]').first).to_contain_text("Notiz", timeout=10000)
-            page.wait_for_timeout(1500)  # let preview and condition board settle
+            _wait_for_board_refreshes(page)
             expect(status).to_have_text("Feld Dauer: Position 2 von 2")
             expect(
                 card.locator('[data-testid="field-row"]', has_text="Dauer").locator('[data-board-order="down"]')
@@ -441,7 +451,7 @@ class TestFieldBoardKeyboard:
             expect(page.locator("#field-board").locator("[data-block]").first).to_contain_text(
                 "Straßenkontakt", timeout=10000
             )
-            page.wait_for_timeout(1500)
+            _wait_for_board_refreshes(page)
             expect(status).to_have_text("Feld Straßenkontakt: Position 1 von 2")
             assert block_names() == ["Straßenkontakt", group], block_names()
 
@@ -454,7 +464,7 @@ class TestFieldBoardKeyboard:
             expect(page.locator("#field-board").locator("[data-block]").first).to_have_attribute(
                 "data-group-id", group_pk, timeout=10000
             )
-            page.wait_for_timeout(1500)
+            _wait_for_board_refreshes(page)
             expected = template.replace("{name}", group).replace("{position}", "1").replace("{total}", "2")
             expect(status).to_have_text(expected)
             assert block_names() == [group, "Straßenkontakt"], block_names()
@@ -473,7 +483,7 @@ class TestFieldBoardKeyboard:
             card.locator('[data-testid="field-row"]', has_text="Notiz").locator('[data-board-order="up"]').focus()
             page.keyboard.press("Enter")
             expect(card.locator('[data-testid="field-row"]').first).to_contain_text("Notiz", timeout=10000)
-            page.wait_for_timeout(1500)  # let preview and condition board settle
+            _wait_for_board_refreshes(page)
             moved = card.locator('[data-testid="field-row"]', has_text="Notiz")
             expect(moved.locator('[data-board-order="down"]')).to_be_focused(timeout=3000)
             expect(page.locator("#field-board-status")).to_have_text("Feld Notiz: Position 1 von 2")

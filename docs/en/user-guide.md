@@ -1009,6 +1009,8 @@ The Overview offers **“Event list (CSV, internal, with pseudonyms)”**. The f
 
 When the clocks go back, the times from 02:00 to 02:59 occur twice. Only there does the **“Time”** column also say which hour is meant: `02:30 daylight-saving time` for the first, `02:30 standard time` for the second. If the interface is set to German, the markers are `Sommerzeit` and `Winterzeit`. Spreadsheets read these cells as text.
 
+If a custom field has the same name as one of the static columns, its heading gets a number, for example **“Date (2)”**. The static column keeps its name.
+
 1. In the statistics dashboard select the period and, if applicable, document type.
 2. Optionally enter **recipient** and **purpose** in the export bar.
 3. Click **Event list (CSV, internal, with pseudonyms)**. The filename is `export_YYYY-MM-DD_YYYY-MM-DD.csv`.
@@ -1492,5 +1494,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 0fe84b7fac746576366f8e86a1a90d244995b042 -->
+<!-- source-hash: e2eafd4d972e8976e159bfb02c39ad6d12768c0a -->
 <!-- translation-date: 2026-12-23 -->

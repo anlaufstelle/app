@@ -58,33 +58,24 @@ SEED_CODE_GLOBS = (
     "src/core/seed/*.py",
     "src/core/seed/knowledge_markdown.md",
     "src/core/management/commands/seed.py",
-    # What the seed imports and the data it loads: package catalogues (YAML + loader), the facility
-    # bootstrap, the demo scenario module, file encryption, contact-stage ordering and constants.
+    # The package catalogues (YAML + loader) the seed applies.
     "src/core/packages/**/*.yaml",
     "src/core/packages/**/*.py",
-    "src/core/services/facility_bootstrap.py",
-    "src/core/services/dynamic_protection.py",
-    "src/core/services/knowledge.py",
-    "src/core/services/knowledge_schema.py",
-    "src/core/services/file_vault/**/*.py",
-    "src/core/services/events/fields.py",
-    # The tally events decide their types and values through this eligibility check.
-    "src/core/services/events/tally.py",
-    # Seeded tally timestamps follow the shift boundaries resolved here.
-    "src/core/services/events/feed.py",
-    # The demo cases go only to the accounts this module accepts as case lead (Refs #3356).
-    "src/core/services/case/cases.py",
-    "src/core/demo.py",
-    "src/core/constants.py",
-    # The models (defaults, save logic) and the k-threshold helpers the reserve size comes from.
+    # Whole layers: the seed writes through models, services, the article form and signal
+    # receivers, which reach most of these modules through each other. A list of single
+    # modules missed the indirect ones (Refs #3345).
     "src/core/models/**/*.py",
-    "src/core/reporting/external_report.py",
-    "src/core/reporting/field_values.py",
-    "src/core/reporting/disclosure.py",
-    # The flush resets the external audit anchor through this store (Refs #2708).
-    "src/core/services/audit/hwm.py",
-    # The owner sample attachments skip owners this hold check reports as frozen (Refs #3121).
-    "src/core/retention/legal_holds.py",
+    "src/core/services/**/*.py",
+    "src/core/forms/**/*.py",
+    "src/core/signals/**/*.py",
+    "src/core/reporting/**/*.py",
+    "src/core/retention/**/*.py",
+    "src/core/utils/**/*.py",
+    "src/core/__init__.py",
+    "src/core/apps.py",
+    "src/core/constants.py",
+    "src/core/demo.py",
+    "src/core/modules.py",
 )
 GUARD_ORDER = ("perf-medium", "perf-large", "demo", "public-skips", "docs-screens")
 PASS, FAIL, SKIP = "PASS", "FAIL", "SKIP"

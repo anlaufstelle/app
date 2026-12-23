@@ -1007,6 +1007,8 @@ Die Übersicht bietet **„Ereignisliste (CSV, intern, mit Pseudonymen)“**. Di
 
 In der Nacht zur Winterzeit gibt es die Uhrzeiten von 02:00 bis 02:59 Uhr zweimal. Nur dort steht in der Spalte **„Uhrzeit“** zusätzlich, welche Stunde gemeint ist: `02:30 Sommerzeit` für die erste, `02:30 Winterzeit` für die zweite. Bei englischer Oberfläche lauten die Kennzeichen `daylight-saving time` und `standard time`. Tabellenkalkulationen lesen diese Zellen als Text.
 
+Heißt ein Zusatzfeld wie eine der festen Spalten, bekommt seine Überschrift eine Nummer, zum Beispiel **„Datum (2)“**. Die feste Spalte behält ihren Namen.
+
 1. Wählen Sie im Statistik-Dashboard Zeitraum und gegebenenfalls Dokumentationstyp.
 2. Tragen Sie optional **Empfänger** und **Zweck** in der Exportleiste ein.
 3. Klicken Sie auf **Ereignisliste (CSV, intern, mit Pseudonymen)**. Die Datei heißt `export_YYYY-MM-DD_YYYY-MM-DD.csv`.

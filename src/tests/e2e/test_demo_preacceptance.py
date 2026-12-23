@@ -27,6 +27,7 @@ import pytest
 from playwright.sync_api import expect
 
 from ._axe import assert_within_baseline, run_axe
+from ._helpers import running_steady_shift
 from ._profiles import require_demo
 from ._selectors import (
     demo_scenario_start,
@@ -87,6 +88,13 @@ def demo_profile(base_url, browser):
             context.close()
 
     require_demo(probe)
+
+
+@pytest.fixture
+def steady_demo_shift(demo_profile, e2e_env):
+    """The timeline loads itself again when the running shift changes; keep one running (Refs #3351)."""
+    with running_steady_shift(e2e_env, facility_name="Kontaktladen Wärmestube"):
+        yield
 
 
 def _record(page, name, values):
@@ -207,7 +215,7 @@ def _tally_walk(page, base_url, width, role):
     return found
 
 
-@pytest.mark.usefixtures("demo_profile")
+@pytest.mark.usefixtures("demo_profile", "steady_demo_shift")
 def test_demo_conversion_and_mobile_undo_with_consent_pending(browser, base_url):
     public_id = os.environ.get("E2E_UMAMI_PUBLIC_WEBSITE_ID")
     app_id = os.environ.get("E2E_UMAMI_WEBSITE_ID")
@@ -257,7 +265,7 @@ def test_demo_conversion_and_mobile_undo_with_consent_pending(browser, base_url)
         context.close()
 
 
-@pytest.mark.usefixtures("demo_profile")
+@pytest.mark.usefixtures("demo_profile", "steady_demo_shift")
 @pytest.mark.parametrize(("width", "height"), WIDTHS)
 @pytest.mark.parametrize(("role", "label"), ROLES)
 def test_demo_pages_hold_up_for_each_role_and_width(browser, base_url, role, label, width, height):

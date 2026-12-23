@@ -3,6 +3,7 @@
 import csv
 import io
 import logging
+from itertools import count
 
 import weasyprint
 import weasyprint.urls
@@ -117,22 +118,42 @@ def _collect_field_templates(facility, user):
     return all_field_templates, field_slugs
 
 
+def _distinct_headings(names, fixed):
+    """Number the field names that would repeat another heading: "Datum (2)" (Refs #3353).
+
+    The CSV import refuses equal headings, so a field template named like a
+    fixed column would make the own file unreadable. Outer spaces do not count:
+    the import strips them. A number that is itself a field name is skipped.
+    """
+    used = {str(heading) for heading in fixed}
+    taken = used | {name.strip() for name in names}
+    headings = []
+    for name in names:
+        heading = name
+        if name.strip() in used:
+            candidates = (f"{name.strip()} ({number})" for number in count(2))
+            heading = next(candidate for candidate in candidates if candidate not in taken)
+            taken.add(heading)
+        used.add(heading.strip())
+        headings.append(heading)
+    return headings
+
+
 def _build_header(all_field_templates, field_slugs):
     """Static CSV columns followed by the visible dynamic field names."""
-    return [
+    fixed = [
         _("Datum"),
         _("Uhrzeit"),
         _("Dokumentationstyp"),
         _("Person"),
         _("Kontaktstufe"),
         _("Altersgruppe"),
-    ] + [
-        # Security R13: FieldTemplate.name ist admin-kontrollierter Freitext —
-        # Header-Zellen genauso gegen Formel-Injection neutralisieren wie
-        # Werte-Zellen (Refs #719).
-        _sanitize_csv_cell(all_field_templates[s].name)
-        for s in field_slugs
     ]
+    # Security R13: FieldTemplate.name ist admin-kontrollierter Freitext —
+    # Header-Zellen genauso gegen Formel-Injection neutralisieren wie
+    # Werte-Zellen (Refs #719).
+    names = [_sanitize_csv_cell(all_field_templates[s].name) for s in field_slugs]
+    return fixed + _distinct_headings(names, fixed)
 
 
 def _resolve_field_value(value, ft):

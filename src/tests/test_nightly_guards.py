@@ -116,6 +116,9 @@ SEED_DETERMINING_FILES = [
     "src/core/services/file_vault/vault.py",
     "src/core/services/events/fields.py",
     "src/core/services/events/feed.py",
+    "src/core/services/case/state_contract.py",
+    "src/core/forms/knowledge.py",
+    "src/core/signals/settings_seed.py",
     "src/core/demo.py",
     "src/core/constants.py",
 ]
@@ -606,33 +609,72 @@ def test_the_epoch_stamp_of_an_aborted_rebuild_is_recognised_but_never_fresh(nig
     assert not nightly.seed_is_fresh(parsed, "large", 7)
 
 
+#: Reached by the seed's imports but without influence on its data, with the reason.
+#: What these modules import themselves is not followed.
+WITHOUT_SEED_INFLUENCE = {
+    "src/core/views/": "request handling: a redirect check of the sudo mode, a permission check of the offline bundle",
+    "src/core/nav.py": "menu entries, read by the offline bundle",
+    "src/core/checks.py": "system checks of the settings, registered by the app",
+}
+
+
 def imported_core_modules(path):
-    """Dotted names of every ``core.*`` module a file imports (also function-level imports)."""
-    tree = ast.parse(path.read_text())
+    """Dotted names of every ``core.*`` module a file imports (also relative and function-level imports)."""
+    package = path.relative_to(ROOT / "src").parent.parts
     names = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and node.level == 0 and (node.module or "").startswith("core"):
-            names.add(node.module)
-            names.update(f"{node.module}.{alias.name}" for alias in node.names)
-    return names
+    for node in ast.walk(ast.parse(path.read_text())):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            parent = package[: len(package) - node.level + 1] if node.level else ()
+            module = ".".join([*parent, *filter(None, [node.module])])
+            names.add(module)
+            names.update(f"{module}.{alias.name}" for alias in node.names)
+    return {name for name in names if name.split(".")[0] == "core"}
 
 
-def module_file(dotted):
-    base = ROOT / "src" / Path(*dotted.split("."))
-    for candidate in (base.with_suffix(".py"), base / "__init__.py"):
-        if candidate.is_file():
-            return candidate
-    return None
+def module_files(dotted):
+    """The file of a module and those of the packages around it, which Python imports first."""
+    parts = dotted.split(".")
+    for end in range(1, len(parts) + 1):
+        base = ROOT.joinpath("src", *parts[:end])
+        yield from (path for path in (base.with_suffix(".py"), base / "__init__.py") if path.is_file())
+
+
+def seed_import_closure():
+    """Every module the seed reaches, directly or through others, mapped to the module that imports it."""
+    # The app registers the signal receivers, which run on every save of the seed.
+    queue = [ROOT / "src/core/management/commands/seed.py", ROOT / "src/core/apps.py"]
+    queue += sorted((ROOT / "src/core/seed").glob("*.py"))
+    importers = dict.fromkeys(queue, "")
+    while queue:
+        source = queue.pop()
+        relative = source.relative_to(ROOT).as_posix()
+        if relative.startswith(tuple(WITHOUT_SEED_INFLUENCE)):
+            continue
+        for dotted in imported_core_modules(source):
+            for path in module_files(dotted):
+                if path not in importers:
+                    importers[path] = relative
+                    queue.append(path)
+    return {path.relative_to(ROOT).as_posix(): importer for path, importer in importers.items()}
 
 
 def test_the_seed_code_hash_covers_every_core_module_the_seed_imports(nightly):
-    """Keeps SEED_CODE_GLOBS honest: a module the seed starts importing must be hashed too."""
-    covered = {path for pattern in nightly.SEED_CODE_GLOBS for path in ROOT.glob(pattern)}
-    sources = [ROOT / "src/core/management/commands/seed.py", *sorted((ROOT / "src/core/seed").glob("*.py"))]
-    missing = {}
-    for source in sources:
-        for dotted in imported_core_modules(source):
-            file = module_file(dotted)
-            if file is not None and file not in covered:
-                missing.setdefault(file.relative_to(ROOT).as_posix(), source.name)
+    """Keeps SEED_CODE_GLOBS honest: a module the seed reaches, also through others, must be hashed too."""
+    reached = seed_import_closure()
+    # Known indirect ones; without them the walk would prove nothing.
+    assert {"src/core/services/case/state_contract.py", "src/core/forms/knowledge.py"} <= reached.keys()
+    covered = {path.relative_to(ROOT).as_posix() for glob in nightly.SEED_CODE_GLOBS for path in ROOT.glob(glob)}
+    missing = {
+        path: importer
+        for path, importer in reached.items()
+        if path not in covered and not path.startswith(tuple(WITHOUT_SEED_INFLUENCE))
+    }
     assert not missing, f"imported by the seed but not in SEED_CODE_GLOBS: {missing}"
+
+
+@pytest.mark.parametrize("prefix", WITHOUT_SEED_INFLUENCE)
+def test_every_exception_of_the_seed_code_hash_is_still_needed(nightly, prefix):
+    assert any(path.startswith(prefix) for path in seed_import_closure())
+    assert not any(glob.startswith(prefix) for glob in nightly.SEED_CODE_GLOBS)

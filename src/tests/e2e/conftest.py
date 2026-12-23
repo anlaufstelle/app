@@ -321,23 +321,6 @@ def _restore_document_type_activation(e2e_env, _seeded_active_document_types):
     django_shell(e2e_env, _RESTORE_ACTIVE_TYPES.format(payload=_seeded_active_document_types))
 
 
-_CREATE_STEADY_SHIFT = """
-from datetime import timedelta
-from django.utils import timezone
-from core.models import Facility, TimeFilter
-start = timezone.localtime().replace(second=0, microsecond=0) - timedelta(hours=12)
-shift = TimeFilter.objects.create(
-    facility=Facility.objects.get(name="Hauptstelle"),
-    label="E2E steady shift",
-    start_time=start.time(),
-    end_time=(start - timedelta(minutes=1)).time(),
-    sort_order=-1,
-)
-print("SHIFT|" + str(shift.pk))
-"""
-_DELETE_STEADY_SHIFT = "from core.models import TimeFilter; TimeFilter.objects.filter(pk={pk!r}).delete()"
-
-
 @pytest.fixture
 def steady_shift(e2e_env):
     """One shift that runs during the whole test, whatever the clock says (Refs #3351).
@@ -351,12 +334,10 @@ def steady_shift(e2e_env):
     Request it before the page, for example with ``usefixtures``, so that the
     shift is still there when the page closes.
     """
-    from tests.e2e._helpers import django_shell
+    from tests.e2e._helpers import running_steady_shift
 
-    lines = django_shell(e2e_env, _CREATE_STEADY_SHIFT)
-    pk = next(line.removeprefix("SHIFT|") for line in lines if line.startswith("SHIFT|"))
-    yield pk
-    django_shell(e2e_env, _DELETE_STEADY_SHIFT.format(pk=pk))
+    with running_steady_shift(e2e_env) as pk:
+        yield pk
 
 
 @pytest.fixture(scope="session")

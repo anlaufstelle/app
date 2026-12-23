@@ -40,14 +40,12 @@ from .test_client_dynamic_fields import (
     ENTITY_SUBMIT,
     _create_entity_doctype,
     _create_field_template,
-    _delete_doctype_safe,
-    _detach_document_type,
     _slug_of,
     fill_dynamic_field,
     switch_document_type,
 )
 from .test_config_ui import FIELDTEMPLATE_LIST, FORM_SUBMIT, _assign_free_field
-from .test_field_conditions import _delete_field_template
+from .test_field_conditions import _remove_doctypes_with_templates
 
 pytestmark = pytest.mark.e2e
 
@@ -101,7 +99,7 @@ class TestDynamicFieldPlaintextHintAcrossEntities:
         ],
     )
     def test_hint_present_without_duplication_on_create_form(
-        self, config_editor_page, base_url, entity_type, create_path, select_entity
+        self, config_editor_page, base_url, e2e_env, entity_type, create_path, select_entity
     ):
         page = config_editor_page
         errors = track_console_errors(page)
@@ -114,22 +112,22 @@ class TestDynamicFieldPlaintextHintAcrossEntities:
         )
         doc_type_name = _hint_name(f"Typ-{entity_type}")
 
-        _create_field_template(page, base_url, ft_no_help, "text")
-        _create_field_template_with_help_text(
-            page, base_url, ft_with_help, "textarea", "Kurze Zusammenfassung des Anliegens."
-        )
-        # Fachlicher Hilfetext, der das Wort "Klarnamen" bereits selbst traegt
-        # (Nachweis Punkt 3).
-        _create_field_template_with_help_text(
-            page, base_url, ft_already_warns, "text", "Bitte hier keine Klarnamen eintragen, nur das Kuerzel."
-        )
-
-        type_pk = _create_entity_doctype(page, base_url, doc_type_name, entity_type)
-        _assign_free_field(page, ft_no_help)
-        _assign_free_field(page, ft_with_help)
-        _assign_free_field(page, ft_already_warns)
-
         try:
+            _create_field_template(page, base_url, ft_no_help, "text")
+            _create_field_template_with_help_text(
+                page, base_url, ft_with_help, "textarea", "Kurze Zusammenfassung des Anliegens."
+            )
+            # Fachlicher Hilfetext, der das Wort "Klarnamen" bereits selbst traegt
+            # (Nachweis Punkt 3).
+            _create_field_template_with_help_text(
+                page, base_url, ft_already_warns, "text", "Bitte hier keine Klarnamen eintragen, nur das Kuerzel."
+            )
+
+            _create_entity_doctype(page, base_url, doc_type_name, entity_type)
+            _assign_free_field(page, ft_no_help)
+            _assign_free_field(page, ft_with_help)
+            _assign_free_field(page, ft_already_warns)
+
             # Kein ``?client=``-Prefill fuer den Fall-Pfad noetig: dieser Test
             # prueft nur das gerenderte Feldset nach dem Typwechsel, kein
             # Submit — ``CaseCreateView.get`` rendert auch ohne Client-Query.
@@ -162,9 +160,7 @@ class TestDynamicFieldPlaintextHintAcrossEntities:
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstoesse ({entity_type}): {errors}"
         finally:
-            _delete_doctype_safe(page, base_url, type_pk)
-            for name in (ft_no_help, ft_with_help, ft_already_warns):
-                _delete_field_template(page, base_url, name)
+            _remove_doctypes_with_templates(e2e_env, [doc_type_name], [ft_no_help, ft_with_help, ft_already_warns])
 
 
 class TestDynamicFieldPlaintextHintOnEdit:
@@ -173,7 +169,7 @@ class TestDynamicFieldPlaintextHintOnEdit:
     Rendering-Komponente ``components/_form_field.html`` fuer alle drei
     Entitaeten, siehe Modul-Docstring)."""
 
-    def test_hint_present_on_client_edit_form(self, config_editor_page, base_url):
+    def test_hint_present_on_client_edit_form(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         errors = track_console_errors(page)
 
@@ -181,12 +177,11 @@ class TestDynamicFieldPlaintextHintOnEdit:
         slug_no_help = _slug_of(ft_no_help)
         doc_type_name = _hint_name("Typ-edit-client")
 
-        _create_field_template(page, base_url, ft_no_help, "text")
-        type_pk = _create_entity_doctype(page, base_url, doc_type_name, "client")
-        _assign_free_field(page, ft_no_help)
-
-        client_pk = None
         try:
+            _create_field_template(page, base_url, ft_no_help, "text")
+            _create_entity_doctype(page, base_url, doc_type_name, "client")
+            _assign_free_field(page, ft_no_help)
+
             pseudonym = _hint_name("Person")
             page.goto(f"{base_url}/clients/new/", wait_until="domcontentloaded")
             page.fill('input[name="pseudonym"]', pseudonym)
@@ -207,7 +202,4 @@ class TestDynamicFieldPlaintextHintOnEdit:
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstoesse (Bearbeiten): {errors}"
         finally:
-            if client_pk:
-                _detach_document_type(page, base_url, f"{base_url}/clients/{client_pk}/edit/", CLIENT_DETAIL_RE)
-            _delete_doctype_safe(page, base_url, type_pk)
-            _delete_field_template(page, base_url, ft_no_help)
+            _remove_doctypes_with_templates(e2e_env, [doc_type_name], [ft_no_help])

@@ -37,14 +37,13 @@ from .test_client_dynamic_fields import (
     _create_entity_doctype,
     _create_field_template,
     _delete_doctype_safe,
-    _detach_document_type,
     _slug_of,
     create_client,
     fill_dynamic_field,
     switch_document_type,
 )
 from .test_config_ui import _assign_free_field
-from .test_field_conditions import _delete_field_template
+from .test_field_conditions import _remove_doctypes_with_templates
 
 pytestmark = pytest.mark.e2e
 
@@ -60,7 +59,7 @@ def _case_name(kind: str) -> str:
 class TestCaseDynamicFields:
     """Fall mit vorbelegter Person + Zusatzfeldern anlegen und im Detail lesen."""
 
-    def test_case_with_client_prefill_and_dynamic_fields(self, config_editor_page, base_url):
+    def test_case_with_client_prefill_and_dynamic_fields(self, config_editor_page, base_url, e2e_env):
         page = config_editor_page
         errors = track_console_errors(page)
 
@@ -72,14 +71,13 @@ class TestCaseDynamicFields:
         value_plain = "Wohnungssicherung Q3"
         value_secret = "Vertraulicher Verlauf, Gespraech mit Amt"
 
-        _create_field_template(page, base_url, ft_plain, "text")
-        _create_field_template(page, base_url, ft_secret, "textarea", encrypted=True)
-        type_pk = _create_entity_doctype(page, base_url, case_type, "case")
-        _assign_free_field(page, ft_plain)
-        _assign_free_field(page, ft_secret)
-
-        case_pk = None
         try:
+            _create_field_template(page, base_url, ft_plain, "text")
+            _create_field_template(page, base_url, ft_secret, "textarea", encrypted=True)
+            _create_entity_doctype(page, base_url, case_type, "case")
+            _assign_free_field(page, ft_plain)
+            _assign_free_field(page, ft_secret)
+
             pseudonym = _case_name("Person")
             client_pk = create_client(page, base_url, pseudonym)
 
@@ -102,7 +100,6 @@ class TestCaseDynamicFields:
             fill_dynamic_field(page, f"textarea[name='{slug_secret}']", value_secret)
             page.locator(ENTITY_SUBMIT).click()
             page.wait_for_url(CASE_DETAIL_RE)
-            case_pk = CASE_DETAIL_RE.search(page.url).group(1)
 
             # --- Detail zeigt Typ, Labels und Werte (verschlüsselt ⇒ Klartext) --
             expect(page.locator("h1")).to_contain_text(title)
@@ -118,11 +115,7 @@ class TestCaseDynamicFields:
 
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße im Fall-Fluss: {errors}"
         finally:
-            if case_pk:
-                _detach_document_type(page, base_url, f"{base_url}/cases/{case_pk}/edit/", CASE_DETAIL_RE)
-            _delete_doctype_safe(page, base_url, type_pk)
-            for name in (ft_plain, ft_secret):
-                _delete_field_template(page, base_url, name)
+            _remove_doctypes_with_templates(e2e_env, [case_type], [ft_plain, ft_secret])
 
 
 class TestEventPickerExcludesNonEventTypes:

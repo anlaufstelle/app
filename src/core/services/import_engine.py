@@ -563,7 +563,10 @@ def store_import_upload(
     ``FOR KEY SHARE``-Sperre. Genau deshalb steht :func:`_lock_job_fk_rows`
     VOR dem Ketten-/Kontingent-Lock — so ist die einrichtungsweite Reihenfolge
     „erst Zeilen, dann Ketten-Lock" (Refs #2260) eingehalten und unter dem
-    Ketten-Lock kommt keine erstmalige Zeilensperre mehr hinzu. Die Folge
+    Ketten-Lock kommt keine erstmalige Zeilensperre mehr hinzu. The account of
+    the uploading person is the exception: the check at COMMIT locks it behind
+    the chain lock, because an account change locks its row and the chain in the
+    other order, see :mod:`core.services.fk_locks` (Refs #3356). Die Folge
     lautet: FK-Zielzeilen → Ketten-/Kontingent-Lock → ``job.save()``.
 
     Der Originaldateiname wird NUR verschluesselt persistiert und taucht auch im
@@ -610,6 +613,7 @@ def store_import_upload(
             # #2259: die FK-Ziele der Jobzeile ZUERST — die aufgeschobene
             # FK-Pruefung des Inserts sperrt sie sonst erstmals unter dem
             # Ketten-Lock und dreht die einrichtungsweite Ordnung um.
+            # The account is left out on purpose (Refs #3356).
             _lock_job_fk_rows(job)
             # #2259: fail-closed Backstop VOR der Jobzeile — dieselbe Stufe, die
             # Anhaenge seit #2178 haben, und dieselbe Sperre der Einrichtung.

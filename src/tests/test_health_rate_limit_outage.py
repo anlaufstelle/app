@@ -10,8 +10,9 @@ from django.core.cache import caches
 from django.core.management import call_command
 from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connections
 from django_ratelimit.exceptions import Ratelimited
+from redis._parsers import BaseParser
 from redis.exceptions import ConnectionError as RedisConnectionError
-from redis.exceptions import DataError, InvalidResponse, OutOfMemoryError, ReadOnlyError
+from redis.exceptions import DataError, InvalidResponse, OutOfMemoryError, ReadOnlyError, ResponseError
 from redis.exceptions import TimeoutError as RedisTimeoutError
 
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY, LAST_RENEWAL_KEY
@@ -86,6 +87,59 @@ def test_health_rate_limit_does_not_hide_programming_errors(rf, settings):
     settings.RATELIMIT_ENABLE = True
     with patch.object(caches["default"], "add", side_effect=DataError("programming error")):
         with pytest.raises(DataError):
+            HealthView.as_view()(rf.get("/health/"))
+
+
+# Replies of a Redis that works but cannot serve the request.
+REDIS_OUTAGE_REPLIES = [
+    "OOM command not allowed when used memory > 'maxmemory'.",
+    "READONLY You can't write against a read only replica.",
+    "LOADING Redis is loading the dataset in memory",
+    "MISCONF Redis is configured to save RDB snapshots, but it's currently unable to persist to disk.",
+    "MASTERDOWN Link with MASTER is down and replica-serve-stale-data is set to 'no'.",
+    "BUSY Redis is busy running a script.",
+    "NOAUTH Authentication required.",
+    "WRONGPASS invalid username-password pair or user is disabled.",
+    "NOPERM this user has no permissions to run the 'set' command",
+    "ERR invalid password",
+    "ERR max number of clients reached",
+]
+# Replies to a command that is wrong itself.
+REDIS_COMMAND_ERROR_REPLIES = [
+    "ERR unknown command 'STE', with args beginning with: ",
+    "ERR wrong number of arguments for 'set' command",
+    "ERR syntax error",
+    "ERR value is not an integer or out of range",
+    "WRONGTYPE Operation against a key holding the wrong kind of value",
+]
+
+
+def _reply_code(reply):
+    return reply.split(" ")[0] + "-" + str(len(reply))
+
+
+@pytest.mark.parametrize("reply", REDIS_OUTAGE_REPLIES, ids=_reply_code)
+def test_health_reports_a_redis_that_cannot_serve_as_degraded(rf, settings, reply):
+    settings.RATELIMIT_ENABLE = True
+    settings.CLAMAV_ENABLED = False
+    with (
+        patch.object(caches["default"], "add", side_effect=BaseParser.parse_error(reply)),
+        patch("core.views.health._check_database", return_value=("connected", True)),
+        patch("core.views.health._check_encryption_key", return_value="ok"),
+        patch("core.views.health._query_runtime_role_posture", return_value=(False, False)),
+    ):
+        response = HealthView.as_view()(rf.get("/health/"))
+
+    assert response.status_code == 200
+    assert json.loads(response.content) == {"status": "degraded"}
+
+
+@pytest.mark.parametrize("reply", REDIS_COMMAND_ERROR_REPLIES, ids=_reply_code)
+def test_health_rate_limit_does_not_hide_a_wrong_redis_command(rf, settings, reply):
+    """The generic code of Redis for a wrong command is a programming error, not an outage (Refs #3341)."""
+    settings.RATELIMIT_ENABLE = True
+    with patch.object(caches["default"], "add", side_effect=BaseParser.parse_error(reply)):
+        with pytest.raises(ResponseError):
             HealthView.as_view()(rf.get("/health/"))
 
 
@@ -292,6 +346,28 @@ def test_health_detail_does_not_report_programming_errors_as_outage(detail_probe
     with _fail_cache_access(operations, key, error_class("programming error")):
         with pytest.raises(error_class, match="programming error"):
             detail_probe()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("operations", [("get",), ("add", "set")], ids=["read", "write"])
+@pytest.mark.parametrize("key", ["health:smtp", _BACKUP_SIGNAL_CACHE_KEY, "health:disk_free_pct", "health:stale_jobs"])
+@pytest.mark.parametrize("reply", REDIS_COMMAND_ERROR_REPLIES, ids=_reply_code)
+def test_health_detail_does_not_report_a_wrong_redis_command_as_outage(detail_probe, key, operations, reply):
+    with _fail_cache_access(operations, key, BaseParser.parse_error(reply)):
+        with pytest.raises(ResponseError):
+            detail_probe()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("key", ["health:smtp", "health:stale_jobs"])
+@pytest.mark.parametrize("reply", REDIS_OUTAGE_REPLIES, ids=_reply_code)
+def test_health_detail_reports_a_redis_that_cannot_serve_as_degraded(detail_probe, key, reply):
+    with _fail_cache_access(("get",), key, BaseParser.parse_error(reply)):
+        response = detail_probe()
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "degraded"
+    assert response.json()["cache"]["status"] == "error"
 
 
 @pytest.mark.django_db

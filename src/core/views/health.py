@@ -41,8 +41,14 @@ logger = logging.getLogger(__name__)
 DATABASE_OUTAGE_ERRORS = (InterfaceError, OperationalError)
 # Refs #3341: how the Redis cache reports that it was lost or that it cannot serve
 # the request (memory full, read-only, ...). Errors of the client side such as
-# ``DataError`` are programming errors and stay visible.
+# ``DataError`` are programming errors and stay visible; so do the answers that
+# :func:`_is_redis_command_error` recognises.
 REDIS_CACHE_ERRORS = (RedisConnectionError, RedisTimeoutError, ResponseError, InvalidResponse)
+# Redis answers a wrong command, wrong arguments or a value of the wrong type with
+# these codes. A Redis that cannot serve has codes of its own (OOM, READONLY, MISCONF,
+# LOADING, NOAUTH, ...); redis-py turns the few "ERR" ones among them, such as too many
+# clients, into connection errors.
+REDIS_COMMAND_ERROR_CODES = frozenset({"ERR", "WRONGTYPE"})
 
 # Refs #796 (C-28) — Schwellen, die einen ``status=degraded`` ausloesen.
 # Refs #1872: konsolidiert — der Wert (unveraendert 48 h) kommt jetzt aus
@@ -65,6 +71,11 @@ _DETAIL_CACHE_TTL_SECONDS = 15
 # künftiger Formwechsel denselben Schutz braucht — nicht nur den isinstance-
 # Rückfall.
 _BACKUP_SIGNAL_CACHE_KEY = "health:backup_signal:v2"
+
+
+def _is_redis_command_error(exc: Exception) -> bool:
+    """Whether Redis refused the command itself: a programming error, not an outage (Refs #3341)."""
+    return isinstance(exc, ResponseError) and exc.status_code in REDIS_COMMAND_ERROR_CODES
 
 
 def _detail_authorized(request) -> bool:
@@ -395,7 +406,9 @@ def _health_ratelimit(handler):
         except Ratelimited:
             request.health_rate_limit_counted = True
             raise
-        except (*REDIS_CACHE_ERRORS, ConnectionError, *DATABASE_OUTAGE_ERRORS):
+        except (*REDIS_CACHE_ERRORS, ConnectionError, *DATABASE_OUTAGE_ERRORS) as exc:
+            if _is_redis_command_error(exc):
+                raise
             # Only the limiter probe is recoverable; errors in the view are not retried.
             logger.warning("health: rate-limit cache unavailable", exc_info=True)
             request.health_rate_limit_unavailable = True
@@ -544,6 +557,8 @@ class HealthView(View):
             try:
                 smtp_payload, backup_signal, disk_pct = _cached_system_checks(cache_alive=cache_alive)
             except (*DATABASE_OUTAGE_ERRORS, *REDIS_CACHE_ERRORS) as exc:
+                if _is_redis_command_error(exc):
+                    raise
                 # Refs #3341: the cache can fail after its probe. Report the
                 # outage as JSON instead of an HTML 500 and repeat the checks
                 # without the cache, so the answer stays complete. A failing
@@ -591,7 +606,9 @@ class HealthView(View):
             try:
                 try:
                     stale_jobs = _cached_detail("health:stale_jobs", _check_stale_jobs, cache_alive=cache_alive)
-                except REDIS_CACHE_ERRORS:
+                except REDIS_CACHE_ERRORS as exc:
+                    if _is_redis_command_error(exc):
+                        raise
                     # Refs #3341: same fallback as for the cached checks above.
                     logger.warning("health: cache unavailable during the scheduler check", exc_info=True)
                     cache_payload["status"] = "error"

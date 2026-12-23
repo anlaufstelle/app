@@ -6,6 +6,7 @@ import signal
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
@@ -194,6 +195,34 @@ def wait_clear_of_shift_boundary(e2e_env, facility_name="Hauptstelle"):
                 if instant - SHIFT_BOUNDARY_LEAD <= now_utc < instant:
                     waits.append((instant - now_utc).total_seconds())
     time.sleep(max(waits))
+
+
+_CREATE_STEADY_SHIFT = """
+from datetime import timedelta
+from django.utils import timezone
+from core.models import Facility, TimeFilter
+start = timezone.localtime().replace(second=0, microsecond=0) - timedelta(hours=12)
+shift = TimeFilter.objects.create(
+    facility=Facility.objects.get(name={facility_name!r}),
+    label="E2E steady shift",
+    start_time=start.time(),
+    end_time=(start - timedelta(minutes=1)).time(),
+    sort_order=-1,
+)
+print("SHIFT|" + str(shift.pk))
+"""
+_DELETE_STEADY_SHIFT = "from core.models import TimeFilter; TimeFilter.objects.filter(pk={pk!r}).delete()"
+
+
+@contextmanager
+def running_steady_shift(e2e_env, facility_name="Hauptstelle"):
+    """Let one shift of the facility run during the whole block; see the fixture ``steady_shift``."""
+    lines = django_shell(e2e_env, _CREATE_STEADY_SHIFT.format(facility_name=facility_name))
+    pk = next(line.removeprefix("SHIFT|") for line in lines if line.startswith("SHIFT|"))
+    try:
+        yield pk
+    finally:
+        django_shell(e2e_env, _DELETE_STEADY_SHIFT.format(pk=pk))
 
 
 def next_totp_code(e2e_env, username: str, secret: str) -> str:

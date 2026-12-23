@@ -23,7 +23,7 @@ UUID-Suffix und werden in ``finally`` abgeräumt. Waits laufen über
 
 Hinweis Cleanup: Der erfolgreiche Submit aus (c) legt ein Event an. Über die
 Oberfläche landet es nur im Papierkorb und hält DocType (``PROTECT``) und
-Templates fest; ``_remove_doctype_with_templates`` räumt deshalb über das ORM ab.
+Templates fest; ``_remove_doctypes_with_templates`` räumt deshalb über das ORM ab.
 """
 
 import re
@@ -105,44 +105,37 @@ def _wait_value_input(scope, expected_type):
     return value_input
 
 
-def _delete_field_template(page, base_url, name) -> None:
-    """Best-effort-Cleanup einer Wegwerf-Feldvorlage (ignoriert Blocker/Fehler)."""
-    try:
-        page.goto(f"{base_url}{FIELDTEMPLATE_LIST}?q={name}", wait_until="domcontentloaded")
-        row = page.locator(f'[data-testid="fieldtemplate-row"]:has-text("{name}")')
-        if row.count() == 0:
-            return
-        row.first.locator('[data-testid="fieldtemplate-delete-link"]').click()
-        page.wait_for_url(re.compile(r"/config/field-templates/[0-9a-f-]+/delete/$"), timeout=10000)
-        confirm = page.locator('[data-testid="fieldtemplate-delete-confirm"]')
-        if confirm.count() and confirm.is_enabled():
-            confirm.click()
-            page.wait_for_url(re.compile(r"/config/field-templates/$"), timeout=10000)
-    except Exception:
-        # Zugeordnete Vorlage (DTF-PROTECT) ist nicht löschbar — best-effort.
-        pass
-
-
-def _remove_doctype_with_templates(e2e_env, doctype_name, template_names):
-    """Remove a throwaway document type, its contacts and its field templates.
+def _remove_doctypes_with_templates(e2e_env, doctype_names, template_names):
+    """Remove throwaway document types, their contacts and their field templates.
 
     Deleting through the pages is not enough: a contact in the trash keeps its
-    type (PROTECT), and type and contact keep the templates. A template left
-    behind turned up in the searches of other files (Refs #3374).
+    type (PROTECT), the form of a person or case does not give up a type while
+    others are active (Refs #2666), and type and record keep the templates. A
+    template left behind turned up in the searches of other files (Refs #3374,
+    #3345). Persons, cases, episodes and tasks stay and only lose the type with
+    its values.
+
+    Whatever cannot be removed fails the test. Only names with the throwaway
+    prefix are accepted, so no other test loses its data.
     """
+    names = [*doctype_names, *template_names]
+    assert all(name.startswith("E2E-") for name in names), f"not a throwaway name: {names}"
     django_shell(
         e2e_env,
         f"""
 from django.db import connection
-from core.models import DocumentType, Event, EventHistory, FieldTemplate
+from core.models import Case, Client, DocumentType, Episode, Event, EventHistory, FieldTemplate, WorkItem
+types = DocumentType.objects.filter(name__in={list(doctype_names)!r})
 with connection.cursor() as cursor:
     cursor.execute('ALTER TABLE core_eventhistory DISABLE TRIGGER eventhistory_no_delete')
     try:
-        EventHistory.objects.filter(event__document_type__name={doctype_name!r}).delete()
-        Event.objects.filter(document_type__name={doctype_name!r}).delete()
+        EventHistory.objects.filter(event__document_type__in=types).delete()
+        Event.objects.filter(document_type__in=types).delete()
     finally:
         cursor.execute('ALTER TABLE core_eventhistory ENABLE ALWAYS TRIGGER eventhistory_no_delete')
-DocumentType.objects.filter(name={doctype_name!r}).delete()
+for model in (Client, Case, Episode, WorkItem):
+    model.objects.filter(document_type__in=types).update(document_type=None, data_json={{}})
+types.delete()
 FieldTemplate.objects.filter(name__in={list(template_names)!r}).delete()
 """,
     )
@@ -288,7 +281,7 @@ class TestFieldConditionsEndToEnd:
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße (Editor+Event): {errors}"
         finally:
             # (e) Cleanup of the shared database.
-            _remove_doctype_with_templates(e2e_env, doctype_name, (source_name, target_name, file_name))
+            _remove_doctypes_with_templates(e2e_env, [doctype_name], (source_name, target_name, file_name))
 
 
 def _seed_group_visibility_doctype(e2e_env, names):
@@ -402,4 +395,4 @@ class TestFieldGroupVisibilityEndToEnd:
             assert errors == [], f"Konsolen-Errors/CSP-Verstöße: {errors}"
         finally:
             templates = [names[key] for key in ("source", "solo_target", "mixed_target", "mixed_free")]
-            _remove_doctype_with_templates(e2e_env, doctype_name, templates)
+            _remove_doctypes_with_templates(e2e_env, [doctype_name], templates)

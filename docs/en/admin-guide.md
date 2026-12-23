@@ -1607,6 +1607,8 @@ The wizard has four steps:
 3. **Dry run:** The wizard validates every row without retaining domain data. The summary lists data rows, records that would be created, and errors; the error list uses the spreadsheet row number including the header. Correct an invalid file and upload it again.
 4. **Commit:** **Commit now** appears only after an error-free dry run. The commit is atomic: if an error has arisen in the meantime, no record is retained. The uploaded source file is deleted afterwards.
 
+> **Note:** The import does not recognise existing contacts. If you import your own event list (CSV) into the same facility, every contact is created a second time.
+
 **Abort import** closes an open run and deletes its source file without importing domain data. Upload, successful commit, and abort are recorded in the audit log; the import overview retains the run's status, counters, and error report. When preparing the file, also observe the [formula protection and its round-trip limitation in § 2.11](#211-csv-import-and-export-formula-protection).
 
 **Commit import** requires Sudo mode. The preview opens again after you confirm your sign-in. Confirm the import from the preview.
@@ -2887,5 +2889,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 60592b8f015824be2f2f5cc32a9a2835ef246257 -->
-<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 2360c492cbd50e7ac555991be761d7c772181dcf -->
+<!-- translation-date: 2026-12-23 -->

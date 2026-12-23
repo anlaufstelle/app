@@ -32,7 +32,7 @@ from .test_client_dynamic_fields import (
     switch_document_type,
 )
 from .test_config_ui import _assign_free_field
-from .test_field_conditions import _delete_field_template
+from .test_field_conditions import _remove_doctypes_with_templates
 
 pytestmark = pytest.mark.e2e
 
@@ -129,10 +129,7 @@ def test_episode_and_task_types_can_be_created_and_are_offered_by_their_forms(co
         expect(page.locator("#dynamic-fields")).to_contain_text(fields["workitem"])
         assert errors == [], f"console errors: {errors}"
     finally:
-        for pk in pks.values():
-            _delete_doctype_safe(page, base_url, pk)
-        for name in fields.values():
-            _delete_field_template(page, base_url, name)
+        _remove_doctypes_with_templates(e2e_env, names.values(), fields.values())
 
 
 def test_standard_types_of_the_four_carriers_are_visible_with_an_encrypted_text_area(config_editor_page, base_url):

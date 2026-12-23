@@ -1618,6 +1618,8 @@ Der Assistent führt durch vier Schritte:
 3. **Probelauf:** Der Assistent prüft sämtliche Zeilen, speichert aber noch keine Fachdaten. Die Übersicht nennt Datenzeilen, voraussichtlich angelegte Datensätze und Fehler; die Fehlerliste verwendet die Zeilennummer der Tabellenkalkulation einschließlich Kopfzeile. Korrigieren Sie eine fehlerhafte Datei und laden Sie sie neu hoch.
 4. **Übernahme:** **Jetzt übernehmen** erscheint nur nach einem fehlerfreien Probelauf. Die Übernahme ist atomar: Tritt inzwischen ein Fehler auf, wird kein Datensatz gespeichert. Anschließend wird die hochgeladene Quelldatei gelöscht.
 
+> **Hinweis:** Der Import erkennt vorhandene Kontakte nicht wieder. Spielen Sie die eigene Ereignisliste (CSV) in dieselbe Einrichtung ein, wird jeder Kontakt ein zweites Mal angelegt.
+
 Mit **Import abbrechen** schließen Sie einen noch offenen Lauf und löschen dessen Quelldatei, ohne Fachdaten zu übernehmen. Upload, erfolgreiche Übernahme und Abbruch werden im Audit-Log protokolliert; die Importübersicht bewahrt Status, Zähler und Fehlerbericht des Laufs. Beachten Sie beim Vorbereiten der Datei außerdem den [Formelschutz und seine Round-trip-Grenze aus § 2.11](#211-csv-import-und--export-formelschutz).
 
 **Import übernehmen** verlangt den Sudo-Modus. Nach der erneuten Anmeldung erscheint der Probelauf wieder. Bestätigen Sie dort die Übernahme.

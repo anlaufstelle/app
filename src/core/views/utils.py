@@ -175,7 +175,8 @@ def refuse_read_only_form(request, message, url_name, **kwargs):
 def submitted_client_context(request, form):
     """The person a refused form was submitted with, named only while the form may take them (Refs #3356).
 
-    A person of another facility, in the trash or anonymized comes back empty, as in the contact form (Refs #2365).
+    A person of another facility, in the trash, anonymized or with restricted processing comes back empty, as in
+    the contact form (Refs #2365, #2045).
     """
     from core.services.client import resolve_writable_client
 
