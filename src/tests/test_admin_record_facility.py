@@ -8,11 +8,13 @@ with, and rows that refer to the record then cross the facility boundary.
 import uuid
 
 import pytest
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
 
 from core.admin_site import anlaufstelle_admin_site
 from core.models import AuditLog, DocumentType, QuickTemplate, ShiftHandoverNote, TimeFilter, User
+from core.models.quick_template import DUPLICATE_NAME_ERROR
 from tests.test_admin_audit_completeness import form_data
 
 pytestmark = pytest.mark.django_db
@@ -91,6 +93,50 @@ class TestQuickTemplate:
         assert QuickTemplate.objects.get().facility == second_facility
 
 
+class TestTheNameOfAQuickTemplate:
+    """A form that shows the facility read-only leaves it out of the validation (Refs #3359)."""
+
+    @pytest.fixture
+    def taken(self, facility, doc_type_contact):
+        QuickTemplate.objects.create(facility=facility, document_type=doc_type_contact, name="Taken")
+        return QuickTemplate(facility=facility, document_type=doc_type_contact, name="Taken")
+
+    @pytest.mark.parametrize(
+        "exclude",
+        [None, {"facility"}, {"facility", "sort_order"}],
+        ids=["nothing left out", "without the facility", "without the facility and the order"],
+    )
+    def test_a_taken_name_is_refused_at_the_name(self, taken, exclude):
+        with pytest.raises(ValidationError) as refusal:
+            taken.validate_constraints(exclude=exclude)
+
+        assert refusal.value.message_dict == {"name": [str(DUPLICATE_NAME_ERROR)]}
+
+    @pytest.mark.parametrize("missing", ["name", "document_type"])
+    def test_a_form_without_a_part_of_the_rule_does_not_check_it(self, taken, missing):
+        """The person could not correct a field the form does not have; saving still refuses the name."""
+        taken.validate_constraints(exclude={missing})
+
+        with pytest.raises(ValidationError):
+            taken.save()
+
+    def test_without_a_facility_there_is_nothing_to_compare(self, taken):
+        """The missing facility is an error of its own field."""
+        QuickTemplate(document_type=taken.document_type, name="Taken").validate_constraints()
+
+    def test_the_same_name_elsewhere_and_the_own_name_are_free(self, facility, second_facility, taken):
+        stored = QuickTemplate.objects.get()
+        elsewhere = DocumentType.objects.create(facility=second_facility, name="Foreign contact")
+        other_type = DocumentType.objects.create(facility=facility, name="Other contact")
+
+        for record in (
+            stored,
+            QuickTemplate(facility=second_facility, document_type=elsewhere, name="Taken"),
+            QuickTemplate(facility=facility, document_type=other_type, name="Taken"),
+        ):
+            record.validate_constraints(exclude={"facility"})
+
+
 class TestTimeFilter:
     @pytest.fixture
     def shift(self, facility):
@@ -149,14 +195,28 @@ _WITH_FACILITY = sorted(
 )
 
 
+def _places_offering_the_facility(rf, user, facility, model):
+    """Where the admin of *model* lets somebody choose the facility of an existing record."""
+    request = rf.get("/")
+    request.user = user
+    model_admin = anlaufstelle_admin_site._registry[model]
+    form = model_admin.get_form(request, model(facility=facility), change=True)
+    places = {"change form": form.base_fields, "list": model_admin.list_editable}
+    return {place for place, fields in places.items() if "facility" in fields}
+
+
 @pytest.mark.architecture
 @pytest.mark.parametrize("model", _WITH_FACILITY, ids=lambda model: model.__name__)
 def test_a_change_form_offers_the_facility_only_for_accounts(rf, super_admin_user, facility, model):
     """An account may move; its form, locks and audit entries are made for that (Refs #3356)."""
-    request = rf.get("/")
-    request.user = super_admin_user
-    record = model(facility=facility)
+    offered = _places_offering_the_facility(rf, super_admin_user, facility, model)
 
-    form = anlaufstelle_admin_site._registry[model].get_form(request, record, change=True)
+    assert offered == ({"change form"} if model is User else set())
 
-    assert ("facility" in form.base_fields) is (model is User)
+
+@pytest.mark.parametrize("model", _WITH_FACILITY, ids=lambda model: model.__name__)
+def test_the_guard_sees_a_facility_that_is_editable_in_the_list(rf, super_admin_user, facility, model, monkeypatch):
+    """The list saves with a form of its own, which the change form tells nothing about."""
+    monkeypatch.setattr(anlaufstelle_admin_site._registry[model], "list_editable", ("facility",))
+
+    assert "list" in _places_offering_the_facility(rf, super_admin_user, facility, model)

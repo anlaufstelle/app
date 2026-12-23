@@ -103,9 +103,9 @@ class _HeldAccountsCollector(Collector):
 
 
 # How the database refuses the deletion because of a row that arrived after the page was confirmed: an
-# append-only audit or history entry, a foreign key, an account that somebody holds. A handover note that is
-# saved meanwhile waits for its time window while the deletion waits for the facility the note refers to; the
-# database aborts one of the two.
+# append-only audit or history entry, a foreign key, an account that somebody holds. A writer that does not wait
+# for the gate of the facility first may hold the facility at commit and wait for a row the deletion has already
+# removed, while the deletion waits for the facility; the database aborts one of the two.
 _OVERTAKEN = {"P0001", "23503", "55P03", "40P01"}
 
 

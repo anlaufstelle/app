@@ -318,3 +318,32 @@ class TestAtTheSameTime:
         assert results == {"deletion": "deleted", "form": {"facility": [TAKEN]}}
         assert not Settings.objects.exists()
         assert _entries() == ([], 0)
+
+    def test_the_facility_is_deleted_while_settings_with_default_types_are_added(
+        self, super_admin_user, second_facility
+    ):
+        """The deletion outside the administration removes the types before the facility and takes no gate."""
+        kinds = {
+            name: str(DocumentType.objects.create(facility=second_facility, name=name, entity_type=entity_type).pk)
+            for entity_type, name in DEFAULT_DOCUMENT_TYPE_FIELDS.items()
+        }
+
+        def delete():
+            with transaction.atomic():
+                Facility.objects.get(pk=second_facility.pk).delete()
+            return "deleted"
+
+        results = run_sessions(
+            Session(
+                "deletion", delete, park_after=lambda sql, params: sql.startswith('DELETE FROM "core_documenttype"')
+            ),
+            Session(
+                "form", self._submission(super_admin_user, reverse(ADD), facility=str(second_facility.pk), **kinds)
+            ),
+        )
+
+        assert results["deletion"] == "deleted", results
+        assert isinstance(results["form"], dict), results
+        assert results["form"]["facility"] == [TAKEN]
+        assert not Settings.objects.exists()
+        assert _entries() == ([], 0)

@@ -134,16 +134,26 @@ class UserEditForm(FormStateForm, _AssignedFacilityMixin, UserChangeForm):
     # See ``save_model``.
     form_state_display_only = frozenset({"password"})
 
-    def clean_date_joined(self):
-        """Keep the stored moment unless somebody enters another one (Refs #3359).
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if "date_joined" in self.fields:
+            # Compare with the stored moment. Django compares with a hidden copy in the page,
+            # and in a refused page that copy already holds what was entered (Refs #3359).
+            self.fields["date_joined"].show_hidden_initial = False
 
-        The field shows no microseconds. Writing the shown value back would
-        change the account on every first save, and a form opened before that
-        would be refused.
+    def clean(self):
+        """Keep the stored moment of creation unless somebody enters another one (Refs #3359).
+
+        The page shows local time without microseconds. Writing the shown
+        value back would change the account on every first save, and a form
+        opened before that would be refused. In the repeated hour of the clock
+        change the field even refuses the shown value as ambiguous, so its
+        error is dropped as well.
         """
-        if "date_joined" in self.changed_data:
-            return self.cleaned_data["date_joined"]
-        return self.instance.date_joined
+        if "date_joined" not in self.changed_data:
+            self.errors.pop("date_joined", None)
+            self.cleaned_data["date_joined"] = self.instance.date_joined
+        return super().clean()
 
 
 @admin.action(description=_("Account-Sperre aufheben (Login freigeben)"))

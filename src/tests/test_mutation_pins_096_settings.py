@@ -16,7 +16,7 @@ from __future__ import annotations
 import pytest
 from django.utils import timezone
 
-from core.models import AuditLog
+from core.models import AuditLog, Settings
 from core.services.system.settings import log_settings_change, snapshot_settings, update_settings
 
 pytestmark = pytest.mark.django_db
@@ -50,23 +50,18 @@ class TestUpdateSettingsAuditRow:
         assert entry.user_id == staff_user.pk
         assert entry.user_id is not None
 
-    def test_non_audited_key_is_rejected_while_facility_stays_exempt(self, settings_obj, staff_user, facility):
-        """Pins x_update_settings__mutmut_9: der Mass-Assignment-Guard laesst
-        genau ``facility`` durch und weist jeden anderen nicht auditierten
-        Schluessel ab — die Umkehrung des Vergleichs oeffnet das ``setattr`` fuer
-        beliebige Settings-Felder, die nie im Diff erschienen."""
-        with pytest.raises(ValueError, match=r"^Feld 'updated_at' darf nicht aktualisiert werden\.$"):
-            update_settings(settings_obj, staff_user, updated_at=timezone.now())
+    @pytest.mark.parametrize("name", ["updated_at", "facility"])
+    def test_a_key_without_audit_is_rejected(self, settings_obj, staff_user, second_facility, name):
+        """Only audited settings may be written. The facility is the primary key of the settings: another
+        one would send the UPDATE to the settings of that facility (Refs #3359)."""
+        before = Settings.objects.filter(pk=settings_obj.pk).values().get()
+        value = {"updated_at": timezone.now(), "facility": second_facility}[name]
 
+        with pytest.raises(ValueError, match=rf"^Feld '{name}' darf nicht aktualisiert werden\.$"):
+            update_settings(settings_obj, staff_user, **{name: value, "session_timeout_minutes": 42})
+
+        assert Settings.objects.values().get() == before
         assert not AuditLog.objects.filter(action=AuditLog.Action.SETTINGS_CHANGE).exists()
-
-        # ``facility`` ist der einzige bewusst ausgenommene Schluessel
-        # (``_AUDIT_EXEMPT``): der View reicht die Facility mit durch.
-        update_settings(settings_obj, staff_user, facility=facility, session_timeout_minutes=42)
-
-        settings_obj.refresh_from_db()
-        assert settings_obj.session_timeout_minutes == 42
-        assert _latest_settings_change(settings_obj).detail["changed_fields"] == ["session_timeout_minutes"]
 
 
 class TestLogSettingsChangeAuditRow:

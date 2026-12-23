@@ -376,9 +376,10 @@ def stored_value_reasons(field_template: FieldTemplate) -> list[str]:
             )
         )
 
-    # These carriers have no attachment ownership or legacy trash messages.
+    # Every other carrier, also one that is added later; these have no attachment
+    # ownership or legacy trash messages.
     for model in DYNAMIC_DATA_MODELS:
-        if not getattr(model, "dynamic_entity_type", None):
+        if model in (Client, Case, Event):
             continue
         count = (
             model.objects.for_facility(field_template.facility_id)

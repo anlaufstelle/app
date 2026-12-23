@@ -317,6 +317,18 @@ class TestFieldTemplateDeleteProtectionEpisodeWorkItem:
         assert template.slug in str(excinfo.value.args[0])
         assert FieldTemplate.objects.filter(pk=template.pk).exists()
 
+    def test_a_carrier_without_an_expected_entity_type_is_counted(self, carrier, monkeypatch):
+        """Persons, cases and events declare none either; a new carrier that forgets it must not be skipped."""
+        model, template = carrier[1], carrier[4]
+        record = make_record(carrier)
+        monkeypatch.delattr(model, "dynamic_entity_type")
+
+        with pytest.raises(ProtectedError), transaction.atomic():
+            template.delete()
+
+        assert FieldTemplate.objects.filter(pk=template.pk).exists()
+        assert model.objects.filter(pk=record.pk).exists()
+
     def test_cascade_from_the_facility_stays_unchecked(self, carrier, facility):
         from django.db.models.signals import pre_delete
 

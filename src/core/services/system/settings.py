@@ -257,7 +257,7 @@ def update_settings(settings_obj, user, *, expected_updated_at=None, **fields):
     if client_transition and not fields["feature_clients"]:
         validate_clients_disable(settings_obj.facility)
     for key, value in fields.items():
-        if key not in _AUDIT_FIELDS and key != "facility":
+        if key not in _AUDIT_FIELDS:
             raise ValueError(f"Feld '{key}' darf nicht aktualisiert werden.")
         setattr(settings_obj, key, value)
     settings_obj.save()

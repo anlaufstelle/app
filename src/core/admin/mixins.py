@@ -20,7 +20,7 @@ from django.contrib.admin.options import ActionLocation
 from django.contrib.admin.utils import model_ngettext, unquote
 from django.core import signing
 from django.core.exceptions import PermissionDenied
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.db.models import Q
 from django.shortcuts import redirect
 from django.utils.html import format_html
@@ -111,7 +111,7 @@ class DeletionRefusedError(Exception):
 
 
 class DeletionOvertakenError(DeletionRefusedError):
-    """Rows that refer to the target arrived during the deletion."""
+    """Rows that refer to the target arrived during the deletion, or another writer held them in a cycle."""
 
     def __init__(self):
         super().__init__(
@@ -450,6 +450,10 @@ class AdminWriteAuditMixin:
         savepoint is rolled back, which releases the locks of this attempt,
         and the locks start over with that row included. After
         ``_DELETION_LOCK_ATTEMPTS`` the deletion is refused (Refs #3331).
+
+        A writer with another order closes a cycle: a package import writes
+        the quick templates before it rewrites the cases. If PostgreSQL aborts
+        the deletion for it, the deletion is refused right away (Refs #3359).
         """
         from core.services.audit.chain import lock_chains
 
@@ -474,6 +478,10 @@ class AdminWriteAuditMixin:
                     return sorted(objects, key=lambda obj: (chain_order.index(chains[obj.pk]), str(obj.pk)))
             except _ReferenceAddedError:
                 continue
+            except OperationalError as exc:
+                if getattr(exc.__cause__, "sqlstate", None) != "40P01":
+                    raise
+                raise DeletionOvertakenError from exc
         raise DeletionOvertakenError
 
     def _lock_deletion_target(self, request, obj):

@@ -18,6 +18,7 @@ from core.forms.facility_settings import SettingsAdminForm
 from core.models import AuditLog, Facility, Settings, StatisticsSnapshot
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS
 from core.services.account_labels import facility_audit_detail, visible_account_q
+from core.services.fk_locks import fk_lock_targets, fk_values_of, lock_fk_targets
 
 
 @admin.register(AuditLog, site=anlaufstelle_admin_site)
@@ -218,6 +219,11 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
         except ValidationError as exc:
             # The gate was free only after the facility was deleted.
             raise _FacilityTakenError from exc
+        # A deletion outside the administration takes no gate and removes the
+        # document types before the facility. The foreign keys are only checked
+        # at commit, when the INSERT holds the facility row such a deletion
+        # then waits for. So wait for the types first.
+        lock_fk_targets(fk_lock_targets(Settings, fk_values_of(obj)))
         try:
             with transaction.atomic():
                 super().save_model(request, obj, form, change)
