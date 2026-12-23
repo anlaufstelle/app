@@ -290,16 +290,20 @@ test-parallel: verify-css-fresh
 # Der Provenienz-Stempel bindet das Artefakt an den INHALT von HEAD
 # (HEAD^{tree}), nicht nur an die Zeit: geschrieben wird er NUR nach gruenem
 # Lauf (Make bricht bei rotem pytest vor der Stempel-Zeile ab; der alte
-# Stempel ist dann bereits geloescht) und NUR bei sauberem src/ — ein rotes
-# oder auf fremdem Stand erzeugtes .coverage kann das SKIP_UNIT-Gate damit
-# nie passieren.
+# Stempel ist dann bereits geloescht) und NUR, wenn der ganze Arbeitsbaum dem
+# Commit entspricht — ein rotes oder auf fremdem Stand erzeugtes .coverage kann
+# das SKIP_UNIT-Gate damit nie passieren. The tests also read pyproject.toml,
+# scripts/, docs/ and dev-ops/, so tracked and new files count alike; only
+# ignored ones do not (Refs #3121).
 test-parallel-cov:
 	@rm -f .coverage.stamp .coverage.carried
 	$(PYTHON) -m pytest -m "not e2e" --ignore=src/tests/e2e -n auto -x --cov=core --cov-report=term-missing --cov-fail-under=96
-	@if [ -z "$$(git status --porcelain -- src/)" ]; then \
+	@changed=$$(git status --porcelain --untracked-files=all) || exit 1; \
+	if [ -z "$$changed" ]; then \
 		git rev-parse 'HEAD^{tree}' > .coverage.stamp; \
 	else \
-		echo "test-parallel-cov: src/ nicht sauber — kein Provenienz-Stempel (SKIP_UNIT-Gate verlangt dann den Voll-Lauf)"; \
+		echo "test-parallel-cov: no stamp, because the working tree is not the commit (SKIP_UNIT=1 needs another full run):"; \
+		printf '%s\n' "$$changed"; \
 	fi
 
 # Keep the last full run valid after a commit that changes only scripts/image_scan_exceptions.json, CHANGELOG.md or
@@ -486,7 +490,9 @@ build: tailwind-build
 # Lokale Coverage-HTML: praktisch zum gezielten Lücken-Suchen.
 # CI nutzt --cov-fail-under in test.yml; dieses Target rendert
 # zusätzlich einen HTML-Report unter htmlcov/.
+# Overwrites .coverage, so the stamp of the last full run goes first (Refs #3121).
 ci-coverage:
+	@rm -f .coverage.stamp .coverage.carried
 	$(PYTHON) -m pytest -m "not e2e" --cov=core --cov-report=term-missing --cov-report=html
 
 # Verifiziert, dass alle in docs/testing/manual-test-matrix.md
@@ -700,11 +706,14 @@ release-rehearsal:
 # lock files, HEAD is chore(release): vX.Y.Z with its tag, probe tool tests green.
 #   make release-pre-tag-check VERSION=X.Y.Z SCAN_REPORT=<report of the dry run>
 #        VERDICT_REPORT=<report of the full scan before the fast-forward> RELEASE_DIR=<public snapshot>
+#        SMOKE_PROOF=<file of probe-stage.sh --proof>
 #   Both reports must name the same database state and verdict, and the verdict must outlast the release run.
 #   SCAN_FALLBACK=1 accepts a local scan (make scan-images) instead of the dry run; the output names it.
 #   The Stage runs of the candidate are read with GH_TOKEN_STAGE from the environment;
 #   SKIP_STAGE_RUNS=1 skips that section, and the output says so.
-#   Both switches count only on the make command line: one exported for an earlier fallback is ignored.
+#   SMOKE_PROOF must belong to exactly this release commit and version; SKIP_SMOKE_PROOF=1 leaves the smoke
+#   run out, and the output says so.
+#   The switches count only on the make command line: one exported for an earlier fallback is ignored.
 #   GNU Make treats variable assignments in MAKEFLAGS or GNUMAKEFLAGS from the environment like the
 #   command line, so a switch can still come in that way. The check does not depend on that origin:
 #   exit 0 (PRE-TAG CHECK OK) only with every section checked, 1 on a finding, 3 (PRE-TAG CHECK
@@ -712,11 +721,11 @@ release-rehearsal:
 #   and names the code of the check ("Error 1", "Error 3").
 SCAN_REPORT ?= $(IMAGE_SCAN_DIR)/image-scan-report.json
 pre_tag_switch = $(if $(filter command line,$(origin $(1))),$(if $(filter 1,$($(1))), $(2)))
-pre_tag_ignored = $(foreach v,SCAN_FALLBACK SKIP_STAGE_RUNS,$(if $(filter environment%,$(origin $(v))),$(v)))
+pre_tag_ignored = $(foreach v,SCAN_FALLBACK SKIP_STAGE_RUNS SKIP_SMOKE_PROOF,$(if $(filter environment%,$(origin $(v))),$(v)))
 release-pre-tag-check:
 	@[ -n "$(VERSION)" ] || { echo "release-pre-tag-check: VERSION=X.Y.Z missing"; exit 2; }
 	@$(foreach v,$(pre_tag_ignored),echo "release-pre-tag-check: $(v) from the environment is ignored; set it on the make command line";) true
-	$(PYTHON) dev-ops/release/pre_tag_check.py --version "$(VERSION)" --scan-report "$(SCAN_REPORT)"$(if $(VERDICT_REPORT), --verdict-report "$(VERDICT_REPORT)")$(call pre_tag_switch,SCAN_FALLBACK,--allow-local-scan)$(call pre_tag_switch,SKIP_STAGE_RUNS,--skip-stage-runs)
+	$(PYTHON) dev-ops/release/pre_tag_check.py --version "$(VERSION)" --scan-report "$(SCAN_REPORT)"$(if $(VERDICT_REPORT), --verdict-report "$(VERDICT_REPORT)")$(if $(SMOKE_PROOF), --smoke-proof "$(SMOKE_PROOF)")$(call pre_tag_switch,SCAN_FALLBACK,--allow-local-scan)$(call pre_tag_switch,SKIP_STAGE_RUNS,--skip-stage-runs)$(call pre_tag_switch,SKIP_SMOKE_PROOF,--skip-smoke-proof)
 
 # Public-Verifikation nach App-Push: make release-verify-public TAG=vX.Y.Z
 release-verify-public:
@@ -924,6 +933,7 @@ test-unit-slice:
 
 test-unit-combine:
 	$(PYTHON) scripts/ci/test_slices.py --coverage-dir $(UNIT_COVERAGE_DIR) --slices $(UNIT_SLICES) --test-result "$(TEST_RESULT)"
+	@rm -f .coverage.stamp .coverage.carried
 	$(PYTHON) -m coverage combine $(foreach number,$(shell seq 1 $(UNIT_SLICES)),$(UNIT_COVERAGE_DIR)/unit-coverage-$(number))
 	$(PYTHON) -m coverage report --fail-under=96
 

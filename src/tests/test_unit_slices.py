@@ -104,8 +104,10 @@ def test_workflow_combines_coverage_after_all_slices():
         text=True,
         check=True,
     ).stdout
-    validate, combine_coverage, report = coverage_recipe.splitlines()
+    validate, drop_stamps, combine_coverage, report = coverage_recipe.splitlines()
     assert f'--coverage-dir unit-coverage --slices {len(indexes)} --test-result "failure"' in validate
+    # The combined data replace those of a full run, so its stamp must not outlive them.
+    assert drop_stamps == "rm -f .coverage.stamp .coverage.carried"
     coverage_dirs = [f"unit-coverage/unit-coverage-{index}" for index in indexes]
     assert combine_coverage.split()[1:] == ["-m", "coverage", "combine", *coverage_dirs]
     assert "coverage report --fail-under=96" in report

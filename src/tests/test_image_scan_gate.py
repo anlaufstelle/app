@@ -20,6 +20,7 @@ import os
 import re
 import subprocess  # noqa: S404
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -40,7 +41,7 @@ ABSENT = object()  # marks a field that is left out of an exceptions entry
 # The stub keeps the database state in the mounted cache directory like Trivy does: a download is
 # skipped while the cached state counts as current, and only ``clean --vuln-db`` removes it.
 STUB = r"""#!/usr/bin/env python3
-import datetime, json, os, shutil, sys
+import datetime, json, os, shutil, sys, time
 from pathlib import Path
 argv = sys.argv[1:]
 with open(os.environ["STUB_LOG"], "a") as log:
@@ -114,6 +115,9 @@ if "version" in argv:
     version["VulnerabilityDB"] = json.loads(metadata.read_text())
     sys.stdout.write(json.dumps(version))
     sys.exit(0)
+hold = Path(os.environ.get("STUB_HOLD", "/nonexistent"))
+while hold.exists():
+    time.sleep(0.05)
 code = int(os.environ.get("STUB_SCAN_EXIT", "0"))
 if code:
     sys.stderr.write("FATAL image scan error: unable to inspect the image\n")
@@ -1538,6 +1542,68 @@ class TestFreshDatabase:
         assert list((tmp_path / "out").iterdir()) == []
 
 
+class TestOneScanPerFolder:
+    """A second scan with the same output directory would delete database and reports of the first (Refs #3379)."""
+
+    @pytest.fixture
+    def first(self, tmp_path):
+        """A scan that waits in its first Trivy run until the file ``hold`` is gone."""
+        hold = tmp_path / "hold"
+        hold.touch()
+        env, exc_file = _stub_env(tmp_path, env={"STUB_HOLD": str(hold)})
+        command = [sys.executable, str(SCRIPT), "--app-image", APP, "--exceptions", str(exc_file)]
+        process = subprocess.Popen(  # noqa: S603
+            [*command, "--out-dir", str(tmp_path / "out")],
+            env=env,
+            cwd=REPO_ROOT,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        log = Path(env["STUB_LOG"])
+        deadline = time.monotonic() + 30
+        while not (log.exists() and _scan_calls(map(json.loads, log.read_text().splitlines()))):
+            assert process.poll() is None and time.monotonic() < deadline, "the first scan did not start"
+            time.sleep(0.05)
+        yield process, hold
+        hold.unlink(missing_ok=True)
+        process.kill()
+        process.communicate()
+
+    def test_a_second_scan_stops_at_once_and_deletes_nothing(self, tmp_path, first):
+        process, hold = first
+        out = tmp_path / "out"
+        (out / "trivy-00-postgres-amd64.json").write_text("raw report of the first scan")
+        before = {path: path.read_bytes() for path in out.rglob("*") if path.is_file()}
+        assert out / "trivy-cache/db/metadata.json" in before
+        calls = (tmp_path / "docker.log").read_text()
+        (tmp_path / "link").symlink_to(out)
+        result, _, _ = _run(tmp_path, "--out-dir", str(tmp_path / "link"))
+        assert result.returncode == 2, result.stdout + result.stderr
+        assert result.stderr == (
+            f"ERROR: image scan incomplete — another scan is running in {tmp_path / 'link'}; "
+            "nothing was changed there. Wait for it or use another folder (--out-dir, IMAGE_SCAN_DIR)\n"
+        )
+        assert {path: path.read_bytes() for path in out.rglob("*") if path.is_file()} == before
+        assert (tmp_path / "docker.log").read_text() == calls
+        hold.unlink()
+        output, _ = process.communicate(timeout=60)
+        assert process.returncode == 0, output
+        assert json.loads((out / "image-scan-report.json").read_text())["result"] == "pass"
+
+    def test_a_scan_in_another_folder_runs(self, tmp_path, first):
+        result, _, _ = _run(tmp_path, "--out-dir", str(tmp_path / "other"))
+        assert result.returncode == 0, result.stdout + result.stderr
+
+    def test_a_killed_scan_does_not_block_the_next_one(self, tmp_path, first):
+        """Its docker client may still be there; only the scan itself counts."""
+        process, _ = first
+        process.kill()
+        process.wait()
+        result, _, _ = _run(tmp_path)
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
 MIRROR, UPSTREAM = "mirror.gcr.io/aquasec/trivy-db", "ghcr.io/aquasecurity/trivy-db"
 
 
@@ -1783,6 +1849,18 @@ class TestLocalAppImage:
         report = json.loads((out / "image-scan-report.json").read_text())
         assert [s["platform"] for s in report["scans"] if s["role"] == "app"] == ["linux/amd64", "linux/arm64"]
         assert report["app_image"]["not_scanned"] == []
+
+    def test_a_single_platform_that_cannot_be_built_is_named_as_the_reason(self, tmp_path):
+        """Not the note for a scan nobody asked an app image of: here it was asked for (Refs #3379)."""
+        result, calls, out = self._local(tmp_path, "--build-app-image", "--platform", "linux/arm64")
+        assert result.returncode == 0, result.stdout + result.stderr
+        assert not [c for c in calls if c[:2] == ["buildx", "build"]]
+        summary = (out / "image-scan-summary.txt").read_text().splitlines()
+        assert summary[0] == "Image scan: PASS (third-party images only)"
+        assert [line for line in summary if line.startswith("app image:")] == [
+            "app image: linux/arm64 cannot be built here (not scanned)"
+        ]
+        assert json.loads((out / "image-scan-report.json").read_text())["app_image"]["scanned"] is False
 
     def test_missing_amd64_builder_is_incomplete(self, tmp_path):
         result, calls, _ = self._local(tmp_path, "--build-app-image", env={"STUB_BUILD_PLATFORMS": "linux/arm64"})

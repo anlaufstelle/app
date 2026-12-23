@@ -123,7 +123,9 @@ image or package or with a longer runtime makes the check incomplete (exit 2).
 Reports: ``image-scan-report.json`` (machine-readable), ``image-scan-summary.txt``
 (short text) and the raw Trivy output per scan in ``--out-dir``. The reports of
 an earlier run are deleted at the start, so an incomplete run leaves none, only the
-directory itself. Both name the
+directory itself. One scan runs per ``--out-dir``: a second one ends at once with
+exit 2 and touches nothing there. The lock lies on the directory itself and ends
+with the process. Both name the
 run kind (``--run-kind``: ``local``, ``dry-run`` for the dry run of the release
 workflow before the tag push, ``release``) and the scanned source commit
 (``--source-commit``, a full SHA; a malformed value is exit 2). A local run
@@ -143,6 +145,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import os
@@ -835,13 +838,34 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--run-kind", choices=RUN_KINDS, default=LOCAL_RUN, help="what the scan is for")
     parser.add_argument("--source-commit", default="", help="full SHA of the scanned source tree; empty = not recorded")
     args = parser.parse_args(argv)
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    # A second scan would delete database and reports of the first (Refs #3379). The kernel drops the lock with the
+    # process, also after a hard kill, and no docker child inherits it.
+    folder = os.open(args.out_dir, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(folder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            busy = isinstance(exc, BlockingIOError)
+            reason = f"another scan is running in {args.out_dir}" if busy else f"cannot lock {args.out_dir} ({exc})"
+            print(
+                f"ERROR: image scan incomplete — {reason}; nothing was changed there. "
+                "Wait for it or use another folder (--out-dir, IMAGE_SCAN_DIR)",
+                file=sys.stderr,
+            )
+            return 2
+        return _scan(args)
+    finally:
+        os.close(folder)
+
+
+def _scan(args: argparse.Namespace) -> int:
     platforms = tuple(args.platforms or DEFAULT_PLATFORMS)
     now = _clock()
     today = now.date()
     started = now.isoformat(timespec="seconds")
     # First of all, so that a run that stops at any later point leaves a folder without a report. The release tooling
     # reads such a folder as a scan that is not green; without it an older green scan would still count (Refs #3121).
-    args.out_dir.mkdir(parents=True, exist_ok=True)
     _clear_reports(args.out_dir)
 
     built: list[str] = []
@@ -963,7 +987,9 @@ def main(argv: list[str] | None = None) -> int:
         source = "local-build" if args.build_app_image else "local-image"
         app_image = {"scanned": True, "source": source, "not_scanned": app_not_scanned}
     else:
-        app_image = {"scanned": False, "note": APP_NOT_SCANNED}
+        # An app image was asked for, but none of the requested platforms can be built on this host.
+        unbuilt = f"{', '.join(platforms)} cannot be built here (not scanned)"
+        app_image = {"scanned": False, "note": unbuilt if args.build_app_image else APP_NOT_SCANNED}
     report = {
         "result": overall,
         "run": {"kind": args.run_kind, "source_commit": None if deviation else args.source_commit or None}
