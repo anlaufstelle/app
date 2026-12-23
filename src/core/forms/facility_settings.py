@@ -12,6 +12,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import document_type_label
+from core.forms.form_state import FormStateForm
 from core.forms.mixins import TailwindFormMixin
 from core.models import DocumentType, LegalHold, Settings
 from core.models.settings import DEFAULT_DOCUMENT_TYPE_FIELDS, K_ANONYMITY_MIN, LEGAL_HOLD_SETTINGS
@@ -140,8 +141,21 @@ class ProtectionSwitchForm(forms.ModelForm):
         return cleaned
 
 
-class SettingsAdminForm(ProtectionSwitchForm):
-    """The same rule for the settings page of the Django admin."""
+class SettingsAdminForm(FormStateForm, ProtectionSwitchForm):
+    """The same rule for the settings page of the Django admin, which refuses an outdated page too (Refs #3359)."""
+
+    form_state_salt = "core.admin.settings.form_state"
+    form_state_conflict = _(
+        "Die Einstellungen wurden geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist "
+        "ungültig. Es wurde nichts gespeichert. Öffnen Sie die Einstellungen erneut und tragen Sie Ihre Änderung "
+        "noch einmal ein."
+    )
+
+    def form_state_errors(self):
+        """Name the settings that differ from the stored ones: the own entries and what was changed meanwhile."""
+        labels = ", ".join(str(self.fields[name].label) for name in self.changed_data)
+        differing = [_("Abweichend vom gespeicherten Stand: %(fields)s.") % {"fields": labels}] if labels else []
+        return [*super().form_state_errors(), *differing]
 
     class Meta:
         model = Settings

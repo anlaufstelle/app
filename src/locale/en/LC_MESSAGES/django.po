@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 20:20+0100\n"
+"POT-Creation-Date: 2026-12-22 21:57+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -11945,6 +11945,15 @@ msgstr "— Unassigned —"
 msgid "Das Formular zeigt jetzt den aktuellen Stand."
 msgstr "The form now shows the current values."
 
+#: src/core/forms/facility_settings.py
+msgid "Die Einstellungen wurden geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist ungültig. Es wurde nichts gespeichert. Öffnen Sie die Einstellungen erneut und tragen Sie Ihre Änderung noch einmal ein."
+msgstr "The settings were changed since you opened this page, or the form state is invalid. Nothing was saved. Open the settings again and enter your change once more."
+
+#: src/core/forms/facility_settings.py
+#, python-format
+msgid "Abweichend vom gespeicherten Stand: %(fields)s."
+msgstr "Different from what is stored: %(fields)s."
+
 #: src/templates/core/settings/form.html:25
 #, python-format
 msgid "Nicht übernommen wurde Ihre Eingabe bei: %(fields)s."
@@ -12191,6 +12200,28 @@ msgstr "%(username)s: second factor reset, all sessions ended."
 #, python-format
 msgid "%(username)s: Kein zweiter Faktor eingerichtet."
 msgstr "%(username)s: no second factor set up."
+
+#: src/core/admin/users.py
+msgid "Einladungs-E-Mail konnte nicht versendet werden. Einladung im Django-Admin über die Aktion „Einladung erneut senden“ auslösen."
+msgstr "The invitation email could not be sent. Send it from the Django admin with the action “Resend invitation”."
+
+#: src/core/admin/users.py
+msgid "Einladungs-E-Mail konnte nicht versendet werden. Einladung unter Verwaltung → Zugänge per „Einladung erneut senden“ auslösen."
+msgstr "The invitation email could not be sent. Send it from Management → Access with “Resend invitation”."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "Einladungslink wurde an %(email)s gesendet."
+msgstr "The invitation link was sent to %(email)s."
+
+#: src/core/admin/users.py
+msgid "Keine E-Mail-Adresse hinterlegt — Fallback auf Klartext-Initialpasswort. Sicherer Weg: E-Mail nachtragen und Einladung erneut versenden."
+msgstr "No email address on file — an initial password in plain text is used instead. The safer way: add an email address and resend the invitation."
+
+#: src/core/admin/users.py
+#, python-format
+msgid "Initialpasswort für %(username)s: %(password)s — Bitte notieren, es wird nicht erneut angezeigt!"
+msgstr "Initial password for %(username)s: %(password)s — Please write it down, it will not be shown again!"
 
 #: src/core/admin/users.py
 msgid "Das Konto wurde geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist ungültig. Es wurde nichts gespeichert. Laden Sie die Seite neu, indem Sie das Konto erneut öffnen, und tragen Sie Ihre Änderung noch einmal ein."
@@ -13941,6 +13972,19 @@ msgstr "Current security state"
 #: src/templates/core/user_access/form.html:23
 msgid "Ja,Nein"
 msgstr "Yes,No"
+
+#: src/core/admin/documents.py
+msgid "Ausgewählte Feldvorlagen deaktivieren"
+msgstr "Deactivate selected field templates"
+
+#: src/core/admin/documents.py
+#, python-format
+msgid "%(count)s Feldvorlage(n) deaktiviert."
+msgstr "%(count)s field template(s) deactivated."
+
+#: src/core/admin/documents.py
+msgid "Ausgewählte Feldvorlagen aktivieren"
+msgstr "Activate selected field templates"
 
 #: src/core/admin/documents.py:359
 #, python-format

@@ -1,7 +1,7 @@
 """Admin fuer WorkItem + DeletionRequest (Refs #785, #958).
 
-DeletionRequest ist Workflow-Append-Only: kein Add/Delete, nur Approve/Reject
-ueber den Service-Layer.
+A DeletionRequest is shown only: it is filed, approved and rejected in the
+service layer, and a second person decides about it as it was filed.
 """
 
 from django.contrib import admin
@@ -28,9 +28,8 @@ class DeletionRequestAdmin(AccountNameAdminMixin, FacilityScopedAdminMixin, Mode
         "facility",
         "target_type",
         "target_id",
-        # The approval merges into the requested target; it must not be
-        # changed between the request and the four-eyes review.
         "merge_into",
+        "stage_downgrade",
         "reason",
         "status",
         "requested_by",
@@ -40,6 +39,15 @@ class DeletionRequestAdmin(AccountNameAdminMixin, FacilityScopedAdminMixin, Mode
     )
 
     def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        """Nobody changes a filed request, not even a field that is added to the model later (Refs #3359).
+
+        The kind of a request follows from its fields: without
+        ``stage_downgrade`` or ``merge_into`` it asks for a deletion. And the
+        form would write the whole row back, over a decision made meanwhile.
+        """
         return False
 
     def has_delete_permission(self, request, obj=None):

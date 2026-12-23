@@ -275,7 +275,8 @@ AUDIT_DETAIL_KEYS: dict[str, str] = {
     "system": "Kennzeichen eines nicht request-getriebenen Vorgangs (Refs #1369)",
     "reason": (
         "Security violation/legal hold reason, credential revocation trigger "
-        "(Refs #1965: password_change/password_reset/invite_setup), quota rejection "
+        "(Refs #1965, #2018, #3356: password_change/password_reset/invite_setup/admin_password_reset/"
+        "cli_password_reset), quota rejection "
         "(Refs #2129: quota_exceeded), or webhook failure "
         "(Refs #2719: scheme/hostname/unresolvable/not_global/address/transport); fixed slugs"
     ),

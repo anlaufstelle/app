@@ -3,7 +3,6 @@
 import secrets
 import string
 
-from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.utils import model_ngettext, unquote
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
@@ -19,12 +18,12 @@ from unfold.widgets import UnfoldAdminSelectWidget
 from core.admin.account_references import AccountReferences, accounts_named_out_of_sight, undeletable_accounts
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
+from core.forms.form_state import FormStateForm
 from core.forms.user_access import deletion_approval_field, resolve_deletion_approval
 from core.models import AuditLog, Facility, User
 from core.models.user import SessionRevocationError
 from core.services.audit import audit_event
 from core.services.audit.chain import lock_chains
-from core.services.form_state import FormStateConflictError, require_form_state, sign_form_state
 from core.services.security import is_locked as user_is_locked
 from core.services.security import send_invite_email
 from core.services.security import unlock as unlock_user
@@ -119,57 +118,21 @@ class UserAddForm(_AssignedFacilityMixin, UserCreationForm):
         self.cleaned_data["set_usable_password"] = False
 
 
-_FORM_STATE_SALT = "core.admin.users.form_state"
-
-
-class _FormStateField(forms.CharField):
-    """The signed state the form was opened with; no input, so never a change of the account."""
-
-    widget = forms.HiddenInput
-
-    def has_changed(self, initial, data):
-        return False
-
-
-class UserEditForm(_AssignedFacilityMixin, UserChangeForm):
+class UserEditForm(FormStateForm, _AssignedFacilityMixin, UserChangeForm):
     """Refuse a form that was opened before another change of the account (Refs #3356).
 
-    The form sends every field along. Whether an old role, facility or active
-    state in it is wanted cannot be told from the submission, so it is refused
-    instead of taking the other change back.
+    An old role, facility or active state in it would take the other change
+    back. ``changeform_view`` holds the row lock.
     """
 
-    basis_token = _FormStateField(required=False)
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.initial["basis_token"] = sign_form_state(self.instance, **self._form_state())
-
-    def _form_state(self):
-        # Every field the form writes. The facility is bound by its key, and
-        # the password is display only (see ``save_model``).
-        fields = {field.name for field in User._meta.concrete_fields} & self.fields.keys()
-        return {
-            "fields": fields - {"facility", "password"},
-            "facility_id": self.instance.facility_id,
-            "salt": _FORM_STATE_SALT,
-        }
-
-    def clean(self):
-        cleaned_data = super().clean()
-        # ``changeform_view`` holds the row lock, and the instance is the
-        # stored row until ``_post_clean`` puts the submitted values on it.
-        try:
-            require_form_state(self.cleaned_data.get("basis_token"), self.instance, **self._form_state())
-        except FormStateConflictError:
-            raise ValidationError(
-                _(
-                    "Das Konto wurde geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist "
-                    "ungültig. Es wurde nichts gespeichert. Laden Sie die Seite neu, indem Sie das Konto erneut "
-                    "öffnen, und tragen Sie Ihre Änderung noch einmal ein."
-                )
-            ) from None
-        return cleaned_data
+    form_state_salt = "core.admin.users.form_state"
+    form_state_conflict = _(
+        "Das Konto wurde geändert, seit Sie diese Seite geöffnet haben, oder der Formularstand ist "
+        "ungültig. Es wurde nichts gespeichert. Laden Sie die Seite neu, indem Sie das Konto erneut "
+        "öffnen, und tragen Sie Ihre Änderung noch einmal ein."
+    )
+    # See ``save_model``.
+    form_state_display_only = frozenset({"password"})
 
 
 @admin.action(description=_("Account-Sperre aufheben (Login freigeben)"))
@@ -449,7 +412,7 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
 
     form = UserEditForm
     # The admin theme shows a label for a hidden field of a fieldset.
-    change_form_before_template = "admin/core/user/form_state.html"
+    change_form_before_template = "admin/core/form_state.html"
     add_form = UserAddForm
     change_password_form = AdminPasswordChangeForm
     list_display = ("username", "display_name", "role", "facility", "is_active")
@@ -688,32 +651,37 @@ class UserAdmin(FacilityScopedAdminMixin, BaseUserAdmin, ModelAdmin):
                 send_invite_email(obj)
             except Exception:  # pragma: no cover - Mail-Backend-Fehler
                 if obj.role == User.Role.SUPER_ADMIN:
-                    retry_hint = "Einladung im Django-Admin über die Aktion „Einladung erneut senden“ auslösen."
+                    message = gettext(
+                        "Einladungs-E-Mail konnte nicht versendet werden. Einladung im Django-Admin über die Aktion "
+                        "„Einladung erneut senden“ auslösen."
+                    )
                 else:
-                    retry_hint = "Einladung unter Verwaltung → Zugänge per „Einladung erneut senden“ auslösen."
-                messages.error(
-                    request,
-                    f"Einladungs-E-Mail konnte nicht versendet werden. {retry_hint}",
-                )
+                    message = gettext(
+                        "Einladungs-E-Mail konnte nicht versendet werden. Einladung unter Verwaltung → Zugänge per "
+                        "„Einladung erneut senden“ auslösen."
+                    )
+                messages.error(request, message)
                 return
             # Refs #3356: as in the access hub, only for a mail that left.
             audit_invite(obj, request.user, "invite_create", get_client_ip(request))
-            messages.success(
-                request,
-                f"Einladungslink wurde an {obj.email} gesendet.",
-            )
+            messages.success(request, gettext("Einladungslink wurde an %(email)s gesendet.") % {"email": obj.email})
         else:
             password = "".join(secrets.choice(_INITIAL_PASSWORD_ALPHABET) for _ in range(_INITIAL_PASSWORD_LENGTH))
             obj.set_password(password)
             super().save_model(request, obj, form, change)
             messages.warning(
                 request,
-                "Kein E-Mail-Adresse hinterlegt — Fallback auf Klartext-Initialpasswort. "
-                "Sicherer Weg: E-Mail nachtragen und Einladung erneut versenden.",
+                gettext(
+                    "Keine E-Mail-Adresse hinterlegt — Fallback auf Klartext-Initialpasswort. "
+                    "Sicherer Weg: E-Mail nachtragen und Einladung erneut versenden."
+                ),
             )
             messages.success(
                 request,
-                f"Initialpasswort für {obj.username}: {password} — Bitte notieren, es wird nicht erneut angezeigt!",
+                gettext(
+                    "Initialpasswort für %(username)s: %(password)s — Bitte notieren, es wird nicht erneut angezeigt!"
+                )
+                % {"username": obj.username, "password": password},
                 extra_tags="password-display",
             )
 

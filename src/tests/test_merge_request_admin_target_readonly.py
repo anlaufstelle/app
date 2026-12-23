@@ -3,8 +3,8 @@
 A merge request is a ``DeletionRequest`` with ``merge_into`` set: the approval
 merges the source (``target_id``) into ``merge_into``. The request goes through
 the four-eyes review, so the target a person requested must be the target the
-reviewer approves. The admin change form therefore shows the target read-only,
-like the source, and a POST that names another target leaves it as requested.
+reviewer approves. The admin only shows a filed request: the page has no input
+for the target, and a POST that names another target is refused (Refs #3359).
 """
 
 from __future__ import annotations
@@ -81,8 +81,8 @@ class TestMergeTargetIsReadOnlyInTheAdminForm:
             {"merge_into": str(other_person.pk), "_save": "Save"},
         )
 
-        # The form is accepted (saved and redirected), it just does not take the target.
-        assert response.status_code == 302
+        # Nobody changes a filed request, so there is no form to accept.
+        assert response.status_code == 403
         merge_request.refresh_from_db()
         assert merge_request.merge_into_id == requested_target_id
         assert merge_request.status == DeletionRequest.Status.PENDING

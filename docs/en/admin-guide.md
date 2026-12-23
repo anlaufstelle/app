@@ -749,7 +749,7 @@ Existing accounts can be edited, deactivated, or reactivated there. Application 
 
 If an account has changed since the form was opened, saving is refused. A missing or invalid form baseline is also refused. Your inputs remain in the form; the current security state appears above them, including role, active status, required 2FA, deletion approval and the other editable fields. Review this state and adjust your inputs if needed. Only deliberately pressing **Save** again confirms your inputs against that current baseline; another intervening change causes another conflict (#2547).
 
-The user form in the Django admin (**Anlaufstelle Core > User**) also refuses an outdated form but does not show the current state next to it: open the account again and enter the change once more. If the person merely signs in between opening and saving, that is not a conflict. If an account has meanwhile received a system role or moved to another facility, application support gets the same answer as for an unknown account when saving, unlocking or inviting again (#3356).
+The user form in the Django admin (**Anlaufstelle Core > User**) also refuses an outdated form but does not show the current state next to it: open the account again and enter the change once more. The same applies to the settings form (**Anlaufstelle Core > Settings**); there the message names the fields that differ from the stored state (#3359). If the person merely signs in between opening and saving, that is not a conflict. If an account has meanwhile received a system role or moved to another facility, application support gets the same answer as for an unknown account when saving, unlocking or inviting again (#3356).
 
 #### Token Invite Flow (Refs #528)
 
@@ -2528,7 +2528,7 @@ Once all breaks of all checked chains are acknowledged, `verify_audit_chain` end
 
 Completed requests remain visible for the configured period (default 1095 days). With existing events, downgrading from additional details to pseudonym only also requires a request and another person with deletion confirmation permission. Person records and trash display the number of pending history versions after anonymization; hold, Art. 18 or concurrent editing can defer regular nightly redaction.
 
-Deletion requests for personal data are processed using the four-eyes principle (dual approval): a request must be approved by a **second authorized person** before data is permanently deleted. This protects against accidental or unauthorized deletion — including by privileged roles themselves.
+Deletion requests for personal data are processed using the four-eyes principle (dual approval): a request must be approved by a **second authorized person** before data is permanently deleted. This protects against accidental or unauthorized deletion — including by privileged roles themselves. The Django admin only shows filed requests: no field can be changed and nothing can be decided there, not even by system administration (#3359).
 
 **Approver pool — "deletion confirmation" permission** (Refs #1053): Who may approve is not derived from the user's role; instead, approvers are curated via the individually assignable user permission *deletion confirmation* (`can_confirm_deletion`). The first account created by `setup_facility` holds the permission. When an account is created under **Management > Access** or in the Django admin, "Löschbestätigung" is set to "Nach Rolle" (by role): leads and application support receive the permission, other roles do not; "Ja" (yes) and "Nein" (no) override the preset. Make sure **at least two active people** hold the permission so that a second person is available for every request; under **Management > Access** it can also be revoked or granted to, for example, an experienced staff member. The compliance dashboard (`/system/compliance/`) shows the number of active approvers per facility in the card "Genehmiger für Löschanträge" (approvers for deletion requests): none = critical, exactly one = warning (that person's own requests stay open), two or more = OK. A permission holder can never approve their own requests; the view, service, and database layers all enforce **requester ≠ approver**.
 
@@ -2883,5 +2883,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: b8d9da901f415caa088d9638c1b16e92d9c0a817 -->
+<!-- source-hash: 9c71446cdcbde36702643bc9188e49e741605a77 -->
 <!-- translation-date: 2026-12-22 -->

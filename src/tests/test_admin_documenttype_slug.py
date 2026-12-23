@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import pytest
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.urls import reverse
 
 from core.admin.documents import DocumentTypeAdmin
 from core.admin_site import anlaufstelle_admin_site
 from core.models import DocumentType
+from tests.test_admin_audit_completeness import form_data
 
 pytestmark = pytest.mark.django_db
 
@@ -153,3 +155,45 @@ class TestAddFormSlugNotRequired:
         request = _request(rf, admin_user)
         form_class = _admin().get_form(request, obj=None)
         assert "entity_type" in form_class.base_fields
+
+
+class TestANameWithoutAUsableSlug:
+    """The slug of a new type is made when it is saved, which ended with HTTP 500 (Refs #3359)."""
+
+    @staticmethod
+    def _submit(client, path, **values):
+        data = form_data(client.get(path)) | {"fields-TOTAL_FORMS": 0, "fields-INITIAL_FORMS": 0}
+        return client.post(path, data | values)
+
+    @pytest.fixture(params=["admin_user", "super_admin_user"])
+    def browser(self, client, request):
+        client.raise_request_exception = False
+        client.force_login(request.getfixturevalue(request.param))
+        return client
+
+    @pytest.mark.parametrize(
+        ("name", "says"),
+        [
+            ("!!!", "Aus diesem Namen lässt sich kein gültiger Slug bilden"),
+            ("Notes", "Der Name „Notes“ ergibt den Slug „notes“, der mit einem festen Formularfeld kollidiert"),
+        ],
+    )
+    def test_a_new_type_is_refused_at_the_name(self, browser, facility, name, says):
+        response = self._submit(browser, reverse("admin:core_documenttype_add"), facility=str(facility.pk), name=name)
+
+        assert response.status_code == 200
+        errors = response.context["adminform"].form.errors
+        assert list(errors) == ["name"]
+        assert errors["name"][0].startswith(says)
+        assert not DocumentType.objects.filter(facility=facility, name=name).exists()
+
+    def test_an_existing_type_keeps_its_slug_under_such_a_name(self, browser, doc_type_contact):
+        slug = doc_type_contact.slug
+
+        response = self._submit(
+            browser, reverse("admin:core_documenttype_change", args=[doc_type_contact.pk]), name="!!!"
+        )
+
+        assert response.status_code == 302
+        doc_type_contact.refresh_from_db()
+        assert (doc_type_contact.name, doc_type_contact.slug) == ("!!!", slug)

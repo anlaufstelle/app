@@ -15,7 +15,7 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from core.admin.mixins import FacilityScopedAdminMixin, FixedFacilityAdminMixin
 from core.admin_site import anlaufstelle_admin_site
-from core.forms.config import FieldTemplateForm
+from core.forms.config import FieldTemplateForm, validate_slugifiable_name
 from core.models import AuditLog, DocumentType, DocumentTypeField, FieldGroup, FieldTemplate, QuickTemplate, TimeFilter
 from core.services.audit import log_audit_event
 from core.services.audit.chain import lock_chains
@@ -120,10 +120,48 @@ class ConfigurationSelectionAdminMixin(FacilityScopedAdminMixin):
         super().delete_queryset(request, queryset.filter(pk__in=[obj.pk for obj in locked]))
 
 
+class _FreeNameForm(forms.ModelForm):
+    """Refuse a name that another record of the facility has, at the name (Refs #3359).
+
+    The change form shows the facility read-only. Django then leaves it out of
+    the validation, and with it the constraint of name and facility, which the
+    database refuses. ``changeform_view`` holds the exclusive gate, so no other
+    writer of the configuration takes the name before the form is saved.
+    """
+
+    name_taken = None
+
+    def clean(self):
+        cleaned_data = super().clean()
+        facility = self.cleaned_data.get("facility")
+        facility_id = self.instance.facility_id if facility is None else facility.pk
+        name = self.cleaned_data.get("name")
+        if name and facility_id is not None:
+            others = self._meta.model.objects.for_facility(facility_id).exclude(pk=self.instance.pk)
+            if others.filter(name=name).exists():
+                self.add_error("name", self.name_taken)
+        return cleaned_data
+
+
+class DocumentTypeAdminForm(_FreeNameForm):
+    name_taken = _("Ein Dokumentationstyp mit diesem Namen existiert in dieser Einrichtung bereits.")
+
+    class Meta:
+        model = DocumentType
+        fields = "__all__"
+
+    def clean_name(self):
+        # The slug of a new type is made from its name, and saving fails
+        # without one. The rule of the configuration page (Refs #3359).
+        name = self.cleaned_data["name"]
+        return validate_slugifiable_name(name) if self.instance._state.adding else name
+
+
 @admin.register(DocumentType, site=anlaufstelle_admin_site)
 class DocumentTypeAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
     # Existing save audit also accompanies the banner revision hook.
     admin_audit_save_actions = ()
+    form = DocumentTypeAdminForm
 
     list_display = (
         "name",
@@ -255,7 +293,9 @@ class DocumentTypeAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
         return form
 
 
-class FieldTemplateAdminForm(forms.ModelForm):
+class FieldTemplateAdminForm(_FreeNameForm):
+    name_taken = _("Eine Feldvorlage mit diesem Namen existiert in dieser Einrichtung bereits.")
+
     class Meta:
         model = FieldTemplate
         fields = "__all__"
@@ -383,12 +423,12 @@ class FieldTemplateAdmin(ConfigurationSelectionAdminMixin, ModelAdmin):
                 )
         return updated
 
-    @admin.action(description="Ausgewählte Feldvorlagen deaktivieren")
+    @admin.action(description=_("Ausgewählte Feldvorlagen deaktivieren"))
     def deactivate_selected(self, request, queryset):
         updated = self._bulk_set_active(request, queryset, is_active=False)
-        messages.success(request, f"{updated} Feldvorlage(n) deaktiviert.")
+        messages.success(request, _("%(count)s Feldvorlage(n) deaktiviert.") % {"count": updated})
 
-    @admin.action(description="Ausgewählte Feldvorlagen aktivieren")
+    @admin.action(description=_("Ausgewählte Feldvorlagen aktivieren"))
     def activate_selected(self, request, queryset):
         try:
             updated = self._bulk_set_active(request, queryset, is_active=True)

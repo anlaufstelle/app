@@ -5,6 +5,8 @@ spezielles save_model fuer SETTINGS_CHANGE-AuditLog (Refs #893).
 """
 
 from django.contrib import admin
+from django.contrib.admin.utils import unquote
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -79,8 +81,8 @@ class AuditLogAdmin(AccountNameAdminMixin, FacilityScopedAdminMixin, ModelAdmin)
         return False
 
 
-class _SettingsExistError(Exception):
-    """The facility got its settings between the validation of the form and the ``INSERT``."""
+class _FacilityTakenError(Exception):
+    """The facility got its settings, or was deleted, between the validation of the form and the ``INSERT``."""
 
 
 @admin.register(Settings, site=anlaufstelle_admin_site)
@@ -88,6 +90,8 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
     # Updates retain their specialized SETTINGS_CHANGE entry.
     admin_audit_save_actions = ("create",)
     form = SettingsAdminForm
+    # The admin theme shows a label for a hidden field of a fieldset.
+    change_form_before_template = "admin/core/form_state.html"
 
     list_display = (
         "facility",
@@ -100,6 +104,9 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
         "allowed_file_types",
         "max_file_size_mb",
     )
+
+    def get_fields(self, request, obj=None):
+        return [name for name in super().get_fields(request, obj) if name != "basis_token"]
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         from core.forms.facility_settings import AUTO_APPROVE_AFTER_DEFER_HELP
@@ -148,13 +155,46 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
         return False
 
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
+        # "Save as new" adds settings and reads no existing ones.
+        if request.method == "POST" and object_id is not None and "_saveasnew" not in request.POST:
+            return self._change_locked_settings(request, object_id, form_url, extra_context)
         try:
             return super().changeform_view(request, object_id, form_url, extra_context)
-        except _SettingsExistError:
-            # Everything is rolled back, and the settings of the other session
-            # are committed. The validation finds them now and answers with an
-            # error of the form (Refs #3359).
+        except _FacilityTakenError:
+            # Everything is rolled back, and what the other session did to the
+            # facility is committed. The validation finds it now and answers
+            # with an error of the form (Refs #3359).
             return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def _change_locked_settings(self, request, object_id, form_url, extra_context):
+        """Lock the settings before a submitted form reads them (Refs #3359).
+
+        The state the form is compared with and the row that is saved are then
+        the same. The locks are those of ``save_model`` in the same order: the
+        shared gate, then the settings; the read entry was written before, in
+        ``change_view``.
+        """
+        with transaction.atomic():
+            if not self._lock_settings(request, unquote(object_id)):
+                # Deleted with their facility, or out of reach. The answer for
+                # settings that do not exist.
+                if not self.has_change_permission(request):
+                    raise PermissionDenied
+                return self._get_obj_does_not_exist_redirect(request, self.opts, object_id)
+            return super().changeform_view(request, object_id, form_url, extra_context)
+
+    def _lock_settings(self, request, object_id):
+        """Lock the settings within the reach of the administrator; tell whether they are there."""
+        from core.services.dynamic_protection import lock_dynamic_protection_many
+
+        try:
+            settings = self.get_queryset(request).filter(pk=object_id)
+            if not settings.exists():
+                return False
+        except (ValidationError, ValueError):
+            return False
+        lock_dynamic_protection_many([object_id], skip_missing=True)
+        return settings.select_for_update().first() is not None
 
     @transaction.atomic
     def save_model(self, request, obj, form, change):
@@ -166,19 +206,32 @@ class SettingsAdmin(FixedFacilityAdminMixin, ModelAdmin):
         from core.services.system import log_settings_change, snapshot_settings
         from core.services.system.settings import lock_settings_protection
 
-        lock_settings_protection(obj, *(getattr(obj, name) for name in DEFAULT_DOCUMENT_TYPE_FIELDS.values()))
+        default_types = [getattr(obj, name) for name in DEFAULT_DOCUMENT_TYPE_FIELDS.values()]
         if change:
+            lock_settings_protection(obj, *default_types)
             before = snapshot_settings(Settings.objects.select_for_update().get(pk=obj.pk))
             super().save_model(request, obj, form, change)
             log_settings_change(obj, request.user, before, actor=request.user)
             return
         try:
+            lock_settings_protection(obj, *default_types)
+        except ValidationError as exc:
+            # The gate was free only after the facility was deleted.
+            raise _FacilityTakenError from exc
+        try:
             with transaction.atomic():
                 super().save_model(request, obj, form, change)
         except IntegrityError as exc:
             if Settings.objects.filter(pk=obj.pk).exists():
-                raise _SettingsExistError from exc
+                raise _FacilityTakenError from exc
             raise
+        # A deletion outside the administration takes no gate. The quick-exit
+        # trigger of the INSERT has waited for it and holds the facility row
+        # now. Without this question the missing row is only noticed at commit,
+        # when the page has already reported the success. Locking the row before
+        # the INSERT would close a cycle with another INSERT.
+        if not Facility.objects.filter(pk=obj.pk).exists():
+            raise _FacilityTakenError
 
 
 @admin.register(StatisticsSnapshot, site=anlaufstelle_admin_site)
