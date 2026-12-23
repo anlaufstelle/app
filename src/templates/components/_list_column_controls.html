@@ -7,6 +7,7 @@
     {% if row.object.pk in active_legal_hold_client_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}
     {% if row.object.processing_restricted %}<span class="badge bg-rose-100 text-rose-800" data-testid="client-row-processing-restricted-badge">{% trans "Eingeschränkt" %}</span>{% endif %}
     <span x-show="isOffline" x-cloak class="badge bg-yellow-100 text-yellow-800" data-testid="client-row-offline-badge">{% trans "Offline" %}</span>
+    <span x-show="needsUpdate" x-cloak class="badge bg-amber-100 text-amber-800" data-testid="client-row-offline-outdated-badge" title="{% trans 'Diese Offline-Kopie lässt sich ohne Netz nicht öffnen. Bitte erneut mitnehmen.' %}">{% trans "Aktualisierung nötig" %}</span>
     <button type="button" @click.prevent.stop="toggleOffline" :disabled="busy" :aria-label="offlineToggleLabel" class="inline-flex items-center min-h-11 px-2 text-xs text-ink-muted hover:text-accent disabled:opacity-50" data-testid="row-take-offline-btn"><span x-show="notOffline">{% trans "Mitnehmen" %}</span><span x-show="isOffline" x-cloak>{% trans "Entfernen" %}</span></button>
 {% elif list_columns.kind == 'cases' %}
     {% if row.object.pk in active_legal_hold_case_ids %}{% include "core/partials/_legal_hold_status.html" with active_legal_hold=True compact=True only %}{% endif %}

@@ -315,7 +315,8 @@ describe("persistent revocation gate", () => {
         const next = page();
         await directReplay(next, record);
         expect(writes).toHaveLength(0);
-        expect(checks).toBe(1);
+        // The list is fetched and applied all the same, but releases nothing (Refs #3358).
+        expect(checks).toBe(2);
         expect(await next.offlineStore.db.queue.count()).toBe(1);
         expect(await next.offlineStore.db.events.count()).toBe(1);
         await next.syncOrchestrator.requestSync("valid-retry");

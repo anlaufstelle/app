@@ -271,7 +271,7 @@
         try {
             const store = window.offlineStore;
             const counts = await Promise.all([
-                store.countOfflineClients(),
+                store.countOfflineClients({ stored: true }),
                 store.count("queue"),
                 store.count("drafts"),
                 store.count("events"),
@@ -328,7 +328,7 @@
 
     async function applyClientRevocations() {
         const empty = { purgedClients: 0, purgedQueueEntries: 0, purgedDrafts: 0 };
-        let marked = false;
+        let stateStored = false;
         let authKind = null;
         _storageFailure = true;
         _approval = null;
@@ -337,14 +337,23 @@
         try {
             const attempt = window.crypto.randomUUID();
             // Persist before fetching; interrupted checks leave replay suspended.
-            await db.meta.put({ key: REVOCATION_STATE_KEY, value: { pending: true, attempt } });
-            marked = true;
-            _storageFailure = false;
+            try {
+                await db.meta.put({ key: REVOCATION_STATE_KEY, value: { pending: true, attempt } });
+                stateStored = true;
+                _storageFailure = false;
+            } catch (_e) {
+                // Quota failures must not leave an earlier approval usable on reload.
+                // Only invalidate control metadata; encrypted work remains intact.
+                try { await db.meta.delete(REVOCATION_STATE_KEY); } catch (_ignored) {}
+            }
             await _notifyRevocationState();
+            // Refs #3358: also without a stored state, because the list only
+            // deletes. Its result then releases nothing.
             const result = await _applyClientRevocations();
             _authPending = result.status === "auth-pending";
             authKind = result.kind;
             if (result.status !== "ok") return result;
+            if (!stateStored) return { ...result, status: "error" };
             const released = await db.transaction("rw", db.meta, async () => {
                 const row = await db.meta.get(REVOCATION_STATE_KEY);
                 // An older concurrent success cannot release a newer failed check.
@@ -355,11 +364,6 @@
             if (released && run) _approval = { attempt, run };
             return released ? result : { status: "error", ...empty };
         } catch (_e) {
-            if (!marked) {
-                // Quota failures must not leave an earlier approval usable on reload.
-                // Only invalidate control metadata; encrypted work remains intact.
-                try { await db.meta.delete(REVOCATION_STATE_KEY); } catch (_ignored) {}
-            }
             return { status: "error", ...empty };
         } finally {
             // Every fresh check, including direct saves and conflict choices,

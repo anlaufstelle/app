@@ -3,6 +3,7 @@
 import re
 import uuid
 from contextlib import suppress
+from urllib.parse import quote
 
 import pytest
 from playwright.sync_api import expect
@@ -965,6 +966,86 @@ def test_bulk_take_offline_aborts_on_ratelimited_bundle_fetch(browser, base_url)
         assert count == 1, f"Nach dem 429 duerfen keine weiteren Personen genommen worden sein: {count}"
     finally:
         with suppress(Exception):
+            page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
+        context.close()
+
+
+def test_outdated_offline_copy_is_marked_and_can_be_taken_again(browser, base_url):
+    """Refs #3358: after an update that raises the bundle version, a stored copy cannot be opened
+    offline any more. While the server answers HTTP 429, the list says that it needs an update and
+    "take all" does not count it as offline; the offline record agrees. Afterwards it is taken again."""
+    context = browser.new_context(locale="de-DE")
+    page = context.new_page()
+    page.set_default_timeout(30000)
+    try:
+        page.goto(f"{base_url}/login/")
+        page.fill('input[name="username"]', "miriam")
+        page.fill('input[name="password"]', SEED_PASSWORD)
+        page.click('#login-form button[type="submit"]')
+        page.wait_for_url(lambda url: "/login/" not in url, timeout=10000)
+        page.goto(f"{base_url}/clients/", wait_until="domcontentloaded")
+        _wait_for_active_service_worker(page)
+        first = page.get_by_test_id("client-row").first
+        client_pk = first.get_attribute("data-pk")
+        pseudonym = first.get_attribute("data-pseudonym")
+
+        # A copy as the previous version stored it. The decision on persistent
+        # storage is stored as well, so that Firefox asks no question.
+        page.evaluate(
+            """async (pk) => {
+                const store = window.offlineStore;
+                await store.db.meta.put({ key: 'storagePersist', granted: false, ts: Date.now() });
+                const response = await fetch(`/api/v1/offline/bundle/client/${pk}/`, {
+                    headers: { Accept: 'application/json' },
+                });
+                const bundle = await response.json();
+                bundle.schema_version = store.BUNDLE_SCHEMA_VERSION - 1;
+                await store.saveClientBundle(bundle, response.headers.get('ETag'));
+            }""",
+            client_pk,
+        )
+
+        list_url = f"{base_url}/clients/?q={quote(pseudonym)}"
+        page.goto(list_url, wait_until="domcontentloaded")
+        row = page.locator(f'[data-testid="client-row"][data-pk="{client_pk}"]')
+        available = row.get_by_test_id("client-row-offline-badge")
+        outdated = row.get_by_test_id("client-row-offline-outdated-badge")
+        expect(outdated).to_be_visible()
+        expect(outdated).to_have_text("Aktualisierung nötig")
+        expect(available).to_be_hidden()
+
+        # Replaced in the page, because the active service worker hides requests from page.route.
+        page.evaluate(
+            """() => {
+                const send = window.fetch;
+                window.fetch = (url, options) => String(url).includes('/offline/bundle/client/')
+                    ? Promise.resolve(new Response('{}', { status: 429 }))
+                    : send(url, options);
+            }"""
+        )
+        page.get_by_test_id("bulk-take-offline-btn").click()
+        toast = page.get_by_test_id("client-offline-toast")
+        expect(toast).to_contain_text("Offline mitgenommen: 0.")
+        expect(toast).to_contain_text("später erneut versuchen")
+        expect(toast).not_to_contain_text("Bereits offline")
+        expect(outdated).to_be_visible()
+
+        page.context.set_offline(True)
+        page.goto(f"{base_url}/clients/{client_pk}/", wait_until="domcontentloaded")
+        expect(page.get_by_test_id("offline-not-available")).to_be_visible()
+
+        page.context.set_offline(False)
+        page.goto(list_url, wait_until="domcontentloaded")
+        page.get_by_test_id("bulk-take-offline-btn").click()
+        expect(available).to_be_visible()
+        expect(outdated).to_be_hidden()
+
+        page.context.set_offline(True)
+        page.goto(f"{base_url}/clients/{client_pk}/", wait_until="domcontentloaded")
+        expect(page.get_by_test_id("offline-pseudonym")).to_have_text(pseudonym)
+    finally:
+        with suppress(Exception):
+            page.context.set_offline(False)
             page.evaluate("async () => { if (window.offlineStore) await window.offlineStore.purgeAll(); }")
         context.close()
 

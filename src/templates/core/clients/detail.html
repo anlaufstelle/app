@@ -56,6 +56,11 @@
                     {# Refs #1326: Warnung, wenn das 48h-TTL bald abläuft. #}
                     <span x-show="expiryWarning" x-cloak class="ml-1 text-[12px] font-bold text-red-700" data-testid="offline-expiry-warning">{% trans "läuft bald ab" %}</span>
                 </span>
+                {# Refs #3358: stored, but not usable offline (old version, expired, other key). #}
+                <span x-show="needsUpdate" x-cloak
+                      class="inline-flex items-center px-2 py-0.5 rounded-full text-[12px] font-semibold bg-amber-100 text-amber-800 border border-amber-200"
+                      data-testid="offline-outdated-badge"
+                      title="{% trans 'Diese Offline-Kopie lässt sich ohne Netz nicht öffnen. Bitte erneut mitnehmen.' %}">{% trans "Offline-Kopie: Aktualisierung nötig" %}</span>
             </div>
         </div>
         {# Refs #1859 (B3): ``ml-auto`` haelt die Leiste auch dann rechtsbuendig, #}

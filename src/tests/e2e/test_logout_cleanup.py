@@ -80,7 +80,7 @@ def _seed_offline_client(page):
                 schema_version: 2,
             }});
             return {{
-                clients: await window.offlineStore.countOfflineClients(),
+                clients: await window.offlineStore.count('clients'),
                 cases: await window.offlineStore.count('cases'),
                 events: await window.offlineStore.count('events'),
             }};
@@ -178,7 +178,7 @@ def test_logout_empties_offline_client_store(browser, base_url):
                 const s = window.offlineStore;
                 if (!s) return false;
                 const [c, ca, e] = await Promise.all([
-                    s.countOfflineClients(),
+                    s.count('clients'),
                     s.count('cases'),
                     s.count('events'),
                 ]);

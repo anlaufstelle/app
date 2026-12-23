@@ -794,6 +794,27 @@ def test_custom_person_rows_keep_upstream_safety_badge_without_reason(
     assert 'data-testid="row-take-offline-btn"' in html
 
 
+@pytest.mark.parametrize("testid", ["client-row", "column-row"])
+def test_person_rows_of_both_tables_mark_an_outdated_offline_copy(
+    client, facility, assistant_user, client_identified, testid
+):
+    """Refs #3358: both tables carry the label and the person ID that "take all" reads."""
+    from tests.test_a11y_board_navigation import TreeParser, find
+
+    if testid == "column-row":
+        save_columns(facility, assistant_user, "clients", ["own:base:pseudonym"], preference_id=None, revision=0)
+    client.force_login(assistant_user)
+    root = TreeParser(client.get(reverse("core:client_list")).content.decode()).root
+
+    row = next(node for node in root.iter() if node.get("data-testid") == testid)
+    assert row.get("data-pk") == str(client_identified.pk)
+    assert row.get("x-data") == "clientRowOffline"
+    label = find(row, "data-testid", "client-row-offline-outdated-badge")
+    assert label.get("x-show") == "needsUpdate"
+    assert "Aktualisierung nötig" in "".join(label.itertext())
+    assert label.get("title") == "Diese Offline-Kopie lässt sich ohne Netz nicht öffnen. Bitte erneut mitnehmen."
+
+
 def test_custom_contact_view_queries_stay_bounded_to_page(facility, staff_user, doc_type_contact, sample_event):
     from django.db import connection
     from django.test.utils import CaptureQueriesContext

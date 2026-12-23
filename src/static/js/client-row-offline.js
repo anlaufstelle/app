@@ -63,6 +63,8 @@
 
         Alpine.data("clientRowOffline", () => ({
             isOffline: false,
+            // Refs #3358: a stored copy that cannot be opened offline any more.
+            needsUpdate: false,
             busy: false,
             _pk: "",
             _labelTake: "",
@@ -112,8 +114,10 @@
                 if (!window.offlineClient) return;
                 try {
                     this.isOffline = await window.offlineClient.isClientOffline(this._pk);
+                    this.needsUpdate = !this.isOffline && await window.offlineClient.isClientCopyOutdated(this._pk);
                 } catch (_e) {
                     this.isOffline = false;
+                    this.needsUpdate = false;
                 }
             },
             async toggleOffline() {
@@ -217,7 +221,8 @@
 
         // Refs #1326: Sammel-Mitnahme — alle aktuell gelisteten Personen offline
         // laden (bis zum MAX_OFFLINE_CLIENTS-Limit). Liest die pks aus den
-        // gerenderten Zeilen; bereits offline verfuegbare werden uebersprungen.
+        // gerenderten Zeilen; bereits offline verfuegbare werden uebersprungen,
+        // nicht mehr verwendbare Kopien erneut geholt (Refs #3358).
         Alpine.data("bulkOfflineTake", () => ({
             busy: false,
             _labelRatelimited: "",
@@ -243,11 +248,21 @@
                 this.busy = true;
                 try {
                     const pks = [];
-                    document.querySelectorAll('[data-testid="client-row"]').forEach((r) => {
+                    // Refs #3358: the table with a personal column selection has its own rows.
+                    document.querySelectorAll('[data-testid="client-row"], [data-testid="column-row"]').forEach((r) => {
                         if (r.dataset && r.dataset.pk) pks.push(r.dataset.pk);
                     });
                     let taken = 0;
                     let skipped = 0;
+                    // Refs #3358: renew outdated copies first. They may be taken
+                    // at the limit, and new persons must not use it up before.
+                    const outdated = [];
+                    const missing = [];
+                    for (const pk of pks) {
+                        if (await window.offlineClient.isClientOffline(pk)) skipped += 1;
+                        else if (await window.offlineClient.isClientCopyOutdated(pk)) outdated.push(pk);
+                        else missing.push(pk);
+                    }
                     let limited = false;
                     // Refs #1351/#1384: bulkOfflineTake bricht bei 429
                     // (Bundle-Rate-Limit, M3-Handoff) ab, statt die restliche
@@ -258,12 +273,8 @@
                     // der Hinweis erscheint hoechstens einmal in der Summary,
                     // nicht pro Person.
                     let persistDenied = false;
-                    for (const pk of pks) {
+                    for (const pk of outdated.concat(missing)) {
                         try {
-                            if (await window.offlineClient.isClientOffline(pk)) {
-                                skipped += 1;
-                                continue;
-                            }
                             const bundle = await window.offlineClient.takeClientOffline(pk);
                             if (bundle && bundle.persistDenied) persistDenied = true;
                             taken += 1;

@@ -69,14 +69,14 @@ function forbidden({ archived }) {
 describe("Archivierte Einrichtung — Offline-Bestand faellt", () => {
     it("purgt Bundles UND Sitzungsschluessel bei der markierten 403", async () => {
         await store.saveClientBundle(bundle("A", "Falke"));
-        expect(await store.countOfflineClients()).toBe(1);
+        expect(await store.count("clients")).toBe(1);
         expect(window.crypto_session.hasSessionKey()).toBe(true);
         global.fetch = vi.fn(async () => forbidden({ archived: true }));
 
         const result = await store.revalidateCachedClient("A");
 
         expect(result).toBe("archived");
-        expect(await store.countOfflineClients()).toBe(0);
+        expect(await store.count("clients")).toBe(0);
         // Der Kern des Befunds: ohne den Schluessel ist auch ein spaeter
         // hereingeholtes Chiffrat unlesbar.
         expect(window.crypto_session.hasSessionKey()).toBe(false);
@@ -89,7 +89,7 @@ describe("Archivierte Einrichtung — Offline-Bestand faellt", () => {
         const result = await store.revalidateCachedClient("A");
 
         expect(result).toBe("error");
-        expect(await store.countOfflineClients()).toBe(1);
+        expect(await store.count("clients")).toBe(1);
         expect(window.crypto_session.hasSessionKey()).toBe(true);
     });
 
@@ -100,7 +100,7 @@ describe("Archivierte Einrichtung — Offline-Bestand faellt", () => {
         const result = await store.revalidateCachedFacility();
 
         expect(result).toBe("archived");
-        expect(await store.countOfflineClients()).toBe(0);
+        expect(await store.count("clients")).toBe(0);
         expect(window.crypto_session.hasSessionKey()).toBe(false);
     });
 
@@ -115,7 +115,7 @@ describe("Archivierte Einrichtung — Offline-Bestand faellt", () => {
         // Nach dem ersten Treffer ist alles weg — ein zweiter Durchlauf liefe
         // gegen geloeschte Zeilen und holte im schlimmsten Fall neue.
         expect(global.fetch).toHaveBeenCalledTimes(1);
-        expect(await store.countOfflineClients()).toBe(0);
+        expect(await store.count("clients")).toBe(0);
     });
 
     it("purgt auch mit ungesyncten Edits — Sicherheit vor Datenerhalt", async () => {

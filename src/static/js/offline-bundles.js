@@ -573,8 +573,9 @@
         // (revalidateCachedClients) bzw. ein erneutes "Offline mitnehmen"
         // schreibt ohnehin ein frisches Bundle mit aktueller Version.
         if (_isSchemaMismatch(envelope.schemaVersion)) {
-            // A running request brings the current version (Refs #3349).
-            await removeOfflineClient(pk, { invalidate: false, expected: row });
+            // A running request brings the current version (Refs #3349), but
+            // must not restore an expired copy (Refs #3358).
+            await removeOfflineClient(pk, { invalidate: _isExpired(envelope.expiresAt), expected: row });
             return null;
         }
 
@@ -919,7 +920,8 @@
      * Rechteentzug/Loeschung (`revalidateCachedClient` bei 404/410,
      * F-10/#1110), (3) `purgeAll` (Logout), (4) der permanente
      * Decrypt-Fehler-Discard aus M1 (#1352). TTL-Ablauf und Re-Take gehoeren
-     * NICHT dazu.
+     * NICHT dazu, eine mit 404/410 abgelehnte Mitnahme ebenso wenig
+     * (`removeRefusedClient`, Refs #3358).
      *
      * Ohne `{force: true}` (Default) loescht diese Funktion daher nur die
      * `clients`-Row, alle `cases` des Klienten und NUR jene `events` mit
@@ -963,19 +965,99 @@
                 .filter((e) => !e.localStatus || e.localStatus === "clean")
                 .delete();
         }
-        if (invalidate) {
-            await db.meta.where("key").startsWith(_clientRequestPrefix(pk)).delete();
+        if (invalidate) await _deleteClientRequests(pk);
+    }
+
+    function _deleteClientRequests(pk) {
+        return db.meta.where("key").startsWith(_clientRequestPrefix(pk)).delete();
+    }
+
+    /*
+     * Refs #3358: waiting requests that are not about this person, as queue ID
+     * to ciphertext. A request belongs to the person if its address or content
+     * names the person or one of their contacts, tasks or cases. What cannot be
+     * read is left out and thereby counts as a change of the person.
+     */
+    async function _unrelatedRequests(pk) {
+        const queued = await db.queue.toArray();
+        if (!queued.length) return new Map();
+        const ids = [pk];
+        for (const table of [db.events, db.cases]) {
+            ids.push(...await table.where("clientPk").equals(pk).primaryKeys());
         }
+        const unrelated = new Map();
+        try {
+            const row = await db.clients.get(pk);
+            if (row) {
+                const envelope = await _crypto().decryptPayload(row.data, _aad("clients", pk));
+                ids.push(...(envelope.workitems || []).map((task) => task.pk));
+            }
+            for (const entry of queued) {
+                const request = await _crypto().decryptPayload(entry.data, _aad("queue", entry.id));
+                const text = (entry.url + JSON.stringify(request)).toLowerCase();
+                if (!ids.some((id) => text.includes(String(id).toLowerCase()))) unrelated.set(entry.id, entry.data.ct);
+            }
+        } catch (_e) {
+            // Undecided requests stay out of the map.
+        }
+        return unrelated;
+    }
+
+    /*
+     * Refs #3358: the server refused to hand out the person (HTTP 404/410 on a
+     * take). Removes the copy, unless a local change of the person still waits;
+     * then the copy stays as it is. The check and the removal share one
+     * transaction, so a change saved meanwhile in another tab is seen. Requests
+     * started earlier lose their markers in both cases and store nothing.
+     */
+    async function removeRefusedClient(pk) {
+        const unrelated = await _unrelatedRequests(pk);
+        await db.transaction("rw", [db.clients, db.cases, db.events, db.queue, db.meta], async () => {
+            await _deleteClientRequests(pk);
+            if (await _hasUnsyncedEvents(pk)) return;
+            const queued = await db.queue.toArray();
+            if (queued.some((entry) => unrelated.get(entry.id) !== entry.data.ct)) return;
+            await _removeClientRows(pk, false, false);
+        });
+    }
+
+    /*
+     * Refs #3358: whether a stored copy can be opened without a network, by the
+     * same checks as `getOfflineClient`, but without deleting anything.
+     * "outdated": old layout version, expired or encrypted with another key;
+     * only a new take helps. "locked": no key is loaded, signing in may be enough.
+     */
+    async function _copyState(row) {
+        let envelope;
+        try {
+            envelope = await _crypto().decryptPayload(row.data, _aad("clients", row.pk));
+        } catch (e) {
+            return _isTransientDecryptError(e) ? "locked" : "outdated";
+        }
+        return _isSchemaMismatch(envelope.schemaVersion) || _isExpired(envelope.expiresAt) ? "outdated" : "available";
+    }
+
+    async function _clientCopyState(pk) {
+        if (!(await allowsCachedClients())) return "missing";
+        const row = await db.clients.get(pk);
+        return row ? _copyState(row) : "missing";
     }
 
     async function isClientOffline(pk) {
-        if (!(await allowsCachedClients())) return false;
-        return (await db.clients.where("pk").equals(pk).count()) > 0;
+        return (await _clientCopyState(pk)) === "available";
     }
 
-    async function countOfflineClients() {
+    async function isClientCopyOutdated(pk) {
+        return (await _clientCopyState(pk)) === "outdated";
+    }
+
+    // `stored: true` also counts copies that cannot be opened any more. The
+    // revocation check needs them: they are still on the device (Refs #3358).
+    async function countOfflineClients({ stored = false } = {}) {
         if (!(await allowsCachedClients())) return 0;
-        return db.clients.count();
+        if (stored) return db.clients.count();
+        const states = await Promise.all((await db.clients.toArray()).map(_copyState));
+        return states.filter((state) => state === "available").length;
     }
 
     /*
@@ -1103,13 +1185,13 @@
      * Without a marker a new copy is not stored and gives "error", as when the
      * copy itself cannot be written.
      */
-    async function revalidateCachedClient(pk) {
-        return _revalidateWithRequest(pk, false);
+    async function revalidateCachedClient(pk, { storedOnly = false } = {}) {
+        return _revalidateWithRequest(pk, storedOnly);
     }
 
-    // The batch refreshes only copies that are still stored once the marker
-    // exists: a person removed while earlier persons were fetched stays
-    // removed ("missing", not counted).
+    // The batch and an open offline record (Refs #3358) refresh only copies
+    // that are still stored once the marker exists: a person removed in the
+    // meantime stays removed ("missing", not counted).
     async function _revalidateWithRequest(pk, storedOnly) {
         let request = null;
         try {
@@ -1453,10 +1535,14 @@
         listOfflineEventsAggregated: listOfflineEventsAggregated,
         listOfflineWorkItemsAggregated: listOfflineWorkItemsAggregated,
         removeOfflineClient: removeOfflineClient,
+        // Refs #3358 — a take was refused with HTTP 404/410
+        removeRefusedClient: removeRefusedClient,
         // Refs #3349 — request markers for person requests
         beginClientRequest: beginClientRequest,
         endClientRequest: endClientRequest,
         isClientOffline: isClientOffline,
+        // Refs #3358 — stored copy that has to be taken offline again
+        isClientCopyOutdated: isClientCopyOutdated,
         countOfflineClients: countOfflineClients,
         // F-10 (#1110) — Re-Validierung gegen den Server beim Online-Kontakt
         revalidateCachedClient: revalidateCachedClient,

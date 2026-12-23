@@ -75,6 +75,13 @@ steht.{% endcomment %}
                                   title="{% trans 'Lokal verfügbar' %}">
                                 {% trans "Offline" %}
                             </span>
+                            {# Refs #3358: stored, but not usable offline (old version, expired, other key). #}
+                            <span x-show="needsUpdate" x-cloak
+                                  class="inline-flex items-center px-1.5 py-0.5 rounded text-[12px] font-semibold bg-amber-100 text-amber-800 flex-shrink-0"
+                                  data-testid="client-row-offline-outdated-badge"
+                                  title="{% trans 'Diese Offline-Kopie lässt sich ohne Netz nicht öffnen. Bitte erneut mitnehmen.' %}">
+                                {% trans "Aktualisierung nötig" %}
+                            </span>
                             {% if client.pk in banned_client_ids %}
                             <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[12px] font-semibold bg-ban text-white flex-shrink-0"
                                   data-testid="client-row-ban-badge">{% trans "Hausverbot" %}</span>

@@ -1088,7 +1088,8 @@
             },
             // After a replay round, compare the stored copy with the server and
             // render again. The refresh also runs while unsent or conflicting
-            // records wait; it keeps them (Refs #3316).
+            // records wait; it keeps them (Refs #3316). A person removed in another
+            // tab stays removed (Refs #3358).
             async _reconcile() {
                 try {
                     if (
@@ -1096,7 +1097,7 @@
                         window.offlineStore &&
                         window.offlineStore.revalidateCachedClient
                     ) {
-                        await window.offlineStore.revalidateCachedClient(this._pk);
+                        await window.offlineStore.revalidateCachedClient(this._pk, { storedOnly: true });
                     }
                 } catch (_e) {
                     /* fail-open: Cache behalten */

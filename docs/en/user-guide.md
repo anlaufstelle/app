@@ -1144,7 +1144,7 @@ The task creation form at `/workitems/new/` offers locally prepared document typ
 
 “Last contact” in the person list and offline bundle, and the ordering of person suggestions, use only contacts that are not deleted and whose document type is visible to the current role. With no visible contact the value is empty. Contacts older than the bundle event list’s 90-day window still count toward this value.
 
-People in the trash and inactive or already anonymized people cannot be fetched again as offline bundles, including conditional requests. A pending deletion request alone does not block fetching; restoring a person who remains active permits it again.
+People in the trash and inactive or already anonymized people cannot be fetched again as offline bundles, including conditional requests. A pending deletion request alone does not block fetching; restoring a person who remains active permits it again. If the server refuses to provide a person who is no longer available, the application removes an existing copy from the device at once. While changes for that person are still waiting to be transferred, the copy and the changes are kept for the time being.
 
 **Demo entry** (#2511): After “Start demo”, only demo mode (`DEMO_MODE`) derives the offline key from the publicly known demo password and the account-specific server salt; the absolute maximum lifetime also applies here. When starting the demo or switching facility or role, the server requests clearing of old browser storage via `Clear-Site-Data` as before; the destination page then derives the new key. If the account password differs, the start is rejected with a visible error before that clearing; salt-fetch or derivation failures are also displayed. If navigation interrupts preparation, the next authenticated page retries it; no demo restart is needed for this. An existing valid key is confirmed without deriving it again or extending its lifetime. The account password is never reset by this flow. Demo data is synthetic; the known password offers no confidentiality against other demo visitors.
 
@@ -1158,7 +1158,9 @@ For assignments without a reliable internet connection -- for example, outreach 
 
 1. Open the person list.
 2. For each person you want to take along, tap the offline-toggle button in the **Offline** column of the person list -- or, on the person's detail page, tap **Take offline**. Pseudonym, master data, and the most recent events are then encrypted and loaded onto your device for offline use; an **Available locally** badge confirms it. Up to 20 people at a time.
-3. An overview of your taken-along people is available any time under **"People"** (`/clients/`) -- this view also works offline (see below).
+   **Take all offline** above the list takes the listed people along in one go and skips only those whose copy can be used without a network.
+3. Watch for the **Update needed** label: the stored copy of this person cannot be opened without a network, for example after an application update or once the 48 hours have passed. Take the person offline again. This also works when 20 people are already taken along; changes not yet transferred are kept. If the application reports a rate limit, the label stays until a later attempt succeeds.
+4. An overview of your taken-along people is available any time under **"People"** (`/clients/`) -- this view also works offline (see below).
 
 **During the assignment (offline):**
 
@@ -1485,5 +1487,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: b588bc5faf4cab6698c72071b6ad35965d37ff04 -->
+<!-- source-hash: f0932a87bc3243cdae15e6d38aaafc8bb04658c6 -->
 <!-- translation-date: 2026-12-22 -->

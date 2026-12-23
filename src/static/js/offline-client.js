@@ -5,6 +5,7 @@
  *   - takeClientOffline(pk): fetch server bundle, save it encrypted.
  *   - removeClientFromOffline(pk): drop all locally cached records.
  *   - isClientOffline(pk): boolean (for UI badges).
+ *   - isClientCopyOutdated(pk): boolean, a stored copy has to be taken again.
  *   - getLocallyCachedClients(): list of {pk, lastSynced} for the banner, or
  *     null when the local store cannot be read.
  *
@@ -51,12 +52,30 @@
         }
     }
 
+    // Refs #3358: HTTP 404 and 410 say that the person may no longer be on the
+    // device. A 404 of a switched off module says nothing about the person.
+    async function _dropRefused(store, clientPk, response) {
+        if (response.status !== 404 && response.status !== 410) return;
+        if (response.headers.get("X-Offline-Module-Disabled") === "clients") return;
+        try {
+            await store.removeRefusedClient(clientPk);
+        } catch (error) {
+            // eslint-disable-next-line no-console
+            console.warn("[offline-client] refused copy not removed", error);
+        }
+        await _emitCountEvent();
+    }
+
     async function _fetchAndStore(store, clientPk) {
-        const currentCount = await store.countOfflineClients();
-        const already = await store.isClientOffline(clientPk);
         // Refs #1828: das Limit lebt nur noch in offline-store.js
         // (window.offlineStore.MAX_OFFLINE_CLIENTS) statt als zweite Kopie hier.
-        if (!already && currentCount >= store.MAX_OFFLINE_CLIENTS) {
+        // Refs #3358: the limit counts available copies and applies to new
+        // persons only; a stored copy can be taken again, outdated or not.
+        if (
+            (await store.countOfflineClients()) >= store.MAX_OFFLINE_CLIENTS &&
+            !(await store.isClientOffline(clientPk)) &&
+            !(await store.isClientCopyOutdated(clientPk))
+        ) {
             const err = new Error(
                 "Offline-Cache-Limit erreicht (" + store.MAX_OFFLINE_CLIENTS + " Klientel)."
             );
@@ -85,6 +104,7 @@
                 headers: headers,
             });
             if (!response.ok) {
+                await _dropRefused(store, clientPk, response);
                 const err = new Error("BundleFetchFailed:" + response.status);
                 err.name = "BundleFetchError";
                 err.status = response.status;
@@ -169,6 +189,15 @@
         }
     }
 
+    // Like isClientOffline: an unreadable store claims nothing.
+    async function isClientCopyOutdated(clientPk) {
+        try {
+            return await _store().isClientCopyOutdated(clientPk);
+        } catch (_e) {
+            return false;
+        }
+    }
+
     async function getOfflineClient(clientPk, includeStatus = false) {
         return _store().getOfflineClient(clientPk, includeStatus);
     }
@@ -196,11 +225,14 @@
     } else {
         refreshCountBadge();
     }
+    // A finished sync may have renewed or removed copies (Refs #3358).
+    window.addEventListener("offline-sync-finished", refreshCountBadge);
 
     window.offlineClient = {
         takeClientOffline: takeClientOffline,
         removeClientFromOffline: removeClientFromOffline,
         isClientOffline: isClientOffline,
+        isClientCopyOutdated: isClientCopyOutdated,
         getOfflineClient: getOfflineClient,
         getLocallyCachedClients: getLocallyCachedClients,
         refreshCountBadge: refreshCountBadge,

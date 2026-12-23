@@ -141,6 +141,16 @@ async function storeLocalChanges(w) {
     });
 }
 
+function openRecordView(w) {
+    let create;
+    w.Alpine = { data: (_name, factory) => { create = factory; } };
+    for (const name of ["offline-form-fields", "offline-client-view"]) {
+        w.eval(readFileSync(`src/static/js/${name}.js`, "utf8"));
+    }
+    w.document.dispatchEvent(new w.Event("alpine:init"));
+    return Object.assign(create(), { _pk: PERSON });
+}
+
 beforeEach(() => {
     Dexie.dependencies.indexedDB = new IDBFactory();
     Dexie.dependencies.IDBKeyRange = IDBKeyRange;
@@ -578,6 +588,22 @@ describe("further invalidations", () => {
         await expectFreshTakeStores(b);
     });
 
+    // Refs #3358: an old layout alone keeps a running request valid, an expiry does not.
+    it("an answer requested before a copy of an old version expired does not restore the person (two tabs)", async () => {
+        const [a, b] = await tabs("two tabs");
+        const start = Date.now();
+        const old = bundle(a, { at: start - 49 * HOUR, title: "Stored" });
+        await a.offlineStore.saveClientBundle({ ...old, schema_version: old.schema_version - 1 }, '"stored"');
+        const late = await startLate(a, "take");
+
+        expect(await b.offlineStore.getOfflineClient(PERSON)).toBeNull();
+        late.answer.resolve(reply(200, bundle(a, { at: start, title: "Late" }), '"late"'));
+        await late.run;
+
+        await expectPersonGone(a);
+        await expectFreshTakeStores(b);
+    });
+
     it("an answer requested before a new key made the copy unreadable is not stored (two tabs)", async () => {
         const [a, b] = await tabs("two tabs");
         const start = Date.now();
@@ -710,6 +736,291 @@ describe("copies changed during a run", () => {
     });
 });
 
+// Refs #3358: HTTP 404 and 410 on a take remove the stored copy, unless changes
+// for the person still wait on the device.
+describe("a refused take", () => {
+    const OTHER = "77777777-7777-4777-8777-777777777777";
+    const forOther = (w) => {
+        const copy = bundle(w, { at: Date.now() - HOUR, title: "Other" });
+        return { ...copy, client: { ...copy.client, pk: OTHER }, events: [], workitems: [] };
+    };
+    const storePerson = (w) =>
+        w.offlineStore.saveClientBundle(bundle(w, { at: Date.now() - HOUR, title: "Stored" }), '"stored"');
+    const tables = (w) => Promise.all(
+        ["clients", "cases", "events", "queue"].map((name) => w.offlineStore.db[name].toArray()));
+    const enqueue = (w, url, body) => w.offlineStore.putEncrypted("queue", {
+        url, createdAt: Date.now(), attempts: 0, retryAfter: 0, data: { method: "POST", body, headers: {} },
+    });
+    async function refuse(w, status = 404, headers = {}) {
+        w.fetch.mockResolvedValueOnce(reply(status, null, null, headers));
+        const failure = await w.offlineClient.takeClientOffline(PERSON).catch((error) => error);
+        expect(failure).toMatchObject({ name: "BundleFetchError", status });
+    }
+
+    it.each([404, 410])("HTTP %s removes the copy at once and reports the new count", async (status) => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        await a.offlineStore.saveClientBundle(forOther(a), '"other"');
+        const counts = [];
+        a.addEventListener("offline-clients-count", (event) => counts.push(event.detail.count));
+
+        await refuse(a, status);
+
+        expect(await stored(a)).toEqual({ client: undefined, events: [] });
+        expect(await a.offlineStore.isClientOffline(OTHER)).toBe(true);
+        expect(counts).toEqual([1]);
+    });
+
+    it.each([401, 403, 429, 500])("HTTP %s keeps the copy", async (status) => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        const before = await tables(a);
+
+        await refuse(a, status);
+
+        expect(await tables(a)).toEqual(before);
+    });
+
+    it("HTTP 404 of a switched off module says nothing about the person", async () => {
+        const [a, b] = await tabs("two tabs");
+        await storePerson(a);
+        const before = await tables(a);
+        const running = await b.offlineStore.beginClientRequest(PERSON);
+
+        await refuse(a, 404, { "x-offline-module-disabled": "clients" });
+
+        expect(await tables(a)).toEqual(before);
+        expect(await b.offlineStore.db.meta.get(running)).toBeDefined();
+    });
+
+    it.each([404, 410])("HTTP %s changes nothing while local changes wait", async (status) => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        await storeLocalChanges(a);
+        const before = await tables(a);
+
+        await refuse(a, status);
+
+        expect(await tables(a)).toEqual(before);
+    });
+
+    it.each(["conflict", "dead"])("a local change in state %s counts as waiting", async (localStatus) => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        await a.offlineStore.saveOfflineEdit({
+            pk: EVENT, clientPk: PERSON, localStatus, data: { formData: { note: "local" } },
+        });
+
+        await refuse(a);
+
+        expect(await a.offlineStore.isClientOffline(PERSON)).toBe(true);
+    });
+
+    it.each([
+        ["a new contact of the person", "/events/new/", `client=${PERSON}`],
+        ["an edited contact of the person", `/events/${EVENT}/edit/`, "note=local"],
+        ["the status of a task of the person", `/partials/workitems/${TASK}/status/`, "status=done"],
+    ])("a waiting request keeps the copy: %s", async (_case, url, body) => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        await enqueue(a, url, body);
+        const before = await tables(a);
+
+        await refuse(a);
+
+        expect(await tables(a)).toEqual(before);
+    });
+
+    it("a waiting request of another person does not keep the copy", async () => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        await enqueue(a, "/events/new/", `client=${OTHER}`);
+
+        await refuse(a);
+
+        expect((await stored(a)).client).toBeUndefined();
+        expect(await a.offlineStore.db.queue.count()).toBe(1);
+    });
+
+    it.each(["edit", "request"])("a change saved in another tab right before the removal is seen (%s)", async (kind) => {
+        const [a, b] = await tabs("two tabs");
+        await storePerson(a);
+        const db = a.offlineStore.db;
+        const transaction = db.transaction.bind(db);
+        const seen = [];
+        vi.spyOn(db, "transaction").mockImplementation(async (...args) => {
+            // Only the removal opens the events table for writing here.
+            const names = args.slice(1, -1).flat().map((table) => table.name);
+            if (names.includes("events") && !seen.length) {
+                seen.push(true);
+                if (kind === "edit") await storeLocalChanges(b);
+                else await enqueue(b, "/events/new/", `client=${PERSON}`);
+            }
+            return transaction(...args);
+        });
+
+        await refuse(a);
+
+        expect(seen).toEqual([true]);
+        expect(await b.offlineStore.isClientOffline(PERSON)).toBe(true);
+        expect(await b.offlineStore.db[kind === "edit" ? "events" : "queue"].count()).toBe(kind === "edit" ? 2 : 1);
+    });
+
+    it.each([
+        [404, "without", null],
+        [410, "without", null],
+        [404, "with", ["Stored"]],
+        [410, "with", ["Stored"]],
+    ])("after HTTP %s a take started before in another tab stores nothing (%s local changes)", async (status, changes, kept) => {
+        const [a, b] = await tabs("two tabs");
+        await storePerson(a);
+        if (changes === "with") await storeLocalChanges(a);
+        const late = await startLate(a, "take");
+
+        await refuse(b, status);
+        // The discarded take asks once more and is refused as well.
+        a.fetch.mockResolvedValueOnce(reply(status));
+        late.answer.resolve(reply(200, bundle(a, { at: Date.now(), title: "Late" }), '"late"'));
+
+        expect(await late.run).toMatchObject({ name: "BundleFetchError", status });
+        const person = await b.offlineStore.getOfflineClient(PERSON);
+        expect(person && person.workitems.filter((task) => task.localStatus === "clean").map((task) => task.title)).toEqual(kept);
+        expect(await b.offlineStore.db.events.where("localStatus").notEqual("clean").count()).toBe(kept ? 2 : 0);
+    });
+
+    it("a running take of another person stays valid", async () => {
+        const [a, b] = await tabs("two tabs");
+        const other = await a.offlineStore.beginClientRequest(OTHER);
+
+        await refuse(b);
+
+        expect((await a.offlineStore.saveClientBundle(forOther(a), '"other"', other)).stored).toBe(true);
+    });
+});
+
+// Refs #3358: which running requests an invalidation leaves valid (guards).
+describe("requests that stay valid", () => {
+    const OTHER = "77777777-7777-4777-8777-777777777777";
+
+    it("a copy of an old version removed on reading keeps a running take valid (two tabs)", async () => {
+        const [a, b] = await tabs("two tabs");
+        const start = Date.now();
+        const old = bundle(a, { at: start - HOUR, title: "Stored" });
+        await a.offlineStore.saveClientBundle({ ...old, schema_version: old.schema_version - 1 }, '"stored"');
+        const late = await startLate(a, "take");
+
+        expect(await b.offlineStore.getOfflineClient(PERSON)).toBeNull();
+        expect(await b.offlineStore.db.clients.get(PERSON)).toBeUndefined();
+        late.answer.resolve(reply(200, bundle(a, { at: start, title: "Late" }), '"late"'));
+        await late.run;
+
+        expect(a.fetch).toHaveBeenCalledTimes(1);
+        const person = await b.offlineStore.getOfflineClient(PERSON);
+        expect(person.workitems.map((task) => task.title)).toEqual(["Late"]);
+    });
+
+    it.each([
+        ["HTTP 404", async (w) => {
+            w.fetch.mockResolvedValueOnce(reply(404));
+            await w.offlineStore.revalidateCachedClient(PERSON);
+        }],
+        ["the revocation list", async (w) => {
+            w.fetch.mockResolvedValueOnce(reply(200, {
+                revocations: [PERSON], server_time: new Date().toISOString(), retention_seconds: 345600,
+            }));
+            await w.offlineStore.applyClientRevocations();
+        }],
+        ["removal by the user", (w) => w.offlineClient.removeClientFromOffline(PERSON)],
+        ["the expiry cleanup", (w) => w.offlineStore.purgeExpired(Date.now() + 47.5 * HOUR)],
+    ])("%s invalidates only requests for the person concerned", async (reason, invalidate) => {
+        const [a, b] = await tabs("two tabs");
+        await a.offlineStore.saveClientBundle(bundle(a, { at: Date.now() - HOUR, title: "Stored" }), '"stored"');
+        const own = await a.offlineStore.beginClientRequest(PERSON);
+        const other = await a.offlineStore.beginClientRequest(OTHER);
+        if (reason === "the expiry cleanup") {
+            // The cleanup runs with a later clock; keep both markers younger than an hour.
+            for (const key of [own, other]) {
+                await a.offlineStore.db.meta.update(key, { value: { startedAt: Date.now() + 47.5 * HOUR } });
+            }
+        }
+
+        await invalidate(b);
+
+        expect(await a.offlineStore.db.clients.get(PERSON)).toBeUndefined();
+        const left = (await a.offlineStore.db.meta.toArray()).map((row) => row.key);
+        expect(left).not.toContain(own);
+        expect(left).toContain(other);
+    });
+
+    it("a late answer after the module was switched off shows no person", async () => {
+        const [a] = await tabs("same tab");
+        const start = Date.now();
+        await a.offlineStore.saveClientBundle(bundle(a, { at: start - HOUR, title: "Stored" }), '"stored"');
+        const late = await startLate(a, "take");
+        a.fetch.mockResolvedValueOnce(reply(404, null, null, { "x-offline-module-disabled": "clients" }));
+        expect(await a.offlineStore.revalidateCachedClient(PERSON)).toBe("module-disabled");
+
+        late.answer.resolve(reply(200, bundle(a, { at: start, title: "Late" }), '"late"'));
+        await late.run;
+
+        expect(await a.offlineStore.getOfflineClient(PERSON, true)).toEqual({ unavailableReason: "module_disabled" });
+        expect(await a.offlineStore.isClientOffline(PERSON)).toBe(false);
+        expect(await a.offlineStore.countOfflineClients()).toBe(0);
+    });
+
+    // An answer written between the two steps would otherwise survive the wipe.
+    it("the wipe empties the request markers before the persons", async () => {
+        const [a] = await tabs("same tab");
+        await a.offlineStore.saveClientBundle(bundle(a, { at: Date.now() - HOUR, title: "Stored" }), '"stored"');
+        await a.offlineStore.beginClientRequest(PERSON);
+        const cleared = [];
+        // Dexie empties tables with a delete hook, like the persons, row by row.
+        for (const method of ["clear", "delete"]) {
+            const original = FDBObjectStore.prototype[method];
+            vi.spyOn(FDBObjectStore.prototype, method).mockImplementation(function (...args) {
+                cleared.push(this.name);
+                return original.apply(this, args);
+            });
+        }
+
+        await a.offlineStore.purgeAll();
+
+        expect(cleared).toEqual(expect.arrayContaining(["meta", "clients"]));
+        expect(cleared.indexOf("meta")).toBeLessThan(cleared.indexOf("clients"));
+        expect(await a.offlineStore.db.meta.count()).toBe(0);
+        expect(await a.offlineStore.db.clients.count()).toBe(0);
+    });
+});
+
+// Refs #3358: an open offline record compares its person with the server after
+// every synchronization.
+describe("an open offline record", () => {
+    it("does not store a person again that another tab removed", async () => {
+        const [a, b] = await tabs("two tabs");
+        await a.offlineStore.saveClientBundle(bundle(a, { at: Date.now() - HOUR, title: "Stored" }), '"stored"');
+        const view = openRecordView(a);
+        a.fetch.mockImplementation(async () => reply(200, bundle(a, { at: Date.now(), title: "Again" }), '"again"'));
+
+        await b.offlineClient.removeClientFromOffline(PERSON);
+        await view._reconcile();
+
+        await expectPersonGone(a);
+        expect(a.fetch).not.toHaveBeenCalled();
+    });
+
+    it("still refreshes a stored person (guard)", async () => {
+        const [a] = await tabs("same tab");
+        await a.offlineStore.saveClientBundle(bundle(a, { at: Date.now() - HOUR, title: "Stored" }), '"stored"');
+        const view = openRecordView(a);
+        a.fetch.mockResolvedValueOnce(reply(200, bundle(a, { at: Date.now(), title: "Refreshed" }), '"refreshed"'));
+
+        await view._reconcile();
+
+        const person = await a.offlineStore.getOfflineClient(PERSON);
+        expect(person.workitems.map((task) => task.title)).toEqual(["Refreshed"]);
+    });
+});
+
 // Every write aborts its transaction with QuotaExceededError, deletes still pass.
 describe("a device without free storage", () => {
     const SECOND = "77777777-7777-4777-8777-777777777777";
@@ -742,16 +1053,6 @@ describe("a device without free storage", () => {
     const revocations = (list) => reply(200, {
         revocations: list, server_time: new Date().toISOString(), retention_seconds: 345600,
     });
-
-    function openRecordView(w) {
-        let create;
-        w.Alpine = { data: (_name, factory) => { create = factory; } };
-        for (const name of ["offline-form-fields", "offline-client-view"]) {
-            w.eval(readFileSync(`src/static/js/${name}.js`, "utf8"));
-        }
-        w.document.dispatchEvent(new w.Event("alpine:init"));
-        return Object.assign(create(), { _pk: PERSON });
-    }
 
     it.each(["every database", "the offline database"])("an open offline record is removed on HTTP 404 (writes fail in %s)", async (scope) => {
         const [a] = await tabs("same tab");
@@ -878,6 +1179,18 @@ describe("a device without free storage", () => {
         expect(await titles(a)).toEqual(["Stored"]);
     });
 
+    it("a refused take removes the person", async () => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        a.fetch.mockResolvedValueOnce(reply(404));
+        const free = fillStorage(a.offlineStore.db.name);
+
+        await a.offlineClient.takeClientOffline(PERSON).catch(() => {});
+        free();
+
+        await expectPersonGone(a);
+    });
+
     it("a take still asks the server and reports its refusal", async () => {
         const [a] = await tabs("same tab");
         a.fetch.mockImplementation(async () => reply(429));
@@ -939,6 +1252,38 @@ describe("a device without free storage", () => {
         free();
 
         expect(await stored(a)).toEqual({ client: undefined, events: [] });
+    });
+
+    // Refs #3358: the check cannot store its own state, but still asks.
+    it.each(["every database", "the offline database"])("a revocation list deletes the person and unsent changes when the storage was full before (%s)", async (scope) => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        await storeLocalChanges(a);
+        const signals = [];
+        a.addEventListener("offline-client-revocations-applied", (event) => signals.push(event.detail.purgedClients));
+        a.fetch.mockResolvedValueOnce(revocations([PERSON]));
+        const free = fillStorage(scope === "every database" ? null : a.offlineStore.db.name);
+
+        const result = await a.offlineStore.applyClientRevocations();
+        free();
+
+        expect(await stored(a)).toEqual({ client: undefined, events: [] });
+        // The check itself stays open: nothing may be sent on its result.
+        expect(result).toMatchObject({ status: "error", purgedClients: 1 });
+        expect(await a.offlineStore.isRevocationPending()).toBe(true);
+        expect(signals).toEqual([1]);
+    });
+
+    it("a revocation check on a full device reports a rate limit as such", async () => {
+        const [a] = await tabs("same tab");
+        await storePerson(a);
+        a.fetch.mockResolvedValueOnce(reply(429));
+        const free = fillStorage(a.offlineStore.db.name);
+
+        expect((await a.offlineStore.applyClientRevocations()).status).toBe("ratelimited");
+        free();
+
+        expect(await titles(a)).toEqual(["Stored"]);
     });
 
     // The check stores its own state before it asks (Refs #2528); storage that

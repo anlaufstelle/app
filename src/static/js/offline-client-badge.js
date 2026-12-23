@@ -32,6 +32,8 @@
     document.addEventListener("alpine:init", () => {
         Alpine.data("offlineClientBadge", () => ({
             isOffline: false,
+            // Refs #3358: a stored copy that cannot be opened offline any more.
+            needsUpdate: false,
             busy: false,
             message: "",
             messageType: "info",
@@ -98,6 +100,7 @@
                 if (!window.offlineClient) return;
                 try {
                     this.isOffline = await window.offlineClient.isClientOffline(this._pk);
+                    this.needsUpdate = !this.isOffline && await window.offlineClient.isClientCopyOutdated(this._pk);
                     this.expiresAtDisplay = "";
                     this.expiryWarning = false;
                     if (this.isOffline) {
@@ -116,6 +119,7 @@
                     }
                 } catch (_e) {
                     this.isOffline = false;
+                    this.needsUpdate = false;
                 }
             },
             async toggleOffline() {

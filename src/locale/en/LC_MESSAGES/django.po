@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 11:01+0100\n"
+"POT-Creation-Date: 2026-12-22 16:13+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -6302,6 +6302,21 @@ msgstr ""
 #, python-brace-format
 msgid "{count} lokale Änderungen beibehalten."
 msgstr "{count} local changes kept."
+
+#: src/templates/components/_list_column_controls.html
+#: src/templates/core/clients/partials/table.html
+msgid "Aktualisierung nötig"
+msgstr "Update needed"
+
+#: src/templates/core/clients/detail.html
+msgid "Offline-Kopie: Aktualisierung nötig"
+msgstr "Offline copy: update needed"
+
+#: src/templates/components/_list_column_controls.html
+#: src/templates/core/clients/detail.html
+#: src/templates/core/clients/partials/table.html
+msgid "Diese Offline-Kopie lässt sich ohne Netz nicht öffnen. Bitte erneut mitnehmen."
+msgstr "This offline copy cannot be opened without a network. Please take it offline again."
 
 #: src/templates/core/clients/detail.html:37
 #: src/templates/core/clients/partials/table.html:45

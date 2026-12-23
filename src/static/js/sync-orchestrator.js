@@ -383,7 +383,7 @@
             const store = window.offlineStore;
             if (!store || typeof store.applyClientRevocations !== "function") return;
             const counts = await Promise.all([
-                store.countOfflineClients(),
+                store.countOfflineClients({ stored: true }),
                 store.count("queue"),
                 store.count("drafts"),
                 store.count("events"),

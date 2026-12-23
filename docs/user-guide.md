@@ -1147,7 +1147,7 @@ In der Aufgabenanlage unter `/workitems/new/` sind die lokal vorbereiteten Dokum
 
 „Letzter Kontakt“ in Personenliste und Offline-Bundle sowie die Reihenfolge der Personenauswahl berücksichtigen nur nicht gelöschte Kontakte, deren Dokumentationstyp für die eigene Rolle sichtbar ist. Ohne sichtbaren Kontakt bleibt der Wert leer. Auch Kontakte vor dem 90-Tage-Fenster der Bundle-Ereignisliste zählen für diesen Wert.
 
-Personen im Papierkorb sowie inaktive oder bereits anonymisierte Personen können nicht erneut als Offline-Bundle abgerufen werden, auch nicht mit einer bedingten Anfrage. Ein offener Löschantrag allein sperrt den Abruf nicht; nach Wiederherstellung einer weiterhin aktiven Person ist er wieder möglich.
+Personen im Papierkorb sowie inaktive oder bereits anonymisierte Personen können nicht erneut als Offline-Bundle abgerufen werden, auch nicht mit einer bedingten Anfrage. Ein offener Löschantrag allein sperrt den Abruf nicht; nach Wiederherstellung einer weiterhin aktiven Person ist er wieder möglich. Lehnt der Server die Mitnahme ab, weil die Person nicht mehr verfügbar ist, entfernt die Anwendung eine auf dem Gerät vorhandene Kopie sofort. Warten zu dieser Person noch nicht übertragene Änderungen, bleiben Kopie und Änderungen zunächst erhalten.
 
 **Demo-Einstieg** (#2511): Nach „Demo starten“ wird nur im Demo-Modus (`DEMO_MODE`) der Offline-Schlüssel aus dem öffentlich bekannten Demo-Passwort und dem kontospezifischen Server-Salt abgeleitet; die absolute Höchstdauer gilt auch hier. Beim Start sowie beim Bereichs- und Rollenwechsel fordert der Server per `Clear-Site-Data` die Löschung des alten Browserspeichers an; die Zielseite leitet danach den neuen Schlüssel ab. Bei einem abweichenden Kontopasswort wird der Start vor dieser Löschung mit einem sichtbaren Fehler abgewiesen; Fehler beim Salt-Abruf oder bei der Ableitung erscheinen ebenfalls sichtbar. Wird die Vorbereitung durch einen Seitenwechsel unterbrochen, versucht die nächste angemeldete Seite sie erneut; ein Demo-Neustart ist dafür nicht nötig. Ein bereits vorhandener gültiger Schlüssel wird bestätigt, ohne ihn neu abzuleiten oder seine Laufzeit zu verlängern. Das Kontopasswort wird dabei nicht zurückgesetzt. Die Demo enthält synthetische Daten; das bekannte Passwort bietet keine Vertraulichkeit gegenüber anderen Demo-Besuchern.
 
@@ -1161,7 +1161,9 @@ Für Einsätze ohne verlässliche Internetverbindung — etwa bei aufsuchender A
 
 1. Öffnen Sie die Personenliste.
 2. Tippen Sie bei jeder gewünschten Person in der Spalte **„Offline"** auf **„Mitnehmen"** — oder auf der Detailseite der Person auf **„Offline mitnehmen"**. Pseudonym, Stammdaten und die letzten Ereignisse werden dann verschlüsselt für die Offline-Nutzung auf Ihr Gerät geladen; ein Badge **„Lokal verfügbar"** bestätigt es. Maximal 20 Personen gleichzeitig.
-3. Eine Übersicht über Ihre mitgenommenen Personen finden Sie jederzeit unter **„Personen"** (`/clients/`) — diese Ansicht funktioniert auch offline (siehe unten).
+   **„Alle offline mitnehmen"** über der Liste nimmt die angezeigten Personen auf einmal mit und überspringt nur die, deren Kopie ohne Netz nutzbar ist.
+3. Achten Sie auf die Kennzeichnung **„Aktualisierung nötig"**: Die gespeicherte Kopie dieser Person lässt sich ohne Netz nicht öffnen, etwa nach einem Update der Anwendung oder nach Ablauf der 48 Stunden. Nehmen Sie die Person erneut mit. Das geht auch, wenn bereits 20 Personen mitgenommen sind; noch nicht übertragene Änderungen bleiben erhalten. Meldet die Anwendung ein Rate-Limit, bleibt die Kennzeichnung stehen, bis ein späterer Versuch gelingt.
+4. Eine Übersicht über Ihre mitgenommenen Personen finden Sie jederzeit unter **„Personen"** (`/clients/`) — diese Ansicht funktioniert auch offline (siehe unten).
 
 **Während des Einsatzes (offline):**
 

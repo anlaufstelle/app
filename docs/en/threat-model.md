@@ -21,6 +21,8 @@ The endpoint guard recursively walks the active URL resolver at runtime for POST
 
 Person/case/episode/task standard fields are encrypted according to field configuration; all shipped packages enable encryption for these fields. Pseudonyms, titles, goal descriptions, reasons and unencrypted event notes remain plaintext. Online guidance asks users to keep person pseudonyms and case/episode/task titles short, without real names or GDPR Art. 9 data. It is no content validator. Event-only free-text review provides no blanket assurance about sensitive text.
 
+On the device, the offline copy encrypts all values and free text. Ordering data stays unencrypted: `pk`, `clientPk`, `lastSynced`, `etag`, `generatedAt` (server time of the copy) and `localStatus`; markers of running person requests with person ID and start time, deleted at the latest by the cleanup after one hour; `url`, `createdAt` and `retryAfter` of the send queue; `formKey` and `updatedAt` of drafts. This residual risk is accepted deliberately ([ADR-022](../adr/022-offline-snapshot-keys.md)).
+
 ## Structured contact, person and case field filters
 
 Structured filters use active, assigned, unencrypted fields with `is_filterable=True` of a visible active type within the role's sensitivity limit. SQL eligibility and JSON type checks apply in the same statement. Ordinary invalid/forbidden URL parameters are discarded alike. Person/case contact blocks require all conditions on the same directly assigned live, visible contact via `Exists`. Contact field filters alone have no audit; person/case conditions or a used contact block produce `LIST_FIELD_FILTER` per normalized session state (last 256 states), without values or record IDs. Ban shortcuts use the banner rule. The Contacts filter and Timeline link require visibility of all active ban types; the People filter and row markers show the safety status when an active ban type exists, even without type read permission. Contents and reasons remain protected. Display, indexing and filtering are independent switches; permissions still apply. Authorized users can infer values even when read display is disabled. Filter URLs contain values and must stay out of access logs. See [ADR-052](adr/052-strukturierte-feldfilter.md).
@@ -47,5 +49,5 @@ Quick exit and the opt-in privacy screen apply while the facility has shoulder-s
 
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 9bdbc126b8bf6bb5844cfba671d8a74601a01421 -->
-<!-- translation-date: 2026-12-20 -->
+<!-- source-hash: 5ab6f7d382d954ae5866e2b3d1aecfa2372bd553 -->
+<!-- translation-date: 2026-12-22 -->
