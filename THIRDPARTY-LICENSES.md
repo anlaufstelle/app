@@ -48,7 +48,7 @@ The full per-package inventory is **not** committed because it changes with
 every dependency bump and would cause PR churn. Regenerate it locally:
 
 ```bash
-.venv/bin/pip install pip-licenses
+.venv/bin/pip install 'pip-licenses<6'
 .venv/bin/pip-licenses --format=markdown --with-system --with-urls > THIRDPARTY-LICENSES-LOCAL.md
 ```
 
