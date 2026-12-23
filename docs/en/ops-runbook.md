@@ -2186,7 +2186,7 @@ jq '.bomFormat, .specVersion, (.components | length)' /tmp/sbom-latest/sbom.json
 Local generation (without CI):
 
 ```bash
-pip install pip-audit
+pip install 'pip-audit>=2.10.1'
 pip-audit -r requirements.txt --format cyclonedx-json -o sbom.json
 ```
 
@@ -3631,4 +3631,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-22 -->
-<!-- source-hash: c3b18f4c8f0be1d8afecabf59fd5be9f3b622a53 -->
+<!-- source-hash: c20d43f14db2ada564f6bcf142a5789a6c9261cd -->

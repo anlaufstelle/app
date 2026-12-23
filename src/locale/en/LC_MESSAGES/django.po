@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 04:51+0100\n"
+"POT-Creation-Date: 2026-12-23 06:41+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -12937,10 +12937,6 @@ msgstr "Last test %(age_days)s days ago."
 msgid "Letzter Test vor %(age_days)s Tagen — Auffrischung empfohlen."
 msgstr "Last test %(age_days)s days ago — refresh recommended."
 
-#: src/core/services/compliance/backup.py:180
-msgid "Restore gegen frische DB testen, dann mark_restore_verified ausführen."
-msgstr "Test the restore against a fresh DB, then run mark_restore_verified."
-
 #: src/core/services/compliance/backup.py:190
 #, python-format
 msgid "Letzter Test vor %(age_days)s Tagen — DSGVO Art. 32 verletzt."
@@ -19807,3 +19803,12 @@ msgid "%(n)d Wissensartikel enthält in mindestens einer Fassung Daten unter dem
 msgid_plural "%(n)d Wissensartikel enthalten in mindestens einer Fassung Daten unter dem Slug „%(slug)s“."
 msgstr[0] "%(n)d knowledge article contains data under the slug \"%(slug)s\" in at least one version."
 msgstr[1] "%(n)d knowledge articles contain data under the slug \"%(slug)s\" in at least one version."
+
+#: src/core/services/compliance/backup.py:180
+msgid "Restore gegen frische DB testen."
+msgstr "Test the restore against a fresh DB."
+
+#: src/core/views/retention.py:354
+#, python-format
+msgid "Bitte eine ganze Zahl von 1 bis %(days)d Tagen angeben."
+msgstr "Please enter a whole number of days from 1 to %(days)d."

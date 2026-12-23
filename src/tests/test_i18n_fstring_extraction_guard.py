@@ -57,9 +57,9 @@ TRANSLATION_CALLABLES = frozenset(
     }
 )
 
-# ``.venv``/Build-Artefakte liegen nicht im Git-Baum, koennen aber im
-# Arbeitsverzeichnis auftauchen — der Guard soll nur Projektquellen pruefen.
-IGNORED_DIRECTORIES = frozenset({".venv", "__pycache__", "migrations", "media", "node_modules", "staticfiles"})
+# Dependencies and build output: not under version control, but found in the
+# working directory. Migrations count, xgettext reads them as well (Refs #3345).
+IGNORED_DIRECTORIES = frozenset({".venv", "__pycache__", "media", "node_modules", "staticfiles"})
 
 
 def _called_name(node: ast.Call) -> str | None:
@@ -82,8 +82,9 @@ def _python_sources() -> list[Path]:
     ]
 
 
-def _translation_calls_in_fstrings(path: Path) -> list[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+def _translation_calls_in_fstrings(path: Path, source: str | None = None) -> list[str]:
+    source = path.read_text(encoding="utf-8") if source is None else source
+    tree = ast.parse(source, filename=str(path))
     findings: list[str] = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.JoinedStr):
@@ -98,6 +99,25 @@ def test_guard_reads_sources_outside_src():
     top_level = {path.relative_to(REPO_ROOT).parts[0] for path in _python_sources()}
 
     assert {"scripts", "src"} <= top_level
+
+
+def test_guard_reads_migrations():
+    assert REPO_ROOT / "src/core/migrations/0001_initial.py" in _python_sources()
+
+
+@pytest.mark.parametrize(
+    ("source", "found"),
+    [
+        ("f\"{_('Report')}\"", True),
+        ('"a" + f"{translation.gettext(\'Report\')}"', True),
+        ('_("a" + f"{gettext(\'Report\')}")', True),
+        ('f"{label}" + _("Report")', False),
+        ("f\"{somegettext('Report')}\"", False),
+    ],
+)
+def test_guard_sees_calls_in_composed_texts(source, found):
+    findings = _translation_calls_in_fstrings(REPO_ROOT / "src/example.py", source)
+    assert bool(findings) is found
 
 
 def test_no_translation_call_inside_an_fstring_expression():

@@ -469,6 +469,7 @@ class TestFeedRowsAndGroups:
         assert values["text"] >= 4.5, values
         assert values["soft"] < 3, values
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_desktop_shift_change_keeps_focus(self, authenticated_page, base_url):
         page = authenticated_page
         page.set_viewport_size({"width": 1440, "height": 900})
@@ -486,6 +487,7 @@ class TestFeedRowsAndGroups:
         page.wait_for_function("window.__feedSwapDone === true")
         expect(select).to_be_focused()
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_mobile_sheet_traps_tab_and_returns_focus(self, authenticated_page, base_url):
         page = authenticated_page
         page.set_viewport_size({"width": 390, "height": 844})

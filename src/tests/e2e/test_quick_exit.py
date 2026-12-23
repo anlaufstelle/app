@@ -278,6 +278,7 @@ class TestSchnellVerlassen:
         finally:
             context.close()
 
+    @pytest.mark.usefixtures("steady_shift")
     @pytest.mark.parametrize("shortcut", ["Control+Shift+X", "Shift+Escape"])
     def test_shortcut_leaves_while_the_tally_number_form_is_open(
         self, browser, base_url, e2e_env, default_quick_exit, shortcut

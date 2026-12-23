@@ -135,6 +135,19 @@ def _media_scope_display(value: object) -> str:
     return _("nicht angegeben")
 
 
+def _restore_proof_hint(*steps: str) -> str:
+    """Join ``steps`` with the one text that names the full command (Refs #3342)."""
+    return " ".join(
+        (
+            *steps,
+            _(
+                "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
+                "nach jedem Test ausführen."
+            ),
+        )
+    )
+
+
 def _restore_checks() -> list[ComplianceCheck]:
     """Letzter dokumentierter Restore-Test (AuditLog ``RESTORE_VERIFIED``)."""
     if _demo_mode():
@@ -153,10 +166,7 @@ def _restore_checks() -> list[ComplianceCheck]:
                 category=ComplianceCategory.BACKUP,  # pragma: no mutate
                 status=ComplianceStatus.UNKNOWN,
                 message=_("Noch nie ein Restore-Test dokumentiert."),  # pragma: no mutate
-                action_hint=_(
-                    "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
-                    "nach jedem Test ausführen."
-                ),  # pragma: no mutate # noqa: E501
+                action_hint=_restore_proof_hint(),
             )
         ]
     age_days = (_clock.now() - entry.timestamp).days
@@ -186,9 +196,7 @@ def _restore_checks() -> list[ComplianceCheck]:
                 message=_("Letzter Test vor %(age_days)s Tagen — Auffrischung empfohlen.")
                 % {"age_days": age_days},  # pragma: no mutate
                 detail=detail,
-                action_hint=_(
-                    "Restore gegen frische DB testen, dann mark_restore_verified ausführen."
-                ),  # pragma: no mutate # noqa: E501
+                action_hint=_restore_proof_hint(_("Restore gegen frische DB testen.")),
             )
         ]
     return [
@@ -200,6 +208,6 @@ def _restore_checks() -> list[ComplianceCheck]:
             message=_("Letzter Test vor %(age_days)s Tagen — DSGVO Art. 32 verletzt.")
             % {"age_days": age_days},  # pragma: no mutate
             detail=detail,
-            action_hint=_("Restore-Test sofort nachholen und dokumentieren."),  # pragma: no mutate
+            action_hint=_restore_proof_hint(_("Restore-Test sofort nachholen und dokumentieren.")),
         )
     ]

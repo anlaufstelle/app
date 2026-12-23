@@ -2209,7 +2209,7 @@ jq '.bomFormat, .specVersion, (.components | length)' /tmp/sbom-latest/sbom.json
 Lokale Generierung (ohne CI):
 
 ```bash
-pip install pip-audit
+pip install 'pip-audit>=2.10.1'
 pip-audit -r requirements.txt --format cyclonedx-json -o sbom.json
 ```
 

@@ -491,6 +491,7 @@ class TestSerienerfassung:
         assert "document_type=" in page.url
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestTallyPanel:
     """Strichlisten-/Tally-Panel auf der Zeitstrom-Startseite (Refs #1349/#1906)."""
 

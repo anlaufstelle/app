@@ -17,7 +17,7 @@ from playwright.sync_api import expect
 
 from ._date_helpers import fill_date
 
-pytestmark = pytest.mark.e2e
+pytestmark = [pytest.mark.e2e, pytest.mark.usefixtures("steady_shift")]
 
 TOGGLE = "[data-testid='zeitstrom-collapse-toggle']"
 # Kopfzeilen-Buttons der Event-Cards tragen aria-controls="event-detail-<pk>".

@@ -23,6 +23,7 @@ from tests.test_ops_restore_media_order import (
 pytestmark = pytest.mark.architecture
 
 OPTION = "--accept-missing-media"
+SKIP_ANCHOR = "--skip-audit-anchor"
 COUNTER = OPS_DIR / "lib" / "count_missing_attachments.py"
 TWO_ROWS = '["facility-123","document.enc"]\n["facility-123","second.enc"]'
 NAMES = ("facility-123", "document.enc", "second.enc")
@@ -251,12 +252,18 @@ def test_option_works_in_any_position(tmp_path: Path, order: tuple[str, ...]) ->
     assert restore.switched
 
 
-def test_failure_after_the_switch_repeats_the_option(tmp_path: Path) -> None:
-    result, _, _ = _run_hwm_restore(tmp_path, _signed_hwm_payload(tmp_path), stream_fails=True, extra_args=(OPTION,))
+@pytest.mark.parametrize(
+    "options",
+    [(), (SKIP_ANCHOR,), (OPTION,), (SKIP_ANCHOR, OPTION)],
+    ids=["no-option", "skip-anchor", "missing-media", "both"],
+)
+def test_failure_after_the_switch_repeats_the_options(tmp_path: Path, options: tuple[str, ...]) -> None:
+    """The hint names every option of the run; without one of them the repeat stops or acts differently."""
+    result, _, _ = _run_hwm_restore(tmp_path, _signed_hwm_payload(tmp_path), stream_fails=True, extra_args=options)
 
     assert result.returncode != 0
     assert "writers must remain stopped" in result.stderr
-    assert f"Repeat restore.sh --yes {OPTION} with the same signed" in result.stderr
+    assert f"Repeat {' '.join(('restore.sh --yes', *options))} with the same signed" in result.stderr
 
 
 @pytest.mark.parametrize("args", [(), ("--unknown",)], ids=["usage", "unknown-option"])

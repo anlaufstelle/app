@@ -315,6 +315,7 @@ class TestTimelineDocTypeFilter:
         doc_type_select = page.locator("#filter-doc-type")
         assert doc_type_select.count() > 0, "Dokumentationstyp-Filter-Dropdown nicht gefunden"
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_timeline_doc_type_filter_updates_events(self, authenticated_page, base_url):
         """Dokumentationstyp-Filter aktualisiert die Event-Liste per HTMX."""
         page = authenticated_page

@@ -119,6 +119,7 @@ class TestCollaborativeTally:
             context_b.close()
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestTallyWithoutJavaScript:
     def test_contact_increment_is_real_post_redirect(self, browser, base_url, _staff_storage_state):
         """The direct +1 remains usable when the browser executes no JavaScript."""

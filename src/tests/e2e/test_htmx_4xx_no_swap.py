@@ -134,6 +134,7 @@ def _retire_document_type(e2e_env, document_type_pk):
     assert result.returncode == 0, f"Cleanup failed: {result.stderr}\n{result.stdout}"
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestTallyCancelForDisabledTypeStaysInPlace:
     """Cancelling the number entry is client-side; the server route stays safe.
 

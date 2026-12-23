@@ -474,6 +474,7 @@ def _cleanup_focus_box_items(e2e_env, prior):
     _run_shell(code, e2e_env)
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestZeitstromFocusBox:
     """Zeitstrom-Sidebar als Team-Fokusbox für Handlungsbedarf (Refs #1128)."""
 

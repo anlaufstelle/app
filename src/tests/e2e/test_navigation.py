@@ -11,6 +11,7 @@ pytestmark = pytest.mark.e2e
 
 
 @pytest.mark.smoke
+@pytest.mark.usefixtures("steady_shift")
 class TestSidebarCreateButtons:
     """Anlage-Links im aufklappbaren Desktop-Menü."""
 

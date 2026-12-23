@@ -446,6 +446,7 @@ class TestColdStartShellAssets:
         finally:
             context.close()
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_cold_offline_shell_navigation_reaches_the_create_form(self, browser, base_url):
         """Refs #1966, #2983: the shell carries the shared navigation, account-neutral.
 
@@ -491,6 +492,7 @@ class TestColdStartShellAssets:
         finally:
             context.close()
 
+    @pytest.mark.usefixtures("steady_shift")
     @pytest.mark.parametrize(("width", "nav_label"), [(1280, "Hauptnavigation"), (390, "Mobile Navigation")])
     def test_shared_navigation_links_match_after_a_cold_offline_start(self, browser, base_url, width, nav_label):
         with browser.new_context(locale="de-DE", viewport={"width": width, "height": 920}) as context:
@@ -925,6 +927,7 @@ class TestOfflineBannerLayout:
     Platz im Dokumentfluss ein, statt als fixed-Overlay ueber der
     Seitenueberschrift zu liegen (Feldtest mobil: H1 halb unter dem Balken)."""
 
+    @pytest.mark.usefixtures("steady_shift")
     def test_offline_banner_pushes_content_instead_of_overlapping(self, browser, base_url):
         context = _android_context(browser)
         page = context.new_page()

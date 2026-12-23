@@ -5,18 +5,22 @@ in there links to an outdated predecessor and forks the hash chain of the
 facility. ``audits_after_read`` holds the entries back until the snapshot has
 ended.
 
-:data:`SNAPSHOTS` lists every function under ``src/core`` that opens a
-snapshot, with one request per snapshot. The source check fails for a function
-that is missing in the list, the request check for an entry written too early.
+:data:`SNAPSHOTS` lists every view that opens a snapshot, with one request per
+snapshot, and :data:`COMMANDS` every command that opens one with a statement of
+its own. The source check finds both ways under ``src/core`` and fails for a
+function that is missing in the lists; the checks at run time fail for an entry
+written too early.
 """
 
 import ast
 import json
+import re
 from collections import Counter
 from datetime import UTC, datetime, time
 from pathlib import Path
 
 import pytest
+from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -39,6 +43,8 @@ from core.views.utils import consistent_read
 CORE = Path(__file__).resolve().parents[1] / "core"
 # The names that open a snapshot: the block itself and the decorator that wraps a whole view in it.
 OPENERS = {"consistent_read", "saved_list_snapshot"}
+# The statement itself; SERIALIZABLE hides the commits of other sessions as well.
+SNAPSHOT_SQL = re.compile(r"\bISOLATION\s+LEVEL\s+(REPEATABLE\s+READ|SERIALIZABLE)\b", re.IGNORECASE)
 AUDIT_INSERT = f'INSERT INTO "{AuditLog._meta.db_table}"'
 # A choice made for an earlier list of bans; reading the list removes it from the account.
 OUTDATED_CHOICE = "a" * 64
@@ -113,8 +119,9 @@ SNAPSHOTS = {
         (Reader.saved_list, "core:activity_list", {}, NOTHING),
     ],
 }
-# ``saved_list_snapshot`` is a decorator; the lists above run through it.
-DECORATORS = {"views/utils.py:saved_list_snapshot.wrapped": 1}
+# The openers themselves; the views above run through them.
+HELPERS = {"views/utils.py:saved_list_snapshot.wrapped": 1, "views/utils.py:consistent_read": 1}
+COMMANDS = {"management/commands/generate_dsgvo_package.py:Command.handle": 1}
 REQUESTS = [
     pytest.param(name, *request, id=f"{name.rpartition(':')[2]}-{request[0].__name__}")
     for name, requests in SNAPSHOTS.items()
@@ -123,14 +130,15 @@ REQUESTS = [
 
 
 def _openings(tree):
-    """Every use of an opener with the qualified name of the function around it."""
+    """Every opener and every statement for a snapshot with the qualified name of the function around it."""
     found = Counter()
 
     def visit(node, path):
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
             path = (*path, node.name)
         name = node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute) else None
-        if name in OPENERS:
+        statement = isinstance(node, ast.Constant) and isinstance(node.value, str) and SNAPSHOT_SQL.search(node.value)
+        if name in OPENERS or statement:
             found[".".join(path)] += 1
         for child in ast.iter_child_nodes(node):
             visit(child, path)
@@ -145,7 +153,7 @@ def test_every_function_with_a_snapshot_is_listed():
         for path in sorted(CORE.rglob("*.py"))
         for function, count in _openings(ast.parse(path.read_text(encoding="utf-8"))).items()
     }
-    assert found == {name: len(requests) for name, requests in SNAPSHOTS.items()} | DECORATORS
+    assert found == {name: len(requests) for name, requests in SNAPSHOTS.items()} | HELPERS | COMMANDS
 
 
 def test_the_source_check_sees_blocks_and_decorators():
@@ -162,6 +170,23 @@ class View:
             pass
 """
     assert _openings(ast.parse(source)) == {"View.get": 1, "View.post": 2}
+
+
+@pytest.mark.parametrize(
+    ("statement", "opens"),
+    [
+        ('"SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE READ"', True),
+        ('"set transaction isolation  level\\n repeatable read"', True),
+        ('"SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL SERIALIZABLE"', True),
+        ('"BEGIN ISOLATION LEVEL REPEATABLE READ"', True),
+        ('f"SET LOCAL TRANSACTION ISOLATION LEVEL REPEATABLE READ, {mode}"', True),
+        ('"SET LOCAL TRANSACTION ISOLATION LEVEL READ COMMITTED"', False),
+        ('"REPEATABLE READ binds body and ETag"', False),
+    ],
+)
+def test_the_source_check_sees_a_statement_for_a_snapshot(statement, opens):
+    source = f"class Command:\n    def handle(self, cursor):\n        cursor.execute({statement})\n"
+    assert _openings(ast.parse(source)) == ({"Command.handle": 1} if opens else {})
 
 
 @pytest.fixture
@@ -235,6 +260,20 @@ def test_no_audit_entry_is_written_inside_a_snapshot(reader, name, send, route, 
     reader.user.refresh_from_db()
     assert (reader.user.ban_details_fingerprint != OUTDATED_CHOICE) is (written == CHOICE)
     assert AuditLog.objects.count() - entries == (written == ENTRY)
+
+
+@pytest.mark.postgres
+@pytest.mark.django_db(transaction=True)
+def test_the_document_package_writes_no_audit_entry_inside_its_snapshot(facility, settings_obj, tmp_path):
+    entries = AuditLog.objects.count()
+
+    with CaptureQueriesContext(connection) as queries:
+        call_command("generate_dsgvo_package", facility=facility.name, output_dir=str(tmp_path))
+
+    (snapshot,) = _snapshots(queries)
+    assert any(sql.startswith("SELECT") and "core_settings" in sql for sql in snapshot)
+    assert [sql for sql in snapshot if AUDIT_INSERT in sql] == []
+    assert AuditLog.objects.count() == entries
 
 
 @pytest.mark.postgres

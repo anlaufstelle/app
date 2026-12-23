@@ -721,16 +721,17 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Migrations-Referenz:** `0047_postgres_rls_setup`, `0264_rls_facility_uuid_compare` (Einrichtungsvergleich als UUID), ggf. Folge-Migrationen für neue Tabellen.
 
+**Voraussetzung:** Ein Stack mit getrennten Datenbankrollen, also `docker-compose.prod.yml` (ebenso `docker-compose.staging.yml`, `docker-compose.dev.yml` und `docker-compose.demo.yml`): Dort ist `postgres` der Superuser, und `deploy/postgres-init/01-app-role.sh` legt Laufzeit- und Admin-Rolle an. Der lokale Stack aus `docker-compose.yml` genügt nicht: Er hat keine Rolle `postgres`, und `anlaufstelle` ist dort selbst Superuser und umgeht RLS.
 
 **Schritte:**
-1. PostgreSQL Connect: `sudo docker compose exec db psql -U postgres anlaufstelle`.
+1. PostgreSQL Connect: `sudo docker compose -f docker-compose.prod.yml exec db psql -U postgres anlaufstelle`. Der Datenbankname ist der Wert von `POSTGRES_DB` aus der `.env`.
 2. SQL: `SELECT tablename FROM pg_tables WHERE schemaname='public' AND rowsecurity=true;`
 3. Verifizieren: alle Tabellen aus `EXPECTED_TABLES` (in `src/tests/test_rls.py`) sind RLS-aktiviert.
 4. SQL: `SELECT relname, relforcerowsecurity FROM pg_class WHERE relrowsecurity;` — alle haben `FORCE ROW LEVEL SECURITY`.
 5. SQL als Laufzeitrolle ohne Einrichtungswert: `SET ROLE anlaufstelle; SET app.current_facility_id TO ''; SELECT count(*) FROM core_client;` → 0 (keine Daten ohne Facility-Kontext). Der Rollenname ist der Wert von `POSTGRES_USER` aus der `.env`.
 
 **Erwartetes Ergebnis:**
-- RLS aktiv auf 19+ Tabellen.
+- RLS ist auf allen Tabellen aus `EXPECTED_TABLES` aktiv.
 - Ohne gesetzten `app.current_facility_id` sieht die Laufzeitrolle keine Daten; `FORCE` gilt auch für die Tabelleneigentümerin. Superuser (`postgres`) und Rollen mit `BYPASSRLS` (Admin-Rolle) umgehen RLS, ein Lauf unter ihnen belegt den Schutz nicht.
 
 **Status:** ☐ Offen

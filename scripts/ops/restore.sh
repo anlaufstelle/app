@@ -403,6 +403,9 @@ MEDIA_STAGED=0
 RESTORE_PHASE="preparation"
 RESTORE_COMPLETE=0
 REPEAT_COMMAND="restore.sh --yes"
+if [[ "$SKIP_AUDIT_ANCHOR" -eq 1 ]]; then
+    REPEAT_COMMAND+=" --skip-audit-anchor"
+fi
 if [[ "$ACCEPT_MISSING_MEDIA" -eq 1 ]]; then
     REPEAT_COMMAND+=" --accept-missing-media"
 fi

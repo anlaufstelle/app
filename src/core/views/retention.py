@@ -342,13 +342,14 @@ class RetentionBulkDeferView(_BulkActionMixin, View):
 
     @staticmethod
     def extra_kwargs_fn(request):
-        days_raw = request.POST.get("days", "30").strip()
         try:
-            days = int(days_raw)
-        except (TypeError, ValueError):
-            days = 30
-        if days <= 0:
-            days = 30
+            days = int(request.POST.get("days", "30"))
+        except ValueError:
+            days = 0
+        if days < 1:
+            raise ValidationError(
+                _("Bitte eine ganze Zahl von 1 bis %(days)d Tagen angeben.") % {"days": MAX_DEFER_DAYS}
+            )
         if days > MAX_DEFER_DAYS:
             raise ValidationError(
                 _("Zurückstellen ist für höchstens %(days)d Tage möglich.") % {"days": MAX_DEFER_DAYS}

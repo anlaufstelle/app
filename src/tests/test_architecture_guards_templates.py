@@ -977,6 +977,19 @@ class TestNoFStringInGettextCallsGuard:
     }
 
     @classmethod
+    def _holds_fstring(cls, message: ast.expr) -> bool:
+        """Whether the message is an f-string or is put together from one (Refs #3345).
+
+        Only the parts that become the text count: the key in
+        ``_(labels[f"{x}"])`` or the condition of ``a if b else c`` do not.
+        """
+        if isinstance(message, ast.BinOp):
+            return cls._holds_fstring(message.left) or cls._holds_fstring(message.right)
+        if isinstance(message, ast.IfExp):
+            return cls._holds_fstring(message.body) or cls._holds_fstring(message.orelse)
+        return isinstance(message, ast.JoinedStr)
+
+    @classmethod
     def _fstring_lines(cls, source: str) -> list[int]:
         lines = []
         for node in ast.walk(ast.parse(source)):
@@ -988,7 +1001,7 @@ class TestNoFStringInGettextCallsGuard:
             positions, keywords = cls._MESSAGE_ARGS[name]
             arguments = [node.args[index] for index in positions if index < len(node.args)]
             arguments += [keyword.value for keyword in node.keywords if keyword.arg in keywords]
-            if any(isinstance(argument, ast.JoinedStr) for argument in arguments):
+            if any(cls._holds_fstring(argument) for argument in arguments):
                 lines.append(node.lineno)
         return lines
 
@@ -1037,6 +1050,17 @@ class TestNoFStringInGettextCallsGuard:
             ('npgettext(context=f"{context}", singular="one", plural="many", number=count)', True),
             ('npgettext(context="context", singular=f"{count} one", plural="many", number=count)', True),
             ('npgettext(context="context", singular="one", plural=f"{count} many", number=count)', True),
+            # A message put together from several parts is no literal either (Refs #3345).
+            ('_("a" + f"{value}")', True),
+            ('_(f"{value}" + "a")', True),
+            ('_("a" + ("b" + f"{value}"))', True),
+            ('_("%s" % f"{value}")', True),
+            ('_("a" if value else f"{value}")', True),
+            ('ngettext("one", "a" + f"{count}", count)', True),
+            ('_("a" + "b")', False),
+            ('_(labels[f"{value}"])', False),
+            ('_("a" if f"{value}" else "b")', False),
+            ('ngettext("one", "many", 1 + len(f"{count}"))', False),
             ('ngettext("one", "many", f"{count}")', False),
             ('npgettext("context", "one", "many", f"{count}")', False),
             ('gettext(value) + f"{suffix}"', False),

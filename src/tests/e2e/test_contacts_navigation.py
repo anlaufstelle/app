@@ -110,6 +110,7 @@ class TestDesktopSidebarContacts:
         assert sidebar_item(page, "contacts").count() == 0
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestMobileMoreContacts:
     def test_more_menu_offers_contacts_and_marks_more_as_current(self, mobile_authenticated_page, base_url):
         page = mobile_authenticated_page
@@ -179,6 +180,7 @@ DocumentType.objects.filter(name='{name}').delete()
     )
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestZeitstromContactFigures:
     @pytest.mark.parametrize(
         "testid,origin", [("zeitstrom-contacts-list", "standard"), ("zeitstrom-kpi-tally", "tally")]

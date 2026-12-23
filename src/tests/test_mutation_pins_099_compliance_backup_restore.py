@@ -41,6 +41,12 @@ from core.models import AuditLog
 from core.services.compliance import ComplianceStatus, _restore_checks
 from core.services.compliance._types import ComplianceCategory
 
+# Every hint names the same command (Refs #3342).
+PROOF_COMMAND = (
+    "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
+    "nach jedem Test ausführen."
+)
+
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("_encryption_key")]
 
 
@@ -115,10 +121,7 @@ class TestRestoreChecksUnknownBranch:
         assert check.label == "Restore-Test"
         assert check.category == ComplianceCategory.BACKUP
         assert check.message == "Noch nie ein Restore-Test dokumentiert."
-        assert check.action_hint == (
-            "manage.py mark_restore_verified --note '...' --media-scope <media_verified|no_attachments> "
-            "nach jedem Test ausführen."
-        )
+        assert check.action_hint == PROOF_COMMAND
 
 
 class TestRestoreChecksOkBranch:
@@ -184,7 +187,7 @@ class TestRestoreChecksWarningBranch:
         assert check.category == ComplianceCategory.BACKUP
         assert check.message == "Letzter Test vor 120 Tagen — Auffrischung empfohlen."
         assert check.detail == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Umfang: nicht angegeben; Notiz: —"
-        assert check.action_hint == ("Restore gegen frische DB testen, dann mark_restore_verified ausführen.")
+        assert check.action_hint == f"Restore gegen frische DB testen. {PROOF_COMMAND}"
 
 
 class TestRestoreChecksCriticalBranch:
@@ -216,4 +219,4 @@ class TestRestoreChecksCriticalBranch:
             check.detail
             == f"Letzter Restore-Test: {entry.timestamp:%Y-%m-%d}; Umfang: nicht angegeben; Notiz: Testnotiz"
         )
-        assert check.action_hint == "Restore-Test sofort nachholen und dokumentieren."
+        assert check.action_hint == f"Restore-Test sofort nachholen und dokumentieren. {PROOF_COMMAND}"

@@ -737,6 +737,7 @@ class TestOfflineTallyReconciliation:
             context.close()
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestColdOfflineTallySubmit:
     """Refs #2513: submitting from the cold offline shell is a queued success.
 

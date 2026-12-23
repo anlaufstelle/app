@@ -920,6 +920,51 @@ class TestRetentionBulkViews:
             assert p.status == RetentionProposal.Status.PENDING
             assert p.deferred_until is None
 
+    @pytest.mark.parametrize("days", ["", " ", "abc", "1.5", "0", "-1", "9" * 5000])
+    def test_bulk_defer_rejects_days_that_are_not_a_positive_number(
+        self, client, lead_user, two_pending_proposals, days
+    ):
+        """An unusable number must not turn into 30 days without a word (Refs #3342)."""
+        client.force_login(lead_user)
+        resp = client.post(
+            reverse("core:retention_bulk_defer"),
+            {"proposal_ids": [str(p.pk) for p in two_pending_proposals], "days": days},
+            headers={"HX-Request": "true"},
+        )
+
+        assert resp.status_code == 400
+        assert resp.content.decode() == "Bitte eine ganze Zahl von 1 bis 365 Tagen angeben."
+        assert resp["HX-Reswap"] == "none"
+        for p in two_pending_proposals:
+            p.refresh_from_db()
+            assert p.status == RetentionProposal.Status.PENDING
+            assert p.deferred_until is None
+
+    def test_bulk_defer_rejection_is_translated(self, client, lead_user, two_pending_proposals):
+        lead_user.preferred_language = "en"
+        lead_user.save(update_fields=["preferred_language"])
+        client.force_login(lead_user)
+        resp = client.post(
+            reverse("core:retention_bulk_defer"),
+            {"proposal_ids": [str(two_pending_proposals[0].pk)], "days": "0"},
+        )
+
+        assert resp.status_code == 400
+        assert resp.content.decode() == "Please enter a whole number of days from 1 to 365."
+
+    @pytest.mark.parametrize(("data", "days"), [({}, 30), ({"days": "1"}, 1)], ids=["default", "minimum"])
+    def test_bulk_defer_without_days_uses_the_default(self, client, lead_user, two_pending_proposals, data, days):
+        client.force_login(lead_user)
+        resp = client.post(
+            reverse("core:retention_bulk_defer"),
+            {"proposal_ids": [str(p.pk) for p in two_pending_proposals], **data},
+        )
+
+        assert resp.status_code == 302
+        for p in two_pending_proposals:
+            p.refresh_from_db()
+            assert p.deferred_until == timezone.localdate() + timedelta(days=days)
+
     def test_bulk_reject_sets_all_to_rejected(self, client, lead_user, two_pending_proposals):
         client.force_login(lead_user)
         resp = client.post(

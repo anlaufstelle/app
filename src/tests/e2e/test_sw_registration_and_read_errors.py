@@ -162,6 +162,7 @@ def _tally_counts(page) -> list[str]:
     return page.locator('#tally-panel [data-testid^="tally-count-"]').all_inner_texts()
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestCounterReadErrors:
     def _staff_page(self, browser, base_url):
         context = browser.new_context(locale="de-DE")

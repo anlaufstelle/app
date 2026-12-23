@@ -243,6 +243,7 @@ def _frame(stops, *, drop_search):
     return frame
 
 
+@pytest.mark.usefixtures("steady_shift")
 @pytest.mark.parametrize("role", ROLES)
 @pytest.mark.parametrize("width", WIDTHS)
 def test_full_tab_order_matches_online_and_offline(browser, base_url, e2e_env, width, role):
@@ -484,6 +485,7 @@ def _shell_colours_and_contrast(page, base_url, colour_scheme):
     return {"colours": _body_colours(page), "contrast": contrast_targets, "light_background": light_background}
 
 
+@pytest.mark.usefixtures("steady_shift")
 @pytest.mark.parametrize("width", WIDTHS)
 def test_dark_system_setting_keeps_shell_readable(browser, base_url, e2e_env, width):
     """K4.11: the online and offline application keep their light palette and contrast."""
@@ -573,6 +575,7 @@ def test_active_sidebar_entry_has_the_same_text_colour_offline(browser, base_url
     assert active(offline)["look"]["color"] == active(online)["look"]["color"]
 
 
+@pytest.mark.usefixtures("steady_shift")
 @pytest.mark.offline_smoke
 def test_online_phone_navigation_and_create_menu(browser, base_url, e2e_env):
     """Cover the online half on engines without Chromium's cache isolation."""

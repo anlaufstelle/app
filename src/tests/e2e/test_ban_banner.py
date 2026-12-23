@@ -212,6 +212,7 @@ def _restore_ban_state(e2e_env: dict[str, str], restore: str) -> None:
     )
 
 
+@pytest.mark.usefixtures("steady_shift")
 class TestHausverbotBanner:
     """Aktivitätslog → Hausverbot-Banner sichtbar nach deterministischem Seed."""
 

@@ -286,6 +286,7 @@ def test_opened_contact_cards_keep_their_targets_at_200_percent(browser, base_ur
         context.close()
 
 
+@pytest.mark.usefixtures("steady_shift")
 def test_tally_actions_keep_their_targets_at_200_percent(browser, base_url, _staff_storage_state):
     context, page = _zoomed_page(browser, _staff_storage_state)
     try:
