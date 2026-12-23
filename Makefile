@@ -289,21 +289,27 @@ test-parallel: verify-css-fresh
 # Messung ein zweites Mal zu fahren.
 # Der Provenienz-Stempel bindet das Artefakt an den INHALT von HEAD
 # (HEAD^{tree}), nicht nur an die Zeit: geschrieben wird er NUR nach gruenem
-# Lauf (Make bricht bei rotem pytest vor der Stempel-Zeile ab; der alte
-# Stempel ist dann bereits geloescht) und NUR, wenn der ganze Arbeitsbaum dem
-# Commit entspricht — ein rotes oder auf fremdem Stand erzeugtes .coverage kann
-# das SKIP_UNIT-Gate damit nie passieren. The tests also read pyproject.toml,
+# Lauf (bei rotem pytest endet das Target vor dem Stempel; der alte Stempel
+# ist dann bereits geloescht) und NUR, wenn der ganze Arbeitsbaum vor und nach
+# dem Lauf demselben Commit entspricht. Wer waehrend des Laufs committet,
+# bekommt keinen Stempel; ein rotes oder auf fremdem Stand erzeugtes .coverage
+# kann das SKIP_UNIT-Gate damit nie passieren. The tests also read pyproject.toml,
 # scripts/, docs/ and dev-ops/, so tracked and new files count alike; only
 # ignored ones do not (Refs #3121).
 test-parallel-cov:
 	@rm -f .coverage.stamp .coverage.carried
-	$(PYTHON) -m pytest -m "not e2e" --ignore=src/tests/e2e -n auto -x --cov=core --cov-report=term-missing --cov-fail-under=96
-	@changed=$$(git status --porcelain --untracked-files=all) || exit 1; \
-	if [ -z "$$changed" ]; then \
-		git rev-parse 'HEAD^{tree}' > .coverage.stamp; \
-	else \
+	@state() { git rev-parse HEAD 'HEAD^{tree}' && git status --porcelain --untracked-files=all; }; \
+	before=$$(state) || exit 1; \
+	( set -x; $(PYTHON) -m pytest -m "not e2e" --ignore=src/tests/e2e -n auto -x --cov=core --cov-report=term-missing --cov-fail-under=96 ) || exit $$?; \
+	after=$$(state) || exit 1; \
+	if [ "$$before" != "$$after" ]; then \
+		echo "test-parallel-cov: no stamp, because head or working tree changed during the run (SKIP_UNIT=1 needs another full run)."; \
+		printf 'Commit, tree and changes before the run:\n%s\nafter the run:\n%s\n' "$$before" "$$after"; \
+	elif [ "$$(printf '%s\n' "$$after" | wc -l)" -gt 2 ]; then \
 		echo "test-parallel-cov: no stamp, because the working tree is not the commit (SKIP_UNIT=1 needs another full run):"; \
-		printf '%s\n' "$$changed"; \
+		printf '%s\n' "$$after" | tail -n +3; \
+	else \
+		printf '%s\n' "$$after" | tail -n 1 > .coverage.stamp; \
 	fi
 
 # Keep the last full run valid after a commit that changes only scripts/image_scan_exceptions.json, CHANGELOG.md or
