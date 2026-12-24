@@ -277,16 +277,24 @@
      * older copy would name an account again that the younger one hid. A tab
      * that stored a list or refused the facility copy meanwhile left the mark;
      * then nothing is written.
+     *
+     * This only helps the copies that stay, and the removal never depends on
+     * it: it does not reject, whatever fails. A device without free storage
+     * stores nothing here and can still delete.
      */
     async function _keepEarlierRoster() {
-        if (await _keepsSharedRoster()) return;
-        const earlier = await _earlierRoster();
-        const next = earlier.expiresAt ? await _rosterRow(earlier.users, earlier.generatedAt, earlier.expiresAt) : null;
-        await db.transaction("rw", db.facility, db.meta, async () => {
-            if (await db.meta.get(SHARED_ROSTER_KEY)) return;
-            if (next) await _putRoster(next);
-            else await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
-        });
+        try {
+            if (await _keepsSharedRoster()) return;
+            const earlier = await _earlierRoster();
+            const next = earlier.expiresAt ? await _rosterRow(earlier.users, earlier.generatedAt, earlier.expiresAt) : null;
+            await db.transaction("rw", db.facility, db.meta, async () => {
+                if (await db.meta.get(SHARED_ROSTER_KEY)) return;
+                if (next) await _putRoster(next);
+                else await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
+            });
+        } catch (_e) {
+            // Nothing kept; the removal runs all the same.
+        }
     }
 
     /*

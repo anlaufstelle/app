@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { webcrypto } from "node:crypto";
 import { JSDOM } from "jsdom";
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
+import FDBObjectStore from "fake-indexeddb/lib/FDBObjectStore";
 import Dexie from "dexie";
 import { vi } from "vitest";
 
@@ -112,6 +113,27 @@ export async function mount(w, name, dataset = {}) {
     await component.init?.();
     if (component.load) await component.load();
     return component;
+}
+
+// A device without free storage: every write to the offline database aborts
+// its transaction with QuotaExceededError, deletes still pass. The key keeps
+// its own database, without which it could not be used at all. Returns the
+// function that frees the storage again.
+export function fillStorage(w) {
+    const database = w.offlineStore.db.name;
+    const spies = ["put", "add"].map((method) => {
+        const write = FDBObjectStore.prototype[method];
+        return vi.spyOn(FDBObjectStore.prototype, method).mockImplementation(function (...args) {
+            const request = write.apply(this, args);
+            const transaction = this.transaction;
+            if (transaction.db.name !== database) return request;
+            request.addEventListener("success", () => {
+                if (transaction._state !== "finished") transaction._abort("QuotaExceededError");
+            });
+            return request;
+        });
+    });
+    return () => spies.forEach((spy) => spy.mockRestore());
 }
 
 // Let the messages between tabs and the reads they start come to rest.

@@ -6,8 +6,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
-    BOTH, closeBrowser, CURRENT_ASSIGNMENT, facilityCopy, HIDDEN, HIDDEN_NAME, HOUR, ME, mount, ONLY_VISIBLE, openPage,
-    PASSPHRASE, PERSON, personCopy, reply, resetBrowser, SALT, serverTask, settle, TASK, VISIBLE, VISIBLE_NAME,
+    BOTH, closeBrowser, CURRENT_ASSIGNMENT, facilityCopy, fillStorage, HIDDEN, HIDDEN_NAME, HOUR, ME, mount, ONLY_VISIBLE,
+    openPage, PASSPHRASE, PERSON, personCopy, reply, resetBrowser, SALT, serverTask, settle, TASK, VISIBLE, VISIBLE_NAME,
 } from "./_offline_tabs.mjs";
 
 const EDIT = `/workitems/${TASK}/edit/`;
@@ -407,6 +407,60 @@ describe("a device updated from a version without the shared list", () => {
         // A copy stored afterwards decides as on any other device.
         await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: BOTH }));
         expect(names(await w.offlineStore.getAccountList())).toEqual(names(BOTH));
+    });
+
+    const revocations = (list) => reply(200, {
+        revocations: list, server_time: new Date().toISOString(), retention_seconds: 345600,
+    });
+
+    // An older person copy that names the account next to the facility copy
+    // and the younger person copy of `promotedBeforeUpdate`.
+    async function withOlderPerson(w, now) {
+        const other = personCopy(w, { at: now - 3 * HOUR, users: BOTH, tasks: [] });
+        await w.offlineStore.saveClientBundle({ ...other, client: { ...other.client, pk: OTHER } }, '"other-old"');
+        await promotedBeforeUpdate(w, now);
+    }
+
+    // Keeping the list only helps the copies that stay. The removal never
+    // depends on it: a device that cannot store anything can still delete.
+    describe("without free storage", () => {
+        const REMOVALS = [
+            ...[401, 404, 410].map((status) => [`an answer with HTTP ${status}`, async (w, fill) => {
+                fill();
+                w.fetch.mockResolvedValueOnce(reply(status));
+                expect(await w.offlineStore.revalidateCachedClient(PERSON)).toBe("purged");
+            }]),
+            // The check stores its own state before it asks (Refs #2528), and
+            // cannot store its result afterwards; the person goes all the same.
+            ["a revocation", async (w, fill) => {
+                w.fetch.mockImplementationOnce(async () => { fill(); return revocations([PERSON]); });
+                await w.offlineStore.applyClientRevocations();
+            }],
+            ["a removal by the user", async (w, fill) => {
+                fill();
+                await w.offlineStore.removeOfflineClient(PERSON);
+            }],
+            ["a refused new take", async (w, fill) => {
+                fill();
+                await w.offlineStore.removeRefusedClient(PERSON);
+            }],
+            ["the end of its 48 hours", async (w, fill) => {
+                fill();
+                await w.offlineStore.purgeExpired(Date.now() + 47.5 * HOUR);
+            }],
+        ];
+
+        it.each(REMOVALS)("%s removes the person copy", async (_how, remove) => {
+            const w = await openPage(DOSSIER);
+            await withOlderPerson(w, Date.now());
+            let free = () => {};
+            await remove(w, () => { free = fillStorage(w); });
+            free();
+            expect(await w.offlineStore.db.clients.get(PERSON)).toBeUndefined();
+            // Nothing was stored, so nothing claims that this device keeps the shared list.
+            expect(await w.offlineStore.db.meta.get("sharedRoster")).toBeUndefined();
+            expect(await w.offlineStore.db.facility.get("roster")).toBeUndefined();
+        });
     });
 });
 
