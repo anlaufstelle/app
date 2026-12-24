@@ -91,7 +91,7 @@
         {% endif %}
     </div>
 
-    <div class="hidden md:flex md:flex-wrap gap-2 md:ml-auto">
+    <div class="no-print hidden md:flex md:flex-wrap gap-2 md:ml-auto">
         {% nav_quick_create "zeitstrom" as create_actions %}
         {% if create_actions %}
         <details class="relative" data-testid="zeitstrom-create-menu">
@@ -142,15 +142,21 @@
     {# Feed-Spalte #}
     <div>
         {# Filter-Pills + DocType-Select #}
-        <div class="flex flex-wrap gap-1.5 mb-3.5" data-filter-persist>
+        {# Paper shows no controls, but names the filters in force; input.css hides the row when there are none (#3368). #}
+        <div class="timeline-filters flex flex-wrap gap-1.5 mb-3.5 text-[12px] print:items-baseline" data-filter-persist>
+            <span class="hidden print:inline">{% trans "Aktive Filter" %}:</span>
             {% for val, lbl in filter_options %}
+            {% if val and selected_type == val %}<span class="hidden print:inline font-semibold" data-printed-filter>{{ lbl }}</span>{% endif %}
             <a href="?date={{ target_date|date:'Y-m-d' }}{% if val %}&type={{ val }}{% endif %}&time_filter={{ selected_filter_id }}{% if selected_doc_type %}&doc_type={{ selected_doc_type }}{% endif %}"
                data-testid="zeitstrom-filter-chip" data-type-filter-link
-               class="inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1 rounded-full text-[12px] font-medium border {% if selected_type == val %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">
+               class="no-print inline-flex items-center min-h-[44px] md:min-h-0 px-3 py-1 rounded-full text-[12px] font-medium border {% if selected_type == val %}bg-accent text-white border-accent font-semibold{% else %}bg-surface text-ink-muted border-subtle hover:bg-canvas{% endif %}">
                 {{ lbl }}
             </a>
             {% endfor %}
             {% if document_types %}
+            {# The document type changes without a page load, so its select prints its own value as text. #}
+            <div class="timeline-doc-type contents">
+            <span class="hidden print:inline">{% trans "Dokumentationstyp" %}:</span>
             <select id="filter-doc-type" name="doc_type" aria-label="{% trans 'Nach Dokumentationstyp filtern' %}"
                 class="ml-auto min-h-[44px] md:min-h-0 rounded-md border border-subtle bg-surface text-[12px] text-ink-soft px-2.5 py-1"
                 hx-get="{% url 'core:zeitstrom_feed_partial' %}?feed_only=1"
@@ -166,6 +172,7 @@
                 {% endfor %}
             </select>
             {% include "components/_htmx_spinner.html" with spinner_id="zeitstrom-doc-type-spinner" position_class="self-center" %}
+            </div>
             {% endif %}
         </div>
         {# Globale Auf-/Zuklapp-Steuerung (Refs #1588): setzt den Ausgangszustand #}
