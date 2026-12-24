@@ -983,4 +983,174 @@ describe("a draft and a new sign-in", () => {
         expect(list.userPk).toBe("");
         expect(list.filters.assigned_to).toBe("all");
     });
+
+    // The open record keeps a form of the earlier session as well: its text stays
+    // for copying, the form says why, and nothing is saved. Reading the record
+    // again when the tab is shown again, the page is restored with "Back" or the
+    // sign-in page announces its fetch must not drop the form with its text.
+    describe("in the open record", () => {
+        const TEXT = "Draft of the first session";
+        const EVENT = "22222222-2222-4222-8222-222222222222";
+        const STAMP = "2026-12-01T09:00:00+00:00";
+        const types = [{ pk: "t1", name: "Contact", is_active: true, fields: [{ slug: "note", name: "Note", field_type: "text" }] }];
+        const task = { values: "wiValues", slot: "title", error: "wiError" };
+        const contact = { values: "editValues", slot: "note", error: "editError" };
+        const FORMS = [
+            ["a new task", {
+                ...task,
+                open: (view) => view.startCreateWorkItem(),
+                isOpen: (view) => view.creatingWorkItem,
+                save: (view) => view.saveCreateWorkItem(),
+            }],
+            ["an edited task", {
+                ...task,
+                open: (view) => view.startEditWorkItem(view.data.workitems[0]),
+                isOpen: (view) => Boolean(view.data?.workitems.some((item) => item.editing)),
+                save: (view) => view.saveEditWorkItem(view.data.workitems.find((item) => item.editing)),
+            }],
+            ["a new contact", {
+                ...contact,
+                open: (view) => {
+                    view.startCreate();
+                    view.createDocTypePk = "t1";
+                    view.onCreateDocTypeChange();
+                },
+                isOpen: (view) => view.creating,
+                save: (view) => view.saveCreate(),
+            }],
+            ["an edited contact", {
+                ...contact,
+                open: (view) => view.startEdit(view.data.events[0]),
+                isOpen: (view) => Boolean(view.data?.events.some((event) => event.editing)),
+                save: (view) => view.saveEdit(view.data.events.find((event) => event.editing)),
+            }],
+        ];
+
+        async function openForm(form) {
+            const now = Date.now();
+            const w = await openPage(DOSSIER);
+            await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE, types }));
+            const copy = personCopy(w, {
+                at: now - HOUR,
+                users: ONLY_VISIBLE,
+                tasks: [serverTask({ assigned_to_pk: VISIBLE, assigned_to_visible: true })],
+                events: [{
+                    pk: EVENT, occurred_at: STAMP, updated_at: STAMP, document_type_pk: "t1",
+                    document_type_name: "Contact", data_fields: { note: "Server" }, can_edit: true,
+                }],
+            });
+            await w.offlineStore.saveClientBundle({ ...copy, document_types: types }, '"copy"');
+            const view = await mount(w, "offlineClientView", { pk: PERSON });
+            form.open(view);
+            view[form.values][form.slot] = TEXT;
+            Object.defineProperty(w.navigator, "onLine", { value: false, configurable: true });
+            return { w, view, now };
+        }
+
+        // Entries written on this device, as opposed to the server's copy.
+        const localEntries = async (w) =>
+            (await w.offlineStore.db.events.filter((row) => row.localStatus !== "clean").count()) +
+            (await w.offlineStore.db.queue.count());
+
+        const signInAgain = async () => (await openPage("/login/")).crypto_session.deriveSessionKey(PASSPHRASE, SALT);
+        async function signOutAndIn(account) {
+            const other = await openPage("/");
+            await other.crypto_session.wipeOfflineState();
+            await settle();
+            if (account === "another account") await signIn(other, "YW5vdGhlcnNhbHQxMjM0");
+            else await other.crypto_session.deriveSessionKey(PASSPHRASE, SALT);
+        }
+        const [[, showAgain], [, restoreWithBack]] = SHOWN;
+        // The device was put away longer than the idle limit.
+        const putAway = (w) => new Promise((resolve, reject) => {
+            const request = w.indexedDB.open("anlaufstelle-crypto", 1);
+            request.onsuccess = () => {
+                const db = request.result;
+                const transaction = db.transaction(db.objectStoreNames[0], "readwrite");
+                transaction.objectStore(db.objectStoreNames[0]).put({ key: "lastActivity", ts: Date.now() - 24 * HOUR });
+                transaction.oncomplete = () => {
+                    db.close();
+                    resolve();
+                };
+                transaction.onerror = reject;
+            };
+            request.onerror = reject;
+        });
+        // How the new session starts elsewhere, and whether this tab reads the record again.
+        const SIGN_INS = [
+            ["a sign-in in another tab, this tab staying in front", async () => {
+                await signInAgain();
+            }, false],
+            ["a sign-in in another tab, this tab shown again", async (w) => {
+                await signInAgain();
+                await settle();
+                showAgain(w);
+            }, true],
+            ["a sign-in in another tab, this page restored with Back", async (w) => {
+                await signInAgain();
+                restoreWithBack(w);
+            }, true],
+            ["a sign-in whose page announces the facility copy it fetched", async (_w, now) => {
+                const login = await openPage("/login/");
+                await login.crypto_session.deriveSessionKey(PASSPHRASE, SALT);
+                await login.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: ONLY_VISIBLE, types }));
+                new login.BroadcastChannel("anlaufstelle-offline").postMessage({ type: "sync-finished", facilityRevalidation: "refreshed" });
+            }, true],
+            ["a sign-out and a sign-in of the same account in another tab, this tab staying in front", async () => {
+                await signOutAndIn("the same account");
+            }, false],
+            ["a sign-out and a sign-in of the same account in another tab, this tab shown again", async (w) => {
+                await signOutAndIn("the same account");
+                await settle();
+                showAgain(w);
+            }, true],
+            ["a sign-out and a sign-in of another account in another tab, this tab shown again", async (w) => {
+                await signOutAndIn("another account");
+                await settle();
+                showAgain(w);
+            }, true],
+        ];
+
+        describe.each(FORMS)("%s", (_label, form) => {
+            it.each(SIGN_INS)("keeps its text, says why and saves nothing after %s", async (_how, signInElsewhere, readsAgain) => {
+                const { w, view, now } = await openForm(form);
+                await signInElsewhere(w, now);
+                await settle();
+                expect(form.isOpen(view)).toBe(true);
+                expect(view[form.values][form.slot]).toBe(TEXT);
+                // Reading the record again tells at once; otherwise saving does.
+                if (readsAgain) expect(view[form.error]).toBe(SESSION_CHANGED);
+                await form.save(view);
+                expect(view[form.error]).toBe(SESSION_CHANGED);
+                expect(view[form.values][form.slot]).toBe(TEXT);
+                expect(await localEntries(w)).toBe(0);
+            });
+
+            // The idle lock still closes the record and releases what it showed.
+            it("is closed by the idle lock after a sign-in in another tab", async () => {
+                const { w, view } = await openForm(form);
+                await signInAgain();
+                await settle();
+                await putAway(w);
+                showAgain(w);
+                await settle();
+                expect(w.crypto_session.hasSessionKey()).toBe(false);
+                expect(view.data).toBeNull();
+                expect(view.showLockedDossier).toBe(true);
+                expect(await localEntries(w)).toBe(0);
+            });
+
+            it.each(SHOWN)("is saved in its own session after %s", async (_how, show) => {
+                const { w, view } = await openForm(form);
+                show(w);
+                await settle();
+                expect(form.isOpen(view)).toBe(true);
+                expect(view[form.values][form.slot]).toBe(TEXT);
+                expect(view[form.error]).toBe("");
+                await form.save(view);
+                expect(view[form.error]).toBe("");
+                expect(await localEntries(w)).toBe(1);
+            });
+        });
+    });
 });

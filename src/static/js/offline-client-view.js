@@ -174,8 +174,9 @@
                 window.addEventListener("offline-client-revocations-applied", this._onRevoked);
                 // Refs #3330: a page shown again reads what other tabs stored
                 // meanwhile, from this device only; open forms stay.
-                this._offShown = window.offlineFormFields?.onShown?.(() => {
-                    if (!this.loading) this.load();
+                this._offShown = window.offlineFormFields?.onShown?.(async () => {
+                    if (this.loading || (await this._holdsForeignDraft()) || this.loading) return;
+                    await this.load();
                 });
             },
             destroy() {
@@ -529,8 +530,33 @@
                 if (!window.crypto_session) return true;
                 const epoch = await this._readKeyEpoch();
                 if (epoch && epoch === this._dataKeyEpoch) return true;
-                this[errorField] = (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
+                this[errorField] = this._sessionChangedText();
                 return false;
+            },
+            _sessionChangedText() {
+                return (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
+            },
+            // Refs #3330: reading the record again after a new sign-in, also of
+            // the same account, would drop an open form with its text. Such a
+            // form stays for copying and says why it will not be saved; saving
+            // is refused in _sameSession(). Without a key (sign-out, idle lock,
+            // quick exit) the view still closes: the key gate runs first.
+            async _holdsForeignDraft() {
+                const openForms = () => ({
+                    contact: this.creating || Boolean(this.data?.events?.some((e) => e.editing)),
+                    task: this.creatingWorkItem || Boolean(this.data?.workitems?.some((w) => w.editing)),
+                });
+                if (!window.crypto_session) return false;
+                let open = openForms();
+                if (!open.contact && !open.task) return false;
+                await window.crypto_session.awaitReady?.();
+                const epoch = await this._readKeyEpoch();
+                open = openForms();
+                if (!epoch || !this._dataKeyEpoch || epoch === this._dataKeyEpoch) return false;
+                if (!open.contact && !open.task) return false;
+                if (open.contact) this.editError = this._sessionChangedText();
+                if (open.task) this.wiError = this._sessionChangedText();
+                return true;
             },
             async _readKeyEpoch() {
                 const session = window.crypto_session;
@@ -1178,7 +1204,7 @@
             },
             async _onCountChange() {
                 // Reentrancy-Schutz: nicht mitten in einem load() neu starten.
-                if (this.loading) return;
+                if (this.loading || (await this._holdsForeignDraft()) || this.loading) return;
                 await this._reconcile();
             },
             // Refs #2382: das Ereignis nennt aus Datensparsamkeit keine

@@ -508,8 +508,12 @@ describe("offline client view closes the form when another tab changed the entry
 // adopts a key another tab derived meanwhile without refreshing the view, and
 // a counter signal arriving during a running load() is dropped. In all three
 // cases the next rebuild may read the same entry with the same token under a
-// different sign-in, so an open form must not survive a change of the key
-// epoch, whatever happened in between.
+// different sign-in, so no rebuild keeps an open form across a change of the
+// key epoch, whatever happened in between. Refs #3330: a signal after a new
+// sign-in does not rebuild while a form is open; the form stays unsaved.
+const SESSION_CHANGED =
+    "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.";
+
 function keySession(initial) {
     let epoch = initial;
     window.crypto_session = {
@@ -524,23 +528,32 @@ function keySession(initial) {
 }
 
 describe("offline client view binds an open form to the key it was read with", () => {
-    it("drops the event form after an own-tab wipe and a new sign-in without a rebuild in between", async () => {
+    // Refs #3330: after a new sign-in, also of the same account, an open form
+    // keeps its text for copying instead of being dropped; it says why and
+    // saving stores nothing. The record is not read again while it is open.
+    it("keeps the event form with its text after an own-tab wipe and a new sign-in, and does not save it", async () => {
         const key = keySession("epoch-1");
         const component = await makeLoadedComponent();
         component.startEdit(eventByPk(component, PK_EVENT_A));
         component.editValues.note = "draft of the previous session";
+        window.offlineEdit = { markEventModified: vi.fn() };
 
         // Wipe in this tab (no event reaches the view), then a new sign-in
-        // takes the same person offline; its sync signal rebuilds the view.
+        // takes the same person offline; its sync signal reaches the view.
         key.set("epoch-2");
         window.dispatchEvent(new CustomEvent("offline-unsynced-count", { detail: { count: 0 } }));
         await flush();
 
-        expect(window.offlineClient.getOfflineClient).toHaveBeenCalledTimes(2);
-        expect(component.available).toBe(true);
-        expect(component.data.events.every((e) => e.editing === false)).toBe(true);
-        expect(component.editFields).toEqual([]);
-        expect(component.editValues).toEqual({});
+        expect(window.offlineClient.getOfflineClient).toHaveBeenCalledTimes(1);
+        expect(eventByPk(component, PK_EVENT_A).editing).toBe(true);
+        expect(component.editValues.note).toBe("draft of the previous session");
+        expect(component.editError).toBe(SESSION_CHANGED);
+
+        await component.saveEdit(eventByPk(component, PK_EVENT_A));
+
+        expect(window.offlineEdit.markEventModified).not.toHaveBeenCalled();
+        expect(component.editError).toBe(SESSION_CHANGED);
+        expect(component.editValues.note).toBe("draft of the previous session");
     });
 
     it("drops the task form after the boot gate adopted another tab's key without a rebuild", async () => {
