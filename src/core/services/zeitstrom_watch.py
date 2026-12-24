@@ -591,7 +591,11 @@ def build_zeitstrom_component_validator(
     projections = {
         "feed": lambda: _feed_projection(facility, user, state),
         "tally_counts": lambda: _tally_counts_projection(facility, user, state, summary=tally_summary),
-        "tally_topology": lambda: _tally_topology_projection(facility, user, state, summary=tally_summary),
+        # Only a reload renews the shift selection in the header, in the running shift as well (Refs #3355).
+        "tally_topology": lambda: (
+            _tally_topology_projection(facility, user, state, summary=tally_summary),
+            state.shift_choices,
+        ),
         "kpi": lambda: _kpi_projection(
             facility,
             user,

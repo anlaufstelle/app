@@ -5,7 +5,8 @@ Sitzt bewusst VOR den Kennzahlen: die subjektive Mitteilung der abgebenden
 Kraft ist das, was die Folgeschicht zuerst lesen soll. Ein Block je Schicht —
 die angezeigte (zuletzt abgeschlossene) und die laufende; fallen beide
 zusammen, kommt nur ein Block. Text, den der Server nicht gespeichert hat, steht
-ausserhalb der Bloecke (Refs #3344, #3355).
+ausserhalb der Bloecke (Refs #3344, #3355). ``data-note-shift`` names the shift of
+a block; handover-note-drafts.js keeps a started text of the other block with it.
 
 a11y: Der HTMX-Swap ersetzt genau diesen Container. Die Statusmeldung ist ein
 aria-live="polite"-Bereich (kein Fokusraub), Fehler stehen als role="alert"
@@ -45,7 +46,7 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
     {% for block in handover_notes.blocks %}
     {# The comparison below stands in for the block of its shift. #}
     {% if block.shift != handover_note_conflict.shift %}
-    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-testid="handover-note-{{ block.kind }}">
+    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-note-shift="{{ block.shift.shift_date|date:'Y-m-d' }}/{{ block.shift.time_filter_id }}" data-testid="handover-note-{{ block.kind }}">
         <div class="flex flex-wrap items-baseline gap-2 mb-2">
             <h2 class="font-bold text-[13px] text-ink m-0">
                 {% if handover_notes.day_mode %}
@@ -101,7 +102,7 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
     {% endif %}
     {% endfor %}
     {% if handover_note_conflict %}
-    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-testid="handover-note-comparison" data-unsaved-note>
+    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-note-shift="{{ handover_note_conflict.shift.shift_date|date:'Y-m-d' }}/{{ handover_note_conflict.shift.time_filter_id }}" data-testid="handover-note-comparison" data-unsaved-note>
         {% comment %}Anlagekonflikt (Refs #2042, R-E-23): zwei Personen haben dieselbe
         Schicht gleichzeitig erstmals beschrieben. BEIDE Fassungen bleiben stehen —
         der gespeicherte Bestand zum Lesen, die eigene Eingabe im Feld zum

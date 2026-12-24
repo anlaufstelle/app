@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 00:22+0100\n"
+"POT-Creation-Date: 2026-12-24 00:37+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -9598,6 +9598,15 @@ msgstr "Enter values for %(name)s"
 #, python-format
 msgid "Anonymen Kontakt für %(name)s zählen"
 msgstr "Count an anonymous contact for %(name)s"
+
+#: src/templates/core/zeitstrom/partials/tally_scripts.html
+#: src/templates/core/zeitstrom/tally_form.html
+msgid "Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?"
+msgstr "Your input has not been saved yet and will be lost. Continue anyway?"
+
+#: src/templates/core/zeitstrom/partials/tally_inline_form.html
+msgid "Die Schicht hat sich geändert, es wurde noch nichts gezählt. Bitte Schicht und Werte prüfen und noch einmal zählen."
+msgstr "The shift has changed, nothing has been counted yet. Please check the shift and the values, then count again."
 
 #: src/templates/core/zeitstrom/partials/tally_inline_form.html:41
 msgid "Kontakt zählen"

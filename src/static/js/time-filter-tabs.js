@@ -138,6 +138,12 @@
         if (returnFocus !== false) trigger.focus();
     }
 
+    // The number form of the tally belongs to the shift that was chosen before; the focus stays on the select.
+    function closeNumberSheet() {
+        var numbers = document.querySelector("[data-tally-number-sheet]");
+        if (numbers && window.tallyNumberSheet) window.tallyNumberSheet.close(numbers, false);
+    }
+
     // Capture phase: runs before the HTMX listener on the select itself.
     document.addEventListener(
         "change",
@@ -145,6 +151,13 @@
             var select = event.target;
             if (select && select.id === DOC_TYPE_ID) syncLinks("doc_type", select.value);
             if (!select || select.id !== SELECT_ID) return;
+            // A started note or number would be lost (unsaved-input.js); no answer keeps the old shift.
+            if (window.unsavedInput && !window.unsavedInput.confirmLeaving()) {
+                event.stopImmediatePropagation();
+                select.value = select.dataset.zeitstromTimeFilter;
+                return;
+            }
+            closeNumberSheet();
             var value = select.value;
             select.dataset.zeitstromTimeFilter = value;
             syncLinks("time_filter", value);

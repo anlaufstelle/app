@@ -252,6 +252,8 @@
                 // pruefen — die Marke kann sich waehrend des Purges
                 // (asynchron) geaendert haben.
                 if (_logoutNavInFlight()) return;
+                // The access is gone: a started input must not hold the page (Refs #3355).
+                if (window.unsavedInput) window.unsavedInput.release();
                 try {
                     window.location.reload();
                 } catch (_e) {

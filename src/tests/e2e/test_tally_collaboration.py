@@ -11,7 +11,7 @@ from urllib.parse import urljoin
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SEED_PASSWORD, tally_tile, wait_until, wait_until_htmx_bound
+from ._helpers import SEED_PASSWORD, django_shell, tally_tile, wait_until, wait_until_htmx_bound
 
 pytestmark = pytest.mark.e2e
 
@@ -117,6 +117,84 @@ class TestCollaborativeTally:
             expect(syringe_form_b.locator('input[name="rueckgabe"]')).to_have_value("4")
         finally:
             context_b.close()
+
+
+_SHORTEN_SHIFT = """
+from datetime import date, datetime, timedelta
+from core.models import TimeFilter
+shift = TimeFilter.objects.get(pk={pk!r})
+shift.end_time = (datetime.combine(date(2026, 1, 2), shift.end_time) - timedelta(hours=1)).time()
+shift.save(update_fields=["end_time"])
+print("END|" + shift.end_time.strftime("%H:%M"))
+"""
+
+
+@pytest.mark.timeout(240)  # waits for four live refreshes, 12 s apart
+@pytest.mark.parametrize("viewport", [(1280, 800), (390, 844)], ids=["desktop", "narrow"])
+class TestShiftChangesWhileNumbersAreEntered:
+    """The form keeps its numbers, counts for the shift it names, and only then the page loads anew (Refs #3355)."""
+
+    def test_numbers_survive_two_changes_and_count_once(self, staff_page, base_url, e2e_env, steady_shift, viewport):
+        page = staff_page
+        page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+        page.goto(f"{base_url}/timeline/", wait_until="load")
+        refreshes = []
+        page.on("response", lambda response: refreshes.append(1) if "/timeline/watch/" in response.url else None)
+        loads = []
+        page.on("load", lambda _page: loads.append(1))
+
+        def wait_for_refresh():
+            seen = len(refreshes)
+            assert wait_until(page, lambda: len(refreshes) > seen, timeout_ms=25000), "the page did not refresh"
+
+        def shorten_shift():
+            """Another person moves the end of the running shift; returns the new end."""
+            lines = django_shell(e2e_env, _SHORTEN_SHIFT.format(pk=steady_shift))
+            return next(line.removeprefix("END|") for line in lines if line.startswith("END|"))
+
+        def submit():
+            with page.expect_response(
+                lambda response: response.request.method == "POST" and "/partials/tally/increment/" in response.url
+            ):
+                form.locator('[data-testid^="tally-submit-"]').click()
+
+        row = _row(page, "Spritzentausch")
+        before = int(_count(row).inner_text().strip())
+        row.locator('[data-testid^="tally-increment-"]').click()
+        form = page.locator('#tally-number-form-slot [data-testid^="tally-inline-form-"]')
+        expect(form).to_be_visible()
+        wait_until_htmx_bound(page, form)
+        outgoing, returned = form.locator('input[name="ausgabe"]'), form.locator('input[name="rueckgabe"]')
+        outgoing.fill("17")
+        returned.fill("4")
+        loads.clear()
+
+        for _change in range(2):
+            end = shorten_shift()
+            wait_for_refresh()
+            expect(outgoing).to_have_value("17")
+            expect(returned).to_have_value("4")
+            expect(returned).to_be_focused()
+        assert loads == []
+
+        submit()
+
+        changed = page.locator('#tally-number-form-slot [data-testid^="tally-shift-changed-"]')
+        expect(changed).to_contain_text("noch nichts gezählt")
+        expect(page.locator('#tally-number-form-slot [data-testid^="tally-form-shift-"]')).to_contain_text(f"–{end}")
+        expect(outgoing).to_have_value("17")
+        expect(returned).to_have_value("4")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        assert loads == []
+
+        wait_until_htmx_bound(page, form)
+        submit()
+
+        expect(form).to_have_count(0)
+        assert wait_until(page, lambda: len(loads) == 1, timeout_ms=25000), "the page did not load anew after counting"
+        expect(_count(_row(page, "Spritzentausch"))).to_have_text(str(before + 1))
+        wait_for_refresh()
+        assert loads == [1]
 
 
 @pytest.mark.usefixtures("steady_shift")

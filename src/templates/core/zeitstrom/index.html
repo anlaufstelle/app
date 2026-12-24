@@ -210,5 +210,6 @@
 <script src="{% static 'js/zeitstrom-filter-state.js' %}"></script>
 <script src="{% static 'js/zeitstrom-live-watch.js' %}"></script>
 <script src="{% static 'js/ban-details-toggle.js' %}"></script>
+{% if uebergabe_mode %}<script src="{% static 'js/handover-note-drafts.js' %}"></script>{% endif %}
 {% include "core/zeitstrom/partials/tally_scripts.html" %}
 {% endblock %}

@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - **Meldungen der Django-Administration auf Englisch** (#3359) — In der Django-Administration erscheinen der Titel der Startseite, die Sammelaktionen für Konten und Feldvorlagen sowie die Meldungen beim Anlegen eines Kontos in der Sprache des eigenen Kontos. Bisher gab es sie nur auf Deutsch.
 - **Zielfeld „Uhrzeit“ im Datenimport** (#3353) — Stehen Datum und Uhrzeit in zwei Spalten, setzt der Import sie zusammen; bei der eigenen Ereignisliste (CSV) sind beide bereits zugeordnet. Liegen alle Zeilen einer Datei auf 00:00 Uhr, weist der Probelauf darauf hin.
+- **Rückfrage bei angefangener Eingabe** (#3355) — Steht in einer Übergabenotiz oder im Zahlenformular der Strichliste etwas Ungespeichertes, fragt die Seite nach, bevor eine andere Schicht gewählt, neu geladen oder die Seite verlassen wird. Schnell verlassen, Abmelden und eine abgelaufene Anmeldung fragen nicht.
 
 ### Changed
 
@@ -67,7 +68,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Systemkonten, Entsperrung und abgelehnte Anmeldung** (#3330) — „Neueste Aktionen“ in der Django-Administration nennt der Anwendungsbetreuung keine Systemkonten und keine fremden Konten mehr, das Profil eines Systemkontos keine Einrichtungsdaten. Ein Entsperrlink ohne Wirkung meldet „Link ungültig“; Anmeldungen, die in laufender Sitzung oder ohne Zugang zur Administration scheitern, stehen im Audit-Log.
 - **Backup-Codes beim Einrichten, Gerätewechsel, Deaktivieren und Eingeben** (#3365) — Backup-Codes entsperren nur noch bei eingerichteter 2FA; gültig bleiben sie nach abgebrochenem Gerätewechsel, nach gescheiterter Entsperrung und bei Systemkonten, die nie gesperrt sind. Codefelder verändern die Eingabe nicht mehr, die erneute Anmeldung protokolliert verbrauchte Codes, und das Formular zum Erneuern bleibt bei Fehlern offen.
 - **Gelöschte und deaktivierte Zeitfenster bei Übergabenotizen** (#3344) — Gehören zu einem Zeitfenster noch Übergabenotizen, lehnen Konfiguration und Django-Administration das Löschen mit Grund ab und raten zum Deaktivieren. Für eine inzwischen deaktivierte Schicht entsteht keine neue Notiz mehr; der abgelehnte Text bleibt zum Kopieren stehen.
-- **Übergabenotizen bei gleichzeitigen Änderungen** (#3355) — Beginn, Ende und Frist einer neuen Notiz stammen aus demselben Stand der Schichten, und eine Schicht ganz innerhalb der eigenen zählt nicht als Folgeschicht. Eine Wartezeit verlängert die Frist nicht mehr, und nicht gespeicherter Text bleibt mit Name und Datum der Schicht zum Kopieren stehen.
+- **Übergabenotiz und Strichliste bei Schichtänderungen** (#3355) — Zeiten und Frist einer neuen Notiz stammen aus demselben Stand der Schichten; nicht gespeicherter Text bleibt stehen, auch beim Speichern der anderen Notiz. Das Zahlenformular der Strichliste bleibt bei einer Schichtänderung offen und zählt erst für die Schicht, die es nennt; die Schichtauswahl im Zeitstrom erneuert sich von selbst.
 - **Ersteinrichtung ohne Standardkatalog im laufenden Betrieb** (#3348) — Legt `setup_facility --no-default-package` die ersten Zeitfenster einer Einrichtung an, warten gleichzeitige Eingaben, bis der Befehl fertig ist. Bisher ließ sich in diesem Moment noch eine Übergabenotiz für den ganzen Tag speichern.
 
 ### Docs

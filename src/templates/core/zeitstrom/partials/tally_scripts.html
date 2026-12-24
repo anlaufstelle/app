@@ -1,4 +1,7 @@
 {% load i18n static %}
+{# Also covers the handover note, which is shown on the page that includes these scripts. #}
+<script src="{% static 'js/unsaved-input.js' %}"
+        data-question="{% trans 'Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?' %}"></script>
 <script src="{% static 'js/tally-undo.js' %}"></script>
 {# #1912: progressive Pending-/Blocked-Anzeige und lokales Zahlenformular im warm geladenen Zeitstrom. #}
 <script src="{% static 'js/offline-tally.js' %}"
@@ -10,6 +13,7 @@
         data-label-blocked="{% trans 'nicht übertragbar' %}"
         data-label-submit-error="{% trans 'Erfassung konnte nicht gespeichert werden.' %}"
         data-label-count-contact="{% trans 'Kontakt zählen' %}"
+        data-label-all-day="{% trans 'Ganzer Tag' %}"
         data-label-choose="{% trans '— Bitte auswählen —' %}"
         data-label-local-unknown="{% trans 'Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand.' %}"
         data-label-retry="{% trans 'Erneut versuchen' %}"

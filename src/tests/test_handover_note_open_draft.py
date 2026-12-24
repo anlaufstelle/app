@@ -693,6 +693,27 @@ class TestReplacementAfterAConflict:
         assert html.count(OWN_HTML) == 1
         assert len(_forms_of(html, early)) == 1
 
+    def test_blocks_and_comparison_carry_the_shift_they_belong_to(
+        self, client, facility, staff_user, colleague, shifts
+    ):
+        """handover-note-drafts.js finds the place of a started text by it after the other note was saved."""
+        early, night = Shift(DAY, shifts["Early"]), Shift(DAY - timedelta(days=1), shifts["Night"])
+        fields = {"display_date": night.shift_date.isoformat(), "display_time_filter": night.time_filter_id}
+
+        compared = self._compare(
+            client, facility, staff_user, colleague, early, "Newer", self.IN_TIME, **fields
+        ).content.decode()
+        with _at({"now": self.IN_TIME + SECOND}):
+            discarded = _post(client, early, OWN, discard="1", **fields).content.decode()
+
+        def marks(html):
+            found = re.findall(r'data-note-shift="([^"]*)" data-testid="handover-note-([a-z]+)"', html)
+            return [(kind, shift) for shift, kind in found]
+
+        early_mark, night_mark = (f"{shift.shift_date}/{shift.time_filter_id}" for shift in (early, night))
+        assert marks(compared) == [("previous", night_mark), ("comparison", early_mark)]
+        assert marks(discarded) == [("previous", night_mark), ("current", early_mark)]
+
 
 # ---- a note that is not accepted ---------------------------------------------
 
