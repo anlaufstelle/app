@@ -134,7 +134,17 @@ def test_configuration_keeps_card_order_and_tenant_boundary(client, admin_user, 
     assert setting.columns == stored_columns(["count"], ["system_type", "document_type"])
     admin_user.facility = second_facility
     admin_user.save(update_fields=["facility"])
-    assert _detail(client, data=data).status_code == 409
+    # The move ends the session like a change of the role (Refs #3361).
+    signed_out = _detail(client, data=data)
+    assert signed_out.status_code == 302
+    assert signed_out.url.startswith(reverse("login"))
+    assert str(second_facility.pk) not in signed_out.url + signed_out.content.decode()
+    assert not ReportDisplaySetting.objects.filter(facility=second_facility).exists()
+
+    client.force_login(admin_user)
+    moved = _detail(client, data=data)
+    assert moved.status_code == 409
+    assert moved.wsgi_request.current_facility == second_facility
     assert not ReportDisplaySetting.objects.filter(facility=second_facility).exists()
 
 

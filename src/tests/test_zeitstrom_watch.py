@@ -253,6 +253,13 @@ class TestZeitstromWatchHttpContract:
 
         staff_user.facility = second_facility
         staff_user.save(update_fields=["facility"])
+        # The move ends the session like a change of the role (Refs #3361).
+        signed_out = _watch(client, scope=scope)
+        assert signed_out.status_code == 401
+        assert signed_out.json()["detail"] == "authentication_required"
+        assert str(second_facility.pk) not in signed_out.content.decode()
+        assert second_facility.name not in signed_out.content.decode()
+        client.force_login(staff_user)
         facility_changed = _watch(client, scope=scope)
         assert facility_changed.status_code == 409
         assert facility_changed.json() == {"detail": "reload_required"}
@@ -1055,6 +1062,16 @@ class TestZeitstromWatchRefreshPartials:
 
         staff_user.facility = second_facility
         staff_user.save(update_fields=["facility"])
+        # The move ends the session like a change of the role (Refs #3361).
+        signed_out = client.get(
+            reverse("core:zeitstrom_kpi_partial"),
+            headers={"X-Zeitstrom-Watch": "1", "X-Zeitstrom-Page-Scope": old_scope, "If-Match": '"invalid"'},
+        )
+        assert signed_out.status_code == 302
+        assert signed_out.url.startswith(reverse("login"))
+        assert str(second_facility.pk) not in signed_out.url + signed_out.content.decode()
+        assert second_facility.name not in signed_out.content.decode()
+        client.force_login(staff_user)
         stale = client.get(
             reverse("core:zeitstrom_kpi_partial"),
             headers={
