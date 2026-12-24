@@ -523,6 +523,15 @@
             // (e.g. a stale cached script) fails closed as well. Only with no
             // crypto session at all (component tests) does a constant stand
             // in; without it the view cannot decrypt anything anyway.
+            // Refs #3330: a form saves only in the session its data was read in;
+            // after a new sign-in, also of the same account, the input stays for copying.
+            async _sameSession(errorField) {
+                if (!window.crypto_session) return true;
+                const epoch = await this._readKeyEpoch();
+                if (epoch && epoch === this._dataKeyEpoch) return true;
+                this[errorField] = (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
+                return false;
+            },
             async _readKeyEpoch() {
                 const session = window.crypto_session;
                 if (!session) return "";
@@ -810,6 +819,7 @@
                 this.editError = "";
                 this.dstError = "";
                 try {
+                    if (!(await this._sameSession("editError"))) return;
                     if (!window.offlineEdit || !window.offlineEdit.markEventNew) {
                         this.editError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
@@ -862,6 +872,7 @@
                 this.saving = true;
                 this.editError = "";
                 try {
+                    if (!(await this._sameSession("editError"))) return;
                     if (!window.offlineEdit || !window.offlineEdit.markEventModified) {
                         this.editError = (document.body.dataset.i18nEditorUnavailable || "Offline-Editor nicht verfügbar.");
                         return;
@@ -985,6 +996,7 @@
                 this.saving = true;
                 this.wiError = "";
                 try {
+                    if (!(await this._sameSession("wiError"))) return;
                     if (!window.offlineEdit || !window.offlineEdit.markWorkItemNew) {
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
                         return;
@@ -1023,6 +1035,7 @@
                 this.saving = true;
                 this.wiError = "";
                 try {
+                    if (!(await this._sameSession("wiError"))) return;
                     if (!window.offlineEdit || !window.offlineEdit.markWorkItemModified) {
                         this.wiError = (document.body.dataset.i18nEditorUnavailable || "Offline-Editor nicht verfügbar.");
                         return;

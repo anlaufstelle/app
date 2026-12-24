@@ -393,6 +393,49 @@ describe.each(SHOWN)("%s reads the accounts again and keeps the draft", (_label,
     });
 });
 
+describe("own tasks after the facility copy ran out", () => {
+    const MINE = "55555555-5555-4555-8555-555555555555";
+    const TEAM = "66666666-6666-4666-8666-666666666666";
+
+    async function storeTasks(w, now) {
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE }));
+        await w.offlineStore.saveClientBundle(personCopy(w, {
+            at: now, users: ONLY_VISIBLE, tasks: [
+                serverTask({ pk: MINE, assigned_to_pk: ME }),
+                serverTask({ pk: TEAM, assigned_to_pk: "" }),
+                serverTask({ pk: TASK, assigned_to_pk: VISIBLE, assigned_to_visible: true }),
+            ],
+        }));
+    }
+
+    async function expireFacility(w, now) {
+        const old = facilityCopy({ at: now - 49 * HOUR, users: ONLY_VISIBLE });
+        await w.offlineStore.db.facility.clear();
+        await w.offlineStore.saveFacilityBundle(old);
+        await w.offlineStore.purgeExpired();
+    }
+
+    it.each([["me", [MINE]], ["mine_team", [MINE, TEAM]]])("an open list keeps the filter %s", async (filter, expected) => {
+        const now = Date.now();
+        const w = await openPage("/workitems/?assigned_to=" + filter);
+        await storeTasks(w, now);
+        const list = await mount(w, "offlineWorkItemList");
+        const shown = () => list.filteredTasks.map((task) => task.pk).sort();
+        expect(shown()).toEqual(expected);
+        await expireFacility(w, now);
+        announceSync(w);
+        await settle();
+        expect(list.filters.assigned_to).toBe(filter);
+        expect(shown()).toEqual(expected);
+        // The next facility copy finds the choice unchanged.
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: ONLY_VISIBLE }));
+        announceSync(w);
+        await settle();
+        expect(list.filters.assigned_to).toBe(filter);
+        expect(shown()).toEqual(expected);
+    });
+});
+
 describe("a sign-in in another tab", () => {
     const signIn = (w, salt) => w.crypto_session.deriveSessionKey("another account", salt);
 
@@ -444,5 +487,94 @@ describe("a sign-in in another tab", () => {
         const draft = view.wiValues?.title === "Draft of the first session";
         const secondSession = names(view.assignableUsers).some((label) => newNames.some((user) => user.name === label));
         expect(draft && secondSession).toBe(false);
+    });
+});
+
+describe("a draft and a new sign-in", () => {
+    const signIn = (w, salt) => w.crypto_session.deriveSessionKey("another account", salt);
+    const SESSION_CHANGED = "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.";
+
+    // The form of the first session stays open while somebody signs in again elsewhere,
+    // after a sign-out with another account or with the same one: its key epoch changed.
+    it.each([
+        ["offlineWorkItemCreate", "/workitems/new/", ""],
+        ["offlineWorkItemCreate", "/workitems/new/", "another account"],
+        ["offlineWorkItemCreate", "/workitems/new/", "the same account"],
+        ["offlineEventCreate", "/events/new/", ""],
+        ["offlineEventCreate", "/events/new/", "another account"],
+        ["offlineEventCreate", "/events/new/", "the same account"],
+        ["offlineClientView", DOSSIER, ""],
+        ["offlineClientView", DOSSIER, "another account"],
+        ["offlineClientView", DOSSIER, "the same account"],
+    ])("stores a draft only in the session it was written in (%s, %s, new sign-in: %s)", async (name, path, switched) => {
+        const now = Date.now();
+        const w = await openPage(path);
+        const types = [{ pk: "t1", name: "Contact", is_active: true, fields: [] }];
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE, types }));
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: ONLY_VISIBLE }), '"copy"');
+        const form = await mount(w, name, { pk: PERSON });
+        if (name === "offlineClientView") form.startCreateWorkItem();
+        if (name === "offlineEventCreate") {
+            form.createDocTypePk = "t1";
+            form.onCreateDocTypeChange();
+        } else {
+            form.wiValues.title = "Draft of the first session";
+        }
+        if (switched) {
+            const other = await openPage("/");
+            await other.crypto_session.wipeOfflineState();
+            await settle();
+            if (switched === "another account") await signIn(other, "YW5vdGhlcnNhbHQxMjM0");
+            else await other.crypto_session.deriveSessionKey(PASSPHRASE, SALT);
+            await other.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: ONLY_VISIBLE, types, userPk: "12" }));
+        }
+        Object.defineProperty(w.navigator, "onLine", { value: false, configurable: true });
+        await (form.saveCreateWorkItem || form.saveCreate).call(form);
+        expect(await w.offlineStore.db.events.count()).toBe(switched ? 0 : 1);
+        if (!switched) return;
+        // The text stays for copying, and the form says why it was not saved.
+        if (name === "offlineEventCreate") {
+            expect(form.editError).toBe(SESSION_CHANGED);
+            expect(form.createDocTypePk).toBe("t1");
+        } else {
+            expect(form.wiError).toBe(SESSION_CHANGED);
+            expect(form.wiValues.title).toBe("Draft of the first session");
+        }
+    });
+
+    it("the task list changes no status after a new sign-in", async () => {
+        const now = Date.now();
+        const w = await openPage("/workitems/?assigned_to=all");
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE }));
+        await w.offlineStore.saveClientBundle(personCopy(w, {
+            at: now - HOUR, users: ONLY_VISIBLE, tasks: [serverTask({ assigned_to_pk: VISIBLE, assigned_to_visible: true })],
+        }));
+        const list = await mount(w, "offlineWorkItemList");
+        expect(list.workitems).toHaveLength(1);
+        await (await openPage("/")).crypto_session.deriveSessionKey(PASSPHRASE, SALT);
+        const control = w.document.createElement("select");
+        control.dataset.pk = TASK;
+        control.innerHTML = '<option value="in_progress">x</option>';
+        control.value = "in_progress";
+        await list.changeStatus({ target: control });
+        expect(await w.offlineStore.db.queue.count()).toBe(0);
+        expect(list.sessionChanged).toBe(true);
+    });
+
+    it("the filter on own tasks does not outlive a new sign-in", async () => {
+        const now = Date.now();
+        const w = await openPage("/workitems/?assigned_to=me");
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE }));
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: ONLY_VISIBLE }));
+        const list = await mount(w, "offlineWorkItemList");
+        expect(list.filters.assigned_to).toBe("me");
+        const other = await openPage("/");
+        await other.crypto_session.wipeOfflineState();
+        await settle();
+        await signIn(other, "YW5vdGhlcnNhbHQxMjM0");
+        announceSync(other);
+        await settle();
+        expect(list.userPk).toBe("");
+        expect(list.filters.assigned_to).toBe("all");
     });
 });

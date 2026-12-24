@@ -86,6 +86,13 @@ function clientComponent(w) {
     // Isolate rendering from the public save operation and its real replay.
     component.load = async () => {};
     component._reconcile = async () => {};
+    // Refs #3330: a form saves only in the session its data was read in. With
+    // load() replaced, record the key epoch it would have read the data in.
+    const save = component.saveCreateWorkItem;
+    component.saveCreateWorkItem = async function (...args) {
+        if (this._dataKeyEpoch === null) this._dataKeyEpoch = await w.crypto_session.keyEpoch();
+        return save.apply(this, args);
+    };
     return component;
 }
 

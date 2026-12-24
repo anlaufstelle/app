@@ -91,6 +91,10 @@
     <p x-show="statusError" x-cloak role="alert" class="mb-4 text-sm text-red-600">
         {% trans "Die Änderung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut." %}
     </p>
+    {# Refs #3330: a status change after a new sign-in in another tab is not stored. #}
+    <p x-show="sessionChanged" x-cloak role="alert" class="mb-4 text-sm text-red-600" data-testid="offline-workitem-session-changed">
+        {% trans "Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte laden Sie die Seite neu." %}
+    </p>
 
     {# Leerzustand — 1:1 wie die Online-Inbox (_empty_state, icon=clipboard). #}
     <template x-if="isEmpty">

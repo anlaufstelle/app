@@ -17852,6 +17852,22 @@ msgstr ""
 "erneut."
 
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
+"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
+msgstr ""
+"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
+"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
+
+#: src/templates/core/workitems/offline_workitem_list.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
+"laden Sie die Seite neu."
+msgstr ""
+"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
+"laden Sie die Seite neu."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Eingabe ungültig."
 msgstr "Eingabe ungültig."
 

@@ -102,6 +102,8 @@
                     // obwohl das Bundle gecacht ist. Spiegel von
                     // offline-client-view.js `load()`.
                     await window.crypto_session?.awaitReady?.();
+                    // Refs #3330: the session the form shows the data of.
+                    this._keyEpoch = await window.offlineFormFields.sessionEpoch();
                     const store = window.offlineStore;
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
@@ -240,6 +242,12 @@
                 try {
                     if (!window.offlineEdit || !window.offlineEdit.markEventNew) {
                         this.editError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
+                        return;
+                    }
+                    // Refs #3330: after a new sign-in, of another account or the same one,
+                    // nothing is saved; the input stays for copying.
+                    if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) {
+                        this.editError = (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
                         return;
                     }
                     if (!window.offlineFormFields.checkEventWallClock(this, '[data-testid="offline-event-create-occurred-at"]')) return;
@@ -422,9 +430,12 @@
             async refreshAccounts() {
                 const store = window.offlineStore;
                 if (this.loading || !store?.getAccountList) return;
-                if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) return;
+                const sessionChanged = () => {
+                    this.wiError = (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
+                };
+                if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) return sessionChanged();
                 const accounts = await store.getAccountList();
-                if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) return;
+                if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) return sessionChanged();
                 if (this.facility) this.facility = { ...this.facility, assignableUsers: accounts };
                 if (this.workitem?.clientPk) this.clientRoster = accounts;
             },
@@ -536,6 +547,11 @@
                 try {
                     if (!window.offlineEdit) {
                         this.wiError = (document.body.dataset.i18nCreateUnavailable || "Offline-Erfassung nicht verfügbar.");
+                        return;
+                    }
+                    // Refs #3330: after a new sign-in nothing is saved; the input stays for copying.
+                    if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) {
+                        this.wiError = (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
                         return;
                     }
                     await this.refreshWorkItemTypes();

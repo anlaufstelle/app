@@ -17764,6 +17764,22 @@ msgid ""
 msgstr "The change could not be saved. Please try again."
 
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
+"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
+msgstr ""
+"You signed in again in the meantime. The entry was not saved; please copy "
+"your text and reload the page."
+
+#: src/templates/core/workitems/offline_workitem_list.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
+"laden Sie die Seite neu."
+msgstr ""
+"You signed in again in the meantime. The status was not changed; please "
+"reload the page."
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Eingabe ungültig."
 msgstr "Invalid entry."
 

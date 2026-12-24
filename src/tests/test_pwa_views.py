@@ -955,7 +955,9 @@ class TestPrecachedShellBumpGuard:
     # not shipped yet, so only this hash moves.
     # Refs #3330: the conflict view and the conflict list carry the label of an account
     # they may not name; only this hash moves.
-    _PINNED_SHELL_HASH = "481387f91b6b0759c49f88aab030cc97370dd3366e0ccc4034f29d78b7f7da03"
+    # Refs #3330: the offline forms and the task list say that nothing was saved after a
+    # new sign-in; v104 has not shipped yet, so only this hash moves.
+    _PINNED_SHELL_HASH = "7b738a8f3f83a9ce36b487fc8105ac892e3425418897f39739c5a5a272271d61"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

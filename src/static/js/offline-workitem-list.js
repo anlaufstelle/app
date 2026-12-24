@@ -114,6 +114,9 @@
             statusError: false,
             savingStatus: false,
             userPk: "",
+            // Refs #3330: the session the list shows the data of.
+            _keyEpoch: undefined,
+            sessionChanged: false,
             assignableUsers: [],
             filters: filterState(),
             workitems: [],
@@ -135,7 +138,12 @@
                     const facility = await store.getOfflineFacility();
                     this.moduleDisabled = Array.isArray(facility?.features) && !facility.features.includes("workitems");
                     this.workitems = this.moduleDisabled ? [] : (await store.listOfflineWorkItemsAggregated()) || [];
-                    this.userPk = facility?.userPk || "";
+                    // Refs #3330: the own account outlives an expired facility copy,
+                    // but not a new sign-in.
+                    const epoch = await window.offlineFormFields.sessionEpoch();
+                    if (facility) this.userPk = facility.userPk || "";
+                    else if (epoch !== this._keyEpoch) this.userPk = "";
+                    this._keyEpoch = epoch;
                     this.assignableUsers = facility?.assignableUsers || [];
                     if (this.filters.assigned_to === "" ||
                         (!this.userPk && ["me", "mine_team"].includes(this.filters.assigned_to))) {
@@ -243,6 +251,9 @@
                 const task = this.workitems.find(row => row.pk === control.dataset.pk);
                 if (!task || this.savingStatus || !toRow(task, "").canChangeStatus ||
                     !STATUS_TRANSITIONS[task.status || "open"].includes(status)) return;
+                // Refs #3330: after a new sign-in the change would be stored for another session.
+                this.sessionChanged = !(await window.offlineFormFields.sameSession(this._keyEpoch));
+                if (this.sessionChanged) return;
                 const confirmation = status === "done" ? this.$root.dataset.confirmDone :
                     status === "dismissed" ? this.$root.dataset.confirmDismiss : "";
                 if (confirmation && !window.confirm(confirmation)) return;
