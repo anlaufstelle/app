@@ -231,12 +231,125 @@ describe("the shared list of accounts", () => {
         const now = Date.now();
         const w = await openPage("/workitems/");
         await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE }));
-        const { generatedAt: _dropped, ...earlier } = await w.offlineStore.db.facility.get("self");
-        await w.offlineStore.db.facility.clear();
-        await w.offlineStore.db.facility.put(earlier);
+        await asLeftByEarlierVersion(w);
         expect(names((await w.offlineStore.getOfflineFacility()).assignableUsers)).toEqual(names(ONLY_VISIBLE));
         await w.offlineStore.saveClientBundle(personCopy(w, { at: now, users: BOTH }));
         expect(names((await w.offlineStore.getOfflineFacility()).assignableUsers)).toEqual(names(BOTH));
+    });
+});
+
+// A device written by a version without the shared list: no shared row, no
+// mark that this device keeps one, and a facility copy without the plaintext
+// server time. Every copy still carries its own list.
+async function asLeftByEarlierVersion(w) {
+    const db = w.offlineStore.db;
+    await db.facility.delete("roster");
+    await db.meta.delete("sharedRoster");
+    const facility = await db.facility.get("self");
+    if (facility) {
+        const { generatedAt: _dropped, ...earlier } = facility;
+        await db.facility.put(earlier);
+    }
+}
+
+describe("a device updated from a version without the shared list", () => {
+    const LOCAL = "44444444-4444-4444-8444-444444444444";
+
+    // The facility copy still names the account, the younger person copy hides it.
+    async function promotedBeforeUpdate(w, now) {
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - 2 * HOUR, users: BOTH }), '"facility-old"');
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: ONLY_VISIBLE }), '"person-new"');
+        await asLeftByEarlierVersion(w);
+    }
+
+    it("the record follows the younger person copy", async () => {
+        const w = await openPage(DOSSIER);
+        await promotedBeforeUpdate(w, Date.now());
+        const record = await mount(w, "offlineClientView", { pk: PERSON });
+        expect(names(record.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+        expect(record.data.workitems[0].assigned_to_name).not.toBe(HIDDEN_NAME);
+    });
+
+    it("the task list, its filter and a local task follow the younger person copy", async () => {
+        const w = await openPage("/workitems/?assigned_to=all");
+        await promotedBeforeUpdate(w, Date.now());
+        await w.offlineStore.saveOfflineEdit({
+            pk: LOCAL, clientPk: PERSON, localStatus: "new",
+            data: { kind: "workitem", formData: { title: "Local task", assigned_to: HIDDEN }, canEdit: true },
+        });
+        const tasks = await w.offlineStore.listOfflineWorkItemsAggregated();
+        expect(tasks.find((task) => task.pk === LOCAL).assigned_to_visible).toBe(false);
+        expect(tasks.find((task) => task.pk === TASK).assigned_to_visible).toBe(false);
+        const list = await mount(w, "offlineWorkItemList");
+        expect(names(list.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+        list.filters.assigned_to = HIDDEN;
+        expect(list.filteredTasks).toEqual([]);
+    });
+
+    it("forms and the conflict view name only the accounts of the younger person copy", async () => {
+        const w = await openPage(EDIT);
+        await promotedBeforeUpdate(w, Date.now());
+        expect(names(await w.offlineStore.getAccountList())).toEqual(names(ONLY_VISIBLE));
+        const form = await mount(w, "offlineWorkItemCreate");
+        expect(names(form.assignableUsers)).not.toContain(HIDDEN_NAME);
+    });
+
+    it("a confirmation of both copies with HTTP 304 keeps the account hidden", async () => {
+        const w = await openPage(DOSSIER);
+        await promotedBeforeUpdate(w, Date.now());
+        w.fetch.mockResolvedValueOnce(reply(304, null, '"person-new"'));
+        expect(await w.offlineStore.revalidateCachedClient(PERSON)).toBe("not-modified");
+        w.fetch.mockResolvedValueOnce(reply(304, null, '"facility-old"'));
+        expect(await w.offlineStore.revalidateCachedFacility()).toBe("not-modified");
+        expect(names((await w.offlineStore.getOfflineClient(PERSON)).assignableUsers)).toEqual(names(ONLY_VISIBLE));
+    });
+
+    it("copies made at the same time name only the accounts both lists name", async () => {
+        const now = Date.now();
+        const w = await openPage(DOSSIER);
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: BOTH }));
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: ONLY_VISIBLE }));
+        await asLeftByEarlierVersion(w);
+        expect(names((await w.offlineStore.getOfflineFacility()).assignableUsers)).toEqual(names(ONLY_VISIBLE));
+    });
+
+    it("without a valid facility copy the record names the accounts of the person copy and offers a new task", async () => {
+        const now = Date.now();
+        const w = await openPage(DOSSIER);
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: ONLY_VISIBLE }), '"person"');
+        await asLeftByEarlierVersion(w);
+        const record = await mount(w, "offlineClientView", { pk: PERSON });
+        expect(names(record.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+        expect(record.canCreateWorkItem).toBe(true);
+    });
+
+    it("the first copy stored after the update decides from then on", async () => {
+        const now = Date.now();
+        const w = await openPage(DOSSIER);
+        await promotedBeforeUpdate(w, now);
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: BOTH }));
+        expect(names((await w.offlineStore.getOfflineClient(PERSON)).assignableUsers)).toEqual(names(BOTH));
+    });
+
+    it.each([401, 404, 410])("a facility copy refused with HTTP %s after the update leaves nobody nameable", async (status) => {
+        const w = await openPage(DOSSIER);
+        await promotedBeforeUpdate(w, Date.now());
+        w.fetch.mockResolvedValueOnce(reply(status));
+        expect(await w.offlineStore.revalidateCachedFacility()).toBe("purged");
+        expect((await w.offlineStore.getOfflineClient(PERSON)).assignableUsers).toEqual([]);
+        expect(await w.offlineStore.getAccountList()).toEqual([]);
+    });
+
+    // Once this device kept a shared list, a removed one (unreadable, run out)
+    // leaves nobody nameable; the lists of the copies do not stand in.
+    it("a removed shared list does not hand over to the lists of the copies", async () => {
+        const now = Date.now();
+        const w = await openPage(DOSSIER);
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: BOTH }));
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: BOTH }));
+        await w.offlineStore.db.facility.delete("roster");
+        expect(await w.offlineStore.getAccountList()).toEqual([]);
+        expect((await w.offlineStore.getOfflineClient(PERSON)).assignableUsers).toEqual([]);
     });
 });
 

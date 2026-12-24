@@ -120,7 +120,15 @@
      * intersection of both. An answer whose time cannot be read cannot add an
      * account: it only removes the accounts it does not list. A copy without a
      * list (or of another layout version) leaves the row as it is.
+     *
+     * SHARED_ROSTER_KEY in `meta` marks a device that keeps the shared row. It
+     * comes with the first list stored and with a refused facility copy, and
+     * goes only with `purgeAll`. With the mark, a missing row means nobody is
+     * nameable; without it, the device was written by a version without the
+     * shared row (`_earlierRoster`).
      */
+    const SHARED_ROSTER_KEY = "sharedRoster";
+
     async function _rosterRow(users, generatedAt, expiresAt) {
         if (!Array.isArray(users)) return null;
         const at = _serverTimeMicros(generatedAt);
@@ -138,6 +146,7 @@
 
     async function _putRoster(next) {
         if (!next) return;
+        await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
         const current = await db.facility.get(ROSTER_ROW_KEY);
         const currentAt = _serverTimeMicros(current && current.generatedAt);
         if (next.at === null) {
@@ -195,24 +204,67 @@
      * a refused facility copy or a removed person leaves nobody nameable until
      * a fetch succeeds.
      *
-     * A device updated from a version without the shared row still holds the
-     * facility copy it wrote then (no plaintext `generatedAt`). Until the next
-     * copy is stored, the list of that copy stands in.
+     * A device updated from a version without the shared row holds only the
+     * copies it wrote then. Until the next copy is stored, their lists stand in
+     * (`_earlierRoster`).
      */
     async function _currentRoster() {
         const stored = await _storedRoster();
         if (stored) return _isExpired(stored.expiresAt) ? { users: [], generatedAt: null } : stored;
-        const row = await db.facility.get(FACILITY_ROW_KEY);
-        if (!row || Object.hasOwn(row, "generatedAt")) return { users: [], generatedAt: null };
-        try {
-            const envelope = await _crypto().decryptPayload(row.data, _aad("facility", FACILITY_ROW_KEY));
-            if (Array.isArray(envelope.assignable_users) && !_isExpired(envelope.expiresAt)) {
-                return { users: envelope.assignable_users, generatedAt: envelope.generatedAt };
+        if (await _keepsSharedRoster()) return { users: [], generatedAt: null };
+        return _earlierRoster();
+    }
+
+    // A row the current key cannot open, the mark, or a facility copy with the
+    // plaintext server time: this device keeps the shared row.
+    async function _keepsSharedRoster() {
+        if (await db.meta.get(SHARED_ROSTER_KEY)) return true;
+        if (await db.facility.get(ROSTER_ROW_KEY)) return true;
+        const facility = await db.facility.get(FACILITY_ROW_KEY);
+        return Boolean(facility && Object.hasOwn(facility, "generatedAt"));
+    }
+
+    /*
+     * Refs #3330: the list of a device written by a version without the shared
+     * row. Every valid copy, of the facility and of each person, still carries
+     * its own list; as that version did for each person, the youngest list by
+     * server time counts, and at an equal time only the accounts all of these
+     * lists name. A list whose time cannot be read only takes accounts away.
+     */
+    async function _earlierRoster() {
+        const envelopes = [];
+        const facility = await db.facility.get(FACILITY_ROW_KEY);
+        if (facility) {
+            try {
+                const envelope = await _crypto().decryptPayload(facility.data, _aad("facility", FACILITY_ROW_KEY));
+                if (!_isFacilitySchemaMismatch(envelope.schemaVersion)) envelopes.push(envelope);
+            } catch (_e) {
+                // No key or another key: no list.
             }
-        } catch (_e) {
-            // No key or another key: no list.
         }
-        return { users: [], generatedAt: null };
+        for (const bundle of (await _validClientBundles()).values()) envelopes.push(bundle.envelope);
+        let youngest = null;
+        const untimed = [];
+        for (const envelope of envelopes) {
+            if (!Array.isArray(envelope.assignable_users) || _isExpired(envelope.expiresAt)) continue;
+            const at = _serverTimeMicros(envelope.generatedAt);
+            if (at === null) {
+                untimed.push(envelope.assignable_users);
+            } else if (!youngest || at > youngest.at) {
+                youngest = { at: at, users: envelope.assignable_users, generatedAt: envelope.generatedAt };
+            } else if (at === youngest.at) {
+                const listed = _roster(envelope.assignable_users);
+                youngest.users = youngest.users.filter((user) => listed.has(String(user.pk)));
+            }
+        }
+        if (!youngest && untimed.length) youngest = { users: untimed[0], generatedAt: null };
+        if (!youngest) return { users: [], generatedAt: null };
+        let users = youngest.users;
+        for (const list of untimed) {
+            const listed = _roster(list);
+            users = users.filter((user) => listed.has(String(user.pk)));
+        }
+        return { users: users, generatedAt: youngest.generatedAt };
     }
 
     /*
@@ -1794,6 +1846,8 @@
             await db.transaction("rw", db.facility, db.meta, async () => {
                 await _deleteClientRequests(FACILITY_REQUEST);
                 await db.facility.bulkDelete([FACILITY_ROW_KEY, ROSTER_ROW_KEY]);
+                // The lists of copies written before the shared row do not stand in.
+                await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
             });
             return "purged";
         }
