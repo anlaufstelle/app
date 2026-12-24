@@ -24,8 +24,9 @@ from core.services.case.state_contract import (
 )
 from core.services.compliance import user_can_see_event
 from core.services.dashboard import log_activity
-from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
+from core.services.dynamic_data import clean_dynamic_data, keep_hidden_stored_values, resolve_entity_document_type
 from core.services.dynamic_protection import lock_dynamic_protection
+from core.services.entity_details import refuse_hidden_source_values
 from core.services.security import check_version_conflict
 from core.services.submitted_values import refuse_lost_values
 
@@ -414,6 +415,12 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
         # ``.get(key, default)`` liefert bei vorhandenem Key auch ein explizites
         # ``None`` zurueck — ein bewusstes Leeren des Typs bleibt also erhalten.
         raw_data = fields.get("data_json", case.data_json)
+        if effective_type == locked.document_type:
+            # A field restricted since the form was checked keeps its value (Refs #3386).
+            raw_data = keep_hidden_stored_values(effective_type, user, raw_data, locked.data_json)
+        else:
+            # Like the form, refuse a type change that would drop a value the person may not read.
+            refuse_hidden_source_values(locked, effective_type, user)
         fields["data_json"] = clean_dynamic_data(
             case.facility,
             effective_type,

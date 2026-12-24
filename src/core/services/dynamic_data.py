@@ -539,6 +539,46 @@ def merge_dynamic_data(
     return validate_data_json(document_type, merged, old_data=existing)
 
 
+def keep_hidden_stored_values(
+    document_type: DocumentType | None,
+    user: Any,
+    data_json: Mapping[str, Any] | None,
+    old_data: Mapping[str, Any] | None,
+) -> Mapping[str, Any] | None:
+    """Keep the stored value of every field *user* may not see at the time of writing (Refs #3386).
+
+    A form reads the protection when it is checked. A field can be restricted
+    after that and before the service holds the facility's protection gate; the
+    form then still carries the field. Like :func:`merge_dynamic_data`, the
+    stored value takes the place of any input for it. An emptied input is no
+    exception: asking about it would tell that a value is stored. A filled
+    input of a form is refused before by
+    :func:`~core.services.submitted_values.refuse_lost_values`.
+
+    Callers hold the gate and pass the type the record keeps. A change of the
+    type is refused before if it would drop values the person cannot see.
+    Neither mapping is mutated; without a hidden stored value ``data_json`` is
+    returned as it is.
+    """
+    if document_type is None or not old_data:
+        return data_json
+    from core.models import DocumentTypeField
+
+    # The instance of the caller can be older than the gate; the protection is read again.
+    assignments = DocumentTypeField.objects.filter(document_type=document_type.pk).select_related(
+        "document_type", "field_template"
+    )
+    hidden = {
+        assignment.field_template.slug: old_data[assignment.field_template.slug]
+        for assignment in assignments
+        if assignment.field_template.slug in old_data
+        and not user_can_see_field(user, assignment.document_type.sensitivity, assignment.field_template.sensitivity)
+    }
+    if not hidden:
+        return data_json
+    return {**(data_json or {}), **hidden}
+
+
 def count_filled_dynamic_values(data_json: Mapping[str, Any] | None) -> int:
     """Anzahl der Slugs in ``data_json``, die tatsächlich einen Wert tragen.
 

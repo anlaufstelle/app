@@ -860,7 +860,11 @@ def update_workitem(
     from core.models import DocumentType, Settings
     from core.retention.legal_holds import assert_linked_clients_unheld
     from core.services.client.restriction import assert_processing_allowed
-    from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
+    from core.services.dynamic_data import (
+        clean_dynamic_data,
+        keep_hidden_stored_values,
+        resolve_entity_document_type,
+    )
     from core.services.dynamic_protection import lock_dynamic_protection
     from core.services.security import check_version_conflict
     from core.services.submitted_values import refuse_lost_values
@@ -983,16 +987,23 @@ def update_workitem(
         entity_type=DocumentType.EntityType.WORKITEM,
         use_default="document_type" not in fields,
     )
-    from core.services.entity_details import require_confirmed_type_loss
+    from core.services.entity_details import refuse_hidden_source_values, require_confirmed_type_loss
 
     refuse_lost_values(submitted, effective_type, user, stored_record=locked_state)
     if effective_type != locked_state.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:
+        raw_data = fields.get("data_json", locked_state.data_json)
+        if effective_type == locked_state.document_type:
+            # A field restricted since the form was checked keeps its value (Refs #3386).
+            raw_data = keep_hidden_stored_values(effective_type, user, raw_data, locked_state.data_json)
+        else:
+            # Like the form, refuse a type change that would drop a value the person may not read.
+            refuse_hidden_source_values(locked_state, effective_type, user)
         fields["data_json"] = clean_dynamic_data(
             workitem.facility,
             effective_type,
-            fields.get("data_json", locked_state.data_json),
+            raw_data,
             entity_type=DocumentType.EntityType.WORKITEM,
             entity_type_error=_("Der Dokumentationstyp muss für Aufgaben gelten."),
             old_data=locked_state.data_json,

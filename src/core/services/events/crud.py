@@ -31,7 +31,7 @@ from core.services.attachments import crud as attachments_crud
 from core.services.audit import audit_event, changed_data_json_slugs
 from core.services.compliance import user_can_see_document_type
 from core.services.dashboard import log_activity
-from core.services.dynamic_data import check_document_type, is_file_marker
+from core.services.dynamic_data import check_document_type, is_file_marker, keep_hidden_stored_values
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.fields import (
     _snapshot_field_metadata,
@@ -566,6 +566,8 @@ def update_event(
         Event.objects.for_facility(event.facility_id).values_list("data_json", "is_billable").get(pk=event.pk)
     )
     refuse_lost_values(submitted, event.document_type, user, stored_record=event)
+    # A field restricted since the form was checked keeps its value (Refs #3386).
+    data_json = keep_hidden_stored_values(event.document_type, user, data_json, previous_data)
     # An event never changes its type, so values of removed assignments stay (Refs #3029).
     data_json = _validate_data_json(event.document_type, data_json, old_data=previous_data, keep_unassigned=True)
     if not module_enabled(event.facility, "file_vault"):

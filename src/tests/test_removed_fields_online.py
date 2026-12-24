@@ -1026,3 +1026,223 @@ def test_the_value_stays_out_of_the_log(client, make_type, new_form, caplog, kin
         submit(client, url, with_values(form, kept="stays", text=TYPED))
     assert TYPED not in caplog.text
     assert "stays" not in caplog.text
+
+
+class TestPersonOrCaseRestrictedWhileEdited:
+    """A field of a person or a case is restricted while the record is edited.
+
+    Every path compares the stored value of the field, read back decrypted, and the
+    staff member edits with a role below the new protection. What may go is the
+    person's own input, never a value the record holds.
+    """
+
+    LABEL, LIMIT = "Synthetic secret label", "Synthetic limit 20"
+    #: How the service refuses: at the field, about the record, or because another save came first.
+    REFUSALS = {
+        "at the field": ({"text": LIMIT},),
+        "elsewhere": ("Synthetic refusal",),
+        "other version": None,
+    }
+
+    @pytest.fixture
+    def edit(self, client, staff_user, make_type, make_record):
+        """A stored record with a value in ``text`` and its edit page, as a staff member sees it."""
+
+        def make(kind):
+            document_type, [template] = make_type(kind, "text")
+            FieldTemplate.objects.filter(pk=template.pk).update(name=self.LABEL)
+            template.refresh_from_db()
+            record, url = make_record(document_type, {"kept": "old", "text": STORED})
+            client.force_login(staff_user)
+            assert not staff_user.is_lead_or_admin
+            return SimpleNamespace(document_type=document_type, template=template, record=record, url=url)
+
+        return make
+
+    @staticmethod
+    def protect(page, what):
+        if what == "field":
+            restrict(page.template)
+        else:
+            DocumentType.objects.filter(pk=page.document_type.pk).update(sensitivity=DocumentType.Sensitivity.HIGH)
+
+    @staticmethod
+    def hidden(response):
+        html = unescape(response.content.decode())
+        return [text for text in (TYPED, STORED, TestPersonOrCaseRestrictedWhileEdited.LABEL) if text in html]
+
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_page_opened_after_the_restriction_keeps_the_stored_value(self, client, edit, kind):
+        page = edit(kind)
+        restrict(page.template)
+        form = open_form(client, page.url)
+        assert "text" not in dict(form)
+
+        assert submit(client, page.url, change(form, "kept", "new")).status_code == 302
+
+        assert stored(page.record) == {"kept": "new", "text": STORED}
+
+    @pytest.mark.parametrize("value", [TYPED, "", STORED], ids=["typed", "emptied", "untouched"])
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_page_opened_before_the_restriction_keeps_the_stored_value(self, client, edit, kind, value):
+        page = edit(kind)
+        form = with_values(open_form(client, page.url), kept="new", text=value)
+        restrict(page.template)
+
+        response = submit(client, page.url, form)
+
+        assert self.hidden(response) == []
+        if response.status_code == 200:
+            # Asked about the field: nothing is saved yet.
+            assert stored(page.record) == {"kept": "old", "text": STORED}
+            response = submit(client, page.url, agreed(shown_form(response), "text"))
+        assert response.status_code == 302
+        assert stored(page.record) == {"kept": "new", "text": STORED}
+
+    @pytest.mark.parametrize("value", [TYPED, ""], ids=["typed", "emptied"])
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_restricted_between_the_form_and_the_service_keeps_the_stored_value(
+        self, client, edit, monkeypatch, kind, value
+    ):
+        """The view read the field as visible; the restriction is committed before the service takes its lock."""
+        page = edit(kind)
+        form = with_values(open_form(client, page.url), kept="new", text=value)
+
+        @contextmanager
+        def atomic():
+            restrict(page.template)
+            with transaction.atomic():
+                yield
+
+        monkeypatch.setattr("core.views._owner_update.transaction", SimpleNamespace(atomic=atomic))
+
+        response = submit(client, page.url, form)
+
+        assert self.hidden(response) == []
+        assert stored(page.record)["text"] == STORED, (response.status_code, success_messages(response))
+
+    @pytest.fixture
+    def refused_edit(self, client, edit, monkeypatch):
+        """Send an edit the service refuses; the protection rises before the page is built again."""
+
+        def send(kind, refusal, what="field"):
+            page = edit(kind)
+            form = with_values(open_form(client, page.url), kept="stays", text=TYPED)
+            expected = {"kept": "old", "text": STORED}
+            if self.REFUSALS[refusal] is None:
+                # Another member of staff saves first; the service then refuses the older page.
+                other = change(open_form(client, page.url), "kept", "theirs")
+                assert submit(client, page.url, other).status_code == 302
+                open_form(client, page.url)  # shows the message about the other save
+                expected["kept"] = "theirs"
+
+            @contextmanager
+            def atomic():
+                # The view undoes what happens in its transaction, so the protection rises after it.
+                try:
+                    with transaction.atomic():
+                        yield
+                finally:
+                    self.protect(page, what)
+
+            def refuse(*args, **kwargs):
+                raise ValidationError(*self.REFUSALS[refusal])
+
+            with monkeypatch.context() as patched:
+                patched.setattr("core.views._owner_update.transaction", SimpleNamespace(atomic=atomic))
+                if self.REFUSALS[refusal] is not None:
+                    patched.setattr(SERVICES[kind], refuse)
+                response = submit(client, page.url, form)
+            assert stored(page.record) == expected
+            assert self.hidden(response) == []
+            assert self.LIMIT not in unescape(response.content.decode())
+            return response, page
+
+        return send
+
+    @pytest.mark.parametrize("what", ["field", "type"])
+    @pytest.mark.parametrize("refusal", REFUSALS)
+    @pytest.mark.parametrize("kind", ["client", "case"])
+    def test_page_shown_after_the_refusal_keeps_the_stored_value(self, client, refused_edit, kind, refusal, what):
+        """Sending the page as it came back does not touch the restricted value."""
+        response, page = refused_edit(kind, refusal, what=what)
+
+        # Without its type the page has no detail field; the form is found by a main field.
+        main = "kept" if what == "field" else {"client": "pseudonym", "case": "title"}[kind]
+        again = submit(client, page.url, shown_form(response, name=main))
+
+        assert again.status_code in {200, 302}
+        assert stored(page.record)["text"] == STORED
+
+
+@pytest.mark.parametrize("kind", ["event", "workitem", "episode"])
+def test_emptied_field_restricted_before_the_service_keeps_the_stored_value(
+    client, staff_user, make_type, make_record, monkeypatch, kind
+):
+    """A contact, a task or an episode: the field is restricted after the view read it as visible.
+
+    The service then writes for a person who may no longer see the field. An
+    emptied input must not clear what the record holds. The field is encrypted
+    already, so the restriction leaves the stored data as it is and no check of
+    the form state refuses the save.
+    """
+    document_type, [template] = make_type(kind, "text", is_encrypted=True)
+    record, url = make_record(document_type, {"kept": "old", "text": STORED})
+    client.force_login(staff_user)
+    assert not staff_user.is_lead_or_admin
+    form = with_values(open_form(client, url), kept="new", text="")
+    service = import_string(SERVICES[kind])
+
+    def save_later(*args, **kwargs):
+        restrict(template)
+        return service(*args, **kwargs)
+
+    monkeypatch.setattr(SERVICES[kind], save_later)
+
+    response = submit(client, url, form)
+
+    assert STORED not in unescape(response.content.decode())
+    assert stored(record) == {"kept": "new", "text": STORED}, (response.status_code, success_messages(response))
+
+
+@pytest.mark.parametrize("kind", ["workitem", "episode", "client", "case"])
+def test_type_change_with_a_field_restricted_before_the_service_keeps_the_stored_value(
+    client, staff_user, make_type, make_record, monkeypatch, kind
+):
+    """The edit also changes the type; the field is restricted after the view read it as visible.
+
+    The edit form refuses a type change that would drop a value the person may
+    not read. The service refuses it the same way, so an emptied input does not
+    clear what the record holds and the page names no value.
+    """
+    document_type, [template] = make_type(kind, "text", is_encrypted=True)
+    other = DocumentType.objects.create(
+        facility=document_type.facility,
+        entity_type=kind,
+        name="Synthetic other type",
+        sensitivity=document_type.sensitivity,
+    )
+    for assignment in document_type.fields.all():
+        DocumentTypeField.objects.create(
+            document_type=other, field_template=assignment.field_template, sort_order=assignment.sort_order
+        )
+    record, url = make_record(document_type, {"kept": "old", "text": STORED})
+    client.force_login(staff_user)
+    assert not staff_user.is_lead_or_admin
+    form = with_values(change(open_form(client, url), "document_type", str(other.pk)), kept="new", text="")
+    service = import_string(SERVICES[kind])
+
+    def save_later(*args, **kwargs):
+        restrict(template)
+        return service(*args, **kwargs)
+
+    monkeypatch.setattr(SERVICES[kind], save_later)
+
+    response = submit(client, url, form)
+
+    assert stored(record) == {"kept": "old", "text": STORED}, (response.status_code, success_messages(response))
+    assert type(record).objects.filter(pk=record.pk, document_type=document_type).exists()
+    assert response.status_code == 200
+    page = _Text(response.content.decode())
+    assert "Keine Berechtigung für diesen Dokumentationstyp." in " ".join(page.text)
+    assert STORED not in unescape(response.content.decode())
