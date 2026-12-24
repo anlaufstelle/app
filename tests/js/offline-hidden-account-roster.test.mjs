@@ -239,3 +239,82 @@ describe("the shared list of accounts", () => {
         expect(names((await w.offlineStore.getOfflineFacility()).assignableUsers)).toEqual(names(BOTH));
     });
 });
+
+describe("facility answers that arrive late", () => {
+    function deferred() {
+        let resolve;
+        const promise = new Promise((done) => { resolve = done; });
+        return { promise, resolve };
+    }
+
+    async function startLate(w) {
+        const answer = deferred();
+        w.fetch.mockImplementationOnce(() => answer.promise);
+        const run = w.offlineStore.revalidateCachedFacility();
+        while (!w.fetch.mock.calls.length) await new Promise((resolve) => setTimeout(resolve, 1));
+        return { answer, run };
+    }
+
+    const type = (name) => [{ pk: "t1", name, is_active: true, fields: [] }];
+
+    it.each([401, 404, 410])("an answer requested before HTTP %s does not restore the copy", async (status) => {
+        const now = Date.now();
+        const a = await openPage("/workitems/");
+        const b = await openPage("/");
+        await storeOldCopies(a, now);
+        const late = await startLate(a);
+        b.fetch.mockResolvedValueOnce(reply(status));
+        expect(await b.offlineStore.revalidateCachedFacility()).toBe("purged");
+        late.answer.resolve(reply(200, facilityCopy({ at: now - HOUR, users: BOTH }), '"late"'));
+        await late.run;
+        expect(await a.offlineStore.getOfflineFacility()).toBeNull();
+    });
+
+    it("an answer requested before the wipe and a new sign-in does not replace the new copy", async () => {
+        const now = Date.now();
+        const a = await openPage("/workitems/");
+        const b = await openPage("/");
+        await storeOldCopies(a, now);
+        const late = await startLate(a);
+        b.fetch.mockResolvedValueOnce(reply(410));
+        expect(await b.offlineStore.revalidateCachedFacility()).toBe("purged");
+        await b.offlineStore.purgeAll();
+        late.answer.resolve(reply(200, facilityCopy({ at: now - HOUR, users: BOTH }), '"late"'));
+        await late.run;
+        expect(await b.offlineStore.getOfflineFacility()).toBeNull();
+        b.fetch.mockResolvedValueOnce(reply(200, facilityCopy({ at: now, users: ONLY_VISIBLE }), '"fresh"'));
+        expect(await b.offlineStore.revalidateCachedFacility()).toBe("refreshed");
+        expect(names((await b.offlineStore.getOfflineFacility()).assignableUsers)).toEqual(names(ONLY_VISIBLE));
+    });
+
+    it("an older answer does not replace accounts and types of a newer copy", async () => {
+        const now = Date.now();
+        const a = await openPage("/workitems/");
+        const b = await openPage("/");
+        await storeOldCopies(a, now);
+        const late = await startLate(a);
+        b.fetch.mockResolvedValueOnce(reply(200, facilityCopy({ at: now, users: ONLY_VISIBLE, types: type("New type") }), '"new"'));
+        expect(await b.offlineStore.revalidateCachedFacility()).toBe("refreshed");
+        late.answer.resolve(reply(200, facilityCopy({ at: now - HOUR, users: BOTH, types: type("Old type") }), '"late"'));
+        await late.run;
+        const stored = await a.offlineStore.getOfflineFacility();
+        expect(names(stored.documentTypes)).toEqual(["New type"]);
+        expect(names(stored.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+        expect((await a.offlineStore.db.facility.get("self")).etag).toBe('"new"');
+    });
+
+    it.each([304, 429])("a late HTTP %s leaves a newer copy as it is", async (status) => {
+        const now = Date.now();
+        const a = await openPage("/workitems/");
+        const b = await openPage("/");
+        await storeOldCopies(a, now);
+        const late = await startLate(a);
+        b.fetch.mockResolvedValueOnce(reply(200, facilityCopy({ at: now, users: ONLY_VISIBLE, types: type("New type") }), '"new"'));
+        await b.offlineStore.revalidateCachedFacility();
+        late.answer.resolve(reply(status));
+        await late.run;
+        const stored = await a.offlineStore.getOfflineFacility();
+        expect(names(stored.documentTypes)).toEqual(["New type"]);
+        expect(names(stored.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+    });
+});

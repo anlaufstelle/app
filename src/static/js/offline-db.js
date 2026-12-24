@@ -104,6 +104,8 @@
     // person, and an answer whose row is gone is not stored (offline-bundles.js).
     // Rows of answers that never arrived (closed tab) are removed after an hour
     // by `purgeExpired`; a later answer to such a request is only discarded.
+    // Refs #3330: requests for the facility copy use the same markers under the
+    // key `facility` instead of a person ID (offline-bundles.js).
     const CLIENT_REQUEST_PREFIX = "clientRequest:";
     const CLIENT_REQUEST_MAX_AGE_MS = 60 * 60 * 1000;
 

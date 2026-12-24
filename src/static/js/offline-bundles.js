@@ -58,6 +58,11 @@
         return CLIENT_REQUEST_PREFIX + String(pk).toLowerCase() + ":";
     }
 
+    // Refs #3330: a request for the facility copy leaves the same marker under
+    // a key no person has. A refused facility copy deletes these markers with
+    // the copy, `purgeAll` and `purgeExpired` like those of person requests.
+    const FACILITY_REQUEST = "facility";
+
     // Rejects when the marker cannot be stored, on a full device with the same
     // QuotaExceededError as `saveClientBundle`.
     async function beginClientRequest(pk) {
@@ -1522,7 +1527,7 @@
      * auf der Row (wie bei `clients`) — er muss vor dem Decrypt als
      * `If-None-Match` sendbar sein und ist ein Content-Hash, keine PII.
      */
-    async function saveFacilityBundle(bundle, etag = null) {
+    async function saveFacilityBundle(bundle, etag = null, request = null) {
         const crypto = _crypto();
         if (!bundle || !bundle.schema_version) throw new Error("MalformedFacilityBundle");
         const now = Date.now();
@@ -1554,8 +1559,26 @@
         const roster = _isFacilitySchemaMismatch(bundle.schema_version) ? null :
             await _narrowRoster(await _rosterRow(bundle.assignable_users, bundle.generated_at, bundle.expires_at));
 
+        let stored = true;
         try {
-            await db.transaction("rw", db.facility, async () => {
+            await db.transaction("rw", db.facility, db.meta, async () => {
+                // Refs #3330: the copy was refused or removed after the request
+                // started (#3349 for person copies).
+                if (request !== null &&
+                    (!request.startsWith(_clientRequestPrefix(FACILITY_REQUEST)) || !(await db.meta.get(request)))) {
+                    stored = false;
+                    return;
+                }
+                // Refs #3330: an answer the server made before the stored copy
+                // keeps neither its document types nor its accounts.
+                const current = await db.facility.get(FACILITY_ROW_KEY);
+                const storedAt = _serverTimeMicros(current && current.generatedAt);
+                const answerAt = _serverTimeMicros(bundle.generated_at);
+                if (storedAt !== null && answerAt !== null && storedAt > answerAt) {
+                    stored = false;
+                    return;
+                }
+                if (request !== null) await db.meta.delete(request);
                 await _putRoster(roster);
                 await db.facility.put({
                     key: FACILITY_ROW_KEY,
@@ -1568,7 +1591,7 @@
                     data: envelope,
                 });
             });
-            clientsRefusedByServer = false;
+            if (stored) clientsRefusedByServer = false;
         } catch (e) {
             // Refs #1414: QuotaExceededError sichtbar und stabil normalisiert
             // melden (kein stilles Ueberspringen) — die Transaktion ist bereits
@@ -1580,6 +1603,7 @@
             }
             throw e;
         }
+        return { stored: stored };
     }
 
     /*
@@ -1679,8 +1703,25 @@
      * Netz-/Serverfehler -> `error`, Cache unangetastet (fail-open). Personenlos
      * -> kein unsynced-Edit-Skip und kein force-Sicherheits-Purge noetig; auch
      * fuer den Erst-Fetch nutzbar (keine Row -> kein ETag -> voller 200).
+     * Refs #3330: an answer requested before a refusal or a wipe, or made
+     * before the stored copy, gives "discarded" and changes nothing.
      */
     async function revalidateCachedFacility() {
+        // Refs #3330: the marker comes first, as for person copies (#3349).
+        let request = null;
+        try {
+            request = await beginClientRequest(FACILITY_REQUEST);
+        } catch (_e) {
+            // No marker, e.g. a full device: ask the server all the same.
+        }
+        try {
+            return await _revalidateCachedFacility(request);
+        } finally {
+            await endClientRequest(request);
+        }
+    }
+
+    async function _revalidateCachedFacility(request) {
         const existing = await db.facility.get(FACILITY_ROW_KEY);
         const storedEtag = existing?.etag && await getOfflineFacility() ? existing.etag : null;
         const headers = { Accept: "application/json" };
@@ -1710,19 +1751,25 @@
         }
         if (INVALIDATION_STATUSES.includes(response.status)) {
             // Refs #3330: the list of accounts goes with the copy. A person copy
-            // names nobody until the next fetch succeeds.
-            await db.facility.bulkDelete([FACILITY_ROW_KEY, ROSTER_ROW_KEY]);
+            // names nobody until the next fetch succeeds, and no answer
+            // requested before brings either of them back.
+            await db.transaction("rw", db.facility, db.meta, async () => {
+                await _deleteClientRequests(FACILITY_REQUEST);
+                await db.facility.bulkDelete([FACILITY_ROW_KEY, ROSTER_ROW_KEY]);
+            });
             return "purged";
         }
         if (response.status === 304) {
             return "not-modified";
         }
         if (response.ok) {
+            // Without a marker the answer would be stored unchecked (Refs #3330).
+            if (request === null) return "error";
             try {
                 const bundle = await response.json();
                 const newEtag = response.headers.get("ETag");
-                await saveFacilityBundle(bundle, newEtag);
-                return "refreshed";
+                const saved = await saveFacilityBundle(bundle, newEtag, request);
+                return saved.stored ? "refreshed" : "discarded";
             } catch (_e) {
                 return "error";
             }
