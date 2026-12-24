@@ -3,7 +3,7 @@
 // facility copy are fetched one after the other and either request can fail,
 // so one of them may still carry the old list of accounts.
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     BOTH, closeBrowser, CURRENT_ASSIGNMENT, facilityCopy, fillStorage, HIDDEN, HIDDEN_NAME, HOUR, ME, mount, ONLY_VISIBLE,
@@ -460,6 +460,100 @@ describe("a device updated from a version without the shared list", () => {
             // Nothing was stored, so nothing claims that this device keeps the shared list.
             expect(await w.offlineStore.db.meta.get("sharedRoster")).toBeUndefined();
             expect(await w.offlineStore.db.facility.get("roster")).toBeUndefined();
+        });
+    });
+
+    // The revocation check of a sync runs before the key is asked for. A key
+    // that is not loaded hides the lists of the copies, it does not end them:
+    // nothing may be decided from what cannot be read at that moment.
+    describe("while the key is not loaded", () => {
+        const ABSENT = "99999999-9999-4999-8999-999999999999";
+
+        async function lock(w) {
+            await w.crypto_session.clearSessionKey();
+            expect(w.crypto_session.hasSessionKey()).toBe(false);
+        }
+
+        const unlock = (w) => w.crypto_session.deriveSessionKey(PASSPHRASE, SALT);
+
+        async function expectYoungerListStill(w) {
+            expect(await w.offlineStore.db.clients.get(PERSON)).toBeDefined();
+            expect(names(await w.offlineStore.getAccountList())).toEqual(names(ONLY_VISIBLE));
+            const record = await mount(w, "offlineClientView", { pk: PERSON });
+            expect(names(record.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+            expect(record.canCreateWorkItem).toBe(true);
+        }
+
+        it("a revocation list about persons not on this device keeps the accounts nameable", async () => {
+            const w = await openPage(DOSSIER);
+            await withOlderPerson(w, Date.now());
+            await lock(w);
+            w.fetch.mockResolvedValueOnce(revocations([ABSENT]));
+            expect(await w.offlineStore.applyClientRevocations()).toMatchObject({ status: "ok", purgedClients: 0 });
+            await unlock(w);
+            await expectYoungerListStill(w);
+        });
+
+        it.each([
+            ["revoked", (w) => {
+                w.fetch.mockResolvedValueOnce(revocations([OTHER]));
+                return w.offlineStore.applyClientRevocations();
+            }],
+            ["removed by the user", (w) => w.offlineStore.removeOfflineClient(OTHER)],
+            ["refused on a new take", (w) => w.offlineStore.removeRefusedClient(OTHER)],
+        ])("an older person copy that is %s leaves the lists of the copies that stay", async (_how, remove) => {
+            const w = await openPage(DOSSIER);
+            await withOlderPerson(w, Date.now());
+            await lock(w);
+            await remove(w);
+            await unlock(w);
+            expect(await w.offlineStore.db.clients.get(OTHER)).toBeUndefined();
+            await expectYoungerListStill(w);
+        });
+
+        // The key ends between the facility copy and the person copies: only
+        // the older facility list was readable, and it must not become the
+        // shared list in place of the younger one that is still stored.
+        it("the key ending while the lists are read keeps no part of them", async () => {
+            const w = await openPage(DOSSIER);
+            await withOlderPerson(w, Date.now());
+            const table = w.offlineStore.db.clients;
+            const read = table.toArray.bind(table);
+            vi.spyOn(table, "toArray").mockImplementationOnce(async () => {
+                const rows = await read();
+                await lock(w);
+                return rows;
+            });
+            await w.offlineStore.removeOfflineClient(OTHER);
+            expect(w.crypto_session.hasSessionKey()).toBe(false);
+            await unlock(w);
+            expect(await w.offlineStore.db.clients.get(OTHER)).toBeUndefined();
+            await expectYoungerListStill(w);
+        });
+
+        // The other way round, as when a page starts: the key arrives after
+        // the facility copy could not be read. Here that copy is the younger
+        // one and hides the account; the lists of the person copies alone
+        // would name it again for as long as the shared list lasts.
+        it("the key arriving while the lists are read keeps no part of them", async () => {
+            const now = Date.now();
+            const w = await openPage(DOSSIER);
+            const other = personCopy(w, { at: now - 3 * HOUR, users: BOTH, tasks: [] });
+            await w.offlineStore.saveClientBundle({ ...other, client: { ...other.client, pk: OTHER } }, '"other-old"');
+            await w.offlineStore.saveClientBundle(personCopy(w, { at: now - 2 * HOUR, users: BOTH }), '"person-old"');
+            await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: ONLY_VISIBLE }), '"facility-new"');
+            await asLeftByEarlierVersion(w);
+            await lock(w);
+            const table = w.offlineStore.db.clients;
+            const read = table.toArray.bind(table);
+            vi.spyOn(table, "toArray").mockImplementationOnce(async () => {
+                await unlock(w);
+                return read();
+            });
+            await w.offlineStore.removeOfflineClient(OTHER);
+            expect(w.crypto_session.hasSessionKey()).toBe(true);
+            expect(await w.offlineStore.db.clients.get(OTHER)).toBeUndefined();
+            await expectYoungerListStill(w);
         });
     });
 });

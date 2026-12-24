@@ -230,19 +230,25 @@
      * its own list; as that version did for each person, the youngest list by
      * server time counts, and at an equal time only the accounts all of these
      * lists name. A list whose time cannot be read only takes accounts away.
+     *
+     * `complete` is false when a copy could not be read only because no key
+     * is loaded: its list is out of reach, not gone, and counts again with
+     * the key. The answer then says nothing lasting about this device.
      */
     async function _earlierRoster() {
         const envelopes = [];
+        const unread = { locked: false };
         const facility = await db.facility.get(FACILITY_ROW_KEY);
         if (facility) {
             try {
                 const envelope = await _crypto().decryptPayload(facility.data, _aad("facility", FACILITY_ROW_KEY));
                 if (!_isFacilitySchemaMismatch(envelope.schemaVersion)) envelopes.push(envelope);
-            } catch (_e) {
+            } catch (e) {
                 // No key or another key: no list.
+                if (_isTransientDecryptError(e)) unread.locked = true;
             }
         }
-        for (const bundle of (await _validClientBundles()).values()) envelopes.push(bundle.envelope);
+        for (const bundle of (await _validClientBundles(unread)).values()) envelopes.push(bundle.envelope);
         let youngest = null;
         const untimed = [];
         for (const envelope of envelopes) {
@@ -262,35 +268,42 @@
         if (!youngest && untimed.length) {
             youngest = { users: untimed[0].assignable_users, generatedAt: null, expiresAt: untimed[0].expiresAt };
         }
-        if (!youngest) return { users: [], generatedAt: null };
+        if (!youngest) return { users: [], generatedAt: null, complete: !unread.locked };
         let users = youngest.users;
         for (const envelope of untimed) {
             const listed = _roster(envelope.assignable_users);
             users = users.filter((user) => listed.has(String(user.pk)));
         }
-        return { users: users, generatedAt: youngest.generatedAt, expiresAt: youngest.expiresAt };
+        return {
+            users: users, generatedAt: youngest.generatedAt, expiresAt: youngest.expiresAt, complete: !unread.locked,
+        };
     }
 
     /*
-     * Refs #3330: before a person copy goes from a device without the shared
-     * row, the list its copies name now becomes the shared row. Otherwise an
-     * older copy would name an account again that the younger one hid. A tab
-     * that stored a list or refused the facility copy meanwhile left the mark;
-     * then nothing is written.
+     * Refs #3330: before the copy of person `pk` goes from a device without
+     * the shared row, the list its copies name now becomes the shared row.
+     * Otherwise an older copy would name an account again that the younger
+     * one hid. A tab that stored a list or refused the facility copy meanwhile
+     * left the mark; then nothing is written.
      *
      * This only helps the copies that stay, and the removal never depends on
-     * it: it does not reject, whatever fails. A device without free storage
-     * stores nothing here and can still delete.
+     * it: it does not reject, whatever fails. Nothing is stored
+     *   - on a device without free storage, which can still delete;
+     *   - while a copy cannot be read because no key is loaded, since a list
+     *     taken from the readable part, or the mark alone, would outlast the
+     *     lists the key opens again;
+     *   - without any list to keep, or without a copy of the person.
+     * In all of these the device stays as the earlier version left it and the
+     * copies that stay name the accounts.
      */
-    async function _keepEarlierRoster() {
+    async function _keepEarlierRoster(pk) {
         try {
-            if (await _keepsSharedRoster()) return;
+            if ((await _keepsSharedRoster()) || !(await db.clients.get(pk))) return;
             const earlier = await _earlierRoster();
-            const next = earlier.expiresAt ? await _rosterRow(earlier.users, earlier.generatedAt, earlier.expiresAt) : null;
+            if (!earlier.complete || !earlier.expiresAt) return;
+            const next = await _rosterRow(earlier.users, earlier.generatedAt, earlier.expiresAt);
             await db.transaction("rw", db.facility, db.meta, async () => {
-                if (await db.meta.get(SHARED_ROSTER_KEY)) return;
-                if (next) await _putRoster(next);
-                else await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
+                if (!(await db.meta.get(SHARED_ROSTER_KEY))) await _putRoster(next);
             });
         } catch (_e) {
             // Nothing kept; the removal runs all the same.
@@ -990,7 +1003,7 @@
      * `getOfflineClient`/Re-Validierung. Ein Decrypt-Fehler (Idle-Lock/Re-Login)
      * laesst die Zeile still aus.
      */
-    async function _validClientBundles() {
+    async function _validClientBundles(unread = null) {
         const crypto = _crypto();
         const rows = await db.clients.toArray();
         const map = new Map();
@@ -998,7 +1011,10 @@
             let envelope;
             try {
                 envelope = await crypto.decryptPayload(row.data, _aad("clients", row.pk));
-            } catch (_e) {
+            } catch (e) {
+                // Refs #3330: `unread.locked` tells a caller that a copy is
+                // only out of reach until a key is loaded.
+                if (unread && _isTransientDecryptError(e)) unread.locked = true;
                 continue;
             }
             if (_isSchemaMismatch(envelope.schemaVersion)) continue;
@@ -1203,7 +1219,7 @@
      * offline-db.js).
      */
     async function removeOfflineClient(pk, opts) {
-        await _keepEarlierRoster();
+        await _keepEarlierRoster(pk);
         const force = !!(opts && opts.force);
         let kept = () => false;
         if (force && opts.ownOnly) {
@@ -1309,7 +1325,7 @@
      * started earlier lose their markers in both cases and store nothing.
      */
     async function removeRefusedClient(pk) {
-        await _keepEarlierRoster();
+        await _keepEarlierRoster(pk);
         const unrelated = await _unrelatedRequests(pk);
         await db.transaction("rw", [db.clients, db.cases, db.events, db.queue, db.meta], async () => {
             await _deleteClientRequests(pk);
