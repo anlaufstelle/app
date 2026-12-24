@@ -8,9 +8,13 @@ Enthaelt die Cluster:
 """
 
 import pytest
+from django.contrib.auth import SESSION_KEY
+from django.core.cache import cache
 from django.urls import reverse
 
 from core.models import AuditLog
+from core.services.security import LOCKOUT_THRESHOLD
+from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
 
 # ---------------------------------------------------------------------------
 # Tier 1: Sperrkonten + Unlock (Refs #872)
@@ -103,6 +107,70 @@ class TestSystemLockoutListAccess:
         response = client.get(reverse("core:system_lockout_list"))
         rows = response.context["locked_rows"]
         assert all(r["user"].pk != staff_user.pk for r in rows)
+
+
+ALL_ADDRESSES = {
+    "de": (
+        "Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung wird dagegen je Adresse "
+        "gesperrt und kann von einer anderen Adresse trotzdem gelingen."
+    ),
+    "en": (
+        "Failed attempts from all IP addresses are counted together; sign-in, however, is locked per address "
+        "and can still succeed from another address."
+    ),
+}
+
+
+@pytest.fixture
+def _empty_rate_limits():
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def _signs_in(client, user, address):
+    client.logout()
+    client.post(reverse("login"), {"username": user.username, "password": "testpass123"}, REMOTE_ADDR=address)
+    return SESSION_KEY in client.session
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.postgres
+@pytest.mark.usefixtures("_empty_rate_limits")
+@pytest.mark.parametrize("language", ["de", "en"])
+def test_the_list_says_that_it_counts_all_addresses_and_the_sign_in_does_not(
+    client,
+    super_admin_user,
+    staff_user,
+    facility,
+    rls_test_role,  # noqa: F811
+    language,
+):
+    """The list names an account that can sign in from any other address (Refs #3356, ADR 008)."""
+    for number in range(LOCKOUT_THRESHOLD):
+        # Two addresses: only the first one reaches the threshold together with the refusal below.
+        address = "198.51.100.7" if number else "198.51.100.8"
+        AuditLog.objects.create(
+            facility=facility, user=staff_user, action=AuditLog.Action.LOGIN_FAILED, ip_address=address
+        )
+    super_admin_user.preferred_language = language
+    super_admin_user.save()
+    client.force_login(super_admin_user)
+    with as_rls_role(rls_test_role, facility_id=""):
+        page = client.get(reverse("core:system_lockout_list"))
+    assert [(row["user"], row["fail_count"]) for row in page.context["locked_rows"]] == [
+        (staff_user, LOCKOUT_THRESHOLD)
+    ]
+
+    AuditLog.objects.create(
+        facility=facility, user=staff_user, action=AuditLog.Action.LOGIN_FAILED, ip_address="198.51.100.7"
+    )
+    with as_rls_role(rls_test_role, facility_id=""):
+        assert not _signs_in(client, staff_user, "198.51.100.7")
+        assert _signs_in(client, staff_user, "198.51.100.8")
+        assert _signs_in(client, staff_user, "192.0.2.1")
+
+    assert ALL_ADDRESSES[language] in " ".join(page.content.decode().split())
 
 
 @pytest.mark.django_db

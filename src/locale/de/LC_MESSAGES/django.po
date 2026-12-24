@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 00:37+0100\n"
+"POT-Creation-Date: 2026-12-24 03:06+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19998,3 +19998,13 @@ msgstr "Dazu gehören: %(names)s."
 
 msgid "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."
 msgstr "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."
+
+#: src/templates/core/system/lockouts.html:22
+msgid ""
+"Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung "
+"wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem "
+"gelingen."
+msgstr ""
+"Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung "
+"wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem "
+"gelingen."
