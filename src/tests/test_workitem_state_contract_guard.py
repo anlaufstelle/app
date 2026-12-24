@@ -19,6 +19,7 @@ from django.utils import timezone
 
 from core.models import Activity, AuditLog, Client, WorkItem
 from core.services.client.main import CLIENT_WRITE_REVOKED_MESSAGE
+from core.services.list_bulk_actions import ASSIGN_NOBODY
 from tests._row_lock_helpers import mitschnitt
 
 pytestmark = pytest.mark.django_db
@@ -166,7 +167,7 @@ class TestSammelaktionUeberDieView:
         [
             ("core:workitem_bulk_status", {"status": "done"}),
             ("core:workitem_bulk_priority", {"priority": "urgent"}),
-            ("core:workitem_bulk_assign", {"assigned_to": ""}),
+            ("core:workitem_bulk_assign", {"assigned_to": ASSIGN_NOBODY}),
         ],
         ids=["status", "prioritaet", "zuweisung"],
     )

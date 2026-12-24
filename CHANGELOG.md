@@ -40,7 +40,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Einstellungen in der Django-Administration** (#3359) — Bestehende Einstellungen, Schnellvorlagen und Zeitfilter behalten ihre Einrichtung; bisher überschrieb die Wahl einer anderen Einrichtung deren Einstellungen. Neue Einstellungen gibt es nur für Einrichtungen ohne eigene, und ein seit dem Öffnen überholtes Einstellungsformular wird abgelehnt.
 - **Gescheiterter Alarmlauf sofort sichtbar** (#3360) — Scheitert bei einem vollständigen Alarmlauf eine Prüfung, zeigt die Karte „Breach-Detection-Scan“ unter `/system/compliance/` das sofort rot. Bisher fiel ein solcher Lauf erst nach Stunden als überfällig auf.
 - **Hinweis bei Links mit gelöschter Schicht** (#3344) — Nennt ein Link auf Ereignisliste oder Zeitstrom eine Schicht, die gelöscht oder deaktiviert wurde, steht über dem ganzen Tag jetzt ein Hinweis. Der heutige Zeitstrom wechselt in diesem Fall nicht mehr zur laufenden Schicht.
-- **Fallverantwortung in der Sammelaktion** (#3356) — „Fallverantwortliche Fachkraft ändern“ hat keine Vorgabe mehr: Vor dem Bestätigen wählt man eine Fachkraft oder ausdrücklich „— Niemand —“. Bisher war „— Niemand —“ vorausgewählt, und ein schnelles Bestätigen entfernte die Fallverantwortung aller gewählten Fälle.
+- **Fallverantwortung und Zuweisung in Sammelaktionen** (#3356) — Die Sammelaktionen für Fallverantwortung und Aufgabenzuweisung haben keine Vorgabe mehr: Man wählt eine Fachkraft oder ausdrücklich „— Niemand —“ beziehungsweise „Zuweisung entfernen“. Bisher war das Entfernen vorausgewählt, und schnelles Bestätigen traf alle markierten Einträge.
 
 ### Fixed
 

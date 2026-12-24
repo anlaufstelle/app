@@ -23,13 +23,14 @@ from django.contrib import messages as message_levels
 from django.contrib.admin.models import LogEntry
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import CommandError, call_command
-from django.db import OperationalError
+from django.db import OperationalError, transaction
 from django.test import Client as HttpClient
 from django.urls import reverse
 
 from core.models import AuditLog, Case, Client, DocumentType, FieldTemplate, QuickTemplate, User
+from core.services.audit import audit_event
 from core.services.audit.chain import verify_chain
-from tests._lock_cycle_helpers import Session, run_sessions
+from tests._lock_cycle_helpers import DEADLOCK, Session, run_sessions
 from tests.test_admin_deletion_lock_cycles import _account, _is_row_lock_on, _is_update_of, both_deletions
 from tests.test_admin_deletion_lock_order import _delete_action, _notices
 
@@ -296,6 +297,32 @@ def test_the_aborted_command_ends_with_a_message(facility, account, records, pac
     assert result[0] != 0
     assert "Gleichzeitig wurde etwas anderes in der Einrichtung geändert" in result[1]
     _assert_nothing_imported(facility, template, entries=0 if dry_run else 1)
+
+
+def test_the_command_aborted_at_its_own_entry_leaves_a_rejected_one(facility, records, package, tmp_path):
+    """Everything is imported already when the entry waits for the chain and closes the cycle."""
+    _case, template = records
+    path = tmp_path / "package.yaml"
+    path.write_text(yaml.safe_dump(package), encoding="utf-8")
+
+    def load():
+        call_command("load_package", file=str(path), facility=str(facility.pk), stdout=StringIO())
+
+    def writer():
+        """Its entry holds the chain; then it waits for the quick template of the import."""
+        with transaction.atomic():
+            audit_event(A.SETTINGS_CHANGE, user=None, facility=facility)
+            QuickTemplate.objects.filter(pk=template.pk).update(is_active=True)
+
+    results = run_sessions(
+        Session("import", load, park_after=_nth_write_of_the_quick_template(1), deadlock_timeout="1s"),
+        Session("writer", writer, deadlock_timeout="15s"),
+    )
+
+    assert results == {"import": DEADLOCK, "writer": None}
+    _assert_nothing_imported(facility, template, entries=1)
+    entry = AuditLog.objects.get(action=A.CONFIG_IMPORT)
+    assert (entry.user_id, entry.detail["command"]) == (None, "load_package")
 
 
 @pytest.mark.parametrize("dry_run", [False, True])

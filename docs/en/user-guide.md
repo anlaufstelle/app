@@ -862,7 +862,7 @@ If you want to change several tasks at once, use bulk edit mode:
 
 1. In the inbox, select the desired tasks via the **checkbox** to the left of each card.
 2. A **bulk dropdown** with the available actions appears at the top.
-3. Change **status**, **priority**, or **assignment** centrally for all selected entries at once.
+3. Change **status**, **priority**, or **assignment** centrally for all selected entries at once. For the assignment, choose a person or explicitly **Remove assignment**; without a choice nothing changes.
 4. Confirm the change -- all marked entries are updated together.
 
 The selection includes only visible tasks. Changing a filter or collapsing completed tasks removes hidden entries from the selection. For new assignments, the forms offer only active accounts in the same facility with a role eligible for tasks. Inactive accounts remain available in the “Assigned to” filter so that historical tasks can still be found.
@@ -1502,5 +1502,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 013ce5232cdf9e995c6a3c9752a887c8e070d021 -->
+<!-- source-hash: bd73c69f8cac427f1f32aac5497f1cbdbc9e0cda -->
 <!-- translation-date: 2026-12-23 -->

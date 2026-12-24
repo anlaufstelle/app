@@ -860,7 +860,7 @@ Wenn Sie mehrere Aufgaben gleichzeitig bearbeiten möchten, nutzen Sie den Bulk-
 
 1. Wählen Sie in der Inbox die gewünschten Aufgaben über die **Checkbox** links neben jeder Karte aus.
 2. Oben erscheint ein **Bulk-Dropdown** mit den verfügbaren Aktionen.
-3. Ändern Sie zentral **Status**, **Priorität** oder **Zuweisung** für alle ausgewählten Einträge auf einmal.
+3. Ändern Sie zentral **Status**, **Priorität** oder **Zuweisung** für alle ausgewählten Einträge auf einmal. Bei der Zuweisung wählen Sie eine Fachkraft oder ausdrücklich **Zuweisung entfernen**; ohne Auswahl ändert sich nichts.
 4. Bestätigen Sie die Änderung — alle markierten Einträge werden gemeinsam aktualisiert.
 
 Die Auswahl umfasst nur sichtbare Aufgaben. Nach einem Filterwechsel oder dem Zuklappen erledigter Aufgaben werden verborgene Einträge aus der Auswahl entfernt. Für neue Zuweisungen bieten die Formulare nur aktive, für Aufgaben berechtigte Zugänge derselben Einrichtung an. Im Filter „Zugewiesen an“ bleiben deaktivierte Zugänge verfügbar, damit historische Aufgaben auffindbar bleiben.

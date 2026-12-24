@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 03:06+0100\n"
+"POT-Creation-Date: 2026-12-24 04:20+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -9406,6 +9406,10 @@ msgstr "Assign"
 #: src/templates/core/workitems/inbox.html:201
 msgid "Zuweisung entfernen"
 msgstr "Remove assignment"
+
+#: src/core/views/workitem_bulk.py
+msgid "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
+msgstr "Please select a caseworker or “Remove assignment”."
 
 #: src/templates/core/workitems/inbox.html:209
 msgid "Auswahl löschen"
