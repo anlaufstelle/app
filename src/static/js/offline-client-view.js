@@ -174,9 +174,8 @@
                 window.addEventListener("offline-client-revocations-applied", this._onRevoked);
                 // Refs #3330: a page shown again reads what other tabs stored
                 // meanwhile, from this device only; open forms stay.
-                this._offShown = window.offlineFormFields?.onShown?.(async () => {
-                    if (this.loading || (await this._holdsForeignDraft()) || this.loading) return;
-                    await this.load();
+                this._offShown = window.offlineFormFields?.onShown?.(() => {
+                    if (!this.loading) this.load({ keepForeignDraft: true });
                 });
             },
             destroy() {
@@ -252,7 +251,13 @@
                 // remove the view and discard its draft in _markUnavailable().
                 return this.available;
             },
-            async load() {
+            // Refs #3330: with ``keepForeignDraft`` (a page shown again, a sync
+            // signal) a new sign-in, also of the same account, keeps an open
+            // task or contact form with its text for copying, and the record
+            // stays as it is; _sameSession() refuses saving it. Without a key
+            // (sign-out, idle lock, quick exit) the view still closes.
+            async load(options) {
+                const keepForeignDraft = options?.keepForeignDraft === true;
                 const generation = ++this._loadGeneration;
                 this.loading = true;
                 this.unavailableReason = "";
@@ -264,7 +269,9 @@
                     if (window.crypto_session) {
                         const initialEpoch = await this._readKeyEpoch();
                         if (generation !== this._loadGeneration) return;
-                        if (initialEpoch === null || initialEpoch !== this._dataKeyEpoch) this._markUnavailable();
+                        const replaced = initialEpoch !== this._dataKeyEpoch &&
+                            !(keepForeignDraft && initialEpoch !== null && this._openForms().any);
+                        if (initialEpoch === null || replaced) this._markUnavailable();
                     }
                     await window.crypto_session?.awaitReady?.();
                     if (generation !== this._loadGeneration) return;
@@ -277,7 +284,10 @@
                             this._markUnavailable("locked");
                             return;
                         }
-                        if (readyEpoch !== this._dataKeyEpoch) this._markUnavailable();
+                        if (readyEpoch !== this._dataKeyEpoch) {
+                            if (keepForeignDraft && this._holdForeignDraft()) return;
+                            this._markUnavailable();
+                        }
                         loadKeyEpoch = readyEpoch;
                     }
                     if (!window.offlineClient) {
@@ -413,6 +423,7 @@
                     const keyEpoch = await this._readKeyEpoch();
                     if (generation !== this._loadGeneration) return;
                     if (window.crypto_session && (!keyEpoch || keyEpoch !== loadKeyEpoch)) {
+                        if (keepForeignDraft && keyEpoch && this._holdForeignDraft()) return;
                         this._markUnavailable("locked");
                         return;
                     }
@@ -536,27 +547,18 @@
             _sessionChangedText() {
                 return (document.body.dataset.i18nSessionChanged || "Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; bitte kopieren Sie Ihren Text und laden Sie die Seite neu.");
             },
-            // Refs #3330: reading the record again after a new sign-in, also of
-            // the same account, would drop an open form with its text. Such a
-            // form stays for copying and says why it will not be saved; saving
-            // is refused in _sameSession(). Without a key (sign-out, idle lock,
-            // quick exit) the view still closes: the key gate runs first.
-            async _holdsForeignDraft() {
-                const openForms = () => ({
-                    contact: this.creating || Boolean(this.data?.events?.some((e) => e.editing)),
-                    task: this.creatingWorkItem || Boolean(this.data?.workitems?.some((w) => w.editing)),
-                });
-                if (!window.crypto_session) return false;
-                let open = openForms();
-                if (!open.contact && !open.task) return false;
-                await window.crypto_session.awaitReady?.();
-                const epoch = await this._readKeyEpoch();
-                open = openForms();
-                if (!epoch || !this._dataKeyEpoch || epoch === this._dataKeyEpoch) return false;
-                if (!open.contact && !open.task) return false;
+            _openForms() {
+                const contact = this.creating || Boolean(this.data?.events?.some((e) => e.editing));
+                const task = this.creatingWorkItem || Boolean(this.data?.workitems?.some((w) => w.editing));
+                return { contact, task, any: contact || task };
+            },
+            // Refs #3330: an open form of an earlier session stays and says at
+            // once why it will not be saved; false when no form is open.
+            _holdForeignDraft() {
+                const open = this._openForms();
                 if (open.contact) this.editError = this._sessionChangedText();
                 if (open.task) this.wiError = this._sessionChangedText();
-                return true;
+                return open.any;
             },
             async _readKeyEpoch() {
                 const session = window.crypto_session;
@@ -1188,7 +1190,7 @@
             // render again. The refresh also runs while unsent or conflicting
             // records wait; it keeps them (Refs #3316). A person removed in another
             // tab stays removed (Refs #3358).
-            async _reconcile() {
+            async _reconcile(loadOptions) {
                 try {
                     if (
                         navigator.onLine &&
@@ -1200,12 +1202,12 @@
                 } catch (_e) {
                     /* fail-open: Cache behalten */
                 }
-                await this.load();
+                await this.load(loadOptions);
             },
             async _onCountChange() {
                 // Reentrancy-Schutz: nicht mitten in einem load() neu starten.
-                if (this.loading || (await this._holdsForeignDraft()) || this.loading) return;
-                await this._reconcile();
+                if (this.loading) return;
+                await this._reconcile({ keepForeignDraft: true });
             },
             // Refs #2382: das Ereignis nennt aus Datensparsamkeit keine
             // Personen mehr (siehe offline-revocations.js) — ob die gerade

@@ -642,4 +642,31 @@ describe("offline client view binds an open form to the key it was read with", (
         expect(eventByPk(component, PK_EVENT_A).editing).toBe(true);
         expect(component.editValues.note).toBe("typed by the user");
     });
+
+    // Refs #3330: deciding about a form of an earlier session must not delay
+    // the rebuild; a counter signal or a page shown again starts it at once.
+    it.each([
+        ["a counter signal", () => window.dispatchEvent(new CustomEvent("offline-unsynced-count", { detail: { count: 0 } }))],
+        ["a page shown again", () => {
+            Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+            document.dispatchEvent(new Event("visibilitychange"));
+        }],
+    ])("starts the rebuild at once after %s while a form is open", async (_label, signal) => {
+        keySession("epoch-1");
+        const component = await makeLoadedComponent();
+        component.startEdit(eventByPk(component, PK_EVENT_A));
+        component.editValues.note = "typed by the user";
+
+        try {
+            signal();
+            expect(component.loading).toBe(true);
+            await flush();
+        } finally {
+            delete document.visibilityState;
+        }
+
+        expect(window.offlineClient.getOfflineClient).toHaveBeenCalledTimes(2);
+        expect(eventByPk(component, PK_EVENT_A).editing).toBe(true);
+        expect(component.editValues.note).toBe("typed by the user");
+    });
 });
