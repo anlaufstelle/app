@@ -1,6 +1,5 @@
 """Explicit, CSRF-protected personal-filter actions, usable without JavaScript."""
 
-from contextlib import suppress
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -32,6 +31,7 @@ from core.services.saved_list_filters import (
     check_saved_definition,
     decode_definition,
     list_url,
+    lost_columns,
     lost_saved_conditions,
     lost_saved_view_parts,
     lost_view_parts,
@@ -42,6 +42,8 @@ from core.services.saved_list_filters import (
     mutate_saved_filter,
     personal_filters,
     read_saved_filter,
+    repair_view_columns,
+    repair_view_sort,
     resolve_list_filter_state,
     restore_definition,
     restore_saved_definition,
@@ -92,24 +94,36 @@ class SavedFilterView(LoginRequiredMixin, View):
             layout=config["layout"],
         )
 
-    def _context(self, request, list_kind, pk=None):
+    def _context(self, request, list_kind, pk=None, refused=None):
+        """What the page shows; *refused* is the definition that became unusable while it was written."""
         facility, user = list_facility(request, list_kind), request.user
         personal_filters(facility, user, list_kind)
         saved = read_saved_filter(facility, user, list_kind, pk) if pk else None
         is_view = saved.is_view if saved else request.GET.get("definition_kind") == "view"
         lost = lost_saved_conditions(request, list_kind) if self.mode in ("create", "edit") else None
+        if lost is None and refused and request.GET.get("saved"):
+            loaded = read_saved_filter(facility, user, list_kind, request.GET["saved"])
+            if not restore_saved_definition(loaded, list_kind, facility, user)[1]:
+                # The loaded view lost none of its conditions, but a column.
+                lost = {}
         lost_parts = []
         if lost is not None:
             query = request.GET.copy()
-            if is_view:
+            if is_view and not refused:
                 lost_parts = lost_saved_view_parts(request, list_kind)
-                if query.get("sort") and not resolve_ordering(facility, user, list_kind, query["sort"]):
-                    # The remaining view could not be saved with it.
-                    lost_parts.append(_("Sortierung"))
-                    del query["sort"]
             # From here on the loaded filter is one under repair, as after "adjust" on its page.
             query["adjust_saved"] = query.pop("saved")[-1]
             request.GET = query
+        if is_view and refused:
+            lost_parts = lost_columns(request, list_kind, refused)
+        if is_view and (lost is not None or refused):
+            sort = request.GET.get("sort")
+            if sort and not resolve_ordering(facility, user, list_kind, sort):
+                # The remaining view could not be saved with it.
+                lost_parts.append(_("Sortierung"))
+                query = request.GET.copy()
+                del query["sort"]
+                request.GET = query
         current_filters = resolve_list_filter_state(list_kind, request.GET, facility, user)
         current_params = dict(current_filters)
         if request.GET.get("sort"):
@@ -154,18 +168,21 @@ class SavedFilterView(LoginRequiredMixin, View):
                 missing = merge_missing(exc.missing, lost or {})
                 context["error"] = MissingConditionsError(list_kind, missing, lost_parts).messages[0]
                 context["valid"] = False
-                context["retry_query"] = without_conditions(request.GET, missing).urlencode()
                 context["lost_view_parts"] = lost_parts
                 rest = without_conditions(definition_params, missing)
                 context["state"] = resolve_list_filter_state(list_kind, rest, facility, user)
-                with suppress(ValidationError):
+                try:
                     # Shown on the page only; the refused request stores nothing.
                     context["definition"] = self._definition(request, list_kind, rest, is_view)
+                    context["retry_query"] = without_conditions(request.GET, missing).urlencode()
+                except ValidationError as unusable:
+                    # What is left cannot be saved either, so the page does not offer it.
+                    context["error"] = f"{unusable.messages[0]} {context['error']}"
             except ValidationError as exc:
                 context["error"] = exc.messages[0]
                 if lost or lost_parts:
                     # The way back to the list leaves them out, so they are named here or never.
-                    context["error"] += " " + MissingConditionsError(list_kind, lost, lost_parts).messages[0]
+                    context["error"] += " " + MissingConditionsError(list_kind, lost or {}, lost_parts).messages[0]
                 context["valid"] = False
                 context["state"] = {}
         elif saved:
@@ -173,14 +190,17 @@ class SavedFilterView(LoginRequiredMixin, View):
             context["state"], context["valid"], missing = check_saved_definition(saved, list_kind, facility, user)
             context["missing_conditions"] = missing_condition_names(list_kind, missing)
             if missing:
-                context["lost_view_parts"] = ", ".join(lost_view_parts(saved, list_kind, facility, user))
+                lost_parts = lost_view_parts(saved, list_kind, facility, user)
+                definition = context["definition"]
+                if is_view and definition.get("sort") and not repair_view_sort(definition, list_kind, facility, user):
+                    lost_parts.append(_("Sortierung"))
+                context["lost_view_parts"] = ", ".join(lost_parts)
         state = context.get("state", {})
         context["preview"] = saved_filter_preview(list_kind, state, facility, user)
         definition = context.get("definition")
         restored = {**state, **({"sort": definition["sort"]} if context["valid"] and is_view else {})}
         if is_view:
             from core.services.list_columns import column_catalogue
-            from core.services.saved_list_filters import repair_view_columns, repair_view_sort
 
             catalogue = column_catalogue(facility, user, list_kind)
             context["view_columns"] = [
@@ -378,12 +398,14 @@ class SavedFilterView(LoginRequiredMixin, View):
                     ),
                 )
                 status = 409
-            except MissingConditionsError as exc:
-                # Gone since the check above: show and offer the rest, as if it had failed there.
-                context = {**self._context(request, list_kind, pk), "form": form}
-                form.add_error(None, exc)
-                status = 400
             except ValidationError as exc:
-                form.add_error(None, exc)
+                error = exc
+                saving = operation in ("create", "overwrite") and context["valid"]
+                if saving or isinstance(exc, MissingConditionsError):
+                    # Gone since the check above: name all of it and offer the rest, as if it had failed there.
+                    refused = context["definition"] if saving else None
+                    context = {**self._context(request, list_kind, pk, refused), "form": form}
+                    error = context.get("error") or exc
+                form.add_error(None, error)
                 status = 400
         return render(request, "core/saved_filters/page.html", context, status=status)

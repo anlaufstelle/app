@@ -6,6 +6,7 @@ The answer is the same for a deleted record, one of another facility and one wit
 to read it; otherwise it would tell whether a foreign record exists.
 """
 
+import html
 import json
 from datetime import time
 from types import SimpleNamespace
@@ -760,6 +761,40 @@ def test_the_check_page_names_the_column_with_the_condition(client, records, col
     assert "Nicht mehr verfügbare Bedingungen" not in page
 
 
+@pytest.mark.parametrize(
+    ("loss", "names"),
+    [
+        ("unassigned", "Person, Spalte, Sortierung"),
+        ("other-field-type", f"Person, {NAMED_COLUMN}, Sortierung"),
+        (None, "Person"),
+    ],
+)
+def test_the_check_page_names_the_lost_sorting(client, records, column, loss, names):
+    saved, _before, _query = _loaded_view(records, column, {**KEPT, **_params(records, "person")}, sort=column.key)
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    if loss:
+        LOST_COLUMNS[loss][0](column.field)
+
+    detail = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+    page = html.unescape(client.get(detail).content.decode())
+
+    assert f"Nicht mehr verfügbare {'Angaben' if loss else 'Bedingungen'}: {names}." in page
+    assert f"Sortierung: {'Standard' if loss else f'Eigene Angaben · {SECRET} Spalte'}" in page
+
+
+def test_the_check_page_names_a_sorting_by_a_column_that_is_not_shown(client, records, column):
+    params = {**KEPT, **_params(records, "person"), "sort": column.key}
+    saved, _before, _query = _loaded(records, "events", params, is_view=True)
+    client.force_login(records.user)
+    _update(is_active=False)(records, records.person)
+    _unassign(column.field)
+
+    detail = reverse("core:saved_filter_detail", kwargs={"list_kind": "events", "pk": saved.pk})
+
+    assert "Nicht mehr verfügbare Angaben: Person, Sortierung." in client.get(detail).content.decode()
+
+
 def test_a_column_the_person_removed_is_not_missing(client, records, column):
     saved, _before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
     client.force_login(records.user)
@@ -888,6 +923,202 @@ def test_a_loss_between_check_and_writing_is_named(client, records, monkeypatch,
     assert refused.context["state"] == KEPT
     assert _save(client, f"{url.split('?')[0]}?{refused.context['retry_query']}", "create").status_code == 302
     assert _conditions(SavedListFilter.objects.get()) == KEPT
+
+
+def _refused_while_writing(client, records, url, operation, *changes):
+    """Send the form while the *changes* happen between the check and the writing."""
+    with pytest.MonkeyPatch.context() as patch:
+        _change_before_writing(patch, lambda: [change() for change in changes])
+        refused = _save(client, url, operation)
+    assert refused.status_code == 400
+    return refused
+
+
+def _lose_the_person(records):
+    return lambda: _update(is_active=False)(records, records.person)
+
+
+def _assert_named_and_not_stored(refused, message, stored):
+    assert refused.context["form"].non_field_errors() == [message]
+    page = refused.content.decode()
+    assert page.count(message) == 1
+    assert refused.context["form"]["name"].value() == "Neuer Name"
+    assert [(item.pk, decode_definition(item), item.revision) for item in SavedListFilter.objects.all()] == stored
+    return page
+
+
+@pytest.mark.parametrize("operation", ["overwrite", "create"])
+@pytest.mark.parametrize("selection", ["saved", "adjust_saved"], ids=["loaded", "under-repair"])
+@pytest.mark.parametrize("loss", LOST_COLUMNS)
+def test_a_column_lost_with_the_condition_while_writing_is_named(client, records, column, loss, selection, operation):
+    lose, name = LOST_COLUMNS[loss]
+    saved, before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")})
+    query[selection] = query.pop("saved")
+    client.force_login(records.user)
+
+    refused = _refused_while_writing(
+        client, records, _edit_url(saved, query), operation, _lose_the_person(records), lambda: lose(column.field)
+    )
+
+    page = _assert_named_and_not_stored(refused, NOT_AVAILABLE % f"Person, {name}", [(saved.pk, before, 1)])
+    assert page.count(f"{SECRET} Spalte") == name.count(SECRET)
+    assert "geschieht das ohne die fehlenden Angaben" in page
+    assert refused.context["definition"]["columns"] == COLUMNS
+
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), operation).status_code == 302
+    others = SavedListFilter.objects.exclude(pk=saved.pk)
+    result = SavedListFilter.objects.get() if operation == "overwrite" else others.get()
+    assert _conditions(result) == KEPT
+    assert decode_definition(result)["columns"] == COLUMNS
+
+
+@pytest.mark.parametrize("selection", ["saved", "adjust_saved"], ids=["loaded", "under-repair"])
+def test_a_column_lost_alone_while_writing_is_named(client, records, column, selection):
+    saved, before, query = _loaded_view(records, column, KEPT)
+    query[selection] = query.pop("saved")
+    client.force_login(records.user)
+
+    refused = _refused_while_writing(
+        client, records, _edit_url(saved, query), "overwrite", lambda: _unassign(column.field)
+    )
+
+    _assert_named_and_not_stored(refused, NOT_AVAILABLE % "Spalte", [(saved.pk, before, 1)])
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), "overwrite").status_code == 302
+    saved.refresh_from_db()
+    assert (_conditions(saved), decode_definition(saved)["columns"]) == (KEPT, COLUMNS)
+
+
+@pytest.mark.parametrize("selection", ["saved", "adjust_saved"], ids=["loaded", "under-repair"])
+def test_a_sorting_lost_while_writing_is_named(client, records, column, selection):
+    saved, before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")}, sort=f"-{column.key}")
+    query[selection] = query.pop("saved")
+    client.force_login(records.user)
+
+    refused = _refused_while_writing(
+        client,
+        records,
+        _edit_url(saved, query),
+        "overwrite",
+        _lose_the_person(records),
+        lambda: _unassign(column.field),
+    )
+
+    message = NOT_AVAILABLE % "Person, Spalte, Sortierung"
+    _assert_named_and_not_stored(refused, message, [(saved.pk, before, 1)])
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), "overwrite").status_code == 302
+    saved.refresh_from_db()
+    after = decode_definition(saved)
+    assert (_conditions(saved), after["columns"], after["sort"]) == (KEPT, COLUMNS, "")
+
+
+def test_a_new_condition_lost_with_a_column_of_the_loaded_view_is_named(client, records, column):
+    """The stored view never had the condition, so only its column is missing there."""
+    saved, before, query = _loaded_view(records, column, KEPT)
+    client.force_login(records.user)
+
+    refused = _refused_while_writing(
+        client,
+        records,
+        _edit_url(saved, query | _params(records, "person")),
+        "overwrite",
+        _lose_the_person(records),
+        lambda: _unassign(column.field),
+    )
+
+    _assert_named_and_not_stored(refused, NOT_AVAILABLE % "Person, Spalte", [(saved.pk, before, 1)])
+    assert refused.context["definition"]["columns"] == COLUMNS
+
+
+def test_a_new_condition_lost_while_writing_keeps_the_view_loaded(client, records, column):
+    """The stored view is still complete; what it loses later is found through ``saved``."""
+    saved, _before, query = _loaded_view(records, column, KEPT)
+    client.force_login(records.user)
+
+    refused = _refused_while_writing(
+        client, records, _edit_url(saved, query | _params(records, "person")), "overwrite", _lose_the_person(records)
+    )
+
+    assert refused.context["form"].non_field_errors() == [REFUSED % "Person"]
+    assert parse_qs(refused.context["retry_query"])["saved"] == [str(saved.pk)]
+    assert _save(client, _edit_url(saved, refused.context["retry_query"]), "overwrite").status_code == 302
+    saved.refresh_from_db()
+    assert decode_definition(saved)["columns"] == column.columns
+
+
+@pytest.mark.parametrize(
+    ("with_condition", "names"), [(True, "Person, Spalte"), (False, "Spalte")], ids=["with-condition", "alone"]
+)
+@pytest.mark.parametrize("own_columns", ["preference", "draft"])
+def test_columns_the_person_chose_are_named_and_never_left_out(
+    client, records, column, own_columns, with_condition, names
+):
+    """Such a choice is not shortened by itself, so the page offers no saving without the column."""
+    client.force_login(records.user)
+    params = {**KEPT, **_params(records, "person")}
+    if own_columns == "draft":
+        saved, _before, params = _loaded(records, "events", params, is_view=True)
+        url = _edit_url(saved, params)
+    else:
+        url = _create_url("events", {**params, "definition_kind": "view"})
+    editor = reverse("core:list_columns", kwargs={"list_kind": "events"}, query=params)
+    revision = 1 if own_columns == "draft" else 0
+    chosen = {"operation": "save", "revision": revision, "columns": column.columns}
+    assert client.post(editor, chosen).status_code == 302
+    assert client.get(url).context["definition"]["columns"] == column.columns
+    stored = [(item.pk, decode_definition(item), item.revision) for item in SavedListFilter.objects.all()]
+
+    refused = _refused_while_writing(
+        client,
+        records,
+        url,
+        "create",
+        *([_lose_the_person(records)] if with_condition else []),
+        lambda: _unassign(column.field),
+    )
+
+    [message] = refused.context["form"].non_field_errors()
+    assert message.endswith(NOT_AVAILABLE % names)
+    assert refused.context["retry_query"] is None
+    assert "Wenn Sie jetzt speichern" not in refused.content.decode()
+    _save(client, url, "create")
+    assert [(item.pk, decode_definition(item), item.revision) for item in SavedListFilter.objects.all()] == stored
+
+
+def test_a_changed_field_that_is_saved_anyway_is_not_named(client, records, column):
+    """Chosen for the list and not stored yet, the column is saved as it is now."""
+    client.force_login(records.user)
+    params = {**KEPT, **_params(records, "person")}
+    editor = reverse("core:list_columns", kwargs={"list_kind": "events"}, query=params)
+    assert client.post(editor, {"operation": "save", "revision": 0, "columns": column.columns}).status_code == 302
+    url = _create_url("events", {**params, "definition_kind": "view"})
+
+    refused = _refused_while_writing(
+        client, records, url, "create", _lose_the_person(records), lambda: _assign_once_more(column.field)
+    )
+
+    assert refused.context["form"].non_field_errors() == [REFUSED % "Person"]
+    assert _save(client, f"{url.split('?')[0]}?{refused.context['retry_query']}", "create").status_code == 302
+    assert decode_definition(SavedListFilter.objects.get())["columns"] == column.columns
+
+
+def test_the_loss_while_writing_is_named_in_english(client, records, column):
+    saved, _before, query = _loaded_view(records, column, {**KEPT, **_params(records, "person")}, sort=column.key)
+    User.objects.filter(pk=records.user.pk).update(preferred_language="en")
+    client.force_login(records.user)
+    client.cookies["django_language"] = "en"
+
+    refused = _refused_while_writing(
+        client,
+        records,
+        _edit_url(saved, query),
+        "overwrite",
+        _lose_the_person(records),
+        lambda: _unassign(column.field),
+    )
+
+    assert refused.context["form"].non_field_errors() == [
+        "No longer available: Person, Column, Sort order. Nothing was saved."
+    ]
 
 
 def test_a_copy_of_a_filter_with_a_missing_condition_names_it(client, records):

@@ -12,6 +12,7 @@ they do not depend on how the form states which fields it offered.
 """
 
 import json
+import re
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlencode
@@ -521,6 +522,33 @@ class TestConflictView:
 
         assert submit(client, url, self.shown(refused)).status_code == 302
         assert stored(record) == {"kept": "old", "number": 16, field_type.replace("_", "-"): value}
+
+    @pytest.mark.parametrize(
+        ("language", "value", "shown"),
+        [("de", True, "Ja"), ("de", False, "Nein"), ("en", True, "Yes"), ("en", False, "No")],
+    )
+    @pytest.mark.parametrize("kind", OWNERS)
+    def test_checkbox_reads_as_on_the_page_of_the_record(
+        self, client, staff_user, make_type, make_record, kind, language, value, shown
+    ):
+        document_type, _templates = make_type(kind, "boolean")
+        record, url = make_record(document_type, {"kept": "old", "boolean": not value})
+        staff_user.preferred_language = language
+        staff_user.save()
+        client.force_login(staff_user)
+        client.cookies["django_language"] = language
+        form = open_form(client, url)
+        record.data_json = {"kept": "old", "boolean": value}
+        record.save()
+
+        refused = submit(client, url, change(form, "kept", "own"))
+
+        [row] = [row for row in refused.context["edit_conflict_rows"] if row["label"] == "boolean"]
+        assert (row["value"], row["differs"]) == (shown, True)
+        section = refused.content.decode().split('data-testid="edit-current-state"')[1].split("</section>")[0]
+        assert f">{shown}</dd>" in section
+        detail = client.get(reverse(f"core:{kind}_detail", args=[record.pk])).content.decode()
+        assert re.search(rf"boolean\s*</dt>\s*<dd[^>]*>\s*{shown}\s*</dd>", detail)
 
     @pytest.mark.parametrize("kind", OWNERS)
     def test_field_still_hidden_from_the_role_is_not_shown(self, conflict, kind):
