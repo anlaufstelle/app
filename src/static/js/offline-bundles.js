@@ -1918,12 +1918,21 @@
             // Refs #3330: the list of accounts goes with the copy. A person copy
             // names nobody until the next fetch succeeds, and no answer
             // requested before brings either of them back.
-            await db.transaction("rw", db.facility, db.meta, async () => {
+            const remove = (mark) => db.transaction("rw", db.facility, db.meta, async () => {
                 await _deleteClientRequests(FACILITY_REQUEST);
                 await db.facility.bulkDelete([FACILITY_ROW_KEY, ROSTER_ROW_KEY]);
                 // The lists of copies written before the shared row do not stand in.
-                await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
+                if (mark && !(await db.meta.get(SHARED_ROSTER_KEY))) {
+                    await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
+                }
             });
+            try {
+                await remove(true);
+            } catch (_e) {
+                // A device without free storage cannot store the mark, but it
+                // can still delete: the copy and the list go without it.
+                await remove(false);
+            }
             return "purged";
         }
         if (response.status === 304) {

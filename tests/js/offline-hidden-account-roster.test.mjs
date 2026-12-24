@@ -558,6 +558,27 @@ describe("a device updated from a version without the shared list", () => {
     });
 });
 
+// The refusal deletes the copy and the shared list. The mark of a device that
+// keeps the shared list is a write; where it cannot be stored, both go anyway.
+describe.each([
+    ["that keeps the shared list", async () => {}],
+    ["written before the shared list", asLeftByEarlierVersion],
+])("a facility copy refused on a device without free storage %s", (_device, prepare) => {
+    it.each([401, 404, 410])("goes with HTTP %s", async (status) => {
+        const now = Date.now();
+        const w = await openPage("/workitems/");
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: BOTH }), '"facility"');
+        await prepare(w);
+        const free = fillStorage(w);
+        w.fetch.mockResolvedValueOnce(reply(status));
+        expect(await w.offlineStore.revalidateCachedFacility()).toBe("purged");
+        free();
+        expect(await w.offlineStore.db.facility.toArray()).toEqual([]);
+        expect(await w.offlineStore.getOfflineFacility()).toBeNull();
+        expect(await w.offlineStore.getAccountList()).toEqual([]);
+    });
+});
+
 describe("facility answers that arrive late", () => {
     function deferred() {
         let resolve;
