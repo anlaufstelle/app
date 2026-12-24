@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 04:20+0100\n"
+"POT-Creation-Date: 2026-12-24 06:19+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4617,11 +4617,11 @@ msgstr "Profil"
 
 #: src/core/views/mfa.py:303
 msgid ""
-"Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-"
-"Einstellungen generieren."
+"Backup-Codes werden nur bis zur Bestätigung angezeigt. Neue Codes lassen sich "
+"in den 2FA-Einstellungen generieren."
 msgstr ""
-"Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-"
-"Einstellungen generieren."
+"Backup-Codes werden nur bis zur Bestätigung angezeigt. Neue Codes lassen sich "
+"in den 2FA-Einstellungen generieren."
 
 #: src/core/views/mfa.py:348
 msgid "Zwei-Faktor-Authentifizierung aktiviert."

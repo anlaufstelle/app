@@ -631,6 +631,19 @@ def store_import_upload(
             # aufsummiert.
             check_import_storage_quota_at_commit(facility, user, output_path.stat().st_size)
             job.save()
+            # In one transaction: the account may be deleted meanwhile, and no
+            # import may stay without its entry (Refs #3356).
+            audit_event(
+                AuditLog.Action.IMPORT_UPLOADED,
+                user=user,
+                facility=facility,
+                target_obj=job,
+                detail={
+                    "target_type": job.target_type,
+                    "rows": len(rows),
+                    "columns": len(header),
+                },
+            )
     except StorageQuotaBackstopError as exc:
         output_path.unlink(missing_ok=True)
         if not connection.in_atomic_block:
@@ -646,18 +659,6 @@ def store_import_upload(
         if isinstance(exc, IntegrityError) and not connection.in_atomic_block:
             refuse_deleted_account(user)
         raise
-
-    audit_event(
-        AuditLog.Action.IMPORT_UPLOADED,
-        user=user,
-        facility=facility,
-        target_obj=job,
-        detail={
-            "target_type": job.target_type,
-            "rows": len(rows),
-            "columns": len(header),
-        },
-    )
     return job
 
 

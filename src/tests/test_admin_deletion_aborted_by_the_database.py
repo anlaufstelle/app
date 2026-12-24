@@ -11,7 +11,7 @@ overtook. It deletes nothing and does not try again on its own.
 
 An aborted import says that something else was changed at the same time. It
 applies nothing, leaves one entry about the refused attempt and does not try
-again on its own either.
+again on its own either. The copy of a documentation type answers alike.
 """
 
 from io import StringIO
@@ -29,7 +29,8 @@ from django.urls import reverse
 
 from core.models import AuditLog, Case, Client, DocumentType, FieldTemplate, QuickTemplate, User
 from core.services.audit import audit_event
-from core.services.audit.chain import verify_chain
+from core.services.audit.chain import lock_chains, verify_chain
+from core.services.dynamic_protection import lock_dynamic_protection
 from tests._lock_cycle_helpers import DEADLOCK, Session, run_sessions
 from tests.test_admin_deletion_lock_cycles import _account, _is_row_lock_on, _is_update_of, both_deletions
 from tests.test_admin_deletion_lock_order import _delete_action, _notices
@@ -345,3 +346,50 @@ def test_any_other_database_error_of_the_import_is_no_abort(records, import_page
         assert response.status_code == 500
     else:
         assert response.context["preview_error"] == "Die Übernahme ist fehlgeschlagen. Es wurde nichts geändert."
+
+
+@pytest.fixture
+def type_copy(admin_user, records):
+    """The copy of the documentation type as a job; it returns the status and the errors of the form."""
+    case, _template = records
+    browser = HttpClient(HTTP_ACCEPT_LANGUAGE="de", raise_request_exception=False)
+    browser.force_login(admin_user)
+    path = reverse("core:config_doctype_copy", args=[case.document_type_id])
+
+    def copy():
+        response = browser.post(path, {"name": "Support, second version", "include_fields": "on"})
+        return response.status_code, response.context[
+            "form"
+        ].non_field_errors() if response.status_code == 200 else None
+
+    return copy
+
+
+def test_the_aborted_copy_of_a_type_can_be_repeated(facility, type_copy):
+    """The other session holds the chain lock the copy needs and waits for the gate the copy holds."""
+
+    def close_the_cycle():
+        with transaction.atomic():
+            lock_chains([facility.pk])
+            lock_dynamic_protection(facility.pk, exclusive=True)
+        return "done"
+
+    results = run_sessions(
+        Session("copy", type_copy, park_after=lambda sql, params: "lock(2525" in sql, deadlock_timeout="1s"),
+        Session("other", close_the_cycle, deadlock_timeout="15s"),
+    )
+
+    assert results == {"copy": (200, [IMPORT_REFUSED]), "other": "done"}
+    assert DocumentType.objects.filter(facility=facility).count() == 1
+    assert not AuditLog.objects.filter(action=A.CONFIG_CREATE).exists()
+
+    assert type_copy() == (302, None)
+    assert DocumentType.objects.filter(facility=facility).count() == 2
+    chain = verify_chain(facility)
+    assert chain.ok, chain.breaks
+
+
+def test_any_other_database_error_of_the_copy_surfaces(facility, type_copy):
+    with patch("core.services.packages.copy.load_package", side_effect=OperationalError("connection lost")):
+        assert type_copy() == (500, None)
+    assert DocumentType.objects.filter(facility=facility).count() == 1

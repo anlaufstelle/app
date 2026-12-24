@@ -21,7 +21,7 @@ from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Attachment, AuditLog, Case, Client, DocumentType, Event, ImportJob, User
+from core.models import Attachment, AuditLog, Case, Client, DocumentType, Event, EventHistory, ImportJob, User, WorkItem
 from core.services.attachments.crud import replace_upload_key
 from core.services.audit.chain import verify_chain
 from core.services.system import bypass_replication_triggers
@@ -39,6 +39,7 @@ from tests.test_account_change_lock_cycles import (
     _is_insert_into,
     _status,
 )
+from tests.test_admin_audit_completeness import form_data
 from tests.test_attachment_lock_order import PDF_MINIMAL, _attach, _doc_type
 
 pytestmark = [pytest.mark.postgres, pytest.mark.django_db(transaction=True)]
@@ -272,17 +273,64 @@ def _deletion(system_admin, account):
     return delete
 
 
+def _save_without_a_file(kind):
+    def prepare(user, person):
+        document_type, _file_field, text = _type_with_file(kind, user.facility)
+        record = _record(kind, user.facility, person, document_type)
+        return _submission(user, reverse(f"core:{kind}_update", args=[record.pk]), _values(kind, document_type, text))
+
+    return prepare
+
+
+def _create_without_a_file(kind):
+    def prepare(user, person):
+        document_type, _file_field, text = _type_with_file(kind, user.facility)
+        data = _values(kind, document_type, text) | {"client": str(person.pk)}
+        return _submission(user, reverse(f"core:{kind}_create"), data)
+
+    return prepare
+
+
+def _change_in_the_admin(user, person):
+    document_type, _file_field, _text = _type_with_file("event", user.facility)
+    path = reverse("admin:core_documenttype_change", args=[document_type.pk])
+    return _submission(user, path, form_data(_browser(user).get(path)) | {"name": "Renamed letters"})
+
+
+WITHOUT_A_FILE = {
+    "text of a case": _save_without_a_file("case"),
+    "text of a person": _save_without_a_file("client"),
+    "text of a contact": _save_without_a_file("event"),
+    "new case, no file": _create_without_a_file("case"),
+    "new person, no file": _create_without_a_file("client"),
+    "new contact, no file": _create_without_a_file("event"),
+    "new task": lambda user, person: _submission(
+        user, reverse("core:workitem_create"), {"title": "Call back", "item_type": "task", "priority": "normal"}
+    ),
+    "configuration in the admin": _change_in_the_admin,
+}
+
 # Taking a case over looks at the account before it writes and refuses at the field.
-ANSWERS = {way: FORBIDDEN for way in WAYS if way not in ("remove from a contact", "delete for good")}
-ANSWERS["add to a case and take it over"] = 200
+ANSWERS = dict.fromkeys(WAYS | WITHOUT_A_FILE, FORBIDDEN) | {"add to a case and take it over": 200}
+SAVES_A_FILE = [way for way in WAYS if way not in ("remove from a contact", "delete for good", "csv for the import")]
+
+
+def _records():
+    """Everything the ways write, as it is stored."""
+    return {
+        model: list(model.objects.order_by("pk").values())
+        for model in (Attachment, Case, Client, DocumentType, Event, EventHistory, ImportJob, WorkItem)
+    }
 
 
 @pytest.mark.parametrize("way", ANSWERS)
 def test_the_account_is_deleted_first(facility, client_identified, account, super_admin_user, settings, way):
     """The foreign keys would only notice the missing account at commit, as a server error."""
-    upload = WAYS[way](account, client_identified)
+    upload = (WAYS | WITHOUT_A_FILE)[way](account, client_identified)
+    # The deletion clears the references to the account; without any, only a write of the request changes a row.
+    Attachment.objects.update(created_by=None)
     delete = _deletion(super_admin_user, account)
-    files, attachments = _stored_files(settings), set(Attachment.objects.values_list("pk", "is_current"))
+    files, records = _stored_files(settings), _records()
 
     results = run_sessions(
         Session("deletion", delete, park_after=_is_delete_from("core_user")), Session("upload", upload)
@@ -290,15 +338,14 @@ def test_the_account_is_deleted_first(facility, client_identified, account, supe
 
     assert results == {"deletion": [message_levels.SUCCESS], "upload": ANSWERS[way]}
     assert _stored_files(settings) == files
-    assert set(Attachment.objects.values_list("pk", "is_current")) == attachments
-    assert not ImportJob.objects.exists()
+    assert _records() == records
     assert not AuditLog.objects.filter(facility=facility).exclude(action=A.CONFIG_DELETE).exists()
     for scope in (facility, None):
         chain = verify_chain(scope)
         assert chain.ok, chain.breaks
 
 
-@pytest.mark.parametrize("way", [way for way in ANSWERS if way != "csv for the import"])
+@pytest.mark.parametrize("way", SAVES_A_FILE)
 def test_the_upload_keeps_the_account(facility, client_identified, account, super_admin_user, settings, way):
     """Its entries name the account, so the deletion that waits for them is refused."""
     upload = WAYS[way](account, client_identified)
@@ -326,3 +373,42 @@ def test_only_a_deleted_account_explains_a_failed_import(facility, account, clie
             upload()
 
     assert _stored_files(settings) == files
+
+
+@pytest.mark.parametrize(
+    ("quota", "answers"),
+    [
+        # Without a quota, the chain lock is only taken for the entry.
+        (0, {"upload": FORBIDDEN, "deletion": [message_levels.SUCCESS]}),
+        (50, {"upload": SAVED, "deletion": [message_levels.ERROR]}),
+    ],
+    ids=["no quota", "quota"],
+)
+def test_an_import_is_stored_together_with_its_entry(
+    facility, client_identified, account, super_admin_user, settings, quota, answers
+):
+    """The account is deleted after the row of the import was written and before its entry."""
+    settings.FILE_VAULT_DEFAULT_FACILITY_QUOTA_MB = quota
+    upload = _upload_for_the_import(account, client_identified)
+    delete = _deletion(super_admin_user, account)
+    files = _stored_files(settings)
+    stored = []
+
+    def entry_is_next(sql, params):
+        if _is_insert_into("core_importjob")(sql, params):
+            stored.append(sql)
+        return bool(stored) and _is_chain_lock(sql, params)
+
+    results = run_sessions(
+        Session("upload", upload, park_before=entry_is_next),
+        Session("deletion", delete),
+        release=["deletion", "upload"],
+    )
+
+    assert results == answers
+    saved = int(answers["upload"] == SAVED)
+    assert ImportJob.objects.count() == saved
+    assert AuditLog.objects.filter(action=A.IMPORT_UPLOADED).count() == saved
+    assert len(_stored_files(settings) - files) == saved
+    chain = verify_chain(facility)
+    assert chain.ok, chain.breaks

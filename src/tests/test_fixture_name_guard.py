@@ -14,10 +14,6 @@ pytestmark = pytest.mark.architecture
 
 TESTS = Path(__file__).resolve().parent
 PLUGIN_NAMES = {"browser", "context", "page"}
-# File and why it may keep the name for now.
-EXCEPTIONS = {
-    "test_admin_account_deletion_refusal.py": "renamed together with the other changes to this module for #3356",
-}
 
 
 def _fixture_keywords(node: ast.expr | None) -> list[ast.keyword] | None:
@@ -81,5 +77,4 @@ def test_no_fixture_outside_the_browser_tests_takes_a_plugin_name():
         for path in modules
         if (taken := PLUGIN_NAMES & _fixture_names(path.read_text(encoding="utf-8")))
     }
-    unexpected = {path: names for path, names in found.items() if path not in EXCEPTIONS}
-    assert not unexpected, f"rename the fixture, pytest-playwright owns these names: {unexpected}"
+    assert not found, f"rename the fixture, pytest-playwright owns these names: {found}"

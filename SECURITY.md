@@ -115,6 +115,7 @@ Die Werte stehen in [`src/anlaufstelle/settings/prod.py`](src/anlaufstelle/setti
 21. `django.contrib.messages.middleware.MessageMiddleware` — Hinweismeldungen
 22. `core.middleware.demo_guard.DemoGuardMiddleware` — sperrt auf der Demo wenige Aktionen, die die Instanz für alle lahmlegen
 23. `django_htmx.middleware.HtmxMiddleware` — HTMX-Anfragedaten
+24. `core.middleware.deleted_account.DeletedAccountMiddleware` — antwortet mit 403, wenn das Konto während der Anfrage gelöscht wurde und das Speichern daran scheitert
 
 ## Out of Scope
 
@@ -243,6 +244,7 @@ The values live in [`src/anlaufstelle/settings/prod.py`](src/anlaufstelle/settin
 21. `django.contrib.messages.middleware.MessageMiddleware` — flash messages
 22. `core.middleware.demo_guard.DemoGuardMiddleware` — on the demo, blocks a few actions that would break the instance for everyone
 23. `django_htmx.middleware.HtmxMiddleware` — HTMX request data
+24. `core.middleware.deleted_account.DeletedAccountMiddleware` — answers 403 if the account was deleted during the request and saving fails because of it
 
 ## Out of Scope
 

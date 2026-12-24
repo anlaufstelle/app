@@ -5,6 +5,7 @@ import hashlib
 import yaml
 from django.contrib import messages
 from django.core.exceptions import ValidationError
+from django.db import OperationalError
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -27,7 +28,9 @@ from core.services.packages.copy import copy_document_type
 from core.services.packages.export import export_package, package_to_yaml
 from core.services.scoping import get_scoped_object
 from core.services.security import RequireSudoModeMixin
+from core.utils.deadlock import is_deadlock
 from core.utils.ratelimit import ratelimit
+from core.views.config.package_import import aborted_message
 from core.views.mixins import FacilityAdminRequiredMixin
 
 
@@ -126,6 +129,10 @@ class DocumentTypeCopyView(FacilityAdminRequiredMixin, RequireSudoModeMixin, Vie
                 copied = copy_document_type(request, source, **form.cleaned_data)
             except (ValidationError, PackageLoadError, PackageValidationError) as exc:
                 form.add_error(None, exc if isinstance(exc, ValidationError) else str(exc))
+            except OperationalError as exc:
+                if not is_deadlock(exc):
+                    raise
+                form.add_error(None, aborted_message())
             else:
                 count = copied.fields.count()
                 messages.success(
