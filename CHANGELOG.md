@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Security
 
+- **sqlparse 0.6.1** (#3338) — Django bringt diese Bibliothek zum Zerlegen und Formatieren von SQL mit. Die neue Version schließt CVE-2026-112307 (Code-Einschleusung über das PHP-Ausgabeformat) und einen Fehler, durch den das Formatieren bestimmter Eingaben sehr lange rechnet. Anlaufstelle nutzt das PHP-Format nicht. Laut Upstream ist es die letzte Version der Bibliothek.
 - **Cron-Dienst und PostgreSQL-Image aktualisiert** (#3379) — Der Cron-Dienst im App-Image ist jetzt mit Go 1.27.5 gebaut und damit frei von sechs Schwachstellen der Go-Bibliothek (CVE-2026-97044, -97047 bis -97050, -97053). Das Image für PostgreSQL 18.7 korrigiert Kerberos (CVE-2026-137717) und curl; für CVE-2026-124747 in BusyBox fehlen noch korrigierte Fremdimages.
 - **django-otp 1.8.1** (#3337) — Die Bibliothek für Authenticator-App und Backup-Codes ist auf dem aktuellen Stand. Ihre Sicherheitskorrekturen betreffen mitgelieferte Verwaltungsseiten und Anmeldeformulare, die Anlaufstelle nicht einsetzt; Anmeldung und eingerichtete Geräte bleiben unverändert.
 - **Rechte bei gleichzeitigen Kontoänderungen** (#3356) — Bei Kontoänderungen entscheidet der aktuelle Stand: Ein neues Passwort, auch über `manage.py changepassword`, hebt keine gleichzeitige Deaktivierung auf, und deaktivierte Konten erhalten keine gültigen Links. Die Django-Administration lehnt veraltete Formulare ab, und das Audit-Log hält Entwertungen beim Einladen und auf der Kommandozeile fest.
