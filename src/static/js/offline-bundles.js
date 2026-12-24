@@ -1688,6 +1688,11 @@
         return _pageFacility;
     }
 
+    // Refs #3330: the accounts every offline view names (`_currentRoster`).
+    async function getAccountList() {
+        return (await _currentRoster()).users;
+    }
+
     async function isModuleEnabled(key) {
         const bundle = await getOfflineFacility();
         // Earlier bundles predate module switches and represented all modules as enabled.
@@ -1808,6 +1813,8 @@
         // Refs #1520/#1499 — personenloses Facility-Meta-Bundle
         saveFacilityBundle: saveFacilityBundle,
         getOfflineFacility: getOfflineFacility,
+        // Refs #3330 — the shared list of accounts
+        getAccountList: getAccountList,
         allowsCachedClients: allowsCachedClients,
         isModuleEnabled: isModuleEnabled,
         revalidateCachedFacility: revalidateCachedFacility,

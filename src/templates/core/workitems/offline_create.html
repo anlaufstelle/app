@@ -6,7 +6,7 @@
 {% block title %}{% trans "Aufgabe erstellen" %} – Anlaufstelle{% endblock %}
 
 {% block content %}
-<div x-data="offlineWorkItemCreate" @offline-write-result.window="onWriteResult"
+<div x-data="offlineWorkItemCreate" @offline-write-result.window="onWriteResult" @offline-sync-finished.window="refreshAccounts"
      data-testid="offline-workitem-create"
      data-wi-field-required="{% trans 'Dieses Feld ist erforderlich.' %}"
      data-wi-file-required="{% trans 'Dateien lassen sich erst online speichern. Ihre Eingaben bleiben erhalten.' %}"

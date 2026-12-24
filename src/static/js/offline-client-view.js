@@ -172,8 +172,14 @@
                 // Konflikt-Zähler (der Bestand ist ja schon lokal gelöscht).
                 this._onRevoked = this._onRevocationsApplied.bind(this);
                 window.addEventListener("offline-client-revocations-applied", this._onRevoked);
+                // Refs #3330: a page shown again reads what other tabs stored
+                // meanwhile, from this device only; open forms stay.
+                this._offShown = window.offlineFormFields?.onShown?.(() => {
+                    if (!this.loading) this.load();
+                });
             },
             destroy() {
+                this._offShown?.();
                 window.removeEventListener("offline-unsynced-count", this._onCount);
                 window.removeEventListener("offline-conflict-count", this._onCount);
                 window.removeEventListener("offline-sync-finished", this._onCount);

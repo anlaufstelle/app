@@ -318,3 +318,131 @@ describe("facility answers that arrive late", () => {
         expect(names(stored.assignableUsers)).toEqual(names(ONLY_VISIBLE));
     });
 });
+
+describe.each(SYNCS)("an open view after a promotion, %s", (_label, sync) => {
+    it.each(["same tab", "other tab"])("an open edit form drops the name and keeps the draft (%s)", async (where) => {
+        const now = Date.now();
+        const w = await openPage(EDIT);
+        const syncing = where === "same tab" ? w : await openPage("/");
+        await storeOldCopies(w, now);
+        const form = await mount(w, "offlineWorkItemCreate");
+        expect(names(form.assignableUsers)).toContain(HIDDEN_NAME);
+        form.wiValues.title = "Unsent draft";
+        await sync(syncing, now);
+        announceSync(syncing);
+        await settle();
+        expect(names(form.assignableUsers)).not.toContain(HIDDEN_NAME);
+        expect(form.wiValues.title).toBe("Unsent draft");
+        expect(form.wiValues.assigned_to).toBe(HIDDEN);
+    });
+
+});
+
+// A tab hidden during the sync, or a page left with "Back", missed the message.
+const SHOWN = [
+    ["a tab shown again", (w) => {
+        Object.defineProperty(w.document, "visibilityState", { value: "visible", configurable: true });
+        w.document.dispatchEvent(new w.Event("visibilitychange"));
+    }],
+    ["a page restored with Back", (w) => {
+        const event = new w.Event("pageshow");
+        Object.defineProperty(event, "persisted", { value: true });
+        w.dispatchEvent(event);
+    }],
+];
+
+describe.each(SHOWN)("%s reads the accounts again and keeps the draft", (_label, show) => {
+    it("in the task list", async () => {
+        const now = Date.now();
+        const w = await openPage("/workitems/");
+        await storeOldCopies(w, now);
+        const list = await mount(w, "offlineWorkItemList");
+        await syncPersonOnly(await openPage("/"), now);
+        expect(names(list.assignableUsers)).toContain(HIDDEN_NAME);
+        show(w);
+        await settle();
+        expect(names(list.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+    });
+
+    it("in the task form", async () => {
+        const now = Date.now();
+        const w = await openPage(EDIT);
+        await storeOldCopies(w, now);
+        const form = await mount(w, "offlineWorkItemCreate");
+        form.wiValues.title = "Unsent draft";
+        await syncFacilityOnly(await openPage("/"), now);
+        show(w);
+        await settle();
+        expect(names(form.assignableUsers)).toEqual([...names(ONLY_VISIBLE), CURRENT_ASSIGNMENT]);
+        expect(form.wiValues.title).toBe("Unsent draft");
+    });
+
+    it("in the open record", async () => {
+        const now = Date.now();
+        const w = await openPage(DOSSIER);
+        await storeOldCopies(w, now);
+        const record = await mount(w, "offlineClientView", { pk: PERSON });
+        record.startEditWorkItem(record.data.workitems[0]);
+        record.wiValues.title = "Unsent draft";
+        await syncFacilityOnly(await openPage("/"), now);
+        show(w);
+        await settle();
+        expect(record.data.workitems[0].assigned_to_name).not.toBe(HIDDEN_NAME);
+        expect(record.wiValues.title).toBe("Unsent draft");
+        expect(record.data.workitems[0].editing).toBe(true);
+    });
+});
+
+describe("a sign-in in another tab", () => {
+    const signIn = (w, salt) => w.crypto_session.deriveSessionKey("another account", salt);
+
+    async function signInOnLoginPage(w) {
+        w.document.body.insertAdjacentHTML("beforeend",
+            '<div data-auth-errors></div><form id="login-form" action="/login/">' +
+            `<input name="username" value="user"><input name="password" value="${PASSPHRASE}"></form>`);
+        w.eval(readFileSync("src/static/js/auth-bootstrap.js", "utf8"));
+        const form = w.document.getElementById("login-form");
+        form.dispatchEvent(new w.Event("submit", { cancelable: true, bubbles: true }));
+        for (let round = 0; round < 40 && !w.fetch.mock.calls.some(([url]) => String(url).includes("facility")); round++) await settle();
+        for (let round = 0; round < 10; round++) await settle();
+    }
+
+    it("updates the open list of another tab", async () => {
+        const now = Date.now();
+        const open = await openPage("/workitems/");
+        await storeOldCopies(open, now);
+        const list = await mount(open, "offlineWorkItemList");
+        expect(names(list.assignableUsers)).toContain(HIDDEN_NAME);
+        // The sign-in page fetches the facility copy after it derived the key.
+        const login = await openPage("/login/");
+        login.fetch.mockImplementation(async (url) => {
+            if (String(url).includes("offline-key-salt")) return reply(200, { salt: SALT, offline_key_max_age: 43200, home_url: "/" });
+            if (String(url).includes("facility")) return reply(200, facilityCopy({ at: now, users: ONLY_VISIBLE }), '"new"');
+            return reply(String(url).endsWith("/login/") ? 302 : 200);
+        });
+        await signInOnLoginPage(login);
+        await settle();
+        expect(names((await login.offlineStore.getOfflineFacility()).assignableUsers)).toEqual(names(ONLY_VISIBLE));
+        expect(names(list.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+    });
+
+    it.each(["offlineWorkItemCreate", "offlineClientView"])("mixes no draft with the accounts of the new session (%s)", async (name) => {
+        const now = Date.now();
+        const w = await openPage(name === "offlineClientView" ? DOSSIER : EDIT);
+        await storeOldCopies(w, now);
+        const view = await mount(w, name, { pk: PERSON });
+        if (name === "offlineClientView") view.startEditWorkItem(view.data.workitems[0]);
+        view.wiValues.title = "Draft of the first session";
+        const other = await openPage("/");
+        await other.offlineStore.purgeAll();
+        await signIn(other, "YW5vdGhlcnNhbHQxMjM0");
+        const newNames = [{ pk: HIDDEN, name: "Name of the second session" }, { pk: VISIBLE, name: "Second team" }];
+        await other.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: newNames, userPk: "12" }));
+        await other.offlineStore.saveClientBundle(personCopy(other, { at: now, users: newNames }));
+        announceSync(other);
+        await settle();
+        const draft = view.wiValues?.title === "Draft of the first session";
+        const secondSession = names(view.assignableUsers).some((label) => newNames.some((user) => user.name === label));
+        expect(draft && secondSession).toBe(false);
+    });
+});

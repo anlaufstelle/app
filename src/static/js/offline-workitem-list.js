@@ -119,6 +119,11 @@
             workitems: [],
             announcement: "",
 
+            init() {
+                // Refs #3330: a page shown again reads what other tabs stored meanwhile.
+                window.offlineFormFields?.onShown?.(() => this.refresh());
+            },
+
             async load(options) {
                 // A quiet reload keeps the list and its focused controls in place.
                 const quiet = options?.quiet === true;

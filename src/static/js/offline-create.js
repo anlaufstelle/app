@@ -365,12 +365,15 @@
                 }
                 const client = this.requestedClient;
                 this.requestedClientBlocked = this.creating && Boolean(client);
+                window.offlineFormFields.onShown(() => this.refreshAccounts());
                 try {
                     // Refs #1524 (#1499): siehe offlineEventCreate.init —
                     // erst auf die Krypto-Hydration warten, dann lesen (sonst
                     // zeigt der Kalt-Offline-WorkItem-Shell-Load faelschlich den
                     // Unavailable-Fallback statt Form bzw. Assistenz-Gate).
                     await window.crypto_session?.awaitReady?.();
+                    // Refs #3330: the session the form shows the data of.
+                    this._keyEpoch = await window.offlineFormFields.sessionEpoch();
                     const store = window.offlineStore;
                     if (store && store.getOfflineFacility) {
                         this.facility = await store.getOfflineFacility();
@@ -408,6 +411,22 @@
                     console.error("[offline-create] init workitem", e);
                 }
                 this.loading = false;
+            },
+
+            /*
+             * Refs #3330: after a sync in this or another tab, and when the page
+             * is shown again, only the accounts are read again; the draft and
+             * the rest of the form stay. After a new sign-in nothing is read:
+             * the draft must not meet the accounts of another session.
+             */
+            async refreshAccounts() {
+                const store = window.offlineStore;
+                if (this.loading || !store?.getAccountList) return;
+                if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) return;
+                const accounts = await store.getAccountList();
+                if (!(await window.offlineFormFields.sameSession(this._keyEpoch))) return;
+                if (this.facility) this.facility = { ...this.facility, assignableUsers: accounts };
+                if (this.workitem?.clientPk) this.clientRoster = accounts;
             },
 
             get showClientPicker() {

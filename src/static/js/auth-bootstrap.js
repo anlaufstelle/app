@@ -69,6 +69,22 @@
         return await tryFetch("/login/");
     }
 
+    /*
+     * Refs #3330: the sign-in page runs no sync of its own (no sync-orchestrator.js).
+     * Tabs that stayed open read the accounts of the facility copy fetched here,
+     * through the message a finished sync sends on the same channel.
+     */
+    function announceFacility(result) {
+        if (typeof BroadcastChannel === "undefined") return;
+        try {
+            var channel = new BroadcastChannel("anlaufstelle-offline");
+            channel.postMessage({ type: "sync-finished", facilityRevalidation: result });
+            channel.close();
+        } catch (_e) {
+            // Best effort: the next sync of an open tab reads it as well.
+        }
+    }
+
     async function fetchSaltAndDeriveKey(password, location, demoBootstrap, derivation) {
         var attempt = derivation || window.crypto_session.beginKeyDerivation();
         var token = demoBootstrap
@@ -112,7 +128,7 @@
         // `revalidateCachedFacility` holt ohne gespeicherten ETag voll (200)
         // und der naechste online-Sync revalidiert ohnehin erneut.
         if (window.offlineStore && window.offlineStore.revalidateCachedFacility) {
-            window.offlineStore.revalidateCachedFacility().catch(function () {});
+            window.offlineStore.revalidateCachedFacility().then(announceFacility).catch(function () {});
         }
         // Refs #867: Server-seitig bestimmter Post-Login-Redirect (z.B.
         // ``/system/`` fuer super_admin). Wird zurueckgegeben, weil der

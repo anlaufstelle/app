@@ -857,7 +857,50 @@
         return String(v);
     }
 
+    /*
+     * Refs #3330: the key epoch a view read its data with, and whether it still
+     * holds. Every sign-in, also of the same account, gives a new one. Without
+     * keyEpoch (an older crypto.js) nothing can be compared.
+     */
+    async function sessionEpoch() {
+        const session = window.crypto_session;
+        if (typeof session?.keyEpoch !== "function") return null;
+        try {
+            return (await session.keyEpoch()) || null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
+    async function sameSession(epoch) {
+        if (typeof window.crypto_session?.keyEpoch !== "function") return true;
+        return (await sessionEpoch()) === (epoch || null);
+    }
+
+    /*
+     * Refs #3330: a tab hidden during a sync and a page restored with "Back"
+     * missed the messages of other tabs. `callback` runs when such a page is
+     * shown again; the returned function removes both listeners.
+     */
+    function onShown(callback) {
+        const onPageShow = (event) => {
+            if (event.persisted) callback();
+        };
+        const onVisibility = () => {
+            if (document.visibilityState === "visible") callback();
+        };
+        window.addEventListener("pageshow", onPageShow);
+        document.addEventListener("visibilitychange", onVisibility);
+        return () => {
+            window.removeEventListener("pageshow", onPageShow);
+            document.removeEventListener("visibilitychange", onVisibility);
+        };
+    }
+
     window.offlineFormFields = {
+        sessionEpoch: sessionEpoch,
+        sameSession: sameSession,
+        onShown: onShown,
         getFieldValue: getFieldValue,
         bindFieldValue: bindFieldValue,
         linkHref: linkHref,
