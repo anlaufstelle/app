@@ -166,6 +166,31 @@ def test_missing_bulk_choice_changes_nothing(visit, staff_user, items, choice): 
     assert AuditLog.objects.count() == audits
 
 
+@pytest.mark.parametrize("value", [None, "", "  ", "bogus"], ids=["absent", "empty", "blank", "invalid"])
+@pytest.mark.parametrize(
+    ("route", "field", "missing", "invalid"),
+    [
+        ("core:workitem_bulk_status", "status", "Bitte einen Status auswählen.", "Ungültiger Status"),
+        ("core:workitem_bulk_priority", "priority", "Bitte eine Priorität auswählen.", "Ungültige Priorität"),
+    ],
+)
+def test_missing_status_or_priority_asks_for_a_choice(visit, items, route, field, missing, invalid, value):  # noqa: F811
+    """Refs #3356: only a value outside the list is invalid; nothing chosen asks for a choice."""
+    ids = [item.pk for item in items]
+    before = list(WorkItem.objects.filter(pk__in=ids).order_by("pk").values())
+    audits = AuditLog.objects.count()
+    choice = {} if value is None else {field: value}
+    message = invalid if value == "bogus" else missing
+
+    response = visit(reverse(route), {"workitem_ids": [str(pk) for pk in ids], **choice})
+
+    assert response.status_code == 302
+    assert response.url == reverse("core:workitem_inbox")
+    assert [str(item) for item in get_messages(response.wsgi_request)] == [gettext(message)]
+    assert list(WorkItem.objects.filter(pk__in=ids).order_by("pk").values()) == before
+    assert AuditLog.objects.count() == audits
+
+
 def test_explicit_removal_clears_the_assignments(visit, staff_user, items):  # noqa: F811
     ids = [item.pk for item in items]
     WorkItem.objects.filter(pk__in=ids).update(assigned_to=staff_user)

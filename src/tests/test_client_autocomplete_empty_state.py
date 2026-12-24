@@ -132,6 +132,16 @@ class TestStageFilteringExplainsItself:
         assert "Die Personenauswahl wurde zurückgesetzt" in content
 
 
+@pytest.mark.django_db
+@pytest.mark.parametrize("suffix", ["", "\x00"], ids=["text", "nul"])
+def test_nul_in_the_search_finds_nothing(client, staff_user, client_identified, suffix):
+    """PostgreSQL text holds no NUL, so the search has no hit instead of a server error (Refs #3343)."""
+    client.force_login(staff_user)
+    response = client.get(reverse("core:client_autocomplete"), {"q": client_identified.pseudonym + suffix})
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()] == ([] if suffix else [str(client_identified.pk)])
+
+
 class TestEnglishRenderingLock:
     """Refs ADR-027 — die neuen Texte auch auf Englisch festgenagelt."""
 

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 08:10+0100\n"
+"POT-Creation-Date: 2026-12-24 10:09+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -9489,6 +9489,14 @@ msgstr "Zuweisung entfernen"
 msgid "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
 msgstr "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
 
+#: src/core/views/workitem_bulk.py
+msgid "Bitte einen Status auswählen."
+msgstr "Bitte einen Status auswählen."
+
+#: src/core/views/workitem_bulk.py
+msgid "Bitte eine Priorität auswählen."
+msgstr "Bitte eine Priorität auswählen."
+
 #: src/templates/core/workitems/inbox.html:209
 msgid "Auswahl löschen"
 msgstr "Auswahl löschen"
@@ -14219,6 +14227,10 @@ msgstr "Kein Fall ausgewählt. Bitte einen Treffer aus der Liste wählen."
 #: src/templates/components/_filter_autocomplete.html:51
 msgid "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
 msgstr "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
+
+#: src/templates/components/_filter_autocomplete.html
+msgid "Weitere Treffer vorhanden, bitte die Suche verfeinern."
+msgstr "Weitere Treffer vorhanden, bitte die Suche verfeinern."
 
 #: src/templates/components/_client_autocomplete.html:72
 #: src/templates/core/events/create.html:266

@@ -341,7 +341,7 @@ Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](
 
 **Open it:** Select **Events** in the work area of the sidebar, or **More → Events** on mobile. This entry is active only on `/events/`; contact detail pages remain assigned to the Timeline. The contact figure in the Timeline key figures row also opens the list, carrying over the selected day, document type and shift and showing contacts **without tally**. The neighbouring **Counted (tally)** figure opens tally contacts in the live window.
 
-**Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering.
+**Combine filters:** The toolbar at the top of the list (see [How the lists are laid out](#how-the-lists-are-laid-out)) shows the period quick selection **Today | Week | Month | Period** and the **Filters** button on the left. The button opens the filter panel (below the button in a wide window, otherwise as a sheet at the bottom edge) and shows the number of active filters in brackets. While filters are active, each one appears below the toolbar as a chip; **×** on a chip removes exactly that filter, and **Reset all** opens the unfiltered list. Changes apply immediately. Selecting a type adds its permitted field filters to the panel. When the panel opens, focus moves to its first field; **Esc** closes it and returns focus to the button; while a list of matches is open under **Person** or **Case**, **Esc** closes only that list first. Without JavaScript the panel can still be expanded and **Filter** replaces immediate filtering. **Person** and **Case** cannot be chosen then; a choice from a link is kept when filtering and can be removed with **×** on its chip.
 
 **Day and shift:** The **Day and shift** button in the toolbar switches on a day selection. It shows a day with arrows to the previous and the next day and, next to it, the choice of **All day** or a configured shift with its times; a night shift reaches into the following day. The list then shows the same contacts for this shift as the Timeline. If a link or bookmark does not name a valid date, today opens. If the shift from the link no longer exists, the event list and the Timeline show the whole day and say so. **Off** removes the day and shift again; search, other filters and sorting stay. The selection also works with the keyboard and without JavaScript. The **Day and shift** widget on the [home page](#2a-work-center) opens the list with the selection switched on.
 
@@ -350,8 +350,8 @@ Events list screenshots: [Desktop](../screenshots/kontakte-en.webp) · [Mobile](
 | **Today / Week / Month** | Quick selection for today, the current week (Monday to Sunday) or the current month; selecting the chosen quick selection again clears it. **Last month** is in the panel |
 | **Period, From / To** | Your own date bounds on the contact timestamp; no bounds means all remaining contacts. A quick selection and your own bounds exclude each other: when you select **Period**, From and To take over the days of the previous quick selection. If an older link names both with differing dates, the dates apply; the quick selection is dropped and the chip shows the period |
 | **Type** | Document type within your role's visibility |
-| **Person** | Select an active person by pseudonym; no autocomplete search |
-| **Case** | Select a case; the filter and case display are available from Social worker upwards |
+| **Person** | Search field for active people: type part of the pseudonym and click a match, or choose it with the arrow keys and Enter. The list shows at most 30 matches; if there are more, a note asks you to refine the search. Only choosing a match changes the filter; **×** next to the field or an emptied field removes it |
+| **Case** | Search field as for **Person**, searching the case title; the filter and case display are available from Social worker upwards |
 | **Recorded by / Only mine** | Other team members' contacts or your own; both filters apply together |
 | **Shift** | The configured time window on every day of the period; an overnight shift belongs to its start day |
 | **Anonymous** | All, only anonymous or only non-anonymous contacts |
@@ -1517,5 +1517,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 6a73ef35b3cf731df43285e3179d1aac5f216184 -->
-<!-- translation-date: 2026-12-23 -->
+<!-- source-hash: fbd00524bb71e57f51faa70562908f401762dcd9 -->
+<!-- translation-date: 2026-12-24 -->

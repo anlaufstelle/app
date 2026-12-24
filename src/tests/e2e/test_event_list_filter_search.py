@@ -147,6 +147,9 @@ class TestKeyboard:
         options = page.locator("#event-client-list [role='option']")
         # The search answers at most 30 of the 35 matching people.
         expect(options).to_have_count(LIMIT)
+        # The field says so in a status text above the list; the text is no option.
+        hint = page.locator("#event-filters [data-filter-autocomplete-more]:visible")
+        expect(hint).to_have_text("Weitere Treffer vorhanden, bitte die Suche verfeinern.")
         expect(field).to_have_attribute("aria-expanded", "true")
         page.keyboard.press("ArrowDown")
         page.keyboard.press("ArrowDown")
@@ -181,6 +184,7 @@ class TestKeyboard:
         field.focus()
         field.press_sequentially(f"{PREFIX} Fall", delay=20)
         expect(page.locator("#event-case-list [role='option']")).to_have_count(1)
+        expect(page.locator("#event-filters [data-filter-autocomplete-more]:visible")).to_have_count(0)
         page.keyboard.press("ArrowDown")
         filter_by(page, lambda: page.keyboard.press("Enter"), {"case": [dataset["case"]]})
         expect(rows(page)).to_have_count(2)
