@@ -6,6 +6,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from core.models import DocumentType
 from core.services.attachments import replace_upload_key
 from core.services.conditions import is_empty
 from core.services.dynamic_data import format_dynamic_display_value, remove_restricted_fields
@@ -21,8 +22,14 @@ def refresh_edit_visibility(user, data_form):
     """Recheck field policy after a service rejection, before reflecting POST."""
     if data_form is None or data_form.document_type is None:
         return []
-    data_form.document_type.refresh_from_db(fields=["sensitivity"])
-    restricted = remove_restricted_fields(user, data_form.document_type, data_form)
+    try:
+        data_form.document_type.refresh_from_db(fields=["sensitivity"])
+    except DocumentType.DoesNotExist:
+        # The type was deleted while a new record was being saved, and its fields with it (Refs #3386).
+        restricted = list(data_form.fields)
+        data_form.fields.clear()
+    else:
+        restricted = remove_restricted_fields(user, data_form.document_type, data_form)
     # Validation may have cached conditions before the policy changed (Refs #2539).
     data_form.__dict__.pop("_conditions_payload_cache", None)
     return restricted

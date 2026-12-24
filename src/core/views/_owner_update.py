@@ -21,6 +21,7 @@ from core.services.attachments import (
 )
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.dynamic_data import decrypt_dynamic_text_data, file_marker_slugs, merge_dynamic_data
+from core.services.entity_details import HIDDEN_SOURCE_VALUES_CODE
 from core.services.events import split_file_and_text_data
 from core.services.submitted_values import ValuesNotStoredError
 from core.views._dynamic_errors import add_dynamic_service_errors
@@ -277,6 +278,10 @@ class OwnerUpdateView(View):
                 "current_version": current.updated_at.isoformat(),
             }
             comparison.update(self.version_context(form, current_form))
+        refused_type = getattr(error, "error_dict", {}).get("document_type", [])
+        if "document_type" in form.fields and any(item.code == HIDDEN_SOURCE_VALUES_CODE for item in refused_type):
+            # The service refused the change of the type as the form does; the answer stays at its field (Refs #3386).
+            form.add_error("document_type", refused_type)
         # The form was valid before the service refused it: an error on it is that refusal, shown at
         # its field, and needs no notice above the form (Refs #3356).
         errors = None if form.errors else edit_error_context(error, data_form, restricted, **comparison)

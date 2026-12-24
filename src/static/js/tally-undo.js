@@ -140,7 +140,7 @@
         return (
             window.unsavedInput &&
             window.unsavedInput.exists() &&
-            target.closest("a[href]:not([hx-get]), #zeitstrom-shift-select") !== null
+            target.closest("a[href]:not([hx-get]), #zeitstrom-shift-select, [data-timeline-reload]") !== null
         );
     }
 

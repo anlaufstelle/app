@@ -57,22 +57,29 @@ def event_filter_cases(facility, user):
     return cases_with_live_client().for_facility(facility)
 
 
+def _matching(queryset, field, query):
+    """Records whose *field* contains the query. PostgreSQL text holds no NUL, so a query with one has no match."""
+    if "\x00" in query:
+        return queryset.none()
+    return queryset.filter(**{f"{field}__ilike": query}) if query else queryset
+
+
+def _limited(queryset):
+    """The first ``FILTER_CHOICE_LIMIT`` records and whether the queryset holds more."""
+    records = list(queryset[: FILTER_CHOICE_LIMIT + 1])
+    return records[:FILTER_CHOICE_LIMIT], len(records) > FILTER_CHOICE_LIMIT
+
+
 def search_event_filter_clients(facility, query):
-    """At most ``FILTER_CHOICE_LIMIT`` selectable people whose pseudonym contains the query."""
-    queryset = event_filter_clients(facility)
-    if query:
-        queryset = queryset.filter(pseudonym__ilike=query)
-    return queryset.only("id", "pseudonym").order_by(Collate("pseudonym", PERSON_LIST_COLLATION), "pk")[
-        :FILTER_CHOICE_LIMIT
-    ]
+    """Selectable people whose pseudonym contains the query, see ``_limited``."""
+    queryset = _matching(event_filter_clients(facility), "pseudonym", query)
+    return _limited(queryset.only("id", "pseudonym").order_by(Collate("pseudonym", PERSON_LIST_COLLATION), "pk"))
 
 
 def search_event_filter_cases(facility, user, query):
-    """At most ``FILTER_CHOICE_LIMIT`` selectable cases whose title contains the query."""
-    queryset = event_filter_cases(facility, user)
-    if query:
-        queryset = queryset.filter(title__ilike=query)
-    return queryset.only("id", "title").order_by(Collate("title", PERSON_LIST_COLLATION), "pk")[:FILTER_CHOICE_LIMIT]
+    """Selectable cases whose title contains the query, see ``_limited``."""
+    queryset = _matching(event_filter_cases(facility, user), "title", query)
+    return _limited(queryset.only("id", "title").order_by(Collate("title", PERSON_LIST_COLLATION), "pk"))
 
 
 def _requested(queryset, params, key, *fields):

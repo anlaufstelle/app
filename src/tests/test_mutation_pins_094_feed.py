@@ -34,14 +34,17 @@ Nicht gepinnt (begruendet)
 ==========================
 
 * ``activities_for_feed_read``, Ereignis-Subquery — ``values_list("pk", flat=True)`` wird zu
-  ``values_list(flat=True)``. Unter Django 6.0.8 setzt ``QuerySet.values_list``
-  bei ``flat=True`` ohne Feldargument selbst das erste konkrete Feld des
-  Modells ein (``django/db/models/query.py``: ``elif not fields: fields =
-  [self.model._meta.concrete_fields[0].attname]``); fuer ``Event`` ist das
-  ``id`` und damit die PK. ``visible_event_ids`` geht ausschliesslich als
-  Subquery in ``target_id__in`` und wird nie in Python iteriert.
+  ``values_list(flat=True)``. Ein eigener Pin ist unnoetig: Unter Django 6.1
+  meldet ``QuerySet.values_list`` bei ``flat=True`` ohne Feldargument
+  ``RemovedInDjango2028Warning``, und mit ``filterwarnings = ["error"]``
+  (``pyproject.toml``) bricht daran jeder Test ab, der die Funktion aufruft.
+  Am Ergebnis waere der Unterschied nicht zu erkennen: Django setzt nach der
+  Warnung selbst das erste konkrete Feld des Modells ein
+  (``django/db/models/query.py``), fuer ``Event`` ist das ``id`` und damit die
+  PK. ``visible_event_ids`` geht ausschliesslich als Subquery in
+  ``target_id__in`` und wird nie in Python iteriert.
 
-  Beweis (nachvollziehbar in ``manage.py shell``)::
+  Das SQL (nachvollziehbar in ``manage.py shell``)::
 
       Event.objects.all().values_list(flat=True).query
       # SELECT "core_event"."id" AS "id"  FROM "core_event" ...
@@ -49,9 +52,7 @@ Nicht gepinnt (begruendet)
       # SELECT "core_event"."id" AS "pk" FROM "core_event" ...
 
   Der einzige Unterschied ist der Spalten-Alias, der innerhalb von ``IN (...)``
-  bedeutungslos ist; das SQL des vollstaendigen ``Activity``-Ausschlusses ist
-  zeichengleich. Zusaetzlich mit dem echten Mutantenrumpf gegengeprueft: die
-  Datei bleibt gruen (Negativkontrolle, kein Pin behauptet ihn).
+  bedeutungslos ist.
 * ``enrich_events_with_preview``, Feldliste je Dokumentationstyp
   (``dt_fields.get(..., None)`` bzw. ``dt_fields.get(..., )`` mit implizitem ``None``-Default) —
   der Listen-Default ``[]`` faellt weg. ``dt_ids`` (Mengenbildung) und die
@@ -235,10 +236,9 @@ class TestFeedActivitiesWindow:
         obere die des Folgetages (3 Eintraege) — die exakte Listengleichheit faellt in
         beiden Faellen.
 
-        NICHT gepinnt wird hier ``values_list(flat=True)`` ohne ``"pk"``: der Test
-        durchlaeuft zwar den ``visible_event_ids``-Subselect, bleibt beim
-        Mutanten aber gruen — er ist unter Django 6.0.8 aequivalent (Begruendung
-        im Modul-Docstring unter „Nicht gepinnt").
+        Kein Pin gilt hier ``values_list(flat=True)`` ohne ``"pk"``: Am Ergebnis
+        aendert das nichts, der Test bricht aber an der Veraltet-Warnung von
+        Django 6.1 ab (Begruendung im Modul-Docstring unter „Nicht gepinnt").
         """
         today = timezone.localdate()
         start_dt, end_dt = get_time_range(today)

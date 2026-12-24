@@ -159,7 +159,7 @@ class TestComputeDiffEncrypted:
         assert len(result["fields"]) == 1
         assert result["fields"][0]["value"] == ENCRYPTED_PLACEHOLDER
 
-    def test_encrypted_field_masked_on_update(self, facility, staff_user, doc_type_crisis):
+    def test_encrypted_field_masked_on_update(self, facility, staff_user, lead_user, doc_type_crisis):
         event = create_event(
             facility=facility,
             user=staff_user,
@@ -167,7 +167,8 @@ class TestComputeDiffEncrypted:
             occurred_at=timezone.now(),
             data_json={"notiz-krise": "Alt"},
         )
-        update_event(event, staff_user, {"notiz-krise": "Neu"})
+        # Only a role that may read the high field can change it (Refs #3386).
+        update_event(event, lead_user, {"notiz-krise": "Neu"})
 
         entry = EventHistory.objects.filter(event=event, action=EventHistory.Action.UPDATE).first()
         result = compute_diff(entry)
@@ -276,7 +277,7 @@ class TestComputeDiffSensitivity:
         result = compute_diff(entry, user=lead_user)
         assert result["fields"][0]["value"] == "Vertraulich"
 
-    def test_compute_diff_masks_sensitive_update_for_staff(self, facility, staff_user, doc_type_crisis):
+    def test_compute_diff_masks_sensitive_update_for_staff(self, facility, staff_user, lead_user, doc_type_crisis):
         """Update diffs must also mask sensitive fields for staff."""
         event = create_event(
             facility=facility,
@@ -285,7 +286,8 @@ class TestComputeDiffSensitivity:
             occurred_at=timezone.now(),
             data_json={"notiz-krise": "Alt"},
         )
-        update_event(event, staff_user, {"notiz-krise": "Neu"})
+        # Only a role that may read the high field can change it (Refs #3386).
+        update_event(event, lead_user, {"notiz-krise": "Neu"})
 
         entry = EventHistory.objects.filter(event=event, action=EventHistory.Action.UPDATE).first()
 
@@ -598,7 +600,7 @@ class TestComputeDiffMaskingMatrix:
             assert by_label[label] == _expected_value(slug, raw, with_user=with_user)
 
     @pytest.mark.parametrize("with_user", [False, True], ids=["no_user", "staff_user"])
-    def test_update_matrix(self, facility, staff_user, doc_type_masking_matrix, with_user):
+    def test_update_matrix(self, facility, staff_user, lead_user, doc_type_masking_matrix, with_user):
         event = create_event(
             facility=facility,
             user=staff_user,
@@ -607,7 +609,8 @@ class TestComputeDiffMaskingMatrix:
             data_json=dict(_RAW_VALUES),
         )
         new_values = {slug: f"{raw}-neu" for slug, raw in _RAW_VALUES.items()}
-        update_event(event, staff_user, new_values)
+        # Only a role that may read the high fields can change them (Refs #3386).
+        update_event(event, lead_user, new_values)
         entry = EventHistory.objects.filter(event=event, action=EventHistory.Action.UPDATE).first()
 
         result = compute_diff(entry, user=staff_user if with_user else None)

@@ -19,6 +19,8 @@
 
 {% subnav "verwaltung" %}
 
+<p class="mb-4 text-[13px] text-ink-muted"><strong class="text-ink">{% trans "Gesperrt" %}:</strong> {% trans "Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem gelingen." %}</p>
+
 <div id="standard-table" class="list-frame" data-list-frame data-list-table hx-select="#standard-table" hx-history="false" data-testid="user-access-list">
     {% include "components/_standard_table_controls.html" %}
     {% if access_rows %}

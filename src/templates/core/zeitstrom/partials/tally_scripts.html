@@ -1,4 +1,5 @@
 {% load i18n static %}
+{% if zeitstrom_page_scope %}{% include "core/zeitstrom/partials/reload_notice.html" %}{% endif %}
 {# Also covers the handover note, which is shown on the page that includes these scripts. #}
 <script src="{% static 'js/unsaved-input.js' %}"
         data-question="{% trans 'Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?' %}"></script>

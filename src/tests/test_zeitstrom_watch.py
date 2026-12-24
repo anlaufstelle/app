@@ -22,6 +22,7 @@ from core.services.zeitstrom_watch import (
     build_zeitstrom_component_validator,
     build_zeitstrom_page_scope,
     build_zeitstrom_tally_topology_validator,
+    build_zeitstrom_watch_snapshot,
 )
 from tests._factories import make_document_type, make_event
 
@@ -181,13 +182,31 @@ class TestZeitstromWatchHttpContract:
         unchanged = _watch(client, params=params, etag=first["ETag"])
         assert unchanged.status_code == 304
 
-    def test_uebergabe_has_no_live_watch_components(self, client, assistant_user):
+    def test_handover_without_notes_watches_only_the_shift_selection(self, client, assistant_user):
+        """The page knows the validator of its own header, so an unchanged page has nothing to renew."""
         client.force_login(assistant_user)
+        page = client.get(reverse("core:handover"))
+        known = {"tally_topology": page.context["zeitstrom_tally_topology"]}
 
-        response = _watch(client, params={"view": "uebergabe"})
+        first = _watch(client, params=page.context["zeitstrom_filter_state"])
+        response = _watch(client, params=page.context["zeitstrom_filter_state"], validators=known)
 
+        assert first.json()["validators"] == known
         assert response.json()["components"] == []
         assert response.json()["validators"] == {}
+
+    def test_handover_check_costs_no_query_for_the_shift_selection(
+        self, facility, staff_user, django_assert_num_queries
+    ):
+        state = resolve_zeitstrom_state({"view": "uebergabe"}, facility)
+
+        with django_assert_num_queries(0):
+            validator = build_zeitstrom_tally_topology_validator(staff_user, facility, state)
+
+        assert (
+            build_zeitstrom_watch_snapshot(staff_user, facility, state).changed_validators["tally_topology"]
+            == validator
+        )
 
     @pytest.mark.usefixtures("midday_clock")
     def test_uebergabenotiz_aendert_nur_ihren_validator(self, client, staff_user, facility):
@@ -195,7 +214,7 @@ class TestZeitstromWatchHttpContract:
         params = {"view": "uebergabe"}
         first = _watch(client, params=params)
 
-        assert first.json()["components"] == ["handover_note"]
+        assert first.json()["components"] == ["tally_topology", "handover_note"]
         previous = first.json()["validators"]
 
         save_note(facility, current_shift(facility), staff_user, "Frisch von Nutzer A")
@@ -209,7 +228,7 @@ class TestZeitstromWatchHttpContract:
             client,
             params=params,
             etag=changed["ETag"],
-            validators=changed.json()["validators"],
+            validators=previous | changed.json()["validators"],
         )
         assert unchanged.status_code == 304
         assert unchanged.content == b""
@@ -253,6 +272,13 @@ class TestZeitstromWatchHttpContract:
 
         staff_user.facility = second_facility
         staff_user.save(update_fields=["facility"])
+        # The move ends the session like a change of the role (Refs #3361).
+        signed_out = _watch(client, scope=scope)
+        assert signed_out.status_code == 401
+        assert signed_out.json()["detail"] == "authentication_required"
+        assert str(second_facility.pk) not in signed_out.content.decode()
+        assert second_facility.name not in signed_out.content.decode()
+        client.force_login(staff_user)
         facility_changed = _watch(client, scope=scope)
         assert facility_changed.status_code == 409
         assert facility_changed.json() == {"detail": "reload_required"}
@@ -1055,6 +1081,16 @@ class TestZeitstromWatchRefreshPartials:
 
         staff_user.facility = second_facility
         staff_user.save(update_fields=["facility"])
+        # The move ends the session like a change of the role (Refs #3361).
+        signed_out = client.get(
+            reverse("core:zeitstrom_kpi_partial"),
+            headers={"X-Zeitstrom-Watch": "1", "X-Zeitstrom-Page-Scope": old_scope, "If-Match": '"invalid"'},
+        )
+        assert signed_out.status_code == 302
+        assert signed_out.url.startswith(reverse("login"))
+        assert str(second_facility.pk) not in signed_out.url + signed_out.content.decode()
+        assert second_facility.name not in signed_out.content.decode()
+        client.force_login(staff_user)
         stale = client.get(
             reverse("core:zeitstrom_kpi_partial"),
             headers={
@@ -1252,6 +1288,27 @@ class TestZeitstromWatchRefreshPartials:
         assert response.status_code == 200
         assert response["ETag"] == validator
         assert f'id="{wrapper_id}"' in response.content.decode()
+
+    @pytest.mark.parametrize("url_name", ["zeitstrom", "handover"])
+    @pytest.mark.parametrize(
+        ("language", "text", "button"),
+        [
+            ("de", "Diese Seite ist nicht mehr aktuell", "Neu laden"),
+            ("en", "This page is no longer up to date", "Reload"),
+        ],
+    )
+    def test_page_brings_the_notice_for_a_waiting_reload(self, client, staff_user, url_name, language, text, button):
+        """Hidden in a template until zeitstrom-live-watch.js shows it below the header."""
+        staff_user.preferred_language = language
+        staff_user.save()
+        client.force_login(staff_user)
+
+        content = client.get(reverse(f"core:{url_name}"), headers={"Accept-Language": language}).content.decode()
+
+        [notice] = re.findall(r'<template id="timeline-reload-notice">(.*?)</template>', content, re.S)
+        assert text in notice
+        assert re.search(rf'<button type="button" data-timeline-reload [^>]*>{button}</button>', notice)
+        assert 'id="zeitstrom-head"' in content
 
     def test_page_exposes_watch_contract_and_stable_slots(self, client, staff_user):
         client.force_login(staff_user)

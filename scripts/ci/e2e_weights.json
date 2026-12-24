@@ -232,7 +232,7 @@
       "test_counts": {
         "test_offline_open_views_accounts.py": 4,
         "test_offline_other_account_journey.py": 2,
-        "test_removed_fields.py": 13
+        "test_removed_fields.py": 14
       }
     }
   }

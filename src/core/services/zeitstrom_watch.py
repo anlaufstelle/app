@@ -645,9 +645,10 @@ def build_zeitstrom_watch_snapshot(
     if state.is_handover:
         from core.services.case.handover_note import can_read_notes
 
-        component_names: tuple[str, ...] = (
-            ("handover_note",) if "handover" in facility_features(facility) and can_read_notes(user) else ()
-        )
+        component_names: tuple[str, ...] = ()
+        if "handover" in facility_features(facility):
+            # A reload renews the shift selection in the header, as in the feed (Refs #3355).
+            component_names = ("tally_topology", "handover_note") if can_read_notes(user) else ("tally_topology",)
     else:
         component_names = tuple(
             name

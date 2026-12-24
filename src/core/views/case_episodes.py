@@ -40,7 +40,7 @@ from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._json_contracts import submitted_values
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
-from core.views._removed_fields import ask_about_removed_fields
+from core.views._removed_fields import ask_about_removed_fields, withdraw_restricted_details
 from core.views.cases import _get_case_event_context
 from core.views.mixins import EpisodesRequiredMixin, PaginatedListMixin, StaffRequiredMixin, htmx_absage
 from core.views.utils import object_back_link, refuse_held_form, refuse_read_only_form
@@ -255,11 +255,12 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                 ask_about_removed_fields(request, form.data_form, submitted, refused=exc.names)
                 return self._render(request, case, form)
             except ValidationError as exc:
+                withdraw_restricted_details(request, form, submitted)
                 if hasattr(exc, "error_dict") and set(exc.error_dict) == {"ended_at"}:
                     form.add_error(None, exc)
                     return self._render(request, case, form)
                 if hasattr(exc, "error_dict"):
-                    add_dynamic_service_errors(form, exc)
+                    add_dynamic_service_errors(form, exc, form.details_restricted)
                     return self._render(request, case, form)
                 if _closed_case_form(request, exc):
                     form.add_error(None, exc)
@@ -327,12 +328,13 @@ class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                 context["current_episode_form"] = current_form
                 return render(request, "core/cases/episode_form.html", context)
             except ValidationError as exc:
+                withdraw_restricted_details(request, form, submitted, record=stored_episode)
                 if hasattr(exc, "error_dict") and set(exc.error_dict) == {"ended_at"}:
                     form.add_error(None, exc)
                     context = _episode_context(case, form, is_edit=True, episode=episode)
                     return render(request, "core/cases/episode_form.html", context)
                 if hasattr(exc, "error_dict"):
-                    add_dynamic_service_errors(form, exc)
+                    add_dynamic_service_errors(form, exc, form.details_restricted)
                     context = _episode_context(case, form, is_edit=True, episode=episode)
                     return render(request, "core/cases/episode_form.html", context)
                 if _closed_case_form(request, exc):

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:21+0100\n"
+"POT-Creation-Date: 2026-12-24 17:05+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -9411,6 +9411,14 @@ msgstr "Remove assignment"
 msgid "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
 msgstr "Please select a caseworker or “Remove assignment”."
 
+#: src/core/views/workitem_bulk.py
+msgid "Bitte einen Status auswählen."
+msgstr "Please select a status."
+
+#: src/core/views/workitem_bulk.py
+msgid "Bitte eine Priorität auswählen."
+msgstr "Please select a priority."
+
 #: src/templates/core/workitems/inbox.html:209
 msgid "Auswahl löschen"
 msgstr "Clear selection"
@@ -14137,6 +14145,10 @@ msgstr "No case selected. Please choose a match from the list."
 msgid "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
 msgstr "The current filter applies until a match is chosen or the field is emptied."
 
+#: src/templates/components/_filter_autocomplete.html
+msgid "Weitere Treffer vorhanden, bitte die Suche verfeinern."
+msgstr "More matches available, please refine the search."
+
 #: src/templates/components/_client_autocomplete.html:72
 #: src/templates/core/events/create.html:266
 msgid "Wiederholen"
@@ -17786,22 +17798,6 @@ msgid ""
 msgstr "The change could not be saved. Please try again."
 
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
-msgid ""
-"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
-"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
-msgstr ""
-"You signed in again in the meantime. The entry was not saved; please copy "
-"your text and reload the page."
-
-#: src/templates/core/workitems/offline_workitem_list.html
-msgid ""
-"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
-"laden Sie die Seite neu."
-msgstr ""
-"You signed in again in the meantime. The status was not changed; please "
-"reload the page."
-
-#: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Eingabe ungültig."
 msgstr "Invalid entry."
 
@@ -19906,6 +19902,10 @@ msgstr "The codes are only shown until you confirm that you have saved them."
 msgid "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
 msgstr "The stored value is not known on this device. It is kept if you leave the field empty."
 
+#: src/templates/core/zeitstrom/partials/reload_notice.html:5
+msgid "Diese Seite ist nicht mehr aktuell, zum Beispiel nach einem Schichtwechsel. Bitte neu laden."
+msgstr "This page is no longer up to date, for example after a shift change. Please reload it."
+
 msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 msgstr "The shift from the link no longer exists. The whole day is shown."
 
@@ -19982,6 +19982,10 @@ msgid "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät
 msgstr "This entry can no longer be read, its content was deleted from this device. This happens when the facility, role or password of your account changes before everything is transferred. Please record it again if needed."
 
 #: src/core/forms/user_access.py
+msgid "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+msgstr "A deactivation signs the account out everywhere. Offline entries it has not transferred by then are lost for good. Please have them synchronised first."
+
+#: src/core/forms/user_access.py
 msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
 msgstr "A change signs the account out everywhere. Offline entries it has not transferred by then are lost for good. Please have them synchronised first."
 
@@ -20024,3 +20028,19 @@ msgstr "There is no longer a field here for these entries from the draft. When y
 #: src/templates/core/clients/offline_detail.html
 msgid "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:"
 msgstr "This field can no longer hold your earlier entry. It stays in the draft until you enter something here:"
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
+"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
+msgstr ""
+"You signed in again in the meantime. The entry was not saved; please copy "
+"your text and reload the page."
+
+#: src/templates/core/workitems/offline_workitem_list.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
+"laden Sie die Seite neu."
+msgstr ""
+"You signed in again in the meantime. The status was not changed; please "
+"reload the page."

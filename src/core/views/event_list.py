@@ -126,14 +126,22 @@ class EventListView(AssistantOrAboveRequiredMixin, PaginatedListMixin, HTMXParti
 # Refs #3343: the person and case choices of the contacts filter are searched
 # here instead of being rendered as complete option lists. Both endpoints
 # return the same records the filter accepts, at most 30 per request; the rate
-# limit mirrors the person autocomplete of the forms.
+# limit mirrors the person autocomplete of the forms. A header says that there
+# are more hits, without their number; the field then asks to refine the search.
+def _choices_response(records, more, label):
+    response = JsonResponse([{"id": str(item.pk), "label": getattr(item, label)} for item in records], safe=False)
+    if more:
+        response.headers["X-More-Results"] = "1"
+    return response
+
+
 class EventFilterClientSearchView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin, View):
     """JSON search of the people selectable in the contacts filter."""
 
     @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
     def get(self, request):
-        people = search_event_filter_clients(request.current_facility, request.GET.get("q", "").strip())
-        return JsonResponse([{"id": str(person.pk), "label": person.pseudonym} for person in people], safe=False)
+        people, more = search_event_filter_clients(request.current_facility, request.GET.get("q", "").strip())
+        return _choices_response(people, more, "pseudonym")
 
 
 class EventFilterCaseSearchView(StaffRequiredMixin, CasesRequiredMixin, View):
@@ -141,5 +149,6 @@ class EventFilterCaseSearchView(StaffRequiredMixin, CasesRequiredMixin, View):
 
     @method_decorator(ratelimit(key="user", rate="30/m", method="GET", block=True))
     def get(self, request):
-        cases = search_event_filter_cases(request.current_facility, request.user, request.GET.get("q", "").strip())
-        return JsonResponse([{"id": str(case.pk), "label": case.title} for case in cases], safe=False)
+        query = request.GET.get("q", "").strip()
+        cases, more = search_event_filter_cases(request.current_facility, request.user, query)
+        return _choices_response(cases, more, "title")

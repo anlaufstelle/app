@@ -303,6 +303,8 @@ class WorkItemBulkStatusView(_BulkActionMixin, View):
 
     def perform_action(self, request, workitems):
         status = request.POST.get("status", "").strip()
+        if not status:
+            raise ValidationError(_("Bitte einen Status auswählen."))
         # Refs #819: Django bietet Status.values als Liste an.
         if status not in WorkItem.Status.values:
             raise BulkValidationError
@@ -316,6 +318,8 @@ class WorkItemBulkPriorityView(_BulkActionMixin, View):
 
     def perform_action(self, request, workitems):
         priority = request.POST.get("priority", "").strip()
+        if not priority:
+            raise ValidationError(_("Bitte eine Priorität auswählen."))
         if priority not in WorkItem.Priority.values:
             raise BulkValidationError
         return bulk_update_workitem_priority(workitems, request.user, priority)

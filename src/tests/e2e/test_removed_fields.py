@@ -27,7 +27,8 @@ ENTERED = "Synthetic entry 4711"
 STORED = "Synthetic value 0815"
 NOTICE = "[data-testid='removed-fields']"
 STARTED_AT = "input[name='started_at']"
-SAVE = re.compile("^(Speichern|Änderungen speichern|Person anlegen|Episode erstellen)$")
+PERSON = "input[placeholder='Pseudonym eingeben...']"
+SAVE = re.compile("^(Speichern|Änderungen speichern|Person anlegen|Fall anlegen|Episode erstellen)$")
 MODELS = {"event": "Event", "client": "Client", "case": "Case", "episode": "Episode", "workitem": "WorkItem"}
 
 
@@ -58,7 +59,7 @@ for key, fields in (('a', [shared, own]), ('b', [shared])):
     for position, template in enumerate(fields, start=10):
         DocumentTypeField.objects.create(document_type=types[key], field_template=template, sort_order=position)
 result = {{'suffix': '{suffix}', 'shared': shared.slug, 'own': own.slug, 'own_name': own.name,
-           'a': str(types['a'].pk), 'b': str(types['b'].pk)}}
+           'a': str(types['a'].pk), 'b': str(types['b'].pk), 'person': 'E2E-Gone-P-{suffix}'}}
 if {record!r} or kind in ('case', 'episode'):
     person = Client.objects.create(facility=facility, contact_stage='identified', pseudonym='E2E-Gone-P-{suffix}',
                                    created_by=user)
@@ -134,7 +135,7 @@ def _expect_question(page, seed, *texts):
     return notice.get_by_role("checkbox", name="Ohne diesen Wert speichern")
 
 
-@pytest.mark.parametrize("kind", ["event", "client", "workitem", "episode"])
+@pytest.mark.parametrize("kind", MODELS)
 def test_new_record_is_saved_after_the_agreement(kind, lead_page, base_url, e2e_env, seed):
     page, names = lead_page, seed(kind)
     page.goto(_create_url(base_url, kind, {"case_pk": names.get("case")}), wait_until="domcontentloaded")
@@ -148,6 +149,11 @@ def test_new_record_is_saved_after_the_agreement(kind, lead_page, base_url, e2e_
     if kind == "episode":
         # The start is required and has no default; without it the browser does not send the form.
         fill_date(page, STARTED_AT, "2026-01-15")
+    if kind == "case":
+        # A case needs a person; the form takes only one that was chosen from the list.
+        page.locator(PERSON).fill(names["person"])
+        page.get_by_role("option").filter(has_text=names["person"]).click()
+        expect(page.locator("form input[name='client']")).not_to_have_value("")
     _set_active(e2e_env, names["own"], False)
 
     _save(page, names)
@@ -156,6 +162,8 @@ def test_new_record_is_saved_after_the_agreement(kind, lead_page, base_url, e2e_
     expect(page.locator(f"input[name='{names['shared']}'], textarea[name='{names['shared']}']")).to_have_value(kept)
     if kind == "episode":
         expect_date_value(page, STARTED_AT, "2026-01-15")
+    if kind == "case":
+        expect(page.locator(PERSON)).to_have_value(names["person"])
     assert _stored(e2e_env, kind, names["shared"], kept) == []
     # Without the agreement the page asks again.
     page.locator(NOTICE).evaluate("notice => { notice.dataset.seen = '' }")

@@ -1,4 +1,5 @@
 // Input on the timeline and handover pages that is not stored, during background refreshes (Refs #3355).
+import { readFileSync } from "node:fs";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const OWN_TEXT = "Bitte den Schlüssel aus dem Tresor nehmen.";
@@ -79,6 +80,9 @@ beforeEach(() => {
 afterEach(() => {
     watcher.stop();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    delete window.unsavedInput;
     document.body.innerHTML = "";
 });
 
@@ -316,5 +320,205 @@ describe("text in the search field when the shifts change", () => {
 
         expect(document.getElementById("zeitstrom-live-watch").innerHTML).toBe("");
         expect(navigate.mock.calls).toEqual([["/login/"]]);
+    });
+});
+
+// The markup of core/zeitstrom/partials/reload_notice.html without its translations.
+const RELOAD_NOTICE = `<template id="timeline-reload-notice"><div data-testid="timeline-reload-notice">
+    <p>Diese Seite ist nicht mehr aktuell.</p><button type="button" data-timeline-reload>Neu laden</button></div></template>`;
+
+describe("notice while the reload waits", () => {
+    const search = (text) =>
+        `<div id="application-header-search"><form><input type="text" name="q" value="${text}"></form></div>`;
+    const numbers = '<dialog open data-tally-number-sheet><form><input name="ausgabe"></form></dialog>';
+    const note = `<div id="handover-note"><form><textarea name="note">${STORED_TEXT}</textarea></form></div>`;
+    const region = () => document.querySelector('#zeitstrom-head + [role="status"]');
+    const notice = () => document.querySelector('[data-testid="timeline-reload-notice"]');
+    let changed;
+
+    // The server reports the shifts as changed as long as ``changed`` is set.
+    function openPage(content) {
+        renderPage(`<div id="zeitstrom-head"><h1>Zeitstrom</h1></div>${content}`);
+        document.body.insertAdjacentHTML("beforeend", RELOAD_NOTICE);
+        changed = true;
+        watch(async () => {
+            const validators = changed ? { tally_topology: '"topology-1"' } : {};
+            return answer({ components: Object.keys(validators), validators }, '"page"');
+        });
+    }
+
+    it.each([
+        ["text in the search field", search("Birke")],
+        ["an open number form", numbers],
+        ["a cursor in the handover note", note, () => document.querySelector("textarea").focus()],
+        ["a started handover note", note, () => { document.querySelector("textarea").value = OWN_TEXT; }],
+        ["a refused handover note", note.replace("<form>", "<form data-unsaved-note>")],
+    ])("appears for %s and is announced once", async (_name, content, start = () => {}) => {
+        openPage(content);
+        start();
+        expect(region().childNodes).toHaveLength(0);
+
+        await watcher.checkNow();
+
+        expect(region().textContent).toContain("nicht mehr aktuell");
+        const changes = new MutationObserver(() => {});
+        changes.observe(region(), { childList: true, subtree: true, characterData: true, attributes: true });
+        await watcher.checkNow();
+        await watcher.checkNow();
+        expect(changes.takeRecords()).toEqual([]);
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("does not appear when the page can reload at once", async () => {
+        openPage(search("") + note);
+
+        await watcher.checkNow();
+
+        expect(notice()).toBeNull();
+        expect(navigate).toHaveBeenCalledOnce();
+    });
+
+    it("disappears when nothing waits any more, and can come back", async () => {
+        openPage(search("Birke"));
+        await watcher.checkNow();
+
+        changed = false;
+        await watcher.checkNow();
+        expect(notice()).toBeNull();
+        expect(region()).not.toBeNull();
+
+        changed = true;
+        await watcher.checkNow();
+        expect(notice()).not.toBeNull();
+    });
+
+    it("stays through a check that fails", async () => {
+        let fails = false;
+        openPage(search("Birke"));
+        watcher.stop();
+        watch(async () => {
+            if (fails) throw new TypeError("network");
+            return answer({ components: ["tally_topology"], validators: { tally_topology: '"topology-1"' } }, '"page"');
+        });
+        await watcher.checkNow();
+
+        fails = true;
+        await watcher.checkNow();
+
+        expect(notice()).not.toBeNull();
+    });
+
+    it("reloads the chosen shift on demand although text is in the search field", async () => {
+        openPage(search("Birke"));
+        await watcher.checkNow();
+
+        document.querySelector("[data-timeline-reload]").click();
+
+        expect(navigate).toHaveBeenCalledOnce();
+        const url = new URL(navigate.mock.calls[0][0]);
+        expect([url.pathname, url.searchParams.get("time_filter")]).toEqual([window.location.pathname, "early"]);
+    });
+
+    it("reloads only after a yes when something is not stored", async () => {
+        openPage(numbers);
+        await watcher.checkNow();
+        window.unsavedInput = { confirmLeaving: vi.fn(() => false) };
+
+        document.querySelector("[data-timeline-reload]").click();
+        expect(navigate).not.toHaveBeenCalled();
+        expect(document.querySelector('[name="ausgabe"]')).not.toBeNull();
+
+        window.unsavedInput.confirmLeaving.mockReturnValue(true);
+        document.querySelector("[data-timeline-reload]").click();
+        expect(navigate).toHaveBeenCalledOnce();
+    });
+});
+
+describe("list while a chosen shift is loaded with text in the search field", () => {
+    class ShiftRequest extends EventTarget {
+        static sent = [];
+
+        constructor() {
+            super();
+            this.upload = new EventTarget();
+            ShiftRequest.sent.push(this);
+        }
+
+        open() {}
+        overrideMimeType() {}
+        setRequestHeader() {}
+        abort() {}
+        send() {}
+        getResponseHeader() {
+            return null;
+        }
+        getAllResponseHeaders() {
+            return "";
+        }
+    }
+
+    // htmx itself decides with the rules of base.html what a 409 without content does to the list.
+    async function chooseShift(load) {
+        renderPage(`<div id="zeitstrom-head"></div>
+            <select class="time-filter-tab" hx-get="/feed/" hx-trigger="change" hx-include="#zeitstrom-filter-state"
+                hx-target="#feed-list" hx-swap="innerHTML"
+                data-zeitstrom-time-filter="late"><option>late</option></select>
+            <div id="feed-list"><p>Einträge der Frühschicht</p></div>`);
+        document.body.insertAdjacentHTML(
+            "afterbegin",
+            `<div id="application-header-search"><input name="q" value="Birke"></div>${RELOAD_NOTICE}`,
+        );
+        const evaluate = XPathExpression.prototype.evaluate;
+        vi.spyOn(XPathExpression.prototype, "evaluate").mockImplementation(function (node, type = 0, result = null) {
+            return evaluate.call(this, node, type, result);
+        });
+        ShiftRequest.sent = [];
+        vi.stubGlobal("XMLHttpRequest", ShiftRequest);
+        const { default: htmx } = await import("htmx.org");
+        const base = readFileSync("src/templates/base.html", "utf8");
+        htmx.config.responseHandling = JSON.parse(/name="htmx-config" content='([^']+)'/.exec(base)[1]).responseHandling;
+        watch(load);
+        watcher.start();
+        await import("../../src/static/js/htmx-errors.js");
+        await vi.advanceTimersByTimeAsync(0);
+        htmx.process(document.body);
+
+        document.querySelector("select").dispatchEvent(new Event("change", { bubbles: true }));
+        expect(ShiftRequest.sent).toHaveLength(1);
+        const [request] = ShiftRequest.sent;
+        Object.assign(request, { status: 409, response: "", responseText: "" });
+        request.onload();
+        await vi.advanceTimersByTimeAsync(0);
+    }
+
+    const list = () => document.getElementById("feed-list").textContent;
+    const reported = { components: ["feed", "tally_topology"], validators: { feed: '"feed"', tally_topology: '"late"' } };
+    const isForLate = (url) => new URL(url, "https://example.test").searchParams.get("time_filter") === "late";
+
+    it("keeps its rows until the new ones are there", async () => {
+        let bring;
+        await chooseShift(async (url) => {
+            if (!isForLate(url)) return answer({ components: [], validators: {} }, '"page"');
+            if (url.includes("/watch/")) return answer(reported, '"page"');
+            return new Promise((resolve) => { bring = resolve; });
+        });
+
+        expect(list()).toBe("Einträge der Frühschicht");
+
+        bring(answer("Einträge der Spätschicht", '"feed"'));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(list()).toBe("Einträge der Spätschicht");
+    });
+
+    it("keeps its rows and says that they are out of date when the check fails", async () => {
+        await chooseShift(async (url) => {
+            if (!isForLate(url)) return answer({ components: [], validators: {} }, '"page"');
+            throw new TypeError("network");
+        });
+
+        expect(list()).toBe("Einträge der Frühschicht");
+        expect(document.querySelector('[role="status"] [data-testid="timeline-reload-notice"]')).not.toBeNull();
+        expect(document.getElementById("htmx-error-toast")).toBeNull();
+        expect(navigate).not.toHaveBeenCalled();
     });
 });

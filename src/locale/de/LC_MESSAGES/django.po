@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:21+0100\n"
+"POT-Creation-Date: 2026-12-24 17:05+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -9489,6 +9489,14 @@ msgstr "Zuweisung entfernen"
 msgid "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
 msgstr "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
 
+#: src/core/views/workitem_bulk.py
+msgid "Bitte einen Status auswählen."
+msgstr "Bitte einen Status auswählen."
+
+#: src/core/views/workitem_bulk.py
+msgid "Bitte eine Priorität auswählen."
+msgstr "Bitte eine Priorität auswählen."
+
 #: src/templates/core/workitems/inbox.html:209
 msgid "Auswahl löschen"
 msgstr "Auswahl löschen"
@@ -14220,6 +14228,10 @@ msgstr "Kein Fall ausgewählt. Bitte einen Treffer aus der Liste wählen."
 msgid "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
 msgstr "Der bisherige Filter gilt, bis ein Treffer gewählt oder das Feld geleert wird."
 
+#: src/templates/components/_filter_autocomplete.html
+msgid "Weitere Treffer vorhanden, bitte die Suche verfeinern."
+msgstr "Weitere Treffer vorhanden, bitte die Suche verfeinern."
+
 #: src/templates/components/_client_autocomplete.html:72
 #: src/templates/core/events/create.html:266
 msgid "Wiederholen"
@@ -17874,22 +17886,6 @@ msgstr ""
 "erneut."
 
 #: src/templates/core/events/_offline_entry_feedback_attrs.html
-msgid ""
-"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
-"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
-msgstr ""
-"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
-"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
-
-#: src/templates/core/workitems/offline_workitem_list.html
-msgid ""
-"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
-"laden Sie die Seite neu."
-msgstr ""
-"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
-"laden Sie die Seite neu."
-
-#: src/templates/core/events/_offline_entry_feedback_attrs.html
 msgid "Eingabe ungültig."
 msgstr "Eingabe ungültig."
 
@@ -20000,6 +19996,10 @@ msgstr ""
 msgid "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
 msgstr "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
 
+#: src/templates/core/zeitstrom/partials/reload_notice.html:5
+msgid "Diese Seite ist nicht mehr aktuell, zum Beispiel nach einem Schichtwechsel. Bitte neu laden."
+msgstr "Diese Seite ist nicht mehr aktuell, zum Beispiel nach einem Schichtwechsel. Bitte neu laden."
+
 msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 msgstr "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 
@@ -20077,6 +20077,10 @@ msgid "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät
 msgstr "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
 
 #: src/core/forms/user_access.py
+msgid "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+msgstr "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+
+#: src/core/forms/user_access.py
 msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
 msgstr "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
 
@@ -20119,3 +20123,19 @@ msgstr "Für diese Angaben aus dem Entwurf gibt es hier kein Feld mehr. Beim Spe
 #: src/templates/core/clients/offline_detail.html
 msgid "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:"
 msgstr "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:"
+
+#: src/templates/core/events/_offline_entry_feedback_attrs.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
+"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
+msgstr ""
+"Inzwischen wurde neu angemeldet. Der Eintrag wurde nicht gespeichert; "
+"bitte kopieren Sie Ihren Text und laden Sie die Seite neu."
+
+#: src/templates/core/workitems/offline_workitem_list.html
+msgid ""
+"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
+"laden Sie die Seite neu."
+msgstr ""
+"Inzwischen wurde neu angemeldet. Der Status wurde nicht geändert; bitte "
+"laden Sie die Seite neu."

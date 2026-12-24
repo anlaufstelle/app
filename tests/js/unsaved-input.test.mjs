@@ -290,14 +290,17 @@ describe("choosing another shift", () => {
     it.each([
         ["keeps started numbers until the question is answered", "17", false],
         ["closes an untouched form as before", "", true],
-    ])("pressing a link %s", async (_name, value, closed) => {
-        await openPage(numbers(), scripts);
-        window.tallyNumberSheet.open(sheet());
-        type('[name="ausgabe"]', value);
+    ])("pressing a link or the reload button %s", async (_name, value, closed) => {
+        await openPage(`${numbers()}<div role="status"><button data-timeline-reload>Neu laden</button></div>`, scripts);
+        for (const selector of ["#link", "[data-timeline-reload]"]) {
+            document.getElementById("tally-panel").outerHTML = numbers();
+            window.tallyNumberSheet.open(sheet());
+            type('[name="ausgabe"]', value);
 
-        document.getElementById("link").dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            document.querySelector(selector).dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 
-        expect(sheet() === null).toBe(closed);
+            expect(sheet() === null).toBe(closed);
+        }
     });
 });
 
@@ -348,6 +351,53 @@ describe("never held up", () => {
         submit(form);
 
         await vi.waitFor(() => expect(asked).toEqual([false]));
+        expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ["the script that sends it is missing", () => {}],
+        ["it was sent and nothing came back", () => { window.__logoutInFlight = Date.now(); }],
+    ])("asks again ten seconds after a logout that did not leave the page because %s", async (_name, mark) => {
+        await openPage(NOTE + numbers() + '<form id="logout" method="post" action="/logout/"></form>');
+        startBoth();
+        const start = Date.now();
+        const now = vi.spyOn(Date, "now").mockReturnValue(start);
+        submit(document.getElementById("logout"));
+        mark();
+
+        now.mockReturnValue(start + 9_999);
+        expect(browserAsks()).toBe(false);
+        expect(click("#link").defaultPrevented).toBe(false);
+        expect(confirm).not.toHaveBeenCalled();
+
+        now.mockReturnValue(start + 10_000);
+        expect(browserAsks()).toBe(true);
+        expect(click("#link").defaultPrevented).toBe(true);
+        expect(confirm).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ["quick exit", () => { window.__quickExitLeaving = true; }],
+        ["quick exit after a failed logout", () => {
+            submit(document.getElementById("logout"));
+            window.__quickExitLeaving = true;
+        }],
+        ["the redirect of an expired session", () => {
+            const xhr = { getResponseHeader: (name) => (name === "HX-Redirect" ? "/login/" : null) };
+            document.body.dispatchEvent(new CustomEvent("htmx:beforeOnLoad", { bubbles: true, detail: { xhr } }));
+        }],
+        ["the return from the back/forward cache", () => {
+            window.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+        }],
+    ])("stays free for good after %s", async (_name, leave) => {
+        await openPage(NOTE + numbers() + '<form id="logout" method="post" action="/logout/"></form>');
+        startBoth();
+        leave();
+
+        vi.spyOn(Date, "now").mockReturnValue(Date.now() + 3_600_000);
+
+        expect(browserAsks()).toBe(false);
+        expect(click("#link").defaultPrevented).toBe(false);
         expect(confirm).not.toHaveBeenCalled();
     });
 

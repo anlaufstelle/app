@@ -890,6 +890,9 @@ class ClientAutocompleteView(AssistantOrAboveRequiredMixin, ClientsRequiredMixin
         from core.services.events import CONTACT_STAGE_ORDER, stage_index
 
         q = request.GET.get("q", "").strip()
+        if "\x00" in q:
+            # Refs #3343: PostgreSQL text holds no NUL and refuses it as a parameter.
+            return JsonResponse([], safe=False)
 
         # Refs #819: FacilityScopedManager statt Inline-Facility-Filter.
         #

@@ -9,4 +9,4 @@ Earlier codes with SHA digests and the old input format are invalid; changing `S
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-13 -->
-<!-- source-hash: be7af7f39fcb9e0e1be79e539349d8e0b5ec4924 -->
+<!-- source-hash: 907e640af0012b9868d3eca1c2a25c71cff4348c -->

@@ -10,7 +10,8 @@
  *
  * Quick exit, logout and an expired session are never held up. They leave their
  * marks before they navigate (quick-exit.js, sw-register.js), and an expired
- * session answers htmx with ``HX-Redirect``.
+ * session answers htmx with ``HX-Redirect``. A logout that never navigates holds
+ * its mark for a limited time only, because the page stays in use.
  *
  * Links and the shift selection use ``window.confirm`` like the other scripts,
  * so the question comes in the language of the page and also on phones without
@@ -29,6 +30,7 @@
     // Sent, waiting in the queue or given up; typing makes a form count again.
     var settled = new WeakSet();
     var released = false;
+    var logoutSentAt = null;
 
     function isChanged(field) {
         if (!field.name || field.type === "hidden") return false;
@@ -51,8 +53,9 @@
 
     function pageHasToGo() {
         if (released || window.__quickExitLeaving === true) return true;
-        var logoutStarted = window.__logoutInFlight;
-        return typeof logoutStarted === "number" && Date.now() - logoutStarted < LOGOUT_NAV_GRACE_MS;
+        return [window.__logoutInFlight, logoutSentAt].some(function (startedAt) {
+            return typeof startedAt === "number" && Date.now() - startedAt < LOGOUT_NAV_GRACE_MS;
+        });
     }
 
     function exists() {
@@ -100,7 +103,7 @@
     document.addEventListener("submit", function (event) {
         var form = event.target;
         if (!form || !form.matches) return;
-        if ((form.getAttribute("action") || "").includes("/logout/")) release();
+        if ((form.getAttribute("action") || "").includes("/logout/")) logoutSentAt = Date.now();
         else if (!event.defaultPrevented && form.matches(UNSAVED)) settle(form);
     });
 
