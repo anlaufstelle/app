@@ -664,6 +664,12 @@
         return created.concat(merged);
     }
 
+    // The server switched the people module off (HTTP 404 with
+    // X-Offline-Module-Disabled). The mark lives in the `meta` table, so every
+    // tab of the device hides the persons, not only the tab that heard it; the
+    // next stored facility copy removes it. On a device too full to write the
+    // mark, the tab that heard it keeps it in memory.
+    const CLIENTS_REFUSED_KEY = "clientsRefused";
     let clientsRefusedByServer = false;
 
     function clientsAllowed(facility) {
@@ -671,7 +677,18 @@
     }
 
     async function allowsCachedClients() {
-        return !clientsRefusedByServer && clientsAllowed(await getOfflineFacility({ policyOnly: true }));
+        if (clientsRefusedByServer || (await db.meta.get(CLIENTS_REFUSED_KEY))) return false;
+        return clientsAllowed(await getOfflineFacility({ policyOnly: true }));
+    }
+
+    async function _refuseClients() {
+        clientsRefusedByServer = true;
+        try {
+            await db.meta.put({ key: CLIENTS_REFUSED_KEY, value: true });
+            clientsRefusedByServer = false;
+        } catch (_e) {
+            // Full device: this tab keeps the mark in memory.
+        }
     }
 
     async function getOfflineClient(pk, includeStatus = false) {
@@ -1416,7 +1433,7 @@
         }
 
         if (response.status === 404 && response.headers?.get("X-Offline-Module-Disabled") === "clients") {
-            clientsRefusedByServer = true;
+            await _refuseClients();
             return "module-disabled";
         }
 
@@ -1579,6 +1596,7 @@
                     return;
                 }
                 if (request !== null) await db.meta.delete(request);
+                await db.meta.delete(CLIENTS_REFUSED_KEY);
                 await _putRoster(roster);
                 await db.facility.put({
                     key: FACILITY_ROW_KEY,
