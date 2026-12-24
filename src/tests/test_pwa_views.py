@@ -948,7 +948,10 @@ class TestPrecachedShellBumpGuard:
     # Refs #3361: the conflict list shows entries of another facility and rows for lost
     # entries, the person record names the refusal; v104 has not shipped yet either.
     # Refs #3361: the conflict view carries the reasons of a refusal; only this hash moves.
-    _PINNED_SHELL_HASH = "a41457f3df3f72f43b98119e5d46e1189538c45639b3bd7233c41f70dd0033fa"
+    # Refs #3386: the person record shows an earlier entry its field can no longer hold;
+    # v104 has not shipped yet, so only this hash moves.
+    # Refs #3386: the conflict list names the billable mark of a contact; only this hash moves.
+    _PINNED_SHELL_HASH = "157d65f309bfe7bae6e34cb9f0819dc47881d97fc49a269e0b4afee1935ff643"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

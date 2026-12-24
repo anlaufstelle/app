@@ -708,8 +708,23 @@ class TestOfflineEditReplay:
             expect(note).to_have_attribute("aria-describedby", hint.get_attribute("id"))
             assert page.locator("[data-testid='offline-edit-unknown-dauer']").count() == 0
 
+            # Without a network the form opens a second time and a third time (Refs #3386): the
+            # hint stays, the entry is shown, and the entry can be taken back.
+            _go_offline(page)
+            form = page.locator("[data-testid='offline-edit-form']")
+            for before, entry in (("", "Synthetic entry 0815"), ("Synthetic entry 0815", "")):
+                expect(note).to_have_value(before)
+                note.fill(entry)
+                page.locator("[data-testid='offline-edit-save']").click()
+                form.wait_for(state="hidden", timeout=10000)
+                page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
+                expect(note).to_have_value(entry)
+                expect(hint).to_contain_text("Der gespeicherte Wert ist auf diesem Gerät nicht bekannt.")
+
             page.locator("[data-testid='offline-edit-input-dauer']").fill("15")
             page.locator("[data-testid='offline-edit-save']").click()
+            form.wait_for(state="hidden", timeout=10000)
+            _go_online(page)
             page.locator("[data-testid='event-dead-badge']").first.wait_for(state="hidden", timeout=20000)
             page.locator("[data-testid='event-unsynced-badge']").first.wait_for(state="hidden", timeout=20000)
 

@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 07:36+0100\n"
+"POT-Creation-Date: 2026-12-24 08:06+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19965,3 +19965,43 @@ msgstr "This entry can no longer be read, its content was deleted from this devi
 #: src/core/forms/user_access.py
 msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
 msgstr "A change signs the account out everywhere. Offline entries it has not transferred by then are lost for good. Please have them synchronised first."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Diese Felder stehen nicht mehr zur Verfügung:"
+msgstr "These fields are no longer available:"
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Es wurde noch nichts gespeichert. Bitte bestätigen Sie für jedes Feld, dass Sie ohne diesen Wert speichern."
+msgstr "Nothing has been saved yet. Please confirm for each field that you are saving without this value."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Ihre Eingabe wird nicht angezeigt, weil Sie dieses Feld nicht mehr sehen dürfen."
+msgstr "Your entry is not shown because you may no longer view this field."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Sie haben dieses Feld geleert. Der gespeicherte Wert bleibt erhalten."
+msgstr "You emptied this field. The stored value is kept."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Ohne diesen Wert speichern"
+msgstr "Save without this value"
+
+#: src/core/views/_removed_fields.py
+msgid "Datei entfernen"
+msgstr "Remove file"
+
+#: src/core/forms/dynamic.py
+msgid "Bitte prüfen Sie die entfallenen Felder."
+msgstr "Please check the fields that are no longer available."
+
+#: src/core/forms/dynamic.py
+msgid "Dieses Feld ist wieder verfügbar und muss ausgefüllt sein. Bitte prüfen Sie Ihre Angabe."
+msgstr "This field is available again and must be filled in. Please check your entry."
+
+#: src/templates/core/events/create.html
+msgid "Für diese Angaben aus dem Entwurf gibt es hier kein Feld mehr. Beim Speichern entscheiden Sie, was damit geschieht:"
+msgstr "There is no longer a field here for these entries from the draft. When you save, you decide what happens to them:"
+
+#: src/templates/core/clients/offline_detail.html
+msgid "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:"
+msgstr "This field can no longer hold your earlier entry. It stays in the draft until you enter something here:"

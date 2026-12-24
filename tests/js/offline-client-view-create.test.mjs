@@ -79,6 +79,27 @@ describe("Offline-Akten-Create", () => {
         root.remove();
     });
 
+    it("records the types of the fields beside the values", async () => {
+        const root = componentRoot();
+        const component = makeComponent(root);
+        const fields = [["note", "textarea"], ["flag", "boolean"], ["scan", "file"]];
+        component.data.documentTypes = [{
+            pk: "doctype-1", fields: fields.map(([slug, type]) => ({ slug, name: slug, field_type: type })),
+        }];
+        component.createDocTypePk = "doctype-1";
+        component.onCreateDocTypeChange();
+        component.createOccurredAt = "2026-10-25T03:30";
+        window.offlineEdit = { markEventNew: vi.fn(async () => ({ pk: "event-new" })) };
+
+        await component.saveCreate();
+
+        const [, , values, options] = window.offlineEdit.markEventNew.mock.calls[0];
+        expect([{ ...values }, { ...options.fieldTypes }]).toEqual([
+            { note: "", flag: false }, { note: "textarea", flag: "boolean" },
+        ]);
+        root.remove();
+    });
+
     it("zeigt beim synchronen 422 die Feldfehler als invalid", async () => {
         Object.defineProperty(window.navigator, "onLine", { configurable: true, value: true });
         const root = componentRoot();

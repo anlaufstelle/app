@@ -4,9 +4,8 @@ Abgeteilt von :file:`views/workitems.py`. Die Inbox- und Detail-Views
 bleiben dort, weil sie reine Read-Pfade sind.
 """
 
-import re
 from contextlib import suppress
-from dataclasses import replace
+from copy import copy
 
 from django.contrib import messages
 from django.core.exceptions import NON_FIELD_ERRORS, PermissionDenied, ValidationError
@@ -37,19 +36,7 @@ from core.services.client import resolve_writable_client
 from core.services.dashboard.quick_templates import apply_template, get_template_for_user
 from core.services.entity_details import entity_details_context
 from core.services.scoping import get_scoped_object
-from core.services.submitted_values import SubmittedValue, ValuesNotStoredError
-from core.services.system.field_types import (
-    BOOLEAN,
-    DATE,
-    FIELD_TYPE_REGISTRY,
-    LINK,
-    MULTI_SELECT,
-    NUMBER,
-    SELECT,
-    TEXT,
-    TEXTAREA,
-    TIME,
-)
+from core.services.submitted_values import ValuesNotStoredError
 from core.services.workitem_visibility import workitems_for_read
 from core.utils.formatting import isoformat_or_none, minute_time_or_none
 from core.utils.ratelimit import ratelimit
@@ -70,6 +57,7 @@ from core.views._offline_replay import (
     saved_confirmation,
 )
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -95,76 +83,16 @@ def _workitem_hold_response(error: ActiveLegalHoldError):
     )
 
 
-#: A device names the type each detail was entered in as "<input>:<type>" (Refs #3350).
-_FIELD_TYPES_INPUT = "_field_types"
-_PLAIN_TYPES = frozenset({TEXT, TEXTAREA, LINK, NUMBER, DATE, TIME})
-#: How the special fields write their own values; the form checks the rest.
-_WRITTEN_BY = {
-    LINK: re.compile(r"https?://\S+", re.IGNORECASE),
-    NUMBER: re.compile(r"0|-?[1-9][0-9]*"),
-    DATE: re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}"),
-    TIME: re.compile(r"[0-9]{2}:[0-9]{2}(:[0-9]{2})?"),
-}
-
-
-def _carries(values, source, target) -> bool:
-    """Whether a field of type ``target`` stores a value entered as ``source`` unchanged.
-
-    Mirrors ``carriesValue`` in offline-form-fields.js.
-    """
-    if source == target or {source, target} == {SELECT, MULTI_SELECT}:
-        return True
-    if not {source, target} <= _PLAIN_TYPES:
-        return False
-    if target == TEXTAREA:
-        return True
-    if target == TEXT:
-        return not any("\n" in value or "\r" in value for value in values)
-    return source in (TEXT, TEXTAREA) and all(_WRITTEN_BY[target].fullmatch(value) for value in values)
-
-
-def _check_field_types(request, form, controls, submitted):
-    """Count a detail as read only if its field still has a type that holds it (Refs #3350).
-
-    A field can change its type while a task waits on a device. The form would
-    then store a tick as the text "true" or drop a leading zero, and the device
-    would delete its copy. Entries from before the types were recorded carry
-    none; for them the plain reading of the form decides.
-    """
-    recorded = dict(item.rpartition(":")[::2] for item in request.POST.getlist(_FIELD_TYPES_INPUT))
-    if not recorded or not _wants_raw_json_response(request):
-        return submitted
-    current = {}
-    if form.details_type is not None:
-        assignments = form.details_type.fields.values_list("field_template__slug", "field_template__field_type")
-        current = {form.data_form.add_prefix(slug): field_type for slug, field_type in assignments}
-    checked = {item.name: item for item in submitted}
-    for name, source in recorded.items():
-        values = tuple(value for value in request.POST.getlist(name) if value.strip())
-        if source not in FIELD_TYPE_REGISTRY or not values or (name in controls and name not in current):
-            continue
-        if name not in checked and source == BOOLEAN and current.get(name) in (BOOLEAN, None):
-            # An unticked box; a field of another type would store it as the text "false".
-            continue
-        # Of the remaining inputs only the word "false" is still missing in the list.
-        item = checked.get(name) or SubmittedValue(name, name, values, name in current)
-        if name in current and not _carries(values, source, current[name]):
-            item = replace(item, read=False)
-        checked[name] = item
-    return tuple(checked.values())
-
-
 def _submitted_details(request, form):
-    """The filled detail inputs of a device transfer (Refs #3352)."""
-    controls = {"client", _FIELD_TYPES_INPUT, *form.fields}
+    """The detail inputs of a request (Refs #3352)."""
+    controls = {"client", *form.fields}
     if "document_type" not in form.details_original_keys:
         # Drafts older than task types still carry the removed description column (Refs #2668).
         controls.add("description")
         if not form.instance._state.adding:
             # Older scripts send back the task's own status from the merge view.
             controls.add("status")
-    submitted = submitted_values(request, form.data_form, controls=controls)
-    return _check_field_types(request, form, controls, submitted)
+    return submitted_values(request, form.data_form, controls=controls)
 
 
 def _workitem_conflict_response(workitem, client_expected, *, error="conflict"):
@@ -512,6 +440,8 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                 return redirect("core:workitem_inbox")
 
         form = WorkItemForm(request.POST, facility=facility, user=request.user)
+        submitted = _submitted_details(request, form)
+        ask_about_removed_fields(request, form.data_form, submitted)
 
         if form.is_valid():
             try:
@@ -536,10 +466,12 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                         recurrence=form.cleaned_data.get("recurrence") or WorkItem.Recurrence.NONE,
                         assigned_to=form.cleaned_data.get("assigned_to"),
                         idempotency_key=idem_key,
-                        submitted=_submitted_details(request, form),
+                        submitted=submitted,
                     )
             except ValuesNotStoredError as exc:
-                return values_not_stored_response(exc)
+                if _wants_raw_json_response(request):
+                    return values_not_stored_response(exc)
+                ask_about_removed_fields(request, form.data_form, submitted, refused=exc.names)
             except IntegrityError as exc:
                 # R6 (Refs #1443, Prädikat in views/mixins.py): NUR der
                 # Idempotenz-Unique-Constraint darf als Duplikat gelten —
@@ -660,6 +592,7 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
         # Instanz (Muster #1613). ``client`` steht zwar nicht in ``Meta.fields``,
         # der Pin-Zustand darf aber grundsätzlich nicht vom Formular abhängen.
         pinned_client = workitem.client
+        stored_workitem = copy(workitem)
         form = WorkItemForm(
             request.POST,
             instance=workitem,
@@ -667,6 +600,8 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
             user=request.user,
             pinned_client=pinned_client,
         )
+        submitted = _submitted_details(request, form)
+        form.details_restricted += ask_about_removed_fields(request, form.data_form, submitted, record=stored_workitem)
 
         outdated_version = False
         if form.is_valid():
@@ -709,10 +644,12 @@ class WorkItemUpdateView(StaffRequiredMixin, WorkItemsRequiredMixin, View):
                     remind_at=form.cleaned_data.get("remind_at"),
                     recurrence=form.cleaned_data.get("recurrence") or WorkItem.Recurrence.NONE,
                     assigned_to=form.cleaned_data.get("assigned_to"),
-                    submitted=_submitted_details(request, form),
+                    submitted=submitted,
                 )
             except ValuesNotStoredError as exc:
-                return values_not_stored_response(exc)
+                if _wants_raw_json_response(request):
+                    return values_not_stored_response(exc)
+                ask_about_removed_fields(request, form.data_form, submitted, record=stored_workitem, refused=exc.names)
             except PermissionDenied:
                 # Permission decided again at the locked row (reassigned or
                 # re-owned since the check above) -> the same 403 answer.

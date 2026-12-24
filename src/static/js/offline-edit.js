@@ -514,6 +514,9 @@
         // Refs #3374: fields whose stored value this device never had. After an
         // entry such a field looks like any other in the draft, so its name is kept.
         const unknownFields = new Set([...((draft && existing.data.unknownFields) || []), ...(opts.unknownFields || [])]);
+        // Refs #3386: the types the values were entered in. A value the form did not
+        // offer keeps the one from the draft.
+        const fieldTypes = Object.assign(Object.create(null), draft && existing.data.fieldTypes, opts.fieldTypes);
         // Refs #2720: Keep the server's edit permission across the edit. The
         // clean bundle record carries it as ``can_edit``; this envelope replaces
         // that record, so without the copy a background-rejected edit could not
@@ -527,6 +530,7 @@
         const data = {
             formData: values,
             ...(unknownFields.size ? { unknownFields: [...unknownFields] } : {}),
+            ...(Object.keys(fieldTypes).length ? { fieldTypes: fieldTypes } : {}),
             expectedUpdatedAt: token,
             canEdit: canEdit,
             createdAt: createdAt,
@@ -594,6 +598,7 @@
             localStatus: "new",
             data: {
                 formData: formData,
+                ...(Object.keys(opts.fieldTypes || {}).length ? { fieldTypes: opts.fieldTypes } : {}),
                 documentTypePk: documentTypePk || "",
                 documentTypeName: opts.documentTypeName || "",
                 // Refs #1397: optionale Fall-Zuordnung offline erfassen; der
@@ -668,6 +673,17 @@
             // Only older drafts still hold file markers; a file is no input here.
             const isMarker = value !== null && typeof value === "object" && !Array.isArray(value);
             if (value !== undefined && !isMarker) form.append("_offered_fields", key);
+        }
+    }
+
+    /*
+     * Refs #3386: names the type each value of a contact was entered in. A field
+     * can change its type before the transfer; the server then refuses a value
+     * the new type would change. The draft of a task carries this list itself.
+     */
+    function _appendFieldTypes(form, data) {
+        for (const [slug, type] of Object.entries(data?.fieldTypes || {})) {
+            if (form.has(slug)) form.append("_field_types", slug + ":" + type);
         }
     }
 
@@ -822,6 +838,7 @@
         if (data.casePk) form.set("case", data.casePk);
         if (data.occurredAt) form.set("occurred_at", data.occurredAt);
         _appendFormFields(form, data.formData);
+        _appendFieldTypes(form, data);
         if (["0", "1"].includes(data.occurredAtFold)) form.set("occurred_at_fold", data.occurredAtFold);
         const headers = _replayHeaders(record, { "X-Idempotency-Key": data.idempotencyKey || record.pk });
         const response = await _postFormWithCsrfRetry(record.pk, "/events/new/", form.toString(), csrf, headers);
@@ -979,7 +996,10 @@
         // An edited task carries no details, so this is its own status from an
         // older merge. It is changed by its own action only (Refs #3352).
         if (_isWorkItemRecord(record)) form.delete("status");
-        else _appendOfferedFields(form, record.data?.formData);
+        else {
+            _appendOfferedFields(form, record.data?.formData);
+            _appendFieldTypes(form, record.data);
+        }
         // Refs #1109 (F-07): Token mitschicken, damit der Server-Konflikt-Check
         // greift. Fehlt er am Record (z.B. ein vor diesem Fix angelegter Edit),
         // einmalig aus dem gecachten Bundle-Event nachladen.

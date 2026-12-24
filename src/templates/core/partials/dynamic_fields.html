@@ -50,6 +50,7 @@ inneren Felder selbst ``x-cloak`` tragen (siehe unten).
 {# Refs #3374: names the offered fields, so that a missing input is not read as an emptied field. The empty entry stays without any field. #}
 <input type="hidden" name="_offered_fields" value="">
 {% for name in data_form.offered_inputs %}<input type="hidden" name="_offered_fields" value="{{ name }}">{% endfor %}
+{% if data_form.removed_fields %}{% include "core/partials/_removed_fields.html" with removed=data_form.removed_fields only %}{% endif %}
 {% if data_form and data_form.fields %}
 {% with blocks=data_form.grouped_blocks target_slugs=data_form.condition_target_slugs %}
 {% for block in blocks %}

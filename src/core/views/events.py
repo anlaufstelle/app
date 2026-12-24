@@ -87,7 +87,7 @@ from core.services.events.idempotency import EventEditIdempotency
 from core.services.events.tally import TALLY_FIELD_PREFIX
 from core.services.events.update_workflow import EventUpdateInput, removal_actions, update_event_with_attachments
 from core.services.scoping import get_scoped_object
-from core.services.submitted_values import ValuesNotStoredError
+from core.services.submitted_values import BILLABLE_INPUT, SubmittedValue, ValuesNotStoredError
 from core.services.zeitstrom_display import format_shift_window
 from core.services.zeitstrom_filters import zeitstrom_filter_state
 from core.utils.formatting import isoformat_or_none
@@ -105,10 +105,12 @@ from core.views._json_contracts import (
     _invalid_form_response,
     _wants_json_response,
     _wants_raw_json_response,
+    discarded_fields,
     submitted_values,
     values_not_stored_response,
 )
 from core.views._offline_replay import replay_has_case_selection, replay_has_person_selection, saved_confirmation
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     IdempotentCreateMixin,
@@ -127,7 +129,18 @@ _VERSION_ERROR_CODES = frozenset({"missing_token", "invalid_token", "version_con
 # The head fields stay known on an edit, which ignores them, and while the module
 # of the person or the case is off: the service then refuses with its own message.
 # Their names are reserved, so no documentation field hides behind them.
-_EVENT_CONTROLS = frozenset({*EventMetaForm.base_fields, "_autosave_token", "_is_billable", "_save_and_new"})
+_EVENT_CONTROLS = frozenset({*EventMetaForm.base_fields, "_autosave_token", BILLABLE_INPUT, "_save_and_new"})
+
+
+def _submitted_event_values(request, data_form):
+    """The inputs of a contact, with the billable mark that depends on a module (Refs #3386)."""
+    submitted = submitted_values(request, data_form, controls=_EVENT_CONTROLS)
+    chosen = data_form.billable_selection
+    if chosen is None or (not _wants_raw_json_response(request) and BILLABLE_INPUT in discarded_fields(request)):
+        return submitted
+    values = ("true",) if chosen else ()
+    return (*submitted, SubmittedValue(BILLABLE_INPUT, BILLABLE_INPUT, values, True, emptied=not chosen))
+
 
 # Django rendert die Vorlage mit einem einfachen Prozentzeichen, waehrend der
 # Template-Extractor den Platzhalter als ``%%(stage)s`` katalogisiert. Der
@@ -532,6 +545,8 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                         request.POST, request.FILES, document_type=doc_type, facility=facility
                     )
                     remove_restricted_fields(request.user, doc_type, data_form)
+            submitted = _submitted_event_values(request, data_form)
+            ask_about_removed_fields(request, data_form, submitted)
 
             return self._invalid_response(
                 request,
@@ -547,6 +562,8 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
         doc_type = meta_form.cleaned_data["document_type"]
         data_form = DynamicEventDataForm(request.POST, request.FILES, document_type=doc_type, facility=facility)
         restricted_keys = remove_restricted_fields(request.user, doc_type, data_form)
+        submitted = _submitted_event_values(request, data_form)
+        restricted_keys += ask_about_removed_fields(request, data_form, submitted)
 
         if not data_form.is_valid():
             # Refs #2345: derselbe Kontext-Nachtrag wie im ``except
@@ -609,7 +626,7 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                                 preserve_person_link=replay_has_person_selection(request),
                                 preserve_case_link=replay_has_case_selection(request),
                                 is_billable=data_form.billable_selection,
-                                submitted=submitted_values(request, data_form, controls=_EVENT_CONTROLS),
+                                submitted=submitted,
                             )
                             finalize_staged_files(event, request.user, staged.by_slug, doc_type)
                         staged.commit()
@@ -676,7 +693,20 @@ class EventCreateView(AssistantOrAboveRequiredMixin, IdempotentCreateMixin, View
                             return self._confirmed_redirect(request, "core:event_detail", pk=existing.pk)
                     raise
         except ValuesNotStoredError as exc:
-            return values_not_stored_response(exc)
+            if _wants_raw_json_response(request):
+                return values_not_stored_response(exc)
+            ask_about_removed_fields(request, data_form, submitted, refused=exc.names)
+            client = _resolve_event_client(facility, client.pk if client else None)
+            return self._invalid_response(
+                request,
+                data_form,
+                {
+                    "meta_form": meta_form,
+                    "data_form": data_form,
+                    "client_id": str(client.pk) if client else "",
+                    "client_pseudonym": client.pseudonym if client else "",
+                },
+            )
         except ValidationError as e:
             # Policy-/Virus-Reject VOR der Transaktion. Der zugehoerige
             # SECURITY_VIOLATION-Audit wurde bereits (durable) geschrieben und
@@ -1393,12 +1423,8 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
         }
         return render(request, "core/events/edit.html", context)
 
-    def _update_input(self, request, data_form, restricted_keys):
-        """Turn the validated form into the payload of the service.
-
-        The one place that compares the fields of the form with the inputs of
-        the request (Refs #3352).
-        """
+    def _update_input(self, request, data_form, restricted_keys, submitted):
+        """Turn the validated form into the payload of the service."""
         file_fields, merged = split_file_and_text_data(data_form.cleaned_data)
         wants_json = _wants_json_response(request)
         # Refs #2569: staging, lock order, atomic write and cleanup of
@@ -1423,7 +1449,7 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
             require_version_token=wants_json,
             idempotency=EventEditIdempotency.from_request(request),
             is_billable=data_form.billable_selection,
-            submitted=submitted_values(request, data_form, controls=_EVENT_CONTROLS),
+            submitted=submitted,
         )
 
     def post(self, request, pk):
@@ -1451,15 +1477,24 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
 
         # Remove sensitive fields and preserve existing values
         restricted_keys = remove_restricted_fields(request.user, event.document_type, data_form)
+        submitted = _submitted_event_values(request, data_form)
+        restricted_keys += ask_about_removed_fields(request, data_form, submitted, record=event)
 
         if data_form.is_valid():
-            update = self._update_input(request, data_form, restricted_keys)
+            update = self._update_input(request, data_form, restricted_keys, submitted)
             expected_updated_at = update.expected_updated_at
             wants_json = update.require_version_token
             try:
                 update_event_with_attachments(event, request.user, update)
             except ValuesNotStoredError as exc:
-                return values_not_stored_response(exc)
+                if _wants_raw_json_response(request):
+                    return values_not_stored_response(exc)
+                # The refusal can come from a change of the rights: decide again who sees what.
+                self.event = get_visible_event_or_404(
+                    request.user, facility, pk, select_related=("document_type", "client")
+                )
+                ask_about_removed_fields(request, data_form, submitted, record=self.event, refused=exc.names)
+                return self._render_rejected(request, data_form, form_key)
             except ValidationError as e:
                 # #1936: Nur die drei expliziten Optimistic-Locking-Codes
                 # duerfen in den 409-Konfliktresolver. Fachliche/service-seitige
@@ -1548,6 +1583,11 @@ class EventUpdateView(AssistantOrAboveRequiredMixin, View):
         # Zweig brauchten — verhaltensneutral.)
         if _wants_raw_json_response(request):
             return _invalid_form_response(data_form)
+        return self._render_rejected(request, data_form, form_key)
+
+    def _render_rejected(self, request, data_form, form_key):
+        """Show the page again with the submitted values; nothing was saved."""
+        event = self.event
         context = {
             "event": event,
             "data_form": data_form,

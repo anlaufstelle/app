@@ -27,6 +27,7 @@ from core.services.dashboard import log_activity
 from core.services.dynamic_data import clean_dynamic_data, resolve_entity_document_type
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.security import check_version_conflict
+from core.services.submitted_values import refuse_lost_values
 
 logger = logging.getLogger(__name__)
 
@@ -156,7 +157,16 @@ def _lock_case_creation_protection(facility_id):
 
 @transaction.atomic
 def create_case(
-    facility, user, client, title, lead_user=None, document_type=None, data_json=None, *, time_budget_minutes=None
+    facility,
+    user,
+    client,
+    title,
+    lead_user=None,
+    document_type=None,
+    data_json=None,
+    *,
+    time_budget_minutes=None,
+    submitted=(),
 ):
     """Create a new Case with status OPEN.
 
@@ -203,6 +213,7 @@ def create_case(
     document_type = resolve_entity_document_type(
         facility, document_type, entity_type=DocumentType.EntityType.CASE, use_default=True
     )
+    refuse_lost_values(submitted, document_type, user)
     data_json = clean_dynamic_data(
         facility,
         document_type,
@@ -309,7 +320,7 @@ def _closed_case_message(case, fields):
 
 
 @transaction.atomic
-def update_case(case, user, *, expected_updated_at=None, expected_form_state=None, **fields):
+def update_case(case, user, *, expected_updated_at=None, expected_form_state=None, submitted=(), **fields):
     """Update mutable fields on a case (title, lead_user,
     document_type, data_json).
 
@@ -396,6 +407,7 @@ def update_case(case, user, *, expected_updated_at=None, expected_form_state=Non
         entity_type=DocumentType.EntityType.CASE,
         use_default="document_type" not in fields,
     )
+    refuse_lost_values(submitted, effective_type, user, stored_record=locked)
     if effective_type != locked.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:

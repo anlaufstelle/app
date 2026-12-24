@@ -13,6 +13,7 @@ from core.services.dynamic_data import (
 from core.services.file_vault import safe_decrypt
 
 WORKITEM_DETAIL_NAMES = {slug: f"detail_{slug}" for slug in ("priority", "recurrence")}
+_DETAIL_SLUGS = {name: slug for slug, name in WORKITEM_DETAIL_NAMES.items()}
 
 
 def detail_input_name(entity_type, slug):
@@ -20,6 +21,11 @@ def detail_input_name(entity_type, slug):
     if entity_type == "workitem":
         return WORKITEM_DETAIL_NAMES.get(slug, slug)
     return slug
+
+
+def detail_slug(input_name):
+    """The field behind an input name; no slug holds the underscore of a changed name."""
+    return _DETAIL_SLUGS.get(input_name, input_name)
 
 
 def visible_stored_details(record, user):

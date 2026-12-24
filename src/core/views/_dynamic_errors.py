@@ -55,9 +55,16 @@ def add_dynamic_service_errors(form, error, restricted_keys=()) -> list[str]:
         return [str(message) for message in error.messages]
 
     restricted = set(restricted_keys or ())
+    details = getattr(form, "data_form", None)
     form_fields = getattr(form, "fields", {}) if form is not None else {}
     safe_messages: list[str] = []
     for field_name, field_errors in error.error_dict.items():
+        if details is not None and field_name in details.fields:
+            # A task and an episode keep their additional fields in a form of their own (Refs #3386).
+            # Checked first: a field can share its key with a column, for which the service raises no error.
+            form.add_detail_error(field_name, field_errors)
+            safe_messages.extend(str(message) for field_error in field_errors for message in field_error.messages)
+            continue
         if field_name in form_fields and field_name not in restricted:
             form.add_error(field_name, field_errors)
             safe_messages.extend(str(message) for field_error in field_errors for message in field_error.messages)

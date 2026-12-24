@@ -67,6 +67,7 @@
         return {
             slug: f.slug,
             name: f.name,
+            fieldType: t,
             helpText: f.help_text || "",
             error: "",
             isRequired: Boolean(f.is_required),
@@ -101,6 +102,7 @@
             return [String(current)];
         }
         if (current === null || current === undefined) return "";
+        if (fieldType === "select" && Array.isArray(current) && current.length === 1) return String(current[0]);
         // File-Marker o.ae. sind nicht editierbar -> leerer Initialwert.
         if (typeof current === "object") return "";
         return String(current);
@@ -128,6 +130,14 @@
             formData[f.slug] = getFieldValue(values, f.slug);
         }
         return formData;
+    }
+
+    // The types behind the values of ``buildFormData``; a field can change its type
+    // before the transfer (Refs #3386). They stay beside the values of a contact.
+    function fieldTypes(fields) {
+        const types = Object.create(null);
+        for (const f of fields) if (!f.isFile) types[f.slug] = f.fieldType;
+        return types;
     }
 
     // Refs #1323/#1828: aktueller Zeitpunkt als datetime-local-Wert
@@ -234,7 +244,7 @@
             const codes = parsed[field];
             if (!token.test(field) || !Array.isArray(codes) || !codes.length) continue;
             if (codes.some((code) => typeof code !== "string" || !token.test(code))) continue;
-            parts.push(field + " (" + codes.join(", ") + ")");
+            parts.push(detailSlug(field) + " (" + codes.join(", ") + ")");
         }
         if (!parts.length) return "";
         return (document.body.dataset.i18nServerRejected || "Vom Server abgelehnt: {fields}").replace("{fields}", parts.join("; "));
@@ -288,7 +298,7 @@
      * Refs #3350: whether a field of type ``to`` holds a value entered as
      * ``from`` without changing it. A date or a number is text as it stands,
      * but not every text is a number, and a ticked box or an option says
-     * nothing without its field. Mirrors ``_carries`` in workitem_actions.py.
+     * nothing without its field. Mirrors ``_carries`` in _json_contracts.py.
      */
     function carriesValue(value, from, to) {
         if (from === to) return true;
@@ -312,6 +322,22 @@
         const offered = field?.options?.some((option) => option.value === value);
         if (offered) return field.fieldType;
         return /[\r\n]/.test(String(value)) ? "textarea" : "text";
+    }
+
+    /*
+     * Refs #3386: the entry of a contact draft that its field cannot show any
+     * more, because the field has another type now; otherwise null. A draft from
+     * before the types were recorded has none; an option that is no longer
+     * offered is then no sign of another type, and the server names it.
+     */
+    function entryOfOtherType(field, value, type) {
+        const to = field.fieldType;
+        if (field.isFile || !isFilled(value) || type === to) return null;
+        const entry = {value, type: type || guessedType(value, field)};
+        if (!CHOICE_TYPES.includes(to)) return carriesValue(value, entry.type, to) ? null : entry;
+        if (!type && typeof value === "string") return null;
+        const fits = CHOICE_TYPES.includes(entry.type) && (to === "multi_select" || [].concat(value).length === 1);
+        return fits ? null : entry;
     }
 
     /*
@@ -363,8 +389,7 @@
 
         function show(form, documentType) {
             const details = emptyDetails(documentType);
-            details.fields.forEach((field, index) => {
-                field.fieldType = documentType.fields[index].field_type;
+            details.fields.forEach((field) => {
                 const entries = getFieldValue(form._otherDetails, field.slug);
                 if (!entries) return;
                 const {value, kept, rest} = placeEntries(field, entries);
@@ -839,6 +864,8 @@
         fieldDescriptor: fieldDescriptor,
         initialValue: initialValue,
         buildFormData: buildFormData,
+        fieldTypes: fieldTypes,
+        entryOfOtherType: entryOfOtherType,
         emptyDetails: emptyDetails,
         nowLocalInput: nowLocalInput,
         todayInput: todayInput,

@@ -46,7 +46,7 @@
         {# Refs #3374: also without a field, so that the page states that it offered none. #}
         {% include "core/events/partials/dynamic_fields.html" %}
 
-        {% if data_form.fields %}
+        {% if data_form.fields or data_form.removed_fields %}
         <div class="flex flex-col sm:flex-row gap-3">
             <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-accent text-white text-sm font-medium rounded-md hover:bg-accent">
                 {% trans "Änderungen speichern" %}

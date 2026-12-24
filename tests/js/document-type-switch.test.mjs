@@ -277,3 +277,32 @@ it("frees the article buttons after a failed load and keeps refusing the stale t
     expect(form.querySelector("[data-type-switch-error]").hidden).toBe(false);
     expect(submitAllowed()).toBe(false);
 });
+
+it("lists a removed field with an open question as lost, but not one the person agreed to lose", () => {
+    // Refs #3386: the question stands inside the fields of the old type and goes away with them.
+    const removed = (slug, agreed) =>
+        `<div data-removed-field="${slug}" data-removed-label="Label ${slug}">
+            <input type="hidden" name="${slug}" value="entered" data-removed-value>
+            <input type="checkbox" name="_discarded_fields" value="${slug}"${agreed ? " checked" : ""}>
+        </div>`;
+    mount(field("common", '<input name="common" value="Default">') + removed("open", false) + removed("agreed", true), {
+        submitted: true,
+    });
+    start();
+    receive(nextFields(field("common", '<input name="common" value="Default">')));
+
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(dialog.textContent).toContain("Label open");
+    expect(dialog.textContent).not.toContain("Label agreed");
+    expect(form.elements.open.value).toBe("entered");
+});
+
+it("changes the type without a question once every loss is agreed to", () => {
+    mount(`<div data-removed-field="gone" data-removed-label="Gone">
+        <input type="checkbox" name="_discarded_fields" value="gone" checked></div>`, { submitted: true });
+    start();
+    receive(nextFields(field("common", '<input name="common" value="">')));
+
+    expect(dialog.showModal).not.toHaveBeenCalled();
+    expect(form.elements.common).toBeDefined();
+});

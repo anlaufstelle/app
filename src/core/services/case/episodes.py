@@ -22,6 +22,7 @@ from core.services.dynamic_data import (
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.entity_details import require_confirmed_type_loss
 from core.services.form_state import require_form_state, sign_form_state
+from core.services.submitted_values import refuse_lost_values
 
 logger = logging.getLogger(__name__)
 
@@ -174,7 +175,7 @@ def _lock_episode_for_write(episode) -> Episode:
 
 
 @transaction.atomic
-def update_episode(episode, user, *, basis_token=None, confirm_data_loss=False, **fields):
+def update_episode(episode, user, *, basis_token=None, confirm_data_loss=False, submitted=(), **fields):
     """Apply reviewed fields to the fresh locked row after the state contract."""
     for key in fields:
         if key not in _UPDATABLE_FIELDS:
@@ -199,6 +200,7 @@ def update_episode(episode, user, *, basis_token=None, confirm_data_loss=False, 
         entity_type=DocumentType.EntityType.EPISODE,
         use_default="document_type" not in fields,
     )
+    refuse_lost_values(submitted, effective_type, user, stored_record=locked)
     if effective_type != locked.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:
@@ -236,7 +238,9 @@ def update_episode(episode, user, *, basis_token=None, confirm_data_loss=False, 
 
 
 @transaction.atomic
-def create_episode(case, user, *, title, started_at=None, ended_at=None, document_type=None, data_json=None):
+def create_episode(
+    case, user, *, title, started_at=None, ended_at=None, document_type=None, data_json=None, submitted=()
+):
     """Episode anlegen — Service-Naht ueber ``Case.create_episode`` (Refs #2045).
 
     Das Anlegen lag bisher als reine Modell-Methode vor und wurde von der View
@@ -272,6 +276,7 @@ def create_episode(case, user, *, title, started_at=None, ended_at=None, documen
     document_type = resolve_entity_document_type(
         locked_case.facility, document_type, entity_type=DocumentType.EntityType.EPISODE, use_default=True
     )
+    refuse_lost_values(submitted, document_type, user)
     cleaned = clean_dynamic_data(
         locked_case.facility,
         document_type,

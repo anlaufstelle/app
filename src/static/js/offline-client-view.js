@@ -669,10 +669,21 @@
                             || (ev.unknown_fields || []).includes(f.slug));
                     desc.hintId = desc.isUnknown ? "offline-edit-hint-" + f.slug : null;
                     if (desc.isUnknown) desc.isRequired = false;
+                    const cur = window.offlineFormFields.getFieldValue(ev.data_fields, f.slug);
+                    // Refs #3386: the draft holds an entry for the earlier type of the field.
+                    desc.previous = ev.is_local_copy === true
+                        ? window.offlineFormFields.entryOfOtherType(
+                            desc, cur, window.offlineFormFields.getFieldValue(ev.field_types, f.slug))
+                        : null;
+                    desc.isRetyped = desc.previous !== null;
+                    desc.previousText = desc.isRetyped
+                        ? [].concat(cur).map((item) => this.formatFieldValue(item, f.options, desc.previous.type)).join(", ")
+                        : "";
+                    desc.previousId = desc.isRetyped ? "offline-edit-retyped-" + f.slug : null;
+                    desc.describedBy = [desc.previousId, desc.hintId].filter(Boolean).join(" ") || null;
                     descriptors.push(window.offlineFormFields.bindFieldValue(desc, values));
                     if (!desc.isFile) {
-                        const cur = window.offlineFormFields.getFieldValue(ev.data_fields, f.slug);
-                        values[f.slug] = window.offlineFormFields.initialValue(f.field_type, cur);
+                        values[f.slug] = window.offlineFormFields.initialValue(f.field_type, desc.isRetyped ? null : cur);
                     }
                 }
                 this.editFields = descriptors;
@@ -813,6 +824,7 @@
                             occurredAt: this.createOccurredAt || "",
                             ...(this.occurredAtFold ? {occurredAtFold: this.occurredAtFold} : {}),
                             documentTypeName: this.createDocTypeName || "",
+                            fieldTypes: window.offlineFormFields.fieldTypes(this.editFields),
                             casePk: this.createCasePk || "",
                         }
                     );
@@ -850,6 +862,7 @@
                     }
                     const formData = Object.create(null);
                     const fileMarkers = Object.create(null);
+                    const fieldTypes = window.offlineFormFields.fieldTypes(this.editFields);
                     for (const f of this.editFields) {
                         if (f.isFile) {
                             // FILE-Felder sind offline nicht editierbar (der Server
@@ -862,6 +875,13 @@
                             continue;
                         }
                         const value = window.offlineFormFields.getFieldValue(this.editValues, f.slug);
+                        if (f.isRetyped && _isBlank(value)) {
+                            // Refs #3386: nothing replaces the earlier entry, so it goes out with
+                            // its own type. The server names the field and the person decides.
+                            formData[f.slug] = f.previous.value;
+                            fieldTypes[f.slug] = f.previous.type;
+                            continue;
+                        }
                         if (f.isUnknown && _isBlank(value)) {
                             // Refs #3374: blank means "not specified" here. An entry the
                             // person removed again leaves the draft, it is no emptied field.
@@ -880,6 +900,7 @@
                         documentTypePk: ev.document_type_pk || "",
                         expectedUpdatedAt: ev.updated_at || "",
                         fileMarkers: fileMarkers,
+                        fieldTypes: fieldTypes,
                         unknownFields: this.editFields.filter((f) => f.isUnknown).map((f) => f.slug),
                     });
                     this.lastSyncPk = ev.pk;

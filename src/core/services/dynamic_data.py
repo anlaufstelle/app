@@ -441,6 +441,10 @@ def validate_data_json(
     The same holds for an assigned field missing in ``data_json`` (Refs #3374):
     a form passes every field it has, so this one was assigned after the form
     was read and before the caller locked the configuration.
+
+    A value equal to the stored one is kept without a check (Refs #3386). It can
+    belong to a field the person never saw, whose limits became stricter since;
+    nobody could correct it, and the refusal would tell that it exists.
     """
     # M24/AP2 (Refs #1738): ``is_file_marker`` ist jetzt modul-lokal (SSOT hier).
     # Nur ``_serialize_json_value`` bleibt event-seitig und wird funktionslokal
@@ -474,6 +478,8 @@ def validate_data_json(
             cleaned[k] = v
         elif k in file_slugs:
             continue
+        elif k in (old_data or {}) and type(old_data[k]) is type(v) and old_data[k] == v:  # type: ignore[index]
+            cleaned[k] = v
         else:
             serialized = _serialize_json_value(v)
             field_template = field_templates[k]
@@ -485,7 +491,7 @@ def validate_data_json(
                     try:
                         validate_link_value(v)
                     except ValidationError as error:
-                        raise ValidationError({k: error.messages}) from error
+                        raise ValidationError({k: error}) from error
             if field_template.field_type == FieldTemplateModel.FieldType.NUMBER and serialized is not None:
                 from core.services.file_vault import is_encrypted_value
                 from core.services.system import validate_number_value
@@ -497,7 +503,7 @@ def validate_data_json(
                     try:
                         validate_number_value(serialized, field_template.min_value, field_template.max_value)
                     except ValidationError as error:
-                        raise ValidationError({k: error.messages}) from error
+                        raise ValidationError({k: error}) from error
             cleaned[k] = serialized
     if keep_unassigned:
         cleaned.update({k: v for k, v in (old_data or {}).items() if k not in allowed_slugs or k not in data_json})

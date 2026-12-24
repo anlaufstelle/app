@@ -60,7 +60,8 @@ def retype(facility):
         FieldTemplate.objects.filter(facility=facility).delete()
         if field_type.endswith("select"):
             options["options_json"] = [{"slug": slug, "label": slug.upper(), "is_active": True} for slug in "ab"]
-        template = FieldTemplate.objects.create(facility=facility, name="code", field_type=field_type, **options)
+        options = {"name": "code"} | options
+        template = FieldTemplate.objects.create(facility=facility, field_type=field_type, **options)
         DocumentTypeField.objects.create(document_type=document_type, field_template=template)
         return document_type
 
@@ -105,12 +106,10 @@ def test_a_value_is_stored_unchanged_or_refused(replay, retype, value, source, h
         expected = {"boolean": True, "multi_select": list(value), "select": value[0]}.get(to, value)
         assert stored_value() in (expected, f"{expected}:00")
     else:
-        # A form that cannot read the text at all reports the whole form, otherwise the input is named.
-        assert error_codes(response) in (
-            {"code": ["field_unavailable"]},
-            {"__all__": [""]},
-            {"__all__": ["invalid"]},
-        )
+        # A form that cannot read the text at all reports it like any other error of the field.
+        [(name, [code])] = error_codes(response).items()
+        assert name == "code"
+        assert code in {"field_unavailable", "invalid", "invalid_choice", "max_value"}
 
 
 @pytest.mark.parametrize("to", FIELD_TYPES)
@@ -121,6 +120,60 @@ def test_a_value_the_device_kept_is_refused_by_name(replay, retype, value, sourc
     assert error_codes(response) == {"code__previous": ["field_unavailable"]}
     if value == "desk":
         assert value not in response.content.decode()
+
+
+@pytest.mark.parametrize("name", ["code", "priority"])
+@pytest.mark.parametrize("edited", [False, True], ids=["new", "edited"])
+def test_a_rejected_detail_is_named(client, staff_user, replay, retype, name, edited):
+    """The list on the device shows the names of the answer (Refs #3386)."""
+    document_type = retype("number", max_value=10, name=name)
+    # A field that shares its key with a column of the task is sent under a name of its own.
+    sent = "detail_priority" if name == "priority" else name
+    response = replay(document_type, **{sent: "11"})
+    if edited:
+        WorkItem.objects.all().delete()
+        task = WorkItem.objects.create(
+            facility=staff_user.facility, title="Task", created_by=staff_user, document_type=document_type
+        )
+        response = client.post(
+            reverse("core:workitem_update", args=[task.pk]),
+            {
+                "item_type": "task",
+                "title": "Task",
+                "priority": "normal",
+                "recurrence": "none",
+                "document_type": str(document_type.pk),
+                "expected_updated_at": task.updated_at.isoformat(),
+                sent: "11",
+            },
+            HTTP_X_OFFLINE_REPLAY="2",
+            HTTP_ACCEPT="application/json",
+        )
+        assert response.status_code == 422
+    errors = response.json()["errors"]
+    assert {key: [item["code"] for item in items] for key, items in errors.items()} == {sent: ["max_value"]}
+
+
+@pytest.mark.parametrize("name", ["code", "priority"])
+def test_page_shows_an_error_of_the_service_at_its_field(client, staff_user, retype, name):
+    """The form knows no limit of its own here; the service refuses a number that is too large (Refs #3386)."""
+    client.force_login(staff_user)
+    response = client.post(
+        reverse("core:workitem_create"),
+        {
+            "item_type": "task",
+            "title": "Task",
+            "priority": "normal",
+            "recurrence": "none",
+            "document_type": str(retype("number", name=name).pk),
+            "detail_priority" if name == "priority" else name: "99999999999999999999",
+        },
+    )
+    assert response.status_code == 200
+    form = response.context["form"]
+    assert form.data_form.has_error(name, "max_value")
+    assert list(form.errors) == ["__all__"]
+    assert not WorkItem.objects.exists()
 
 
 @pytest.mark.parametrize("to", [kind for kind in FIELD_TYPES if kind != "boolean"])

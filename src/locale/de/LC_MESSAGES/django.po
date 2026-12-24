@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 07:36+0100\n"
+"POT-Creation-Date: 2026-12-24 08:06+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -20060,3 +20060,43 @@ msgstr "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerä
 #: src/core/forms/user_access.py
 msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
 msgstr "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Diese Felder stehen nicht mehr zur Verfügung:"
+msgstr "Diese Felder stehen nicht mehr zur Verfügung:"
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Es wurde noch nichts gespeichert. Bitte bestätigen Sie für jedes Feld, dass Sie ohne diesen Wert speichern."
+msgstr "Es wurde noch nichts gespeichert. Bitte bestätigen Sie für jedes Feld, dass Sie ohne diesen Wert speichern."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Ihre Eingabe wird nicht angezeigt, weil Sie dieses Feld nicht mehr sehen dürfen."
+msgstr "Ihre Eingabe wird nicht angezeigt, weil Sie dieses Feld nicht mehr sehen dürfen."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Sie haben dieses Feld geleert. Der gespeicherte Wert bleibt erhalten."
+msgstr "Sie haben dieses Feld geleert. Der gespeicherte Wert bleibt erhalten."
+
+#: src/templates/core/partials/_removed_fields.html
+msgid "Ohne diesen Wert speichern"
+msgstr "Ohne diesen Wert speichern"
+
+#: src/core/views/_removed_fields.py
+msgid "Datei entfernen"
+msgstr "Datei entfernen"
+
+#: src/core/forms/dynamic.py
+msgid "Bitte prüfen Sie die entfallenen Felder."
+msgstr "Bitte prüfen Sie die entfallenen Felder."
+
+#: src/core/forms/dynamic.py
+msgid "Dieses Feld ist wieder verfügbar und muss ausgefüllt sein. Bitte prüfen Sie Ihre Angabe."
+msgstr "Dieses Feld ist wieder verfügbar und muss ausgefüllt sein. Bitte prüfen Sie Ihre Angabe."
+
+#: src/templates/core/events/create.html
+msgid "Für diese Angaben aus dem Entwurf gibt es hier kein Feld mehr. Beim Speichern entscheiden Sie, was damit geschieht:"
+msgstr "Für diese Angaben aus dem Entwurf gibt es hier kein Feld mehr. Beim Speichern entscheiden Sie, was damit geschieht:"
+
+#: src/templates/core/clients/offline_detail.html
+msgid "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:"
+msgstr "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:"

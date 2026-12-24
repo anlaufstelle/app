@@ -21,6 +21,7 @@ from django.utils import timezone
 
 from core.models import DocumentType, DocumentTypeField, Event, FieldTemplate, User, WorkItem
 from core.services.dynamic_protection import configuration_write
+from core.services.file_vault import safe_decrypt
 from core.views._offline_replay import OFFLINE_REPLAY_RESULT_HEADER, OFFLINE_REPLAY_RESULT_SAVED
 
 pytestmark = pytest.mark.django_db
@@ -156,6 +157,29 @@ class TestTaskDraft:
         response = replay(client, "workitem_create", task_draft(task_type, detail_priority=VALUE))
 
         assert_refused(response, "detail_priority")
+        assert not WorkItem.objects.exists()
+
+    @pytest.mark.parametrize("remove", [deactivate, unassign, delete])
+    def test_text_that_looks_like_an_unset_checkbox_is_refused(self, client, staff_user, task_type, note, kept, remove):
+        """A device sends "false" for an unset checkbox. In a text field it is what the person typed."""
+        client.force_login(staff_user)
+        remove(note)
+
+        response = replay(client, "workitem_create", task_draft(task_type, note="false", kept="stays"))
+
+        assert_refused(response, "note")
+        assert not WorkItem.objects.exists()
+
+    @pytest.mark.parametrize("remove", REMOVALS)
+    def test_field_named_next_is_no_return_address(self, client, staff_user, facility, task_type, kept, remove):
+        # Created without the model's checks: the key may be reserved by now.
+        FieldTemplate.objects.bulk_create([FieldTemplate(facility=facility, name="next", slug="next")])
+        template = FieldTemplate.objects.get(slug="next")
+        DocumentTypeField.objects.create(document_type=task_type, field_template=template, sort_order=2)
+        client.force_login(staff_user)
+        remove(template)
+
+        assert_refused(replay(client, "workitem_create", task_draft(task_type, kept="stays", next=VALUE)), "next")
         assert not WorkItem.objects.exists()
 
     def test_type_that_returns_without_the_field_refuses_the_value(self, client, staff_user, task_type, note, kept):
@@ -664,12 +688,17 @@ class TestUnchangedValue:
         [
             ("text", "Old note", "Other note"),
             ("text", "10:30", "10:31"),
+            # Only a time field stores a full minute with its seconds.
+            ("text", "11:45:00", "11:45"),
+            ("textarea", "11:45", "11:45:00"),
             # Nothing is stored here that the text could be compared with.
             ("text", None, "None"),
             ("textarea", "one\ntwo", "one two"),
             ("link", "https://example.org/", "https://example.org/other"),
             ("number", 15, "16"),
             ("number", 15, "fifteen"),
+            # The same number once both are read as floating point.
+            ("number", 9007199254740993, "9007199254740992"),
             ("date", "2026-12-01", "2026-12-02"),
             ("time", "11:45:00", "11:46"),
             ("time", "11:45:30", "11:45"),
@@ -745,6 +774,60 @@ class TestUnchangedValue:
 
         contact.refresh_from_db()
         assert contact.data_json == before
+
+
+class TestEmptiedValue:
+    """The person emptied a stored value. The field is gone, so the value would stay."""
+
+    EMPTIED = [("text", "old", ""), ("boolean", True, "false"), ("select", "a", "")]
+
+    @pytest.fixture
+    def contact_with(self, sample_event):
+        def make(field_type, before):
+            choices = options("a", "b") if field_type == "select" else []
+            field = add_field(sample_event.document_type, "detail", field_type, options_json=choices)
+            data = {"dauer": 15} | ({} if before is None else {"detail": before})
+            Event.objects.filter(pk=sample_event.pk).update(data_json=data)
+            return field, data
+
+        return make
+
+    @pytest.mark.parametrize("remove", [deactivate, unassign])
+    @pytest.mark.parametrize(("field_type", "before", "sent"), EMPTIED)
+    def test_is_refused(self, client, staff_user, sample_event, contact_with, field_type, before, sent, remove):
+        field, data = contact_with(field_type, before)
+        client.force_login(staff_user)
+        remove(field)
+
+        assert_refused(replay_edit(client, sample_event, dauer="20", detail=sent), "detail")
+
+        sample_event.refresh_from_db()
+        assert sample_event.data_json == data
+
+    @pytest.mark.parametrize("remove", [deactivate, unassign])
+    @pytest.mark.parametrize(("field_type", "_before", "sent"), EMPTIED)
+    def test_field_without_a_value_does_not_block(
+        self, client, staff_user, sample_event, contact_with, field_type, _before, sent, remove
+    ):
+        field, _data = contact_with(field_type, None)
+        client.force_login(staff_user)
+        remove(field)
+
+        assert_saved(replay_edit(client, sample_event, dauer="20", detail=sent))
+
+    @pytest.mark.parametrize("before", [None, "old"])
+    def test_restricted_field_gives_no_hint_at_a_stored_value(
+        self, client, staff_user, sample_event, contact_with, before
+    ):
+        """Control: refusing only a filled field would tell that it holds a value."""
+        field, data = contact_with("text", before)
+        client.force_login(staff_user)
+        restrict(field)
+
+        assert_saved(replay_edit(client, sample_event, dauer="20", detail=""))
+
+        sample_event.refresh_from_db()
+        assert {slug: safe_decrypt(value) for slug, value in sample_event.data_json.items()} == data | {"dauer": 20}
 
 
 class TestAttachmentControls:
@@ -910,7 +993,6 @@ class TestAcceptedReplays:
         client.force_login(staff_user)
         controls = {
             "csrfmiddlewaretoken": "token",
-            "next": "/workitems/",
             "confirm_data_loss": "1",
             "expected_form_state": "state",
             "idempotency_key": "key",
@@ -919,8 +1001,11 @@ class TestAcceptedReplays:
         assert_saved(replay(client, "workitem_create", task_draft(task_type, **controls)))
 
     def test_controls_of_the_online_contact_form_are_no_fields(
-        self, client, staff_user, doc_type_contact, client_identified
+        self, client, staff_user, doc_type_contact, client_identified, settings_obj
     ):
+        # Without its module the billable mark has no place (Refs #3386).
+        settings_obj.feature_time_budget = True
+        settings_obj.save()
         client.force_login(staff_user)
         controls = {
             "csrfmiddlewaretoken": "token",

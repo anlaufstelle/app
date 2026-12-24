@@ -211,6 +211,7 @@ def validate_number_value(
     minimum = -NUMBER_VALUE_LIMIT if min_value is None else max(min_value, -NUMBER_VALUE_LIMIT)
     maximum = NUMBER_VALUE_LIMIT if max_value is None else min(max_value, NUMBER_VALUE_LIMIT)
     message: str | _StrPromise | None = None
+    code = "invalid"
     if (
         isinstance(value, bool)
         or not isinstance(value, (int, float))
@@ -218,13 +219,13 @@ def validate_number_value(
     ):
         message = _("Wert muss eine ganze Zahl sein.")
     elif value < minimum:
-        message = _("Wert muss mindestens %(minimum)d sein.") % {"minimum": minimum}
+        message, code = _("Wert muss mindestens %(minimum)d sein.") % {"minimum": minimum}, "min_value"
     elif value > maximum:
-        message = _("Wert darf höchstens %(maximum)d sein.") % {"maximum": maximum}
+        message, code = _("Wert darf höchstens %(maximum)d sein.") % {"maximum": maximum}, "max_value"
     if message is not None:
         if error_key is not None:
-            raise ValidationError({error_key: message})
-        raise ValidationError(message)
+            raise ValidationError({error_key: ValidationError(message, code=code)})
+        raise ValidationError(message, code=code)
 
 
 def _validate_date(raw: str, context: dict) -> None:  # noqa: ARG001

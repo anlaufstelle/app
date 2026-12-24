@@ -1,10 +1,18 @@
 # Offline synchronization and replay — key lifetime, revocation check and origin of entries
 
-This excerpt translates two addenda of the German source: the offline key lifetime with the revocation check, and the origin of entries.
+This excerpt translates three addenda of the German source: the offline key lifetime with the revocation check, values whose field is gone, and the origin of entries.
 
 **Offline key and revocation check** (#2528). The non-extractable `CryptoKey` derived from the password and server salt remains stored in browser IndexedDB across tab, browser and device restarts. “Non-extractable” prevents export through WebCrypto; protecting the stored key against access to the browser profile depends on **device encryption and screen locking**, which are mandatory for offline devices. Derivation freezes an absolute deadline using the facility's `session_absolute_hours` (default 12 hours). Activity and navigation never extend it. The app checks on load, before decryption/storage/replay, on tab return and every 60 seconds. At expiry it removes the key and displays “Offline key expired — please sign in online”; unsent work stays encrypted and becomes readable after another online sign-in with the same password and salt. The idle window still applies separately. Missing or invalid expiry metadata blocks access; bundles without valid `expiresAt` are expired. An observed backwards device clock locks the key, but clock manipulation remains a residual risk. A powered-off app cannot remotely delete the key.
 
 An HTTP/network/processing error fetching revocations (including 500/429), or an invalid response structure, pauses queue and edit replay: “Synchronization is waiting for the revocation check”. The blocking state is stored in local IndexedDB. Each replay run also requires its own fresh, structurally valid, successfully applied and persisted revocation check; an earlier approval never authorizes a later run or another tab, even when metadata writes and fallback deletion both fail. Missing or unreadable metadata blocks replay; recovery from a read failure also requires another successful check. The next sync sequence checks again, as does a direct save from the offline client record. A failed check preserves unsent work in encrypted form. Existing idempotency keys remain intact, and the server gates (422 for revoked people, 409 for status conflicts) remain authoritative. Device encryption does not replace these server checks.
+
+## Values whose field is gone
+
+A value can lose its field between opening a form and saving it (#3386). A device gets 422 with `field_unavailable`, after the version check (409 before 422). A browser gets the form back with every entry, before any version conflict:
+
+- **Question:** `_removed_fields` names the fields the page asks about, `_withheld_fields` those whose entry it no longer shows. `_discarded_fields` carries the agreement to save a field without its value. It counts only for fields that are also in `_removed_fields`, and never for a transfer from a device.
+- **Decision:** The service decides again under the write lock. It also asks if the person emptied a stored value whose field is deactivated, and about `_is_billable` once the Time budget module is off. For a restricted field the answer holds only the submitted name, and an emptied field gives no hint.
+- **Field type:** New tasks and all contacts from a device state the type each value was entered in as `_field_types` (`<name>:<type>`). If the field has another type by then that would change the value, the server answers with `field_unavailable`.
 
 ## Origin of entries and notice rows
 
@@ -31,4 +39,4 @@ If an account moved to another facility, its device could transfer entries of th
 <!-- translation-source: docs/adr/030-offline-sync-orchestration-replay-contract.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-24 -->
-<!-- source-hash: 1b0d3767157af6b940fa13154ab40db68a92d096 -->
+<!-- source-hash: e3030412bda731d29314a1a8d4e35d6827a5b941 -->

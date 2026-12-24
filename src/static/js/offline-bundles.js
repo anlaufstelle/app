@@ -334,6 +334,8 @@
             is_local_copy: true,
             // Refs #3374: fields whose stored value this device never had.
             unknown_fields: data.unknownFields || [],
+            // Refs #3386: the types the draft was entered in, by slug.
+            field_types: data.fieldTypes || {},
             last_error: data.lastError || "",
         };
     }

@@ -985,12 +985,7 @@ def update_workitem(
     )
     from core.services.entity_details import require_confirmed_type_loss
 
-    refuse_lost_values(
-        submitted,
-        effective_type,
-        user,
-        stored_record=locked_state if effective_type == locked_state.document_type else None,
-    )
+    refuse_lost_values(submitted, effective_type, user, stored_record=locked_state)
     if effective_type != locked_state.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:

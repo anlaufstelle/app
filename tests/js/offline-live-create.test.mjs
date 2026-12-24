@@ -93,6 +93,26 @@ it("records the field types of a task with a document type", async () => {
     ]);
 });
 
+it("records the field types of a contact beside its values", async () => {
+    Object.defineProperty(navigator, "onLine", {configurable: true, value: false});
+    document.body.innerHTML = `<form data-live-offline-create="event" data-local-saved="Saved">
+        <select name="document_type"><option value="type-1" selected>Contact</option></select>
+        <input type="datetime-local" name="occurred_at" value="2026-12-24T10:00">
+        <textarea name="long">Text</textarea><input type="checkbox" name="consent" checked>
+        <input type="hidden" name="gone" value="kept" data-removed-value>
+        <p role="status" data-live-offline-status></p>
+    </form>`;
+    const markEventNew = vi.fn().mockResolvedValue({pk: "queued-contact"});
+    window.offlineEdit = { markEventNew };
+
+    submitForm(document.querySelector("form"));
+
+    await vi.waitFor(() => expect(markEventNew).toHaveBeenCalledTimes(1));
+    const [, , values, options] = markEventNew.mock.calls[0];
+    expect(values).toEqual({long: "Text", consent: "on", gone: "kept"});
+    expect(options.fieldTypes).toEqual({long: "textarea", consent: "boolean"});
+});
+
 function eventForm({timeZone = null, occurredAt}) {
     const zone = timeZone ? ` data-app-timezone="${timeZone}"` : "";
     document.body.innerHTML = `<form data-live-offline-create="event"${zone} data-local-saved="Saved"

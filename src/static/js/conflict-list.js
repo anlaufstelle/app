@@ -45,6 +45,8 @@
             // Refs #3361: kind of a waiting request, without its content.
             _labelContact: "",
             _labelTally: "",
+            // Refs #3386: the one input of a contact that belongs to a module, not to a field.
+            _labelBillable: "",
             _labelExportReport: "",
             _labelEntry: "",
             _labelContactOrTask: "",
@@ -75,6 +77,7 @@
                 this._labelWorkItem = ds.labelWorkitem || "";
                 this._labelContact = ds.labelContact || "";
                 this._labelTally = ds.labelTally || "";
+                this._labelBillable = ds.labelBillable || "";
                 this._labelExportReport = ds.labelExportReport || "";
                 this._labelEntry = ds.labelEntry || "";
                 this._labelContactOrTask = ds.labelContactOrTask || "";
@@ -271,9 +274,8 @@
                         continue;
                     }
                     const unavailable = codes.every((code) => code === "field_unavailable");
-                    rows.push(
-                        unavailable ? this._unavailableField(field) : { key: field, text: field + " (" + codes.join(", ") + ")" }
-                    );
+                    const row = this._unavailableField(field);
+                    rows.push(unavailable ? row : { key: field, text: row.text + " (" + codes.join(", ") + ")" });
                 }
                 return rows;
             },
@@ -283,6 +285,7 @@
             // task column as "detail_<key>", and a value whose field changed its
             // type as "<key>__previous" (Refs #3350).
             _unavailableField(name) {
+                if (name === "_is_billable") return { key: name, text: this._labelBillable || name };
                 return { key: name, text: name.replace(/^detail_/, "").replace(/__previous\d*$/, "") };
             },
 

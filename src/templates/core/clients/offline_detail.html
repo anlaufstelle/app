@@ -367,7 +367,7 @@
                                                     <template x-if="field.isPlainInput">
                                                         <input :type="field.inputType" :step="field.inputStep" :pattern="field.inputPattern" {% app_date_attrs "date" seconds=True %} x-model="field.value"
                                                                :id="'offline-edit-field-' + field.slug"
-                                                               :aria-describedby="field.hintId"
+                                                               :aria-describedby="field.describedBy"
                                                                :required="field.isRequired"
                                                                class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
                                                                :data-testid="'offline-edit-input-' + field.slug">
@@ -375,21 +375,21 @@
                                                     <template x-if="field.isTextarea">
                                                         <textarea x-model="field.value" :required="field.isRequired" rows="3"
                                                                   :id="'offline-edit-field-' + field.slug"
-                                                                  :aria-describedby="field.hintId"
+                                                                  :aria-describedby="field.describedBy"
                                                                   class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
                                                                   :data-testid="'offline-edit-input-' + field.slug"></textarea>
                                                     </template>
                                                     <template x-if="field.isBoolean">
                                                         <input type="checkbox" x-model="field.value"
                                                                :id="'offline-edit-field-' + field.slug"
-                                                               :aria-describedby="field.hintId"
+                                                               :aria-describedby="field.describedBy"
                                                                class="rounded border-subtle text-accent"
                                                                :data-testid="'offline-edit-input-' + field.slug">
                                                     </template>
                                                     <template x-if="field.isSelect">
                                                         <select x-model="field.value" :required="field.isRequired"
                                                                 :id="'offline-edit-field-' + field.slug"
-                                                                :aria-describedby="field.hintId"
+                                                                :aria-describedby="field.describedBy"
                                                                 class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
                                                                 :data-testid="'offline-edit-input-' + field.slug">
                                                             <option value="">{% trans "— Bitte auswählen —" %}</option>
@@ -401,7 +401,7 @@
                                                     <template x-if="field.isMultiSelect">
                                                         <select multiple x-model="field.value"
                                                                 :id="'offline-edit-field-' + field.slug"
-                                                                :aria-describedby="field.hintId"
+                                                                :aria-describedby="field.describedBy"
                                                                 class="w-full bg-canvas border border-subtle rounded-md px-3 py-2 text-[13px] text-ink"
                                                                 :data-testid="'offline-edit-input-' + field.slug">
                                                             <template x-for="opt in field.options" :key="opt.value">
@@ -410,6 +410,9 @@
                                                         </select>
                                                     </template>
 
+                                                    <template x-if="field.isRetyped">
+                                                        <p class="mt-1 text-xs text-ink-soft" :id="field.previousId" :data-testid="'offline-edit-retyped-' + field.slug">{% trans "Dieses Feld kann Ihre frühere Angabe nicht mehr aufnehmen. Sie bleibt im Entwurf, bis Sie hier etwas eintragen:" %} <span class="break-words" x-text="field.previousText"></span></p>
+                                                    </template>
                                                     <template x-if="field.isUnknown">
                                                         <p class="mt-1 text-xs text-ink-muted" :id="field.hintId" :data-testid="'offline-edit-unknown-' + field.slug">{% trans "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen." %}</p>
                                                     </template>

@@ -1,0 +1,39 @@
+{% load i18n %}
+{% comment %}
+Refs #3386: the question about submitted values whose field is gone.
+
+``removed`` is a ``RemovedFields``. The values are sent again under their own names, so that a
+field that returns takes them. ``_removed_fields`` names what the page asks about,
+``_withheld_fields`` what it does not show, and ``_discarded_fields`` what the person agrees to
+save without. The box is not required: a field that returned is saved without it, and in any other
+case the page asks again. The section takes the focus; the alert names every field.
+{% endcomment %}
+{% with items=removed.items %}
+<section class="card p-4 mb-4 space-y-4" tabindex="-1" autofocus data-hx-focus aria-labelledby="removed-fields-title" data-testid="removed-fields">
+    <div role="alert" id="removed-fields-title">
+        <p class="font-bold">{% trans "Diese Felder stehen nicht mehr zur Verfügung:" %}</p>
+        <ul role="list" class="list-disc pl-5">{% for item in items %}<li>{{ item.label }}</li>{% endfor %}</ul>
+        <p class="mt-1">{% trans "Es wurde noch nichts gespeichert. Bitte bestätigen Sie für jedes Feld, dass Sie ohne diesen Wert speichern." %}</p>
+    </div>
+    {% for item in items %}
+    <div class="border-t border-subtle pt-3" data-removed-field="{{ item.name }}" data-removed-label="{{ item.label }}">
+        <input type="hidden" name="_removed_fields" value="{{ item.name }}">
+        {% if item.withheld %}<input type="hidden" name="_withheld_fields" value="{{ item.name }}">{% endif %}
+        {% for name, value in item.inputs %}<input type="hidden" name="{{ name }}" value="{{ value }}" data-removed-value>{% endfor %}
+        <p id="removed-field-{{ item.name }}" class="text-[12px] font-bold uppercase tracking-[0.05em] text-ink-soft">{{ item.label }}</p>
+        {% if item.withheld %}
+        <p class="mt-1 text-sm text-ink-muted">{% trans "Ihre Eingabe wird nicht angezeigt, weil Sie dieses Feld nicht mehr sehen dürfen." %}</p>
+        {% elif not item.texts %}
+        <p class="mt-1 text-sm text-ink-muted">{% trans "Sie haben dieses Feld geleert. Der gespeicherte Wert bleibt erhalten." %}</p>
+        {% endif %}
+        {% for text in item.texts %}
+        <p class="mt-1 whitespace-pre-wrap break-words">{{ text }}</p>
+        {% endfor %}
+        <label class="mt-2 flex items-center gap-2 min-h-11 text-sm">
+            <input type="checkbox" name="_discarded_fields" value="{{ item.name }}" aria-describedby="removed-field-{{ item.name }}"{% if item.agreed %} checked{% endif %}>
+            {% trans "Ohne diesen Wert speichern" %}
+        </label>
+    </div>
+    {% endfor %}
+</section>
+{% endwith %}

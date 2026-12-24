@@ -614,3 +614,133 @@ it("no longer names a field the person removed from a queued form", async () => 
     expect(body.has("kept")).toBe(false);
     expect(offered(body)).toEqual(["", "note"]);
 });
+
+it("keeps a documentation field named next in the text export of a queued form", async () => {
+    // No form with documentation fields sends a return address (Refs #3386).
+    const form = [["kept", "x"], ["next", "Synthetic value 4711"], [OFFERED, "kept"], [OFFERED, "next"]];
+    await window.offlineQueue.enqueueRequest(URL_EDIT, "POST", new URLSearchParams(form).toString(), {
+        "content-type": "application/x-www-form-urlencoded",
+    });
+    const [{ id }] = await store.db.queue.toArray();
+
+    expect({ ...(await store.getQueuedForm(id)).formData }).toEqual({ kept: "x", next: "Synthetic value 4711" });
+});
+
+describe("a field whose type changes while a contact waits", () => {
+    // Refs #3386: the types travel beside the values, like those of a task (Refs #3350).
+    const LABELLED = [{ value: "a", label: "A" }, { value: "b", label: "B" }];
+    const TYPED = [
+        KEPT,
+        { slug: "note", name: "Note", field_type: "textarea" },
+        { slug: "flag", name: "Flag", field_type: "boolean" },
+        { slug: "choices", name: "Choices", field_type: "multi_select", options: LABELLED },
+    ];
+    const as = (slug, fieldType, extra = {}) =>
+        TYPED.map((field) => (field.slug === slug ? { ...field, field_type: fieldType, ...extra } : field));
+
+    async function reopen() {
+        const contact = await openPerson();
+        person.startEdit(contact);
+        return Object.fromEntries(person.editFields.map((field) => [field.slug, field]));
+    }
+
+    it("sends the types an edit was made with", async () => {
+        await savePerson(TYPED);
+        await edit({ note: "entered" });
+        await savePerson(as("flag", "text"));
+
+        const body = sentBody(await transfer());
+
+        expect(body.getAll("_field_types").sort()).toEqual(["choices:multi_select", "flag:boolean", "kept:text", "note:textarea"]);
+    });
+
+    it("sends the types of a new contact", async () => {
+        await savePerson(TYPED);
+        await window.offlineEdit.markEventNew(PK_CLIENT, "contact-type", { note: "entered" }, { fieldTypes: { note: "textarea" } });
+
+        const body = sentBody(await transfer(), "/events/new/");
+
+        expect(body.getAll("_field_types")).toEqual(["note:textarea"]);
+    });
+
+    it("keeps the types out of the values that are shown and compared", async () => {
+        await savePerson(TYPED);
+        await edit({ note: "entered" });
+        const contact = await openPerson();
+
+        expect(Object.keys(contact.data_fields).sort()).toEqual(["choices", "flag", "kept", "note"]);
+    });
+
+    it.each([
+        ["note", "boolean", {}, { note: "entered" }, "entered", "textarea", false],
+        ["flag", "text", {}, { flag: true }, "true", "boolean", ""],
+        ["note", "number", {}, { note: "007" }, "007", "textarea", ""],
+        ["choices", "text", {}, { choices: ["a", "b"] }, "a,b", "multi_select", ""],
+        ["choices", "select", { options: LABELLED }, { choices: ["a", "b"] }, "a,b", "multi_select", ""],
+    ])("keeps %s for a %s field that cannot hold it", async (slug, fieldType, extra, values, sent, sentType, empty) => {
+        await savePerson(TYPED);
+        await edit(values);
+        await savePerson(as(slug, fieldType, extra));
+
+        const shown = (await reopen())[slug];
+        expect(shown.isRetyped).toBe(true);
+        expect(shown.value).toBe(empty);
+        await edit({ kept: "second" });
+
+        const body = sentBody(await transfer());
+        expect(body.getAll(slug).join(",")).toBe(sent);
+        expect(body.getAll("_field_types")).toContain(`${slug}:${sentType}`);
+        expect(body.get("kept")).toBe("second");
+    });
+
+    it("sends the new entry instead once the person makes one", async () => {
+        await savePerson(TYPED);
+        await edit({ note: "about seven" });
+        await savePerson(as("note", "number"));
+        await edit({ note: "7" });
+
+        const body = sentBody(await transfer());
+        expect(body.getAll("note")).toEqual(["7"]);
+        expect(body.getAll("_field_types")).toContain("note:number");
+        expect((await reopen()).note.isRetyped).toBe(false);
+    });
+
+    it.each([
+        ["note", "text", {}, { note: "entered" }, "entered"],
+        ["note", "number", {}, { note: "42" }, "42"],
+        ["choices", "select", { options: LABELLED }, { choices: ["b"] }, "b"],
+    ])("takes over %s in a %s field that holds it", async (slug, fieldType, extra, values, value) => {
+        await savePerson(TYPED);
+        await edit(values);
+        await savePerson(as(slug, fieldType, extra));
+
+        const shown = (await reopen())[slug];
+        expect([shown.isRetyped, shown.value]).toEqual([false, value]);
+    });
+
+    it("names the earlier entry where the person is asked for a new one", async () => {
+        await savePerson(TYPED);
+        await edit({ note: "about seven", choices: ["a", "b"] });
+        await savePerson(as("note", "number").map((field) =>
+            field.slug === "choices" ? { ...field, field_type: "select" } : field));
+
+        const { note, choices, flag } = await reopen();
+        expect([note.previousText, choices.previousText, flag.previousText]).toEqual(["about seven", "A, B", ""]);
+        expect(note.describedBy).toBe("offline-edit-retyped-note");
+        expect(flag.describedBy).toBeNull();
+    });
+
+    it("recognizes the type of a draft from before the update by its value", async () => {
+        await savePerson(as("flag", "text"));
+        await store.saveOfflineEdit({
+            pk: PK_EVENT, clientPk: PK_CLIENT, occurredAt: "", localStatus: "modified",
+            data: { formData: { kept: "new", flag: true }, documentTypePk: "contact-type", canEdit: true,
+                expectedUpdatedAt: "2026-11-01T10:00:00+00:00" },
+        });
+
+        expect((await reopen()).flag.isRetyped).toBe(true);
+        await edit({ kept: "second" });
+        const body = sentBody(await transfer());
+        expect([body.get("flag"), body.getAll("_field_types")]).toEqual(["true", expect.arrayContaining(["flag:boolean"])]);
+    });
+});

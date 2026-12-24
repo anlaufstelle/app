@@ -3,6 +3,7 @@
 Aus :file:`views/cases.py` abgetrennt, damit Case-CRUD schlank bleibt.
 """
 
+from copy import copy
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -34,9 +35,12 @@ from core.services.entity_details import entity_details_context
 from core.services.events.case_assignment import assignable_cases
 from core.services.form_state import FormStateConflictError
 from core.services.scoping import get_scoped_object
+from core.services.submitted_values import ValuesNotStoredError
 from core.utils.ratelimit import ratelimit
 from core.views._dynamic_errors import add_dynamic_service_errors
+from core.views._json_contracts import submitted_values
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.cases import _get_case_event_context
 from core.views.mixins import EpisodesRequiredMixin, PaginatedListMixin, StaffRequiredMixin, htmx_absage
 from core.views.utils import object_back_link, refuse_held_form, refuse_read_only_form
@@ -233,6 +237,8 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         # The service refuses a closed case on the locked row (Refs #3202).
         form = EpisodeForm(request.POST, facility=request.current_facility, user=request.user)
+        submitted = submitted_values(request, form.data_form, controls=form.fields)
+        ask_about_removed_fields(request, form.data_form, submitted)
         if form.is_valid():
             try:
                 create_episode(
@@ -243,7 +249,11 @@ class EpisodeCreateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                     **form.dynamic_payload(),
                     started_at=form.cleaned_data["started_at"],
                     ended_at=form.cleaned_data["ended_at"],
+                    submitted=submitted,
                 )
+            except ValuesNotStoredError as exc:
+                ask_about_removed_fields(request, form.data_form, submitted, refused=exc.names)
+                return self._render(request, case, form)
             except ValidationError as exc:
                 if hasattr(exc, "error_dict") and set(exc.error_dict) == {"ended_at"}:
                     form.add_error(None, exc)
@@ -283,7 +293,11 @@ class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
     def post(self, request, case_pk, pk):
         case = get_scoped_object(cases_with_live_client(), request, pk=case_pk)
         episode = get_object_or_404(Episode, pk=pk, case=case)
+        # ModelForm validation mutates its instance; the values are compared with the stored ones.
+        stored_episode = copy(episode)
         form = EpisodeForm(request.POST, instance=episode, facility=request.current_facility, user=request.user)
+        submitted = submitted_values(request, form.data_form, controls=form.fields)
+        form.details_restricted += ask_about_removed_fields(request, form.data_form, submitted, record=stored_episode)
         if form.is_valid():
             # ModelForm mutates its instance; the service compares and writes the locked row.
             try:
@@ -294,12 +308,19 @@ class EpisodeUpdateView(StaffRequiredMixin, EpisodesRequiredMixin, View):
                     **{field: form.cleaned_data[field] for field in EpisodeForm.Meta.fields},
                     **form.dynamic_payload(),
                     confirm_data_loss=form.cleaned_data.get("confirm_data_loss", False),
+                    submitted=submitted,
                 )
+            except ValuesNotStoredError as exc:
+                ask_about_removed_fields(request, form.data_form, submitted, record=stored_episode, refused=exc.names)
+                context = _episode_context(case, form, is_edit=True, episode=episode)
+                return render(request, "core/cases/episode_form.html", context)
             except FormStateConflictError as exc:
                 current_form = EpisodeForm(instance=exc.current, facility=request.current_facility, user=request.user)
                 data = request.POST.copy()
                 data["basis_token"] = current_form.initial["basis_token"]
                 form = EpisodeForm(data, instance=episode, facility=request.current_facility, user=request.user)
+                submitted = submitted_values(request, form.data_form, controls=form.fields)
+                ask_about_removed_fields(request, form.data_form, submitted, record=exc.current)
                 form.is_valid()
                 form.add_error(None, exc)
                 context = _episode_context(case, form, is_edit=True, episode=episode)

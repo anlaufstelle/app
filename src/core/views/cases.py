@@ -85,12 +85,15 @@ from core.services.saved_list_filters import (
 )
 from core.services.scoping import get_scoped_object
 from core.services.search_index import search_label_or_index
+from core.services.submitted_values import ValuesNotStoredError
 from core.utils.ratelimit import ratelimit
 from core.views._edit_errors import (
     file_reselection_context,
 )
+from core.views._json_contracts import submitted_values
 from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.case_goals import _abgelehnt as case_goals_abgelehnt
 from core.views.case_goals import case_is_read_only, goals_context
 from core.views.mixins import (
@@ -486,6 +489,8 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
 
         if not form.is_valid():
             data_form = _rerender_data_form(request, form["document_type"].value(), files=request.FILES)
+            submitted = submitted_values(request, data_form, controls=form.fields)
+            ask_about_removed_fields(request, data_form, submitted)
             context = {
                 "form": form,
                 "data_form": data_form,
@@ -497,6 +502,8 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
 
         doc_type = form.cleaned_data.get("document_type")
         data_form, restricted = _case_data_form(request, doc_type, data=request.POST, files=request.FILES)
+        submitted = submitted_values(request, data_form, controls=form.fields)
+        restricted += ask_about_removed_fields(request, data_form, submitted)
         if not data_form.is_valid():
             context = {
                 "form": form,
@@ -543,9 +550,20 @@ class CaseCreateView(StaffRequiredMixin, CasesRequiredMixin, View):
                         document_type=doc_type,
                         data_json=data_json,
                         time_budget_minutes=form.cleaned_data.get("time_budget_minutes"),
+                        submitted=submitted,
                     )
                     finalize_staged_files(case, request.user, staged.by_slug, doc_type)
                 staged.commit()
+        except ValuesNotStoredError as exc:
+            ask_about_removed_fields(request, data_form, submitted, refused=exc.names)
+            context = {
+                "form": form,
+                "data_form": data_form,
+                "is_edit": False,
+                **submitted_client_context(request, form),
+                **file_reselection_context(data_form),
+            }
+            return render_quick_template_form(request, "core/cases/form.html", context, DocumentType.EntityType.CASE)
         except ValidationError as e:
             # Service-Fehler koennen als message_dict kommen (Randfall-Entscheid
             # am Ticket): e.messages flacht feldfrei ab — kein dict-repr, kein

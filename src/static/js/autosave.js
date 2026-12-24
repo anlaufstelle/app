@@ -95,6 +95,12 @@
                 data[el.name] = el.value;
             }
         }
+        // Refs #3386: values the page only carries along, because their field is gone.
+        form.querySelectorAll("[data-removed-value]").forEach(function (input) {
+            data[input.name] = input.name in data ? [].concat(data[input.name], input.value) : input.value;
+        });
+        // The agreement belongs to this page; a draft must not bring it to another one.
+        delete data._discarded_fields;
         return data;
     }
 
@@ -134,8 +140,71 @@
         return restored;
     }
 
+    // Inputs of the contact form itself. No field can have such a name.
+    var OWN_INPUTS = ["case", "client", "title", "description"];
+
+    function isFilled(value) {
+        if (Array.isArray(value)) return value.length > 0;
+        return value === true || (typeof value === "string" && value.trim() !== "");
+    }
+
+    /*
+     * Refs #3386: a draft can hold a value whose field the form no longer has.
+     * The device cannot tell a deleted field from one the person may not read
+     * any more. It names the key of the field, never its value or its label,
+     * and sends the value along: the server asks about it and decides what the
+     * person sees. Runs again after a change of the fields.
+     */
+    function keepRemovedValues(form, data) {
+        form.querySelectorAll("[data-draft-removed]").forEach(function (node) { node.remove(); });
+        var notice = document.getElementById("autosave-removed-fields");
+        if (notice) notice.remove();
+        var names = Object.keys(data).filter(function (name) {
+            // Keys of fields hold no underscore; the form's own inputs and the draft's notes do.
+            return /^[a-z0-9-]+$/.test(name) && OWN_INPUTS.indexOf(name) === -1
+                && isFilled(data[name]) && !form.elements.namedItem(name);
+        });
+        if (!names.length) return false;
+        names.forEach(function (name) {
+            [].concat(data[name] === true ? "on" : data[name]).forEach(function (value) {
+                appendHidden(form, name, value).setAttribute("data-removed-value", "");
+            });
+            appendHidden(form, "_offered_fields", name);
+        });
+        notice = document.createElement("div");
+        notice.id = "autosave-removed-fields";
+        notice.setAttribute("role", "status");
+        notice.className = "mb-4 p-3 bg-blue-50 border border-blue-200 rounded-md text-sm text-blue-800";
+        notice.textContent = (form.dataset.i18nDraftRemovedFields || "") + " " + names.join(", ");
+        form.parentElement.insertBefore(notice, form);
+        return true;
+    }
+
+    function appendHidden(form, name, value) {
+        var input = document.createElement("input");
+        input.type = "hidden";
+        input.name = name;
+        input.value = value;
+        input.setAttribute("data-draft-removed", "");
+        form.appendChild(input);
+        return input;
+    }
+
     function restoreFormData(form, data) {
         var restored = applyDraftValues(form, data);
+        var hasRemoved = keepRemovedValues(form, data);
+        if (hasRemoved) {
+            // A later change of the type can bring one of these fields back.
+            document.addEventListener("htmx:afterSwap", function () {
+                var removed = {};
+                form.querySelectorAll("[data-draft-removed][data-removed-value]").forEach(function (input) {
+                    removed[input.name] = data[input.name];
+                });
+                if (!Object.keys(removed).length) return;
+                applyDraftValues(form, removed);
+                keepRemovedValues(form, removed);
+            });
+        }
         if (restored) {
             // Refs #2561: the change dispatch reloads the type-specific fields
             // (htmx swap) and replaces their restored values. Reapply the draft
@@ -153,7 +222,7 @@
                 selects[k].dispatchEvent(change);
             }
         }
-        return restored;
+        return restored || hasRemoved;
     }
 
     /*

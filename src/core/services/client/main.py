@@ -37,6 +37,7 @@ from core.services.dynamic_data import clean_dynamic_data, resolve_entity_docume
 from core.services.dynamic_protection import lock_dynamic_protection
 from core.services.events.history_diff import build_anonymization_marker
 from core.services.security import check_version_conflict
+from core.services.submitted_values import refuse_lost_values
 from core.services.system import bypass_replication_triggers, current_connection_owns
 from core.services.targets import TARGET_EVENT, target_q
 
@@ -833,7 +834,7 @@ def anonymize_client(client, user=None):
 
 
 @transaction.atomic
-def create_client(facility, user, **data):
+def create_client(facility, user, *, submitted=(), **data):
     """Create a client with activity and audit logging.
 
     M2 P4b (Refs #1058): ``document_type``/``data_json`` laufen durch
@@ -856,6 +857,7 @@ def create_client(facility, user, **data):
     document_type = resolve_entity_document_type(
         facility, _normalize_document_type_kwarg(data), entity_type=DocumentType.EntityType.CLIENT, use_default=True
     )
+    refuse_lost_values(submitted, document_type, user)
     data["document_type"] = document_type
     data["data_json"] = clean_dynamic_data(
         facility,
@@ -901,7 +903,7 @@ def _bump_ban_revision_before_client_save(client, changed_fields) -> None:
 
 
 @transaction.atomic
-def update_client(client, user, *, old_stage=None, expected_updated_at=None, **fields):
+def update_client(client, user, *, old_stage=None, expected_updated_at=None, submitted=(), **fields):
     """Update a client with activity logging and stage-change auditing.
 
     Accepts a dict of allowed fields (pseudonym, contact_stage, age_cluster,
@@ -990,6 +992,7 @@ def update_client(client, user, *, old_stage=None, expected_updated_at=None, **f
         entity_type=DocumentType.EntityType.CLIENT,
         use_default="document_type" not in fields,
     )
+    refuse_lost_values(submitted, effective_type, user, stored_record=locked)
     if effective_type != locked.document_type:
         fields["document_type"] = effective_type
     if "document_type" in fields or "data_json" in fields:

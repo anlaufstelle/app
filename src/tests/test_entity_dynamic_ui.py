@@ -680,15 +680,10 @@ class TestEntityUpdateWithDynamicData:
         assert target.data_json[entity.field("mixed_visible")] == entity.value("mixed_updated")
         assert safe_decrypt(target.data_json[entity.field("mixed_restricted")]) == "nur fuer Leitung"
 
-    def test_historical_restricted_number_outside_new_range_redirects_without_writing(
+    def test_historical_restricted_number_outside_new_range_stays(
         self, client, staff_user, facility, request, entity: EntitySpec
     ):
-        """Refs #1927: Der E11-Nachzug kann einen Feldfehler als dict auslösen.
-
-        Der historische, für Staff unsichtbare Wert entstand vor der späteren
-        Bereichsverschärfung. Sein Merge darf weder einen 500er verursachen
-        noch Falldaten oder Anhänge verändern.
-        """
+        """A value the person can neither see nor correct does not block the edit (Refs #1927, #3386)."""
         document_type = DocumentType.objects.create(
             facility=facility,
             entity_type=entity.entity_type,
@@ -717,8 +712,7 @@ class TestEntityUpdateWithDynamicData:
             {number_field.slug: 0, visible_field.slug: "vorher"},
         )
         # Ein historischer Klartextwert kann den heutigen HIGH=>verschlüsselt-
-        # Backstop umgangen haben. Die nachträglich gesetzte Untergrenze macht
-        # den vom Merge erneut validierten Wert ungültig.
+        # Backstop umgangen haben. Die Untergrenze kam erst danach.
         entity.model.objects.filter(pk=target.pk).update(
             data_json={number_field.slug: -1, visible_field.slug: "vorher"}
         )
@@ -736,16 +730,62 @@ class TestEntityUpdateWithDynamicData:
             ),
         )
 
+        assert response.status_code == 302
+        target.refresh_from_db()
+        expected_identity = f"{entity.id_prefix}{entity.value('historical_new_identity')}"
+        assert getattr(target, entity.identity_field) == expected_identity
+        assert target.data_json[visible_field.slug] == "nachher"
+        assert str(safe_decrypt(target.data_json[number_field.slug])) == "-1"
+        assert Attachment.objects.filter(**{entity.attachment_relation: target}).count() == 0
+
+    def test_hidden_field_service_error_is_redacted(self, client, staff_user, facility, request, entity: EntitySpec):
+        """Refs #1936: The message of a hidden field would tell its limits."""
+        document_type = DocumentType.objects.create(
+            facility=facility,
+            entity_type=entity.entity_type,
+            name=entity.value("range_doctype_name"),
+        )
+        hidden_field = FieldTemplate.objects.create(
+            facility=facility,
+            name="Verborgene Anzahl",
+            field_type=FieldTemplate.FieldType.NUMBER,
+            sensitivity="high",
+        )
+        visible_field = FieldTemplate.objects.create(facility=facility, name="Sichtbarer Vermerk")
+        DocumentTypeField.objects.create(document_type=document_type, field_template=hidden_field)
+        DocumentTypeField.objects.create(document_type=document_type, field_template=visible_field)
+        target = self._target(
+            request,
+            entity,
+            facility,
+            staff_user,
+            entity.value("historical_identity"),
+            document_type,
+            {hidden_field.slug: 3, visible_field.slug: "vorher"},
+        )
+
+        client.force_login(staff_user)
+        with patch(
+            entity.update_service_path,
+            side_effect=ValidationError({hidden_field.slug: ["Wert muss mindestens 5 sein."]}),
+        ):
+            response = client.post(
+                reverse(entity.url("update"), args=[target.pk]),
+                entity.post_data(
+                    request,
+                    entity.value("historical_new_identity"),
+                    document_type=str(document_type.pk),
+                    **{visible_field.slug: "nachher"},
+                ),
+            )
+
         assert response.status_code == 200
         assert not response.has_header("Location")
-        # Hidden-field limits remain redacted in the inline error response.
         assert response.context["edit_notices"] == ["Ungültige Eingabe."]
+        assert "Wert muss mindestens 5 sein." not in response.content.decode()
         assert response.context["data_form"][visible_field.slug].value() == "nachher"
         target.refresh_from_db()
-        expected_identity = f"{entity.id_prefix}{entity.value('historical_identity')}"
-        assert getattr(target, entity.identity_field) == expected_identity
-        assert target.data_json == {number_field.slug: -1, visible_field.slug: "vorher"}
-        assert Attachment.objects.filter(**{entity.attachment_relation: target}).count() == 0
+        assert target.data_json[visible_field.slug] == "vorher"
 
     def test_visible_field_service_error_keeps_its_concrete_message(
         self, client, staff_user, facility, request, entity: EntitySpec

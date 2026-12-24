@@ -85,13 +85,16 @@ from core.services.saved_list_filters import (
 from core.services.scoping import get_scoped_object
 from core.services.search_index import search_label_or_index
 from core.services.security import RequireSudoModeMixin
+from core.services.submitted_values import ValuesNotStoredError
 from core.services.system import active_ban_client_ids, get_active_bans_for_client
 from core.services.workitem_visibility import workitems_for_read
 from core.utils.downloads import safe_download_response
 from core.utils.ratelimit import ratelimit
 from core.views._edit_errors import file_reselection_context
+from core.views._json_contracts import submitted_values
 from core.views._owner_update import OwnerUpdateView
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
     ClientsOrLeadRequiredMixin,
@@ -429,6 +432,8 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
 
         if not form.is_valid():
             data_form = _rerender_data_form(request, form["document_type"].value(), files=request.FILES)
+            submitted = submitted_values(request, data_form, controls=form.fields)
+            ask_about_removed_fields(request, data_form, submitted)
             context = {
                 "form": form,
                 "data_form": data_form,
@@ -441,6 +446,8 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
 
         doc_type = form.cleaned_data.get("document_type")
         data_form, restricted = _client_data_form(request, doc_type, data=request.POST, files=request.FILES)
+        submitted = submitted_values(request, data_form, controls=form.fields)
+        restricted += ask_about_removed_fields(request, data_form, submitted)
         if not data_form.is_valid():
             return render_quick_template_form(
                 request,
@@ -484,9 +491,18 @@ class ClientCreateView(StaffRequiredMixin, ClientsRequiredMixin, View):
                         age_cluster=form.cleaned_data["age_cluster"],
                         document_type=doc_type,
                         data_json=data_json,
+                        submitted=submitted,
                     )
                     finalize_staged_files(client, request.user, staged.by_slug, doc_type)
                 staged.commit()
+        except ValuesNotStoredError as exc:
+            ask_about_removed_fields(request, data_form, submitted, refused=exc.names)
+            return render_quick_template_form(
+                request,
+                "core/clients/form.html",
+                {"form": form, "data_form": data_form, "is_edit": False, **file_reselection_context(data_form)},
+                DocumentType.EntityType.CLIENT,
+            )
         except ValidationError as e:
             # Policy-/Virus-Reject VOR der Transaktion: der zugehoerige
             # SECURITY_VIOLATION-Audit ist bereits durable geschrieben und

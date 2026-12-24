@@ -265,6 +265,7 @@
                             occurredAt: this.createOccurredAt || "",
                             ...(this.occurredAtFold ? {occurredAtFold: this.occurredAtFold} : {}),
                             documentTypeName: this.createDocTypeName || "",
+                            fieldTypes: window.offlineFormFields.fieldTypes(this.editFields),
                             ...(this.caseOptions.some((item) => item.value === this.casePk) ? {casePk: this.casePk} : {}),
                         }
                     );

@@ -511,6 +511,12 @@ class TestConflictView:
         [pairs] = [pairs for pairs in _Forms(response.content.decode()).forms if "expected_updated_at" in dict(pairs)]
         return pairs
 
+    @classmethod
+    def agree(cls, client, url, asked, *names):
+        """Send the form again and agree to lose exactly the given fields, which the page asked about."""
+        assert "has_edit_conflict" not in asked.context
+        return submit(client, url, [*cls.shown(asked), *(("_discarded_fields", name) for name in names)])
+
     @pytest.mark.parametrize("field_type", ["text", "boolean", "multi_select"])
     @pytest.mark.parametrize("kind", OWNERS)
     def test_field_that_keeps_its_value_does_not_differ(self, client, conflict, kind, field_type):
@@ -561,7 +567,9 @@ class TestConflictView:
     def test_field_lost_with_a_change_of_the_type_differs(self, client, facility, conflict, kind):
         other = DocumentType.objects.create(facility=facility, entity_type=kind, name="Other type", sensitivity=NORMAL)
 
-        record, url, _value, refused = conflict(kind, document_type=str(other.pk))
+        record, url, _value, asked = conflict(kind, document_type=str(other.pk))
+        # The other type has none of the filled fields, so the page asks before the versions are compared (Refs #3386).
+        refused = self.agree(client, url, asked, "kept", "number")
 
         rows = self.rows(refused)
         assert (rows["text"], rows["number"], rows["kept"]) == (True, True, True)
@@ -629,6 +637,9 @@ class TestConflictViewWithFiles:
         self.save_as_other_person(record)
 
         refused = submit(client, url, form)
+        if changed_by == "own":
+            # The other type has no field "kept", so the page asks before the versions are compared (Refs #3386).
+            refused = TestConflictView.agree(client, url, refused, "kept")
 
         row = self.row(refused)
         assert (row["differs"], "first.pdf" in row["value"]) == (True, True)
@@ -672,7 +683,9 @@ class TestConflictViewWithFiles:
         form = change(open_form(client, url), "document_type", str(other.pk))
         self.save_as_other_person(record)
 
-        assert self.row(submit(client, url, form)) == {"label": "file", "value": "—", "differs": False}
+        refused = TestConflictView.agree(client, url, submit(client, url, form), "kept")
+
+        assert self.row(refused) == {"label": "file", "value": "—", "differs": False}
 
     @pytest.mark.parametrize("kind", ["event", *OWNERS])
     def test_field_hidden_from_the_role_stays_hidden(self, client, staff_user, shared, kind):
@@ -735,8 +748,12 @@ class TestConflictViewAfterATypeChange:
 
     @pytest.mark.parametrize("values", [{}, {"text": "entered"}], ids=["empty", "filled"])
     @pytest.mark.parametrize("kind", ["client", "case"])
-    def test_field_hidden_from_the_role_is_not_listed(self, refused, kind, values):
-        rows = TestConflictView.rows(refused(kind, values, hidden="text"))
+    def test_field_hidden_from_the_role_is_not_listed(self, client, refused, kind, values):
+        response = refused(kind, values, hidden="text")
+        if values:
+            # The sent value has no field for this role, so the page asks before the versions are compared (Refs #3386).
+            response = TestConflictView.agree(client, response.wsgi_request.path, response, "text")
+        rows = TestConflictView.rows(response)
 
         assert "number" in rows
         assert "text" not in rows
@@ -912,6 +929,101 @@ class TestLockedType:
         assert stored(record) == {"kept": "old", "text": STORED}
 
 
+class TestConflictWithAnEarlierPage:
+    """Somebody else saved in between. The page compares both states field by field."""
+
+    @pytest.mark.parametrize("cause", CAUSES)
+    @pytest.mark.parametrize("kind", ["event", "client", "case"])
+    def test_field_the_page_did_not_offer_is_no_difference(
+        self, client, staff_user, make_type, make_record, kind, cause
+    ):
+        hide, show = CAUSES[cause]
+        document_type, [template] = make_type(kind, "text")
+        _record, url = make_record(document_type, {"kept": "old", "text": STORED})
+        client.force_login(staff_user)
+        hide(template)
+        form = open_form(client, url)
+        show(template)
+        assert submit(client, url, change(open_form(client, url), "kept", "theirs")).status_code == 302
+
+        response = submit(client, url, change(form, "kept", "mine"))
+
+        differs = {row["label"]: row["differs"] for row in response.context["edit_conflict_rows"]}
+        assert differs["kept"] is True
+        assert differs["text"] is False
+
+
+class TestStoredNumberOutsideItsRange:
+    """The limits of a field became stricter than a stored value (Refs #3386)."""
+
+    @staticmethod
+    def tighten(template):
+        FieldTemplate.objects.filter(pk=template.pk).update(max_value=100)
+
+    @pytest.mark.parametrize("returns", [True, False], ids=["returns", "stays hidden"])
+    @pytest.mark.parametrize("cause", CAUSES)
+    @pytest.mark.parametrize("kind", KINDS)
+    def test_field_the_page_does_not_show_does_not_block(
+        self, client, staff_user, make_type, make_record, kind, cause, returns
+    ):
+        hide, show = CAUSES[cause]
+        document_type, [template] = make_type(kind, "number")
+        record, url = make_record(document_type, {"kept": "old", "number": 500})
+        client.force_login(staff_user)
+        hide(template)
+        form = open_form(client, url)
+        self.tighten(template)
+        if returns:
+            template.refresh_from_db()
+            show(template)
+
+        assert submit(client, url, change(form, "kept", "new")).status_code == 302
+
+        data = stored(record)
+        assert (data["kept"], str(data["number"])) == ("new", "500")
+
+    @pytest.mark.parametrize("kind", KINDS)
+    def test_field_the_page_shows_is_still_checked(self, client, staff_user, make_type, make_record, kind):
+        document_type, [template] = make_type(kind, "number")
+        record, url = make_record(document_type, {"kept": "old", "number": 500})
+        client.force_login(staff_user)
+        form = open_form(client, url)
+        self.tighten(template)
+
+        assert submit(client, url, change(form, "kept", "new")).status_code == 200
+        assert stored(record) == {"kept": "old", "number": 500}
+
+
+class TestTypeSwitch:
+    """Both types share a field. The page of the new type offers it with the stored value."""
+
+    @pytest.mark.parametrize("emptied", [True, False], ids=["emptied", "left alone"])
+    @pytest.mark.parametrize("field_type", ["boolean", "multi_select"])
+    @pytest.mark.parametrize("kind", KINDS[1:])
+    def test_shared_field_follows_the_person(
+        self, client, staff_user, make_type, make_record, kind, field_type, emptied
+    ):
+        document_type, [template] = make_type(kind, field_type)
+        other = DocumentType.objects.create(
+            facility=document_type.facility, entity_type=kind, name="Other type", sensitivity=NORMAL
+        )
+        for assignment in document_type.fields.all():
+            DocumentTypeField.objects.create(document_type=other, field_template=assignment.field_template)
+        value = FIELDS[field_type][0]
+        record, url = make_record(document_type, {"kept": "old", template.slug: value})
+        client.force_login(staff_user)
+        form = change(open_form(client, url), "document_type", str(other.pk))
+        assert template.slug in dict(form)
+        if emptied:
+            # A browser leaves an unset checkbox or selection out of the request.
+            form = [pair for pair in form if pair[0] != template.slug]
+
+        assert submit(client, url, [*form, ("confirm_data_loss", "true")]).status_code == 302
+
+        assert (stored(record).get(template.slug) or None) == (None if emptied else value)
+        assert record.document_type_id == other.pk
+
+
 class TestRecordWithoutType:
     """No type is set or active, so the form has no detail field at all."""
 
@@ -997,6 +1109,14 @@ class TestOfferedField:
         CAUSES[cause][0](template)
 
         response = submit(client, url, change(form, "text", ""))
+        if cause != "protection":
+            # The person emptied the field on purpose, so the page asks (Refs #3386). A restricted
+            # field gives no hint, because the question would tell that it holds a value.
+            assert response.status_code == 200
+            assert stored(record) == {"kept": "old", "text": STORED}
+            assert 'data-removed-field="text"' in response.content.decode()
+            [shown] = [pairs for pairs in _Forms(response.content.decode()).forms if "kept" in dict(pairs)]
+            response = submit(client, url, [*shown, ("_discarded_fields", "text")])
         if (kind, cause) == ("episode", "protection"):
             # Restricting a field encrypts its values. The episode form takes that for a newer state.
             assert response.status_code == 200

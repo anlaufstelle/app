@@ -108,6 +108,10 @@
                 lost.push(field.dataset.fieldLabel);
             }
         }
+        // Refs #3386: the question about removed fields goes away with the fields of the old type.
+        for (const item of fields.querySelectorAll("[data-removed-field]")) {
+            if (!item.querySelector("[name='_discarded_fields']")?.checked) lost.push(item.dataset.removedLabel);
+        }
         return lost;
     }
 

@@ -63,6 +63,7 @@ from core.models import (
     FieldTemplate,
     WorkItem,
 )
+from core.services.dynamic_data import decrypt_dynamic_text_data
 
 
 @pytest.fixture
@@ -496,7 +497,8 @@ class TestEventUpdateConflict:
         assert payload["error"] == "invalid"
         assert set(payload["errors"]) == {"dauer"}
         assert payload["errors"]["dauer"][0]["message"] == "Wert darf höchstens 10 sein."
-        assert payload["errors"]["dauer"][0]["code"] == ""
+        # The list on the device only names a field whose error has a code (Refs #3386).
+        assert payload["errors"]["dauer"][0]["code"] == "max_value"
         sample_event.refresh_from_db()
         assert sample_event.data_json == original_data
         assert sample_event.updated_at == original_updated_at
@@ -545,39 +547,30 @@ class TestEventUpdateConflict:
         assert "Wert darf höchstens 10 sein." in body
         assert "Ungültige Eingabe." not in body
 
-    def test_event_update_restricted_range_error_returns_redacted_422_without_write(
+    def test_event_update_keeps_a_restricted_number_outside_its_range(
         self,
         client,
         staff_user,
         event_with_restricted_invalid_number,
     ):
-        """#1936: Unsichtbare Feldfehler werden nur als ``__all__`` gemeldet."""
+        """The person can neither see nor correct the value, so it stays and blocks nothing (Refs #3386)."""
         event, hidden_slug, visible_slug = event_with_restricted_invalid_number
-        original_data = event.data_json.copy()
-        original_updated_at = event.updated_at
-        history_count = EventHistory.objects.filter(event=event).count()
         client.force_login(staff_user)
 
         response = client.post(
             reverse("core:event_update", kwargs={"pk": event.pk}),
             {
-                visible_slug: "darf-nicht-gespeichert-werden",
-                "expected_updated_at": original_updated_at.isoformat(),
+                visible_slug: "Synthetic note",
+                "expected_updated_at": event.updated_at.isoformat(),
             },
             HTTP_ACCEPT="application/json",
         )
 
-        assert response.status_code == 422
-        payload = response.json()
-        assert payload["error"] == "invalid"
-        assert set(payload["errors"]) == {"__all__"}
-        serialized = json.dumps(payload, ensure_ascii=False)
-        assert hidden_slug not in serialized
-        assert "-90071992547409" not in serialized
+        assert response.status_code == 302
+        assert "-90071992547409" not in response.content.decode()
         event.refresh_from_db()
-        assert event.data_json == original_data
-        assert event.updated_at == original_updated_at
-        assert EventHistory.objects.filter(event=event).count() == history_count
+        stored = {slug: str(value) for slug, value in decrypt_dynamic_text_data(event.data_json).items()}
+        assert stored == {hidden_slug: "-90071992547409", visible_slug: "Synthetic note"}
 
     @pytest.mark.parametrize("error_key_kind", ["restricted", "unknown"])
     def test_event_update_redacts_restricted_and_unknown_service_error_json(
@@ -711,9 +704,11 @@ class TestEventUpdateConflict:
         client,
         staff_user,
         event_with_restricted_invalid_number,
+        monkeypatch,
     ):
         """#1936: Gewoehnliches HTMX erhaelt fuer Fachfehler kein Conflict-JSON."""
-        event, _hidden_slug, visible_slug = event_with_restricted_invalid_number
+        event, hidden_slug, visible_slug = event_with_restricted_invalid_number
+        _patch_sensitive_event_validation_error(monkeypatch, hidden_slug, hidden_slug)
         client.force_login(staff_user)
 
         response = client.post(

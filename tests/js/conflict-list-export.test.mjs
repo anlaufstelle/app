@@ -371,6 +371,15 @@ it("names a value by its field, also after the field changed its type", () => {
     ]);
 });
 
+it("names the billable mark and a rejected detail of a task as the person knows them", () => {
+    // Refs #3386: neither the internal input name nor the prefix means anything to them.
+    const component = makeComponent();
+    component._labelBillable = "Billable";
+    expect(component._unavailableField("_is_billable")).toEqual({ key: "_is_billable", text: "Billable" });
+    const rejected = JSON.stringify({ detail_priority: ["max_value"], code: ["invalid"] });
+    expect(component._deadFieldErrors(rejected).map((row) => row.text)).toEqual(["priority (max_value)", "code (invalid)"]);
+});
+
 it("exports the values of a task without the recorded field types", () => {
     const text = makeComponent()._buildNoteText({ code__previous: "desk", _field_types: ["code__previous:text"], title: "Call back" });
     expect(text).toBe("code__previous: desk\ntitle: Call back");

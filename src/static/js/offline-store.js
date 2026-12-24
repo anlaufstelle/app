@@ -627,8 +627,9 @@
 
     // Inputs of a queued form that carry no documentation (Refs #3352).
     const _FORM_CONTROLS = new Set([
-        "csrfmiddlewaretoken", "next", "idempotency_key", "expected_updated_at", "expected_form_state",
+        "csrfmiddlewaretoken", "idempotency_key", "expected_updated_at", "expected_form_state",
         "_autosave_token", "_save_and_new", "_offered_fields",
+        "_removed_fields", "_withheld_fields", "_discarded_fields",
     ]);
 
     /*
@@ -660,10 +661,13 @@
         const params = new URLSearchParams(row.data.body || "");
         for (const name of names) params.delete(name);
         // Without its value the field must not count as emptied, should it be
-        // available again at the next transfer (Refs #3374).
-        const offered = params.getAll("_offered_fields").filter((name) => !names.includes(name));
-        params.delete("_offered_fields");
-        for (const name of offered) params.append("_offered_fields", name);
+        // available again at the next transfer (Refs #3374), and the question of
+        // the page about it is answered (Refs #3386).
+        for (const list of ["_offered_fields", "_withheld_fields"]) {
+            const others = params.getAll(list).filter((name) => !names.includes(name));
+            params.delete(list);
+            for (const name of others) params.append(list, name);
+        }
         const data = { ...row.data, body: params.toString() };
         delete data.unavailableFields;
         return putEncrypted("queue", { ...row, data, localStatus: null, retryAfter: 0, attempts: 0, lastError: "" });

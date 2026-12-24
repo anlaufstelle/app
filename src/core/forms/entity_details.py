@@ -3,18 +3,26 @@
 from typing import cast
 
 from django import forms
-from django.core.exceptions import ValidationError
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.dynamic import DynamicDataForm
 from core.services.compliance import allowed_sensitivities_for_user, user_can_see_document_type
-from core.services.dynamic_data import decrypt_dynamic_text_data, merge_dynamic_data, remove_restricted_fields
+from core.services.dynamic_data import (
+    OFFERED_FIELDS_INPUT,
+    decrypt_dynamic_text_data,
+    merge_dynamic_data,
+    remove_restricted_fields,
+)
 from core.services.entity_details import (
     changes_hidden_source_values,
     detail_input_name,
     visible_stored_details,
 )
+
+#: Code of the note above a form whose errors stand at its additional fields.
+DETAILS_INVALID = "details_invalid"
 
 
 class _DetailForm(DynamicDataForm):
@@ -86,8 +94,18 @@ class EntityDetailsMixin(forms.ModelForm):
         if self.details_preserve:
             return cleaned
         if not self.data_form.is_valid():
-            self.add_error(None, _("Bitte prüfen Sie die zusätzlichen Angaben."))
+            self._note_invalid_details()
         return cleaned
+
+    def _note_invalid_details(self):
+        if not self.has_error(NON_FIELD_ERRORS, DETAILS_INVALID):
+            message = _("Bitte prüfen Sie die zusätzlichen Angaben.")
+            self.add_error(None, ValidationError(message, code=DETAILS_INVALID))
+
+    def add_detail_error(self, slug, error):
+        """Show an error the service found after the form was valid at its additional field."""
+        self.data_form.add_error(slug, error)
+        self._note_invalid_details()
 
     def _changes_hidden_source_values(self):
         """Reject type changes when any stored value is outside the actor's source scope."""
@@ -99,6 +117,10 @@ class EntityDetailsMixin(forms.ModelForm):
             visible_old_data=self.details_visible_old_data,
         )
 
+    def _offered_inputs(self):
+        getlist = getattr(self.data, "getlist", None)
+        return getlist(OFFERED_FIELDS_INPUT) if getlist else []
+
     def dynamic_payload(self):
         """Keep absent offline details unchanged; merge only validated online input."""
         if self._changes_hidden_source_values():
@@ -109,8 +131,10 @@ class EntityDetailsMixin(forms.ModelForm):
             return {"data_json": {}}
         values = dict(self.data_form.cleaned_data)
         if self.details_old_type_id != self.details_type.pk:
+            # A browser leaves an unset checkbox or selection out; if the page offered it, the person emptied it.
+            answered = {*self.data, *self._offered_inputs()}
             for slug in self.data_form.fields:
-                if self.data_form.add_prefix(slug) not in self.data and slug in self.details_visible_old_data:
+                if self.data_form.add_prefix(slug) not in answered and slug in self.details_visible_old_data:
                     values[slug] = self.details_visible_old_data[slug]
         return {
             "data_json": merge_dynamic_data(

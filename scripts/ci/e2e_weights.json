@@ -230,7 +230,8 @@
     "fallback": {
       "seconds_per_test": 2.7805,
       "test_counts": {
-        "test_offline_other_account_journey.py": 2
+        "test_offline_other_account_journey.py": 2,
+        "test_removed_fields.py": 13
       }
     }
   }

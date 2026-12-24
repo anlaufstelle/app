@@ -20,6 +20,7 @@ from core.services.events import (
     soft_delete_event,
     update_event,
 )
+from core.services.file_vault import safe_decrypt
 
 
 @pytest.mark.django_db
@@ -653,8 +654,8 @@ class TestEventUpdateView:
             action=EventHistory.Action.UPDATE,
         ).exists()
 
-    def test_event_update_html_redirects_for_preserved_invalid_hidden_number(self, client, staff_user, facility):
-        """Hidden field errors retain permitted drafts with a generic error."""
+    def test_event_update_keeps_a_hidden_number_outside_its_range(self, client, staff_user, facility):
+        """A value the person can neither see nor correct does not block the edit (Refs #3386)."""
         document_type = DocumentType.objects.create(
             facility=facility,
             name="Beratung mit geschützter Zahl",
@@ -683,8 +684,7 @@ class TestEventUpdateView:
         )
         # Historische Klartextwerte koennen den heutigen HIGH=>verschlüsselt-
         # Backstop umgehen. Beim normalen Update bleibt das Feld für STAFF
-        # verborgen, wird aber vom Merge wieder eingesetzt und service-seitig
-        # gegen die nachträglich gesetzte Untergrenze validiert.
+        # verborgen und wird vom Merge unverändert wieder eingesetzt.
         Event.objects.filter(pk=event.pk).update(data_json={hidden_number.slug: -1, visible_text.slug: "vorher"})
 
         client.force_login(staff_user)
@@ -693,13 +693,10 @@ class TestEventUpdateView:
             {visible_text.slug: "nachher"},
         )
 
-        assert response.status_code == 200
-        assert not response.has_header("Location")
-        assert response.context["edit_notices"] == ["Ungültige Eingabe."]
-        assert "Wert muss mindestens 0 sein." not in response.content.decode()
-        assert response.context["data_form"][visible_text.slug].value() == "nachher"
+        assert response.status_code == 302
         event.refresh_from_db()
-        assert event.data_json == {hidden_number.slug: -1, visible_text.slug: "vorher"}
+        assert event.data_json[visible_text.slug] == "nachher"
+        assert str(safe_decrypt(event.data_json[hidden_number.slug])) == "-1"
 
 
 @pytest.fixture

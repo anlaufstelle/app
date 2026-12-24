@@ -1,5 +1,7 @@
 """Shared edit workflow for cases and people."""
 
+from copy import copy
+
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -20,6 +22,7 @@ from core.services.attachments import (
 from core.services.client.restriction import PROCESSING_RESTRICTED_MESSAGE
 from core.services.dynamic_data import decrypt_dynamic_text_data, file_marker_slugs, merge_dynamic_data
 from core.services.events import split_file_and_text_data
+from core.services.submitted_values import ValuesNotStoredError
 from core.views._dynamic_errors import add_dynamic_service_errors
 from core.views._edit_errors import (
     edit_error_context,
@@ -27,7 +30,9 @@ from core.views._edit_errors import (
     is_version_conflict,
     refresh_edit_visibility,
 )
+from core.views._json_contracts import submitted_values
 from core.views._owner_dynamic_fields import _file_field_slugs, _lock_invisible_document_type, _values_at_risk
+from core.views._removed_fields import ask_about_removed_fields
 from core.views.mixins import htmx_absage
 from core.views.utils import refuse_held_form, refuse_read_only_form
 
@@ -108,6 +113,7 @@ class OwnerUpdateView(View):
         # ModelForm validation mutates its instance. Snapshot the stored values first.
         old_data = dict(owner.data_json or {})
         old_type_id = owner.document_type_id
+        stored_owner = copy(owner)
         update_options = self.update_options(request, owner)
         form = self.owner_form(request, owner, data=request.POST)
         type_locked = _lock_invisible_document_type(request, owner, form)
@@ -129,6 +135,8 @@ class OwnerUpdateView(View):
                     existing_file_slugs=file_marker_slugs(old_data),
                 )
             )
+            submitted = submitted_values(request, data_form, controls=form.fields)
+            ask_about_removed_fields(request, data_form, submitted, record=stored_owner)
             return self.render_edit(
                 request, owner, form, data_form, type_locked=type_locked, submitted_data=submitted_data
             )
@@ -137,23 +145,22 @@ class OwnerUpdateView(View):
         doc_type = None if type_locked else fields.get("document_type")
         type_switched = not type_locked and (doc_type.pk if doc_type is not None else None) != old_type_id
         discard_files = file_vault_enabled and type_switched
-        data_form = None
-        restricted = []
-        file_fields = {}
-        if not type_locked:
-            data_form, restricted = self.dynamic_form(
-                request,
-                doc_type,
-                data=request.POST,
-                files=request.FILES,
-                initial_data=decrypt_dynamic_text_data(old_data),
-                existing_file_slugs=file_marker_slugs(old_data),
+        # Without the type the form has no field, but it still asks about what the page sent.
+        data_form, restricted = self.dynamic_form(
+            request,
+            doc_type,
+            data=request.POST,
+            files=request.FILES,
+            initial_data=decrypt_dynamic_text_data(old_data),
+            existing_file_slugs=file_marker_slugs(old_data),
+        )
+        submitted = submitted_values(request, data_form, controls=form.fields)
+        restricted += ask_about_removed_fields(request, data_form, submitted, record=stored_owner)
+        if not data_form.is_valid():
+            return self.render_edit(
+                request, owner, form, data_form, type_locked=type_locked, submitted_data=submitted_data
             )
-            if not data_form.is_valid():
-                return self.render_edit(
-                    request, owner, form, data_form, type_locked=type_locked, submitted_data=submitted_data
-                )
-            file_fields, text_data = split_file_and_text_data(data_form.cleaned_data)
+        file_fields, text_data = split_file_and_text_data(data_form.cleaned_data)
 
         committed = False
         staged_all = []
@@ -192,7 +199,7 @@ class OwnerUpdateView(View):
                 if discard_files:
                     self.lock_before_discard(owner, fields)
                     discard_type_switch_file_chains(owner, request.user)
-                owner = self.update_owner(owner, request.user, **update_options, **fields)
+                owner = self.update_owner(owner, request.user, submitted=submitted, **update_options, **fields)
                 if doc_type is not None:
                     apply_attachment_changes(
                         owner,
@@ -204,6 +211,8 @@ class OwnerUpdateView(View):
                         staged_by_key=staged_by_key,
                     )
             committed = True
+        except ValuesNotStoredError as refusal:
+            return self.values_not_stored(request, form, data_form, submitted, stored_owner, refusal)
         except ValidationError as error:
             return self.rejected_edit(request, owner, form, data_form, restricted, error)
         finally:
@@ -213,6 +222,22 @@ class OwnerUpdateView(View):
 
         messages.success(request, self.success_message)
         return redirect(self.detail_url_name, pk=owner.pk)
+
+    def values_not_stored(self, request, form, data_form, submitted, stored_owner, refusal):
+        """Ask about fields that went away while the edit was saved (Refs #3386)."""
+        current = self.get_owner(request, stored_owner.pk)
+        type_locked = _lock_invisible_document_type(request, current, self.owner_form(request, current))
+        if type_locked:
+            form.fields.pop("document_type", None)
+        ask_about_removed_fields(request, data_form, submitted, record=stored_owner, refused=refusal.names)
+        return self.render_edit(
+            request,
+            current,
+            form,
+            data_form,
+            type_locked=type_locked,
+            submitted_data=(stored_owner.data_json or {}, stored_owner.document_type_id),
+        )
 
     def rejected_edit(self, request, owner, form, data_form, restricted, error):
         response = self.unavailable_redirect(owner)

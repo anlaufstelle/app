@@ -369,6 +369,10 @@ class DynamicDataForm(forms.Form):
         self.stored_values: dict[str, Any] | None = initial_data
         #: Fields the opened page did not offer and that are only asked for if required.
         self.unanswered_fields: set[str] = set()
+        #: The question about submitted values without a field, and the fields that are back
+        #: and required; both set by ``ask_about_removed_fields`` (Refs #3386).
+        self.removed_fields: Any = None
+        self.required_again: set[str] = set()
         # M0/P4 (Refs #1056): slug -> FieldGroup | None. Aus dem select_related
         # unten (kein Extra-Query). ``grouped_fields`` liest daraus die Gruppe je
         # Feld — auch nachdem ``remove_restricted_fields`` (#774) Felder entfernt.
@@ -442,7 +446,13 @@ class DynamicDataForm(forms.Form):
     @property
     def offered_inputs(self) -> list[str]:
         """What the page states as offered (``OFFERED_FIELDS_INPUT``, Refs #3374)."""
-        return [self.add_prefix(name) for name in self.dynamic_field_names]
+        removed = self.removed_fields.names if self.removed_fields else []
+        return [self.add_prefix(name) for name in self.dynamic_field_names] + removed
+
+    @property
+    def input_types(self) -> dict[str, str]:
+        """The field type behind each input this form reads."""
+        return {self.add_prefix(name): self._field_templates[name].field_type for name in self.dynamic_field_names}
 
     def _field_assignments(self, document_type):
         return block_ordered_dtf_queryset(document_type)
@@ -643,6 +653,13 @@ class DynamicDataForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean() or {}
+        if self.removed_fields and self.removed_fields.is_open:
+            self.add_error(
+                None, forms.ValidationError(_("Bitte prüfen Sie die entfallenen Felder."), code="field_unavailable")
+            )
+        for name in self.required_again:
+            message = _("Dieses Feld ist wieder verfügbar und muss ausgefüllt sein. Bitte prüfen Sie Ihre Angabe.")
+            self.add_error(name, forms.ValidationError(message, code="field_available_again"))
         if not self.file_vault_enabled and self.files:
             raise forms.ValidationError(FILE_VAULT_DISABLED)
         # P7 C-2 (Refs #1730): die Conditional-Required-Pruefung braucht KEIN

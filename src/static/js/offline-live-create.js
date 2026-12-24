@@ -106,11 +106,14 @@
     }
 
     // What the offline form records too: a field can change its type before the transfer.
-    function addFieldTypes(form, data) {
+    function fieldTypes(form, data) {
+        const types = {};
         for (const name of new Set(data.keys())) {
             const input = form.querySelector(`[name="${CSS.escape(name)}"]`);
-            if (input) data.append("_field_types", name + ":" + fieldType(input));
+            // A removed field sends its value hidden, which says nothing about its type.
+            if (input && !input.hasAttribute("data-removed-value")) types[name] = fieldType(input);
         }
+        return types;
     }
 
     async function save(form, data, state, fingerprint, saveAndContinue) {
@@ -120,7 +123,9 @@
         data.delete("csrfmiddlewaretoken");
         data.delete("client");
         data.delete("_save_and_new");
-        data.delete("_offered_fields");
+        for (const list of ["_offered_fields", "_removed_fields", "_withheld_fields", "_discarded_fields"]) {
+            data.delete(list);
+        }
 
         const focused = document.activeElement;
         const locked = formParts(form).filter(part => !part.hasAttribute("inert"));
@@ -139,10 +144,13 @@
                     ...(draft ? {confirmedDraft: draft.confirmedDraft} : {}),
                 };
                 for (const key of ["document_type", "occurred_at", "occurred_at_fold", "case"]) data.delete(key);
+                options.fieldTypes = fieldTypes(form, data);
                 record = await window.offlineEdit.markEventNew(client, type, takeFormData(data), options);
             } else {
                 // Only a document type brings fields whose type can change.
-                if (type) addFieldTypes(form, data);
+                for (const [name, kind] of type ? Object.entries(fieldTypes(form, data)) : []) {
+                    data.append("_field_types", name + ":" + kind);
+                }
                 record = await window.offlineEdit.markWorkItemNew(client, takeFormData(data));
             }
             state.pk = record?.pk;

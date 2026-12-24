@@ -144,6 +144,21 @@ describe("isAmbiguousWallClock", () => {
         expect(component.saved).toBe(true);
     });
 
+    it("records the types of the fields beside the values", async () => {
+        const component = eventCreateFactory();
+        component.$el = document.createElement("form");
+        component.documentTypes = [{ pk: "doctype-1", fields: [{ slug: "flag", name: "Flag", field_type: "boolean" }] }];
+        component._findDocType = (pk) => component.documentTypes.find((type) => type.pk === pk);
+        component.createDocTypePk = "doctype-1";
+        component.onCreateDocTypeChange();
+        component.createOccurredAt = "2026-10-25T03:30";
+        window.offlineEdit = { markEventNew: vi.fn(async () => ({})) };
+
+        await component.saveCreate();
+
+        expect({ ...window.offlineEdit.markEventNew.mock.calls[0][3].fieldTypes }).toEqual({ flag: "boolean" });
+    });
+
     it("acknowledges only the currently visible local submission", () => {
         const component = eventCreateFactory();
         component.lastSavedPk = "entry";

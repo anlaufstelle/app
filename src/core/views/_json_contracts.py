@@ -22,24 +22,51 @@ Inline-``accept = (...).lower(); if "application/json" in accept: …`` wird
 in diesem Task neu.
 """
 
+import re
+
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.http import JsonResponse
 from django.utils.translation import gettext_lazy as _
 
+from core.forms.entity_details import DETAILS_INVALID
 from core.services.dynamic_data import OFFERED_FIELDS_INPUT
 from core.services.submitted_values import CHECKED, SubmittedValue
+from core.services.system.field_types import (
+    BOOLEAN,
+    DATE,
+    FIELD_TYPE_REGISTRY,
+    LINK,
+    MULTI_SELECT,
+    NUMBER,
+    SELECT,
+    TEXT,
+    TEXTAREA,
+    TIME,
+)
+
+#: What a page with the question about removed fields sends beside their values
+#: (Refs #3386): the fields it asks about, those whose value it does not show, and
+#: those the person agrees to save without.
+REMOVED_FIELDS_INPUT = "_removed_fields"
+WITHHELD_FIELDS_INPUT = "_withheld_fields"
+DISCARDED_FIELDS_INPUT = "_discarded_fields"
+#: A device names the type each value was entered in as "<input>:<type>" (Refs #3350).
+FIELD_TYPES_INPUT = "_field_types"
 
 #: Inputs any queued form can carry beside its fields (Refs #3352). A new hidden
 #: input belongs here or in the list of its view, otherwise its transfer is refused.
 TRANSPORT_INPUTS = frozenset(
     {
         "csrfmiddlewaretoken",
-        "next",
         "idempotency_key",
         "expected_updated_at",
         "expected_form_state",
         OFFERED_FIELDS_INPUT,
+        REMOVED_FIELDS_INPUT,
+        WITHHELD_FIELDS_INPUT,
+        DISCARDED_FIELDS_INPUT,
+        FIELD_TYPES_INPUT,
     }
 )
 _ATTACHMENT_REMOVE_SUFFIX = "__remove"
@@ -89,39 +116,116 @@ def _invalid_form_response(form):
     under the ``"__all__"`` key. No resource-specific shape here (unlike
     :func:`_conflict_response`'s ``server_state``) — form errors are already
     uniform across Event/WorkItem forms.
+
+    A task keeps its additional fields in a form of their own. The answer names
+    them under the submitted names instead of the note above the form (Refs #3386).
     """
-    return JsonResponse(
-        {"error": "invalid", "errors": form.errors.get_json_data()},
-        status=422,
-    )
+    errors = form.errors.get_json_data()
+    details = getattr(form, "data_form", None)
+    if details is not None and details.errors:
+        notes = [item for item in errors.pop(NON_FIELD_ERRORS, []) if item["code"] != DETAILS_INVALID]
+        for name, items in details.errors.get_json_data().items():
+            if name == NON_FIELD_ERRORS:
+                notes += items
+            else:
+                errors[details.add_prefix(name)] = items
+        if notes:
+            errors[NON_FIELD_ERRORS] = notes
+    return JsonResponse({"error": "invalid", "errors": errors}, status=422)
 
 
 def submitted_values(request, data_form, *, controls=()) -> tuple[SubmittedValue, ...]:
-    """List the filled inputs of a raw JSON request beside its ``controls`` (Refs #3352).
+    """List what the person entered into the fields of a request (Refs #3352, #3386).
 
-    Returns nothing for any other caller: only a device deletes its copy after
-    the answer. Empty text, blanks and an unset checkbox (``false``) carry no
-    input. An input counts as read only if ``data_form`` takes over all of it; a
-    field that was recreated with another type can keep its key and still drop
-    the value.
+    A device sends every input it stored, so each one beside the ``controls`` counts;
+    its copy is deleted after the answer. A page names the fields it offered, and only
+    these count. Without that list the page is older than it, and nothing is known.
+
+    An input counts as read only if ``data_form`` takes over all of it; a field that
+    was recreated with another type can keep its key and still drop the value. A field
+    that came with nothing filled in is listed as emptied. What the person agreed to
+    save without is left out; the agreement of a page does not reach a later transfer
+    from the device, which asks again.
     """
-    if not _wants_raw_json_response(request):
-        return ()
+    post, from_device = request.POST, _wants_raw_json_response(request)
     fields = {data_form.add_prefix(slug): field for slug, field in data_form.fields.items()}
     controls = TRANSPORT_INPUTS | set(controls)
-    submitted = []
-    for name, raw in request.POST.lists():
-        values = tuple(value for value in raw if value.strip() not in ("", "false"))
-        if not values or (name in controls and name not in fields):
-            continue
+    agreed = set() if from_device else discarded_fields(request)
+    offered = {name for name in post.getlist(OFFERED_FIELDS_INPUT) if name and name not in agreed}
+    entered_as = _recorded_types(request) if from_device else {}
+    taken_as = data_form.input_types if entered_as else {}
+
+    def counts(name, owner):
+        return (name in fields or name not in controls) and (from_device or owner in offered)
+
+    submitted, empty = [], {name for name in offered if counts(name, name)}
+    for name, raw in post.lists():
         owner = name.removeprefix(_ATTACHMENT_REMOVE_PREFIX).removesuffix(_ATTACHMENT_REMOVE_SUFFIX)
-        read = _reads_text(fields.get(name), raw, values) if owner == name else owner in fields
-        submitted.append(SubmittedValue(name, owner, values, read))
+        if not counts(name, owner):
+            continue
+        field, source = fields.get(name), entered_as.get(name)
+        values = tuple(value for value in raw if value.strip())
+        # A device sends "false" for an unset checkbox. Without a type it can also be a text.
+        unset = from_device and source in (None, BOOLEAN) and {value.strip() for value in values} == {"false"}
+        if not values or (unset and (isinstance(field, forms.BooleanField) or (source and field is None))):
+            empty.add(name)
+            continue
+        read = _reads_text(field, raw, values) if owner == name else owner in fields
+        if source and name in taken_as:
+            read = read and _carries(values, source, taken_as[name])
+        submitted.append(SubmittedValue(name, owner, values, read, unset=unset and field is None))
     for name in request.FILES:
         owner = name.partition(_ATTACHMENT_REPLACE_INFIX)[0]
-        read = isinstance(fields.get(owner), forms.FileField) and name in data_form.files
-        submitted.append(SubmittedValue(name, owner, (), read))
+        if counts(name, owner):
+            read = isinstance(fields.get(owner), forms.FileField) and name in data_form.files
+            submitted.append(SubmittedValue(name, owner, (), read))
+    filled = {item.field for item in submitted}
+    # The page did not show these values again, so it cannot send them; the question is still open.
+    withheld = set(post.getlist(WITHHELD_FIELDS_INPUT)) - set(post.getlist(DISCARDED_FIELDS_INPUT)) - filled
+    submitted += [
+        SubmittedValue(name, name, (), False) for name in post.getlist(WITHHELD_FIELDS_INPUT) if name in withheld
+    ]
+    submitted += [SubmittedValue(name, name, (), True, emptied=True) for name in sorted(empty - filled - withheld)]
     return tuple(submitted)
+
+
+def discarded_fields(request) -> set[str]:
+    """The fields a page asked about and the person agreed to save without."""
+    return set(request.POST.getlist(DISCARDED_FIELDS_INPUT)) & set(request.POST.getlist(REMOVED_FIELDS_INPUT))
+
+
+def _recorded_types(request) -> dict[str, str]:
+    """The type each value was entered in; an unknown type leaves the plain reading of the form in place."""
+    recorded = (item.rpartition(":")[::2] for item in request.POST.getlist(FIELD_TYPES_INPUT))
+    return {name: field_type for name, field_type in recorded if field_type in FIELD_TYPE_REGISTRY}
+
+
+_PLAIN_TYPES = frozenset({TEXT, TEXTAREA, LINK, NUMBER, DATE, TIME})
+#: How the special fields write their own values; the form checks the rest.
+_WRITTEN_BY = {
+    LINK: re.compile(r"https?://\S+", re.IGNORECASE),
+    NUMBER: re.compile(r"0|-?[1-9][0-9]*"),
+    DATE: re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}"),
+    TIME: re.compile(r"[0-9]{2}:[0-9]{2}(:[0-9]{2})?"),
+}
+
+
+def _carries(values, source, target) -> bool:
+    """Whether a field of type ``target`` stores a value entered as ``source`` unchanged.
+
+    A field can change its type while an entry waits on a device. The form would then
+    store a tick as the text "true" or drop a leading zero, and the device would delete
+    its copy (Refs #3350). Mirrors ``carriesValue`` in offline-form-fields.js.
+    """
+    if source == target or {source, target} == {SELECT, MULTI_SELECT}:
+        return True
+    if not {source, target} <= _PLAIN_TYPES:
+        return False
+    if target == TEXTAREA:
+        return True
+    if target == TEXT:
+        return not any("\n" in value or "\r" in value for value in values)
+    return source in (TEXT, TEXTAREA) and all(_WRITTEN_BY[target].fullmatch(value) for value in values)
 
 
 def _reads_text(field, raw, values) -> bool:
