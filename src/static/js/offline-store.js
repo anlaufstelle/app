@@ -290,12 +290,18 @@
         // it the next request fetches the copy in full instead of hearing 304.
         // Returns the person of the entry ("" without one).
         let clientPk = "";
-        await db.transaction("rw", db.events, db.clients, async () => {
-            const row = await db.events.get(pk);
+        try {
+            await db.transaction("rw", db.events, db.clients, async () => {
+                const row = await db.events.get(pk);
+                await db.events.delete(pk);
+                clientPk = (row && row.clientPk) || "";
+                if (clientPk) await db.clients.update(clientPk, { etag: null });
+            });
+        } catch (_e) {
+            // A device without free storage cannot change the person copy, but
+            // it can still delete: the entry goes and the ETag stays.
             await db.events.delete(pk);
-            clientPk = (row && row.clientPk) || "";
-            if (clientPk) await db.clients.update(clientPk, { etag: null });
-        });
+        }
         return clientPk;
     }
 

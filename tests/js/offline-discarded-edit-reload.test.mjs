@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-    closeBrowser, HOUR, mount, ONLY_VISIBLE, openPage, PERSON, personCopy, reply, resetBrowser,
+    closeBrowser, fillStorage, HOUR, mount, ONLY_VISIBLE, openPage, PERSON, personCopy, reply, resetBrowser,
 } from "./_offline_tabs.mjs";
 
 const EVENT = "22222222-2222-4222-8222-222222222222";
@@ -77,6 +77,31 @@ describe.each(REFUSALS)("an edit refused with HTTP $status and discarded", (refu
         await list.discardDeadEvent(EVENT);
         await vi.waitFor(async () => expect((await notes(w))[EVENT]).toBe("server"), { timeout: 1500 }).catch(() => {});
         expect(await notes(w)).toEqual({ [EVENT]: "server", [OTHER_EVENT]: "unsent" });
+    });
+});
+
+// Dropping the ETag of the person copy is a write. Where it cannot be stored,
+// the entry goes all the same: it must not wait to be sent or discarded again.
+describe("on a device without free storage", () => {
+    const unsent = async (w) => (await w.offlineStore.db.events.toArray())
+        .filter((row) => row.localStatus && row.localStatus !== "clean").map((row) => row.pk);
+
+    it("a discarded edit goes and other drafts stay", async () => {
+        const w = await openPage("/offline/conflicts/");
+        await refusedEdit(w, REFUSALS[0]);
+        const free = fillStorage(w);
+        await w.offlineStore.discardDeadEvent(EVENT);
+        free();
+        expect(await unsent(w)).toEqual([OTHER_EVENT]);
+    });
+
+    it("an edit the server took goes after it was sent", async () => {
+        const w = await openPage("/offline/conflicts/");
+        await refusedEdit(w, REFUSALS[0]);
+        const free = fillStorage(w);
+        expect(await w.offlineStore.clearOfflineEdit(OTHER_EVENT)).toBe(PERSON);
+        free();
+        expect(await unsent(w)).toEqual([EVENT]);
     });
 });
 
