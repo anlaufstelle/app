@@ -284,6 +284,24 @@ def test_printed_shift_leaves_out_that_it_is_running(client, staff_user, early_s
     assert paper == screen.removesuffix(" · läuft")
 
 
+@pytest.mark.parametrize(
+    ("name", "control"),
+    [
+        ("core:zeitstrom", "zeitstrom-create-event"),
+        ("core:zeitstrom", "zeitstrom-create-menu"),
+        ("core:offline_zeitstrom_shell", "zeitstrom-create-event"),
+    ],
+)
+def test_create_controls_do_not_print(client, staff_user, monkeypatch, name, control):
+    """Online and offline, "Kontakt dokumentieren" and the "Neu" menu stay on screen and off paper (Refs #3368)."""
+    root, cascade = open_page(client, staff_user, name, {})
+    button = find(root, "data-testid", control)
+    monkeypatch.setattr(layout, "MEDIUM", "screen")
+    assert cascade.rendered(button, 1280)
+    monkeypatch.setattr(layout, "MEDIUM", "print")
+    assert not [width for width in (390, *PAPER, 1280) if cascade.rendered(button, width)]
+
+
 # --- filters and links to create records -------------------------------------
 
 
