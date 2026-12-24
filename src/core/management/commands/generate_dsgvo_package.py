@@ -82,7 +82,8 @@ def _write_package(output_dir: Path, facility: Facility, documents: list[tuple[s
     If a name is already taken, the run fails with an ``OSError``. On Linux
     the renaming replaces an empty directory of the same name. The hidden
     ``.partial`` directory stays behind if the process is killed, or if a run
-    fails and its cleanup fails as well.
+    fails and its cleanup fails as well. A failed run also leaves the output
+    directory and the parents it created, and no later run removes any of this.
     """
     short_name = slugify(facility.name)[:50].strip("-") or "facility"
     created_at = timezone.now().astimezone(UTC).strftime("%Y%m%dT%H%M%S%fZ")

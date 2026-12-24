@@ -88,6 +88,7 @@ from core.services.events.tally import TALLY_FIELD_PREFIX
 from core.services.events.update_workflow import EventUpdateInput, removal_actions, update_event_with_attachments
 from core.services.scoping import get_scoped_object
 from core.services.submitted_values import BILLABLE_INPUT, SubmittedValue, ValuesNotStoredError
+from core.services.zeitstrom_display import format_shift_window
 from core.services.zeitstrom_filters import zeitstrom_filter_state
 from core.utils.formatting import isoformat_or_none
 from core.utils.ratelimit import ratelimit
@@ -969,9 +970,57 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         response["HX-Trigger-After-Swap"] = "zeitstrom-changed"
         return response
 
-    @staticmethod
-    def _full_form_response(request, context):
-        return render(request, "core/zeitstrom/tally_form.html", context)
+    @classmethod
+    def _form_response(cls, request, eligibility, form, idempotency_key, live_context, *, request_is_live=True):
+        """Render the number form for the running shift, as a dialog for HTMX and as a page otherwise.
+
+        *request_is_live* is false for numbers typed for another shift: they come back with the running one,
+        and nothing is counted before the form is sent again (Refs #3355).
+        """
+        params = request.POST if request.method == "POST" else request.GET
+        document_type = eligibility.document_type
+        filter_state = cls._filter_state(params, live_context, request_is_live=request_is_live)
+        tally_next = cls._tally_next(params, filter_state, request_is_live=request_is_live)
+        tally_context = cls._tally_context_values(live_context)
+        context = {
+            "document_type": document_type,
+            "tally_form": form,
+            "idempotency_key": idempotency_key,
+            "tally_filter_state": filter_state,
+            "tally_context": tally_context,
+            "tally_next": tally_next,
+            "tally_increment_url": cls._tally_increment_url(
+                document_type, filter_state, tally_next, idempotency_key, tally_context=tally_context
+            ),
+            "tally_shift": live_context,
+            "tally_shift_window": format_shift_window(live_context.window_start, live_context.window_end),
+            "tally_shift_changed": not request_is_live,
+        }
+        if not request.headers.get("HX-Request"):
+            return render(request, "core/zeitstrom/tally_form.html", context)
+        response = render(request, "core/zeitstrom/partials/tally_inline_form.html", context)
+        if request.headers.get("HX-Target") == f"tally-row-{document_type.pk}":
+            response["HX-Retarget"] = "#tally-number-form-slot"
+            response["HX-Reswap"] = "innerHTML"
+        return response
+
+    def _other_shift_response(self, request, idempotency_key, live_context):
+        """Answer an entry for a shift that no longer runs or has other times; nothing is counted.
+
+        The number form comes back with its values. A tile has no form to give back, and the offline replay
+        needs the status.
+        """
+        from_a_tile = request.headers.get("HX-Target") == f"tally-row-{request.POST.get('document_type')}"
+        if not from_a_tile and not _wants_raw_json_response(request):
+            eligibility, message = self._resolve_document_type(request, request.POST)
+            if message is None and eligibility.required_fields:
+                form = TallyDataForm(request.POST, eligibility=eligibility)
+                return self._form_response(
+                    request, eligibility, form, idempotency_key, live_context, request_is_live=False
+                )
+        return self._document_type_error_response(
+            request, str(_("Anonyme Kontakte im aktuellen Zeitfenster")), request.POST
+        )
 
     @staticmethod
     def _request_matches_live_context(request, params, live_context, *, now=None):
@@ -1046,33 +1095,19 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
         eligibility, message = self._resolve_document_type(request, request.GET)
         if message is not None:
             return self._document_type_error_response(request, message, request.GET)
-        doc_type = eligibility.document_type
-        required_fields = eligibility.required_fields
-        if not required_fields:
+        if not eligibility.required_fields:
             return self._document_type_error_response(
                 request, str(_("Dieser Dokumentationstyp benötigt keine Wert-Eingabe.")), request.GET
             )
 
         idempotency_key = normalize_idempotency_key(request.GET.get("idempotency_key"))
-
-        context = {
-            "document_type": doc_type,
-            "tally_form": TallyDataForm(eligibility=eligibility),
-            "idempotency_key": idempotency_key or new_tally_idempotency_key(),
-            "tally_filter_state": self._filter_state(request.GET, live_context, request_is_live=True),
-            "tally_context": self._tally_context_values(live_context),
-            "tally_next": self._tally_next(request.GET, {}, request_is_live=True),
-        }
-        context["tally_increment_url"] = self._tally_increment_url(
-            doc_type,
-            context["tally_filter_state"],
-            context["tally_next"],
-            context["idempotency_key"],
-            tally_context=context["tally_context"],
+        return self._form_response(
+            request,
+            eligibility,
+            TallyDataForm(eligibility=eligibility),
+            idempotency_key or new_tally_idempotency_key(),
+            live_context,
         )
-        if request.headers.get("HX-Request"):
-            return render(request, "core/zeitstrom/partials/tally_inline_form.html", context)
-        return self._full_form_response(request, context)
 
     @transaction.atomic
     def post(self, request):
@@ -1130,9 +1165,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                 return _idempotency_mismatch_response()
             return self._success_response(request, facility, existing, live_context, request_is_live=request_is_live)
         if not request_is_live:
-            return self._document_type_error_response(
-                request, str(_("Anonyme Kontakte im aktuellen Zeitfenster")), request.POST
-            )
+            return self._other_shift_response(request, idempotency_key, live_context)
         # Keep the accepted choices and field permissions stable through the write.
         lock_dynamic_protection(facility.pk)
         eligibility, message = self._resolve_document_type(request, request.POST)
@@ -1149,28 +1182,7 @@ class TallyIncrementView(AssistantOrAboveRequiredMixin, View):
                     return _invalid_form_response(tally_form)
                 if not required_fields:
                     return self._document_type_error_response(request, tally_form.non_field_errors()[0], request.POST)
-                context = {
-                    "document_type": doc_type,
-                    "tally_form": tally_form,
-                    "idempotency_key": idempotency_key,
-                    "tally_filter_state": self._filter_state(request.POST, live_context, request_is_live=True),
-                    "tally_context": self._tally_context_values(live_context),
-                    "tally_next": self._tally_next(request.POST, {}, request_is_live=True),
-                }
-                context["tally_increment_url"] = self._tally_increment_url(
-                    doc_type,
-                    context["tally_filter_state"],
-                    context["tally_next"],
-                    context["idempotency_key"],
-                    tally_context=context["tally_context"],
-                )
-                if request.headers.get("HX-Request"):
-                    response = render(request, "core/zeitstrom/partials/tally_inline_form.html", context)
-                    if request.headers.get("HX-Target") == f"tally-row-{doc_type.pk}":
-                        response["HX-Retarget"] = "#tally-number-form-slot"
-                        response["HX-Reswap"] = "innerHTML"
-                    return response
-                return self._full_form_response(request, context)
+                return self._form_response(request, eligibility, tally_form, idempotency_key, live_context)
             data_json = tally_form.cleaned_data
 
         try:

@@ -17,6 +17,7 @@ from unittest.mock import patch
 import pytest
 from django.conf import settings as django_settings
 from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.exceptions import SessionInterrupted
 from django.contrib.sessions.models import Session
 from django.db import DEFAULT_DB_ALIAS, InterfaceError, OperationalError, connections
 from django.http import HttpResponse
@@ -179,6 +180,55 @@ class TestSessionCookieInvariants:
         next_response = _stale_client(key).get("/clients/")
         assert next_response.status_code == 302
         assert next_response.wsgi_request.user.is_anonymous
+
+
+class TestSessionDeletedBeforeTheAnswer:
+    """A session deleted while the request ran (Refs #3356).
+
+    Only a signed-in key this request wrote itself keeps the view's answer;
+    every other deleted session keeps Django's ``SessionInterrupted``.
+    """
+
+    @staticmethod
+    def _request(key=None):
+        cookie = {"HTTP_COOKIE": f"{SESSION_COOKIE}={key}"} if key else {}
+        request = RequestFactory().post("/password-change/", **cookie)
+        middleware = DemoSessionMiddleware(lambda request: HttpResponse())
+        middleware.process_request(request)
+        return middleware, request
+
+    def test_a_new_signed_in_key_keeps_the_answer_without_a_cookie(self, signed_in_client, staff_user):
+        old_key = signed_in_client.session.session_key
+        middleware, request = self._request(old_key)
+        request.session.cycle_key()
+        new_key = request.session.session_key
+        Session.objects.filter(pk=new_key).delete()
+
+        response = middleware.process_response(request, HttpResponse("Changed", status=204))
+
+        assert (response.status_code, response.content) == (204, b"Changed")
+        assert SESSION_COOKIE not in response.cookies
+        assert "Cookie" in response.get("Vary", "")
+        assert not Session.objects.filter(pk__in=[old_key, new_key]).exists()
+
+    def test_a_new_anonymous_key_still_raises(self):
+        middleware, request = self._request()
+        request.session["link_token"] = "handover"
+        request.session.save()
+        Session.objects.filter(pk=request.session.session_key).delete()
+        request.session["link_token"] = "changed"
+
+        with pytest.raises(SessionInterrupted):
+            middleware.process_response(request, HttpResponse())
+
+    def test_an_anonymous_key_from_the_cookie_still_raises(self, anonymous_session_client):
+        key = anonymous_session_client.cookies[SESSION_COOKIE].value
+        middleware, request = self._request(key)
+        request.session["link_token"] = "changed"
+        Session.objects.filter(pk=key).delete()
+
+        with pytest.raises(SessionInterrupted):
+            middleware.process_response(request, HttpResponse())
 
 
 @pytest.fixture

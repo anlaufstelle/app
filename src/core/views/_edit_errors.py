@@ -8,7 +8,7 @@ from django.utils.translation import gettext_lazy as _
 
 from core.services.attachments import replace_upload_key
 from core.services.conditions import is_empty
-from core.services.dynamic_data import remove_restricted_fields
+from core.services.dynamic_data import format_dynamic_display_value, remove_restricted_fields
 from core.views._dynamic_errors import add_dynamic_service_errors
 
 
@@ -41,6 +41,9 @@ def _display_value(bound_field):
             return "; ".join(f"{entry['filename']} ({entry['size']})" for entry in attachments)
         existing = getattr(bound_field.form, "_existing_file_slugs", ())
         return str(_("Datei vorhanden")) if value or bound_field.name in existing else "—"
+    if isinstance(bound_field.field, forms.BooleanField) and value not in (None, ""):
+        template = getattr(bound_field.form, "_field_templates", {}).get(bound_field.name)
+        return str(format_dynamic_display_value(value, template))
     values = value if isinstance(value, (list, tuple)) else [value]
     choices = dict(bound_field.field.choices) if hasattr(bound_field.field, "choices") else {}
     labels = {str(key): str(label) for key, label in choices.items()}

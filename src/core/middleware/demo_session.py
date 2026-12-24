@@ -7,6 +7,10 @@ neither clear the cookie nor save an unkeyed anonymous replacement (Refs #2736).
 An explicit login or a newly keyed anonymous session (such as a validated
 reset/invitation token handover) may publish its own cookie.
 
+A signed-in key written by this request and deleted before the answer (an
+overlapping revocation of the account's sessions) keeps the view's answer
+without a cookie instead of Django's 400 (Refs #3356).
+
 After saving an unchanged authenticated key, recheck its existence and auth
 revision: revocation can overlap the save. Backends that can recreate deleted
 keys also check before saving. A response completed before revocation can still
@@ -106,7 +110,7 @@ class DemoSessionMiddleware(SessionMiddleware):
         except SessionInterrupted:
             # A predecessor can disappear between loading and the DB update.
             # Keep the view response without publishing the revoked cookie.
-            if not self._is_revoked_key_response(request):
+            if not (self._is_revoked_key_response(request) or self._is_new_signed_in_key(request)):
                 raise
             patch_vary_headers(response, ("Cookie",))
             return response
@@ -151,6 +155,21 @@ class DemoSessionMiddleware(SessionMiddleware):
             return not get_session_user(request).is_authenticated
         # Preserve other backends' lookup and authentication semantics.
         return not session.exists(incoming_key) or not get_session_user(request).is_authenticated
+
+    @staticmethod
+    def _is_new_signed_in_key(request):
+        """Whether this request wrote the signed-in session that was deleted before its answer (Refs #3356).
+
+        A password change or a sign-in stores a new key during the view. If the
+        account's sessions are revoked meanwhile, for example by a new role,
+        that key is gone when the answer saves it. The view's answer stays: the
+        change itself was committed, and its cookie would name a deleted key,
+        so the next request asks for the sign-in instead of a bare 400 page.
+        """
+        session = getattr(request, "session", None)
+        if session is None or session.session_key is None or SESSION_KEY not in session:
+            return False
+        return session.session_key != request.COOKIES.get(settings.SESSION_COOKIE_NAME)
 
     @staticmethod
     def _is_unknown_key_request(request):

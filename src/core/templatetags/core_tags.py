@@ -353,7 +353,9 @@ def activity_target_url(activity, prefetched=False, target_loaded=False):
 
     ``target_loaded`` (Refs #3367): the caller loaded the targets in the same
     request (``activity_target_prefetch``); the case check then reads the loaded
-    case instead of asking the database once per card. Same rule either way.
+    case instead of asking the database once per card. As with ``prefetched``, a
+    target of another facility gets no link. Other trashed targets keep theirs:
+    the timeline shows readable events from the trash.
     """
     if activity.verb == "deleted":
         return ""
@@ -365,9 +367,11 @@ def activity_target_url(activity, prefetched=False, target_loaded=False):
         target = activity.target
         if target is None or target.facility_id != activity.facility_id or getattr(target, "is_deleted", False):
             return ""
-    elif model_name == "case" and target_loaded:
+    elif target_loaded:
         target = activity.target
-        if target is None or target.is_deleted:
+        if target is None or target.facility_id != activity.facility_id:
+            return ""
+        if model_name == "case" and target.is_deleted:
             return ""
     elif model_name == "case":
         from core.models import Case

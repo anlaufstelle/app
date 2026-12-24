@@ -10,7 +10,10 @@ from django.db import OperationalError
 
 
 def is_deadlock(exc: BaseException) -> bool:
-    """Tell whether PostgreSQL aborted the statement because two transactions waited for each other (``40P01``)."""
+    """Tell whether PostgreSQL aborted the statement because two transactions waited for each other (``40P01``).
+
+    Decided by the SQLSTATE; the text of the message depends on ``lc_messages`` of the server.
+    """
     return isinstance(exc, OperationalError) and getattr(exc.__cause__, "sqlstate", None) == "40P01"
 
 

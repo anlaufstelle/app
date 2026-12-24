@@ -32,6 +32,7 @@ from core.services.client.history_status import pending_history_counts
 from core.services.deletion import eligible_deletion_confirmers
 from core.services.list_columns import creator_column_context
 from core.services.scoping import get_scoped_object
+from core.utils.deadlock import is_deadlock
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import (
     ClientsOrLeadRequiredMixin,
@@ -44,15 +45,6 @@ from core.views.standard_table import StandardTableMixin
 from core.views.utils import client_record_route, client_records_route, object_back_link
 
 logger = logging.getLogger(__name__)
-
-# deadlock_detected: PostgreSQL aborted the transaction to resolve a lock
-# cycle with a concurrent one (Refs #3258). Everything rolled back, a retry
-# can succeed.
-_DEADLOCK_SQLSTATE = "40P01"
-
-
-def _is_deadlock(exc: OperationalError) -> bool:
-    return getattr(exc.__cause__, "sqlstate", None) == _DEADLOCK_SQLSTATE
 
 
 @method_decorator(
@@ -209,7 +201,7 @@ class ClientAnonymizeView(FacilityAdminRequiredMixin, View):
             messages.error(request, exc.messages[0] if exc.messages else str(exc))
             return redirect(client_records_route(request.user, trash=True))
         except OperationalError as exc:
-            if not _is_deadlock(exc):
+            if not is_deadlock(exc):
                 raise
             # Refs #3258: the service transaction rolled back as a whole, so
             # the person is unchanged and the action can simply be repeated.

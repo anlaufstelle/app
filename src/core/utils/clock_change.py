@@ -64,3 +64,15 @@ def split_pass_name(raw: str) -> tuple[str, int | None]:
             if raw[-len(marker) :].casefold() == marker:
                 return raw[: -len(marker)].rstrip(), fold
     return raw, None
+
+
+def clock_before_trailing_words(raw: str) -> str | None:
+    """The value up to its last digit if text without digits follows, else ``None``.
+
+    Refs #3353: such text after a time is an attempt at a pass name that
+    :func:`split_pass_name` did not read, such as "Sommer" or "[Winterzeit]".
+    """
+    last_digit = max((index for index, char in enumerate(raw) if char.isdigit()), default=None)
+    if last_digit is None or not raw[last_digit + 1 :].strip():
+        return None
+    return raw[: last_digit + 1]

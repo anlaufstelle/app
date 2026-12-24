@@ -57,6 +57,14 @@
         return window.__quickExitLeaving === true;
     }
 
+    // Loading the page again would clear what was typed and not sent (Refs #3355).
+    // An expired session does not ask: authOrHtmlResponse always clears the page.
+    function reloadHasToWait() {
+        if (document.querySelector("[data-tally-number-sheet]")) return true;
+        const search = document.querySelector('#application-header-search input[name="q"]');
+        return search !== null && search.value.trim() !== "";
+    }
+
     function createZeitstromLiveWatch(root, options) {
         options = options || {};
         const fetchRequest = options.fetch || window.fetch.bind(window);
@@ -444,6 +452,8 @@
             if (component === "handover_note") {
                 return refreshHandoverNote(signal, expectedGeneration, expectedValidator);
             }
+            // The reload waits: the known validator stays, so every later cycle asks again.
+            if (component === "tally_topology") return Promise.resolve(false);
             return refreshChrome(component, signal, expectedGeneration, expectedValidator);
         }
 
@@ -498,7 +508,7 @@
                 leaveSensitivePage(urlWithState(window.location.pathname));
                 return;
             }
-            if (components.includes("tally_topology")) {
+            if (components.includes("tally_topology") && !reloadHasToWait()) {
                 leaveSensitivePage(urlWithState(window.location.pathname));
                 return;
             }
@@ -668,9 +678,20 @@
                 leaveSensitivePage("/login/");
                 return;
             }
-            if (status === 403 || status === 409) {
+            if (status === 403) {
                 pendingFilterTransition = null;
                 leaveSensitivePage(window.location.href);
+                return;
+            }
+            if (status === 409) {
+                // The shifts changed since the page was loaded. While the reload waits, the
+                // regular check brings the contacts of the chosen shift.
+                if (reloadHasToWait()) {
+                    rejectFilterTransition(false);
+                    return;
+                }
+                pendingFilterTransition = null;
+                leaveSensitivePage(urlWithState(window.location.pathname));
                 return;
             }
             const advertised = detail.successful === true && status >= 200 && status < 300

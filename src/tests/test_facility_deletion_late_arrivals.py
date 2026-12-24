@@ -12,13 +12,14 @@ append-only: one that arrives refuses the deletion.
 """
 
 from datetime import time
+from unittest.mock import patch
 
 import pytest
 from django.contrib import messages as message_levels
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.models import DELETION, LogEntry
 from django.core import mail
-from django.db import DataError, connection, transaction
+from django.db import DataError, IntegrityError, connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -407,3 +408,77 @@ class TestAFacilityAdministratorAddsAnAccount:
 
         assert results == {"addition": CHANGED, "deletion": REFUSED}
         _assert_untouched(closed, {"staying", "adding", "arriving"})
+
+
+class TestAFacilityAdministratorInvitesAnAccount:
+    """The access hub takes no lock on the facility; it looks after its commit has failed."""
+
+    @pytest.fixture
+    def invitation(self, closed):
+        administrator = User.objects.create_user(username="inviting", role=User.Role.FACILITY_ADMIN, facility=closed)
+        browser = _browser(administrator)
+        browser.defaults["HTTP_ACCEPT_LANGUAGE"] = "de"
+        # The sign-in is recorded in the facility; only the audit prune removes that entry.
+        with bypass_replication_triggers(["core_auditlog"]):
+            AuditLog.objects.filter(facility=closed).delete()
+        data = {"username": "arriving", "email": "arriving@example.invalid", "display_name": "Arriving"}
+        data |= {"role": User.Role.STAFF, "can_confirm_deletion": "role"}
+
+        def invite():
+            response = browser.post(reverse("core:user_access_create"), data)
+            if _status(response) == 302:
+                return CHANGED
+            assert response.context["form"]["username"].value() == "arriving"
+            return response.context["form"].non_field_errors()
+
+        return invite
+
+    @staticmethod
+    def _assert_not_invited(closed, results):
+        assert results["deletion"][0] == 302, results
+        assert [level for level, _text in results["deletion"][1]] == [message_levels.SUCCESS]
+        assert results["invitation"] == ["Die Einrichtung ist nicht mehr vorhanden."]
+        assert not User.objects.filter(username="arriving").exists()
+        assert not AuditLog.objects.filter(action__in=[A.USER_CREATED, A.USER_INVITE_SENT]).exists()
+        assert mail.outbox == []
+        _assert_deleted(closed)
+        chain = verify_chain(None)
+        assert chain.ok, chain.breaks
+
+    def test_the_facility_is_deleted_first(self, super_admin_user, closed, invitation):
+        """The foreign key only fails at commit, as a server error."""
+        results = run_sessions(
+            Session("deletion", _deletion(super_admin_user, closed, "facility"), park_after=_deletes_the_facility),
+            Session("invitation", invitation),
+        )
+
+        self._assert_not_invited(closed, results)
+
+    @pytest.mark.parametrize(
+        "parked",
+        [{"park_before": _is_insert_into("core_user")}, {"park_after": _is_insert_into("core_auditlog")}],
+        ids=["account not stored", "account and entry not committed"],
+    )
+    def test_the_facility_is_deleted_meanwhile(self, super_admin_user, closed, invitation, parked):
+        results = run_sessions(
+            Session("invitation", invitation, **parked),
+            Session("deletion", _deletion(super_admin_user, closed, "facility")),
+            release=["deletion", "invitation"],
+        )
+
+        self._assert_not_invited(closed, results)
+
+    def test_an_invitation_committed_first_refuses_the_deletion(self, super_admin_user, closed, invitation):
+        results = run_sessions(
+            Session("deletion", _deletion(super_admin_user, closed, "facility"), park_after=_writes_its_entry),
+            Session("invitation", invitation),
+        )
+
+        assert results == {"deletion": REFUSED, "invitation": CHANGED}
+        assert len(mail.outbox) == 1
+        _assert_untouched(closed, {"staying", "inviting", "arriving"})
+
+    def test_any_other_violated_constraint_surfaces(self, closed, invitation):
+        with patch.object(User, "save", side_effect=IntegrityError("another constraint")):
+            with pytest.raises(IntegrityError, match="another constraint"):
+                invitation()

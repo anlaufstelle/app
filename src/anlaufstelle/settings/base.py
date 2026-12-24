@@ -239,6 +239,8 @@ MIDDLEWARE = [
     # No-Op ausserhalb DEMO_MODE.
     "core.middleware.demo_guard.DemoGuardMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
+    # Only looks at exceptions of the view; needs request.user (Refs #3356).
+    "core.middleware.deleted_account.DeletedAccountMiddleware",
 ]
 
 # --- URLs ---

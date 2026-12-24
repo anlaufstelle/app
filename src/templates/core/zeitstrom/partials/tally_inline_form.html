@@ -10,9 +10,14 @@ offline-tally.js sends the full-page form in place (data-tally-page-form).{% end
         data-tally-number-sheet
         data-document-type="{{ document_type.pk }}"
         aria-labelledby="tally-number-title-{{ document_type.pk }}"
+        aria-describedby="tally-number-shift-{{ document_type.pk }}"
         data-testid="tally-inline-row-{{ document_type.pk }}">
     <div class="flex items-start justify-between gap-3 mb-3">
-        <h2 id="tally-number-title-{{ document_type.pk }}" class="text-[15px] font-bold text-ink">{{ document_type.name }}</h2>
+        <div class="min-w-0">
+            <h2 id="tally-number-title-{{ document_type.pk }}" class="text-[15px] font-bold text-ink">{{ document_type.name }}</h2>
+            <p id="tally-number-shift-{{ document_type.pk }}" class="mt-0.5 text-[13px] text-ink-soft break-words"
+               data-testid="tally-form-shift-{{ document_type.pk }}">{% if tally_shift.time_filter %}{{ tally_shift.time_filter.label }}{% else %}{% trans "Ganzer Tag" %}{% endif %} · {{ tally_shift.shift_date|date:"SHORT_DATE_FORMAT" }} · {{ tally_shift_window }}</p>
+        </div>
         <button type="button" data-tally-number-close
                 class="md:hidden inline-flex items-center justify-center min-h-[44px] min-w-[44px] -mt-2 -mr-2 rounded-md text-ink-soft"
                 aria-label="{% trans 'Schließen' %}">
@@ -22,7 +27,7 @@ offline-tally.js sends the full-page form in place (data-tally-page-form).{% end
     <form method="post"
           action="{% url 'core:tally_increment' %}"
           class="flex flex-col gap-3"
-          data-offline-tally-form
+          data-offline-tally-form{% if tally_form.is_bound %} data-unsaved-input{% endif %}
           data-testid="tally-inline-form-{{ document_type.pk }}"
           {% if tally_page %}hx-disable data-tally-page-form{% else %}hx-post="{% url 'core:tally_increment' %}"
           hx-target="#tally-number-form-slot"
@@ -37,6 +42,10 @@ offline-tally.js sends the full-page form in place (data-tally-page-form).{% end
         {% endfor %}
         <input type="hidden" name="tally_window_start" value="{{ tally_context.tally_window_start }}">
         <input type="hidden" name="tally_window_end" value="{{ tally_context.tally_window_end }}">
+        {% if tally_shift_changed %}
+        <p class="bg-amber-50 border border-amber-200 rounded-[10px] px-3 py-2 text-[13px] text-amber-800" role="alert"
+           data-testid="tally-shift-changed-{{ document_type.pk }}">{% trans "Die Schicht hat sich geändert, es wurde noch nichts gezählt. Bitte Schicht und Werte prüfen und noch einmal zählen." %}</p>
+        {% endif %}
         <div data-testid="tally-form-errors-{{ document_type.pk }}">
             {% include "core/_form_errors.html" with form=tally_form %}
         </div>

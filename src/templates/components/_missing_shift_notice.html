@@ -1,6 +1,7 @@
 {% load i18n %}{% if shift_missing %}
 {# Refs #3344: the link named a shift that is gone, so the page shows more than the link promised. #}
+{# ``unfiltered_period``: a list outside its single-day mode shows every time of its period, or of all days. #}
 <div class="bg-amber-50 border border-amber-200 rounded-[10px] p-3 mb-4" role="status" data-testid="shift-missing-notice">
-    <p class="text-sm text-amber-800">{% trans "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag." %}</p>
+    <p class="text-sm text-amber-800">{% if unfiltered_period %}{% trans "Die Schicht aus dem Link gibt es nicht mehr. Die Liste ist nicht nach Schicht gefiltert." %}{% else %}{% trans "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag." %}{% endif %}</p>
 </div>
 {% endif %}

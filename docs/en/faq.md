@@ -117,4 +117,4 @@ Decision aid: [User Guide § 7 “The Three Tabs at a Glance”](https://github.
 <!-- translation-source: docs/faq.md -->
 <!-- translation-version: v0.99.15 -->
 <!-- translation-date: 2026-12-13 -->
-<!-- source-hash: de7ca0962d6f3fc9711024c74e710df0e1b29e5d -->
+<!-- source-hash: be7af7f39fcb9e0e1be79e539349d8e0b5ec4924 -->

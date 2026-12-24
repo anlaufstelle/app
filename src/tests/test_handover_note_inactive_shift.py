@@ -218,7 +218,7 @@ class TestPage:
 
     @pytest.mark.parametrize("on_page", [True, False], ids=["shift on the page", "shift gone from the page"])
     def test_text_of_a_conflict_is_shown_once(self, client, facility, staff_user, running, on_page):
-        """A conflict shows the text in the block of its shift; without that block it needs the field."""
+        """The comparison carries the text, also when the page no longer shows a block of its shift (Refs #3355)."""
         previous = _shift(facility, "Previous", time(0), time(23, 58))
         shift = Shift(timezone.localdate(), running)
         save_note(facility, shift, staff_user, "Stored")
@@ -230,8 +230,9 @@ class TestPage:
         response = _post(client, running, shown=None if on_page else previous, base_revision="outdated")
 
         html = response.content.decode()
-        assert ("handover-note-conflict-overwrite" in html) is on_page
-        assert _rejected_text(html) == (None if on_page else TEXT)
+        assert "handover-note-conflict-overwrite" in html
+        assert unescape(html).count(TEXT) == 1
+        assert _rejected_text(html) is None
 
 
 def _deactivate_in_the_configuration(admin_user, window):

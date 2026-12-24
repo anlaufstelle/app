@@ -374,25 +374,8 @@ def test_a_follow_up_of_the_check_delivers_the_announced_state_only(timeline, co
         assert late["ETag"] == subject.answer(check)[0][component] != announced
 
 
-# The open page renews its list and figures, but keeps the header it was loaded with.
-OLD_HEADER = pytest.mark.xfail(
-    strict=True, reason="Only loading the page again renews the header; that would clear a text typed into the search."
-)
-
-
-@pytest.mark.parametrize(
-    ("example", "change"),
-    [
-        pytest.param(
-            example,
-            change,
-            # The chosen shift itself is gone: the page falls back to the whole day and loads itself again.
-            marks=() if example == "regular" and change in ("deactivated", "deleted") else OLD_HEADER,
-        )
-        for example in EXAMPLES
-        for change in CHANGES
-    ],
-)
+@pytest.mark.parametrize("change", CHANGES)
+@pytest.mark.parametrize("example", EXAMPLES)
 def test_the_automatic_refresh_brings_the_header_along(timeline, example, change):
     """Rows, counters and header name the same shift again, without anybody loading the page."""
     subject = timeline(example)
@@ -421,7 +404,30 @@ def test_the_automatic_refresh_brings_the_header_along(timeline, example, change
     assert shown == _header(fresh.content.decode())
 
 
-@pytest.mark.parametrize("changed", [False, pytest.param(True, marks=OLD_HEADER)], ids=["unchanged", "changed"])
+def test_the_page_of_the_running_shift_learns_the_new_times_of_another_shift(timeline):
+    """The tally of the early shift stays as it is, but the header offers the late shift with its old start."""
+    subject = timeline("regular", "running")
+    subject.example = subject.example | {
+        "windows": {EARLY: (time(8), time(16)), LATE: (time(16), time(22))},
+        "changing": LATE,
+        "moved": {"start_time": time(21)},
+    }
+    subject.configure("on")
+    page, _ = subject.get("core:zeitstrom")
+    known = subject.answer("check")[0]
+    tally = _tally(page.context)
+    assert tally
+
+    subject.change("moved")
+    address = page.context["zeitstrom_filter_state"]
+    checked, _ = subject.get("core:zeitstrom_watch", address, headers={"X-Zeitstrom-Validators": json.dumps(known)})
+    fresh, _ = subject.get("core:zeitstrom", address)
+
+    assert _tally(fresh.context) == tally
+    assert list(checked.json()["validators"]) == ["tally_topology"]
+
+
+@pytest.mark.parametrize("changed", [False, True], ids=["unchanged", "changed"])
 def test_choosing_a_shift_shows_its_current_times(timeline, changed):
     """The page was opened in the early shift; the late shift starts later by the time it is chosen."""
     subject = timeline("regular", "running")

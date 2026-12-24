@@ -62,6 +62,7 @@ from core.services.audit import audit_retention_decision
 from core.services.events.history_diff import build_field_redaction_marker, is_redaction_marker
 from core.services.system import bypass_replication_triggers, has_rls_bypass_context
 from core.services.system.settings import lock_current_settings
+from core.utils.deadlock import is_deadlock
 
 # D5.2: Vorschlagswert der ADR. Ein Bypass-Block je Charge.
 BATCH_SIZE = 500
@@ -380,25 +381,6 @@ def _run_batch(facility, batch_pks, *, category, cutoff, delete, period=None):
     return result
 
 
-#: PostgreSQL-SQLSTATE fuer ``deadlock_detected``. Der Meldungstext ist
-#: lokalisierbar (``lc_messages``) und darf deshalb nicht das Erkennungsmerkmal
-#: sein — auf einem Server mit deutschem Locale liefe die Wiederholung sonst
-#: still nie an, und der Lauf fiele bei der ersten Verklemmung aus.
-DEADLOCK_SQLSTATE = "40P01"
-
-
-def _is_deadlock(exc) -> bool:
-    """Ist *exc* eine Verklemmung? Entschieden am SQLSTATE, nicht am Text.
-
-    Django wickelt die Treiber-Ausnahme ein; den Code traegt die urspruengliche
-    psycopg-Ausnahme unter ``__cause__``. ``sqlstate`` ist psycopg 3,
-    ``pgcode`` psycopg 2 — beide werden gelesen, damit die Erkennung einen
-    Treiberwechsel ueberlebt.
-    """
-    cause = exc.__cause__
-    return any(getattr(cause, attribute, None) == DEADLOCK_SQLSTATE for attribute in ("sqlstate", "pgcode"))
-
-
 def _run_batch_with_retry(facility, batch_pks, **kwargs):
     """D5.5: eine Verklemmung trifft die Charge, nicht den Lauf.
 
@@ -411,7 +393,7 @@ def _run_batch_with_retry(facility, batch_pks, **kwargs):
         try:
             return _run_batch(facility, batch_pks, **kwargs)
         except OperationalError as exc:
-            if not _is_deadlock(exc) or attempt == MAX_ATTEMPTS:
+            if not is_deadlock(exc) or attempt == MAX_ATTEMPTS:
                 raise
             time.sleep(RETRY_BACKOFF_SECONDS * attempt)
     return SweepResult()  # pragma: no cover — die Schleife kehrt vorher zurueck

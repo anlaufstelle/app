@@ -261,3 +261,51 @@ def test_the_person_and_case_list_name_the_reason(
     assert response.context["empty_list_reasons"] == [REASONS[kind]]
     assert page.count(REASONS[kind]) == 2
     assert not any(text in page for text in NOTHING_FOUND[related])
+
+
+EDITORIAL_NOTHING_FOUND = ("Keine passenden Artikel gefunden.", "Es gibt noch keine Artikel.")
+
+
+@pytest.mark.parametrize("own_columns", [False, True], ids=["default-table", "own-columns"])
+@pytest.mark.parametrize("condition", ["days", "date-field", "number-field", "days-and-date-field"])
+def test_the_editorial_list_names_the_reason(client, facility, lead_user, article_field, condition, own_columns):
+    """In the status line and in the list, each once, like the person and the case list (Refs #3354)."""
+    kind = "number" if condition == "number-field" else "date"
+    _article, field = article_field(kind)
+    params = {}
+    if condition != "days":
+        params |= _reversed(kind, field)
+    if condition.startswith("days"):
+        params |= {"date_from": "2026-06-21", "date_to": "2026-06-20"}
+    if own_columns:
+        save_columns(facility, lead_user, "knowledge", ["own:base:status"], preference_id=None, revision=0)
+    client.force_login(lead_user)
+
+    response = client.get(reverse("core:knowledge_editorial"), params, headers={"hx-request": "true"})
+
+    page = response.content.decode()
+    assert list(response.context["page"]) == []
+    assert response.context["empty_list_reasons"] == [REASONS[kind]]
+    assert page.count(REASONS[kind]) == 2
+    assert not any(text in page for text in EDITORIAL_NOTHING_FOUND)
+
+
+@pytest.mark.parametrize(
+    ("params", "message"),
+    [
+        ({"q": "nothing-like-this"}, EDITORIAL_NOTHING_FOUND[0]),
+        ({"date_from": "2020-06-20", "date_to": "2020-06-20"}, EDITORIAL_NOTHING_FOUND[0]),
+        ({"date_from": "2020-06-20", "date_to": "2020-06-21"}, EDITORIAL_NOTHING_FOUND[0]),
+    ],
+    ids=["search", "equal-days", "days-in-order"],
+)
+def test_an_editorial_list_empty_for_another_cause_names_no_reason(client, lead_user, article_field, params, message):
+    article_field("date")
+    client.force_login(lead_user)
+
+    response = client.get(reverse("core:knowledge_editorial"), params)
+
+    page = response.content.decode()
+    assert list(response.context["page"]) == []
+    assert message in page
+    assert not any(reason in page for reason in REASONS.values())

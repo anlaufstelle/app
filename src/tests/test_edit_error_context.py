@@ -1,11 +1,14 @@
 """Shared edit error presentation must disclose only permitted fields."""
 
+from types import SimpleNamespace
+
 import pytest
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import QueryDict
 from django.template.loader import render_to_string
+from django.utils import translation
 from django.utils.datastructures import MultiValueDict
 
 from core.views._edit_errors import edit_error_context, is_version_conflict
@@ -189,3 +192,35 @@ def test_files_differ_only_if_the_own_edit_changes_them(data, files, differs):
     current._existing_file_slugs = {"note"}
     current._edit_attachments = {"note": [{"entry_id": "current", "filename": "old.pdf", "size": "1 KB"}]}
     assert _differs(own, current) is differs
+
+
+def _checkbox_rows(stored, sent):
+    """Comparison of a checkbox of a documentation type, as in every form with such fields."""
+    template = SimpleNamespace(field_type="boolean", options_json=[])
+    own = _dynamic_form("same", {"flag": "on"} if sent else {}, flag=forms.BooleanField(label="Flag", required=False))
+    current = forms.Form(initial=stored)
+    current.fields["flag"] = forms.BooleanField(label="Flag", required=False)
+    current.document_type = "same"
+    own._field_templates = current._field_templates = {"flag": template}
+    context = edit_error_context(
+        ValidationError("Conflict", code="version_conflict"),
+        None,
+        current_forms=[(own, current)],
+        current_version="fresh",
+    )
+    return [(row["label"], str(row["value"]), row["differs"]) for row in context["edit_conflict_rows"]]
+
+
+@pytest.mark.parametrize("sent", [True, False])
+@pytest.mark.parametrize(
+    ("language", "stored", "shown"),
+    [("de", True, "Ja"), ("de", False, "Nein"), ("en", True, "Yes"), ("en", False, "No")],
+)
+def test_a_checkbox_reads_as_on_the_page_of_the_record(language, stored, shown, sent):
+    with translation.override(language):
+        assert _checkbox_rows({"flag": stored}, sent) == [("Flag", shown, stored != sent)]
+
+
+def test_a_checkbox_without_a_stored_value_stays_empty():
+    """The page of the record leaves such a field out."""
+    assert [row[:2] for row in _checkbox_rows({}, True)] == [("Flag", "—")]

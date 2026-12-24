@@ -28,7 +28,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
@@ -154,14 +154,45 @@ def next_shift(facility, shift: Shift, *, time_filters: list[TimeFilter] | None 
     return following_day
 
 
+def _shifts_within(shift: Shift, time_filters: Sequence[TimeFilter]) -> list[TimeFilter]:
+    """The other shifts that lie within this one: they start no earlier and end no later.
+
+    Only the actual time of this day counts, on the UTC axis. A shift without
+    any time then lies nowhere.
+    """
+    start, end = (moment.astimezone(UTC) for moment in shift_window(shift, time_filters=time_filters))
+    within = []
+    for time_filter in time_filters:
+        if time_filter == shift.time_filter:
+            continue
+        for days in range(2):
+            candidate = Shift(shift.shift_date + timedelta(days=days), time_filter)
+            first, last = (moment.astimezone(UTC) for moment in shift_window(candidate, time_filters=time_filters))
+            if start <= first < last <= end:
+                within.append(time_filter)
+                break
+    return within
+
+
 def editable_until(facility, shift: Shift, *, time_filters: list[TimeFilter] | None = None) -> datetime:
     """Ende des Editierfensters = Ende der FOLGE-Schicht (Ticket-Zusage).
+
+    The people of a shift that lies within the own one work alongside and do
+    not take over. The deadline is the one that would apply without it, so it
+    is left out on every day: on the next one it may start together with the
+    own shift, and the order of the shifts must not matter (Refs #3355).
 
     Rechnet aus der **gegenwaertigen** Konfiguration und ist damit nur fuer
     eine Schicht ohne gespeicherte Notiz die richtige Quelle. Fuer eine
     bestehende Notiz gilt ausschliesslich ihr eingefrorenes
     ``editable_until`` (Refs #2042, E-01).
     """
+    if shift.time_filter is not None:
+        if time_filters is None:
+            time_filters = _active_time_filters(facility)
+        if within := _shifts_within(shift, time_filters):
+            others = [time_filter for time_filter in time_filters if time_filter not in within]
+            return editable_until(facility, shift, time_filters=others)
     return shift_window(next_shift(facility, shift, time_filters=time_filters), time_filters=time_filters)[1]
 
 
@@ -389,6 +420,36 @@ def _fenster_zu(fenster: ShiftWindow) -> ValidationError:
     )
 
 
+def _not_started_yet(window: ShiftWindow) -> ValidationError:
+    return ValidationError(
+        _("Bearbeitung erst ab %(start)s möglich — diese Schicht hat noch nicht begonnen.")
+        % {"start": date_format(timezone.localtime(window.window_start), "SHORT_DATETIME_FORMAT")}
+    )
+
+
+def _assert_window_open(window: ShiftWindow, now, *, creating: bool) -> None:
+    """Refuse to write outside the window and name the side the clock is on.
+
+    Without a fixed *now* the clock is read here. Every lock taken before can
+    have waited past the deadline, so call this after the last one (Refs #3355).
+    """
+    now = now or timezone.localtime()
+    if _window_is_open(window, now, ab_schichtbeginn=creating):
+        return
+    raise _not_started_yet(window) if _window_is_open(window, now, ab_schichtbeginn=False) else _fenster_zu(window)
+
+
+def _assert_still_open(window: ShiftWindow, now) -> None:
+    """Last step of every write: past the deadline by now, all of it is rolled back.
+
+    The audit entry has waited for the chain of the facility. The foreign keys
+    wait for the rows they name, by default only at the commit. Checked here,
+    nothing is left to wait for once the clock is read (Refs #3355).
+    """
+    connection.check_constraints()
+    _assert_window_open(window, now, creating=False)
+
+
 def _locked_existing_note(facility, shift: Shift) -> ShiftHandoverNote | None:
     """Die vorhandene Zeile dieser Schicht unter Zeilensperre — oder ``None``.
 
@@ -436,8 +497,10 @@ def save_note(
     Leerer Text ist die Loeschung: eine Schicht ohne Mitteilung soll keine
     leere Zeile hinterlassen, die die Folgeschicht als „nichts zu melden"
     fehldeutet. Rueckgabe ist die Zeile bzw. ``None`` nach dem Loeschen.
+
+    A fixed *now* is for tests; without it the deadline counts at the moment of
+    writing, not at the moment the request came in (Refs #3355).
     """
-    now = now or timezone.localtime()
     if not can_write_notes(user):
         raise PermissionDenied(_("Übergabenotizen sind Fachkräften, Leitung und Anwendungsbetreuung vorbehalten."))
     # Einrichtungsgrenze der handelnden Person vor jeder Sperre: die View
@@ -449,12 +512,34 @@ def save_note(
         raise ValidationError(NOTE_FOREIGN_FACILITY_MESSAGE)
     assert_shift_date_supported(shift)
 
-    # Shifts change under the exclusive gate only. Taken shared before the note
-    # row, it keeps the shifts read below as they are until the commit (Refs #3344).
-    lock_dynamic_protection(facility_id)
-
     inhalt = (text or "").strip()
     bestand = _locked_existing_note(facility, shift)
+    if bestand is None:
+        # Shifts change under the exclusive gate only. Taken shared, it keeps the
+        # shifts read below as they are until the commit (Refs #3344). Without a
+        # note no row is locked yet, so the gate still comes first; a stored note
+        # carries its own bounds and must not wait here with its row locked.
+        # Do not look for the note again after this wait: one that was created
+        # meanwhile has to end in the comparison below, not to be replaced by a
+        # person who has never seen it (Refs #3355).
+        lock_dynamic_protection(facility_id)
+        # Neuanlage: die Identitaetsregel greift, und das Fenster kommt aus der
+        # gegenwaertigen Konfiguration — sie ist in diesem Moment die Wahrheit
+        # und wird gleich mit der Zeile eingefroren.
+        time_filters = _active_time_filters(facility)
+        assert_shift_identity(facility, shift, time_filters=time_filters)
+        if shift.time_filter is not None:
+            # The caller read the shift before the gate; its times may have changed since.
+            shift = Shift(shift.shift_date, time_filters[time_filters.index(shift.time_filter)])
+        fenster = compute_shift_window(facility, shift, time_filters=time_filters)
+    else:
+        # Bestandszeile: ausschliesslich die eingefrorene Grenze entscheidet
+        # (Refs #2042, E-01/R-E-15). Eine spaetere Konfigurationsaenderung
+        # oeffnet eine geschlossene Notiz nicht wieder.
+        fenster = note_window(bestand)
+    # Before the comparison below: a note that can no longer be written must not
+    # be offered for replacement (Refs #3355).
+    _assert_window_open(fenster, now, creating=bestand is None)
 
     if base_revision is not None and base_revision != note_revision(bestand):
         # Refs #2042 (R-E-25): Der Abgleich galt einer bestimmten Fassung. Ist
@@ -473,26 +558,6 @@ def save_note(
             eingabe=inhalt,
         )
 
-    if bestand is None:
-        # Neuanlage: die Identitaetsregel greift, und das Fenster kommt aus der
-        # gegenwaertigen Konfiguration — sie ist in diesem Moment die Wahrheit
-        # und wird gleich mit der Zeile eingefroren.
-        time_filters = _active_time_filters(facility)
-        assert_shift_identity(facility, shift, time_filters=time_filters)
-        if shift.time_filter is not None:
-            # The caller read the shift before the gate; its times may have changed since.
-            shift = Shift(shift.shift_date, time_filters[time_filters.index(shift.time_filter)])
-        fenster = compute_shift_window(facility, shift, time_filters=time_filters)
-        offen = _window_is_open(fenster, now, ab_schichtbeginn=True)
-    else:
-        # Bestandszeile: ausschliesslich die eingefrorene Grenze entscheidet
-        # (Refs #2042, E-01/R-E-15). Eine spaetere Konfigurationsaenderung
-        # oeffnet eine geschlossene Notiz nicht wieder.
-        fenster = note_window(bestand)
-        offen = _window_is_open(fenster, now, ab_schichtbeginn=False)
-    if not offen:
-        raise _fenster_zu(fenster)
-
     if not inhalt:
         if bestand is None:
             return None
@@ -510,6 +575,7 @@ def save_note(
                 "changed_fields": ["note"],
             },
         )
+        _assert_still_open(fenster, now)
         return None
 
     if bestand is None:
@@ -531,16 +597,19 @@ def save_note(
                     window_end=fenster.window_end,
                     editable_until=fenster.editable_until,
                 )
+            # The insert waits for another first note of the shift and goes on if that one is given up.
+            _assert_window_open(fenster, now, creating=True)
         except IntegrityError as exc:
             if not _ist_schichtkonflikt(exc):
                 # Bewusst NICHT jeden Integritaetsfehler verschlucken.
                 raise
             bestand = _locked_existing_note(facility, shift)
-            if bestand is None:  # pragma: no cover — die Zeile MUSS jetzt da sein
-                raise
-            if decrypt_note(bestand) == inhalt:
+            if bestand is not None and decrypt_note(bestand) == inhalt:
                 # Beide wollten dasselbe: fachlich ist nichts schiefgegangen.
                 return bestand
+            # The other note may be deleted again by now; the comparison says so. Either way
+            # this insert has waited for it.
+            _assert_window_open(fenster if bestand is None else note_window(bestand), now, creating=bestand is None)
             raise HandoverNoteConflictError(
                 _(
                     "Für diese Schicht wurde soeben eine andere Notiz gespeichert. "
@@ -561,6 +630,7 @@ def save_note(
                 "changed_fields": ["note"],
             },
         )
+        _assert_still_open(fenster, now)
         return note
 
     if decrypt_note(bestand) == inhalt:
@@ -609,6 +679,7 @@ def save_note(
             "changed_fields": ["note"],
         },
     )
+    _assert_still_open(fenster, now)
     return bestand
 
 

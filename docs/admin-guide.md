@@ -542,7 +542,7 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   unlock <username>
 ```
 
-Der Befehl entsperrt den angegebenen User und schreibt einen `LOGIN_UNLOCK`-AuditLog-Eintrag. Mit dem Benutzernamen eines `super_admin` bewirkt er nichts: er meldet trotzdem „Account-Sperre aufgehoben“, schreibt aber keinen Audit-Eintrag, weil es nichts aufzuheben gibt. Für facility-gebundene User bleibt zusätzlich der UI-Pfad über die Anwendungsbetreuung möglich (siehe [§ 2.7 Account-Lockout](#account-lockout)).
+Der Befehl entsperrt den angegebenen User und schreibt einen `LOGIN_UNLOCK`-AuditLog-Eintrag. Mit dem Benutzernamen eines `super_admin` bewirkt er nichts: er meldet „Konten mit der Rolle „Systemadministration“ werden nie gesperrt.“ und schreibt keinen Audit-Eintrag, weil es nichts aufzuheben gibt. Für facility-gebundene User bleibt zusätzlich der UI-Pfad über die Anwendungsbetreuung möglich (siehe [§ 2.7 Account-Lockout](#account-lockout)).
 
 ### 2.2 Einrichtung und Anwendungsbetreuung anlegen
 
@@ -907,6 +907,8 @@ die Uhr diese Zeit zum zweiten Mal zeigt. Ein kurzes Zeitfenster in der
 Umstellungsstunde kann an diesem Tag entfallen, im Frühjahr zum Beispiel
 02:45 bis 03:15 Uhr. Es enthält dann keine Einträge, und die Frist einer
 Übergabenotiz richtet sich nach dem nächsten Zeitfenster, das stattfindet.
+Ein Zeitfenster, das ganz innerhalb eines anderen liegt, zählt für dessen
+Übergabenotiz nicht als nächstes Zeitfenster.
 Die Regeln stehen im [Benutzerhandbuch unter „Schichtfilter“](user-guide.md#schichtfilter).
 Überlappende Zeitfenster können weiterhin dieselben Einträge
 enthalten.
@@ -1357,11 +1359,11 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   unlock <username>
 ```
 
-Der Befehl ist auf die facility-gebundenen Rollen anwendbar (`facility_admin`, `lead`, `staff`, `assistant`) und schreibt einen `LOGIN_UNLOCK`-AuditLog-Eintrag. Für einen `super_admin` ist er wirkungslos (Erfolgsmeldung ohne Audit-Eintrag), da diese Rolle nie gesperrt ist.
+Der Befehl ist auf die facility-gebundenen Rollen anwendbar (`facility_admin`, `lead`, `staff`, `assistant`) und schreibt einen `LOGIN_UNLOCK`-AuditLog-Eintrag. Für einen `super_admin` ist er wirkungslos: Er meldet, dass Konten dieser Rolle nie gesperrt werden, und schreibt keinen Audit-Eintrag.
 
 **Pfad C — Self-Service per E-Mail (Refs #869):** Hat der User eine E-Mail-Adresse hinterlegt, kann er sich auf der Login-Seite über die Links „Konto entsperren per E-Mail" oder „Passwort vergessen?" selbst entsperren — beide Pfade schreiben einen `LOGIN_UNLOCK`-AuditLog. Der dedizierte Entsperr-Link unter `/account/recovery/` verschickt einen 30-Minuten-gültigen, signierten Token (kein neues Modell, `TimestampSigner` mit Salt `lockout-recovery.v1`). Anti-Enumeration: Die Bestätigungsseite ist identisch, ob die E-Mail einem Konto zugeordnet ist oder nicht. Solange der Link der vorigen Mail funktioniert, verschickt eine weitere Anfrage für dasselbe Konto innerhalb von 15 Minuten keine neue Entsperr- oder Passwort-Reset-Mail und bekommt dieselbe Bestätigungsseite (#3232); ist das Konto gesperrt und der vorige Entsperr-Link schon verbraucht, geht sofort ein neuer hinaus. Im Cache liegen dazu je Konto, Ablauf und Linkzustand zwei Schlüssel: die Versandreservierung, die die Abkühlzeit trägt, und eine Drossel, nach der nur die erste unterdrückte Anfrage einer Abkühlzeit protokolliert wird (`PASSWORD_RESET_REQUESTED` mit `reason: "mail_cooldown"`). Die AuditLog-Zeilen selbst stehen in der Datenbank und bleiben erhalten. Beim Passwort-Reset gehört die Zeile zur Anfrage: Teilen sich mehrere Konten die Adresse, ist sie keinem Konto zugeordnet. Der mitgelieferte Redis hält die Schlüssel nur im Speicher und verdrängt bei Speichermangel Einträge; nach jedem Verlust (Neustart, Verdrängung) kann eine weitere Mail an die hinterlegte Adresse gehen und ein weiterer `mail_cooldown`-Eintrag entstehen.
 
-**Pfad D — Self-Service per MFA-Backup-Code:** Hat der User 2FA aktiviert und einen seiner Backup-Codes notiert, kann er sich unter `/account/recovery/backup-code/` mit Username + Code entsperren. Audit-Trail: `LOGIN_UNLOCK` (Trigger `backup_code`) + `BACKUP_CODES_USED` (Flow `lockout_recovery`). Jeder Code ist einmalig — der nächste Recovery-Vorgang verbraucht den nächsten Code.
+**Pfad D — Self-Service per MFA-Backup-Code:** Hat der User 2FA aktiviert und einen seiner Backup-Codes notiert, kann er sich unter `/account/recovery/backup-code/` mit Username + Code entsperren. Audit-Trail: `LOGIN_UNLOCK` (Trigger `backup_code`) + `BACKUP_CODES_USED` (Flow `lockout_recovery`). Jeder Code ist einmalig — der nächste Recovery-Vorgang verbraucht den nächsten Code. Bei einem `super_admin` bleibt ein richtiger Code gültig und es entsteht kein Eintrag, weil die Rolle nie gesperrt ist; die Seite antwortet wie bei jedem anderen Konto.
 
 Im AuditLog stehen jeder geprüfte Fehlversuch (`LOGIN_FAILED`, während der Sperre mit richtigem Passwort zusätzlich `reason: "locked"`) und jede Entsperrung (`LOGIN_UNLOCK`). Der Beginn der Sperre ergibt sich aus den `LOGIN_FAILED`-Einträgen und schreibt keinen eigenen Eintrag. Vom Ratelimit abgewiesene Anfragen (HTTP 429) erhalten eine gedrosselte `RATE_LIMITED`-Spur, auch während der Sperre. Nutzen Sie den Filter „Anmeldung fehlgeschlagen" / „Sperre aufgehoben" für eine retroaktive Auswertung. Der `LOGIN_UNLOCK`-Detail-Block enthält ein `trigger`-Feld: `admin` (Pfad A, System → Sperrkonten, Django-Admin-Aktion und CLI-Befehl aus Pfad B — die CLI schreibt keinen eigenen Wert), `password_reset` (Pfad C via Standard-Reset), `invite_setup` (Ersteinrichtung über den Einladungslink), `recovery_token` (Pfad C via dedizierter Link), `backup_code` (Pfad D); Entsperrungen per Passwort-Reset, Einladungslink, Recovery-Token oder Backup-Code tragen außerdem die Quell-IP am Audit-Eintrag.
 

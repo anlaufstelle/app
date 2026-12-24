@@ -360,11 +360,6 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
         # eine Lock-Reihenfolge, die die Aufrufer-Transaktionen nicht einhalten
         # koennen (siehe ``quota.storage_lock_name``).
         check_storage_quota_at_commit(owner, user, staged.file_size)
-        # The quota check holds the facility's audit lock. Read the persisted
-        # switch after acquiring it so a simultaneous settings save is ordered
-        # with the attachment commit and a staged upload cannot use a stale flag.
-        if Settings.objects.filter(facility_id=owner.facility_id, feature_file_vault=False).exists():
-            raise ValidationError(FILE_VAULT_DISABLED)
         if supersedes is not None:
             # Replace-Modus: entry_id + sort_order vom Vorgänger übernehmen.
             entry_id = supersedes.entry_id
@@ -405,6 +400,11 @@ def _commit_staged_upload(owner, field_template, staged, user, *, supersedes=Non
             audit_attachment_upload(owner, field_template, new_attachment, staged, user, mode=mode)
             # The entry has taken the chain lock.
             refuse_deleted_account(user)
+        # Read behind the entry: it always takes the chain lock, the quota check
+        # above only with a quota. The entry about changed settings takes the same
+        # lock, so an upload cannot be stored with an outdated switch (Refs #3356).
+        if Settings.objects.filter(facility_id=owner.facility_id, feature_file_vault=False).exists():
+            raise ValidationError(FILE_VAULT_DISABLED)
     except Exception:
         # Synchroner Fehler in DB-Operationen — geschriebene Datei sofort
         # entfernen, damit der Disk nicht waechst (#662).

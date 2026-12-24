@@ -1,13 +1,20 @@
 """Fresh recipient validation for whole work item batches."""
 
+import re
+from html import unescape
+
 import pytest
 from django.contrib.messages import get_messages
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils.translation import gettext
 
 from core.forms.workitems import WorkItemForm
 from core.models import AuditLog, User, WorkItem
 from core.services.case.workitems import bulk_assign_workitems
+from core.services.list_bulk_actions import ASSIGN_NOBODY
+from tests.test_moved_account_in_edit_forms import visit  # noqa: F401
+from tests.test_rls_functional import rls_test_role  # noqa: F401
 from tests.test_workitem_filter_contract import Controls
 
 pytestmark = pytest.mark.django_db
@@ -50,7 +57,7 @@ def test_inbox_assignment_and_form_share_active_recipient_set(client, staff_user
     for tag, attrs in controls.elements:
         if tag == "select":
             inside = attrs.get("id") == "bulk-assign"
-        if inside and tag == "option" and attrs.get("value"):
+        if inside and tag == "option" and attrs.get("value") not in ("", ASSIGN_NOBODY):
             option_ids.append(int(attrs["value"]))
     assert set(option_ids) == form_ids
 
@@ -110,7 +117,7 @@ def test_historical_inactive_assignment_does_not_block_other_actions(client, sta
     for route, values in [
         ("core:workitem_bulk_priority", {"priority": "urgent"}),
         ("core:workitem_bulk_status", {"status": "in_progress"}),
-        ("core:workitem_bulk_assign", {"assigned_to": ""}),
+        ("core:workitem_bulk_assign", {"assigned_to": ASSIGN_NOBODY}),
     ]:
         response = client.post(reverse(route), {"workitem_ids": [str(item.pk) for item in items], **values})
         assert response.status_code == 302
@@ -119,6 +126,58 @@ def test_historical_inactive_assignment_does_not_block_other_actions(client, sta
         assert item.assigned_to is None
         assert item.priority == "urgent"
         assert item.status == "in_progress"
+
+
+def _bulk_choice(page):
+    """The opening tag of the assignment select, its labels by value, and the value a browser would submit."""
+    tag, body = re.search(r'(<select id="bulk-assign"[^>]*>)(.*?)</select>', page.content.decode(), re.S).groups()
+    options = re.findall(r'<option value="([^"]*)"([^>]*)>([^<]*)</option>', body)
+    marked = [value for value, attrs, _label in options if "selected" in attrs]
+    return tag, {value: unescape(label) for value, _attrs, label in options}, (marked or [options[0][0]])[0]
+
+
+def test_bulk_assignment_opens_without_a_default(visit, lead_user):  # noqa: F811
+    """Refs #3356: neither a person nor the removal is preselected; both are explicit options."""
+    tag, labels, submitted = _bulk_choice(visit(reverse("core:workitem_inbox")))
+
+    assert submitted == ""
+    assert labels[""] == gettext("— Bitte auswählen —")
+    assert labels[ASSIGN_NOBODY] == gettext("Zuweisung entfernen")
+    assert str(lead_user.pk) in labels
+    assert 'aria-required="true"' in tag
+
+
+@pytest.mark.parametrize("choice", [{}, {"assigned_to": ""}, {"assigned_to": "  "}], ids=["absent", "empty", "blank"])
+def test_missing_bulk_choice_changes_nothing(visit, staff_user, items, choice):  # noqa: F811
+    """Refs #3356: confirming at once used to clear the assignment of every selected task."""
+    ids = [item.pk for item in items]
+    WorkItem.objects.filter(pk__in=ids).update(assigned_to=staff_user)
+    before = list(WorkItem.objects.filter(pk__in=ids).order_by("pk").values())
+    audits = AuditLog.objects.count()
+
+    response = visit(reverse("core:workitem_bulk_assign"), {"workitem_ids": [str(pk) for pk in ids], **choice})
+
+    assert response.status_code == 302
+    assert response.url == reverse("core:workitem_inbox")
+    assert [str(message) for message in get_messages(response.wsgi_request)] == [
+        gettext("Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen.")
+    ]
+    assert list(WorkItem.objects.filter(pk__in=ids).order_by("pk").values()) == before
+    assert AuditLog.objects.count() == audits
+
+
+def test_explicit_removal_clears_the_assignments(visit, staff_user, items):  # noqa: F811
+    ids = [item.pk for item in items]
+    WorkItem.objects.filter(pk__in=ids).update(assigned_to=staff_user)
+
+    response = visit(
+        reverse("core:workitem_bulk_assign"), {"workitem_ids": [str(pk) for pk in ids], "assigned_to": ASSIGN_NOBODY}
+    )
+
+    assert response.status_code == 302
+    assert set(WorkItem.objects.filter(pk__in=ids).values_list("assigned_to", flat=True)) == {None}
+    entries = AuditLog.objects.filter(action=AuditLog.Action.WORKITEM_UPDATE)
+    assert [entry.detail["changed_fields"] for entry in entries] == [["assigned_to"]] * len(ids)
 
 
 @pytest.mark.parametrize("kind", ["deleted_task", "deleted_client", "inactive_client", "restricted_client"])

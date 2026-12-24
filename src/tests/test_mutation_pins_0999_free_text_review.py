@@ -211,6 +211,31 @@ def test_equal_timestamps_have_stable_descending_identity_order(facility, lead_u
     assert seen == [event.pk for event in reversed(events)]
 
 
+def test_equal_timestamps_ignore_the_storage_order(facility, lead_user, event_factory):
+    """Rows stored in a mixed identity order still come back in descending UUID order.
+
+    Neither the storage order nor its reverse matches the expected order, so a
+    missing tie-break cannot pass by accident. Each row is updated on its own,
+    because one common statement could rewrite the rows in identity order.
+
+    x__limited_targets__mutmut_27.
+    """
+    changed_at = timezone.now()
+    stored = [event_factory(id=UUID(int=index)).pk for index in (3, 1, 5, 2, 4)]
+    for pk in stored:
+        Event.objects.filter(pk=pk).update(updated_at=changed_at)
+    expected = [UUID(int=index) for index in (5, 4, 3, 2, 1)]
+
+    whole = service.list_page(facility, lead_user, "Event", per_page=5)
+    assert [entry.target_id for entry in whole.entries] == expected
+    paged = [
+        entry.target_id
+        for page in (1, 2, 3)
+        for entry in service.list_page(facility, lead_user, "Event", page=page, per_page=2).entries
+    ]
+    assert paged == expected
+
+
 @pytest.mark.postgres
 def test_parent_lock_is_scoped_and_precedes_event_lock(facility, lead_user, sample_event):
     """Marking locks the exact facility-scoped parent before the source event.

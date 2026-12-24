@@ -4,7 +4,9 @@
 Sitzt bewusst VOR den Kennzahlen: die subjektive Mitteilung der abgebenden
 Kraft ist das, was die Folgeschicht zuerst lesen soll. Ein Block je Schicht —
 die angezeigte (zuletzt abgeschlossene) und die laufende; fallen beide
-zusammen, kommt nur ein Block.
+zusammen, kommt nur ein Block. Text, den der Server nicht gespeichert hat, steht
+ausserhalb der Bloecke (Refs #3344, #3355). ``data-note-shift`` names the shift of
+a block; handover-note-drafts.js keeps a started text of the other block with it.
 
 a11y: Der HTMX-Swap ersetzt genau diesen Container. Die Statusmeldung ist ein
 aria-live="polite"-Bereich (kein Fokusraub), Fehler stehen als role="alert"
@@ -27,10 +29,13 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
     {# The live watch leaves the page alone while this text is shown (zeitstrom-live-watch.js, Refs #3344). #}
     <div class="rounded-[10px] border border-amber-300 bg-amber-50 p-3 mb-3" data-testid="handover-note-rejected" data-unsaved-note>
         <label for="handover-note-rejected-text" class="block text-[12px] font-semibold text-amber-900 mb-1">{% trans "Ihre nicht gespeicherte Eingabe" %}</label>
+        {% if handover_note_rejected.shift %}
+        <p id="handover-note-rejected-shift" class="mb-1 text-[12px] text-amber-900">{{ handover_note_rejected.shift.label }} · {{ handover_note_rejected.shift.shift_date|date:"j. F Y" }}</p>
+        {% endif %}
         <textarea id="handover-note-rejected-text" rows="3" readonly
-                  aria-describedby="handover-note-rejected-help"
+                  aria-describedby="{% if handover_note_rejected.shift %}handover-note-rejected-shift {% endif %}handover-note-rejected-help"
                   class="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 text-[13px] text-ink"
-                  autofocus>{{ handover_note_rejected }}</textarea>
+                  autofocus>{{ handover_note_rejected.text }}</textarea>
         <p id="handover-note-rejected-help" class="mt-1 text-[12px] text-amber-900">{% trans "Kopieren Sie den Text, wenn Sie ihn noch brauchen. Er geht verloren, sobald Sie eine Notiz speichern oder die Seite verlassen." %}</p>
     </div>
     {% endif %}
@@ -39,7 +44,9 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
     </div>
 
     {% for block in handover_notes.blocks %}
-    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-testid="handover-note-{{ block.kind }}">
+    {# The comparison below stands in for the block of its shift. #}
+    {% if block.shift != handover_note_conflict.shift %}
+    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-note-shift="{{ block.shift.shift_date|date:'Y-m-d' }}/{{ block.shift.time_filter_id }}" data-testid="handover-note-{{ block.kind }}">
         <div class="flex flex-wrap items-baseline gap-2 mb-2">
             <h2 class="font-bold text-[13px] text-ink m-0">
                 {% if handover_notes.day_mode %}
@@ -53,47 +60,7 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
             <span class="text-[12px] text-ink-muted">{{ block.label }} · {{ block.range_label }} · {{ block.shift.shift_date|date:"j. F Y" }}</span>
         </div>
 
-        {% if handover_note_conflict and block.shift == handover_note_conflict.shift %}
-        {% comment %}Anlagekonflikt (Refs #2042, R-E-23): zwei Personen haben dieselbe
-        Schicht gleichzeitig erstmals beschrieben. BEIDE Fassungen bleiben stehen —
-        der gespeicherte Bestand zum Lesen, die eigene Eingabe im Feld zum
-        Weiterarbeiten. Ueberschrieben wird nur, wer den Knopf ein zweites Mal
-        bewusst drueckt; „Verwerfen" laedt den gespeicherten Stand.{% endcomment %}
-        <div class="rounded-[10px] border border-amber-300 bg-amber-50 p-3 mb-3" data-testid="handover-note-conflict">
-            <p class="text-[12px] font-semibold text-amber-900 mb-1">{% trans "Inzwischen gespeicherte Fassung" %}</p>
-            {% if handover_note_conflict.vorhanden %}
-            <p class="text-[13px] text-ink whitespace-pre-line" data-testid="handover-note-conflict-stored">{{ handover_note_conflict.bestand }}</p>
-            {% else %}
-            <p class="text-[13px] text-ink-muted" data-testid="handover-note-conflict-stored">{% trans "Die zuvor gespeicherte Fassung wurde inzwischen gelöscht." %}</p>
-            {% endif %}
-            {% if handover_note_conflict.autor %}
-            <p class="mt-1 text-[12px] text-ink-muted">{% blocktrans with autor=handover_note_conflict.autor zeit=handover_note_conflict.zeit|date:"j. F Y, H:i" %}Gespeichert von {{ autor }} am {{ zeit }}{% endblocktrans %}</p>
-            {% endif %}
-        </div>
-        <form method="post" action="{% url 'core:handover_note' %}" hx-post="{% url 'core:handover_note' %}" hx-target="#handover-note" hx-swap="outerHTML">
-            {% csrf_token %}
-            <input type="hidden" name="shift_date" value="{{ block.shift.shift_date|date:'Y-m-d' }}">
-            <input type="hidden" name="time_filter" value="{{ block.shift.time_filter_id }}">
-            <input type="hidden" name="display_date" value="{{ handover_note_display.shift_date|date:'Y-m-d' }}">
-            <input type="hidden" name="display_time_filter" value="{{ handover_note_display.time_filter_id }}">
-            {% comment %}Bindet den Abgleich an genau die oben gezeigte Fassung (Refs #2042,
-            R-E-25). Weicht der Bestand beim Uebernehmen davon ab — geaendert, ersetzt oder
-            geloescht —, wird nicht geschrieben, sondern erneut verglichen.{% endcomment %}
-            <input type="hidden" name="base_revision" value="{{ handover_note_conflict.base_revision }}">
-            <label for="handover-note-text-{{ block.kind }}" class="block text-[12px] font-semibold text-ink-soft mb-1">{% trans "Ihre Eingabe" %}</label>
-            <textarea id="handover-note-text-{{ block.kind }}" name="note" rows="3"
-                      aria-describedby="handover-note-help-{{ block.kind }}"
-                      class="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 text-[13px] text-ink"
-                      autofocus>{{ handover_note_conflict.eingabe }}</textarea>
-            <p id="handover-note-help-{{ block.kind }}" class="mt-1 text-[12px] text-ink-muted">
-                {% trans "Beide Fassungen vergleichen und entscheiden: Erneut speichern ersetzt genau die oben stehende Fassung durch Ihre Eingabe. Ändert jemand sie in der Zwischenzeit, wird nicht gespeichert, sondern erneut verglichen. Verwerfen behält die gespeicherte Fassung." %}
-            </p>
-            <div class="mt-2 flex flex-wrap items-center gap-3">
-                <button type="submit" class="inline-flex items-center min-h-[44px] px-4 rounded-[10px] bg-accent text-white text-[13px] font-semibold" data-testid="handover-note-conflict-overwrite">{% trans "Meine Eingabe übernehmen und ersetzen" %}</button>
-                <button type="submit" name="discard" value="1" class="inline-flex items-center min-h-[44px] px-4 rounded-[10px] border border-subtle bg-surface text-[13px] font-semibold text-ink" data-testid="handover-note-conflict-discard">{% trans "Verwerfen" %}</button>
-            </div>
-        </form>
-        {% elif block.editable and handover_notes.can_write %}
+        {% if block.editable and handover_notes.can_write %}
         <form method="post" action="{% url 'core:handover_note' %}" hx-post="{% url 'core:handover_note' %}" hx-target="#handover-note" hx-swap="outerHTML">
             {% csrf_token %}
             <input type="hidden" name="shift_date" value="{{ block.shift.shift_date|date:'Y-m-d' }}">
@@ -126,11 +93,63 @@ autofocus — der Fokus landet wieder dort, wo er war.{% endcomment %}
         {% if handover_notes.day_mode %}
         <p class="text-[13px] text-ink-muted">{% trans "Für diesen Tag wurde keine Übergabenotiz hinterlassen." %}</p>
         {% elif block.kind == "current" and not block.shift.time_filter_id and not block.editable %}
-        <p class="text-[13px] text-ink-muted">{% trans "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber und bleibt bis zum Ende der Folgeschicht bearbeitbar." %}</p>
+        <p class="text-[13px] text-ink-muted">{% trans "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber." %}</p>
         {% else %}
         <p class="text-[13px] text-ink-muted">{% trans "Für diese Schicht wurde keine Übergabenotiz hinterlassen." %}</p>
         {% endif %}
         {% endif %}
     </div>
+    {% endif %}
     {% endfor %}
+    {% if handover_note_conflict %}
+    <div class="bg-surface border border-subtle rounded-[10px] px-5 py-4 mb-3" data-note-shift="{{ handover_note_conflict.shift.shift_date|date:'Y-m-d' }}/{{ handover_note_conflict.shift.time_filter_id }}" data-testid="handover-note-comparison" data-unsaved-note>
+        {% comment %}Anlagekonflikt (Refs #2042, R-E-23): zwei Personen haben dieselbe
+        Schicht gleichzeitig erstmals beschrieben. BEIDE Fassungen bleiben stehen —
+        der gespeicherte Bestand zum Lesen, die eigene Eingabe im Feld zum
+        Weiterarbeiten. Ueberschrieben wird nur, wer den Knopf ein zweites Mal
+        bewusst drueckt; „Verwerfen" laedt den gespeicherten Stand.
+
+        It stands outside the blocks: by now the shift may have ended or been
+        switched off, and then none of them shows it. The own input is stored
+        nowhere yet, so the live watch leaves the page alone (Refs #3355).{% endcomment %}
+        <div class="flex flex-wrap items-baseline gap-2 mb-2">
+            <h2 class="font-bold text-[13px] text-ink m-0">{% trans "Abgleich der Übergabenotiz" %}</h2>
+            <span class="text-[12px] text-ink-muted">{{ handover_note_conflict.shift.label }} · {{ handover_note_conflict.shift.shift_date|date:"j. F Y" }}</span>
+        </div>
+        <div class="rounded-[10px] border border-amber-300 bg-amber-50 p-3 mb-3" data-testid="handover-note-conflict">
+            <p class="text-[12px] font-semibold text-amber-900 mb-1">{% trans "Inzwischen gespeicherte Fassung" %}</p>
+            {% if handover_note_conflict.vorhanden %}
+            <p class="text-[13px] text-ink whitespace-pre-line" data-testid="handover-note-conflict-stored">{{ handover_note_conflict.bestand }}</p>
+            {% else %}
+            <p class="text-[13px] text-ink-muted" data-testid="handover-note-conflict-stored">{% trans "Die zuvor gespeicherte Fassung wurde inzwischen gelöscht." %}</p>
+            {% endif %}
+            {% if handover_note_conflict.autor %}
+            <p class="mt-1 text-[12px] text-ink-muted">{% blocktrans with autor=handover_note_conflict.autor zeit=handover_note_conflict.zeit|date:"j. F Y, H:i" %}Gespeichert von {{ autor }} am {{ zeit }}{% endblocktrans %}</p>
+            {% endif %}
+        </div>
+        <form method="post" action="{% url 'core:handover_note' %}" hx-post="{% url 'core:handover_note' %}" hx-target="#handover-note" hx-swap="outerHTML">
+            {% csrf_token %}
+            <input type="hidden" name="shift_date" value="{{ handover_note_conflict.shift.shift_date|date:'Y-m-d' }}">
+            <input type="hidden" name="time_filter" value="{{ handover_note_conflict.shift.time_filter_id }}">
+            <input type="hidden" name="display_date" value="{{ handover_note_display.shift_date|date:'Y-m-d' }}">
+            <input type="hidden" name="display_time_filter" value="{{ handover_note_display.time_filter_id }}">
+            {% comment %}Bindet den Abgleich an genau die oben gezeigte Fassung (Refs #2042,
+            R-E-25). Weicht der Bestand beim Uebernehmen davon ab — geaendert, ersetzt oder
+            geloescht —, wird nicht geschrieben, sondern erneut verglichen.{% endcomment %}
+            <input type="hidden" name="base_revision" value="{{ handover_note_conflict.base_revision }}">
+            <label for="handover-note-text-conflict" class="block text-[12px] font-semibold text-ink-soft mb-1">{% trans "Ihre Eingabe" %}</label>
+            <textarea id="handover-note-text-conflict" name="note" rows="3"
+                      aria-describedby="handover-note-help-conflict"
+                      class="w-full rounded-[10px] border border-subtle bg-canvas px-3 py-2 text-[13px] text-ink"
+                      autofocus>{{ handover_note_conflict.eingabe }}</textarea>
+            <p id="handover-note-help-conflict" class="mt-1 text-[12px] text-ink-muted">
+                {% trans "Beide Fassungen vergleichen und entscheiden: Erneut speichern ersetzt genau die oben stehende Fassung durch Ihre Eingabe. Ändert jemand sie in der Zwischenzeit, wird nicht gespeichert, sondern erneut verglichen. Verwerfen behält die gespeicherte Fassung." %}
+            </p>
+            <div class="mt-2 flex flex-wrap items-center gap-3">
+                <button type="submit" class="inline-flex items-center min-h-[44px] px-4 rounded-[10px] bg-accent text-white text-[13px] font-semibold" data-testid="handover-note-conflict-overwrite">{% trans "Meine Eingabe übernehmen und ersetzen" %}</button>
+                <button type="submit" name="discard" value="1" class="inline-flex items-center min-h-[44px] px-4 rounded-[10px] border border-subtle bg-surface text-[13px] font-semibold text-ink" data-testid="handover-note-conflict-discard">{% trans "Verwerfen" %}</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
 </div>

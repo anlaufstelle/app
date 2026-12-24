@@ -8,15 +8,17 @@ lock the account, raise an alarm or lose an unlock link.
 
 import re
 import time
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
 from django.urls import reverse
 
-from core.models import AuditLog, User
+from core.models import AuditLog, Facility, User
 from core.models.mfa import EncryptedTOTPDevice
 from core.services.audit.chain import verify_chain
+from core.services.compliance import breach_detection
 from core.services.compliance.breach_detection import (
     detect_anonymous_login_bursts,
     detect_distributed_login_attack,
@@ -224,6 +226,76 @@ def test_no_scan_raises_an_alarm_for_the_wrong_login_page(facility):
     _entries(_account(facility), 60, reason=REASON, ip="198.51.100.{}")
     assert run_all_detections(facility) == []
     assert run_system_detections() == []
+
+
+def _in_chain(facility, user, count, reason=None):
+    """Entries the account left in the chain of *facility* before it moved away."""
+    detail = {"reason": reason} if reason else {}
+    for _ in range(count):
+        AuditLog.objects.create(user=user, facility=facility, action=A.LOGIN_FAILED, ip_address=IP, detail=detail)
+
+
+@pytest.fixture
+def counted_scopes():
+    """The facilities whose rows the decision under the account lock counts, in order."""
+    original, scopes = breach_detection._sign_in_burst, []
+
+    def count(kind, scope, account, now=None):
+        scopes.append((kind, scope))
+        return original(kind, scope, account, now)
+
+    with patch.object(breach_detection, "_sign_in_burst", count):
+        yield scopes
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("failed_there", [0, 1], ids=["refusals only", "with a failed attempt"])
+def test_only_a_failed_attempt_makes_a_former_facility_count(
+    facility, second_facility, organization, counted_scopes, failed_there
+):
+    """The entries of the wrong login page alone start no count that cannot find anything."""
+    other = Facility.objects.create(organization=organization, name="Dritte Stelle")
+    target = _account(second_facility)
+    _in_chain(second_facility, target, ALARM_THRESHOLD - 1)
+    _in_chain(other, target, 1)
+    _in_chain(facility, target, ALARM_THRESHOLD, REASON)
+    _in_chain(facility, target, failed_there)
+
+    # All chains together name the account, no single one reaches the threshold.
+    assert run_system_detections(collected={}) == []
+
+    former = [other, facility] if failed_there else [other]
+    assert counted_scopes == [
+        ("failed_login_burst", second_facility),
+        *(("failed_login_burst", scope) for scope in sorted(former, key=lambda scope: scope.pk)),
+    ]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("reason", [None, "locked", "facility_inactive"])
+@pytest.mark.parametrize("refusals", [0, 5])
+def test_failed_attempts_in_a_former_facility_still_warn_there(facility, second_facility, reason, refusals):
+    target = _account(second_facility)
+    _in_chain(facility, target, refusals, REASON)
+    _in_chain(facility, target, ALARM_THRESHOLD - 1, reason)
+    assert run_system_detections(collected={}) == []
+
+    _in_chain(facility, target, 1, reason)
+    (alarm,) = run_system_detections(collected={})
+    assert (alarm.facility, alarm.user) == (facility, target)
+    assert (alarm.detail["kind"], alarm.detail["count"]) == ("failed_login_burst", ALARM_THRESHOLD)
+    assert alarm.detail["threshold"] == ALARM_THRESHOLD
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("action", [A.MFA_FAILED, A.WEBAUTHN_FAILED])
+def test_a_failed_second_factor_in_a_former_facility_still_warns_there(facility, second_facility, action):
+    target = _account(second_facility)
+    _in_chain(facility, target, 5, REASON)
+    for _ in range(10):
+        AuditLog.objects.create(user=target, facility=facility, action=action, ip_address=IP)
+    (alarm,) = run_system_detections(collected={})
+    assert (alarm.facility, alarm.detail["kind"], alarm.detail["count"]) == (facility, "mfa_failure_burst", 10)
 
 
 @pytest.mark.django_db

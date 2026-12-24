@@ -9,7 +9,9 @@
 {% include "components/_list_bulk_toolbar.html" %}
 {% include "components/_list_filter_chips.html" with filter_target="#knowledge-results" filter_spinner="knowledge-filters-spinner" %}
 {% if not rows %}
-{% if editorial_filters %}
+{% if empty_list_reasons %}
+    {% include "components/_empty_state.html" with icon="search" message=empty_list_reasons|join:" " only %}
+{% elif editorial_filters %}
     {% include "components/_empty_state.html" with icon="search" message=_("Keine passenden Artikel gefunden.") only %}
 {% else %}
     {% include "components/_empty_state.html" with message=_("Es gibt noch keine Artikel.") only %}

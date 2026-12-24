@@ -28,6 +28,7 @@ from core.services.case import (
     bulk_update_workitem_status,
 )
 from core.services.case.workitems import WorkItemBatchForbiddenError, workitems_for_read
+from core.services.list_bulk_actions import ASSIGN_NOBODY
 from core.services.saved_list_filters import preserve_saved_selection
 from core.utils.ratelimit import ratelimit
 from core.views.mixins import AssistantOrAboveRequiredMixin, WorkItemsRequiredMixin
@@ -321,14 +322,16 @@ class WorkItemBulkPriorityView(_BulkActionMixin, View):
 
 
 class WorkItemBulkAssignView(_BulkActionMixin, View):
-    """Bulk-assign selected WorkItems (or clear the assignment)."""
+    """Bulk-assign selected WorkItems, or clear the assignment on explicit choice (Refs #3356)."""
 
     invalid_input_message = _("Unbekannte Benutzerin/Benutzer")
 
     def perform_action(self, request, workitems):
         assignee_id = request.POST.get("assigned_to", "").strip()
+        if not assignee_id:
+            raise ValidationError(_("Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."))
         assignee = None
-        if assignee_id:
+        if assignee_id != ASSIGN_NOBODY:
             try:
                 assignee = User.objects.get(
                     pk=assignee_id,

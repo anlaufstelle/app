@@ -55,7 +55,7 @@ from core.services.knowledge_schema import knowledge_types
 from core.services.knowledge_statistic import UNCATEGORIZED, get_knowledge_statistic
 from core.services.list_columns import list_column_context
 from core.services.list_ordering import apply_list_ordering, preserve_ordering, preserve_ordering_links
-from core.services.list_periods import period_segments, period_url_params
+from core.services.list_periods import period_segments, period_url_params, reversed_period_reasons
 from core.services.saved_list_filters import (
     preserve_saved_filter_chips,
     preserve_saved_selection,
@@ -270,6 +270,7 @@ class KnowledgeEditorialView(LeadOrAdminRequiredMixin, KnowledgeListView):
             "field_filter_context": {"entity_type": "knowledge"},
             "status_labels": EDITORIAL_STATUSES,
             "editorial_filters": filters,
+            "empty_list_reasons": reversed_period_reasons(filters),
             "period_segments": segments,
             "period_extra": period_extra,
             "filter_panel_open": not filters.get("range") and ("date_from" in filters or "date_to" in filters),

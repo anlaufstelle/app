@@ -626,13 +626,21 @@ class Cascade:
             elif name == "empty":
                 holds = not len(node) and not (node.text or "").strip()
             elif name == "checked":
-                holds = node.get("checked") is not None
+                holds = self._chosen(node) if node.tag == "option" else node.get("checked") is not None
             else:
                 assert name in INACTIVE_PSEUDO_CLASSES, f"unsupported pseudo-class :{name}"
                 holds = False
             if not holds:
                 return False
         return True
+
+    def _chosen(self, option):
+        """Whether a select with one choice shows ``option``: the last one marked as selected, else the first."""
+        select = self.parents[option]
+        while select.tag != "select":
+            select = self.parents[select]
+        options = list(select.iter("option"))
+        return option is ([node for node in options if node.get("selected") is not None] or options[:1])[-1]
 
     def _relative(self, relative, anchor, node):
         """Whether ``node`` matches a selector relative to ``anchor`` (``> a``, ``a b``)."""

@@ -16,8 +16,9 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from core.models import Activity, Case, DocumentType, DocumentTypeField, Episode, Event, FieldTemplate, WorkItem
+from core.models import Activity, Case, DocumentType, DocumentTypeField, Episode, Event, FieldTemplate, User, WorkItem
 from core.models import Client as ClientModel
+from core.services.account_labels import ACCOUNT_STATE_TEXT
 from core.services.case.episodes import episode_cards_context
 from core.services.dashboard import log_activity
 from core.services.dynamic_data import build_dynamic_data_context
@@ -85,6 +86,28 @@ class TestTaskCardsRemovedFields:
         many, content = _count_queries(client, reverse(INBOX), INBOX_ALL)
 
         assert content.count("Former detail") == 8
+        assert many == few
+
+    def test_query_count_does_not_grow_with_cards_of_mixed_types(
+        self, client, facility, staff_user, task_type, removed_field
+    ):
+        """The second type has no fields, so it names the field of the first type as removed."""
+        bare_type = DocumentType.objects.create(
+            facility=facility, name="Bare task", entity_type=DocumentType.EntityType.WORKITEM
+        )
+        data = {"current": "Now", removed_field.slug: "Before"}
+        client.force_login(staff_user)
+        _make_tasks(facility, staff_user, task_type, 2, data)
+        _make_tasks(facility, staff_user, bare_type, 2, data)
+        _count_queries(client, reverse(INBOX), INBOX_ALL)
+        few, _ = _count_queries(client, reverse(INBOX), INBOX_ALL)
+
+        _make_tasks(facility, staff_user, task_type, 4, data)
+        _make_tasks(facility, staff_user, bare_type, 4, data)
+        many, content = _count_queries(client, reverse(INBOX), INBOX_ALL)
+
+        assert content.count("Current detail") == 12
+        assert content.count("Former detail") == 12
         assert many == few
 
     def test_high_removed_field_stays_hidden_from_a_role_without_read_right(
@@ -238,6 +261,54 @@ class TestSearchEventCards:
         assert "Sealed contact" in lead_content
         assert "Foreign contact" not in staff_content + lead_content
 
+    def test_query_count_does_not_grow_with_cards_of_mixed_types(
+        self, client, facility, staff_user, lead_user, doc_type_contact, client_identified
+    ):
+        """One of the types is sealed for the role; its events add neither a card nor a read."""
+        other_type = DocumentType.objects.create(facility=facility, name="Other contact")
+        sealed_type = DocumentType.objects.create(
+            facility=facility, name="Sealed contact", sensitivity=DocumentType.Sensitivity.HIGH
+        )
+
+        def add_events(count):
+            _make_events(facility, staff_user, doc_type_contact, client_identified, count)
+            _make_events(facility, lead_user, other_type, client_identified, count)
+            _make_events(facility, lead_user, sealed_type, client_identified, count)
+
+        params = {"q": client_identified.pseudonym, "type": "event"}
+        client.force_login(staff_user)
+        add_events(1)
+        _count_queries(client, reverse(SEARCH), params)
+        few, _ = _count_queries(client, reverse(SEARCH), params)
+
+        add_events(3)
+        many, content = _count_queries(client, reverse(SEARCH), params)
+
+        assert content.count(CARD) == 8
+        assert "Sealed contact" not in content
+        assert many == few
+
+    def test_account_of_another_facility_is_not_named(
+        self, client, facility, second_facility, staff_user, doc_type_contact, client_identified
+    ):
+        """An account that moved on stays the recorder, but the card no longer names it."""
+        recorder = User.objects.create_user(
+            username="moved-recorder", display_name="Moved Recorder", role=User.Role.STAFF, facility=facility
+        )
+        _make_events(facility, recorder, doc_type_contact, client_identified, 1)
+        params = {"q": client_identified.pseudonym, "type": "event"}
+        client.force_login(staff_user)
+        _, before = _count_queries(client, reverse(SEARCH), params)
+
+        User.objects.filter(pk=recorder.pk).update(facility=second_facility)
+        _, after = _count_queries(client, reverse(SEARCH), params)
+
+        assert before.count(CARD) == after.count(CARD) == 1
+        assert "Moved Recorder" in before
+        assert "Moved Recorder" not in after
+        assert "moved-recorder" not in after
+        assert str(ACCOUNT_STATE_TEXT["unavailable"]) in after
+
 
 def _log_case_activities(facility, user, person, count):
     for i in range(count):
@@ -271,6 +342,94 @@ class TestTimelineActivityCards:
 
         assert html.count("/cases/") == 8
         assert many == few
+
+    def test_query_count_does_not_grow_with_cards_of_mixed_types(
+        self, facility, staff_user, client_identified, doc_type_contact, task_type
+    ):
+        def add_activities(count):
+            _log_case_activities(facility, staff_user, client_identified, count)
+            events = _make_events(facility, staff_user, doc_type_contact, client_identified, count)
+            tasks = _make_tasks(facility, staff_user, task_type, count, {})
+            for target, action in [
+                *((client_identified, Activity.Action.CLIENT_UPDATED) for _ in range(count)),
+                *((event, Activity.Action.EVENT_CREATED) for event in events),
+                *((task, Activity.Action.WORKITEM_UPDATED) for task in tasks),
+            ]:
+                log_activity(
+                    facility=facility, actor=staff_user, verb=Activity.Verb.UPDATED, target=target, action=action
+                )
+
+        def feed_queries():
+            with CaptureQueriesContext(connection) as captured:
+                _, html = _render_activity_feed(facility, staff_user)
+            return len(captured), html
+
+        add_activities(1)
+        feed_queries()
+        few, _ = feed_queries()
+
+        add_activities(3)
+        many, html = feed_queries()
+
+        for path in ("/cases/", "/clients/", "/events/", "/workitems/"):
+            assert html.count(f'href="{path}') == 4, path
+        assert many == few
+
+    @pytest.mark.parametrize("loaded_by", ["prefetched", "target_loaded"])
+    def test_target_of_another_facility_gets_no_link(self, facility, second_facility, staff_user, loaded_by):
+        """Both ways to read a loaded target compare its facility with that of the activity."""
+        from core.templatetags.core_tags import activity_target_url
+
+        def make_targets(owner):
+            person = ClientModel.objects.create(facility=owner, pseudonym=f"Person {owner.name}")
+            doc_type = DocumentType.objects.create(facility=owner, name=f"Contact {owner.name}")
+            return [
+                Case.objects.create(facility=owner, client=person, title=f"Case {owner.name}"),
+                person,
+                *_make_events(owner, None, doc_type, person, 1),
+                WorkItem.objects.create(facility=owner, item_type=WorkItem.ItemType.TASK, title=f"Task {owner.name}"),
+            ]
+
+        def links(targets):
+            return [
+                activity_target_url(
+                    log_activity(
+                        facility=facility,
+                        actor=staff_user,
+                        verb=Activity.Verb.UPDATED,
+                        target=target,
+                        action=Activity.Action.LEGACY_REDACTED,
+                    ),
+                    **{loaded_by: True},
+                )
+                for target in targets
+            ]
+
+        own = make_targets(facility)
+
+        assert links(make_targets(second_facility)) == ["", "", "", ""]
+        assert links(own) == [
+            reverse(f"core:{name}_detail", args=[target.pk])
+            for name, target in zip(("case", "client", "event", "workitem"), own, strict=True)
+        ]
+
+    def test_trashed_event_keeps_its_link_on_a_loaded_target(
+        self, facility, staff_user, client_identified, doc_type_contact
+    ):
+        """The timeline shows readable events from the trash with their link; the facility check keeps that."""
+        (event,) = _make_events(facility, staff_user, doc_type_contact, client_identified, 1)
+        log_activity(
+            facility=facility,
+            actor=staff_user,
+            verb=Activity.Verb.UPDATED,
+            target=event,
+            action=Activity.Action.EVENT_CREATED,
+        )
+        Event.objects.filter(pk=event.pk).update(is_deleted=True)
+
+        _, html = _render_activity_feed(facility, staff_user)
+
+        assert reverse("core:event_detail", args=[event.pk]) in html
 
     def test_trashed_case_keeps_no_link_on_a_loaded_target(self, facility, staff_user, client_identified):
         from core.services.dashboard.activity import activity_target_prefetch
@@ -355,6 +514,27 @@ class TestEpisodeCards:
 
         assert content.count("Current detail") == 8
         assert content.count("Former detail") == 8
+        assert many == few
+
+    def test_query_count_does_not_grow_with_cards_of_mixed_types(
+        self, client, facility, staff_user, case_open, episode_type, removed_field
+    ):
+        """The second type has no fields, so it names the field of the first type as removed."""
+        bare_type = DocumentType.objects.create(
+            facility=facility, name="Bare episode", entity_type=DocumentType.EntityType.EPISODE
+        )
+        data = {"current": "Now", removed_field.slug: "Before"}
+        _make_episodes(case_open, staff_user, episode_type, 2, data)
+        _make_episodes(case_open, staff_user, bare_type, 2, data)
+        self._open_case_file(client, staff_user, case_open)
+        few, _ = self._open_case_file(client, staff_user, case_open)
+
+        _make_episodes(case_open, staff_user, episode_type, 4, data)
+        _make_episodes(case_open, staff_user, bare_type, 4, data)
+        many, content = self._open_case_file(client, staff_user, case_open)
+
+        assert content.count("Current detail") == 12
+        assert content.count("Former detail") == 12
         assert many == few
 
     def test_high_removed_field_stays_hidden_from_a_role_without_read_right(
@@ -467,6 +647,30 @@ class TestOfflineBundleFieldDescriptions:
         few, _ = _bundle_queries(staff_user, facility, client_identified)
 
         _make_events(facility, staff_user, offline_event_type, client_identified, 6, OFFLINE_DATA)
+        many, bundle = _bundle_queries(staff_user, facility, client_identified)
+
+        assert len(bundle["events"]) == 8
+        assert many == few
+
+    def test_query_count_does_not_grow_with_events_of_mixed_types(
+        self, facility, staff_user, lead_user, client_identified, offline_event_type
+    ):
+        """A type without fields and a type sealed for the role stand next to the described one."""
+        bare_type = DocumentType.objects.create(facility=facility, name="Bare contact")
+        sealed_type = DocumentType.objects.create(
+            facility=facility, name="Sealed contact", sensitivity=DocumentType.Sensitivity.HIGH
+        )
+
+        def add_events(count):
+            _make_events(facility, staff_user, offline_event_type, client_identified, count, OFFLINE_DATA)
+            _make_events(facility, staff_user, bare_type, client_identified, count, OFFLINE_DATA)
+            _make_events(facility, lead_user, sealed_type, client_identified, count, OFFLINE_DATA)
+
+        add_events(1)
+        _bundle_queries(staff_user, facility, client_identified)
+        few, _ = _bundle_queries(staff_user, facility, client_identified)
+
+        add_events(3)
         many, bundle = _bundle_queries(staff_user, facility, client_identified)
 
         assert len(bundle["events"]) == 8

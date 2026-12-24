@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 21:31+0100\n"
+"POT-Creation-Date: 2026-12-24 09:21+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -4617,11 +4617,11 @@ msgstr "Profil"
 
 #: src/core/views/mfa.py:303
 msgid ""
-"Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-"
-"Einstellungen generieren."
+"Backup-Codes werden nur bis zur Bestätigung angezeigt. Neue Codes lassen sich "
+"in den 2FA-Einstellungen generieren."
 msgstr ""
-"Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-"
-"Einstellungen generieren."
+"Backup-Codes werden nur bis zur Bestätigung angezeigt. Neue Codes lassen sich "
+"in den 2FA-Einstellungen generieren."
 
 #: src/core/views/mfa.py:348
 msgid "Zwei-Faktor-Authentifizierung aktiviert."
@@ -9485,6 +9485,10 @@ msgstr "Zuweisen"
 msgid "Zuweisung entfernen"
 msgstr "Zuweisung entfernen"
 
+#: src/core/views/workitem_bulk.py
+msgid "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
+msgstr "Bitte eine Fachkraft oder „Zuweisung entfernen“ auswählen."
+
 #: src/templates/core/workitems/inbox.html:209
 msgid "Auswahl löschen"
 msgstr "Auswahl löschen"
@@ -9676,6 +9680,15 @@ msgstr "Werte für %(name)s eingeben"
 #, python-format
 msgid "Anonymen Kontakt für %(name)s zählen"
 msgstr "Anonymen Kontakt für %(name)s zählen"
+
+#: src/templates/core/zeitstrom/partials/tally_scripts.html
+#: src/templates/core/zeitstrom/tally_form.html
+msgid "Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?"
+msgstr "Ihre Eingabe ist noch nicht gespeichert und geht verloren. Trotzdem fortfahren?"
+
+#: src/templates/core/zeitstrom/partials/tally_inline_form.html
+msgid "Die Schicht hat sich geändert, es wurde noch nichts gezählt. Bitte Schicht und Werte prüfen und noch einmal zählen."
+msgstr "Die Schicht hat sich geändert, es wurde noch nichts gezählt. Bitte Schicht und Werte prüfen und noch einmal zählen."
 
 #: src/templates/core/zeitstrom/partials/tally_inline_form.html:41
 msgid "Kontakt zählen"
@@ -11723,6 +11736,11 @@ msgstr "Bearbeitung bis %(grenze)s. Bitte keine Klarnamen — Pseudonyme wie in 
 msgid "Bearbeitung nur bis %(grenze)s möglich — diese Schicht ist abgeschlossen."
 msgstr "Bearbeitung nur bis %(grenze)s möglich — diese Schicht ist abgeschlossen."
 
+#: src/core/services/case/handover_note.py
+#, python-format
+msgid "Bearbeitung erst ab %(start)s möglich — diese Schicht hat noch nicht begonnen."
+msgstr "Bearbeitung erst ab %(start)s möglich — diese Schicht hat noch nicht begonnen."
+
 #: src/templates/core/handover/partials/_note.html:102
 #, python-format
 msgid "Bearbeitung war bis %(grenze)s möglich."
@@ -11759,6 +11777,10 @@ msgstr "Ihre Eingabe"
 
 msgid "Inzwischen gespeicherte Fassung"
 msgstr "Inzwischen gespeicherte Fassung"
+
+#: src/templates/core/handover/partials/_note.html
+msgid "Abgleich der Übergabenotiz"
+msgstr "Abgleich der Übergabenotiz"
 
 msgid "Lokales Kalenderdatum des Schichtbeginns."
 msgstr "Lokales Kalenderdatum des Schichtbeginns."
@@ -11841,8 +11863,8 @@ msgid "Für eine der beiden Personen besteht eine Aufbewahrungssperre (Legal Hol
 msgstr "Für eine der beiden Personen besteht eine Aufbewahrungssperre (Legal Hold) — Aufheben der Zusammenführung nicht möglich."
 
 #: src/templates/core/handover/partials/_note.html
-msgid "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber und bleibt bis zum Ende der Folgeschicht bearbeitbar."
-msgstr "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber und bleibt bis zum Ende der Folgeschicht bearbeitbar."
+msgid "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber."
+msgstr "In dieser Dienstplan-Lücke läuft keine Schicht. Die Übergabe der zuletzt abgeschlossenen Schicht steht darüber."
 
 #: src/core/services/case/state_contract.py
 msgid "Diese Fallakte wurde gelöscht oder anonymisiert — ihr Status kann nicht mehr geändert werden."
@@ -19981,6 +20003,9 @@ msgstr "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erh
 msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 msgstr "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 
+msgid "Die Schicht aus dem Link gibt es nicht mehr. Die Liste ist nicht nach Schicht gefiltert."
+msgstr "Die Schicht aus dem Link gibt es nicht mehr. Die Liste ist nicht nach Schicht gefiltert."
+
 msgid "Bitte eine Fachkraft oder „Niemand“ auswählen."
 msgstr "Bitte eine Fachkraft oder „Niemand“ auswählen."
 
@@ -19996,6 +20021,16 @@ msgstr "Dazu gehören: %(names)s."
 
 msgid "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."
 msgstr "Der Import legt alle Zeilen unter dem gewählten Dokumentationstyp an."
+
+#: src/templates/core/system/lockouts.html:22
+msgid ""
+"Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung "
+"wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem "
+"gelingen."
+msgstr ""
+"Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung "
+"wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem "
+"gelingen."
 
 #: src/core/views/_offline_replay.py
 msgid "Dieser Eintrag wurde in einer anderen Einrichtung erfasst."

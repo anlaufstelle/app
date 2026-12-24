@@ -977,27 +977,44 @@ def repair_view_columns(definition, kind, facility, user):
     return result[:100]
 
 
-def lost_view_parts(saved, kind, facility, user):
-    """Names of the columns that repairing the view leaves out.
+def _lost_column_names(columns, kept, kind, facility, user):
+    """Names of the *columns* that are not *kept*.
 
     A name comes from the current catalogue alone: a column that the person cannot choose any
     more, because it is gone or hidden from the role, is only called a column (#3354).
     """
     from core.services.list_columns import column_catalogue
 
-    definition = decode_definition(saved)
-    if not saved.is_view or not isinstance(definition, dict) or not isinstance(definition.get("columns"), list):
-        return []
-    kept = repair_view_columns(definition, kind, facility, user)
     catalogue = column_catalogue(facility, user, kind)
     names = [
         _("Spalte „%(column)s“") % {"column": catalogue[key]["label"]}
         if isinstance(key, str) and key in catalogue
         else _("Spalte")
-        for key in definition["columns"]
+        for key in columns
         if key not in kept
     ]
     return list(dict.fromkeys(names))
+
+
+def lost_view_parts(saved, kind, facility, user):
+    """Names of the columns that repairing the view leaves out."""
+    definition = decode_definition(saved)
+    if not saved.is_view or not isinstance(definition, dict) or not isinstance(definition.get("columns"), list):
+        return []
+    kept = repair_view_columns(definition, kind, facility, user)
+    return _lost_column_names(definition["columns"], kept, kind, facility, user)
+
+
+def lost_columns(request, kind, definition):
+    """Names of the columns of the view *definition* that saving the same request again leaves out."""
+    from core.services.list_columns import column_catalogue, column_configuration
+
+    facility, user = list_facility(request, kind), request.user
+    kept = column_catalogue(facility, user, kind, include_hidden_budget=True)
+    # A draft that became unusable is refused with a message of its own.
+    with suppress(ValidationError):
+        kept = [key for key in column_configuration(request, kind, editor=True)["column_keys"] if key in kept]
+    return _lost_column_names(definition["columns"], kept, kind, facility, user)
 
 
 def lost_saved_view_parts(request, kind):

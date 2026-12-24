@@ -574,7 +574,10 @@ class MFABackupCodesView(LoginRequiredMixin, TemplateView):
         if not codes:
             messages.info(
                 request,
-                _("Die Codes werden nur einmal angezeigt. Neue Codes lassen sich in den 2FA-Einstellungen generieren."),
+                _(
+                    "Backup-Codes werden nur bis zur Bestätigung angezeigt. "
+                    "Neue Codes lassen sich in den 2FA-Einstellungen generieren."
+                ),
             )
             return redirect("mfa_settings")
         context = self.get_context_data(

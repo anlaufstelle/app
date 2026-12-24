@@ -23,6 +23,7 @@
         submitError: scriptData.labelSubmitError || "Erfassung konnte nicht gespeichert werden.",
         countContact: scriptData.labelCountContact || "Kontakt zählen",
         choose: scriptData.labelChoose || "— Bitte auswählen —",
+        allDay: scriptData.labelAllDay || "Ganzer Tag",
         localUnknown:
             scriptData.labelLocalUnknown ||
             "Lokal wartende Kontakte konnten nicht gelesen werden. Angezeigt ist der letzte bestätigte Serverstand.",
@@ -206,6 +207,7 @@
         }
         const input = form.querySelector('input[name="idempotency_key"]');
         if (input) input.value = newIdempotencyKey();
+        window.unsavedInput?.settle(form);
     }
 
     async function revalidateFacilitySnapshot() {
@@ -298,6 +300,11 @@
         return format ? format(start) + " – " + format(end) : "";
     }
 
+    function tallyWindowRange(start, end) {
+        return formatTallyWindow(start, end)
+            || formattedSnapshotAt(start, "__timestamp__") + " – " + formattedSnapshotAt(end, "__timestamp__");
+    }
+
     function renderOtherWindows(panel, windows, labels) {
         let list = panel.querySelector("[data-other-tally-windows]");
         if (!windows.length) {
@@ -314,9 +321,7 @@
         list.replaceChildren(...windows.map((window) => {
             const row = document.createElement("li");
             row.className = "py-2 text-[12px] text-ink-muted";
-            const range = formatTallyWindow(window.windowStart, window.windowEnd)
-                || formattedSnapshotAt(window.windowStart, "__timestamp__") + " – " + formattedSnapshotAt(window.windowEnd, "__timestamp__");
-            row.append(range);
+            row.append(tallyWindowRange(window.windowStart, window.windowEnd));
             if (window.pending) row.append(" · " + replaceCount(labels.pending, window.pending));
             if (window.blocked) {
                 const link = document.createElement("a");
@@ -398,6 +403,16 @@
         header.appendChild(title);
         header.appendChild(closeButton);
         sheet.appendChild(header);
+        // Like the server-rendered form: name the shift the contact is counted for.
+        const shift = document.createElement("p");
+        shift.id = "tally-number-shift-" + typeId;
+        shift.className = "-mt-2 mb-3 text-[13px] text-ink-soft break-words";
+        shift.textContent =
+            (warmTallySnapshot.time_filter?.label || defaultLabels.allDay) +
+            " · " +
+            tallyWindowRange(warmTallySnapshot.window_start, warmTallySnapshot.window_end);
+        sheet.setAttribute("aria-describedby", shift.id);
+        sheet.appendChild(shift);
         const form = document.createElement("form");
         form.setAttribute("data-offline-tally-number-form", "");
         form.dataset.documentType = snapshotRow.document_type_id;
@@ -815,11 +830,15 @@
                 body: new URLSearchParams(new FormData(form)).toString(),
             });
             if (response.headers.get("HX-Retarget") === "#flash-messages") {
-                if (response.headers.get(OFFLINE_QUEUED_HEADER) === "1" && input) input.value = newIdempotencyKey();
+                if (response.headers.get(OFFLINE_QUEUED_HEADER) === "1") {
+                    if (input) input.value = newIdempotencyKey();
+                    window.unsavedInput?.settle(form);
+                }
                 showWorkerNotice(await response.text());
                 return;
             }
             if (response.redirected) {
+                window.unsavedInput?.settle(form);
                 window.location.assign(response.url);
                 return;
             }
@@ -828,6 +847,8 @@
         } finally {
             if (button) button.disabled = false;
         }
+        // No submit event follows here, so say that the numbers are on their way.
+        window.unsavedInput?.settle(form);
         HTMLFormElement.prototype.submit.call(form);
     }
 

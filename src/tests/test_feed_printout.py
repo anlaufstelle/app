@@ -5,7 +5,9 @@ against the delivered markup; they do not measure a layout. The event list has i
 test_event_list_font_size.py.
 """
 
+import re
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from django.contrib.contenttypes.models import ContentType
@@ -280,3 +282,127 @@ def test_printed_shift_leaves_out_that_it_is_running(client, staff_user, early_s
     (paper,) = texts(cascade, [trigger], 390, monkeypatch, "print")
     assert screen.endswith("Early 08:00–16:00 · läuft")
     assert paper == screen.removesuffix(" · läuft")
+
+
+@pytest.mark.parametrize(
+    ("name", "control"),
+    [
+        ("core:zeitstrom", "zeitstrom-create-event"),
+        ("core:zeitstrom", "zeitstrom-create-menu"),
+        ("core:offline_zeitstrom_shell", "zeitstrom-create-event"),
+    ],
+)
+def test_create_controls_do_not_print(client, staff_user, monkeypatch, name, control):
+    """Online and offline, "Kontakt dokumentieren" and the "Neu" menu stay on screen and off paper (Refs #3368)."""
+    root, cascade = open_page(client, staff_user, name, {})
+    button = find(root, "data-testid", control)
+    monkeypatch.setattr(layout, "MEDIUM", "screen")
+    assert cascade.rendered(button, 1280)
+    monkeypatch.setattr(layout, "MEDIUM", "print")
+    assert not [width for width in (390, *PAPER, 1280) if cascade.rendered(button, width)]
+
+
+# --- filters and links to create records -------------------------------------
+
+
+def choose(select, value):
+    """The choice a browser holds after the select changed; it shows the text of that option only."""
+    for option in select.iter("option"):
+        option.attrib.pop("selected", None)
+        if option.get("value") == value:
+            option.set("selected", "")
+        else:
+            option.text = ""
+
+
+FILTERS = {
+    "none": ("", False, ""),
+    "type": ("activities", False, "Aktive Filter: Aktivitäten"),
+    "document type": ("", True, "Aktive Filter: Dokumentationstyp: Kontakt"),
+    "both": ("events", True, "Aktive Filter: Kontakte Dokumentationstyp: Kontakt"),
+}
+
+
+@pytest.mark.parametrize("loaded_with", [False, True], ids=["loaded-unfiltered", "loaded-filtered"])
+@pytest.mark.parametrize("filters", FILTERS)
+def test_timeline_prints_what_filters_it_and_no_filter_controls(
+    client, staff_user, doc_type_contact, monkeypatch, filters, loaded_with
+):
+    """The document type changes without a page load, so the page as delivered must not decide what prints."""
+    feed_type, by_document_type, expected = FILTERS[filters]
+    delivered = str(doc_type_contact.pk) if loaded_with else ""
+    root = layout.page(client, staff_user, "core:zeitstrom", {"type": feed_type, "doc_type": delivered})
+    content = find(root, "data-page-content", "")
+    chips = [node for node in content.iter("a") if node.get("data-testid") == "zeitstrom-filter-chip"]
+    assert len(chips) == 5
+    select = find(content, "id", "filter-doc-type")
+    choose(select, str(doc_type_contact.pk) if by_document_type else "")
+    cascade = layout.Cascade(root)
+    controls = cascade.parents[chips[0]]
+    for width in (390, 643, *PAPER):
+        assert texts(cascade, chips, width, monkeypatch, "screen") == [
+            "Alle",
+            "Kontakte",
+            "Aktivitäten",
+            "Aufgaben",
+            "Hausverbote",
+        ], width
+        (screen,) = texts(cascade, [controls], width, monkeypatch, "screen")
+        assert "Aktive Filter" not in screen and "Dokumentationstyp:" not in screen, (width, screen)
+        assert cascade.rendered(select, width), width
+        assert texts(cascade, chips, width, monkeypatch, "print") == [""] * 5, width
+        assert texts(cascade, [controls], width, monkeypatch, "print") == [expected], width
+        assert cascade.rendered(select, width) is by_document_type, width  # Its value prints as text.
+
+
+@pytest.mark.parametrize("name", ["core:zeitstrom", "core:handover"])
+def test_links_to_create_records_do_not_print(client, staff_user, monkeypatch, name):
+    root, cascade = open_page(client, staff_user, name, {})
+    menu = find(root, "data-testid", "zeitstrom-create-menu")
+    link = find(root, "data-testid", "zeitstrom-create-event")
+    for width in (390, 643, *PAPER, 1280):
+        for part in (menu, link):
+            monkeypatch.setattr(layout, "MEDIUM", "screen")
+            assert cascade.rendered(part, width) is (width >= 768), width
+            monkeypatch.setattr(layout, "MEDIUM", "print")
+            assert not cascade.rendered(part, width), width
+
+
+def test_value_of_the_document_type_prints_without_the_look_of_a_field():
+    """A select keeps its frame and arrow in print unless the style sheet takes them away."""
+    declarations = layout.rule(".timeline-doc-type > select", ("print",))
+    assert declarations["appearance"] == "none"
+    assert declarations["border"].startswith("0")
+    assert declarations["background"].startswith("none")
+
+
+# --- wide tables -------------------------------------------------------------
+
+
+TABLE_FRAME = re.compile(r'<div\b[^>]*\bclass="([^"]*\boverflow-(?:x-)?(?:auto|scroll)\b[^"]*)"[^>]*>\s*<table\b')
+
+
+def test_every_scrolling_table_wraps_on_paper():
+    """Paper cannot scroll sideways: a table that keeps its width on screen loses its right columns.
+
+    Whether the columns fit is measured in a browser; this holds the rule and that it reaches every frame.
+    """
+    frame = '[class*="overflow-x-auto"]'
+    assert layout.rule(frame, ("print",)) == {"overflow": "visible !important"}
+    for cell in ("th", "td"):
+        declarations = layout.rule(f"{frame} {cell}", ("print",))
+        assert declarations["white-space"] == "normal !important", cell
+        assert layout.rule(f"{frame} {cell} *", ("print",))["white-space"] == "normal !important", cell
+        assert int(re.match(r"\d+", declarations["padding-inline"])[0]) <= 4, cell
+    # Long values may break anywhere, headings only between words where that is enough.
+    assert layout.rule(f"{frame} td", ("print",))["overflow-wrap"] == "anywhere"
+    assert layout.rule(f"{frame} th", ("print",))["overflow-wrap"] == "break-word"
+
+    templates = Path(layout.__file__).resolve().parents[1] / "templates"
+    frames = [
+        (path.relative_to(templates), classes)
+        for path in sorted(templates.rglob("*.html"))
+        for classes in TABLE_FRAME.findall(path.read_text())
+    ]
+    assert len(frames) >= 25
+    assert not [found for found in frames if "overflow-x-auto" not in found[1]]
