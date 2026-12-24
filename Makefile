@@ -699,13 +699,15 @@ release-preflight:
 # in fresh clones without a remote; pushes nothing. dev-ops/release/cut/README.md explains the parameters.
 #   make release-rehearsal VERSION=X.Y.Z ISSUE=<release ticket> PREVIOUS_CUT=<folder of the previous cut>
 #   REHEARSAL_DIR=<new folder>, PUBLIC_REPO=<public history> and UNTIL=commit|export|gates are optional.
+#   ALLOW_COLD=1 accepts an export without build cache (hours); without it such a rehearsal stops in init.sh.
 # Start it through the docker group and never under the CI lock, which the steps take themselves.
 REHEARSAL_DIR ?= $(or $(XDG_STATE_HOME),$(HOME)/.local/state)/anlaufstelle-rehearsal/v$(VERSION)-$(shell date -u +%Y%m%dT%H%M%SZ)
 release-rehearsal:
 	@[ -n "$(VERSION)" ] && [ -n "$(ISSUE)" ] && [ -n "$(PREVIOUS_CUT)" ] \
 		|| { echo "release-rehearsal: VERSION=X.Y.Z, ISSUE=<number> and PREVIOUS_CUT=<folder> are required"; exit 2; }
 	bash dev-ops/release/cut/rehearse.sh --dir "$(REHEARSAL_DIR)" --version "$(VERSION)" --issue "$(ISSUE)" \
-		--dev-repo "$(CURDIR)" --previous "$(PREVIOUS_CUT)" $(if $(PUBLIC_REPO),--public-repo "$(PUBLIC_REPO)") $(if $(UNTIL),--until "$(UNTIL)")
+		--dev-repo "$(CURDIR)" --previous "$(PREVIOUS_CUT)" $(if $(PUBLIC_REPO),--public-repo "$(PUBLIC_REPO)") $(if $(UNTIL),--until "$(UNTIL)") \
+		$(if $(filter 1,$(ALLOW_COLD)),--allow-cold)
 
 # Read-only check right before the tag push (Refs #3121): recent green scan of
 # the third-party images for the candidate commit, installed packages equal the
