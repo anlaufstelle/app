@@ -36,7 +36,7 @@
         listDecrypted,
         getDecrypted,
         _UNSYNCED_EVENT_STATUS,
-        _owners,
+        _removable,
     } = _internals;
 
     /*
@@ -1088,9 +1088,11 @@
      * With `expected` (a clients row read before), nothing is removed unless
      * the stored row is still that one.
      *
-     * Refs #3361: `ownOnly` restricts `force` to the account signed in now. A
-     * refusal answers that account; unsent entries of another one on this
-     * device wait for its own sign-in and its own answer.
+     * Refs #3361: `ownOnly` restricts `force` to the entries proven to be own
+     * to `account`, the mark of the account the refusal was asked for (`null`
+     * without a key). Unsent entries of another account, or of nobody known,
+     * wait for their own sign-in and their own answer (`_mayRemove` in
+     * offline-db.js).
      */
     async function removeOfflineClient(pk, opts) {
         const force = !!(opts && opts.force);
@@ -1098,8 +1100,9 @@
         if (force && opts.ownOnly) {
             // Whose an entry is decides the key, not the mark stored at it. An
             // entry stored since this look was not judged and stays as well.
-            const ownerOf = await _owners("events", await db.events.where("clientPk").equals(pk).toArray());
-            kept = (row) => ["other", "unseen"].includes(ownerOf(row));
+            const rows = await db.events.where("clientPk").equals(pk).toArray();
+            const removable = await _removable("events", rows, opts.account);
+            kept = (row) => !removable(row);
         }
         const invalidate = !(opts && opts.invalidate === false);
         const expected = opts && opts.expected;
@@ -1393,6 +1396,15 @@
         }
     }
 
+    // Refs #3361: the mark of the account whose key is stored now, or null.
+    async function _sessionAccount() {
+        try {
+            return (await _crypto().sessionAccount?.()) || null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
     async function _revalidateCachedClient(pk, request) {
         // Refs #1410 (a): gespeicherten Content-ETag lesen und als
         // ``If-None-Match`` mitschicken. Trifft er serverseitig, antwortet der
@@ -1404,6 +1416,9 @@
         const headers = { Accept: "application/json" };
         if (storedEtag) headers["If-None-Match"] = storedEtag;
 
+        // Refs #3361: the account this request is asked for. A refusal answers
+        // it, not one that signs in before the answer arrives.
+        const account = await _sessionAccount();
         let response;
         try {
             response = await fetch(_bundleUrl(pk), {
@@ -1445,7 +1460,7 @@
         // ist einer der wenigen erlaubten Loeschgruende fuer unsynced Arbeit
         // -> bewusst mit {force: true}, unveraendert gegenueber F-10.
         if (INVALIDATION_STATUSES.includes(response.status)) {
-            await removeOfflineClient(pk, { force: true, ownOnly: true });
+            await removeOfflineClient(pk, { force: true, ownOnly: true, account: account });
             return "purged";
         }
 

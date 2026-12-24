@@ -845,3 +845,197 @@ describe("several readers and writers", () => {
         expect([await store.db.events.count(), await store.db.queue.count()]).toEqual([1, 1]);
     });
 });
+
+// The key of the second account runs out while it decides: its mark is still
+// stored, but the key opens nothing any more. Nothing proves then whose an
+// entry with marks is, so nothing deletes or discards it.
+function storedKeyChanges(change) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open("anlaufstelle-crypto", 1);
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+            const db = request.result;
+            const tx = db.transaction(db.objectStoreNames[0], "readwrite");
+            change(tx.objectStore(db.objectStoreNames[0]));
+            tx.oncomplete = () => {
+                db.close();
+                resolve();
+            };
+            tx.onerror = () => reject(tx.error);
+        };
+    });
+}
+// No input for longer than the idle limit; no check has run since.
+const idleLimitPasses = () => storedKeyChanges((meta) => meta.put({ key: "lastActivity", ts: Date.now() - 24 * 3600e3 }));
+const lifetimePasses = () => storedKeyChanges((meta) => {
+    const read = meta.get("sessionKey");
+    read.onsuccess = () => meta.put({ ...read.result, createdAt: 1, checkedAt: 2, expiresAt: 3 });
+});
+const KEY_RUNS_OUT = [
+    ["the idle limit passes", idleLimitPasses],
+    ["the lifetime passes", lifetimePasses],
+];
+const KEY_GONE = [...KEY_RUNS_OUT, ["no key is left", () => window.crypto_session.clearSessionKey()]];
+const refusesPerson = () => new Response("", { status: 404 });
+
+describe("the key of the second account runs out while it decides", () => {
+    it.each(KEY_RUNS_OUT)("keeps the entries of the first account when the server refuses the person and %s", async (_label, passes) => {
+        await store.saveClientBundle(person());
+        await writeContact();
+        const before = (await rows()).events;
+        await signIn(Y);
+        await store.saveClientBundle(person());
+        serverAnswers(async () => {
+            await passes();
+            return refusesPerson();
+        });
+
+        expect(await store.revalidateCachedClient(PK_CLIENT)).toBe("purged");
+
+        expect(await store.db.clients.count()).toBe(0);
+        expect((await rows()).events).toEqual(before);
+        await signIn(X);
+        expect(await readable()).toContain(VALUE);
+    });
+
+    it.each(KEY_RUNS_OUT)("keeps them as well when a whole round refreshes the persons and %s", async (_label, passes) => {
+        await store.saveClientBundle(person());
+        await writeContact();
+        const before = (await rows()).events;
+        await signIn(Y);
+        serverAnswers(async () => {
+            await passes();
+            return refusesPerson();
+        });
+
+        await store.revalidateCachedClients();
+
+        expect((await rows()).events).toEqual(before);
+    });
+
+    it.each(KEY_RUNS_OUT)("still removes its own entries when the server refuses the person and %s", async (_label, passes) => {
+        await signIn(Y);
+        await store.saveClientBundle(person());
+        await writeContact();
+        serverAnswers(async () => {
+            await passes();
+            return refusesPerson();
+        });
+
+        await store.revalidateCachedClient(PK_CLIENT);
+
+        expect((await rows()).events).toEqual([]);
+    });
+
+    const DECISIONS = [
+        ["discard an entry", () => refused(writeTask), (key) => store.discardDeadEvent(key)],
+        ["discard a comparison", writeTask, (key) => store.discardOfflineEdit(key)],
+        ["discard a form", queueForm, (key) => store.discardQueueEntry(key)],
+        ["release a form", queueForm, (key) => store.retryQueueEntry(key)],
+    ];
+    it.each(KEY_GONE.flatMap(([gone, end]) => DECISIONS.map(([label, write, act]) => [label, gone, write, act, end])))(
+        "lets a page of the first account not %s once the second signed in and %s",
+        async (_label, _gone, write, act, end) => {
+            await write();
+            const before = await rows();
+            const [row] = [...before.events, ...before.queue];
+            await signIn(Y);
+            await end();
+
+            await Promise.resolve(act(row.pk || row.id)).catch(() => {});
+
+            expect(await rows()).toEqual(before);
+            await signIn(X);
+            expect(await readable()).toContain(VALUE);
+        },
+    );
+
+    it.each(KEY_GONE)("exports no text of the first account once the second signed in and %s", async (_label, end) => {
+        await refused(writeTask);
+        const list = await openList();
+        vi.stubGlobal("confirm", () => true);
+        const createFile = vi.fn(() => "blob:synthetic");
+        Object.assign(URL, { createObjectURL: createFile, revokeObjectURL: () => {} });
+        vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+        await signIn(Y);
+        await end();
+
+        await list.exportNote(list.deadEvents[0]);
+
+        expect([createFile.mock.calls.length, list.feedback]).toEqual([0, "Failed"]);
+    });
+});
+
+describe("a refusal of the person without any key", () => {
+    // A record view compares its copy with the server without asking for the key first.
+    it("keeps the entries of another account", async () => {
+        await store.saveClientBundle(person());
+        await writeContact();
+        const before = (await rows()).events;
+        await signIn(Y);
+        await window.crypto_session.clearSessionKey();
+        serverAnswers(refusesPerson);
+
+        expect(await store.revalidateCachedClient(PK_CLIENT, { storedOnly: true })).toBe("purged");
+
+        expect(await store.db.clients.count()).toBe(0);
+        expect((await rows()).events).toEqual(before);
+        await signIn(X);
+        expect(await readable()).toContain(VALUE);
+    });
+
+    it("still removes entries that name no account, as before", async () => {
+        await signIn(unnamed(X));
+        await store.saveClientBundle(person());
+        await writeContact();
+        await window.crypto_session.clearSessionKey();
+        serverAnswers(refusesPerson);
+
+        await store.revalidateCachedClient(PK_CLIENT);
+
+        expect((await rows()).events).toEqual([]);
+    });
+});
+
+describe("a sign-in of the first account while the second decides", () => {
+    it("keeps the entries of the first account when the refusal of the person answers the second", async () => {
+        await store.saveClientBundle(person());
+        await writeContact();
+        const before = (await rows()).events;
+        await signIn(Y);
+        await store.saveClientBundle(person());
+        serverAnswers(async () => {
+            await signIn(X);
+            return refusesPerson();
+        });
+
+        await store.revalidateCachedClient(PK_CLIENT);
+
+        expect((await rows()).events).toEqual(before);
+        expect(await readable()).toContain(VALUE);
+    });
+
+    it("keeps the status change of the first account when the second replaces its own", async () => {
+        await queueStatus("done");
+        const [first] = (await rows()).queue;
+        await signIn(Y);
+        // The new status change is encrypted with the key of the second account;
+        // the first signs in before the waiting ones are replaced.
+        const encrypt = window.crypto.subtle.encrypt.bind(window.crypto.subtle);
+        let signedIn = false;
+        vi.spyOn(window.crypto.subtle, "encrypt").mockImplementation(async (...args) => {
+            const sealed = await encrypt(...args);
+            if (!signedIn) {
+                signedIn = true;
+                await signIn(X);
+            }
+            return sealed;
+        });
+
+        await queueStatus("open");
+
+        const { queue: stored } = await rows();
+        expect(stored).toHaveLength(2);
+        expect(stored.find((row) => row.id === first.id)).toEqual(first);
+    });
+});

@@ -321,9 +321,11 @@
      * key was replaced, so different marks alone prove nothing.
      *
      *   - "own": equal marks (the same server key, the same account), or the key
-     *     opens the content or the seal, or the key of this account has ended.
+     *     of this account opens the content or the seal.
      *   - "other": the marks differ and the key opens nothing.
-     *   - "unknown": no key, a sign-in or a row without marks, or a damaged row.
+     *   - "unknown": no key, a key that runs out while it is tried, a key of
+     *     another account signed in meanwhile, a sign-in or a row without
+     *     marks, or a damaged row.
      */
     async function _ownerOf(table, row, account) {
         const mark = _accountOf(row);
@@ -333,11 +335,10 @@
         if (!proof) return "other";
         const key = row[_primKeyName(table)];
         try {
-            await _openPayload(proof, row.data ? _aad(table, key) : _noticeAad(table, key));
-            return "own";
+            const opened = await _openPayload(proof, row.data ? _aad(table, key) : _noticeAad(table, key));
+            return opened.account === account ? "own" : "unknown";
         } catch (e) {
-            if (e.name === "OtherAccountError") return "other";
-            return e.name === "KeyEndedError" ? "own" : "unknown";
+            return e.name === "OtherAccountError" ? "other" : "unknown";
         }
     }
 
@@ -347,17 +348,35 @@
      * never ask for the key, and rows with the marks of this sign-in are not
      * opened: counting stays as cheap as before for everything but the entries
      * of somebody else.
+     *
+     * `asked` is the mark of the account an answer of the server was asked for
+     * (`null` without a key). Is another account signed in by now, or none, no
+     * row is that account's own.
      */
-    async function _owners(table, rows) {
-        const account = rows.some(_accountOf) ? await _crypto().sessionAccount?.() : null;
+    async function _owners(table, rows, asked) {
+        let account = rows.some(_accountOf) ? (await _crypto().sessionAccount?.()) || null : null;
+        if (asked !== undefined && (asked || null) !== account) account = null;
         const owners = new Map();
         for (const row of rows) owners.set(_rowId(table, row), await _ownerOf(table, row, account));
         return (row) => owners.get(_rowId(table, row)) || "unseen";
     }
 
-    // A notice with a mark is shown to the account that lost the entry and to nobody else.
-    function _ownNotice(row, owner) {
+    /*
+     * Refs #3361: the one rule for deleting or discarding unsent work, for any
+     * other decision about it and for showing the notice of a lost entry. An
+     * entry with marks only if it is proven to be own; "unknown", "other" and
+     * "unseen" keep it, whatever happens meanwhile. An entry without marks was
+     * written before they existed and is treated as before.
+     */
+    function _mayRemove(row, owner) {
+        if (owner === "unseen") return false;
         return !_accountOf(row) || owner === "own";
+    }
+
+    // Which of `rows` may be removed (see `_mayRemove` and `_owners` for `asked`).
+    async function _removable(table, rows, asked) {
+        const ownerOf = await _owners(table, rows, asked);
+        return (row) => _mayRemove(row, ownerOf(row));
     }
 
     function _otherAccountError() {
@@ -429,9 +448,9 @@
         const notices = [];
         for (const table of ["events", "queue"]) {
             const rows = await db[table].where("localStatus").equals("dead").filter(_isNotice).toArray();
-            const ownerOf = await _owners(table, rows);
+            const own = await _removable(table, rows);
             for (const row of rows) {
-                if (!_ownNotice(row, ownerOf(row))) continue;
+                if (!own(row)) continue;
                 notices.push({
                     table: table,
                     key: row[_primKeyName(table)],
@@ -449,17 +468,18 @@
         if (table !== "events" && table !== "queue") throw new Error("NoNoticeTable");
         const row = await db[table].get(key);
         if (!_isNotice(row)) return;
-        if (!_ownNotice(row, (await _owners(table, [row]))(row))) throw _otherAccountError();
+        if (!(await _removable(table, [row]))(row)) throw _otherAccountError();
         await db[table].where(_primKeyName(table)).equals(key).filter(_isNotice).delete();
     }
 
     /*
      * Refs #3361: a decision about an entry belongs to the account that wrote
-     * it. A tab that stayed open still shows it after somebody else signed in.
+     * it. A tab that stayed open still shows it after somebody else signed in,
+     * or after the key ran out (see `_mayRemove`).
      */
     async function assertOwnRow(table, key) {
         const row = await db[table].get(key);
-        if (row && (await _owners(table, [row]))(row) === "other") throw _otherAccountError();
+        if (row && !(await _removable(table, [row]))(row)) throw _otherAccountError();
     }
 
     /*
@@ -1020,6 +1040,7 @@
         listDecrypted,
         purgeExpired,
         _owners,
+        _removable,
         _openPayload,
         _replaceCheck,
         assertOwnRow,
