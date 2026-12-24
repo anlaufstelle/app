@@ -259,6 +259,24 @@ def _go_online(page):
     page.evaluate("window.dispatchEvent(new Event('online'))")
 
 
+def _wait_for_save_rebuild(page):
+    """Wait until saving an edit has rebuilt the record and no other rebuild runs.
+
+    The form hides before the save rebuilds the record from the device, and
+    ``saving`` turns false only after that rebuild has returned. An edit opened
+    earlier starts from the previous entry, and the finished rebuild closes it
+    again because the stored entry changed under it (Refs #2688).
+    """
+    page.wait_for_function(
+        """() => {
+            const viewer = document.querySelector('[data-testid="offline-client-view"]');
+            const state = viewer && window.Alpine.$data(viewer);
+            return Boolean(state) && state.saving === false && state.loading === false;
+        }""",
+        timeout=10000,
+    )
+
+
 def _edit_notiz_offline(page, event_pk, value):
     """Wait for the edited note to be persisted and the save UI to finish."""
     page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
@@ -717,6 +735,7 @@ class TestOfflineEditReplay:
                 note.fill(entry)
                 page.locator("[data-testid='offline-edit-save']").click()
                 form.wait_for(state="hidden", timeout=10000)
+                _wait_for_save_rebuild(page)
                 page.locator(f"[data-testid='offline-edit-btn-{event_pk}']").click()
                 expect(note).to_have_value(entry)
                 expect(hint).to_contain_text("Der gespeicherte Wert ist auf diesem Gerät nicht bekannt.")
