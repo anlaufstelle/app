@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
     BOTH, closeBrowser, CURRENT_ASSIGNMENT, facilityCopy, HIDDEN, HIDDEN_NAME, HOUR, ME, mount, ONLY_VISIBLE, openPage,
-    PASSPHRASE, PERSON, personCopy, reply, resetBrowser, SALT, serverTask, settle, TASK, VISIBLE,
+    PASSPHRASE, PERSON, personCopy, reply, resetBrowser, SALT, serverTask, settle, TASK, VISIBLE, VISIBLE_NAME,
 } from "./_offline_tabs.mjs";
 
 const EDIT = `/workitems/${TASK}/edit/`;
@@ -286,12 +286,37 @@ describe("a device updated from a version without the shared list", () => {
         expect(list.filteredTasks).toEqual([]);
     });
 
-    it("forms and the conflict view name only the accounts of the younger person copy", async () => {
+    it("forms name only the accounts of the younger person copy", async () => {
         const w = await openPage(EDIT);
         await promotedBeforeUpdate(w, Date.now());
         expect(names(await w.offlineStore.getAccountList())).toEqual(names(ONLY_VISIBLE));
         const form = await mount(w, "offlineWorkItemCreate");
         expect(names(form.assignableUsers)).not.toContain(HIDDEN_NAME);
+    });
+
+    // The comparison after HTTP 409: the own version keeps the hidden account,
+    // the server's names the visible one.
+    it("the conflict view names only the accounts of the younger person copy", async () => {
+        const conflict = await openPage(`/offline/conflicts/${TASK}/`);
+        await promotedBeforeUpdate(conflict, Date.now());
+        const values = (assignee, title) => ({
+            title, item_type: "task", priority: "normal", due_date: "", due_time: "", remind_at: "", recurrence: "none",
+            assigned_to: assignee,
+        });
+        await conflict.offlineStore.saveOfflineEdit({
+            pk: TASK, clientPk: PERSON, localStatus: "modified",
+            data: { kind: "workitem", formData: values(HIDDEN, "Local title"), expectedUpdatedAt: "2026-12-01T09:00:00+00:00" },
+        });
+        await conflict.offlineStore.saveConflictState(TASK, {
+            ...values(VISIBLE, "Server title"), status: "open", updated_at: "2026-12-02T09:00:00+00:00",
+        });
+        const resolver = await mount(conflict, "conflictResolver", { eventPk: TASK });
+        expect(resolver.error).toBe("");
+        const row = resolver.diffRows.find((entry) => entry.key === "assigned_to");
+        expect(String(row.localFmt)).not.toContain(HIDDEN_NAME);
+        expect(String(row.localFmt)).not.toContain(HIDDEN);
+        expect(String(row.localFmt)).not.toBe("");
+        expect(String(row.serverFmt)).toBe(VISIBLE_NAME);
     });
 
     it("a confirmation of both copies with HTTP 304 keeps the account hidden", async () => {
@@ -341,12 +366,14 @@ describe("a device updated from a version without the shared list", () => {
     });
 
     // Once this device kept a shared list, a removed one (unreadable, run out)
-    // leaves nobody nameable; the lists of the copies do not stand in.
+    // leaves nobody nameable; the lists of the copies do not stand in. Only a
+    // person copy is stored, so no facility copy with its server time tells
+    // this device from one written before the shared list: the mark alone does.
     it("a removed shared list does not hand over to the lists of the copies", async () => {
         const now = Date.now();
         const w = await openPage(DOSSIER);
-        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now - HOUR, users: BOTH }));
         await w.offlineStore.saveClientBundle(personCopy(w, { at: now - HOUR, users: BOTH }));
+        expect(await w.offlineStore.db.facility.get("self")).toBeUndefined();
         await w.offlineStore.db.facility.delete("roster");
         expect(await w.offlineStore.getAccountList()).toEqual([]);
         expect((await w.offlineStore.getOfflineClient(PERSON)).assignableUsers).toEqual([]);
