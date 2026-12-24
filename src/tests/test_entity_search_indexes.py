@@ -238,6 +238,35 @@ def test_rebuild_includes_all_models_without_source_changes(indexed_record):
     assert record.data_json == before
 
 
+def test_rebuild_with_a_type_selection_counts_and_writes_only_those_types(
+    facility, client_identified, case_open, sample_event
+):
+    """The selection holds across all three models and within one of them (Refs #3100)."""
+    from core.services.search_index import rebuild_search_indexes
+
+    other_person = Client.objects.create(facility=facility, pseudonym="Other person")
+    records = {"person": client_identified, "other": other_person, "case": case_open, "event": sample_event}
+    for name, record in records.items():
+        doc_type = DocumentType.objects.create(
+            facility=facility, name=f"Selected {name}", entity_type=record._meta.model_name
+        )
+        field = FieldTemplate.objects.create(facility=facility, name=f"Company {name}")
+        DocumentTypeField.objects.create(document_type=doc_type, field_template=field)
+        record.document_type = doc_type
+        record.data_json = {field.slug: "Needle Company"}
+        record.save()
+        type(record).objects.filter(pk=record.pk).update(search_text="Stale")
+    selection = [records["person"].document_type_id, records["event"].document_type_id]
+
+    def stored():
+        return {name: type(record).objects.get(pk=record.pk).search_text for name, record in records.items()}
+
+    assert rebuild_search_indexes(facility, dry_run=True, document_type_ids=selection) == (2, 2)
+    assert stored() == dict.fromkeys(records, "Stale")
+    assert rebuild_search_indexes(facility, document_type_ids=selection) == (2, 2)
+    assert stored() == {"person": "Needle Company", "other": "Stale", "case": "Stale", "event": "Needle Company"}
+
+
 def test_queryset_payload_update_recomputes_index(indexed_record):
     record, field = indexed_record
     type(record).objects.filter(pk=record.pk).update(data_json={field.slug: "Direct update"})

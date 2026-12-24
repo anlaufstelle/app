@@ -19,6 +19,7 @@ pytestmark = pytest.mark.django_db
 
 SELECTION_EXPIRED = "Die Auswahl ist ungültig oder abgelaufen. Bitte erneut auswählen."
 NO_AVAILABLE_ASSIGNEE = "Bitte eine verfügbare Fachkraft auswählen."
+NOTHING_CHANGED = "Bereits erledigt; nichts geändert."
 # A whole second keeps the signed timestamp identical to the controlled clock.
 SIGNED_AT = 1_900_000_000.0
 
@@ -105,7 +106,7 @@ def test_assignment_without_assignee_argument_is_refused(staff_user, lead_user, 
 
 
 def test_reassigning_the_same_lead_is_skipped_without_audit(staff_user, lead_user, case_open):
-    """x__perform__mutmut_37."""
+    """x__perform__mutmut_37, x_perform_bulk_action__mutmut_212 and _218-220 report a change or alter the message."""
     first = selection(staff_user, "cases", "assign", [case_open])["token"]
     assert perform_bulk_action(request_for(staff_user), first, assignee_id=str(lead_user.pk))[0]["status"] == "done"
     audits = AuditLog.objects.count()
@@ -114,6 +115,6 @@ def test_reassigning_the_same_lead_is_skipped_without_audit(staff_user, lead_use
     result = perform_bulk_action(request_for(staff_user), again, assignee_id=str(lead_user.pk))
 
     case_open.refresh_from_db()
-    assert result[0]["status"] == "skipped"
+    assert (result[0]["status"], result[0]["message"]) == ("skipped", NOTHING_CHANGED)
     assert case_open.lead_user_id == lead_user.pk
     assert AuditLog.objects.count() == audits

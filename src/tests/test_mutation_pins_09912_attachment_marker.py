@@ -7,6 +7,9 @@ stored marker of the old singleton form (``__file__``) is written back in the
 list form. This write must lock the owner rows and pass the owner check like
 every file change. The existing tests cover the remove-only and add-only
 batches (``test_closed_case_files.py``), not this marker-only write.
+
+The opposite case belongs to it: an update without any file change (47) writes
+nothing and does not ask for the owner state, also for a closed case.
 """
 
 import pytest
@@ -83,3 +86,18 @@ def test_marker_only_rewrite_is_refused_by_the_owner_state(
     assert refused.value.messages == [CLOSED if state == "closed" else HOLD]
     assert _stored_marker(case) == legacy
     assert list(case.attachments.values_list("pk", "deleted_at", "is_current")) == [(attachment.pk, None, True)]
+
+
+def test_update_without_a_file_change_writes_no_marker(legacy_marker_case, staff_user, lead_user):
+    """Mutant 47 compares with nothing, treats every call as a marker change and refuses the closed case."""
+    case, doc_type, file_field, attachment, _legacy = legacy_marker_case
+    current = {file_field.slug: {"__files__": True, "entries": [{"id": str(attachment.pk), "sort": 0}]}}
+    Case.objects.filter(pk=case.pk).update(data_json=current)
+    close_case(Case.objects.get(pk=case.pk), lead_user)
+    case = Case.objects.get(pk=case.pk)
+
+    with mitschnitt() as queries:
+        apply_attachment_changes(case, staff_user, {}, {}, {}, doc_type)
+
+    assert not [query.sql for query in queries if query.sql.startswith("UPDATE")]
+    assert _stored_marker(case) == case.data_json == current
