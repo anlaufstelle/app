@@ -533,6 +533,73 @@ describe.each(SHOWN)("%s reads the accounts again and keeps the draft", (_label,
     });
 });
 
+// Refs #3350, #3352: reading the accounts again keeps the type and the detail
+// values of a new task, also when the same sync removes the field; the value
+// of a removed field is stored with the task.
+describe("a new task with a type and detail values while the accounts are read again", () => {
+    const NOTE = { slug: "note", name: "Note", field_type: "text" };
+    const types = (fields) => [{ pk: "wt1", name: "Follow-up", fields }, { pk: "wt2", name: "Other", fields: [] }];
+    const withTypes = (copy, fields) => ({ ...copy, workitem_document_types: types(fields), workitem_document_type_required: true });
+    const details = (form) => form.taskValues || form.editValues;
+    const READ_AGAIN = [["a sync in another tab", (_w, other) => announceSync(other)], ...SHOWN.map(([label, show]) => [label, show])];
+
+    async function openDraft(name, path, now) {
+        const w = await openPage(path);
+        await w.offlineStore.saveFacilityBundle(withTypes(facilityCopy({ at: now - 2 * HOUR, users: BOTH }), [NOTE]), '"facility-old"');
+        await w.offlineStore.saveClientBundle(personCopy(w, { at: now - 2 * HOUR, users: BOTH }), '"person-old"');
+        const form = await mount(w, name, { pk: PERSON });
+        if (name === "offlineClientView") form.startCreateWorkItem();
+        form.wiValues.title = "Unsent draft";
+        form.workitemDocumentType = "wt1";
+        form.onWorkitemTypeChange();
+        details(form).note = "typed detail";
+        return { w, form };
+    }
+
+    // The sync after the promotion in another tab: the person request is refused, the facility copy is new.
+    async function promote(now, fields) {
+        const other = await openPage("/");
+        other.fetch.mockResolvedValueOnce(reply(429));
+        expect(await other.offlineStore.revalidateCachedClient(PERSON)).toBe("ratelimited");
+        other.fetch.mockResolvedValueOnce(reply(200, withTypes(facilityCopy({ at: now, users: ONLY_VISIBLE }), fields), '"facility-new"'));
+        expect(await other.offlineStore.revalidateCachedFacility()).toBe("refreshed");
+        return other;
+    }
+
+    describe.each([
+        ["the task form", "offlineWorkItemCreate", "/workitems/new/"],
+        ["the open record", "offlineClientView", DOSSIER],
+    ])("%s", (_label, name, path) => {
+        it.each(READ_AGAIN)("keeps type and detail value after %s", async (_how, readAgain) => {
+            const now = Date.now();
+            const { w, form } = await openDraft(name, path, now);
+            const other = await promote(now, [NOTE]);
+            readAgain(w, other);
+            await settle();
+            expect(names(form.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+            expect(form.wiValues.title).toBe("Unsent draft");
+            expect(form.workitemDocumentType).toBe("wt1");
+            expect(details(form).note).toBe("typed detail");
+        });
+
+        it("stores the value of a field the same sync removed", async () => {
+            const now = Date.now();
+            const { w, form } = await openDraft(name, path, now);
+            announceSync(await promote(now, []));
+            await settle();
+            expect(names(form.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+            expect(form.wiValues.title).toBe("Unsent draft");
+            expect(form.workitemDocumentType).toBe("wt1");
+            Object.defineProperty(w.navigator, "onLine", { value: false, configurable: true });
+            await (form.saveCreateWorkItem || form.saveCreate).call(form);
+            const saved = (await w.offlineStore.listOfflineWorkItemsAggregated()).find((row) => row.localStatus === "new");
+            expect(saved.draft.title).toBe("Unsent draft");
+            expect(saved.draft.document_type).toBe("wt1");
+            expect(Object.values(saved.draft)).toContain("typed detail");
+        });
+    });
+});
+
 describe("own tasks after the facility copy ran out", () => {
     const MINE = "55555555-5555-4555-8555-555555555555";
     const TEAM = "66666666-6666-4666-8666-666666666666";
