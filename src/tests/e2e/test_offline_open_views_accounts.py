@@ -189,13 +189,25 @@ def test_sign_in_that_moves_on_during_the_facility_fetch(two_tabs, base_url):
     tab_a, tab_b = two_tabs
     _open_list(tab_a, base_url)
     held = []
+
+    def hold(route):
+        # No answer yet; the route is aborted when the test ends.
+        held.append(route)
+
     # Every facility answer stays out: the sign-in page starts its fetch after
     # deriving the key and does not wait for it, so the redirect comes first.
-    tab_b.route(_FACILITY_URL, held.append)
-    do_real_login(tab_b, base_url)
-    assert "/login/" not in tab_b.url
-    # Nothing half fetched was stored, and the new key cannot open the copies
-    # of tab A: once shown again, tab A no longer names the account.
-    assert tab_b.evaluate("() => window.offlineStore.getOfflineFacility()") is None
-    _show_again(tab_a)
-    _expect_named(tab_a, _HIDDEN["name"], 0)
+    tab_b.route(_FACILITY_URL, hold)
+    try:
+        with tab_b.expect_request(_FACILITY_URL):
+            do_real_login(tab_b, base_url)
+        assert "/login/" not in tab_b.url
+        # Nothing half fetched was stored, and the new key cannot open the copies
+        # of tab A: once shown again, tab A no longer names the account.
+        assert tab_b.evaluate("() => window.offlineStore.getOfflineFacility()") is None
+        _show_again(tab_a)
+        _expect_named(tab_a, _HIDDEN["name"], 0)
+    finally:
+        tab_b.unroute(_FACILITY_URL, hold)
+        for route in held:
+            with suppress(Exception):
+                route.abort()
