@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 10:09+0100\n"
+"POT-Creation-Date: 2026-12-24 10:18+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19901,6 +19901,10 @@ msgstr "The codes are only shown until you confirm that you have saved them."
 #: src/templates/core/clients/offline_detail.html:410
 msgid "Der gespeicherte Wert ist auf diesem Gerät nicht bekannt. Er bleibt erhalten, wenn Sie das Feld leer lassen."
 msgstr "The stored value is not known on this device. It is kept if you leave the field empty."
+
+#: src/templates/core/zeitstrom/partials/reload_notice.html:5
+msgid "Diese Seite ist nicht mehr aktuell, zum Beispiel nach einem Schichtwechsel. Bitte neu laden."
+msgstr "This page is no longer up to date, for example after a shift change. Please reload it."
 
 msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 msgstr "The shift from the link no longer exists. The whole day is shown."

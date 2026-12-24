@@ -21,6 +21,7 @@ from django.urls import reverse
 
 from core.models import Event, PersonalDashboardLayout, TimeFilter
 from core.services.events import get_time_range
+from core.services.zeitstrom_display import format_shift_window
 from core.services.zeitstrom_watch import build_zeitstrom_page_scope
 from tests._lock_cycle_helpers import run_in_another_session
 
@@ -374,34 +375,54 @@ def test_a_follow_up_of_the_check_delivers_the_announced_state_only(timeline, co
         assert late["ETag"] == subject.answer(check)[0][component] != announced
 
 
+def _expected_header(example, *states):
+    """What the header has to show after these states of the shifts, taken from the example and not from a page.
+
+    A page that once had to show the whole day instead of the missing shift keeps the whole day.
+    """
+    link, _ = example["link"]
+    offered = [[pk for pk in example["windows"] if state != "off" or pk != example["changing"]] for state in states]
+    chosen = all(link in shifts for shifts in offered)
+    return {
+        "chosen shift": LABELS[link] if chosen else "Ganzer Tag",
+        "times on a narrow screen": format_shift_window(*example["bounds"][states[-1]]) if chosen else "",
+        # Without any active shift there is nothing to choose.
+        "choices": ["Ganzer Tag", *(LABELS[pk] for pk in offered[-1])] if offered[-1] else [],
+    }
+
+
+def _shown_header(response):
+    """The header with the times of the chosen shift only once; its entry in the selection names them as well."""
+    header = _header(response.content.decode())
+    if times := header["times on a narrow screen"]:
+        assert f"{header['chosen shift']} · {times}" in header["choices"]
+    return header | {"choices": [choice.split(" · ")[0] for choice in header["choices"]]}
+
+
+@pytest.mark.parametrize(("route", "check"), [("core:zeitstrom", "check"), ("core:handover", "handover check")])
 @pytest.mark.parametrize("change", CHANGES)
 @pytest.mark.parametrize("example", EXAMPLES)
-def test_the_automatic_refresh_brings_the_header_along(timeline, example, change):
-    """Rows, counters and header name the same shift again, without anybody loading the page."""
+def test_the_automatic_refresh_brings_the_header_along(timeline, example, change, route, check):
+    """The check announces one reload, and the page that it opens names the shifts as they are now."""
     subject = timeline(example)
     first, second, _ = CHANGES[change]
     subject.configure(first)
-    page, _ = subject.get("core:zeitstrom")
-    known = subject.answer("check")[0]
+    page, _ = subject.get(route)
+    known = subject.answer(check)[0]
     assert known["tally_topology"] == page.context["zeitstrom_tally_topology"]
+    assert _shown_header(page) == _expected_header(subject.example, first)
 
     subject.change(change)
     # The open page keeps asking with the address it was rendered with.
     address = page.context["zeitstrom_filter_state"]
     checked, _ = subject.get("core:zeitstrom_watch", address, headers={"X-Zeitstrom-Validators": json.dumps(known)})
-    announced = checked.json()["validators"]
-    fresh, _ = subject.get("core:zeitstrom", address)
+    # This component makes the open page load the same address again; no other one renews the header.
+    announced = checked.json()["validators"]["tally_topology"]
+    reloaded, _ = subject.get(route, address)
 
-    if "tally_topology" in announced:  # the page loads itself again
-        shown = _header(fresh.content.decode())
-    elif "feed" in announced:
-        headers = {"X-Zeitstrom-Watch": "1", "HX-Request": "true", "If-Match": announced["feed"]}
-        rows, _ = subject.get("core:zeitstrom_feed_partial", address | {"feed_only": "1"}, headers=headers)
-        assert rows.status_code == 200
-        shown = _header(rows.content.decode()) or _header(page.content.decode())
-    else:
-        shown = _header(page.content.decode())
-    assert shown == _header(fresh.content.decode())
+    assert _shown_header(reloaded) == _expected_header(subject.example, first, second)
+    # The next check of the reloaded page finds nothing left to reload.
+    assert reloaded.context["zeitstrom_tally_topology"] == announced
 
 
 def test_the_page_of_the_running_shift_learns_the_new_times_of_another_shift(timeline):

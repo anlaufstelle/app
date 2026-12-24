@@ -196,6 +196,30 @@ class TestShiftChangesWhileNumbersAreEntered:
         wait_for_refresh()
         assert loads == [1]
 
+    def test_a_waiting_reload_is_named_and_offered(self, staff_page, base_url, e2e_env, steady_shift, viewport):
+        """Text in the search field holds the reload back; the notice says so and brings the new times on demand."""
+        page = staff_page
+        page.set_viewport_size({"width": viewport[0], "height": viewport[1]})
+        page.goto(f"{base_url}/timeline/", wait_until="load")
+        search = page.locator('#application-header-search input[name="q"]')
+        # Set directly: typing would open the suggestions above the page.
+        search.evaluate("field => { field.value = 'Birke' }")
+        notice = page.locator('[role="status"] [data-testid="timeline-reload-notice"]')
+        expect(notice).to_have_count(0)
+
+        lines = django_shell(e2e_env, _SHORTEN_SHIFT.format(pk=steady_shift))
+        end = next(line.removeprefix("END|") for line in lines if line.startswith("END|"))
+
+        expect(notice).to_be_visible(timeout=25000)
+        expect(search).to_have_value("Birke")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+
+        with page.expect_navigation(wait_until="load"):
+            notice.locator("button").click()
+
+        expect(page.locator(f'#zeitstrom-shift-select option[value="{steady_shift}"]')).to_contain_text(f"–{end}")
+        expect(notice).to_have_count(0)
+
 
 @pytest.mark.usefixtures("steady_shift")
 class TestTallyWithoutJavaScript:
