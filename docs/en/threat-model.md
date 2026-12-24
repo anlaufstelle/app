@@ -21,7 +21,9 @@ The endpoint guard recursively walks the active URL resolver at runtime for POST
 
 Person/case/episode/task standard fields are encrypted according to field configuration; all shipped packages enable encryption for these fields. Pseudonyms, titles, goal descriptions, reasons and unencrypted event notes remain plaintext. Online guidance asks users to keep person pseudonyms and case/episode/task titles short, without real names or GDPR Art. 9 data. It is no content validator. Event-only free-text review provides no blanket assurance about sensitive text.
 
-On the device, the offline copy encrypts all values and free text. Ordering data stays unencrypted: `pk`, `clientPk`, `lastSynced`, `etag`, `generatedAt` (server time of the copy) and `localStatus`; markers of running person requests with person ID and start time, deleted at the latest by the cleanup after one hour; `url`, `createdAt` and `retryAfter` of the send queue; `formKey` and `updatedAt` of drafts. This residual risk is accepted deliberately ([ADR-022](../adr/022-offline-snapshot-keys.md)).
+On the device, the offline copy encrypts all values and free text. Ordering data stays unencrypted: `pk`, `clientPk`, `lastSynced`, `etag`, `generatedAt` (server time of the copy) and `localStatus`; markers of running person requests with person ID and start time, deleted at the latest by the cleanup after one hour; `url`, `createdAt` and `retryAfter` of the send queue; `formKey` and `updatedAt` of drafts; `noticedAt` of notice rows for entries that became unreadable, for queue rows also `url` and `createdAt`. This residual risk is accepted deliberately ([ADR-022](../adr/022-offline-snapshot-keys.md)).
+
+Changing the facility of an account ends its offline key and its sessions like a role change (#3361). Every offline entry carries its facility in the encrypted part and states it during the transfer (`X-Offline-Facility`); the server refuses another facility before any view runs and names none. The header comes from the device: it protects against mix-ups, not against an account that forges it, which gains nothing beyond an entry of its own in its own facility. Entries that were not transferred before the change are lost for good; the unreadable content is deleted and a row without content remains. On a shared device, entries of the previous account that were not transferred stay encrypted when another account signs in; its key does not open them, and the account signed in can send, discard or overwrite only what its key opens. An opaque mark on the entry tells the other account from an ended key of the same account. If the other account signs out on purpose or changes its password on this device, this deletes all offline data on the device.
 
 ## Structured contact, person and case field filters
 
@@ -49,5 +51,5 @@ Quick exit and the opt-in privacy screen apply while the facility has shoulder-s
 
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 5ab6f7d382d954ae5866e2b3d1aecfa2372bd553 -->
+<!-- source-hash: ded0ddb262b9f5c17eed35db3f8f3b1b904e426b -->
 <!-- translation-date: 2026-12-22 -->

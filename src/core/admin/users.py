@@ -19,7 +19,7 @@ from core.admin.account_references import AccountReferences, accounts_named_out_
 from core.admin.mixins import FacilityScopedAdminMixin
 from core.admin_site import anlaufstelle_admin_site
 from core.forms.form_state import FormStateForm
-from core.forms.user_access import deletion_approval_field, resolve_deletion_approval
+from core.forms.user_access import OFFLINE_LOSS_NOTICE, deletion_approval_field, resolve_deletion_approval
 from core.models import AuditLog, Facility, User
 from core.models.user import SessionRevocationError
 from core.services.audit import audit_event
@@ -144,6 +144,9 @@ class UserEditForm(FormStateForm, _AssignedFacilityMixin, UserChangeForm):
             # Compare with the stored moment. Django compares with a hidden copy in the page,
             # and in a refused page that copy already holds what was entered (Refs #3359).
             self.fields["date_joined"].show_hidden_initial = False
+        for name in ("role", "facility"):
+            if name in self.fields:
+                self.fields[name].help_text = OFFLINE_LOSS_NOTICE
 
     def clean(self):
         """Keep the stored moment of creation unless somebody enters another one (Refs #3359).

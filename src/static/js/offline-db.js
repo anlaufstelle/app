@@ -13,9 +13,11 @@
  * {modified, new, conflict, dead} and every `queue` row — is never dropped
  * silently by TTL expiry or a client re-take. Only an explicit user action
  * (P1/M8), the security purge on access revocation
- * (`revalidateCachedClient` at 404/410, F-10/#1110), `purgeAll` (logout) or
- * the permanent-decrypt-discard above may remove it. See
- * `removeOfflineClient`'s `force` parameter (Refs #1353).
+ * (`revalidateCachedClient` at 404/410, F-10/#1110) or `purgeAll` (logout)
+ * may remove it. See `removeOfflineClient`'s `force` parameter (Refs #1353).
+ * If the key of the same account has ended, the content is deleted and a
+ * notice without content stays until the person discards it. Entries of another
+ * account on the device stay as they are (Refs #3361, `_discardOrTombstone`).
  *
  * Schema v1 (Stage 1, #576):
  *   queue:  ++id, url, createdAt, lastError, retryAfter, attempts
@@ -259,21 +261,251 @@
         return false;
     }
 
-    async function _discardOrTombstone(table, primaryKey, row) {
-        // R1: Salt-Rotation (Rollenwechsel/Deaktivierung) bzw. Passwortwechsel
-        // macht die Zeile unentschluesselbar — der Klartext ist ohne den alten
-        // Schluessel unwiederbringlich. Ungesyncte Arbeit wird deshalb NICHT
-        // mehr still geloescht, sondern als sichtbarer dead-Tombstone markiert
-        // (planes Index-Update, kein Decrypt/Re-Encrypt noetig), damit die
-        // vorhandene Sync-/Konflikt-/Dead-Letter-Anzeige (#1385) den Verlust
-        // ausweist statt ihn zu verschlucken. Idempotent: eine bereits
-        // getombstonete Zeile wird nicht erneut geschrieben.
-        if (_isUnsyncedWorkRow(table, row)) {
-            if (row && row.localStatus === "dead" && row.keyRotated) return;
-            await db[table].update(primaryKey, { localStatus: "dead", keyRotated: true });
+    /*
+     * Refs #3361: what is left of unsent work whose key has ended. A changed
+     * facility, role or password ends the key, so nobody can read the content
+     * any more: it is deleted, and the person sees in the conflict list that
+     * an entry was lost. The notice holds no content and no reference to a
+     * person, so removing the copy of the person does not remove it.
+     */
+    function _isNotice(row) {
+        return Boolean(row && row.keyRotated && !row.data);
+    }
+
+    // Refs #3361: the mark at a row or at the seal of a notice; "" for rows
+    // written before the marks existed. A hint, never the proof of whose a row
+    // is (see `_owners`).
+    function _accountOf(row) {
+        return row?.data?.account || row?.seal?.account || row?.account || "";
+    }
+
+    function _sameContent(stored, row) {
+        return JSON.stringify(stored?.data) === JSON.stringify(row?.data);
+    }
+
+    // Refs #3361: opens an envelope and tells the mark of the account whose key did.
+    async function _openPayload(envelope, aad) {
+        const crypto = _crypto();
+        if (crypto.openPayload) return crypto.openPayload(envelope, aad);
+        return { plain: await crypto.decryptPayload(envelope, aad), account: "" };
+    }
+
+    // The seal of a notice is bound to it like the content of a row to the row.
+    function _noticeAad(table, key) {
+        return "notice:" + table + ":" + String(key);
+    }
+
+    // One row at one moment: its key and what is stored under it.
+    function _rowId(table, row) {
+        return String(row[_primKeyName(table)]) + "|" + ((row.data || row.seal || {}).iv || "");
+    }
+
+    /*
+     * Refs #3361: whose `row` is, seen from the account whose mark is `account`.
+     *
+     * A row belongs to the account whose key opens it. The server computes the
+     * marks with its own key and names the same account differently once that
+     * key was replaced, so different marks alone prove nothing.
+     *
+     *   - "own": equal marks (the same server key, the same account), or the key
+     *     of this account opens the content or the seal.
+     *   - "other": the marks differ and the key opens nothing.
+     *   - "unknown": no key, a key that runs out while it is tried, a key of
+     *     another account signed in meanwhile, a sign-in or a row without
+     *     marks, or a damaged row.
+     */
+    async function _ownerOf(table, row, account) {
+        const mark = _accountOf(row);
+        if (!mark || !account) return "unknown";
+        if (mark === account) return "own";
+        const proof = row.data || row.seal;
+        if (!proof) return "other";
+        const key = row[_primKeyName(table)];
+        try {
+            const opened = await _openPayload(proof, row.data ? _aad(table, key) : _noticeAad(table, key));
+            return opened.account === account ? "own" : "unknown";
+        } catch (e) {
+            return e.name === "OtherAccountError" ? "other" : "unknown";
+        }
+    }
+
+    /*
+     * Refs #3361: tells for `rows` whose they are (see `_ownerOf`); "unseen" for a
+     * row that was not among them or was stored again since. Rows without marks
+     * never ask for the key, and rows with the marks of this sign-in are not
+     * opened: counting stays as cheap as before for everything but the entries
+     * of somebody else.
+     *
+     * `asked` is the mark of the account an answer of the server was asked for
+     * (`null` without a key). Is another account signed in by now, or none, no
+     * row is that account's own.
+     */
+    async function _owners(table, rows, asked) {
+        let account = rows.some(_accountOf) ? (await _crypto().sessionAccount?.()) || null : null;
+        if (asked !== undefined && (asked || null) !== account) account = null;
+        const owners = new Map();
+        for (const row of rows) owners.set(_rowId(table, row), await _ownerOf(table, row, account));
+        return (row) => owners.get(_rowId(table, row)) || "unseen";
+    }
+
+    /*
+     * Refs #3361: the one rule for deleting or discarding unsent work, for any
+     * other decision about it and for showing the notice of a lost entry. An
+     * entry with marks only if it is proven to be own; "unknown", "other" and
+     * "unseen" keep it, whatever happens meanwhile. An entry without marks was
+     * written before they existed and is treated as before.
+     */
+    function _mayRemove(row, owner) {
+        if (owner === "unseen") return false;
+        return !_accountOf(row) || owner === "own";
+    }
+
+    // Which of `rows` may be removed (see `_mayRemove` and `_owners` for `asked`).
+    async function _removable(table, rows, asked) {
+        const ownerOf = await _owners(table, rows, asked);
+        return (row) => _mayRemove(row, ownerOf(row));
+    }
+
+    function _otherAccountError() {
+        const error = new Error("OtherAccount");
+        error.name = "OtherAccountError";
+        return error;
+    }
+
+    /*
+     * Refs #3361: decides about a row that the current key does not open.
+     *
+     *   - Read copies are deleted; the server has them (#576).
+     *   - Unsent work of another account stays exactly as it is. Its key may
+     *     still be valid, and that account reads and sends it after signing in.
+     *   - Unsent work of this account whose key has ended is lost for good: the
+     *     content is deleted and a notice stays. The notice carries a seal
+     *     written with the key that proved the loss, so the account finds it
+     *     again whatever the server calls it later.
+     *   - Otherwise nobody knows whose it is (written before the marks existed)
+     *     or what happened to it. It stays, blocked for the automatic transfer.
+     */
+    async function _discardOrTombstone(table, primaryKey, row, error) {
+        if (!_isUnsyncedWorkRow(table, row)) {
+            await db[table].delete(primaryKey);
             return;
         }
-        await db[table].delete(primaryKey);
+        if (error.name === "OtherAccountError") return;
+        const ended = error.name === "KeyEndedError";
+        if (!ended && row.localStatus === "dead" && row.keyRotated) return;
+        // A key of its own for the notice of an entry: a fresh copy of the person
+        // can hold the same record of the server and must not overwrite it.
+        const noticeKey = table === "queue" ? primaryKey : window.crypto.randomUUID();
+        let seal = null;
+        if (ended) {
+            try {
+                seal = await _crypto().encryptPayload({ notice: true }, _noticeAad(table, noticeKey));
+            } catch (_e) {
+                return;
+            }
+            // Somebody else has signed in since: the next read decides again.
+            if ((seal.account || "") !== _accountOf(row)) return;
+        }
+        await db.transaction("rw", db[table], async () => {
+            const stored = await db[table].get(primaryKey);
+            // Saved again while the old content was tried: that one can be read.
+            if (!stored || !_sameContent(stored, row)) return;
+            if (!ended) {
+                await db[table].update(primaryKey, { localStatus: "dead", keyRotated: true });
+                return;
+            }
+            const notice = { localStatus: "dead", keyRotated: true, noticedAt: Date.now(), seal: seal };
+            if (table === "queue") {
+                // Address and time of a waiting request were never encrypted;
+                // they tell the kind of the entry and when it was written.
+                Object.assign(notice, { id: noticeKey, url: stored.url, createdAt: stored.createdAt });
+            } else {
+                notice.pk = noticeKey;
+                await db.events.delete(primaryKey);
+            }
+            await db[table].put(notice);
+        });
+        window.offlineEdit?.refreshCounts?.();
+        window.offlineQueue?.refreshCount?.();
+    }
+
+    // The notices of the account signed in now, from both tables: key, time and
+    // address, never content. Nobody learns of the lost entries of another account.
+    async function listNotices() {
+        const notices = [];
+        for (const table of ["events", "queue"]) {
+            const rows = await db[table].where("localStatus").equals("dead").filter(_isNotice).toArray();
+            const own = await _removable(table, rows);
+            for (const row of rows) {
+                if (!own(row)) continue;
+                notices.push({
+                    table: table,
+                    key: row[_primKeyName(table)],
+                    url: row.url || "",
+                    createdAt: row.createdAt || null,
+                    noticedAt: row.noticedAt || null,
+                });
+            }
+        }
+        return notices;
+    }
+
+    // Discards the notice only, never an entry that can be read.
+    async function discardNotice(table, key) {
+        if (table !== "events" && table !== "queue") throw new Error("NoNoticeTable");
+        const row = await db[table].get(key);
+        if (!_isNotice(row)) return;
+        if (!(await _removable(table, [row]))(row)) throw _otherAccountError();
+        await db[table].where(_primKeyName(table)).equals(key).filter(_isNotice).delete();
+    }
+
+    /*
+     * Refs #3361: a decision about an entry belongs to the account that wrote
+     * it. A tab that stayed open still shows it after somebody else signed in,
+     * or after the key ran out (see `_mayRemove`).
+     */
+    async function assertOwnRow(table, key) {
+        const row = await db[table].get(key);
+        if (row && !(await _removable(table, [row]))(row)) throw _otherAccountError();
+    }
+
+    /*
+     * Refs #3361: unsent work that this session cannot read is never replaced: it
+     * belongs to another account, or nobody knows to whom. Decrypting cannot run
+     * inside the write transaction, so the entry is read first; the returned
+     * check then runs inside, against the row stored at that moment. It also
+     * refuses content that was opened with the key of one account and encrypted
+     * with the key of the next: the mark of the key that opened the entry must
+     * be the one of the key that wrote `envelope`. Both come from sign-ins of
+     * this moment. The mark stored at the entry may be older than the server
+     * key and is not compared.
+     */
+    async function _replaceCheck(table, primaryKey, envelope) {
+        const before = await db[table].get(primaryKey);
+        const unsent = _isUnsyncedWorkRow(table, before);
+        const opened = unsent ? await _openRow(table, primaryKey, before) : null;
+        return (stored) => {
+            if (!stored || !_isUnsyncedWorkRow(table, stored)) return true;
+            if (_isNotice(stored)) return false;
+            if (unsent && _sameContent(stored, before)) {
+                return Boolean(opened) && opened.account === (envelope.account || "");
+            }
+            // Stored again since the look above, with marks as fresh as the envelope's.
+            return !_accountOf(stored) || !envelope.account || _accountOf(stored) === envelope.account;
+        };
+    }
+
+    /*
+     * Refs #3361: the last look at a waiting entry before each transfer. Returns
+     * the mark of the account whose key opens it now, for the server to compare
+     * with the session the request really carries, or `null` if the entry is
+     * gone or this session cannot read it (any more). The mark stored at the
+     * entry is not stated: after a new server key it would keep an own entry
+     * from its own account.
+     */
+    async function claimForTransfer(table, key) {
+        const opened = await _openRow(table, key);
+        return opened && { account: opened.account };
     }
 
     async function putEncrypted(table, record, expectedDraftJson) {
@@ -301,30 +533,43 @@
         // A replay response may arrive after a status intent was superseded
         // or discarded. Only the original queue entry can receive that result.
         if (table === "queue" && rest.id !== undefined) {
-            return db.queue.update(rest.id, { ...rest, data: envelope });
+            // Refs #3361: somebody can sign in in another tab while the transfer
+            // of this entry runs. Storing the opened content again would make it
+            // readable with the new key.
+            const mayReplace = await _replaceCheck("queue", rest.id, envelope);
+            return db.transaction("rw", db.queue, async () => {
+                const stored = await db.queue.get(rest.id);
+                if (!stored || !mayReplace(stored)) return 0;
+                return db.queue.update(rest.id, { ...rest, data: envelope });
+            });
         }
         return db[table].put({ ...rest, data: envelope });
     }
 
-    async function getDecrypted(table, primaryKey) {
-        const crypto = _crypto();
-        const row = await db[table].get(primaryKey);
-        if (!row) return null;
+    // Opens a row, or the given copy of it. `account` is the mark of the account
+    // whose key did (Refs #3361).
+    async function _openRow(table, primaryKey, given) {
+        const row = given ? { ...given } : await db[table].get(primaryKey);
+        if (!row || _isNotice(row)) return null;
         try {
-            row.data = await crypto.decryptPayload(row.data, _aad(table, primaryKey));
-            return row;
+            const opened = await _openPayload(row.data, _aad(table, primaryKey));
+            return { row: { ...row, data: opened.plain }, account: opened.account };
         } catch (e) {
             if (_isTransientDecryptError(e)) {
                 // Refs #1352: kein Schluessel geladen — TRANSIENT, Row
                 // behalten und nur null liefern.
                 return null;
             }
-            // PERMANENT decrypt failure (salt/password rotated): discard a
-            // re-fetchable cache row, but tombstone unsynced work so it is
-            // surfaced, not silently lost (Refs R1).
-            await _discardOrTombstone(table, primaryKey, row);
+            // PERMANENT decrypt failure: discard a re-fetchable cache row, but
+            // never lose unsynced work silently (Refs R1).
+            await _discardOrTombstone(table, primaryKey, row, e);
             return null;
         }
+    }
+
+    async function getDecrypted(table, primaryKey) {
+        const opened = await _openRow(table, primaryKey);
+        return opened && opened.row;
     }
 
     async function listDecrypted(table, filterFn, keyPrefix) {
@@ -336,6 +581,7 @@
             db[table].where(pkName).startsWith(keyPrefix)).toArray();
         const out = [];
         for (const row of rows) {
+            if (_isNotice(row)) continue;
             try {
                 const decrypted = {
                     ...row,
@@ -355,9 +601,9 @@
                     // in dieser Liste ueberspringen.
                     continue;
                 }
-                // PERMANENT decrypt failure: discard cache, tombstone unsynced
-                // work so it is surfaced rather than silently lost (Refs R1).
-                await _discardOrTombstone(table, row[db[table].schema.primKey.name], row);
+                // PERMANENT decrypt failure: discard cache, but never lose
+                // unsynced work silently (Refs R1).
+                await _discardOrTombstone(table, row[pkName], row, e);
             }
         }
         return out;
@@ -438,15 +684,12 @@
                     // Row unangetastet lassen statt zu verwerfen.
                     continue;
                 }
-                // Permanent unentschlüsselbar -> der Schlüssel passt nicht
-                // mehr (Salt/Passwort gewechselt) -> Security-Klasse wie der
-                // Rechteentzug-Purge (F-10): der Bestand ist ohnehin
-                // unlesbar und soll vollstaendig weg, auch unsynced Events
-                // (#576/F-03, Refs #1353).
-                // Refs #1838: removeOfflineClient lebt in offline-bundles.js — Aufloesung
-                // zur Callzeit ueber die Fassade (Duck-Typing-Muster des Bestands;
-                // der Aufruf passiert nie waehrend des Parse).
-                await window.offlineStore.removeOfflineClient(row.pk, { force: true, expected: row });
+                // The current key does not open this copy (salt or password
+                // changed, or another account): it goes completely (#576/F-03).
+                // Unsent entries of the person are decided one by one (Refs #3361).
+                // Refs #1838: the function lives in offline-bundles.js and is
+                // looked up on the facade at call time, never while parsing.
+                await window.offlineStore.removeUnreadableClient(row);
                 continue;
             }
             if (_isExpired(envelope.expiresAt, ts)) {
@@ -691,6 +934,11 @@
         putEncrypted: putEncrypted,
         getDecrypted: getDecrypted,
         listDecrypted: listDecrypted,
+        // Refs #3361 — unsent work whose key has ended
+        listNotices: listNotices,
+        discardNotice: discardNotice,
+        assertOwnRow: assertOwnRow,
+        claimForTransfer: claimForTransfer,
         deleteRow: deleteRow,
         deleteConfirmedDraft: deleteConfirmedDraft,
         purgeAll: purgeAll,
@@ -731,7 +979,7 @@
     //      Hosentraeger, deckt exotische Timer-Unterdrueckung ab).
     // Ein spaeter injiziertes Skript findet weder den Slot noch die
     // Primitive; die Fassade selbst traegt NIE Krypto-Interna (vitest-Pins:
-    // offline-store-split.test.mjs). Der Slot traegt NUR die 15 von den
+    // offline-store-split.test.mjs). Der Slot traegt NUR die 19 von den
     // Schwestern tatsaechlich destrukturierten Schluessel und ist
     // eingefroren — wer ihn abgreift, bekommt nicht mehr als noetig und
     // kann ihn nicht als Schmuggelpfad mutieren.
@@ -754,6 +1002,11 @@
         getDecrypted,
         listDecrypted,
         purgeExpired,
+        _owners,
+        _removable,
+        _openPayload,
+        _replaceCheck,
+        assertOwnRow,
     });
 
     function _disarmInternals() {

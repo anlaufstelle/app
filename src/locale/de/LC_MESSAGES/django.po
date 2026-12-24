@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 06:19+0100\n"
+"POT-Creation-Date: 2026-12-24 07:36+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -20012,3 +20012,51 @@ msgstr ""
 "Gezählt werden die Fehlversuche aller IP-Adressen zusammen; die Anmeldung "
 "wird dagegen je Adresse gesperrt und kann von einer anderen Adresse trotzdem "
 "gelingen."
+
+#: src/core/views/_offline_replay.py
+msgid "Dieser Eintrag wurde in einer anderen Einrichtung erfasst."
+msgstr "Dieser Eintrag wurde in einer anderen Einrichtung erfasst."
+
+#: src/core/views/_offline_replay.py
+msgid "Für diesen Eintrag ist nicht bekannt, in welcher Einrichtung er erfasst wurde."
+msgstr "Für diesen Eintrag ist nicht bekannt, in welcher Einrichtung er erfasst wurde."
+
+#: src/templates/core/events/conflict_list.html
+msgid "Meldung über einen Export"
+msgstr "Meldung über einen Export"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Eintrag"
+msgstr "Eintrag"
+
+#: src/templates/core/events/conflict_list.html
+msgid "In einer anderen Einrichtung erfasst und hier nicht gespeichert. Dort kann der Eintrag bereits angekommen sein. Sie können ihn exportieren oder verwerfen."
+msgstr "In einer anderen Einrichtung erfasst und hier nicht gespeichert. Dort kann der Eintrag bereits angekommen sein. Sie können ihn exportieren oder verwerfen."
+
+#: src/templates/core/events/conflict_list.html
+msgid "Es ist nicht bekannt, in welcher Einrichtung diese Aufgabe erfasst wurde. Sie ist hier noch nicht gespeichert. Bitte entscheiden Sie, was damit geschehen soll."
+msgstr "Es ist nicht bekannt, in welcher Einrichtung diese Aufgabe erfasst wurde. Sie ist hier noch nicht gespeichert. Bitte entscheiden Sie, was damit geschehen soll."
+
+#: src/templates/core/events/conflict_list.html
+msgid "Kontakt oder Aufgabe"
+msgstr "Kontakt oder Aufgabe"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Erfasst:"
+msgstr "Erfasst:"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Festgestellt:"
+msgstr "Festgestellt:"
+
+#: src/templates/core/events/conflict_list.html
+msgid "In dieser Einrichtung speichern"
+msgstr "In dieser Einrichtung speichern"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
+msgstr "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
+
+#: src/core/forms/user_access.py
+msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+msgstr "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."

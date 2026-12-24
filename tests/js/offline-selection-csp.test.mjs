@@ -79,6 +79,7 @@ describe("Selection changes through the shipped Alpine CSP build", () => {
                 saveOfflineEdit: vi.fn(async (saved) => { record = JSON.parse(JSON.stringify(saved)); }),
                 applyClientRevocations: vi.fn(async () => ({ status: "ok" })),
                 isRevocationPending: vi.fn(async () => false),
+                claimForTransfer: async () => ({ account: "" }),
             };
             win.offlineEdit = { replayModifiedEvent: vi.fn(async () => ({ status: "synced" })) };
             win.syncOrchestrator = { runExclusive: vi.fn(async (fn) => fn()) };
@@ -119,6 +120,7 @@ describe("Selection changes through the shipped Alpine CSP build", () => {
                 saveOfflineEdit: vi.fn(async (saved) => { record = JSON.parse(JSON.stringify(saved)); }),
                 applyClientRevocations: vi.fn(async () => ({ status: "error" })),
                 isRevocationPending: vi.fn(async () => false),
+                claimForTransfer: async () => ({ account: "" }),
             };
             win.offlineEdit = { replayModifiedEvent: vi.fn(async () => ({ status: "synced" })) };
             win.syncOrchestrator = { runExclusive: vi.fn(async (fn) => fn()) };

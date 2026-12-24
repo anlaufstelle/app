@@ -231,6 +231,9 @@ MIDDLEWARE = [
     "core.middleware.user_language.UserLanguageMiddleware",
     "core.middleware.password_change.ForcePasswordChangeMiddleware",
     "core.middleware.mfa.MFAEnforcementMiddleware",
+    # Refs #3361: refuse transfers of a device from another facility before any
+    # view. Behind the sign-in, the forced password change and the second factor.
+    "core.middleware.offline_facility.OfflineFacilityMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     # Refs #1062: Demo-Guard nach MessageMiddleware (nutzt Flash-Messages),
     # No-Op ausserhalb DEMO_MODE.

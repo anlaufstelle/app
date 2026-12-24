@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 06:19+0100\n"
+"POT-Creation-Date: 2026-12-24 07:36+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19917,3 +19917,51 @@ msgid ""
 msgstr ""
 "Failed attempts from all IP addresses are counted together; sign-in, however, "
 "is locked per address and can still succeed from another address."
+
+#: src/core/views/_offline_replay.py
+msgid "Dieser Eintrag wurde in einer anderen Einrichtung erfasst."
+msgstr "This entry was written in another facility."
+
+#: src/core/views/_offline_replay.py
+msgid "Für diesen Eintrag ist nicht bekannt, in welcher Einrichtung er erfasst wurde."
+msgstr "It is not known in which facility this entry was written."
+
+#: src/templates/core/events/conflict_list.html
+msgid "Meldung über einen Export"
+msgstr "Report of an export"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Eintrag"
+msgstr "Entry"
+
+#: src/templates/core/events/conflict_list.html
+msgid "In einer anderen Einrichtung erfasst und hier nicht gespeichert. Dort kann der Eintrag bereits angekommen sein. Sie können ihn exportieren oder verwerfen."
+msgstr "Written in another facility and not saved here. The entry may already have arrived there. You can export or discard it."
+
+#: src/templates/core/events/conflict_list.html
+msgid "Es ist nicht bekannt, in welcher Einrichtung diese Aufgabe erfasst wurde. Sie ist hier noch nicht gespeichert. Bitte entscheiden Sie, was damit geschehen soll."
+msgstr "It is not known in which facility this task was written. It is not saved here yet. Please decide what should happen to it."
+
+#: src/templates/core/events/conflict_list.html
+msgid "Kontakt oder Aufgabe"
+msgstr "Contact or task"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Erfasst:"
+msgstr "Recorded:"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Festgestellt:"
+msgstr "Noticed:"
+
+#: src/templates/core/events/conflict_list.html
+msgid "In dieser Einrichtung speichern"
+msgstr "Save in this facility"
+
+#: src/templates/core/events/conflict_list.html
+msgid "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
+msgstr "This entry can no longer be read, its content was deleted from this device. This happens when the facility, role or password of your account changes before everything is transferred. Please record it again if needed."
+
+#: src/core/forms/user_access.py
+msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+msgstr "A change signs the account out everywhere. Offline entries it has not transferred by then are lost for good. Please have them synchronised first."

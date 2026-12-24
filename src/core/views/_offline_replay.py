@@ -42,7 +42,9 @@ lokale Datensatz bleibt liegen und wird beim nächsten Kontakt erneut gespielt �
 der Idempotenz-Schlüssel (F-09, Refs #1109) verhindert dabei eine Doppelanlage.
 """
 
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.http import JsonResponse
+from django.utils.translation import gettext_lazy as _
 
 #: Marker, mit dem der Offline-Client seine Replay-Requests kennzeichnet
 #: (gesetzt in ``offline-edit.js``/``offline-queue.js``, vom Service Worker
@@ -52,12 +54,51 @@ OFFLINE_REPLAY_HEADER = "X-Offline-Replay"
 #: Bestätigungs-Header der Schreib-Endpunkte.
 OFFLINE_REPLAY_RESULT_HEADER = "X-Offline-Replay-Result"
 
-#: Einziger Wert, den der Client als Erfolg akzeptiert.
+#: Einziger Wert des Bestätigungs-Headers, den der Client als Erfolg akzeptiert.
 OFFLINE_REPLAY_RESULT_SAVED = "saved"
+
+#: Refs #3361: the entry waits for the account that wrote it.
+OFFLINE_REPLAY_RESULT_OTHER_ACCOUNT = "other-account"
 
 #: Protokollversion des Replay-Requests, die die Bestätigung versteht.
 #: ``"1"`` ist die Fassung vor 0.99.2 (Redirect-Kontrakt).
 OFFLINE_REPLAY_PROTOCOL_CONFIRMED = "2"
+
+#: The facility the entry was written in, stated by the device (Refs #3361).
+OFFLINE_FACILITY_HEADER = "X-Offline-Facility"
+
+#: Refs #3361: the mark of the account that wrote the entry
+#: (``core.services.security.offline_keys.offline_account_mark``).
+OFFLINE_ACCOUNT_HEADER = "X-Offline-Account"
+
+#: The entry was written in another facility than the one of the account now.
+OTHER_FACILITY = "other_facility"
+
+#: Nothing tells which facility the entry was written in; the person decides.
+FACILITY_UNKNOWN = "facility_unknown"
+
+_REFUSALS = {
+    OTHER_FACILITY: _("Dieser Eintrag wurde in einer anderen Einrichtung erfasst."),
+    FACILITY_UNKNOWN: _("Für diesen Eintrag ist nicht bekannt, in welcher Einrichtung er erfasst wurde."),
+}
+
+
+def refused_transfer(code):
+    """Refuse a transfer because of its facility, without naming one (Refs #3361)."""
+    errors = {NON_FIELD_ERRORS: [{"message": str(_REFUSALS[code]), "code": code}]}
+    return JsonResponse({"error": "invalid", "errors": errors}, status=422)
+
+
+def other_account_transfer():
+    """Refuse the entry of another account on a shared device (Refs #3361).
+
+    Unlike :func:`refused_transfer` nothing is wrong with the entry: it waits
+    for its own account. The device recognises the header, leaves the entry as
+    it is and stops, like after a redirect to the sign-in.
+    """
+    response = JsonResponse({"error": "other_account"}, status=401)
+    response.headers[OFFLINE_REPLAY_RESULT_HEADER] = OFFLINE_REPLAY_RESULT_OTHER_ACCOUNT
+    return response
 
 
 def wants_saved_confirmation(request) -> bool:

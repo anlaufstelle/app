@@ -166,6 +166,7 @@ class TestShellNeutrality:
         body = _fetch(client, url_name)
 
         assert "data-user-id" not in body, f"{url_name}: data-user-id friert die Nutzer-pk im Cache ein."
+        assert "data-facility-id" not in body, f"{url_name}: the facility would outlast a change of the account."
         assert "data-session-age" not in body, f"{url_name}: data-session-age friert die Sitzungslaufzeit ein."
         assert "hx-headers" not in body, f"{url_name}: hx-headers traegt den CSRF-Token."
         assert 'name="csrf-token"' not in body, (

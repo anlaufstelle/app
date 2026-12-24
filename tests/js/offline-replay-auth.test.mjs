@@ -98,6 +98,7 @@ beforeAll(async () => {
     store = {
         // Replay classification assumes a previously validated revocation list.
         isRevocationPending: async () => false,
+        claimForTransfer: async () => ({ account: "" }),
         saveOfflineEdit: vi.fn(async (record) => rows.set(record.pk, JSON.parse(JSON.stringify(record)))),
         getOfflineEvent: vi.fn(async (pk) => {
             const row = rows.get(String(pk));

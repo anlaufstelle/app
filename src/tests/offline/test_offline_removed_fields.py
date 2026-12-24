@@ -108,8 +108,10 @@ def contact_draft(doc_type, person, **details):
     }
 
 
-def replay(client, name, payload, *, key=KEY, **kwargs):
+def replay(client, name, payload, *, key=KEY, origin=None, **kwargs):
     headers = REPLAY_HEADERS | ({"HTTP_X_IDEMPOTENCY_KEY": key} if key else {})
+    if origin:
+        headers["HTTP_X_OFFLINE_FACILITY"] = str(origin.pk)
     return client.post(reverse(f"core:{name}", kwargs=kwargs or None), payload, **headers)
 
 
@@ -200,7 +202,7 @@ class TestTaskDraft:
         assert not DocumentType.objects.filter(facility=facility, entity_type="workitem", is_active=True).exists()
         client.force_login(staff_user)
 
-        assert_refused(replay(client, "workitem_create", task_draft(None, note=VALUE)), "note")
+        assert_refused(replay(client, "workitem_create", task_draft(None, note=VALUE), origin=facility), "note")
 
         assert not WorkItem.objects.exists()
 

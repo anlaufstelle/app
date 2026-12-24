@@ -112,10 +112,11 @@ Die Werte stehen in [`src/anlaufstelle/settings/prod.py`](src/anlaufstelle/setti
 18. `core.middleware.user_language.UserLanguageMiddleware` — Sprache aus dem Profil
 19. `core.middleware.password_change.ForcePasswordChangeMiddleware` — erzwungener Passwortwechsel
 20. `core.middleware.mfa.MFAEnforcementMiddleware` — erzwingt Einrichtung bzw. Bestätigung des zweiten Faktors
-21. `django.contrib.messages.middleware.MessageMiddleware` — Hinweismeldungen
-22. `core.middleware.demo_guard.DemoGuardMiddleware` — sperrt auf der Demo wenige Aktionen, die die Instanz für alle lahmlegen
-23. `django_htmx.middleware.HtmxMiddleware` — HTMX-Anfragedaten
-24. `core.middleware.deleted_account.DeletedAccountMiddleware` — antwortet mit 403, wenn das Konto während der Anfrage gelöscht wurde und das Speichern daran scheitert
+21. `core.middleware.offline_facility.OfflineFacilityMiddleware` — weist Offline-Übertragungen ab, die in einer anderen Einrichtung erfasst wurden, bevor eine Ansicht sie verarbeitet
+22. `django.contrib.messages.middleware.MessageMiddleware` — Hinweismeldungen
+23. `core.middleware.demo_guard.DemoGuardMiddleware` — sperrt auf der Demo wenige Aktionen, die die Instanz für alle lahmlegen
+24. `django_htmx.middleware.HtmxMiddleware` — HTMX-Anfragedaten
+25. `core.middleware.deleted_account.DeletedAccountMiddleware` — antwortet mit 403, wenn das Konto während der Anfrage gelöscht wurde und das Speichern daran scheitert
 
 ## Out of Scope
 
@@ -241,10 +242,11 @@ The values live in [`src/anlaufstelle/settings/prod.py`](src/anlaufstelle/settin
 18. `core.middleware.user_language.UserLanguageMiddleware` — language from the user profile
 19. `core.middleware.password_change.ForcePasswordChangeMiddleware` — enforced password change
 20. `core.middleware.mfa.MFAEnforcementMiddleware` — enforces second-factor setup or verification
-21. `django.contrib.messages.middleware.MessageMiddleware` — flash messages
-22. `core.middleware.demo_guard.DemoGuardMiddleware` — on the demo, blocks a few actions that would break the instance for everyone
-23. `django_htmx.middleware.HtmxMiddleware` — HTMX request data
-24. `core.middleware.deleted_account.DeletedAccountMiddleware` — answers 403 if the account was deleted during the request and saving fails because of it
+21. `core.middleware.offline_facility.OfflineFacilityMiddleware` — refuses offline transfers written in another facility before a view handles them
+22. `django.contrib.messages.middleware.MessageMiddleware` — flash messages
+23. `core.middleware.demo_guard.DemoGuardMiddleware` — on the demo, blocks a few actions that would break the instance for everyone
+24. `django_htmx.middleware.HtmxMiddleware` — HTMX request data
+25. `core.middleware.deleted_account.DeletedAccountMiddleware` — answers 403 if the account was deleted during the request and saving fails because of it
 
 ## Out of Scope
 

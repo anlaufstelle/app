@@ -13,6 +13,9 @@
  *     (deadReason-Text, Retry/Verwerfen, Export for forms).
  * An entry with a value whose field is gone (Refs #3352) can also be sent
  * without that value. The button says so, and the page points to the export.
+ * An entry from another facility can only be exported or discarded. For one
+ * whose facility is unknown the person decides whether to save it here. What
+ * nobody can read any more is a line without content (all Refs #3361).
  * Export (ENT-OFFL-16 "lokale Notiz exportieren"): der entschluesselte
  * formData-Inhalt eines dead Events als Blob-Textdatei
  * `offline-notiz-<pk>.txt`. Verwerfen ist die einzige destruktive Aktion und
@@ -28,6 +31,7 @@
             deadEvents: [],
             queueConflict: [],
             queueDead: [],
+            notices: [],
             feedback: "",
             feedbackType: "info",
             _reasonText: {},
@@ -38,6 +42,14 @@
             // Refs #1398 (P3): Fallback-Label fuer WorkItem-Records (der
             // Diskriminator ``kind:"workitem"`` liegt im ``data``-Envelope).
             _labelWorkItem: "",
+            // Refs #3361: kind of a waiting request, without its content.
+            _labelContact: "",
+            _labelTally: "",
+            _labelExportReport: "",
+            _labelEntry: "",
+            _labelContactOrTask: "",
+            _labelRecorded: "",
+            _labelNoticed: "",
             // Refs #1419: uebersetzte Status-Anzeigenamen + Labels fuer die
             // Status-Konflikt-Darstellung (Dein Status vs. Server-Stand).
             _statusText: {},
@@ -55,10 +67,19 @@
                     invalid: ds.reasonInvalid || "",
                     "field-unavailable": ds.reasonFieldUnavailable || "",
                     "legal-hold": ds.reasonLegalHold || "",
+                    "other-facility": ds.reasonOtherFacility || "",
+                    "facility-unknown": ds.reasonFacilityUnknown || "",
                     forbidden: ds.reasonForbidden || "",
                     "unexpected-response": ds.reasonUnexpectedResponse || "",
                 };
                 this._labelWorkItem = ds.labelWorkitem || "";
+                this._labelContact = ds.labelContact || "";
+                this._labelTally = ds.labelTally || "";
+                this._labelExportReport = ds.labelExportReport || "";
+                this._labelEntry = ds.labelEntry || "";
+                this._labelContactOrTask = ds.labelContactOrTask || "";
+                this._labelRecorded = ds.labelRecorded || "";
+                this._labelNoticed = ds.labelNoticed || "";
                 this._confirmDiscardText = ds.confirmDiscard || "";
                 this._labelRetried = ds.labelRetried || "";
                 this._labelDiscarded = ds.labelDiscarded || "";
@@ -100,8 +121,11 @@
             get hasPending() {
                 return this.hasConflictEvents || this.hasQueueConflict;
             },
+            get hasNotices() {
+                return this.notices.length > 0;
+            },
             get hasDead() {
-                return this.hasDeadEvents || this.hasQueueDead;
+                return this.hasDeadEvents || this.hasQueueDead || this.hasNotices;
             },
             get showEmpty() {
                 return !this.loading && !this.hasPending && !this.hasDead;
@@ -137,12 +161,35 @@
                     this.queueDead = queue
                         .filter((q) => q.localStatus === "dead")
                         .map((q) => this._queueItem(q, true));
+                    // Last: reading the lists above turns what has become
+                    // unreadable into notices (Refs #3361).
+                    this.notices = ((await window.offlineStore.listNotices?.()) || []).map((n) => this._noticeItem(n));
                 } catch (e) {
                     // eslint-disable-next-line no-console
                     console.error("[conflict-list]", e);
                 } finally {
                     this.loading = false;
                 }
+            },
+
+            // Refs #3361: a waiting request kept its address and its time. For an
+            // entry of the offline views both were part of the lost content; there
+            // only the moment the loss was noticed is known.
+            _noticeItem(n) {
+                const time = window.offlineFormFields.formatTs(n.createdAt || n.noticedAt);
+                return {
+                    id: n.table + ":" + n.key,
+                    table: n.table,
+                    key: n.key,
+                    label: n.table === "queue" ? this._kindLabel(n.url) : this._labelContactOrTask,
+                    timeText: time ? ((n.createdAt ? this._labelRecorded : this._labelNoticed) + " " + time).trim() : "",
+                };
+            },
+
+            // Refs #3361: what a refusal because of the facility leaves to decide.
+            _facilityChoice(reason) {
+                const refused = reason === "other-facility" || reason === "facility-unknown";
+                return { canSaveHere: reason === "facility-unknown", canRetry: !refused };
             },
 
             _eventItem(r, isDead) {
@@ -168,14 +215,20 @@
                     hasFieldErrors: false,
                     canSendWithoutFields: false,
                     showEditCorrectionHint: false,
+                    ...this._facilityChoice(""),
                 };
                 if (isDead) {
                     item.canSendWithoutFields =
                         (window.offlineStore?.unavailableFieldNames?.(data) || []).length > 0;
-                    const reason = item.canSendWithoutFields ? "field-unavailable" : data.deadReason;
+                    const reason = item.canSendWithoutFields
+                        ? "field-unavailable"
+                        : window.offlineStore?.facilityRefusal?.(data) || data.deadReason;
+                    Object.assign(item, this._facilityChoice(reason));
+                    item.otherFacility = reason === "other-facility";
                     item.reasonText = this._reasonText[reason] || "";
                     item.noteText = this._buildNoteText(data.formData || {});
-                    item.fieldErrors = this._deadFieldErrors(data.lastError);
+                    // The reason already says what a refusal because of the facility means.
+                    item.fieldErrors = item.canRetry ? this._deadFieldErrors(data.lastError) : [];
                     item.hasFieldErrors = item.fieldErrors.length > 0;
                     // Refs #2720: A rejected edit of an existing event or task cannot
                     // be changed in this list; "Erneut versuchen" resends it
@@ -233,10 +286,23 @@
                 return { key: name, text: name.replace(/^detail_/, "").replace(/__previous\d*$/, "") };
             },
 
+            // Refs #3361: names what the person wrote. The address of the request
+            // says nothing to them, and the content stays encrypted.
+            _kindLabel(url) {
+                const patterns = window.URL_PATTERNS;
+                const is = (...names) => names.some((name) => patterns?.matchesPath?.(patterns[name], url || ""));
+                if (is("WORKITEM_NEW", "WORKITEM_EDIT", "WORKITEM_STATUS")) return this._labelWorkItem;
+                if (is("EVENT_NEW", "EVENT_EDIT")) return this._labelContact;
+                if (is("TALLY_INCREMENT")) return this._labelTally;
+                if (is("OFFLINE_AUDIT_NOTE_EXPORT")) return this._labelExportReport;
+                return this._labelEntry;
+            },
+
             _queueItem(q, isDead) {
                 const item = {
                     id: q.id,
-                    label: ((q.method || "") + " " + (q.url || "")).trim(),
+                    label: this._kindLabel(q.url),
+                    createdAtFmt: window.offlineFormFields.formatTs(q.createdAt),
                     reasonText: "",
                     // Refs #1419/#1390/#1465: CSP-Alpine erlaubt in
                     // x-if/x-show/x-text nur einfache Property-Pfade — alle
@@ -254,12 +320,15 @@
                     fieldErrors: [],
                     canSendWithoutFields: false,
                     canExport: false,
+                    ...this._facilityChoice(""),
                 };
                 if (isDead) {
                     item.reasonText = this._reasonText[q.deadReason] || "";
                     item.fieldErrors = (q.unavailableFields || []).map((name) => this._unavailableField(name));
                     item.canSendWithoutFields = q.deadReason === "field-unavailable";
                     item.canExport = q.isForm === true;
+                    item.otherFacility = q.deadReason === "other-facility";
+                    Object.assign(item, this._facilityChoice(q.deadReason));
                 }
                 const ci = q.conflictInfo;
                 if (!isDead && ci && ci.serverState && ci.serverState.updated_at) {
@@ -350,6 +419,34 @@
                 }, this._labelRetried);
             },
 
+            // Refs #3361: the person decides that a task whose facility is not
+            // known belongs here. "Here" is the facility this page belongs to;
+            // without knowing it, nothing is released.
+            async _facilityHere() {
+                const store = window.offlineStore;
+                let pk = await store.pageFacilityId();
+                if (!pk) {
+                    await store.revalidateCachedFacility();
+                    pk = await store.pageFacilityId();
+                }
+                if (!pk) throw new Error("FacilityUnknown");
+                return pk;
+            },
+
+            async saveDeadEventHere(pk) {
+                await this._act(async () => {
+                    await window.offlineStore.retryDeadEvent(pk, { facilityPk: await this._facilityHere() });
+                    await this._startSync(window.offlineEdit?.replayAllModifiedEvents);
+                }, this._labelRetried);
+            },
+
+            async saveQueueEntryHere(id) {
+                await this._act(async () => {
+                    await window.offlineStore.saveQueueEntryInFacility(id, await this._facilityHere());
+                    await this._startSync(window.offlineQueue?.replayQueue);
+                }, this._labelRetried);
+            },
+
             // Pages without syncOrchestrator (base.html) replay directly.
             async _startSync(replay) {
                 if (window.syncOrchestrator && window.syncOrchestrator.requestSync) {
@@ -361,6 +458,12 @@
 
             async discardDeadEvent(pk) {
                 await this._act(() => window.offlineStore.discardDeadEvent(pk), this._labelDiscarded, {
+                    confirm: true,
+                });
+            },
+
+            async discardNotice(item) {
+                await this._act(() => window.offlineStore.discardNotice(item.table, item.key), this._labelDiscarded, {
                     confirm: true,
                 });
             },
@@ -394,9 +497,19 @@
             // eine BEWUSSTE Aktion: erst ein expliziter Hinweis/Bestaetigung,
             // dann eine Audit-Meldung (online direkt, offline ueber die
             // Replay-Queue), dann der Download.
-            exportNote(item) {
+            async exportNote(item) {
                 if (!window.confirm(this._confirmExportText)) return;
-                this._downloadNote(item.pk, item.pk, item.noteText);
+                try {
+                    // Refs #3361: the list of a tab that stayed open still holds
+                    // the text after another account has signed in.
+                    await window.offlineStore?.assertOwnRow("events", item.pk);
+                } catch (_e) {
+                    this._setFeedback(this._labelActionFailed, "error");
+                    return;
+                }
+                // Refs #3361: the report is recorded in the facility of this page. It
+                // must not name a record of another one.
+                this._downloadNote(item.otherFacility ? "" : item.pk, item.pk, item.noteText);
             },
 
             // Refs #3352: the same deliberate, logged export for a refused form.
@@ -407,7 +520,8 @@
                     const { url, formData } = await window.offlineStore.getQueuedForm(id);
                     // A creation has no record on the server yet.
                     const pk = new URL(url, window.location.origin).pathname.match(/\/([0-9a-f-]{36})\//i)?.[1] || "";
-                    this._downloadNote(pk, pk || "entwurf-" + id, this._buildNoteText(formData));
+                    const otherFacility = this.queueDead.some((item) => item.id === id && item.otherFacility);
+                    this._downloadNote(otherFacility ? "" : pk, pk || "entwurf-" + id, this._buildNoteText(formData));
                 } catch (_e) {
                     this._setFeedback(this._labelActionFailed, "error");
                 }

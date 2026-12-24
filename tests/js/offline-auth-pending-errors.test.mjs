@@ -31,6 +31,7 @@ beforeAll(async () => {
     window.csrfUtils = { fromMeta: () => "csrf-token", refresh: async () => "fresh-csrf-token" };
     store = {
         isRevocationPending: async () => false,
+        claimForTransfer: async () => ({ account: "" }),
         countUnsyncedEvents: vi.fn(async () => 2),
         countConflictEvents: vi.fn(async () => 0),
         countDeadEvents: vi.fn(async () => 0),

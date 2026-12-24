@@ -16,6 +16,12 @@ data-i18n-conflict-replay="{% trans 'Synchronisation fehlgeschlagen ({status}).'
 
 {% block content %}
 <div x-data="conflictResolver" data-event-pk="{{ event_pk }}" x-init="load"
+     {# Refs #3361: the same reasons as in conflict_list.html. #}
+     data-reason-not-found="{% trans 'Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen' %}"
+     data-reason-invalid="{% trans 'Vom Server als ungültig abgelehnt' %}"
+     data-reason-field-unavailable="{% trans 'Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät.' %}"
+     data-reason-legal-hold="{% trans 'Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät.' %}"
+     data-reason-other-facility="{% trans 'In einer anderen Einrichtung erfasst und hier nicht gespeichert. Dort kann der Eintrag bereits angekommen sein. Sie können ihn exportieren oder verwerfen.' %}"
      data-testid="conflict-resolver-view" class="space-y-6">
 
     <div class="flex flex-wrap items-center gap-2">

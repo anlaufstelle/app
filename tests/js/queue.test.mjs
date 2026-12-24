@@ -12,6 +12,7 @@ function makeStore(records) {
     return {
         // Replay classification assumes a previously validated revocation list.
         isRevocationPending: async () => false,
+        claimForTransfer: async () => ({ account: "" }),
         _rows: rows,
         countQueueByStatus: async () => ({ total: rows.length, pending: rows.length, blocked: 0 }),
         count: async () => rows.length,

@@ -95,6 +95,7 @@
             statusMessage: "",
             authPendingKind: null,
             eventPk: "",
+            _reasonText: {},
             localData: {},
             serverData: {},
             mergedData: {},
@@ -106,7 +107,16 @@
             diffRows: [],
 
             init() {
-                this.eventPk = this.$el.dataset.eventPk || _pkFromPath();
+                const ds = this.$el.dataset;
+                this.eventPk = ds.eventPk || _pkFromPath();
+                // Why the server refused the entry for good (Refs #3361).
+                this._reasonText = {
+                    "not-found": ds.reasonNotFound || "",
+                    invalid: ds.reasonInvalid || "",
+                    "field-unavailable": ds.reasonFieldUnavailable || "",
+                    "legal-hold": ds.reasonLegalHold || "",
+                    "other-facility": ds.reasonOtherFacility || "",
+                };
             },
 
             // CSP-konforme Wrapper-Methoden
@@ -253,11 +263,14 @@
                     // "Server wins" → discard the local edit entirely. The
                     // offline cache will refresh through the normal bundle
                     // re-sync on next navigation.
-                    await window.offlineStore.clearOfflineEdit(this.eventPk);
+                    await window.offlineStore.discardOfflineEdit(this.eventPk);
                     if (window.offlineEdit && window.offlineEdit.refreshCounts) {
                         window.offlineEdit.refreshCounts();
                     }
                     this.resolved = true;
+                } catch (_e) {
+                    // Refs #3361: somebody else is signed in now; the entry stays.
+                    this.error = document.body.dataset.i18nConflictUnknown || "Unbekannter Fehler beim Replay.";
                 } finally {
                     this.resolving = false;
                 }
@@ -300,6 +313,10 @@
                 }
                 if (result.status === "offline" || result.status === "network-error") {
                     this.error = (document.body.dataset.i18nConflictNetwork || "Keine Netzwerkverbindung — der Konflikt wurde lokal gespeichert.");
+                    return;
+                }
+                if (result.status === "dead" && this._reasonText[result.deadReason]) {
+                    this.error = this._reasonText[result.deadReason];
                     return;
                 }
                 this.error = (document.body.dataset.i18nConflictReplay || "Synchronisation fehlgeschlagen ({status}).").replace("{status}", result.status || "?");

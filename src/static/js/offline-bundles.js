@@ -35,6 +35,7 @@
         listDecrypted,
         getDecrypted,
         _UNSYNCED_EVENT_STATUS,
+        _removable,
     } = _internals;
 
     /*
@@ -578,8 +579,7 @@
             // purgeExpiredBundles, sonst blieben cases dieses Klienten als
             // verwaiste Chiffrate liegen (die pk wird ohne clients-Row nie
             // wieder besucht) (#576/F-03, Refs #1352).
-            // A copy stored again while this one was decrypted stays (Refs #3349).
-            await removeOfflineClient(pk, { force: true, expected: row });
+            await removeUnreadableClient(row);
             return null;
         }
 
@@ -916,7 +916,7 @@
         const byPk = new Map(workitems.map(task => [task.pk, task]));
         const patterns = window.URL_PATTERNS;
         if (!patterns || !byPk.size) return;
-        for (const queued of await db.queue.toArray()) {
+        for (const queued of await _waitingRequests()) {
             if (!patterns.matchesPath(patterns.WORKITEM_STATUS, queued.url)) continue;
             const pk = new URL(queued.url, window.location.origin).pathname.split("/")[3].toLowerCase();
             const task = byPk.get(pk);
@@ -938,16 +938,16 @@
      * {modified, new, conflict, dead} ("unsynced") loescht NUR: (1) eine
      * explizite Nutzeraktion (P1/M8), (2) der Security-Purge bei
      * Rechteentzug/Loeschung (`revalidateCachedClient` bei 404/410,
-     * F-10/#1110), (3) `purgeAll` (Logout), (4) der permanente
-     * Decrypt-Fehler-Discard aus M1 (#1352). TTL-Ablauf und Re-Take gehoeren
+     * F-10/#1110), (3) `purgeAll` (Logout). TTL-Ablauf und Re-Take gehoeren
      * NICHT dazu, eine mit 404/410 abgelehnte Mitnahme ebenso wenig
-     * (`removeRefusedClient`, Refs #3358).
+     * (`removeRefusedClient`, Refs #3358). Endet der Schluessel, bleibt ein
+     * Hinweis ohne Inhalt (`removeUnreadableClient`, Refs #3361).
      *
      * Ohne `{force: true}` (Default) loescht diese Funktion daher nur die
      * `clients`-Row, alle `cases` des Klienten und NUR jene `events` mit
      * `localStatus === "clean"` (bzw. fehlendem `localStatus` bei
      * Altdaten) — unsynced Events bleiben erhalten. Mit `{force: true}`
-     * gilt weiterhin das alte Verhalten: restlos alles weg, fuer die vier
+     * gilt weiterhin das alte Verhalten: restlos alles weg, fuer die drei
      * oben genannten erlaubten Loeschgruende.
      *
      * Refs #3349: one transaction, which by default also deletes the request
@@ -955,9 +955,23 @@
      * `invalidate: false` keeps them where the copy only has an old layout.
      * With `expected` (a clients row read before), nothing is removed unless
      * the stored row is still that one.
+     *
+     * Refs #3361: `ownOnly` restricts `force` to the entries proven to be own
+     * to `account`, the mark of the account the refusal was asked for (`null`
+     * without a key). Unsent entries of another account, or of nobody known,
+     * wait for their own sign-in and their own answer (`_mayRemove` in
+     * offline-db.js).
      */
     async function removeOfflineClient(pk, opts) {
         const force = !!(opts && opts.force);
+        let kept = () => false;
+        if (force && opts.ownOnly) {
+            // Whose an entry is decides the key, not the mark stored at it. An
+            // entry stored since this look was not judged and stays as well.
+            const rows = await db.events.where("clientPk").equals(pk).toArray();
+            const removable = await _removable("events", rows, opts.account);
+            kept = (row) => !removable(row);
+        }
         const invalidate = !(opts && opts.invalidate === false);
         const expected = opts && opts.expected;
         const tables = [db.clients, db.cases, db.events];
@@ -967,17 +981,35 @@
                 const current = await db.clients.get(pk);
                 if (!current || JSON.stringify(current.data) !== JSON.stringify(expected.data)) return;
             }
-            await _removeClientRows(pk, force, invalidate);
+            await _removeClientRows(pk, force, invalidate, kept);
         });
+    }
+
+    /*
+     * Refs #3361: the current key does not open this copy. Reading an unsent
+     * entry of the person once more decides about it: if its key has ended, a
+     * notice without content replaces it, which no longer belongs to the
+     * person. Any other entry stays, above all one of another account. A copy
+     * stored again while this one was decrypted stays, too (Refs #3349).
+     */
+    async function removeUnreadableClient(row) {
+        const unsent = await db.events
+            .where("clientPk")
+            .equals(row.pk)
+            .filter((event) => _UNSYNCED_STATUSES.includes(event.localStatus))
+            .primaryKeys();
+        for (const pk of unsent) await getDecrypted("events", pk);
+        await removeOfflineClient(row.pk, { expected: row });
     }
 
     // Runs inside the caller's transaction; `saveClientBundle` replaces the
     // copy without invalidating other running requests.
-    async function _removeClientRows(pk, force, invalidate) {
+    async function _removeClientRows(pk, force, invalidate, kept = () => false) {
         await db.clients.delete(pk);
         await db.cases.where("clientPk").equals(pk).delete();
         if (force) {
-            await db.events.where("clientPk").equals(pk).delete();
+            const unsent = (e) => _UNSYNCED_STATUSES.includes(e.localStatus);
+            await db.events.where("clientPk").equals(pk).filter((e) => !(unsent(e) && kept(e))).delete();
         } else {
             await db.events
                 .where("clientPk")
@@ -992,6 +1024,11 @@
         return db.meta.where("key").startsWith(_clientRequestPrefix(pk)).delete();
     }
 
+    // A notice of a lost entry holds no content and is about nobody (Refs #3361).
+    function _waitingRequests() {
+        return db.queue.filter((entry) => Boolean(entry.data)).toArray();
+    }
+
     /*
      * Refs #3358: waiting requests that are not about this person, as queue ID
      * to ciphertext. A request belongs to the person if its address or content
@@ -999,7 +1036,7 @@
      * read is left out and thereby counts as a change of the person.
      */
     async function _unrelatedRequests(pk) {
-        const queued = await db.queue.toArray();
+        const queued = await _waitingRequests();
         if (!queued.length) return new Map();
         const ids = [pk];
         for (const table of [db.events, db.cases]) {
@@ -1035,7 +1072,7 @@
         await db.transaction("rw", [db.clients, db.cases, db.events, db.queue, db.meta], async () => {
             await _deleteClientRequests(pk);
             if (await _hasUnsyncedEvents(pk)) return;
-            const queued = await db.queue.toArray();
+            const queued = await _waitingRequests();
             if (queued.some((entry) => unrelated.get(entry.id) !== entry.data.ct)) return;
             await _removeClientRows(pk, false, false);
         });
@@ -1227,6 +1264,15 @@
         }
     }
 
+    // Refs #3361: the mark of the account whose key is stored now, or null.
+    async function _sessionAccount() {
+        try {
+            return (await _crypto().sessionAccount?.()) || null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
     async function _revalidateCachedClient(pk, request) {
         // Refs #1410 (a): gespeicherten Content-ETag lesen und als
         // ``If-None-Match`` mitschicken. Trifft er serverseitig, antwortet der
@@ -1238,6 +1284,9 @@
         const headers = { Accept: "application/json" };
         if (storedEtag) headers["If-None-Match"] = storedEtag;
 
+        // Refs #3361: the account this request is asked for. A refusal answers
+        // it, not one that signs in before the answer arrives.
+        const account = await _sessionAccount();
         let response;
         try {
             response = await fetch(_bundleUrl(pk), {
@@ -1279,7 +1328,7 @@
         // ist einer der wenigen erlaubten Loeschgruende fuer unsynced Arbeit
         // -> bewusst mit {force: true}, unveraendert gegenueber F-10.
         if (INVALIDATION_STATUSES.includes(response.status)) {
-            await removeOfflineClient(pk, { force: true });
+            await removeOfflineClient(pk, { force: true, ownOnly: true, account: account });
             return "purged";
         }
 
@@ -1393,6 +1442,8 @@
             features: bundle.features || null,
             navigation: bundle.navigation || null,
             user_pk: bundle.user_pk || "",
+            // Refs #3361: tells an offline page which facility it belongs to.
+            facility_pk: bundle.facility_pk || "",
             // Refs #2983: the facility line of the offline sidebar head.
             facility_name: bundle.facility_name || "",
             // #1912: Tally-Metadaten + bestaetigte Counts bleiben im selben
@@ -1482,6 +1533,33 @@
         };
     }
 
+    /*
+     * Refs #3361: the facility the open page belongs to, or "" if unknown. An
+     * entry keeps it in its encrypted content and states it with the transfer.
+     *
+     * An online page names it on the body. The precached pages are the same for
+     * every account, so there the stored facility bundle answers, also when it
+     * has expired. The answer is remembered: another tab may sign in elsewhere
+     * and replace the bundle, but what is written on this page still belongs to
+     * the facility it was opened in. Reading never deletes anything.
+     */
+    let _pageFacility = "";
+
+    async function pageFacilityId() {
+        const stated = document.body?.dataset.facilityId;
+        if (stated) return stated;
+        if (!_pageFacility) {
+            try {
+                const row = await db.facility.get(FACILITY_ROW_KEY);
+                const envelope = row && (await _crypto().decryptPayload(row.data, _aad("facility", FACILITY_ROW_KEY)));
+                _pageFacility ||= envelope?.facility_pk || "";
+            } catch (_e) {
+                // No key, another key or no storage: the facility stays unknown.
+            }
+        }
+        return _pageFacility;
+    }
+
     async function isModuleEnabled(key) {
         const bundle = await getOfflineFacility();
         // Earlier bundles predate module switches and represented all modules as enabled.
@@ -1558,6 +1636,8 @@
         listOfflineEventsAggregated: listOfflineEventsAggregated,
         listOfflineWorkItemsAggregated: listOfflineWorkItemsAggregated,
         removeOfflineClient: removeOfflineClient,
+        // Refs #3361 — the copy cannot be read any more, unsent entries leave a notice
+        removeUnreadableClient: removeUnreadableClient,
         // Refs #3358 — a take was refused with HTTP 404/410
         removeRefusedClient: removeRefusedClient,
         // Refs #3349 — request markers for person requests
@@ -1578,5 +1658,11 @@
         allowsCachedClients: allowsCachedClients,
         isModuleEnabled: isModuleEnabled,
         revalidateCachedFacility: revalidateCachedFacility,
+        // Refs #3361 — the facility an entry of this page belongs to
+        pageFacilityId: pageFacilityId,
     });
+
+    // Refs #3361: remember it while the page opens, before another tab can
+    // sign in elsewhere and replace the stored bundle.
+    void pageFacilityId();
 })();

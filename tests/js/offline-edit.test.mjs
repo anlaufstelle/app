@@ -16,6 +16,7 @@ beforeAll(async () => {
     offlineStore = {
         // Replay classification assumes a previously validated revocation list.
         isRevocationPending: async () => false,
+        claimForTransfer: async () => ({ account: "" }),
         updateEventLocalStatus: vi.fn(async () => {}),
         saveConflictState: vi.fn(async () => {}),
         countUnsyncedEvents: vi.fn(async () => 1),

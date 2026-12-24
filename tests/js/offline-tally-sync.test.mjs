@@ -46,6 +46,7 @@ beforeAll(async () => {
     window.offlineStore = {
         applyClientRevocations: vi.fn(async () => ({ status: "ok" })),
         isRevocationPending: async () => false,
+        claimForTransfer: async () => ({ account: "" }),
         getOfflineFacility,
         listTallyQueueState: async () => ({
             byDocumentType: { [TYPE_ID]: { pending, blocked: 0 } },

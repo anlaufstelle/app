@@ -150,6 +150,8 @@
     /** Zielklasse der Antwort oder null (die drei Kanaele in fester Reihenfolge). */
     function _authPendingResponseKind(response) {
         if (!response) return null;
+        // Refs #3361: the entry waits for the sign-in of the account that wrote it.
+        if (_responseHeader(response, REPLAY_RESULT_HEADER) === "other-account") return "login";
         if (response.redirected) {
             const kind = _authPendingKind(response.url);
             if (kind) return kind;
@@ -287,6 +289,9 @@
             idempotencyKey: _incomingIdempotencyKey(headers) || _newIdempotencyKey(),
             data: { method: method, body: body, headers: headers || {} },
         };
+        // Refs #3361: the facility the request was written in, encrypted.
+        const facilityPk = await _store().pageFacilityId?.();
+        if (facilityPk) record.data.facilityPk = facilityPk;
         const patterns = self.URL_PATTERNS;
         if (patterns.matchesPath(patterns.WORKITEM_STATUS, url)) {
             await _store().enqueueStatusChange(record);
@@ -390,6 +395,8 @@
             }
         }
         if (record.idempotencyKey) headers["X-Idempotency-Key"] = record.idempotencyKey;
+        // Refs #3361: the server stores nothing that was written in another facility.
+        if (record.data.facilityPk) headers["X-Offline-Facility"] = record.data.facilityPk;
         // Refs #2528: check immediately before each write, including retries.
         // Decrypted work may have been read before the absolute deadline.
         await window.crypto_session?.awaitReady?.();
@@ -405,6 +412,16 @@
             err.name = "RevocationPendingError";
             throw err;
         }
+        // Refs #3361: another account may have signed in on this device since the
+        // entry was read. It then stays for its own account; the server compares
+        // the mark once more with the session this request really carries.
+        const claim = await _store().claimForTransfer("queue", record.id);
+        if (!claim) {
+            const err = new Error("EntryNotReadable");
+            err.name = "EntryNotReadableError";
+            throw err;
+        }
+        if (claim.account) headers["X-Offline-Account"] = claim.account;
         return fetch(record.url, {
             method: record.data.method,
             body: body,
@@ -420,7 +437,7 @@
     // `lastError`/`deadReason`/`lastAttemptAt` sind bei `queue` — anders als
     // bei `events` — unverschluesselte Row-Felder (Analog zu `localStatus`),
     // nicht Teil des Envelopes.
-    async function _markQueueDead(record, reason, statusStr, { held = false, unavailableFields = [] } = {}) {
+    async function _markQueueDead(record, reason, statusStr, { held = false, unavailableFields = [], facility = "" } = {}) {
         // Only the encrypted payload may identify a hold or name a field. Clear
         // the earlier rejection when a manual retry fails for a different reason.
         const data = { ...record.data };
@@ -428,6 +445,8 @@
         else delete data.rejectedByHold;
         if (unavailableFields.length) data.unavailableFields = unavailableFields;
         else delete data.unavailableFields;
+        if (facility) data.facilityRefusal = facility;
+        else delete data.facilityRefusal;
         await _store().putEncrypted("queue", {
             ...record,
             data,
@@ -630,6 +649,9 @@
                             const hasCode = (name, code) =>
                                 Array.isArray(errors[name]) && errors[name].some(item => item?.code === code);
                             rejection.held = hasCode("__all__", "active_legal_hold");
+                            // Refs #3361: written in another facility, or in an unknown one.
+                            if (hasCode("__all__", "other_facility")) rejection.facility = "other-facility";
+                            else if (hasCode("__all__", "facility_unknown")) rejection.facility = "facility-unknown";
                             // Refs #3352: filled values without a field on the server.
                             rejection.unavailableFields = Object.keys(errors)
                                 .filter(name => hasCode(name, "field_unavailable"));
@@ -676,7 +698,10 @@
                     await _markQueueDead(record, "invalid", "" + response.status);
                     continue;
                 }
-            } catch (_e) {
+            } catch (e) {
+                // Refs #3361: replaced or discarded meanwhile, or not for this
+                // account. That says nothing about the next request.
+                if (e.name === "EntryNotReadableError") continue;
                 // Network gone again; stop and try later
                 break;
             }

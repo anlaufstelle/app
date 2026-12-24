@@ -275,7 +275,11 @@ def test_queue_conflict_row_appears_under_pending_and_discard_removes_it(authent
     page.goto(f"{base_url}/offline/conflicts/", wait_until="domcontentloaded")
     row = page.locator("[data-testid='queue-conflict-item']").first
     row.wait_for(state="visible", timeout=10000)
-    assert "workitems" in row.inner_text()
+    # Refs #3361: the row names the kind of the request, not its method, address or record.
+    text = row.inner_text()
+    assert text.split()[0] == "Aufgabe", f"the row must start with the kind of the request: {text!r}"
+    for hidden in ("POST", "workitems", "11111111"):
+        assert hidden not in text, f"the row must not show the request itself: {text!r}"
 
     page.once("dialog", lambda dialog: dialog.accept())
     page.locator(f"[data-testid='queue-conflict-discard-{queue_id}']").click()

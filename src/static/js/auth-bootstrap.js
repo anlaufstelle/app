@@ -98,7 +98,10 @@
         // Refs #2528: login HTML predates authentication and has no facility.
         // The authenticated salt response supplies the policy before derivation.
         document.body.dataset.offlineKeyMaxAge = String(json.offline_key_max_age);
-        await window.crypto_session.deriveSessionKey(password, json.salt, attempt);
+        // Refs #3361: the marks tell entries of another account on this device
+        // from own entries whose key has ended.
+        var marks = { account: json.account, keyState: json.key_state };
+        await window.crypto_session.deriveSessionKey(password, json.salt, attempt, marks);
         // Refs #1520/#1499: das personenlose Facility-Meta-Bundle EAGER beim
         // Login-Bootstrap vorwaermen — direkt nach der Schluesselableitung
         // (verschluesseltes At-Rest-Schreiben braucht den Session-Key). So hat

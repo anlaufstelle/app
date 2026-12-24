@@ -34,7 +34,7 @@
         "draft",
     ];
     // These refusals keep the draft until the person decides, so the card says why.
-    const SHOWN_DEAD_REASONS = ["legal-hold", "field-unavailable"];
+    const SHOWN_DEAD_REASONS = ["legal-hold", "field-unavailable", "other-facility"];
     function _sortedJson(value) {
         return JSON.stringify(value, (_key, v) =>
             v && typeof v === "object" && !Array.isArray(v)
@@ -145,6 +145,7 @@
                     invalid: ds.deadReasonInvalid || "",
                     "field-unavailable": ds.deadReasonFieldUnavailable || "",
                     "legal-hold": ds.deadReasonLegalHold || "",
+                    "other-facility": ds.deadReasonOtherFacility || "",
                     forbidden: ds.deadReasonForbidden || "",
                     "unexpected-response": ds.deadReasonUnexpectedResponse || "",
                 };

@@ -69,8 +69,9 @@
     {% block extra_head %}{% endblock %}
 </head>
 {# Refs #1065: data-session-age (Sekunden) koppelt den Offline-Krypto-Schlüssel in crypto.js an die Session-Lebenszeit (inkl. Facility-Override via set_expiry). #}
+{# Refs #3361: an entry written offline on this page states data-facility-id with its transfer. The precached shells name no facility; there the stored facility bundle answers. #}
 {# Let the body grow so the sticky header remains inside its bounds on long lists. #}
-<body class="min-h-full overflow-x-hidden" data-user-id="{{ request.user.pk|default:'' }}" data-session-age="{{ request.session.get_expiry_age }}" data-offline-key-max-age="{{ offline_key_max_age }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
+<body class="min-h-full overflow-x-hidden" data-user-id="{{ request.user.pk|default:'' }}" data-facility-id="{{ request.current_facility.pk|default:'' }}" data-session-age="{{ request.session.get_expiry_age }}" data-offline-key-max-age="{{ offline_key_max_age }}" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
       {% block offline_feedback_attrs %}{% endblock %}
       data-i18n-offline-client-available="{% trans 'Person ist jetzt offline verfügbar.' %}"
       data-i18n-offline-worker-unavailable="{% trans 'Person lokal gespeichert, aber Offline-Seiten sind auf diesem Gerät derzeit nicht verfügbar.' %}"

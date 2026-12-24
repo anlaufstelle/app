@@ -678,6 +678,8 @@ def build_facility_offline_bundle(user, facility) -> dict[str, Any]:
             .exists(),
         },
         "user_pk": str(user.pk),
+        # Refs #3361: an offline page states with a transfer where its entry was written.
+        "facility_pk": str(facility.pk),
         # Refs #2983: the precached shell names no facility; offline-shell.js
         # fills the second line of the sidebar head from this snapshot.
         "facility_name": facility.name,

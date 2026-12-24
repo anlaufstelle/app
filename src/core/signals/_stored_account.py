@@ -20,7 +20,12 @@ def values_to_overwrite(instance: User, columns: Iterable[str], update_fields: I
     without being noticed. The ``UPDATE`` takes the same lock right afterwards,
     so the order of the locks does not change.
     """
-    written = [name for name in columns if update_fields is None or name in update_fields]
+    written = [
+        name
+        for name in columns
+        # ``update_fields`` accepts the column name of a foreign key as well.
+        if update_fields is None or name in update_fields or f"{name}_id" in update_fields
+    ]
     if not instance.pk or not written:
         return {}
     return User.objects.select_for_update(no_key=True).filter(pk=instance.pk).values(*written).first() or {}

@@ -535,11 +535,18 @@ class OfflineKeySaltView(LoginRequiredMixin, View):
         requested_next = request.GET.get("next")
         local_next = safe_redirect_path(requested_next)
         home_url = resolve_post_login_url(request, local_next if local_next == requested_next else None)
-        from core.services.security.offline_keys import offline_key_max_age
+        from core.services.security.offline_keys import (
+            offline_account_mark,
+            offline_key_max_age,
+            offline_key_state_mark,
+        )
 
         return JsonResponse(
             {
                 "salt": salt,
+                # Refs #3361: tell entries of another account from ended ones.
+                "account": offline_account_mark(request.user),
+                "key_state": offline_key_state_mark(request.user),
                 "home_url": home_url,
                 "offline_key_max_age": offline_key_max_age(request.user.facility),
             }

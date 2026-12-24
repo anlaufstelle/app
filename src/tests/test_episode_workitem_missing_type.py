@@ -31,7 +31,12 @@ def missing_type_endpoint(request, client, facility, staff_user, case_open):
             "recurrence": "none",
             "assigned_to": "",
         }
-        headers = {"HTTP_ACCEPT": "application/json", "HTTP_X_OFFLINE_REPLAY": "2"}
+        # Without a type the device has to state the facility (Refs #3361).
+        headers = {
+            "HTTP_ACCEPT": "application/json",
+            "HTTP_X_OFFLINE_REPLAY": "2",
+            "HTTP_X_OFFLINE_FACILITY": str(facility.pk),
+        }
         model, create_kwargs, url_kwargs = WorkItem, {"facility": facility}, {}
     else:
         payload = {"title": "Episode without type key", "started_at": timezone.localdate().isoformat()}

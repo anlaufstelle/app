@@ -9,6 +9,8 @@
      data-reason-invalid="{% trans 'Vom Server als ungültig abgelehnt' %}"
      data-reason-field-unavailable="{% trans 'Ein ausgefülltes Feld steht nicht mehr zur Verfügung. Der Eintrag wurde nicht übertragen und bleibt auf diesem Gerät.' %}"
      data-reason-legal-hold="{% trans 'Diese Änderung konnte wegen einer Aufbewahrungssperre (Legal Hold) nicht gespeichert werden. Ihr Entwurf bleibt auf diesem Gerät.' %}"
+     data-reason-other-facility="{% trans 'In einer anderen Einrichtung erfasst und hier nicht gespeichert. Dort kann der Eintrag bereits angekommen sein. Sie können ihn exportieren oder verwerfen.' %}"
+     data-reason-facility-unknown="{% trans 'Es ist nicht bekannt, in welcher Einrichtung diese Aufgabe erfasst wurde. Sie ist hier noch nicht gespeichert. Bitte entscheiden Sie, was damit geschehen soll.' %}"
      data-reason-forbidden="{% trans 'Keine Berechtigung' %}"
      data-reason-unexpected-response="{% trans 'Unerwartete Server-Antwort' %}"
      data-confirm-discard="{% trans 'Wirklich verwerfen? Diese Aktion kann nicht rückgängig gemacht werden.' %}"
@@ -16,6 +18,14 @@
      data-label-discarded="{% trans 'Verworfen.' %}"
      data-label-action-failed="{% trans 'Aktion fehlgeschlagen. Bitte erneut versuchen.' %}"
      data-label-workitem="{% trans 'Aufgabe' %}"
+     data-label-contact="{% trans 'Kontakt' %}"
+     data-label-tally="{% trans 'Strichliste' %}"
+     data-label-export-report="{% trans 'Meldung über einen Export' %}"
+     data-label-entry="{% trans 'Eintrag' %}"
+     {# Refs #3361: a line for an entry that nobody can read any more; kind and time, never content. #}
+     data-label-contact-or-task="{% trans 'Kontakt oder Aufgabe' %}"
+     data-label-recorded="{% trans 'Erfasst:' %}"
+     data-label-noticed="{% trans 'Festgestellt:' %}"
      {# Refs #1419: Status-Anzeigenamen + Labels fuer die Status-Konflikt-Darstellung. #}
      data-status-open="{% trans 'Offen' %}"
      data-status-in-progress="{% trans 'In Bearbeitung' %}"
@@ -69,6 +79,7 @@
                     <div class="flex items-center justify-between px-4 py-3" data-testid="queue-conflict-item">
                         <div class="min-w-0">
                             <span class="text-sm font-medium text-ink truncate" x-text="item.label"></span>
+                            <span class="ml-2 text-xs text-ink-muted" x-text="item.createdAtFmt"></span>
                             <span class="badge bg-red-100 text-red-800 ml-2">{% trans "Konflikt" %}</span>
                             {# Refs #1419: Status-Konflikt fachlich rendern — Ziel-Status der Nutzer:in vs. zwischenzeitlicher Server-Stand (aus dem beim 409 persistierten server_state). #}
                             <template x-if="item.isStatusConflict">
@@ -168,11 +179,20 @@
                                     {% trans "Ohne den Wert speichern" %}
                                 </button>
                             </template>
-                            <button type="button" @click="retryDeadEvent(item.pk)"
-                                    class="text-xs text-accent hover:underline"
-                                    :data-testid="'dead-event-retry-' + item.pk">
-                                {% trans "Erneut versuchen" %}
-                            </button>
+                            <template x-if="item.canSaveHere">
+                                <button type="button" @click="saveDeadEventHere(item.pk)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'dead-event-save-here-' + item.pk">
+                                    {% trans "In dieser Einrichtung speichern" %}
+                                </button>
+                            </template>
+                            <template x-if="item.canRetry">
+                                <button type="button" @click="retryDeadEvent(item.pk)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'dead-event-retry-' + item.pk">
+                                    {% trans "Erneut versuchen" %}
+                                </button>
+                            </template>
                             <button type="button" @click="discardDeadEvent(item.pk)"
                                     class="text-xs text-red-700 hover:underline"
                                     :data-testid="'dead-event-discard-' + item.pk">
@@ -185,6 +205,7 @@
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 gap-3" data-testid="queue-dead-item">
                         <div class="min-w-0">
                             <span class="text-sm font-medium text-ink truncate" x-text="item.label"></span>
+                            <span class="ml-2 text-xs text-ink-muted" x-text="item.createdAtFmt"></span>
                             <p class="mt-0.5 text-xs text-ink-muted" data-testid="queue-dead-reason" x-text="item.reasonText"></p>
                             <template x-if="item.canSendWithoutFields">
                                 <div class="mt-1 text-xs text-ink-muted" data-testid="queue-dead-fields">
@@ -213,14 +234,42 @@
                                     {% trans "Ohne den Wert speichern" %}
                                 </button>
                             </template>
-                            <button type="button" @click="retryQueueEntry(item.id)"
-                                    class="text-xs text-accent hover:underline"
-                                    :data-testid="'queue-dead-retry-' + item.id">
-                                {% trans "Erneut versuchen" %}
-                            </button>
+                            <template x-if="item.canSaveHere">
+                                <button type="button" @click="saveQueueEntryHere(item.id)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'queue-dead-save-here-' + item.id">
+                                    {% trans "In dieser Einrichtung speichern" %}
+                                </button>
+                            </template>
+                            <template x-if="item.canRetry">
+                                <button type="button" @click="retryQueueEntry(item.id)"
+                                        class="text-xs text-accent hover:underline"
+                                        :data-testid="'queue-dead-retry-' + item.id">
+                                    {% trans "Erneut versuchen" %}
+                                </button>
+                            </template>
                             <button type="button" @click="discardQueueEntry(item.id)"
                                     class="text-xs text-red-700 hover:underline"
                                     :data-testid="'queue-dead-discard-' + item.id">
+                                {% trans "Verwerfen" %}
+                            </button>
+                        </div>
+                    </div>
+                </template>
+                {# Refs #3361: the key of these entries has ended, their content is deleted. #}
+                <template x-for="item in notices" :key="item.id">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between px-4 py-3 gap-3" data-testid="lost-entry-item">
+                        <div class="min-w-0">
+                            <span class="text-sm font-medium text-ink" x-text="item.label"></span>
+                            <span class="ml-2 text-xs text-ink-muted" x-text="item.timeText"></span>
+                            <p class="mt-0.5 text-xs text-ink-muted" data-testid="lost-entry-reason">
+                                {% trans "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen." %}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+                            <button type="button" @click="discardNotice(item)"
+                                    class="text-xs text-red-700 hover:underline"
+                                    :data-testid="'lost-entry-discard-' + item.key">
                                 {% trans "Verwerfen" %}
                             </button>
                         </div>

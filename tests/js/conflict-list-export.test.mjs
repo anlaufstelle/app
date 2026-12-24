@@ -53,18 +53,18 @@ afterEach(() => {
 });
 
 describe("R10 — exportNote als bewusste, protokollierte Aktion", () => {
-    it("bricht ohne Bestaetigung ab: kein Audit, kein Download", () => {
+    it("bricht ohne Bestaetigung ab: kein Audit, kein Download", async () => {
         vi.spyOn(window, "confirm").mockReturnValue(false);
         const c = makeComponent();
-        c.exportNote({ pk: "ev-1", noteText: "PII" });
+        await c.exportNote({ pk: "ev-1", noteText: "PII" });
         expect(enqueue).not.toHaveBeenCalled();
         expect(window.URL.createObjectURL).not.toHaveBeenCalled();
     });
 
-    it("nach Bestaetigung: meldet den Export ans Audit-Endpoint und laedt herunter", () => {
+    it("nach Bestaetigung: meldet den Export ans Audit-Endpoint und laedt herunter", async () => {
         vi.spyOn(window, "confirm").mockReturnValue(true);
         const c = makeComponent();
-        c.exportNote({ pk: "ev-1", noteText: "PII" });
+        await c.exportNote({ pk: "ev-1", noteText: "PII" });
 
         expect(enqueue).toHaveBeenCalledTimes(1);
         const [url, method, body, headers] = enqueue.mock.calls[0];
@@ -82,17 +82,17 @@ describe("R10 — exportNote als bewusste, protokollierte Aktion", () => {
         vi.spyOn(window, "confirm").mockReturnValue(true);
         window.offlineQueue = { enqueueRequest: vi.fn(() => Promise.reject(new Error("boom"))) };
         const c = makeComponent();
-        c.exportNote({ pk: "ev-2", noteText: "PII" });
+        await c.exportNote({ pk: "ev-2", noteText: "PII" });
         await Promise.resolve();
         expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
         expect(c.feedback).toBe("done");
     });
 
-    it("exportiert auch ohne geladene Offline-Queue", () => {
+    it("exportiert auch ohne geladene Offline-Queue", async () => {
         vi.spyOn(window, "confirm").mockReturnValue(true);
         delete window.offlineQueue;
         const c = makeComponent();
-        c.exportNote({ pk: "ev-3", noteText: "PII" });
+        await c.exportNote({ pk: "ev-3", noteText: "PII" });
         expect(window.URL.createObjectURL).toHaveBeenCalledTimes(1);
         expect(c.feedback).toBe("done");
     });

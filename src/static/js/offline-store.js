@@ -27,8 +27,10 @@
         console.error("[offline-store] interner Kanal fehlt — Ladereihenfolge pruefen (Refs #1838).");
         return;
     }
-    const { db, _crypto, _aad, _isTransientDecryptError, _isQuotaError, putEncrypted, getDecrypted, listDecrypted, purgeExpired } =
-        _internals;
+    const {
+        db, _crypto, _aad, _isTransientDecryptError, _isQuotaError, putEncrypted, getDecrypted, listDecrypted, purgeExpired,
+        _UNSYNCED_EVENT_STATUS, _owners, _openPayload, _replaceCheck, assertOwnRow,
+    } = _internals;
 
 
     /* ─── Stage 3 (#575) — Local-Status-Tracking on events ───────────────── */
@@ -48,6 +50,7 @@
         if (!record || !record.pk) throw new Error("MalformedEdit");
         const { pk, clientPk, localStatus, data } = record;
         const envelope = await crypto.encryptPayload(data, _aad("events", pk));
+        const mayReplace = await _replaceCheck("events", pk, envelope);
         const write = () => db.events.put({
             pk: pk,
             clientPk: clientPk || "",
@@ -57,17 +60,29 @@
             localStatus: localStatus || "modified",
             data: envelope,
         });
+        // Dexie hands on its own copy of an error that ends a transaction.
+        let failure = null;
+        const writeUnlessKept = async () => {
+            try {
+                if (!mayReplace(await db.events.get(pk))) throw new Error("UnreadableEditKept");
+                await write();
+            } catch (e) {
+                failure = e;
+                throw e;
+            }
+        };
         try {
             if (confirmedDraft) {
                 // Preserve both records on error and leave another tab's newer draft alone.
                 await db.transaction("rw", db.events, db.drafts, async () => {
-                    await write();
+                    await writeUnlessKept();
                     await window.offlineStore.deleteConfirmedDraft(confirmedDraft.formKey, confirmedDraft.token);
                 });
             } else {
-                await write();
+                await db.transaction("rw", db.events, writeUnlessKept);
             }
-        } catch (e) {
+        } catch (transactionError) {
+            const e = failure || transactionError;
             // Refs #2060: Bis hierher stand das `put` NACKT da — ohne jedes
             // try/catch, waehrend die Schwesterfunktion `saveClientBundle`
             // (offline-bundles.js:150-158) Quota-Fehler laengst auf einen
@@ -84,6 +99,20 @@
             }
             throw e;
         }
+    }
+
+    /*
+     * Refs #3361: stores a changed state of the entry `row` was read from. The
+     * content may only go back while this session can still read that entry:
+     * somebody else can sign in between opening and encrypting it again.
+     */
+    async function _rewriteEvent(row, localStatus, data) {
+        const envelope = await _crypto().encryptPayload(data, _aad("events", row.pk));
+        const mayReplace = await _replaceCheck("events", row.pk, envelope);
+        await db.transaction("rw", db.events, async () => {
+            const stored = await db.events.get(row.pk);
+            if (stored && mayReplace(stored)) await db.events.put({ ...row, localStatus: localStatus, data: envelope });
+        });
     }
 
     async function getOfflineEvent(pk) {
@@ -109,18 +138,41 @@
             .count();
     }
 
+    /*
+     * Refs #3361: entries of another account on this device wait for that
+     * account. For the one signed in now they are blocked, whatever their own
+     * state is: it can neither send nor decide them. Whose an entry is decides
+     * the key, not the mark stored at it (`_owners` in offline-db.js).
+     */
+    async function _unsentEvents() {
+        const rows = await db.events.where("localStatus").anyOf(_UNSYNCED_EVENT_STATUS).toArray();
+        const ownerOf = await _owners("events", rows);
+        return rows.map((row) => (ownerOf(row) === "other" ? "dead" : row.localStatus));
+    }
+
+    async function _queueRows() {
+        const rows = await db.queue.toArray();
+        const ownerOf = await _owners("queue", rows);
+        return rows.map((row) => ({
+            ...row,
+            blocked: row.localStatus === "conflict" || row.localStatus === "dead" || ownerOf(row) === "other",
+        }));
+    }
+
     async function countConflictEvents() {
-        return db.events.where("localStatus").equals("conflict").count();
+        return (await _unsentEvents()).filter((status) => status === "conflict").length;
     }
 
     /*
      * Refs #1351/#1385 (M8/Task 4): Analog `countConflictEvents` fuer
-     * `localStatus:"dead"` — indizierte Zaehlung ohne Decrypt, damit Banner/
-     * Offline-Home dead-Events mitzaehlen koennen (Konflikt-Banner-Zaehler
-     * = conflict+dead), ohne jede Row zu entschluesseln.
+     * `localStatus:"dead"`, damit Banner/Offline-Home dead-Events
+     * mitzaehlen koennen (Konflikt-Banner-Zaehler = conflict+dead).
+     * Refs #3361: counted from plain columns. Only a row whose mark differs
+     * from the one of this sign-in is opened, to tell whether it belongs to
+     * another account (`_owners`); nothing of its content is kept.
      */
     async function countDeadEvents() {
-        return db.events.where("localStatus").equals("dead").count();
+        return (await _unsentEvents()).filter((status) => status === "dead").length;
     }
 
     /*
@@ -146,21 +198,13 @@
      * solange ein einziger unaufgeloester Konflikt existiert. Kriterien
      * spiegeln die Replay-Selektion: Queue-Rows nicht conflict/dead und
      * retryAfter faellig (offline-queue.js), Events nur new/modified
-     * (offline-edit.js).
+     * (offline-edit.js). Entries of another account count for neither
+     * (Refs #3361).
      */
     async function hasReplayableWork() {
         const now = Date.now();
-        const queueReady = await db.queue
-            .filter(
-                (r) =>
-                    r.localStatus !== "conflict" &&
-                    r.localStatus !== "dead" &&
-                    (!r.retryAfter || r.retryAfter <= now)
-            )
-            .count();
-        if (queueReady > 0) return true;
-        const eventsReady = await db.events.where("localStatus").anyOf(["new", "modified"]).count();
-        return eventsReady > 0;
+        if ((await _queueRows()).some((row) => !row.blocked && (!row.retryAfter || row.retryAfter <= now))) return true;
+        return (await _unsentEvents()).some((status) => status === "new" || status === "modified");
     }
 
     async function updateEventLocalStatus(pk, status, confirmedEdit) {
@@ -171,7 +215,11 @@
             if (row?.localStatus !== previousStatus) return;
             const crypto = _crypto();
             const aad = _aad("events", pk);
-            const data = await crypto.decryptPayload(row.data, aad);
+            const { plain: data, account: reader } = await _openPayload(row.data, aad);
+            // Refs #3361: another account can sign in between reading and encrypting.
+            // The key that wrote the new content must be the one that opened the
+            // old; the mark stored at the entry may be older than the server key.
+            const sameWriter = (written) => reader === (written.account || "");
             if (JSON.stringify(data) !== JSON.stringify(confirmedEdit.previousData)) {
                 // Refs #2983: a newer edit made while the replay was in flight
                 // stays unsent. Built on the version just sent, it now builds on
@@ -182,7 +230,7 @@
                 return db.transaction("rw", db.events, async () => {
                     const latest = await db.events.get(pk);
                     if (latest?.localStatus !== previousStatus || latest.clientPk !== row.clientPk ||
-                        latest.data.iv !== row.data.iv) return;
+                        latest.data.iv !== row.data.iv || !sameWriter(rebased)) return;
                     return db.events.update(pk, { data: rebased });
                 });
             }
@@ -192,7 +240,7 @@
             return db.transaction("rw", db.events, async () => {
                 const latest = await db.events.get(pk);
                 if (latest?.localStatus !== previousStatus || latest.clientPk !== row.clientPk ||
-                    latest.data.iv !== row.data.iv) return;
+                    latest.data.iv !== row.data.iv || !sameWriter(envelope)) return;
                 return db.events.update(pk, { localStatus: status, data: envelope });
             });
         }
@@ -225,24 +273,25 @@
                 // den Konflikt dann an.
                 throw e;
             }
-            // Key rotated / tampered row — drop it instead of persisting
-            // an undecryptable conflict record. Matches the auto-discard
-            // contract from #576.
-            await db.events.delete(pk);
+            // Somebody signed in during the transfer, or the row was tampered
+            // with. Reading it once more decides what happens to it (Refs #3361).
+            await getDecrypted("events", pk);
             return;
         }
         envelope.serverState = serverState;
-        await db.events.put({
-            ...existing,
-            localStatus: "conflict",
-            data: await crypto.encryptPayload(envelope, _aad("events", existing.pk)),
-        });
+        await _rewriteEvent(existing, "conflict", envelope);
     }
 
     async function clearOfflineEdit(pk) {
-        // After a successful replay or an explicit "discard local" the row
-        // must be removed so it is not re-played again.
+        // After a successful replay the row must be removed so it is not
+        // re-played again, whoever is signed in by then.
         return db.events.delete(pk);
+    }
+
+    // An explicit "discard local" of the person who wrote the entry.
+    async function discardOfflineEdit(pk) {
+        await assertOwnRow("events", pk);
+        return clearOfflineEdit(pk);
     }
 
     /* ─── dead-Letter fuer Event-Replays (Refs #1351/#1384) ──────────────── */
@@ -273,8 +322,9 @@
                 // lesbaren Envelope zu schreiben.
                 return;
             }
-            // Permanent unentschluesselbar -> Auto-Discard-Konvention (#576/F-03).
-            await db.events.delete(pk);
+            // Somebody signed in during the transfer: reading it once more
+            // decides what happens to the entry (Refs #3361).
+            await getDecrypted("events", pk);
             return;
         }
         envelope.deadReason = reason;
@@ -283,11 +333,7 @@
         if (existing.localStatus === "new") {
             envelope.wasNew = true;
         }
-        await db.events.put({
-            ...existing,
-            localStatus: "dead",
-            data: await crypto.encryptPayload(envelope, _aad("events", existing.pk)),
-        });
+        await _rewriteEvent(existing, "dead", envelope);
     }
 
     async function listDeadEvents() {
@@ -308,8 +354,12 @@
      * no field for and releases the rest. A creation keeps its idempotency key,
      * so a repeated transfer still creates one entry. An edit gets a new key for
      * its new content and keeps its version token.
+     *
+     * Refs #3361: ``facilityPk`` is the person's decision to save an entry
+     * without a known facility in this one. The idempotency key stays, so a
+     * task that an earlier transfer already stored is not created again.
      */
-    async function retryDeadEvent(pk, { withoutUnavailableFields = false } = {}) {
+    async function retryDeadEvent(pk, { withoutUnavailableFields = false, facilityPk = "" } = {}) {
         const crypto = _crypto();
         const existing = await db.events.get(pk);
         if (!existing) throw new Error("NoEventToRetry:" + pk);
@@ -318,11 +368,18 @@
             envelope = await crypto.decryptPayload(existing.data, _aad("events", existing.pk));
         } catch (e) {
             if (_isTransientDecryptError(e)) throw e;
-            await db.events.delete(pk);
+            await getDecrypted("events", pk); // decides what happens to it (Refs #3361)
             return null;
         }
         const backToNew = envelope.wasNew === true;
         const nextStatus = backToNew ? "new" : "modified";
+        if (facilityPk) {
+            if (existing.localStatus !== "dead" || facilityRefusal(envelope) !== "facility-unknown") {
+                throw new Error("FacilityNotAsked");
+            }
+            envelope.facilityPk = facilityPk;
+            delete envelope.lastError;
+        }
         if (withoutUnavailableFields) {
             const names = unavailableFieldNames(envelope);
             if (existing.localStatus !== "dead" || !names.length) throw new Error("NoUnavailableFields");
@@ -332,11 +389,7 @@
             if (envelope.editIdempotencyKey) envelope.editIdempotencyKey = window.crypto.randomUUID();
         }
         delete envelope.deadReason;
-        await db.events.put({
-            ...existing,
-            localStatus: nextStatus,
-            data: await crypto.encryptPayload(envelope, _aad("events", existing.pk)),
-        });
+        await _rewriteEvent(existing, nextStatus, envelope);
         return nextStatus;
     }
 
@@ -358,10 +411,27 @@
         );
     }
 
+    /*
+     * Refs #3361: the server refused the entry because of its facility. The
+     * codes decide, not ``deadReason``: the first sync after an update can still
+     * run with the previous scripts, which store such a refusal as "invalid".
+     */
+    const _FACILITY_REFUSALS = { other_facility: "other-facility", facility_unknown: "facility-unknown" };
+
+    function facilityRefusal(envelope) {
+        let codes;
+        try {
+            codes = JSON.parse(envelope.lastError)?.__all__;
+        } catch (_e) {
+            return "";
+        }
+        const code = Array.isArray(codes) && codes.find((item) => Object.hasOwn(_FACILITY_REFUSALS, item));
+        return code ? _FACILITY_REFUSALS[code] : "";
+    }
+
     async function discardDeadEvent(pk) {
-        // Nutzeraktion (S1-Ausnahme 1) — Pendant zu clearOfflineEdit fuer
-        // den dead-Letter-Pfad.
-        return clearOfflineEdit(pk);
+        // Nutzeraktion (S1-Ausnahme 1) fuer den dead-Letter-Pfad.
+        return discardOfflineEdit(pk);
     }
 
     /* ─── generische Queue: Listing + Nutzeraktionen (Refs #1351/#1384) ──── */
@@ -457,10 +527,10 @@
         // deren Body aber absichtlich nicht zurueck. Die URL ist bereits ein
         // bestehendes unverschluesseltes Queue-Indexfeld und reicht, um sie als
         // Tally-Blocker sichtbar zu halten — ohne Werte oder Typ-ID auszugeben.
-        const rawRows = await db.queue.toArray();
+        const rawRows = await _queueRows();
         for (const row of rawRows) {
             if (decryptedIds.has(row.id) || !_isTallyQueueUrl(row.url || "")) continue;
-            if (row.localStatus === "conflict" || row.localStatus === "dead") {
+            if (row.blocked) {
                 blocked += 1;
                 unassignedBlocked += 1;
             }
@@ -506,6 +576,7 @@
                 entry.deadReason = r.deadReason || "";
                 entry.unavailableFields = r.data?.unavailableFields || [];
                 if (entry.unavailableFields.length) entry.deadReason = "field-unavailable";
+                if (r.data?.facilityRefusal) entry.deadReason = r.data.facilityRefusal;
                 if (r.data?.rejectedByHold === true) entry.deadReason = "legal-hold";
                 entry.isForm = _isQueuedForm(r.url, patterns);
             }
@@ -544,6 +615,7 @@
      * Decrypt/Re-Encrypt noetig.
      */
     async function retryQueueEntry(id) {
+        await assertOwnRow("queue", id);
         return db.queue.update(id, { localStatus: null, retryAfter: 0, attempts: 0 });
     }
 
@@ -597,8 +669,23 @@
         return putEncrypted("queue", { ...row, data, localStatus: null, retryAfter: 0, attempts: 0, lastError: "" });
     }
 
+    /*
+     * User decision for a request without a known facility (Refs #3361): save it
+     * in this one. The idempotency key stays, as in ``retryDeadEvent``.
+     */
+    async function saveQueueEntryInFacility(id, facilityPk) {
+        const row = await getDecrypted("queue", id);
+        if (!facilityPk || row?.localStatus !== "dead" || row.data?.facilityRefusal !== "facility-unknown") {
+            throw new Error("FacilityNotAsked");
+        }
+        const data = { ...row.data, facilityPk: facilityPk };
+        delete data.facilityRefusal;
+        return putEncrypted("queue", { ...row, data, localStatus: null, retryAfter: 0, attempts: 0, lastError: "" });
+    }
+
     async function discardQueueEntry(id) {
         // Nutzeraktion (S1-Ausnahme 1) → delete erlaubt.
+        await assertOwnRow("queue", id);
         return db.queue.delete(id);
     }
 
@@ -638,31 +725,43 @@
 
     // Replace pending status intents atomically. A fresh row ID and request key
     // keep a late response for the previous payload from acknowledging this one.
+    // Refs #3361: only a request of the account whose key wrote the new one is
+    // replaced, as any other replacement (`_replaceCheck`); one that another
+    // account signed in meanwhile can read stays. Reading one can write itself,
+    // so it happens before the transaction; if another tab changed the pending
+    // requests meanwhile, they are read again.
     async function enqueueStatusChange(record) {
         const data = await _crypto().encryptPayload(record.data, _aad("queue"));
-        return db.transaction("rw", db.queue, async () => {
-            const pending = await db.queue.where("url").equals(record.url)
-                .filter(row => row.localStatus !== "conflict" && row.localStatus !== "dead").primaryKeys();
-            for (const id of pending) {
-                // Keep unreadable work visible as a tombstone after key rotation.
-                if (await Dexie.waitFor(getDecrypted("queue", id), 3000)) await db.queue.delete(id);
+        const pending = () => db.queue.where("url").equals(record.url)
+            .filter((row) => row.localStatus !== "conflict" && row.localStatus !== "dead").toArray();
+        const version = (row) => JSON.stringify([row.id, row.data]);
+        for (;;) {
+            const replaceable = new Map();
+            for (const row of await pending()) {
+                replaceable.set(version(row), await _replaceCheck("queue", row.id, data));
             }
-            return db.queue.add({ ...record, data });
-        });
+            const id = await db.transaction("rw", db.queue, async () => {
+                const current = await pending();
+                if (!current.every((row) => replaceable.has(version(row)))) return null;
+                const replaced = current.filter((row) => replaceable.get(version(row))(row));
+                await db.queue.bulkDelete(replaced.map((row) => row.id));
+                return db.queue.add({ ...record, data });
+            });
+            if (id !== null) return id;
+        }
     }
 
     /*
-     * `pending`/`blocked`-Aufteilung fuers Queue-Badge OHNE Decrypt:
+     * `pending`/`blocked`-Aufteilung fuers Queue-Badge:
      * `localStatus`/`retryAfter` sind unverschluesselte Row-Felder (siehe
      * `putEncrypted`), die Aufteilung funktioniert daher auch ohne
      * Session-Key (z.B. vor dem ersten Login-Handshake nach einem Boot).
+     * Refs #3361: with a key, a row whose mark differs from the one of this
+     * sign-in is opened to tell whether another account wrote it (`_owners`).
      */
     async function countQueueByStatus() {
-        const rows = await db.queue.toArray();
-        let blocked = 0;
-        for (const row of rows) {
-            if (row.localStatus === "conflict" || row.localStatus === "dead") blocked += 1;
-        }
+        const rows = await _queueRows();
+        const blocked = rows.filter((row) => row.blocked).length;
         return { total: rows.length, pending: rows.length - blocked, blocked: blocked };
     }
 
@@ -856,7 +955,11 @@
         listDeadEvents: listDeadEvents,
         retryDeadEvent: retryDeadEvent,
         unavailableFieldNames: unavailableFieldNames,
+        // Refs #3361 — entries refused because of their facility
+        facilityRefusal: facilityRefusal,
+        saveQueueEntryInFacility: saveQueueEntryInFacility,
         discardDeadEvent: discardDeadEvent,
+        discardOfflineEdit: discardOfflineEdit,
         // Refs #1351/#1384 — generische Queue: Listing + Nutzeraktionen (M8/Task 4)
         listQueueEntries: listQueueEntries,
         listTallyQueueState: listTallyQueueState,

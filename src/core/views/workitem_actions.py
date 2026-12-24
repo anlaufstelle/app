@@ -62,7 +62,13 @@ from core.views._json_contracts import (
     submitted_values,
     values_not_stored_response,
 )
-from core.views._offline_replay import replay_has_person_selection, saved_confirmation
+from core.views._offline_replay import (
+    OFFLINE_FACILITY_HEADER,
+    OTHER_FACILITY,
+    refused_transfer,
+    replay_has_person_selection,
+    saved_confirmation,
+)
 from core.views._quick_template_choices import quick_template_initial, render_quick_template_form
 from core.views.mixins import (
     AssistantOrAboveRequiredMixin,
@@ -421,6 +427,13 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
         # Bestaetigungsmarker geben (Refs #2289: ein Idempotenz-Treffer belegt
         # einen bereits festgeschriebenen Schreibvorgang), sonst dasselbe Ziel
         # wie beim Original-Erfolg (Inbox), statt ein Duplikat zu erzeugen.
+        if (
+            request.headers.get(OFFLINE_FACILITY_HEADER)
+            and not WorkItem.objects.for_facility(request.current_facility).filter(pk=hit.pk).exists()
+        ):
+            # The person had this task stored here, but it is in the facility the
+            # account belonged to at the first transfer (Refs #3361).
+            return refused_transfer(OTHER_FACILITY)
         confirmation = saved_confirmation(request, hit.pk)
         if confirmation is not None:
             return confirmation
@@ -544,6 +557,11 @@ class WorkItemCreateView(StaffRequiredMixin, WorkItemsRequiredMixin, IdempotentC
                         if confirmation is not None:
                             return confirmation
                         return redirect("core:workitem_inbox")
+                    if _wants_raw_json_response(request):
+                        # The key counts across facilities: the task is in the one
+                        # the account belonged to before. An error would make the
+                        # device repeat the transfer without end (Refs #3361).
+                        return refused_transfer(OTHER_FACILITY)
                 raise
             except ValidationError as exc:
                 # Fachliche Absage des Dienstes am gesperrten Stand (etwa eine

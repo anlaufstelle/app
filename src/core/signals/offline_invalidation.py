@@ -24,13 +24,15 @@ User-Mutation, sanktioniert durch Audit-Blocker #3:
    den frisch rotierten Salt sofort wieder nachladen — die Rotation liefe
    ins Leere und der Account bliebe trotz Entzug aktiv.
 
-Auslöser (konservativ): jede Rollen**änderung** (jede Änderung kann ein Entzug
-sein; eine Hochstufung erfordert ohnehin frisches Laden unter weiterer Sicht)
-sowie ``is_active`` True -> False.
+Triggers (conservative): every change of the role (each can take something away,
+and a promotion needs freshly loaded data anyway), the deactivation, and every
+change of the facility, also into no facility and out of none (Refs #3361). The
+copies on the device belong to the old facility, and entries that were not sent
+yet would be stored in the new one.
 
-Die Diff-Erkennung läuft über eigene, instanz-lokale ``_offline_inval_old_*``-
-Attribute (unabhängig von den ``_audit_old_*``-Attributen in
-``core/signals/audit.py``), damit beide Receiver entkoppelt bleiben.
+The comparison uses its own attribute of the instance, independent of the
+``_audit_old_*`` attributes in ``core/signals/audit.py``, so that both receivers
+stay separate.
 
 Refs #1965: Beide Mechanismen selbst liegen seit dem Zusammenziehen des
 Credential-Lifecycles in :mod:`core.services.security.credentials` — dieses
@@ -50,27 +52,26 @@ from core.signals._stored_account import values_to_overwrite
 
 @receiver(pre_save, sender=User, dispatch_uid="offline_invalidation_capture_old")
 def _capture_old_privilege_state(sender, instance, update_fields=None, **kwargs):
-    """Snapshot von Rolle und ``is_active`` vor dem Save, für den Diff im
-    ``post_save``. ``None`` for a column this ``save()`` does not write (Refs #3356)."""
-    old = values_to_overwrite(instance, ("role", "is_active"), update_fields)
-    instance._offline_inval_old_role = old.get("role")
-    instance._offline_inval_old_is_active = old.get("is_active")
+    """Keep the stored role, active state and facility for the comparison in ``post_save``.
+
+    A column this ``save()`` does not write is missing (Refs #3356). That is
+    not the same as ``None``, which is an account without a facility.
+    """
+    instance._offline_inval_old = values_to_overwrite(instance, ("role", "is_active", "facility"), update_fields)
 
 
 @receiver(post_save, sender=User, dispatch_uid="offline_invalidation_on_revoke")
 def _invalidate_offline_cache_on_revoke(sender, instance, created, **kwargs):
-    """Rotiert den Offline-Salt und flusht die Sessions des Users, sobald
-    seine Rolle wechselt oder er deaktiviert wird."""
+    """End the offline access and the sessions once if role or facility change or the account is deactivated."""
     if created:
         return
 
-    old_role = getattr(instance, "_offline_inval_old_role", None)
-    old_is_active = getattr(instance, "_offline_inval_old_is_active", None)
+    old = getattr(instance, "_offline_inval_old", {})
+    role_changed = "role" in old and old["role"] != instance.role
+    facility_changed = "facility" in old and old["facility"] != instance.facility_id
+    deactivated = old.get("is_active") is True and instance.is_active is False
 
-    role_changed = old_role is not None and old_role != instance.role
-    deactivated = old_is_active is True and instance.is_active is False
-
-    if not (role_changed or deactivated):
+    if not (role_changed or facility_changed or deactivated):
         return
 
     # This writes the account after the audit row of the change, against the
@@ -94,6 +95,7 @@ def revoke_offline_access(user) -> None:
 
     Bewusst OHNE eigene Audit-Zeile: Rollenwechsel und Deaktivierung schreiben
     ueber ``core/signals/audit.py`` bereits ``USER_ROLE_CHANGED`` bzw.
-    ``USER_DEACTIVATED``.
+    ``USER_DEACTIVATED``. A change of the facility is a ``CONFIG_UPDATE`` of the
+    administration, the only place that makes it (Refs #3361).
     """
     revoke_credentials(user, reason=RevocationReason.PRIVILEGE_REVOKED)

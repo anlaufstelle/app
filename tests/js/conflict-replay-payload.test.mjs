@@ -133,6 +133,7 @@ describe.each(["task", "contact"])("conflict of a %s", (kind) => {
         const { server_state: serverState, draft, sent } = RECORDED[kind];
         const shown = kind === "task" ? { status: serverState.status } : { scan: serverState.data_json.scan };
         const record = draftRecord(kind, "modified", { ...draft, ...shown });
+        await window.offlineStore.saveOfflineEdit(record);
 
         expect((await window.offlineEdit.replayModifiedEvent(record)).status).toBe("synced");
 

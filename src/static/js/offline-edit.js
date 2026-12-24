@@ -54,7 +54,7 @@
         return window.csrfUtils ? window.csrfUtils.refresh() : null;
     }
 
-    async function _postForm(url, body, csrf, extraHeaders) {
+    async function _postForm(entryPk, url, body, csrf, extraHeaders) {
         const headers = Object.assign(
             {
                 "Content-Type": "application/x-www-form-urlencoded",
@@ -96,6 +96,12 @@
             err.name = "RevocationPendingError";
             throw err;
         }
+        // Refs #3361: another account may have signed in on this device since the
+        // entry was read. It then stays for its own account; the server compares
+        // the mark once more with the session this request really carries.
+        const claim = await _store().claimForTransfer("events", entryPk);
+        if (!claim) throw new Error("EntryNotReadable");
+        if (claim.account) headers["X-Offline-Account"] = claim.account;
         return fetch(url, {
             method: "POST",
             body: body,
@@ -111,10 +117,10 @@
     // mit dem frisch vom dedizierten CSRF-Endpoint geholten Token (Refs #1408,
     // _refreshCsrf oben) nachfassen, bevor der Replay als "revoked" gilt. Gibt
     // null zurück, wenn das Netz wegbricht.
-    async function _postFormWithCsrfRetry(url, body, csrf, extraHeaders) {
+    async function _postFormWithCsrfRetry(entryPk, url, body, csrf, extraHeaders) {
         let response;
         try {
-            response = await _postForm(url, body, csrf, extraHeaders);
+            response = await _postForm(entryPk, url, body, csrf, extraHeaders);
         } catch (_e) {
             return null;
         }
@@ -128,7 +134,7 @@
             // korrekt zu "revoked".
             if (fresh && fresh !== csrf) {
                 try {
-                    response = await _postForm(url, body, fresh, extraHeaders);
+                    response = await _postForm(entryPk, url, body, fresh, extraHeaders);
                 } catch (_e) {
                     return null;
                 }
@@ -209,6 +215,8 @@
     /** Zielklasse der Antwort oder null (die drei Kanaele in fester Reihenfolge). */
     function _authPendingResponseKind(response) {
         if (!response) return null;
+        // Refs #3361: the entry waits for the sign-in of the account that wrote it.
+        if (_responseHeader(response, REPLAY_RESULT_HEADER) === "other-account") return "login";
         if (response.redirected) {
             const kind = _authPendingKind(response.url);
             if (kind) return kind;
@@ -248,6 +256,20 @@
      */
     function _isWorkItemRecord(record) {
         return Boolean(record && record.data && record.data.kind === "workitem");
+    }
+
+    // Refs #3361: the facility an entry is written in. It is part of the
+    // encrypted content. Editing a waiting entry again does not move it; one
+    // that names no facility stays without, so that the person decides about it.
+    async function _origin(existing) {
+        const waiting = existing && existing.localStatus !== "clean";
+        const facilityPk = waiting ? existing.data?.facilityPk : await _store().pageFacilityId?.();
+        return facilityPk ? { facilityPk: facilityPk } : {};
+    }
+
+    function _replayHeaders(record, headers) {
+        const facilityPk = record.data?.facilityPk;
+        return facilityPk ? { ...headers, "X-Offline-Facility": facilityPk } : headers;
     }
 
     // A replay can reject a creation while the form is open in another tab.
@@ -522,6 +544,7 @@
             // gehen NICHT in formData/Replay ein.
             fileMarkers: opts.fileMarkers || {},
             lastEditedAt: Date.now(),
+            ...(await _origin(existing)),
         };
         if (wasNew) {
             // Refs #1351: eine noch offene Neuanlage behält ihren ursprünglichen Schlüssel.
@@ -582,6 +605,7 @@
                 createdAt: new Date().toISOString(),
                 idempotencyKey: opts.idempotencyKey || _uuid(),
                 lastEditedAt: Date.now(),
+                ...(await _origin()),
             },
         };
         // Refs #1356: Offline neu angelegte Eintraege existieren serverseitig
@@ -653,13 +677,16 @@
      */
     function _rejectionReason(codes) {
         if (codes.__all__?.includes("active_legal_hold")) return "legal-hold";
+        // Refs #3361: written in another facility, or in an unknown one.
+        if (codes.__all__?.includes("other_facility")) return "other-facility";
+        if (codes.__all__?.includes("facility_unknown")) return "facility-unknown";
         // Refs #3352: a filled value has no field on the server any more.
         if (Object.values(codes).some((list) => list.includes("field_unavailable"))) return "field-unavailable";
         return "invalid";
     }
 
-    // A hold or a missing field needs a deliberate decision in the conflict
-    // list, even when the first POST was interactive. Only a plain validation
+    // A hold, a missing field or another facility needs a deliberate decision in the
+    // conflict list, even when the first POST was interactive. Only a plain validation
     // error can be corrected in a form that is still open.
     function _mustKeepRejected(codes, options) {
         return options?.replay === true || _rejectionReason(codes) !== "invalid";
@@ -796,9 +823,8 @@
         if (data.occurredAt) form.set("occurred_at", data.occurredAt);
         _appendFormFields(form, data.formData);
         if (["0", "1"].includes(data.occurredAtFold)) form.set("occurred_at_fold", data.occurredAtFold);
-        const response = await _postFormWithCsrfRetry("/events/new/", form.toString(), csrf, {
-            "X-Idempotency-Key": data.idempotencyKey || record.pk,
-        });
+        const headers = _replayHeaders(record, { "X-Idempotency-Key": data.idempotencyKey || record.pk });
+        const response = await _postFormWithCsrfRetry(record.pk, "/events/new/", form.toString(), csrf, headers);
         if (!response) {
             return { status: "network-error" };
         }
@@ -827,6 +853,7 @@
                 formData: formData,
                 idempotencyKey: opts.idempotencyKey || _uuid(),
                 lastEditedAt: Date.now(),
+                ...(await _origin()),
             },
         };
         // Refs #1356: offline neu angelegte Eintraege existieren serverseitig
@@ -876,6 +903,7 @@
             expectedUpdatedAt: token,
             canEdit: canEdit,
             lastEditedAt: Date.now(),
+            ...(await _origin(existing)),
         };
         if (existing?.data?.status) {
             data.status = existing.data.status;
@@ -916,9 +944,8 @@
         const form = new URLSearchParams();
         if (record.clientPk) form.set("client", record.clientPk);
         _appendFormFields(form, data.formData, true);
-        const response = await _postFormWithCsrfRetry("/workitems/new/", form.toString(), csrf, {
-            "X-Idempotency-Key": data.idempotencyKey || record.pk,
-        });
+        const headers = _replayHeaders(record, { "X-Idempotency-Key": data.idempotencyKey || record.pk });
+        const response = await _postFormWithCsrfRetry(record.pk, "/workitems/new/", form.toString(), csrf, headers);
         if (!response) {
             return { status: "network-error" };
         }
@@ -982,8 +1009,8 @@
         const isWorkItem = _isWorkItemRecord(record);
         const editUrl = isWorkItem ? _workItemEditUrl(record.pk) : _eventEditUrl(record.pk);
         const key = record.data?.editIdempotencyKey;
-        const headers = !isWorkItem && key ? { "X-Idempotency-Key": key } : undefined;
-        const response = await _postFormWithCsrfRetry(editUrl, form.toString(), csrf, headers);
+        const headers = _replayHeaders(record, !isWorkItem && key ? { "X-Idempotency-Key": key } : undefined);
+        const response = await _postFormWithCsrfRetry(record.pk, editUrl, form.toString(), csrf, headers);
         if (!response) {
             return { status: "network-error" };
         }

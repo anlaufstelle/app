@@ -44,7 +44,13 @@
  *     `name === "OperationError"` that `subtle.decrypt` throws un-wrapped
  *     on a GCM auth-tag mismatch (salt rotated / password changed): the
  *     ciphertext can never be decrypted with the current key — callers
- *     auto-discard the row (#576/F-03).
+ *     auto-discard the row (#576/F-03), unsent work excepted.
+ *   - Where the marks of the envelope tell the reason (Refs #3361), the
+ *     mismatch has a name: `OtherAccountError` — the key of another account
+ *     on this device, which may still be valid — and `KeyEndedError` — an
+ *     ended key of the same account, the only proof that content is lost.
+ *     The marks never decide about an entry the key opens: that one belongs
+ *     to the account signed in, whatever marks it carries (`openPayload`).
  *
  * Envelope-Bindung (Refs #1476, R7): encryptPayload/decryptPayload nehmen
  * optional einen `aad`-Kontext (Tabelle + Primaerschluessel, von
@@ -776,7 +782,9 @@
             cachedLifetime = null;
             return null;
         }
-        return cachedKey;
+        // Refs #3361: the whole key row, so that the marks of the account always
+        // belong to the key a caller works with.
+        return cachedKey === null ? null : cachedLifetime;
     }
 
     // Refs #1493: boot hydration = revocation high-water mark plus key
@@ -944,7 +952,21 @@
         await _loadKey();
     }
 
-    async function deriveSessionKey(password, saltB64Url, derivation) {
+    // Refs #3361: ``marks`` name the account and the state of its key. The server
+    // computes both with its own key; they are opaque, not secret and not part of
+    // the derivation. Replacing the server key gives the same account other marks
+    // while the key derived here stays the same. Marks are therefore compared
+    // only where this key does not open an entry. An answer of an earlier server
+    // has none: then nothing is known.
+    function _knownMarks(marks) {
+        const { account, keyState } = marks || {};
+        const known = [account, keyState].every(function (mark) {
+            return typeof mark === "string" && mark !== "";
+        });
+        return known ? { account: account, keyState: keyState } : {};
+    }
+
+    async function deriveSessionKey(password, saltB64Url, derivation, marks) {
         // Without an attempt (direct calls, not used by the pages) bind like the
         // demo start; every page flow passes its own attempt.
         const attempt = derivation || beginKeyDerivation({ bindFirstRead: true });
@@ -990,7 +1012,9 @@
         // epoch; see keyEpoch(). An identifier, not a secret: it only decides
         // whether an open draft may stay open.
         const epoch = createdAt.toString(36) + "." + Math.random().toString(36).slice(2);
-        const row = { key: KEY_NAME, cryptoKey: key, createdAt, expiresAt, checkedAt: createdAt, epoch };
+        const row = {
+            key: KEY_NAME, cryptoKey: key, createdAt, expiresAt, checkedAt: createdAt, epoch, ..._knownMarks(marks),
+        };
         try {
             await _idbPut(row, generation, marker.value, marker.epoch);
         } catch (error) {
@@ -1014,9 +1038,13 @@
     // Kontext geht als GCM-`additionalData` in den Auth-Tag ein. Ohne `aad`
     // (Alt-Aufrufer / generischer Gebrauch) bleibt das fruehere ungebundene
     // Format erhalten — abwaertskompatibel.
+    //
+    // Refs #3361: the envelope carries the marks of the key row it is written
+    // with. A device holds entries of several accounts; only the marks tell why
+    // an entry cannot be opened (see ``_unreadable``).
     async function encryptPayload(plain, aad) {
-        const key = await _loadKey();
-        if (!key) {
+        const keyRow = await _loadKey();
+        if (!keyRow) {
             // Refs #1352: typisiert (Praezedenz offline-queue.js) — TRANSIENT,
             // siehe Fehler-Taxonomie im Kopfkommentar.
             const err = new Error("NoSessionKey");
@@ -1030,10 +1058,11 @@
         if (bound) {
             params.additionalData = _aadBytes(aad);
         }
-        const ctBuffer = await window.crypto.subtle.encrypt(params, key, data);
+        const ctBuffer = await window.crypto.subtle.encrypt(params, keyRow.cryptoKey, data);
         const envelope = {
             iv: bytesToB64(iv),
             ct: bytesToB64(new Uint8Array(ctBuffer)),
+            ..._knownMarks(keyRow),
         };
         if (bound) {
             envelope.v = ENVELOPE_VERSION;
@@ -1041,9 +1070,40 @@
         return envelope;
     }
 
-    async function decryptPayload(envelope, aad) {
-        const key = await _loadKey();
-        if (!key) {
+    /*
+     * Refs #3361: why the key of ``keyRow`` does not open ``envelope``. Decrypting
+     * always comes first, so a mark never keeps anybody from an own entry.
+     *
+     *   - OtherAccountError: the marks name different accounts. Usually another
+     *     account on this device, whose key may still be valid. It can also be
+     *     this account, named differently since the server key was replaced,
+     *     with a key that has ended; nothing tells the two apart, so callers
+     *     keep such an entry.
+     *   - KeyEndedError: written by this account with a key that has ended. Equal
+     *     marks of the account come from the same server key, so this is proof.
+     *   - the native error: nothing is known, for example an entry written
+     *     before the marks existed, or a damaged one.
+     */
+    function _unreadable(nativeError, envelope, keyRow) {
+        if (!envelope.account || !keyRow.account) return nativeError;
+        let name = "";
+        if (envelope.account !== keyRow.account) name = "OtherAccountError";
+        else if (envelope.keyState !== keyRow.keyState) name = "KeyEndedError";
+        if (!name) return nativeError;
+        const error = new Error(name);
+        error.name = name;
+        return error;
+    }
+
+    /*
+     * Refs #3361: opens ``envelope`` and tells the mark of the account whose key
+     * did, both from one look at the key ("" if the sign-in named nobody). What
+     * the key opens belongs to that account, whatever marks the envelope
+     * carries. A transfer states this mark, never the one stored at the entry.
+     */
+    async function openPayload(envelope, aad) {
+        const keyRow = await _loadKey();
+        if (!keyRow) {
             // Refs #1352: typisiert (Praezedenz offline-queue.js) — TRANSIENT,
             // siehe Fehler-Taxonomie im Kopfkommentar.
             const err = new Error("NoSessionKey");
@@ -1080,14 +1140,21 @@
             }
             params.additionalData = _aadBytes(aad);
         }
-        // Refs #1352: bewusst UNGEWRAPPT — ein GCM-Auth-Tag-Mismatch (Salt/
-        // Passwort gewechselt ODER umgezogenes/verfaelschtes AAD-gebundenes
-        // Chiffrat, R7) wirft nativ eine DOMException mit
-        // name === "OperationError" (PERMANENT). Ein try/catch hier wuerde sie
-        // in eine generische Error-Instanz verwandeln und die Namens-basierte
-        // Transient/Permanent-Unterscheidung in offline-store.js zerstoeren.
-        const plainBuffer = await window.crypto.subtle.decrypt(params, key, ct);
-        return JSON.parse(new TextDecoder().decode(plainBuffer));
+        // Refs #1352: a GCM tag mismatch (salt or password changed, or a moved or
+        // altered AAD-bound ciphertext, R7) throws a native DOMException with
+        // name === "OperationError" (PERMANENT). It passes unchanged unless the
+        // marks tell the reason (Refs #3361).
+        let plainBuffer;
+        try {
+            plainBuffer = await window.crypto.subtle.decrypt(params, keyRow.cryptoKey, ct);
+        } catch (error) {
+            throw _unreadable(error, envelope, keyRow);
+        }
+        return { plain: JSON.parse(new TextDecoder().decode(plainBuffer)), account: keyRow.account || "" };
+    }
+
+    async function decryptPayload(envelope, aad) {
+        return (await openPayload(envelope, aad)).plain;
     }
 
     /** Drop the session key without waiting for the sync lock.
@@ -1151,6 +1218,22 @@
         }
     }
 
+    /** Mark of the account whose key is stored now, or ``null`` (Refs #3361).
+     *
+     * Like ``keyEpoch`` it reads the shared row, so an open tab notices the
+     * sign-in of another account in the next one. An equal mark at an entry
+     * proves the same account without opening it; a different one proves
+     * nothing (see ``_unreadable``).
+     */
+    async function sessionAccount() {
+        try {
+            const row = await _idbGet(KEY_NAME);
+            return (row && row.cryptoKey && row.account) || null;
+        } catch (_e) {
+            return null;
+        }
+    }
+
     function hasSessionKey() {
         // Synchronous boolean reflecting the in-memory cache. Callers that
         // need certainty after a fresh page load should `await ready()` first.
@@ -1168,7 +1251,12 @@
     // decryptPayload auf dem Objekt noch bekommt es sie ueber `_link()`.
     // Primaere Kontrolle bleibt die strikte `script-src 'self'`-CSP; dies ist
     // Defense-in-Depth (Angriffsflaeche verkleinern).
-    let _primitives = { encryptPayload: encryptPayload, decryptPayload: decryptPayload };
+    let _primitives = {
+        encryptPayload: encryptPayload,
+        decryptPayload: decryptPayload,
+        openPayload: openPayload,
+        sessionAccount: sessionAccount,
+    };
     function _link() {
         const p = _primitives;
         _primitives = null;

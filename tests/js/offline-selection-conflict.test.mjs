@@ -33,9 +33,10 @@ beforeEach(() => {
     window.offlineStore = {
         getOfflineEvent: vi.fn(async () => JSON.parse(JSON.stringify(record))),
         saveOfflineEdit: vi.fn(async (saved) => { record = JSON.parse(JSON.stringify(saved)); }),
-        clearOfflineEdit: vi.fn(async () => {}),
+        discardOfflineEdit: vi.fn(async () => {}),
         applyClientRevocations: vi.fn(async () => ({ status: "ok" })),
         isRevocationPending: vi.fn(async () => false),
+        claimForTransfer: async () => ({ account: "" }),
     };
     window.offlineEdit = { replayModifiedEvent: vi.fn(async () => ({ status: "synced" })) };
     window.syncOrchestrator = { runExclusive: vi.fn(async (fn) => fn()) };
@@ -129,7 +130,7 @@ describe("Selection conflict rendering and resolution", () => {
         component.eventPk = record.pk;
         await component.load();
         await component.keepServer();
-        expect(window.offlineStore.clearOfflineEdit).toHaveBeenCalledWith(record.pk);
+        expect(window.offlineStore.discardOfflineEdit).toHaveBeenCalledWith(record.pk);
         expect(window.offlineEdit.replayModifiedEvent).not.toHaveBeenCalled();
         expect(component.resolved).toBe(true);
     });

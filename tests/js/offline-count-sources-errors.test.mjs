@@ -15,6 +15,7 @@ beforeAll(async () => {
     window.URL_PATTERNS = { ENDPOINTS: { clientBundle: (pk) => `/clients/${pk}/bundle/` } };
     store = {
         isRevocationPending: async () => false,
+        claimForTransfer: async () => ({ account: "" }),
         countUnsyncedEvents: vi.fn(async () => 1),
         countConflictEvents: vi.fn(async () => 2),
         countDeadEvents: vi.fn(async () => 1),
