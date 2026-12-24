@@ -378,6 +378,36 @@ describe("a device updated from a version without the shared list", () => {
         expect(await w.offlineStore.getAccountList()).toEqual([]);
         expect((await w.offlineStore.getOfflineClient(PERSON)).assignableUsers).toEqual([]);
     });
+
+    // The younger person copy goes before a copy was stored after the update:
+    // its list still counts for the copies that stay.
+    const OTHER = "22222222-2222-4222-8222-222222222222";
+    const OTHER_TASK = "55555555-5555-4555-8555-555555555555";
+    const GONE = [
+        ["removed", (w) => w.offlineStore.removeOfflineClient(PERSON)],
+        ["refused with HTTP 410", async (w) => {
+            w.fetch.mockResolvedValueOnce(reply(410));
+            expect(await w.offlineStore.revalidateCachedClient(PERSON)).toBe("purged");
+        }],
+        ["refused on a new take", (w) => w.offlineStore.removeRefusedClient(PERSON)],
+    ];
+
+    it.each(GONE)("older copies do not name the account again once the younger person copy is %s", async (_how, remove) => {
+        const now = Date.now();
+        const w = await openPage(`/clients/${OTHER}/`);
+        const other = personCopy(w, { at: now - 2 * HOUR, users: BOTH, tasks: [serverTask({ pk: OTHER_TASK, assigned_to_visible: true })] });
+        await w.offlineStore.saveClientBundle({ ...other, client: { ...other.client, pk: OTHER } }, '"other-old"');
+        await promotedBeforeUpdate(w, now);
+        await remove(w);
+        expect(await w.offlineStore.db.clients.get(PERSON)).toBeUndefined();
+        expect(names(await w.offlineStore.getAccountList())).toEqual(names(ONLY_VISIBLE));
+        const record = await mount(w, "offlineClientView", { pk: OTHER });
+        expect(names(record.assignableUsers)).toEqual(names(ONLY_VISIBLE));
+        expect(record.data.workitems[0].assigned_to_name).not.toBe(HIDDEN_NAME);
+        // A copy stored afterwards decides as on any other device.
+        await w.offlineStore.saveFacilityBundle(facilityCopy({ at: now, users: BOTH }));
+        expect(names(await w.offlineStore.getAccountList())).toEqual(names(BOTH));
+    });
 });
 
 describe("facility answers that arrive late", () => {

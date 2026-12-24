@@ -249,22 +249,44 @@
             if (!Array.isArray(envelope.assignable_users) || _isExpired(envelope.expiresAt)) continue;
             const at = _serverTimeMicros(envelope.generatedAt);
             if (at === null) {
-                untimed.push(envelope.assignable_users);
+                untimed.push(envelope);
             } else if (!youngest || at > youngest.at) {
-                youngest = { at: at, users: envelope.assignable_users, generatedAt: envelope.generatedAt };
+                youngest = {
+                    at: at, users: envelope.assignable_users, generatedAt: envelope.generatedAt, expiresAt: envelope.expiresAt,
+                };
             } else if (at === youngest.at) {
                 const listed = _roster(envelope.assignable_users);
                 youngest.users = youngest.users.filter((user) => listed.has(String(user.pk)));
             }
         }
-        if (!youngest && untimed.length) youngest = { users: untimed[0], generatedAt: null };
+        if (!youngest && untimed.length) {
+            youngest = { users: untimed[0].assignable_users, generatedAt: null, expiresAt: untimed[0].expiresAt };
+        }
         if (!youngest) return { users: [], generatedAt: null };
         let users = youngest.users;
-        for (const list of untimed) {
-            const listed = _roster(list);
+        for (const envelope of untimed) {
+            const listed = _roster(envelope.assignable_users);
             users = users.filter((user) => listed.has(String(user.pk)));
         }
-        return { users: users, generatedAt: youngest.generatedAt };
+        return { users: users, generatedAt: youngest.generatedAt, expiresAt: youngest.expiresAt };
+    }
+
+    /*
+     * Refs #3330: before a person copy goes from a device without the shared
+     * row, the list its copies name now becomes the shared row. Otherwise an
+     * older copy would name an account again that the younger one hid. A tab
+     * that stored a list or refused the facility copy meanwhile left the mark;
+     * then nothing is written.
+     */
+    async function _keepEarlierRoster() {
+        if (await _keepsSharedRoster()) return;
+        const earlier = await _earlierRoster();
+        const next = earlier.expiresAt ? await _rosterRow(earlier.users, earlier.generatedAt, earlier.expiresAt) : null;
+        await db.transaction("rw", db.facility, db.meta, async () => {
+            if (await db.meta.get(SHARED_ROSTER_KEY)) return;
+            if (next) await _putRoster(next);
+            else await db.meta.put({ key: SHARED_ROSTER_KEY, value: true });
+        });
     }
 
     /*
@@ -1147,6 +1169,7 @@
      * offline-db.js).
      */
     async function removeOfflineClient(pk, opts) {
+        await _keepEarlierRoster();
         const force = !!(opts && opts.force);
         let kept = () => false;
         if (force && opts.ownOnly) {
@@ -1252,6 +1275,7 @@
      * started earlier lose their markers in both cases and store nothing.
      */
     async function removeRefusedClient(pk) {
+        await _keepEarlierRoster();
         const unrelated = await _unrelatedRequests(pk);
         await db.transaction("rw", [db.clients, db.cases, db.events, db.queue, db.meta], async () => {
             await _deleteClientRequests(pk);
