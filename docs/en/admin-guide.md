@@ -890,7 +890,9 @@ the incoming shift. If the time occurs twice in autumn, both shifts
 use the second occurrence. A short window in the hour of the clock
 change can be dropped on that day, in spring for example 02:45 to 03:15.
 It then contains no entries, and the deadline of a handover note follows
-the next window that takes place. The rules are in the
+the next window that takes place. A window that lies entirely within
+another one does not count as the next window for its handover note.
+The rules are in the
 [user guide under “Shift filter”](user-guide.md#shift-filter).
 Overlapping windows can still include the same entries.
 
@@ -2891,5 +2893,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: a847dac16164b0764daa0f65bb1784682885ff13 -->
+<!-- source-hash: cd6fdd53cf01f637e1d79a454ccc912314521b18 -->
 <!-- translation-date: 2026-12-23 -->

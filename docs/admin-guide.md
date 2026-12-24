@@ -901,6 +901,8 @@ die Uhr diese Zeit zum zweiten Mal zeigt. Ein kurzes Zeitfenster in der
 Umstellungsstunde kann an diesem Tag entfallen, im Frühjahr zum Beispiel
 02:45 bis 03:15 Uhr. Es enthält dann keine Einträge, und die Frist einer
 Übergabenotiz richtet sich nach dem nächsten Zeitfenster, das stattfindet.
+Ein Zeitfenster, das ganz innerhalb eines anderen liegt, zählt für dessen
+Übergabenotiz nicht als nächstes Zeitfenster.
 Die Regeln stehen im [Benutzerhandbuch unter „Schichtfilter“](user-guide.md#schichtfilter).
 Überlappende Zeitfenster können weiterhin dieselben Einträge
 enthalten.

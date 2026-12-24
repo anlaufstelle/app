@@ -24,6 +24,7 @@ from django.core.management import call_command
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 
 from core.models import (
     AuditLog,
@@ -86,6 +87,12 @@ class Reader:
         saved = self.saved["events" if route == "core:event_list" else "activities"]
         return self.get(route, {"time_filter": str(self.shift.pk), "saved": str(saved.pk)})
 
+    def save_note(self, route, params):
+        """Without shifts the note belongs to the day, which is open whatever the clock says."""
+        TimeFilter.objects.filter(pk=self.shift.pk).update(is_active=False)
+        data = {"shift_date": timezone.localdate().isoformat(), "time_filter": "", "note": "Own words"}
+        return self.client.post(reverse(route), data, headers={"HX-Request": "true"})
+
     def forget_choice(self):
         User.objects.filter(pk=self.user.pk).update(ban_details_fingerprint=OUTDATED_CHOICE)
 
@@ -95,6 +102,9 @@ NOTHING, CHOICE, ENTRY = "nothing", "the outdated choice", "an audit entry"
 SNAPSHOTS = {
     "views/zeitstrom.py:HandoverNoteUpdateView.get": [
         (Reader.follow_up, "core:handover_note", {"view": "uebergabe"}, NOTHING),
+    ],
+    "views/zeitstrom.py:HandoverNoteUpdateView._render": [
+        (Reader.save_note, "core:handover_note", {}, ENTRY),
     ],
     "views/zeitstrom.py:ZeitstromFeedPartialView.get": [
         (Reader.follow_up, "core:zeitstrom_feed_partial", {"feed_only": "1"}, NOTHING),
