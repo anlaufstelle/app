@@ -460,9 +460,25 @@
             },
 
             async discardDeadEvent(pk) {
-                await this._act(() => window.offlineStore.discardDeadEvent(pk), this._labelDiscarded, {
+                await this._act(async () => {
+                    const clientPk = await window.offlineStore.discardDeadEvent(pk);
+                    // Not awaited: the list does not show the record.
+                    this._reloadPerson(clientPk);
+                }, this._labelDiscarded, {
                     confirm: true,
                 });
+            },
+
+            // Refs #3330: the discarded edit had replaced the server's record of
+            // the entry. Online the person is fetched at once; other unsent
+            // entries stay. A failed fetch is repeated by the next sync.
+            async _reloadPerson(clientPk) {
+                if (!clientPk || !navigator.onLine) return;
+                try {
+                    await window.offlineStore.revalidateCachedClient(clientPk, { storedOnly: true });
+                } catch (_e) {
+                    // The copy stays as it is.
+                }
             },
 
             async discardNotice(item) {

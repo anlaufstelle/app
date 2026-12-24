@@ -260,14 +260,21 @@
             async keepServer() {
                 this.resolving = true;
                 try {
-                    // "Server wins" → discard the local edit entirely. The
-                    // offline cache will refresh through the normal bundle
-                    // re-sync on next navigation.
-                    await window.offlineStore.discardOfflineEdit(this.eventPk);
+                    // "Server wins" → discard the local edit entirely.
+                    const clientPk = await window.offlineStore.discardOfflineEdit(this.eventPk);
                     if (window.offlineEdit && window.offlineEdit.refreshCounts) {
                         window.offlineEdit.refreshCounts();
                     }
                     this.resolved = true;
+                    // Refs #3330: the edit had replaced the server's record in the
+                    // person copy; online it is fetched at once, not on a later sync.
+                    if (clientPk && navigator.onLine) {
+                        try {
+                            await window.offlineStore.revalidateCachedClient(clientPk, { storedOnly: true });
+                        } catch (_e) {
+                            // The next sync fetches it.
+                        }
+                    }
                 } catch (_e) {
                     // Refs #3361: somebody else is signed in now; the entry stays.
                     this.error = document.body.dataset.i18nConflictUnknown || "Unbekannter Fehler beim Replay.";

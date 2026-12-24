@@ -283,7 +283,18 @@
     async function clearOfflineEdit(pk) {
         // After a successful replay the row must be removed so it is not
         // re-played again, whoever is signed in by then.
-        return db.events.delete(pk);
+        // Refs #3330: an edit had replaced the server's record of the entry in
+        // the person copy, and its ETag still vouches for that record. Without
+        // it the next request fetches the copy in full instead of hearing 304.
+        // Returns the person of the entry ("" without one).
+        let clientPk = "";
+        await db.transaction("rw", db.events, db.clients, async () => {
+            const row = await db.events.get(pk);
+            await db.events.delete(pk);
+            clientPk = (row && row.clientPk) || "";
+            if (clientPk) await db.clients.update(clientPk, { etag: null });
+        });
+        return clientPk;
     }
 
     // An explicit "discard local" of the person who wrote the entry.

@@ -98,7 +98,9 @@ function serverWith(body, etag) {
     );
 }
 
-it("restores the server's record after the conflicting local edit is discarded", async () => {
+// Refs #3330: online, keeping the server's version fetches the person at once
+// (offline-discarded-edit-reload.test.mjs); offline, the next sync does.
+it("restores the server's record after the conflicting local edit is discarded offline", async () => {
     await store.saveClientBundle(bundle("Named Person"), '"before"');
     await store.saveOfflineEdit({ pk: STORED, clientPk: PK, localStatus: "modified", data: { note: "local" } });
     await store.saveConflictState(STORED, { note: "server" });
@@ -111,7 +113,9 @@ it("restores the server's record after the conflicting local edit is discarded",
     resolver.$el = document.createElement("div");
     resolver.$el.dataset.eventPk = STORED;
     resolver.init();
+    const offline = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     await resolver.keepServer();
+    offline.mockRestore();
     expect(resolver.resolved).toBe(true);
     expect(await store.getOfflineEvent(STORED)).toBeFalsy();
 
