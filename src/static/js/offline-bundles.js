@@ -382,7 +382,11 @@
                     stored = false;
                     return;
                 }
-                if (request !== null) await db.meta.delete(request);
+                if (request !== null) {
+                    await db.meta.delete(request);
+                    // Refs #3330: the module is on again (`_allowClients`).
+                    await db.meta.delete(CLIENTS_REFUSED_KEY);
+                }
                 await _putRoster(roster);
 
                 // Remove stale per-client state in case of a re-sync (Refs
@@ -444,6 +448,7 @@
                     await db.events.put(row);
                 }
             });
+            if (stored && request !== null) clientsRefusedByServer = false;
         } catch (e) {
             // Refs #1414: QuotaExceededError gesondert und SICHTBAR melden
             // (kein stilles Ueberspringen). Die Transaktion ist bereits
@@ -741,8 +746,9 @@
     // The server switched the people module off (HTTP 404 with
     // X-Offline-Module-Disabled). The mark lives in the `meta` table, so every
     // tab of the device hides the persons, not only the tab that heard it; the
-    // next stored facility copy removes it. On a device too full to write the
-    // mark, the tab that heard it keeps it in memory.
+    // next stored facility copy removes it, and so does a person answer to a
+    // request started after the mark (`_allowClients`). On a device too full
+    // to write the mark, the tab that heard it keeps it in memory.
     const CLIENTS_REFUSED_KEY = "clientsRefused";
     let clientsRefusedByServer = false;
 
@@ -758,10 +764,30 @@
     async function _refuseClients() {
         clientsRefusedByServer = true;
         try {
+            // Answers to person requests started before tell nothing about the module now.
+            await db.meta.where("key").startsWith(CLIENT_REQUEST_PREFIX)
+                .filter((row) => !row.key.startsWith(_clientRequestPrefix(FACILITY_REQUEST)))
+                .delete();
             await db.meta.put({ key: CLIENTS_REFUSED_KEY, value: true });
             clientsRefusedByServer = false;
         } catch (_e) {
             // Full device: this tab keeps the mark in memory.
+        }
+    }
+
+    // Refs #3330: the server answered a person request started after the mark,
+    // so the module is on again (`saveClientBundle` for a new copy).
+    async function _allowClients(request) {
+        if (request === null) return;
+        try {
+            const allowed = await db.transaction("rw", db.meta, async () => {
+                if (!(await db.meta.get(request))) return false;
+                await db.meta.delete(CLIENTS_REFUSED_KEY);
+                return true;
+            });
+            if (allowed) clientsRefusedByServer = false;
+        } catch (_e) {
+            // The mark stays until the next answer.
         }
     }
 
@@ -1545,6 +1571,7 @@
         // stays as it is. An ETag is stored only when every server record of
         // the answer was stored with it (Refs #3316).
         if (response.status === 304) {
+            await _allowClients(request);
             return "not-modified";
         }
 
