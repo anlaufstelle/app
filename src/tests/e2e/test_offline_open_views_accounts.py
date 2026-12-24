@@ -120,9 +120,8 @@ def _show_again(page):
     )
 
 
-@pytest.fixture
-def two_tabs(browser, base_url, _login_storage_state):
-    context = browser.new_context(storage_state=_login_storage_state, locale="de-DE", service_workers="block")
+def _open_two_tabs(context, base_url):
+    """Tab A with the old copies stored and tab B, both pages of ``context``."""
     first = context.new_page()
     first.set_default_timeout(30000)
     try:
@@ -137,6 +136,31 @@ def two_tabs(browser, base_url, _login_storage_state):
         with suppress(Exception):
             first.evaluate("() => window.offlineStore.purgeAll()")
         context.close()
+
+
+@pytest.fixture
+def two_tabs(browser, base_url, _login_storage_state):
+    context = browser.new_context(storage_state=_login_storage_state, locale="de-DE", service_workers="block")
+    yield from _open_two_tabs(context, base_url)
+
+
+@pytest.fixture
+def two_tabs_signed_in_here(browser, base_url):
+    """Two tabs of a context that signed in on its own.
+
+    A new sign-in in tab B replaces the session of the context, and the server
+    deletes the session it replaces. Started from the shared cached sign-in,
+    every later test of this worker would inherit a session that is gone.
+    """
+    context = browser.new_context(locale="de-DE", service_workers="block")
+    page = context.new_page()
+    try:
+        do_real_login(page, base_url, username="admin")
+        page.close()
+    except Exception:
+        context.close()
+        raise
+    yield from _open_two_tabs(context, base_url)
 
 
 def test_sync_in_another_tab_updates_the_open_list(two_tabs, base_url):
@@ -185,8 +209,8 @@ def test_page_restored_with_back_reads_the_accounts_again(two_tabs, base_url):
     _expect_named(tab_a, _VISIBLE["name"], 1)
 
 
-def test_sign_in_that_moves_on_during_the_facility_fetch(two_tabs, base_url):
-    tab_a, tab_b = two_tabs
+def test_sign_in_that_moves_on_during_the_facility_fetch(two_tabs_signed_in_here, base_url):
+    tab_a, tab_b = two_tabs_signed_in_here
     _open_list(tab_a, base_url)
     held = []
 
