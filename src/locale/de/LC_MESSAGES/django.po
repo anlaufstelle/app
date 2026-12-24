@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 10:18+0100\n"
+"POT-Creation-Date: 2026-12-24 12:05+0100\n"
 "Language: de\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -20075,6 +20075,10 @@ msgstr "In dieser Einrichtung speichern"
 #: src/templates/core/events/conflict_list.html
 msgid "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
 msgstr "Dieser Eintrag ist nicht mehr lesbar, sein Inhalt wurde von diesem Gerät gelöscht. Das geschieht, wenn sich Einrichtung, Rolle oder Passwort Ihres Kontos ändern, bevor alles übertragen ist. Bitte bei Bedarf neu erfassen."
+
+#: src/core/forms/user_access.py
+msgid "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
+msgstr "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."
 
 #: src/core/forms/user_access.py
 msgid "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind endgültig verloren. Bitte vorher synchronisieren lassen."

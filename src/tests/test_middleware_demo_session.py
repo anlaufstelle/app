@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings as django_settings
+from django.contrib.auth.views import LoginView
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.exceptions import SessionInterrupted
 from django.contrib.sessions.models import Session
@@ -24,9 +25,12 @@ from django.http import HttpResponse
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
+from django_otp import login as otp_login
+from django_otp.oath import totp
 
 from core.middleware.demo_session import DemoSessionMiddleware
 from core.middleware.session_idle import ABSOLUTE_DEADLINE_KEY
+from core.models import EncryptedTOTPDevice, User
 
 pytestmark = pytest.mark.django_db
 
@@ -229,6 +233,57 @@ class TestSessionDeletedBeforeTheAnswer:
 
         with pytest.raises(SessionInterrupted):
             middleware.process_response(request, HttpResponse())
+
+    def test_a_role_change_during_the_second_factor_keeps_the_answer(self, settings, staff_user):
+        """The second step of a sign-in stores a new key, and the new role deletes it."""
+        settings.RATELIMIT_ENABLE = False
+        device = EncryptedTOTPDevice.objects.create(user=staff_user, name="Authenticator", confirmed=True)
+        browser = Client(raise_request_exception=False)
+        browser.force_login(staff_user)
+        old_key = browser.session.session_key
+        new_keys = []
+
+        def role_changed_right_after(request, device):
+            otp_login(request, device)
+            new_keys.append(request.session.session_key)
+            account = User.objects.get(pk=staff_user.pk)
+            account.role = User.Role.ASSISTANT
+            account.save()
+
+        with patch("core.views.mfa.otp_login", role_changed_right_after):
+            response = browser.post(reverse("mfa_verify"), {"token": f"{totp(device.bin_key):06d}"})
+
+        assert new_keys != [old_key]
+        self._assert_answered_without_a_session(browser, response, [old_key, *new_keys])
+
+    def test_a_sign_in_whose_new_session_is_deleted_keeps_the_answer(self, staff_user):
+        """The row holds no account before the answer, so a new role does not find it; something else can delete it."""
+        browser = Client(raise_request_exception=False)
+        new_keys = []
+        form_valid = LoginView.form_valid
+
+        def deleted_right_after(view, form):
+            response = form_valid(view, form)
+            new_keys.append(view.request.session.session_key)
+            assert Session.objects.filter(pk=new_keys[0]).delete()[0] == 1
+            return response
+
+        with patch.object(LoginView, "form_valid", deleted_right_after):
+            response = browser.post(reverse("login"), {"username": staff_user.username, "password": "testpass123"})
+
+        self._assert_answered_without_a_session(browser, response, new_keys)
+
+    @staticmethod
+    def _assert_answered_without_a_session(browser, response, keys):
+        """The page answers as usual and sets no cookie; the next request is anonymous."""
+        assert response.status_code == 302
+        assert not response["Location"].startswith((reverse("login"), reverse("mfa_verify")))
+        assert SESSION_COOKIE not in response.cookies
+        assert not Session.objects.filter(pk__in=keys).exists()
+        following = browser.get(reverse("core:account_profile"))
+        assert following.status_code == 302
+        assert following["Location"].startswith(reverse("login"))
+        assert not following.wsgi_request.user.is_authenticated
 
 
 @pytest.fixture

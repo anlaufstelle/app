@@ -7,6 +7,10 @@ each of these fields. It is saved once the person agrees to go without the value
 The value travels under its own name, so a field that returns takes it without an
 agreement. What the person may not read any more is not shown again: the page only
 repeats the submitted name and states that a question is still open.
+
+The names come from the request, so they can be invented. A field that no type of the
+page has is therefore only recognised if the person may read it. Otherwise the page
+answers as for a name the facility does not know and repeats what the request sent.
 """
 
 from contextlib import suppress
@@ -53,6 +57,16 @@ def ask_about_removed_fields(request, data_form, submitted, *, record=None, refu
     return withheld
 
 
+def withdraw_restricted_details(request, form, submitted, *, record=None) -> None:
+    """Read the rights again after the service refused a task or an episode.
+
+    A field can be restricted between the form and the service. The page that comes back may
+    show neither the field nor its value, so it asks about the value as for any removed field.
+    """
+    form.details_restricted += refresh_edit_visibility(request.user, form.data_form)
+    form.details_restricted += ask_about_removed_fields(request, form.data_form, submitted, record=record)
+
+
 class RemovedFields:
     """The question of one page; ``items`` is read while the page is rendered."""
 
@@ -85,15 +99,15 @@ class RemovedFields:
         if name == BILLABLE_INPUT:
             return self._describe_billable()
         user = self._request.user
+        if template is not None and not self._may_recognise(template, types):
+            template = None
         own_level = template.sensitivity if template else ""
         levels = [document_type.sensitivity for document_type in types] or [DocumentType.Sensitivity.NORMAL]
         item = {"name": name, "label": name, "agreed": name in self._agreed, "inputs": [], "texts": []}
         if not all(user_can_see_field(user, level, own_level) for level in levels):
             return item | {"withheld": True}
-        if template is not None and self._may_name(template, types):
+        if template is not None:
             item["label"] = template.name
-        else:
-            template = None
         for key, values in self._request.POST.lists():
             filled = [value for value in values if value.strip()]
             if key == name:
@@ -124,8 +138,11 @@ class RemovedFields:
             "withheld": False,
         }
 
-    def _may_name(self, template, types):
-        """A field that left the type can still belong to one the person may not read."""
+    def _may_recognise(self, template, types):
+        """Whether the answer may depend on this field: a type of the page has it, or the person may read it.
+
+        A field that left the type can still belong to one the person may not read.
+        """
         user = self._request.user
         own = {document_type.pk for document_type in types}
         assigned = dict(
@@ -133,8 +150,9 @@ class RemovedFields:
                 "document_type_id", "document_type__sensitivity"
             )
         )
+        levels = [DocumentType.Sensitivity.NORMAL, *assigned.values()]
         return not own.isdisjoint(assigned) or all(
-            user_can_see_field(user, level, template.sensitivity) for level in assigned.values()
+            user_can_see_field(user, level, template.sensitivity) for level in levels
         )
 
 

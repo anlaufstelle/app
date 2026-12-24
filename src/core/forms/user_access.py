@@ -6,6 +6,7 @@ from typing import cast
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 
 from core.forms.mixins import TailwindFormMixin
@@ -32,6 +33,18 @@ OFFLINE_LOSS_NOTICE = _(
     "Ein Wechsel meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, sind "
     "endgültig verloren. Bitte vorher synchronisieren lassen."
 )
+# Stands wherever somebody deactivates an account, which ends the key in the same way.
+DEACTIVATION_LOSS_NOTICE = _(
+    "Eine Deaktivierung meldet das Konto überall ab. Offline-Eingaben, die es bis dahin nicht übertragen hat, "
+    "sind endgültig verloren. Bitte vorher synchronisieren lassen."
+)
+
+
+def announce_deactivation_loss(form) -> None:
+    """Add the notice to the hint of ``is_active``; a deactivated account has nothing left to lose."""
+    field = form.fields.get("is_active")
+    if field is not None and form.instance.is_active:
+        field.help_text = format_lazy("{} {}", field.help_text, DEACTIVATION_LOSS_NOTICE)
 
 
 def deletion_approval_field() -> forms.ChoiceField:
@@ -107,6 +120,7 @@ class UserAccessUpdateForm(_UserAccessForm):
         if self.instance.pk:
             self.initial["basis_token"] = user_access_basis_token(self.instance)
             self.fields["role"].help_text = OFFLINE_LOSS_NOTICE
+            announce_deactivation_loss(self)
 
     class Meta:
         model = User

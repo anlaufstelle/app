@@ -747,7 +747,7 @@ Existing accounts can be edited, deactivated, or reactivated there. Application 
 
 #### Changing the role or facility of an account
 
-Changing the role or the facility signs the account out everywhere and invalidates its offline key (#3361). Offline entries the account has not transferred by then are **lost for good**; the administration cannot restore them either. Ask the person to synchronize all devices first. The same notice appears next to the **Role** field under **Management > Access** and next to the **Role** and **Facility** fields in the Django admin.
+Changing the role or the facility signs the account out everywhere and invalidates its offline key (#3361). A deactivation has the same effect. Offline entries the account has not transferred by then are **lost for good**; the administration cannot restore them either. Ask the person to synchronize all devices first. The same notice appears next to the **Role** and **Active** fields under **Management > Access** and next to the **Role**, **Facility** and **Active** fields in the Django admin.
 
 After the next sign-in, the device shows one row per lost entry under `/offline/conflicts/`, with time and kind but without content. The server does not accept entries from another facility and does not name any facility when refusing them. If a task without a person and documentation type does not state the facility it was recorded in, the device presents it once for a decision ([User Guide § 8](user-guide.md#8-installing-the-pwa-and-working-offline)).
 
@@ -1354,7 +1354,7 @@ The command works for the facility-bound roles (`facility_admin`, `lead`, `staff
 
 **Path D -- Self-service via MFA backup code:** If the user has 2FA enabled and has noted one of their backup codes, they can unlock themselves at `/account/recovery/backup-code/` using their username and code. Audit trail: `LOGIN_UNLOCK` (trigger `backup_code`) + `BACKUP_CODES_USED` (flow `lockout_recovery`). Each code is single-use -- the next recovery event consumes the next code. For a `super_admin`, a correct code stays valid and no entry is written, because the role is never locked; the page answers as it does for any other account.
 
-The AuditLog holds every checked failed attempt (`LOGIN_FAILED`, with the correct password during the lock additionally `reason: "locked"`) and every unlock (`LOGIN_UNLOCK`). The start of the lock follows from the `LOGIN_FAILED` entries and does not write an entry of its own. Requests rejected by the rate limit (HTTP 429) receive a throttled `RATE_LIMITED` trail, including during the lock. Use the "Login failed" / "Account unlocked" filter for retrospective analysis. The `LOGIN_UNLOCK` detail block contains a `trigger` field: `admin` (Path A, System > Locked accounts, the Django admin action and the CLI command from Path B -- the CLI does not write a value of its own), `password_reset` (Path C via standard reset), `invite_setup` (initial setup via the invitation link), `recovery_token` (Path C via dedicated link), `backup_code` (Path D); unlocks via password reset, invitation link, recovery token or backup code also record the source IP on the audit entry.
+The AuditLog holds every checked failed attempt (`LOGIN_FAILED`, with the correct password during the lock additionally `reason: "locked"`) and every unlock (`LOGIN_UNLOCK`). The start of the lock follows from the `LOGIN_FAILED` entries and does not write an entry of its own. Requests rejected by the rate limit (HTTP 429) receive a throttled `RATE_LIMITED` trail, including during the lock. Use the "Login failed" / "Account unlocked" filter for retrospective analysis. The `LOGIN_UNLOCK` detail block contains a `trigger` field: `admin` (Path A, System > Locked accounts and the Django admin action), `cli` (the command `manage.py unlock` from Path B), `password_reset` (Path C via standard reset), `invite_setup` (initial setup via the invitation link), `recovery_token` (Path C via dedicated link), `backup_code` (Path D); unlocks via password reset, invitation link, recovery token or backup code also record the source IP on the audit entry.
 
 #### Audit Trail
 
@@ -1566,7 +1566,7 @@ Source: [`src/static/js/crypto.js`](https://github.com/anlaufstelle/app/blob/mai
 #### Consequences for Admins
 
 - **Key loss is unrecoverable:** If a user forgets their password, all offline data stored locally on their device becomes **permanently unreadable**. An admin-side reset of offline data is technically **impossible** -- the key only exists in the user's browser.
-- **Sync before a password, role or facility change:** Users must synchronize offline data with the server **before** changing the password or logging out, and before you change the role or facility of their account. Changing the password rotates the salt (new key); the same mechanism auto-rotates the salt on a role change, facility change or user deactivation (`offline_invalidation.py`), so a revoked privilege cannot persist offline.
+- **Sync before a password, role or facility change and before a deactivation:** Users must synchronize offline data with the server **before** they change their password or log out. Before you change the role or facility of an account or deactivate it in the administration, ask the person concerned to synchronize all of their devices. Changing the password rotates the salt (new key); the same mechanism auto-rotates the salt on a role change, facility change or user deactivation (`offline_invalidation.py`), so a revoked privilege cannot persist offline.
 - **The key is discarded on:** logout, password change (salt rotation), role change/facility change/deactivation (server-side salt rotation), and session expiry (idle key wipe, default 30 min) → stored ciphertexts are unreadable until the user authenticates again. **Simply closing the tab does NOT discard the key** -- it is reconstructed from IndexedDB on reopening, within the session lifetime (deliberate streetwork design, #1065/#1324).
 
 #### Browser Requirements
@@ -2899,5 +2899,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: 6a159ad04f449b94aaca9469eb2bf16bc530030e -->
-<!-- translation-date: 2026-12-23 -->
+<!-- source-hash: 591857f395f15e4b53cc660bb5e0742cec72034d -->
+<!-- translation-date: 2026-12-24 -->
