@@ -120,11 +120,16 @@ def _messages(response, related):
     return status[1].strip(), html.replace(status[0], "")
 
 
+# The page as first opened and the refreshed list carry the same status line (Refs #3354).
+LOADS = pytest.mark.parametrize("headers", [{}, {"hx-request": "true"}], ids=["first-load", "refresh"])
+
+
+@LOADS
 @pytest.mark.parametrize("own_columns", [False, True], ids=["default-table", "own-columns"])
 @pytest.mark.parametrize("negative", [{}, {"e.not": "1"}], ids=["with-contact", "without-contact"])
 @pytest.mark.parametrize(("kind", "related", "column", "spoken", "shown"), LISTS, ids=["clients", "cases"])
 def test_reversed_contact_days_say_why_the_person_and_case_list_is_empty(
-    client, facility, staff_user, case_open, kind, related, column, spoken, shown, negative, own_columns
+    client, facility, staff_user, case_open, kind, related, column, spoken, shown, negative, own_columns, headers
 ):
     """The words of the activity list, in the status line and in the list itself."""
     if own_columns:
@@ -133,7 +138,7 @@ def test_reversed_contact_days_say_why_the_person_and_case_list_is_empty(
     client.force_login(staff_user)
 
     status, body = _messages(
-        client.get(reverse(f"core:{related}_list"), {**REVERSED_CONTACT, **negative}, headers={"hx-request": "true"}),
+        client.get(reverse(f"core:{related}_list"), {**REVERSED_CONTACT, **negative}, headers=headers),
         related,
     )
 
@@ -143,10 +148,11 @@ def test_reversed_contact_days_say_why_the_person_and_case_list_is_empty(
     assert spoken not in body
 
 
+@LOADS
 @pytest.mark.parametrize("own_columns", [False, True], ids=["default-table", "own-columns"])
 @pytest.mark.parametrize(("kind", "related", "column", "spoken", "shown"), LISTS, ids=["clients", "cases"])
 def test_a_list_that_is_empty_for_another_reason_keeps_its_message(
-    client, facility, staff_user, case_open, kind, related, column, spoken, shown, own_columns
+    client, facility, staff_user, case_open, kind, related, column, spoken, shown, own_columns, headers
 ):
     if own_columns:
         save_columns(facility, staff_user, kind, [column], preference_id=None, revision=0)
@@ -154,9 +160,7 @@ def test_a_list_that_is_empty_for_another_reason_keeps_its_message(
     client.force_login(staff_user)
     ordered = {"e.date_from": END, "e.date_to": START}
 
-    status, body = _messages(
-        client.get(reverse(f"core:{related}_list"), ordered, headers={"hx-request": "true"}), related
-    )
+    status, body = _messages(client.get(reverse(f"core:{related}_list"), ordered, headers=headers), related)
 
     assert status == spoken
     assert shown in body

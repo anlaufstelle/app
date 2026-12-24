@@ -6,6 +6,8 @@ An older backup set can contain database fields and attachments encrypted under 
 
 Field and file encryption uses `ENCRYPTION_KEYS`, a comma-separated ring of Fernet keys (one entry for a single key; the first entry encrypts). A non-empty `ENCRYPTION_KEY` value prevents startup and produces a rename hint.
 
+A **new** `DJANGO_SECRET_KEY` is technically permitted (it ends existing sessions and signatures); recover the old value where possible. Offline entries that a device can no longer open with its key are then assigned to no account: they stay like entries of another account and do not appear as a line without content.
+
 ## Audit anchor and media verification
 
 The audit high-water mark uses `DJANGO_AUDIT_HWM_PATH` or the Compose default `/data/audit_hwm.json`, including when the variable is empty or absent. It lives on the separate `audit-anchor` volume. Maintenance services write it; `web` has read access. Initialize the signed anchor before the first backup and preserve the original `DJANGO_AUDIT_HASH_KEY` for recovery. Follow [Ops Runbook § 6.7](ops-runbook.md#67-back-up-and-verify-the-audit-high-water-mark-refs-2022) for volume permissions, migration of an existing anchor and the limitation that this does not protect against the host or owner.
@@ -73,5 +75,5 @@ If anchor installation or media activation fails after the database switch, the 
 
 <!-- translation-source: docs/disaster-recovery.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-06 -->
-<!-- source-hash: 8ffc166a01e472cb3cfb7e4c94166ada113e2d7b -->
+<!-- translation-date: 2026-12-23 -->
+<!-- source-hash: e19a707c338be2e6d910eb1345f3a50265d86650 -->

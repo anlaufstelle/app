@@ -541,7 +541,7 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   unlock <username>
 ```
 
-The command unlocks the specified user and writes a `LOGIN_UNLOCK` AuditLog entry. With the username of a `super_admin` it has no effect: it still reports "Account-Sperre aufgehoben" (account lock lifted) but writes no audit entry, because there is nothing to lift. For facility-bound users, the UI path via the facility application support remains available in addition (see [§ 2.7 Account Lockout](#account-lockout)).
+The command unlocks the specified user and writes a `LOGIN_UNLOCK` AuditLog entry. With the username of a `super_admin` it has no effect: it reports "Konten mit der Rolle „Systemadministration“ werden nie gesperrt." (accounts with the role "system administration" are never locked) and writes no audit entry, because there is nothing to lift. For facility-bound users, the UI path via the facility application support remains available in addition (see [§ 2.7 Account Lockout](#account-lockout)).
 
 ### 2.2 Create a Facility and Application support
 
@@ -1348,11 +1348,11 @@ docker compose -f docker-compose.prod.yml run --rm maintenance \
   unlock <username>
 ```
 
-The command works for the facility-bound roles (`facility_admin`, `lead`, `staff`, `assistant`) and writes a `LOGIN_UNLOCK` AuditLog entry. For a `super_admin` it has no effect (success message without an audit entry), because that role is never locked.
+The command works for the facility-bound roles (`facility_admin`, `lead`, `staff`, `assistant`) and writes a `LOGIN_UNLOCK` AuditLog entry. For a `super_admin` it has no effect: it reports that accounts with this role are never locked and writes no audit entry.
 
 **Path C -- Self-service via email (Refs #869):** If the user has an email address on file, they can unlock themselves from the login page via the "Unlock account via email" or "Forgot password?" links -- both paths write a `LOGIN_UNLOCK` AuditLog entry. The dedicated unlock link at `/account/recovery/` sends a signed token valid for 30 minutes (no new model; `TimestampSigner` with salt `lockout-recovery.v1`). Anti-enumeration: the confirmation page is identical whether or not the email belongs to an account. While the link of the previous mail still works, a further request for the same account within 15 minutes sends no new unlock or password-reset mail and gets the same confirmation page (#3232); if the account is locked and the previous unlock link is already spent, a new one goes out at once. For this the cache holds two keys per account, flow and link state: the send reservation that carries the cooldown, and a throttle so that only the first suppressed request of a cooldown is logged (`PASSWORD_RESET_REQUESTED` with `reason: "mail_cooldown"`). The AuditLog rows themselves are stored in the database and remain. For a password reset the row belongs to the request: if several accounts share the address, it is attributed to none of them. The bundled Redis keeps the keys in memory only and evicts entries under memory pressure; after each loss (restart, eviction) one more mail can go to the registered address and one more `mail_cooldown` entry can appear.
 
-**Path D -- Self-service via MFA backup code:** If the user has 2FA enabled and has noted one of their backup codes, they can unlock themselves at `/account/recovery/backup-code/` using their username and code. Audit trail: `LOGIN_UNLOCK` (trigger `backup_code`) + `BACKUP_CODES_USED` (flow `lockout_recovery`). Each code is single-use -- the next recovery event consumes the next code.
+**Path D -- Self-service via MFA backup code:** If the user has 2FA enabled and has noted one of their backup codes, they can unlock themselves at `/account/recovery/backup-code/` using their username and code. Audit trail: `LOGIN_UNLOCK` (trigger `backup_code`) + `BACKUP_CODES_USED` (flow `lockout_recovery`). Each code is single-use -- the next recovery event consumes the next code. For a `super_admin`, a correct code stays valid and no entry is written, because the role is never locked; the page answers as it does for any other account.
 
 The AuditLog holds every checked failed attempt (`LOGIN_FAILED`, with the correct password during the lock additionally `reason: "locked"`) and every unlock (`LOGIN_UNLOCK`). The start of the lock follows from the `LOGIN_FAILED` entries and does not write an entry of its own. Requests rejected by the rate limit (HTTP 429) receive a throttled `RATE_LIMITED` trail, including during the lock. Use the "Login failed" / "Account unlocked" filter for retrospective analysis. The `LOGIN_UNLOCK` detail block contains a `trigger` field: `admin` (Path A, System > Locked accounts, the Django admin action and the CLI command from Path B -- the CLI does not write a value of its own), `password_reset` (Path C via standard reset), `invite_setup` (initial setup via the invitation link), `recovery_token` (Path C via dedicated link), `backup_code` (Path D); unlocks via password reset, invitation link, recovery token or backup code also record the source IP on the audit entry.
 
@@ -2899,5 +2899,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- source-hash: da10fda1797699d0ca961c57f1fdcb134a0beea4 -->
+<!-- source-hash: 6a159ad04f449b94aaca9469eb2bf16bc530030e -->
 <!-- translation-date: 2026-12-23 -->

@@ -8,7 +8,7 @@
 <div data-list-bulk-region x-data="listBulkSelect">
 {% include "components/_list_bulk_toolbar.html" with bulk=bulk %}
 {% include "components/_list_filter_chips.html" %}
-{% if shift_missing %}<div class="px-3 pt-3">{% include "components/_missing_shift_notice.html" %}</div>{% endif %}
+{% if shift_missing %}<div class="px-3 pt-3">{% if filters.day_window %}{% include "components/_missing_shift_notice.html" %}{% else %}{% include "components/_missing_shift_notice.html" with unfiltered_period=1 %}{% endif %}</div>{% endif %}
 {% if list_columns.customized %}
 {% include "components/_list_columns_table.html" %}
 {% include "components/_pagination.html" with page=events extra_params=pagination_params %}

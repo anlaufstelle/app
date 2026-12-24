@@ -43,7 +43,7 @@ NVDA/JAWS nichts an). Der Erst-Render zeigt bereits den Gesamtwert
 derselben ID (kein Client-seitiges Zeilenzaehlen mehr).
 ``data-hx-no-focus`` verhindert, dass der Fokus-Manager den Tabellencontainer
 zusaetzlich fokussiert und ihn dadurch ein zweites Mal vorlesen laesst.{% endcomment %}
-<p id="case-list-status" data-list-status data-loading-text="{% trans 'Liste wird aktualisiert.' %}" role="status" aria-live="polite" class="sr-only" data-testid="case-list-status">{% if cases.paginator.count == 0 %}{% trans "Kein Fall gefunden." %}{% elif cases.paginator.count == 1 %}{% trans "1 Fall gefunden." %}{% else %}{% blocktrans with total=cases.paginator.count page=cases.number pages=cases.paginator.num_pages %}{{ total }} Fälle gefunden, Seite {{ page }} von {{ pages }}.{% endblocktrans %}{% endif %}</p>
+{% include "core/cases/partials/status.html" %}
 
 <div class="list-frame" data-list-frame>
     {% include "components/_entity_list_filter_form.html" %}

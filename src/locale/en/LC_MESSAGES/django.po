@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 08:06+0100\n"
+"POT-Creation-Date: 2026-12-24 08:10+0100\n"
 "Language: en\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -19892,6 +19892,9 @@ msgstr "The stored value is not known on this device. It is kept if you leave th
 
 msgid "Die Schicht aus dem Link gibt es nicht mehr. Angezeigt wird der ganze Tag."
 msgstr "The shift from the link no longer exists. The whole day is shown."
+
+msgid "Die Schicht aus dem Link gibt es nicht mehr. Die Liste ist nicht nach Schicht gefiltert."
+msgstr "The shift from the link no longer exists. The list is not filtered by shift."
 
 msgid "Bitte eine Fachkraft oder „Niemand“ auswählen."
 msgstr "Please select a caseworker or “Nobody”."
