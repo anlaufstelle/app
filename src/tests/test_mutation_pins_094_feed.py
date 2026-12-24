@@ -33,7 +33,7 @@ Schwerpunkte:
 Nicht gepinnt (begruendet)
 ==========================
 
-* ``_feed_activities__mutmut_15`` — ``values_list("pk", flat=True)`` wird zu
+* ``activities_for_feed_read``, Ereignis-Subquery — ``values_list("pk", flat=True)`` wird zu
   ``values_list(flat=True)``. Unter Django 6.0.8 setzt ``QuerySet.values_list``
   bei ``flat=True`` ohne Feldargument selbst das erste konkrete Feld des
   Modells ein (``django/db/models/query.py``: ``elif not fields: fields =
@@ -52,8 +52,8 @@ Nicht gepinnt (begruendet)
   bedeutungslos ist; das SQL des vollstaendigen ``Activity``-Ausschlusses ist
   zeichengleich. Zusaetzlich mit dem echten Mutantenrumpf gegengeprueft: die
   Datei bleibt gruen (Negativkontrolle, kein Pin behauptet ihn).
-* ``enrich_events_with_preview__mutmut_33`` (``dt_fields.get(..., None)``) /
-  ``__mutmut_35`` (``dt_fields.get(..., )``, impliziter ``None``-Default) —
+* ``enrich_events_with_preview``, Feldliste je Dokumentationstyp
+  (``dt_fields.get(..., None)`` bzw. ``dt_fields.get(..., )`` mit implizitem ``None``-Default) —
   der Listen-Default ``[]`` faellt weg. ``dt_ids`` (Mengenbildung) und die
   Anreicherungsschleife laufen ueber DIESELBE Liste ``feed_items`` mit dem
   identischen Praedikat ``item["type"] in _PREVIEW_ITEM_TYPES``, und ``dt_fields``
@@ -77,7 +77,9 @@ dort, wo wirklich Datenbank noetig ist; KEINE Imports aus
 ``test_rls_functional``; Fixtures kommen aus ``src/tests/conftest.py``, alle
 uebrigen Objekte sind echte Model-Instanzen (fuer die reinen Formatier-Tests
 unsaved, weil dort keine Zeile gebraucht wird). Jeder Test nennt seine
-Mutanten in der Docstring samt dem Wert, der beim Mutanten abweicht.
+Mutanten in der Docstring samt dem Wert, der beim Mutanten abweicht. Sie
+stehen dort als Codeaenderung, nicht als Nummer: mutmut zaehlt je Funktion
+durch, eine Aenderung am Code verschiebt die Nummern.
 """
 
 from __future__ import annotations
@@ -223,18 +225,17 @@ class TestFeedActivitiesWindow:
     """``_feed_activities``: ``occurred_at__gte``/``__lte`` (Refs #2057-Semantik)."""
 
     def test_activity_window_is_closed_at_both_ends(self, facility, staff_user, client_identified):
-        """Pin: ``_feed_activities__mutmut_4`` — ``filter(occurred_at__lte=end_dt)``
-        ohne untere Grenze; ``_feed_activities__mutmut_5`` — ``filter(occurred_at__gte=start_dt)``
+        """Pin: das Zeitfenster der Aktivitaeten ohne untere Grenze und
         ohne obere Grenze.
 
         Vier Aktivitaeten: eine Mikrosekunde vor ``start_dt``, exakt auf
         ``start_dt``, exakt auf ``end_dt``, eine Mikrosekunde danach. Das
         Original liefert exakt die beiden Grenzfaelle (absteigend sortiert).
-        Mutant 4 nimmt die Vortags-Aktivitaet dazu (3 Eintraege), Mutant 5 die
-        des Folgetages (3 Eintraege) — die exakte Listengleichheit faellt in
+        Ohne untere Grenze kommt die Vortags-Aktivitaet dazu (3 Eintraege), ohne
+        obere die des Folgetages (3 Eintraege) — die exakte Listengleichheit faellt in
         beiden Faellen.
 
-        NICHT gepinnt wird hier ``_feed_activities__mutmut_15``: der Test
+        NICHT gepinnt wird hier ``values_list(flat=True)`` ohne ``"pk"``: der Test
         durchlaeuft zwar den ``visible_event_ids``-Subselect, bleibt beim
         Mutanten aber gruen — er ist unter Django 6.0.8 aequivalent (Begruendung
         im Modul-Docstring unter „Nicht gepinnt").
@@ -256,11 +257,10 @@ class TestFeedBansWindow:
     """``_feed_bans``: ``occurred_at__gte``/``__lte``."""
 
     def test_ban_window_is_closed_at_both_ends(self, facility, staff_user, client_identified, ban_doc_type):
-        """Pin: ``_feed_bans__mutmut_17`` (untere Grenze entfernt) und
-        ``_feed_bans__mutmut_18`` (obere Grenze entfernt).
+        """Pin: das Zeitfenster der Hausverbote ohne untere und ohne obere Grenze.
 
-        Original: exakt die beiden Grenz-Hausverbote. Mutant 17 zieht das
-        Hausverbot des Vortags mit hinein, Mutant 18 das des Folgetags — die
+        Original: exakt die beiden Grenz-Hausverbote. Ohne untere Grenze
+        kommt das Hausverbot des Vortags dazu, ohne obere das des Folgetags — die
         Liste hat dann 3 statt 2 Eintraege.
         """
         today = timezone.localdate()
@@ -280,14 +280,14 @@ class TestFeedWorkitemsWindow:
     """``_feed_workitems``: ``created_at__gte``/``__lte``."""
 
     def test_workitem_window_is_closed_at_both_ends(self, facility, staff_user, client_identified):
-        """Pin: ``_feed_workitems__mutmut_9`` (``created_at__gte`` entfaellt) und
-        ``_feed_workitems__mutmut_10`` (``created_at__lte`` entfaellt).
+        """Pin: das Zeitfenster der Aufgaben ohne ``created_at__gte`` und ohne
+        ``created_at__lte``.
 
         Der bestehende Test ``test_workitem_exactly_at_start_included`` prueft
         nur ``len(...) == 1`` mit einem einzigen Datensatz und laesst beide
         Mutanten am Leben. Hier liegen vier Aufgaben im Feld; das Original
-        liefert exakt die beiden Grenzfaelle, Mutant 9 zusaetzlich die des
-        Vortags, Mutant 10 die des Folgetags.
+        liefert exakt die beiden Grenzfaelle, ohne ``__gte`` kommt die des
+        Vortags dazu, ohne ``__lte`` die des Folgetags.
         """
         today = timezone.localdate()
         start_dt, end_dt = get_time_range(today)
@@ -313,9 +313,8 @@ class TestFeedEventsPreloadsAllRenderedRelations:
     def test_query_count_stays_constant_when_touching_every_relation(
         self, facility, staff_user, client_identified, normal_doc_type
     ):
-        """Pin: ``_feed_events__mutmut_21`` (``document_type`` faellt raus),
-        ``_feed_events__mutmut_22`` (``client``), ``_feed_events__mutmut_23``
-        (``created_by``).
+        """Pin: aus ``select_related`` faellt ``document_type``, ``client`` oder
+        ``created_by`` heraus.
 
         Gemessen wird die Query-Zahl EINES Feed-Aufbaus inklusive Zugriff auf
         alle drei Relationen — einmal mit 1, einmal mit 5 Ereignissen. Das
@@ -359,9 +358,8 @@ class TestFeedBansPreloadsAllRenderedRelations:
     def test_query_count_stays_constant_when_touching_every_relation(
         self, facility, staff_user, client_identified, ban_doc_type
     ):
-        """Pin: ``_feed_bans__mutmut_6`` (``document_type`` faellt raus),
-        ``_feed_bans__mutmut_7`` (``client``), ``_feed_bans__mutmut_8``
-        (``created_by``).
+        """Pin: aus ``select_related`` faellt ``document_type``, ``client`` oder
+        ``created_by`` heraus.
 
         Aufbau wie im Event-Zweig: bei 5 statt 1 Hausverbot bleibt die
         Query-Zahl des Originals gleich, jeder Mutant fuegt 4 Nachlade-Queries
@@ -398,8 +396,7 @@ class TestFeedWorkitemsPreloadsAllRenderedRelations:
     """``_feed_workitems``: ``select_related("client", "assigned_to")``."""
 
     def test_query_count_stays_constant_when_touching_every_relation(self, facility, staff_user, client_identified):
-        """Pin: ``_feed_workitems__mutmut_5`` — ``select_related("assigned_to")``,
-        ``client`` faellt raus.
+        """Pin: ``select_related("assigned_to")``, ``client`` faellt raus.
 
         Mit 5 Aufgaben laedt der Mutant den Klienten jeder Aufgabe einzeln
         nach (4 Queries mehr als im Original, das konstant bleibt).
@@ -434,10 +431,8 @@ class TestFeedActivitiesPreloadsActorTypeAndTarget:
     def test_query_count_stays_constant_when_touching_actor_type_and_target(
         self, facility, staff_user, client_identified
     ):
-        """Pin: ``_feed_activities__mutmut_51`` (``actor`` faellt aus
-        ``select_related``), ``_feed_activities__mutmut_52`` (``target_type``
-        faellt raus), ``_feed_activities__mutmut_48``
-        (``prefetch_related(None)`` statt ``activity_target_prefetch()``).
+        """Pin: aus ``select_related`` faellt ``actor`` oder ``target_type`` heraus;
+        ``prefetch_related(None)`` statt ``activity_target_prefetch()``.
 
         Der Zeitstrom rendert je Aktivitaet Handelnde:n, Zieltyp und Ziel —
         genau diese drei Zugriffe stehen im Messfenster. Das Original bleibt
@@ -479,8 +474,7 @@ class TestBuildEventPreviewFieldsSkipsHiddenFields:
     """``_build_event_preview_fields``: gesperrtes Feld ueberspringen, nicht abbrechen."""
 
     def test_hidden_field_does_not_end_the_field_loop(self, facility, assistant_user, client_identified):
-        """Pin: ``_build_event_preview_fields__mutmut_13`` — ``continue`` wird zu
-        ``break`` im Zweig „Feld fuer User nicht sichtbar".
+        """Pin: ``continue`` wird zu ``break`` im Zweig „Feld fuer User nicht sichtbar".
 
         Drei Felder in Blockreihenfolge: Alpha (sichtbar), Beta (ELEVATED,
         fuer die Rolle ``assistant`` gesperrt), Gamma (sichtbar). Das Original
@@ -527,8 +521,7 @@ class TestEnrichEventsWithPreviewVisitsEveryItem:
     """``enrich_events_with_preview``: Nicht-Event-Eintraege ueberspringen, nicht abbrechen."""
 
     def test_leading_workitem_does_not_end_the_enrichment_loop(self, facility, staff_user, client_identified):
-        """Pin: ``enrich_events_with_preview__mutmut_21`` — ``continue`` wird zu
-        ``break`` im Zweig „Eintrag ist kein Ereignis/Hausverbot".
+        """Pin: ``continue`` wird zu ``break`` im Zweig „Eintrag ist kein Ereignis/Hausverbot".
 
         Im gemischten Feed (``feed_type="all"``) steht regelmaessig eine
         Aufgabe oder Aktivitaet VOR einem Ereignis. Das Original reichert das
@@ -575,13 +568,12 @@ class TestFormatPreviewValueMultiSelectLabels:
     """``_format_preview_value``: Mehrfachauswahl, Label-Map mit Roh-Fallback."""
 
     def test_unknown_entry_falls_back_to_the_raw_value(self):
-        """Pin: ``_format_preview_value__mutmut_30`` (``label_map.get(v, None)``),
-        ``__mutmut_32`` (Default gestrichen) und ``__mutmut_33``
-        (``label_map.get(v, str(None))``).
+        """Pin: der Default von ``label_map.get(v, str(v))`` wird ``None``, entfaellt
+        oder wird ``str(None)``.
 
-        Original: ``"Alpha, weg"``. Mutant 30 und 32 geben fuer den
-        unbekannten Slug ``None`` in den ``", ".join`` (``TypeError``), Mutant
-        33 schreibt den Text ``"Alpha, None"`` in die Vorschau.
+        Original: ``"Alpha, weg"``. Mit ``None`` oder ohne Default
+        landet fuer den unbekannten Slug ``None`` im ``", ".join`` (``TypeError``),
+        ``str(None)`` schreibt den Text ``"Alpha, None"`` in die Vorschau.
         """
         ft = _unsaved_field_template(
             FieldTemplate.FieldType.MULTI_SELECT,
@@ -591,7 +583,7 @@ class TestFormatPreviewValueMultiSelectLabels:
         assert _format_preview_value(["a", "weg"], ft) == "Alpha, weg"
 
     def test_option_keys_are_looked_up_unstringified(self):
-        """Pin: ``_format_preview_value__mutmut_31`` — ``label_map.get(str(v))``
+        """Pin: ``label_map.get(str(v))``
         (Default entfaellt, der Schluessel wird zusaetzlich gestringt).
 
         ``option_label_map`` uebernimmt den Slug unveraendert, hier also die
@@ -611,14 +603,13 @@ class TestFormatPreviewValueFileCount:
     """``_format_preview_value``: Datei-Marker-Zaehler (``ngettext``)."""
 
     def test_two_files_render_the_exact_plural_form(self):
-        """Pin: ``_format_preview_value__mutmut_47`` (``msgid_plural`` wird
-        ``None``), ``__mutmut_55`` (``"XX[%(n)d Dateien]XX"``), ``__mutmut_56``
-        (``"[%(n)d dateien]"``) und ``__mutmut_57`` (``"[%(N)D DATEIEN]"``).
+        """Pin: ``msgid_plural`` wird ``None``, ``"XX[%(n)d Dateien]XX"``,
+        ``"[%(n)d dateien]"`` oder ``"[%(N)D DATEIEN]"``.
 
         Erste Zusicherung im Null-Katalog (``translation.override(None)``):
         ``ngettext`` gibt die Plural-``msgid`` roh zurueck. Original:
-        ``"[2 Dateien]"``. Mutant 47 gibt ``None`` zurueck und scheitert am
-        ``%``-Formatieren (``TypeError``), Mutant 55/56/57 liefern ihren
+        ``"[2 Dateien]"``. ``None`` als Plural scheitert am
+        ``%``-Formatieren (``TypeError``), die drei anderen liefern ihren
         veraenderten Text (``"XX[2 Dateien]XX"``, ``"[2 dateien]"``,
         ``"[%(N)D DATEIEN]"`` — letzterer formatiert den Platzhalter nicht
         einmal mehr).
@@ -640,7 +631,7 @@ class TestFormatPreviewValueEncryptedFallback:
     """``_format_preview_value``: ``safe_decrypt(value, default="[verschlüsselt]")``."""
 
     def test_plain_dict_is_passed_through_unchanged(self):
-        """Pin: ``_format_preview_value__mutmut_60`` — ``safe_decrypt(None, ...)``.
+        """Pin: ``safe_decrypt(None, ...)``.
 
         Ein Dict ohne Verschluesselungs-Marker reicht ``safe_decrypt``
         unveraendert durch. Original: ``{"a": 1}``. Der Mutant reicht ``None``
@@ -651,15 +642,14 @@ class TestFormatPreviewValueEncryptedFallback:
         assert _format_preview_value({"a": 1}, ft) == {"a": 1}
 
     def test_corrupt_token_renders_the_exact_placeholder(self, _encryption_key):
-        """Pin: ``_format_preview_value__mutmut_61`` (``default=None``),
-        ``__mutmut_64`` (``"XX[verschlüsselt]XX"``) und ``__mutmut_65``
-        (``"[VERSCHLÜSSELT]"``).
+        """Pin: ``default=None`` und ein veraenderter Platzhaltertext
+        (``"XX[verschlüsselt]XX"``, ``"[VERSCHLÜSSELT]"``).
 
         Ein kaputtes Fernet-Token laeuft in den ``EncryptionError``-Zweig von
         ``safe_decrypt`` und wird zum Platzhalter. Original: exakt
-        ``"[verschlüsselt]"``. Mutant 61 setzt ``None`` in die Vorschau,
-        Mutant 64/65 ihre veraenderten Texte. Der Vergleich ist bewusst
-        exakt — ein Teilstring-Check wuerde 64 ueberleben lassen.
+        ``"[verschlüsselt]"``. ``default=None`` setzt ``None`` in die Vorschau,
+        die anderen beiden ihren veraenderten Text. Der Vergleich ist bewusst
+        exakt — ein Teilstring-Check liesse ``"XX[verschlüsselt]XX"`` durch.
         """
         ft = _unsaved_field_template(FieldTemplate.FieldType.TEXT)
         value = {"__encrypted__": True, "value": "gAAAAABkaputt"}
@@ -667,13 +657,12 @@ class TestFormatPreviewValueEncryptedFallback:
         assert _format_preview_value(value, ft) == "[verschlüsselt]"
 
     def test_placeholder_is_passed_explicitly_to_safe_decrypt(self, monkeypatch):
-        """Pin: ``_format_preview_value__mutmut_63`` — ``safe_decrypt(value, )``,
-        das ``default``-Argument entfaellt an der Aufrufstelle.
+        """Pin: ``safe_decrypt(value, )``, das ``default``-Argument entfaellt an der Aufrufstelle.
 
         Solange ``safe_decrypt`` denselben Default in der Signatur traegt, ist
         der Mutant verhaltensgleich; beobachtbar ist er nur am Aufruf selbst.
-        Genau das pinnt dieser Test — und er haelt zugleich die Mutanten 60,
-        61, 64 und 65 fest: die Aufrufliste weicht bei jedem von ihnen ab
+        Genau das pinnt dieser Test — und er haelt zugleich die Aenderungen aus
+        den beiden Tests darueber fest: die Aufrufliste weicht bei jeder ab
         (``value=None`` bzw. ``default=None``/veraenderter Text). Der Ersatz
         traegt einen anderen Default als das Original, sodass ein Aufruf ohne
         ``default=`` sofort auffaellt.
@@ -701,7 +690,7 @@ class TestIsAmbiguousIgnoresIncomingFold:
     """``_is_ambiguous``: der Vergleich setzt BEIDE ``fold``-Werte selbst."""
 
     def test_ambiguity_does_not_depend_on_the_incoming_fold(self):
-        """Pin: ``_is_ambiguous__mutmut_4`` — ``replace(tzinfo=tzinfo, fold=0)``
+        """Pin: ``replace(tzinfo=tzinfo, fold=0)``
         wird zu ``replace(tzinfo=tzinfo)``, ``fold`` bleibt also stehen.
 
         Traegt die Eingabe bereits ``fold=1``, vergleicht der Mutant zweimal
@@ -718,9 +707,8 @@ class TestGapDetectionUsesTheActiveTimezone:
     """``_is_imaginary``/``_resolve_window_end``: aktive Zone statt Prozess-Zone."""
 
     def test_full_day_in_an_overridden_zone_spans_its_own_fall_back(self):
-        """Pin: ``_is_imaginary__mutmut_2`` (``naive_dt.replace(tzinfo=None)``)
-        und ``_is_imaginary__mutmut_3`` (``.astimezone(None)`` statt
-        ``.astimezone(tzinfo)``).
+        """Pin: in ``_is_imaginary`` ``naive_dt.replace(tzinfo=None)`` und
+        ``.astimezone(None)`` statt ``.astimezone(tzinfo)``.
 
         Aktive Zone ``America/New_York``, Prozess-Zone Europe/Berlin: der
         4. Rueckfalltag der US-Zone (2026-11-01) hat 25 Stunden. Beide
@@ -737,7 +725,7 @@ class TestGapDetectionUsesTheActiveTimezone:
         assert real_duration == dt.timedelta(hours=25) - MICROSECOND
 
     def test_gap_lookup_survives_the_end_of_the_datetime_range(self):
-        """Pin: ``_is_imaginary__mutmut_4`` — ``aware.astimezone(None)`` statt
+        """Pin: in ``_is_imaginary`` ``aware.astimezone(None)`` statt
         ``aware.astimezone(UTC)`` auf der ersten Etappe der Rundreise.
 
         Die Rundreise laeuft ausdruecklich ueber UTC. Der Mutant nimmt
@@ -749,17 +737,17 @@ class TestGapDetectionUsesTheActiveTimezone:
             assert _is_imaginary(dt.datetime(9999, 12, 31, 23, 59, 59, 999999), UTC) is False
 
     def test_shift_end_in_a_gap_is_resolved_in_the_active_zone(self, facility):
-        """Pin: ``_resolve_window_end__mutmut_3`` (``_is_imaginary(naive_end, None)``)
-        und ``_resolve_window_end__mutmut_6`` (Rueckgabe ``.astimezone(None)``).
+        """Pin: in ``_resolve_window_end`` ``_is_imaginary(naive_end, None)`` und die
+        Rueckgabe ``.astimezone(None)``.
 
         Schichtfilter 00:00-02:30 am 2026-03-08 in ``America/New_York`` — die
         Wanduhrzeit 02:30 gibt es dort an diesem Tag nicht. Original:
         Dauer-ab-Start, also 07:30 UTC = ``2026-03-08T03:30:00-04:00``.
 
-        Mutant 3 erkennt die Luecke nicht (er prueft gegen die Prozess-Zone),
-        haelt die Zeit fuer mehrdeutig und nimmt ``fold=1`` — 06:30 UTC, eine
-        Stunde zu frueh. Mutant 6 trifft denselben Instant, gibt ihn aber in
-        der Prozess-Zone zurueck (``+01:00`` statt ``-04:00``); ``case.handover``
+        ``_is_imaginary(naive_end, None)`` erkennt die Luecke nicht (es prueft gegen
+        die Prozess-Zone), haelt die Zeit fuer mehrdeutig und nimmt ``fold=1`` — 06:30 UTC, eine
+        Stunde zu frueh. Die geaenderte Rueckgabe trifft denselben Instant,
+        gibt ihn aber in der Prozess-Zone zurueck (``+01:00`` statt ``-04:00``); ``case.handover``
         rendert ``end_dt`` direkt per ``strftime`` und zeigte damit eine
         Berliner Uhrzeit.
         """
@@ -777,7 +765,7 @@ class TestGapDetectionUsesTheActiveTimezone:
         assert end_dt.utcoffset() == dt.timedelta(hours=-4)
 
     def test_duration_from_start_is_added_on_the_utc_axis(self):
-        """Pin: ``_resolve_window_end__mutmut_8`` — ``start_dt.astimezone(None)``
+        """Pin: in ``_resolve_window_end`` ``start_dt.astimezone(None)``
         statt ``start_dt.astimezone(UTC)`` vor der Addition.
 
         Der Kommentar an der Stelle ist ausdruecklich: addiert wird auf der
@@ -803,9 +791,8 @@ class TestShiftWindowCoversComparesOverUtc:
     """``shift_window_covers``: alle drei Instants werden nach UTC gedreht."""
 
     def test_comparison_survives_the_end_of_the_datetime_range(self):
-        """Pin: ``shift_window_covers__mutmut_2`` (``moment.astimezone(None)``),
-        ``__mutmut_3`` (``start_dt.astimezone(None)``) und ``__mutmut_6``
-        (``end_dt.astimezone(None)``).
+        """Pin: ``astimezone(None)`` statt ``astimezone(UTC)`` fuer ``moment``,
+        ``start_dt`` oder ``end_dt``.
 
         Die Funktion sichert ausdruecklich zu, ueber UTC zu vergleichen — nicht
         ueber irgendeine lokale Zone. Am oberen Rand des Wertebereichs ist der

@@ -71,11 +71,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Gelöschte und deaktivierte Zeitfenster bei Übergabenotizen** (#3344) — Gehören zu einem Zeitfenster noch Übergabenotizen, lehnen Konfiguration und Django-Administration das Löschen mit Grund ab und raten zum Deaktivieren. Für eine inzwischen deaktivierte Schicht entsteht keine neue Notiz mehr; der abgelehnte Text bleibt zum Kopieren stehen.
 - **Übergabenotiz und Strichliste bei Schichtänderungen** (#3355) — Zeiten und Frist einer neuen Notiz stammen aus demselben Stand der Schichten; nicht gespeicherter Text bleibt stehen, auch beim Speichern der anderen Notiz. Das Zahlenformular der Strichliste bleibt bei einer Schichtänderung offen und zählt erst für die Schicht, die es nennt; die Schichtauswahl im Zeitstrom erneuert sich von selbst.
 - **Ersteinrichtung ohne Standardkatalog im laufenden Betrieb** (#3348) — Legt `setup_facility --no-default-package` die ersten Zeitfenster einer Einrichtung an, warten gleichzeitige Eingaben, bis der Befehl fertig ist. Bisher ließ sich in diesem Moment noch eine Übergabenotiz für den ganzen Tag speichern.
+- **Hash und Ablage der Datenschutzdokumente** (#3366) — Der Settings-Hash enthält nun auch den Kurznamen, wenn der vollständige Name fehlt, und ändert sich dort einmalig. `generate_dsgvo_package` legt je Lauf ein neues Verzeichnis `gdpr-package-…` an und überschreibt nichts mehr; Skripte müssen die Dateien dort abholen.
 
 ### Docs
 
 - **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis, Systemansicht, DSFA und Informationspflichten für Beschäftigte nennen für das Audit-Log dieselben Rechtsgrundlagen, ohne § 80 SGB X. Die Informationspflichten nennen auch berechtigtes Interesse, Widerspruchsrecht und dauerhaft gespeicherte Anerkennungen; das Verzeichnis beschreibt diese genauer.
-- **Hash und Ablage der Datenschutzdokumente** (#3366) — Der Settings-Hash enthält nun auch den Kurznamen, wenn der vollständige Name fehlt, und ändert sich dort einmalig. `generate_dsgvo_package` legt je Lauf ein neues Verzeichnis `gdpr-package-…` an und überschreibt nichts mehr; Skripte müssen die Dateien dort abholen.
 
 ## [0.99.15] - 2026-12-18
 

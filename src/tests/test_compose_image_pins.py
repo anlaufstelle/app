@@ -1,4 +1,4 @@
-"""Guards for the tag@sha256 image pins in the compose files and their Dependabot coverage."""
+"""Guards for the tag@sha256 image pins in compose files and Dockerfiles and their Dependabot coverage."""
 
 import re
 import subprocess
@@ -11,7 +11,7 @@ pytestmark = pytest.mark.architecture
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PINNED_IMAGE = re.compile(r"^\s*image:\s*(?P<ref>[^\s@#]+@sha256:[0-9a-f]{64})\s*$", re.MULTILINE)
-FROM_LINE = re.compile(r"^FROM\s+(?P<ref>\S+@sha256:[0-9a-f]{64})", re.MULTILINE)
+FROM_LINE = re.compile(r"^FROM\s+(?:--\S+\s+)*(?P<ref>\S+@sha256:[0-9a-f]{64})(?=\s|$)", re.MULTILINE)
 
 
 def pinned_refs(text: str, pattern: re.Pattern[str]) -> list[str]:
@@ -28,10 +28,27 @@ def digests_by_image(files: dict[str, str]) -> dict[str, set[str]]:
     return result
 
 
-def _compose_files() -> dict[str, str]:
-    patterns = ["docker-compose*.yml"]
-    if (REPO_ROOT / "dev-ops").exists():  # dev-ops/ is stripped from the public snapshot
-        patterns.append("dev-ops/deploy/*/docker-compose*.yml")
+def unpinned_base_images(dockerfile: str) -> list[str]:
+    """Return the images of all ``FROM`` lines without a digest.
+
+    Flags such as ``--platform`` may precede the image. An earlier stage of the same file and the
+    empty image ``scratch`` have no digest to pin.
+    """
+    stages = {"scratch"}
+    unpinned = []
+    for line in dockerfile.splitlines():
+        words = line.split()
+        if not words or words[0].upper() != "FROM":
+            continue
+        image, *alias = [word for word in words[1:] if not word.startswith("--")]
+        if image.lower() not in stages and not re.search(r"@sha256:[0-9a-f]{64}$", image):
+            unpinned.append(image)
+        if len(alias) == 2 and alias[0].upper() == "AS":
+            stages.add(alias[1].lower())
+    return unpinned
+
+
+def _tracked_files(*patterns: str) -> dict[str, str]:
     try:
         listed = subprocess.run(
             ["git", "ls-files", *patterns],
@@ -46,6 +63,13 @@ def _compose_files() -> dict[str, str]:
     return {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in listed}
 
 
+def _compose_files() -> dict[str, str]:
+    patterns = ["docker-compose*.yml"]
+    if (REPO_ROOT / "dev-ops").exists():  # dev-ops/ is stripped from the public snapshot
+        patterns.append("dev-ops/deploy/*/docker-compose*.yml")
+    return _tracked_files(*patterns)
+
+
 def test_digest_consistency_scanner_flags_diverging_pins() -> None:
     a = "image: node:24-alpine@sha256:" + "a" * 64
     b = "image: node:24-alpine@sha256:" + "b" * 64
@@ -58,6 +82,32 @@ def test_same_image_has_one_digest_in_every_compose_file() -> None:
     assert files, "no compose files found"
     diverging = {name: sorted(digests) for name, digests in digests_by_image(files).items() if len(digests) > 1}
     assert diverging == {}
+
+
+DIGEST = "@sha256:" + "a" * 64
+
+
+@pytest.mark.parametrize("flag", ["", "--platform=linux/amd64 ", "--platform=${BUILDPLATFORM:-linux} "])
+def test_base_image_scanner_requires_a_digest_with_and_without_a_platform(flag: str) -> None:
+    pinned = f"FROM {flag}golang:1.27-alpine{DIGEST} AS build\n"
+    assert pinned_refs(pinned, FROM_LINE) == [f"golang:1.27-alpine{DIGEST}"]
+    assert unpinned_base_images(pinned) == []
+    assert unpinned_base_images(f"FROM {flag}golang:1.27-alpine AS build\n") == ["golang:1.27-alpine"]
+
+
+def test_base_image_scanner_accepts_only_earlier_stages_without_a_digest() -> None:
+    stages = f"FROM --platform=linux/amd64 golang:1.27{DIGEST} AS Build\nFROM --platform=linux/arm64 build AS final\n"
+    assert unpinned_base_images(stages + "FROM final\nFROM scratch\n") == []
+    assert unpinned_base_images("FROM later\n" + stages.replace("final", "later")) == ["later"]
+
+
+def test_every_dockerfile_base_image_has_a_digest() -> None:
+    dockerfiles = _tracked_files("Dockerfile", "*/Dockerfile")
+    assert "Dockerfile" in dockerfiles
+    assert {name: found for name, text in dockerfiles.items() if (found := unpinned_base_images(text))} == {}
+    for name, text in dockerfiles.items():
+        lines = [line for line in text.splitlines() if line.startswith("FROM ") and "@sha256:" in line]
+        assert len(pinned_refs(text, FROM_LINE)) == len(lines), name
 
 
 def test_local_compose_node_image_matches_dockerfile_node_stage() -> None:

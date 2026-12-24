@@ -13,9 +13,8 @@ Zwei Zusagen werden hier gepinnt:
 
 * **Laufzeit** — das Verhaeltnis der Laufzeit bei 16 000 zu der bei
   2 000 Zeichen bleibt unter einer grosszuegigen linearen Schranke. Kein
-  absoluter Millisekunden-Wert: der haengt an der Maschine. Gemessen wird
-  Best-of-5 auf gleichem Zeichenvolumen je Messung, damit weder ein
-  Scheduler-Ausrutscher noch die Timer-Aufloesung das Urteil bestimmt.
+  absoluter Millisekunden-Wert: der haengt an der Maschine. Wie gemessen
+  wird, steht an ``_growth``.
 * **Maskierung** — die Umformung maskiert exakt dieselben Zeichen wie
   vorher. Verglichen wird gegen die Musterliste von vor dem Fix, ueber
   die vorhandenen Guard-Faelle und ueber generierte Eingaben (Adressen am
@@ -47,10 +46,13 @@ from core.logging import _SCRUB_PATTERNS, scrub, scrub_text
 #: Es ist die Vergleichsbasis der Aequivalenz, nicht der Produktivstand.
 _EMAIL_BEFORE_THE_FIX = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
 
-#: Zeichenvolumen je Einzelmessung. Gleich gross fuer kurze wie lange
-#: Eingaben, damit beide Messwerte dieselbe Groessenordnung haben und die
-#: Timer-Aufloesung aus dem Verhaeltnis herausfaellt.
-_CHARS_PER_MEASUREMENT = 48_000
+#: Characters per single measurement, the same for short and long inputs, so
+#: that both values have the same order of magnitude and the timer resolution
+#: drops out of the ratio.
+_CHARS_PER_MEASUREMENT = 96_000
+
+#: Measurements per length; the fastest one counts.
+_ROUNDS = 5
 
 #: Schranke fuer das Verhaeltnis 16 000 zu 2 000 Zeichen. Linear waeren 8
 #: (der Laengenfaktor); der Ausgangsstand lag bei rund 65. Die Schranke
@@ -286,29 +288,29 @@ def _payload(art, laenge):
 PAYLOAD_KINDS = ("wortlauf", "mit-at", "mit-gleich-doppelpunkt", "mit-adressen")
 
 
-def _seconds_per_call(funktion, text, laeufe=5):
-    """Best-of-*laeufe* Sekunden je Aufruf, auf gleichem Zeichenvolumen.
+def _cpu_seconds_per_call(funktion, text, chars):
+    """CPU seconds of this thread per call, over *chars* characters."""
+    calls = max(1, chars // len(text))
+    start = time.thread_time()
+    for _ in range(calls):
+        funktion(text)
+    return (time.thread_time() - start) / calls
 
-    Wiederholt wird so oft, dass jede Messung dieselbe Zeichenmenge
-    verarbeitet: die Messwerte fuer kurze und lange Eingaben liegen damit
-    in derselben Groessenordnung, und die Timer-Aufloesung faellt aus dem
-    Verhaeltnis heraus.
+
+def _growth(funktion, art, *, chars=_CHARS_PER_MEASUREMENT, rounds=_ROUNDS):
+    """Runtime ratio of 16 000 to 2 000 characters (Refs #3345).
+
+    Three things keep other processes out of the ratio: CPU time does not
+    count the time in which the thread waits for a processor; short and long
+    inputs alternate, so a slow phase of the machine hits both; and only the
+    fastest of several measurements counts for each length.
     """
-    wiederholungen = max(1, _CHARS_PER_MEASUREMENT // len(text))
-    bestzeit = float("inf")
-    for _ in range(laeufe):
-        start = time.perf_counter()
-        for _ in range(wiederholungen):
-            funktion(text)
-        bestzeit = min(bestzeit, time.perf_counter() - start)
-    return bestzeit / wiederholungen
-
-
-def _growth(funktion, art):
-    """Laufzeitverhaeltnis 16 000 zu 2 000 Zeichen."""
-    klein = _seconds_per_call(funktion, _payload(art, _SMALL))
-    gross = _seconds_per_call(funktion, _payload(art, _LARGE))
-    return gross / klein
+    small, large = _payload(art, _SMALL), _payload(art, _LARGE)
+    pairs = [
+        (_cpu_seconds_per_call(funktion, small, chars), _cpu_seconds_per_call(funktion, large, chars))
+        for _ in range(rounds)
+    ]
+    return min(seconds for _, seconds in pairs) / min(seconds for seconds, _ in pairs)
 
 
 @pytest.mark.parametrize("art", PAYLOAD_KINDS)
@@ -332,3 +334,12 @@ def test_every_single_pattern_grows_linearly(index, art):
     pattern, repl = _SCRUB_PATTERNS[index]
     faktor = _growth(lambda text: pattern.sub(repl, text), art)
     assert faktor < _LINEAR_BOUND, f"Muster {index} ({pattern.pattern!r}) waechst bei '{art}' um Faktor {faktor:.1f}"
+
+
+def test_the_measurement_recognises_the_unanchored_pattern():
+    """Counter-check: the quadratic pattern from before the fix exceeds the bound.
+
+    One short round is enough here: a single long input already takes about a second.
+    """
+    growth = _growth(lambda text: _EMAIL_BEFORE_THE_FIX.sub("<email>", text), "wortlauf", chars=_LARGE, rounds=1)
+    assert growth > _LINEAR_BOUND, f"quadratic pattern measured as factor {growth:.1f}"
