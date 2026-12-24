@@ -156,7 +156,11 @@
                     const conflicts = await window.offlineStore.listConflicts();
                     this.conflictEvents = conflicts.map((r) => this._eventItem(r, false));
                     const dead = await window.offlineStore.listDeadEvents();
-                    this.deadEvents = dead.map((r) => this._eventItem(r, true));
+                    // Refs #3330: the note names the assignee of a task by the shared list of accounts.
+                    const assignees = await window.offlineFormFields.assigneeOptions(
+                        dead.filter((r) => r.data?.kind === "workitem").map((r) => r.data.formData?.assigned_to),
+                    );
+                    this.deadEvents = dead.map((r) => this._eventItem(r, true, assignees));
                     const queue = await window.offlineStore.listQueueEntries();
                     this.queueConflict = queue
                         .filter((q) => q.localStatus === "conflict")
@@ -195,7 +199,7 @@
                 return { canSaveHere: reason === "facility-unknown", canRetry: !refused };
             },
 
-            _eventItem(r, isDead) {
+            _eventItem(r, isDead, assignees) {
                 const data = r.data || {};
                 // Refs #1828: gemeinsamer Formatter (offline-form-fields.js);
                 // leer/unparsbar -> "".
@@ -229,7 +233,7 @@
                     Object.assign(item, this._facilityChoice(reason));
                     item.otherFacility = reason === "other-facility";
                     item.reasonText = this._reasonText[reason] || "";
-                    item.noteText = this._buildNoteText(data.formData || {});
+                    item.noteText = this._buildNoteText(data.formData || {}, isWorkItem ? assignees : null);
                     // The reason already says what a refusal because of the facility means.
                     item.fieldErrors = item.canRetry ? this._deadFieldErrors(data.lastError) : [];
                     item.hasFieldErrors = item.fieldErrors.length > 0;
@@ -368,7 +372,8 @@
             // bestehenden Konflikt-Resolver (window.conflictResolverUtils,
             // conflict-resolver.js), damit Datei-Marker/Objekte identisch
             // dargestellt werden.
-            _buildNoteText(formData) {
+            // Refs #3330: `assignees` labels the assignee of a task (offlineFormFields.assigneeOptions).
+            _buildNoteText(formData, assignees) {
                 const utils = window.conflictResolverUtils;
                 const list =
                     utils && utils.asList
@@ -380,7 +385,7 @@
                 // The recorded field types are for the transfer only (Refs #3350).
                 return list
                     .filter((pair) => pair.slug !== "_field_types")
-                    .map((pair) => pair.slug + ": " + fmt(pair.value))
+                    .map((pair) => pair.slug + ": " + fmt(pair.value, pair.slug === "assigned_to" && assignees ? assignees : undefined))
                     .join("\n");
             },
 
@@ -540,7 +545,8 @@
                     // A creation has no record on the server yet.
                     const pk = new URL(url, window.location.origin).pathname.match(/\/([0-9a-f-]{36})\//i)?.[1] || "";
                     const otherFacility = this.queueDead.some((item) => item.id === id && item.otherFacility);
-                    this._downloadNote(otherFacility ? "" : pk, pk || "entwurf-" + id, this._buildNoteText(formData));
+                    const assignees = await window.offlineFormFields.assigneeOptions([formData.assigned_to]);
+                    this._downloadNote(otherFacility ? "" : pk, pk || "entwurf-" + id, this._buildNoteText(formData, assignees));
                 } catch (_e) {
                     this._setFeedback(this._labelActionFailed, "error");
                 }

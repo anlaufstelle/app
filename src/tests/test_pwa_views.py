@@ -953,7 +953,9 @@ class TestPrecachedShellBumpGuard:
     # Refs #3386: the conflict list names the billable mark of a contact; only this hash moves.
     # Refs #3330: the offline task form reads the accounts again after a sync; v104 has
     # not shipped yet, so only this hash moves.
-    _PINNED_SHELL_HASH = "b27a113f5b8bea51edc3d743da9952ab230ac15b3e7ec2952dd0f0bb9cb5c740"
+    # Refs #3330: the conflict view and the conflict list carry the label of an account
+    # they may not name; only this hash moves.
+    _PINNED_SHELL_HASH = "481387f91b6b0759c49f88aab030cc97370dd3366e0ccc4034f29d78b7f7da03"
     # Refs #1904: SHA-256 over the Content-Security-Policy headers the server
     # delivers with the precached offline home (see _policy_fingerprint). Every
     # precached shell and every runtime entry keeps the policy it was stored

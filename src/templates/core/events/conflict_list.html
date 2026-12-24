@@ -3,6 +3,9 @@
 
 {% block title %}{% trans "Konflikte" %} – Anlaufstelle{% endblock %}
 
+{# Refs #3330: the label of a hidden or unknown assignee in the note of a task. #}
+{% block offline_feedback_attrs %}data-i18n-account-unavailable="{% trans 'Nicht verfügbar' %}"{% endblock %}
+
 {% block content %}
 <div x-data="conflictList" x-init="load" data-testid="conflict-list-view" class="space-y-6"
      data-reason-not-found="{% trans 'Wurde auf dem Server gelöscht oder der Zugriff wurde entzogen' %}"

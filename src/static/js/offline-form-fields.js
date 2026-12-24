@@ -897,7 +897,23 @@
         };
     }
 
+    /*
+     * Refs #3330: labels for the assignee of a task, as options for
+     * `formatValue`. The shared list of accounts names an account; any other
+     * one, hidden or unknown, shows as "Nicht verfügbar", never by its internal
+     * ID. The values themselves stay as they are.
+     */
+    async function assigneeOptions(values) {
+        const users = (await window.offlineStore?.getAccountList?.()) || [];
+        const names = new Map(users.map((user) => [String(user.pk), user.name]));
+        const unavailable = document.body.dataset.i18nAccountUnavailable || "Nicht verfügbar";
+        return values
+            .filter((value) => value !== undefined && value !== null && value !== "")
+            .map((value) => ({ value: value, label: names.get(String(value)) || unavailable }));
+    }
+
     window.offlineFormFields = {
+        assigneeOptions: assigneeOptions,
         sessionEpoch: sessionEpoch,
         sameSession: sameSession,
         onShown: onShown,

@@ -165,7 +165,13 @@
                     this.serverData = isWorkItem
                         ? { ...window.offlineFormFields.workItemFormData(serverState), status: serverState.status }
                         : serverState.data_json || {};
-                    const fieldOptions = serverState.field_options || {};
+                    const fieldOptions = { ...(serverState.field_options || {}) };
+                    // Refs #3330: both columns name the assignee by the shared list of accounts.
+                    if (isWorkItem) {
+                        fieldOptions.assigned_to = await window.offlineFormFields.assigneeOptions([
+                            this.localData.assigned_to, this.serverData.assigned_to,
+                        ]);
+                    }
                     const fieldValue = window.offlineFormFields.getFieldValue;
                     this.documentTypeName = serverState.document_type_name || envelope.documentTypeName || "";
                     this.updatedAt = serverState.updated_at || "";
