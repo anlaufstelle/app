@@ -79,7 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Docs
 
-- **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis, Systemansicht, DSFA und Informationspflichten für Beschäftigte nennen für das Audit-Log dieselben Rechtsgrundlagen, ohne § 80 SGB X. Die Informationspflichten nennen auch berechtigtes Interesse, Widerspruchsrecht und dauerhaft gespeicherte Anerkennungen; das Verzeichnis beschreibt diese genauer.
+- **Rechtsgrundlage des Audit-Logs vereinheitlicht** (#3255) — Verarbeitungsverzeichnis, Systemansicht, DSFA und Informationspflichten für Beschäftigte nennen für das Audit-Log dieselben Rechtsgrundlagen, ohne § 80 SGB X. Die Informationspflichten nennen auch berechtigtes Interesse, Widerspruchsrecht und die dauerhaft gespeicherte Anerkennung; das Verzeichnis nennt die Angaben einer Anerkennung genauer.
 
 ## [0.99.15] - 2026-12-18
 
