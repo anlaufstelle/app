@@ -8,7 +8,8 @@
 
 > **Zielgruppe:** Tobias / Server-Admin. Diese Tests erfordern direkten Zugriff auf den Server (`docker compose -f docker-compose.prod.yml run --rm maintenance <command>`, `psql`, lokale `manage.py`-Befehle). Auf [`dev.anlaufstelle.app`](https://dev.anlaufstelle.app) nur durch Tobias oder per SSH durchführbar. Sie verifizieren Schema-Constraints (`on_delete`-Verhalten, RLS-Force, Encryption-at-Rest, Hash-Ketten) und Betriebsfähigkeit (DB-Rollen, Backup/Restore, Retention-Cron), die in Anwender-Tests nicht prüfbar sind. Aktuelle Fallzahl: siehe `test-matrix-index.md`.
 
-Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte Entwicklungsdatenbank. Im Produktions-Stack laufen Wartungsbefehle über `docker compose -f docker-compose.prod.yml run --rm maintenance <command>` (Admin-DB-Rolle); zusätzliche Compose-Dateien des Betriebs-Runbooks bei entsprechendem Stack ergänzen. Auf dem Server von `dev.anlaufstelle.app` beginnt jeder dieser Aufrufe stattdessen mit `docker compose -f docker-compose.dev.yml --env-file .env.dev`; die in dieser Sektion genannten Dienste und der Medienpfad heißen dort gleich. Negative Proben unter der App-Rolle werden ausdrücklich als solche beschrieben.
+Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte Entwicklungsdatenbank. Im Produktions-Stack laufen Wartungsbefehle über `docker compose -f docker-compose.prod.yml run --rm maintenance <command>` (Admin-DB-Rolle); zusätzliche Compose-Dateien des Betriebs-Runbooks bei entsprechendem Stack ergänzen. Negative Proben unter der App-Rolle werden ausdrücklich als solche beschrieben.
+
 
 ### D.CLIENT
 
@@ -721,7 +722,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 
 **Migrations-Referenz:** `0047_postgres_rls_setup`, `0264_rls_facility_uuid_compare` (Einrichtungsvergleich als UUID), ggf. Folge-Migrationen für neue Tabellen.
 
-**Voraussetzung:** Ein Stack mit getrennten Datenbankrollen, also `docker-compose.prod.yml` (ebenso `docker-compose.staging.yml`, `docker-compose.dev.yml` und `docker-compose.demo.yml`): Dort ist `postgres` der Superuser, und `deploy/postgres-init/01-app-role.sh` legt Laufzeit- und Admin-Rolle an. Der lokale Stack aus `docker-compose.yml` genügt nicht: Er hat keine Rolle `postgres`, und `anlaufstelle` ist dort selbst Superuser und umgeht RLS.
+**Voraussetzung:** Ein Stack mit getrennten Datenbankrollen, also `docker-compose.prod.yml` oder ein anderer Betriebs-Stack, der `deploy/postgres-init/` einbindet: Dort ist `postgres` der Superuser, und `deploy/postgres-init/01-app-role.sh` legt Laufzeit- und Admin-Rolle an. Der lokale Stack aus `docker-compose.yml` genügt nicht: Er hat keine Rolle `postgres`, und `anlaufstelle` ist dort selbst Superuser und umgeht RLS.
 
 **Schritte:**
 1. PostgreSQL Connect: `sudo docker compose -f docker-compose.prod.yml exec db psql -U postgres anlaufstelle`. Der Datenbankname ist der Wert von `POSTGRES_DB` aus der `.env`.
