@@ -113,12 +113,12 @@ class TestTemplateCurrentState:
         ("slug", "stamp"),
         [
             ("dpa", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
-            ("dpia", "1.8 (Softwarestand v0.99.15, 2026-12-16)"),
+            ("dpia", "1.9 (Softwarestand v0.99.16, 2026-12-25)"),
             ("information-obligations", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
-            ("deletion-concept", "1.2 (Softwarestand v0.99.13, 2026-12-06)"),
-            ("employee-information-obligations", "1.4 (Softwarestand v0.99.15, 2026-12-16)"),
+            ("deletion-concept", "1.3 (Softwarestand v0.99.16, 2026-12-25)"),
+            ("employee-information-obligations", "1.5 (Softwarestand v0.99.16, 2026-12-25)"),
             ("toms", "1.6 (Softwarestand v0.99.15, 2026-12-17)"),
-            ("processing-records", "1.5 (Softwarestand v0.99.15, 2026-12-16)"),
+            ("processing-records", "1.6 (Softwarestand v0.99.16, 2026-12-25)"),
         ],
     )
     def test_stale_template_stamps_are_current(self, facility, slug, stamp):

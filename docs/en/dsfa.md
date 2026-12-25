@@ -42,5 +42,5 @@ PostgreSQL row-level security protects facility-bound sessions against cross-fac
 
 <!-- translation-source: src/core/dsgvo_templates/dsfa.md -->
 <!-- translation-version: v0.99.15 -->
-<!-- translation-date: 2026-12-23 -->
-<!-- source-hash: 5e75e101aa595a8fcf27ef3cd3d6ce0f2b51f704 -->
+<!-- translation-date: 2026-12-25 -->
+<!-- source-hash: 2c04386d170780363aeb22e71b4c85e3cf189e39 -->

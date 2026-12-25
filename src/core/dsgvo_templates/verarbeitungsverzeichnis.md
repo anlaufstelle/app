@@ -3,7 +3,7 @@
 **Verantwortlicher:** {{ facility_name }}
 **Datenschutzbeauftragte/r:** [Name und Kontakt eintragen]
 **Erstellt:** {{ date }}
-**Version:** 1.5 (Softwarestand v0.99.15, 2026-12-16)
+**Version:** 1.6 (Softwarestand v0.99.16, 2026-12-25)
 
 ---
 

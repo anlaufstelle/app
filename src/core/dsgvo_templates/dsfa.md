@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }}
 **Erstellt:** {{ date }}
-**Version:** 1.8 (Softwarestand v0.99.15, 2026-12-16)
+**Version:** 1.9 (Softwarestand v0.99.16, 2026-12-25)
 
 ---
 
