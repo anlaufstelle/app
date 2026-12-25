@@ -25,7 +25,7 @@ def parts(app_image: list[str], out_dir: Path, level: str, source_commit: str) -
     preview = [sys.executable, str(scripts / "supply_chain_preview.py")]
     return [
         ("image scan", [*scan, "--source-commit", source_commit]),
-        ("pip-audit", [str(Path(sys.executable).parent / "pip-audit"), "-r", "requirements.txt"]),
+        ("pip-audit", [sys.executable, str(scripts / "pip_audit_gate.py")]),
         ("audit-js", ["make", "--no-print-directory", "audit-js", f"PYTHON={sys.executable}"]),
         ("preview", [*preview, "--report", str(out_dir / "image-scan-report.json")]),
     ]

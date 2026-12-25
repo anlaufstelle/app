@@ -1533,6 +1533,13 @@
     "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
   },
   {
+    "nodeid": "src/tests/test_pip_audit_gate.py::TestCallSites::test_release_gates",
+    "profile": "public",
+    "reason": "dev-ops/ is not part of the public snapshot",
+    "exclusion": "dev-ops",
+    "rationale": "The release strip list excludes dev-ops; this node checks that excluded artifact."
+  },
+  {
     "nodeid": "src/tests/test_initial_setup_fresh_install.py::test_staging_compose_requires_the_caddy_health_token",
     "profile": "public",
     "reason": "docker-compose.staging.yml fehlt in diesem Baum — Staging-Guard nicht anwendbar",

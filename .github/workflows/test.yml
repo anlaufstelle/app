@@ -200,7 +200,9 @@ jobs:
           PA=$(grep -oE '^pip-audit==[0-9.]+' requirements-dev.txt)
           test -n "$PA" || { echo "::error::pip-audit-Pin nicht im Dev-Lock gefunden"; exit 1; }
           pip install "$PA"
-      - run: pip-audit -r requirements.txt
+      # Honours the time-limited exceptions in scripts/pip_audit_exceptions.json (Refs #3379).
+      - name: Check advisories of the Python dependencies
+        run: python scripts/pip_audit_gate.py
       # JavaScript-Advisories (Refs #1968). ``npm audit`` liest nur
       # package-lock.json — kein ``npm ci`` noetig. Schwelle und Begruendung
       # spiegeln das ``audit-js``-Target im Makefile, das hier das
@@ -214,8 +216,10 @@ jobs:
       # threshold as above; mirrors the second step of ``audit-js``.
       - name: Check advisories of the manually vendored JavaScript libraries
         run: python scripts/audit_vendored_js.py --audit-level=moderate
+      # Lists every finding, the excepted ones too, and pip-audit then ends with 1. The step above has
+      # already decided; here only the file has to exist.
       - name: SBOM (CycloneDX) generieren
-        run: pip-audit -r requirements.txt --format cyclonedx-json -o sbom.json
+        run: pip-audit -r requirements.txt --format cyclonedx-json -o sbom.json || test -s sbom.json
       - name: SBOM als Artefakt
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:

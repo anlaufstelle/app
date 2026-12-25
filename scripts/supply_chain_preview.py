@@ -4,8 +4,9 @@
 The image scan (``scripts/scan_images.py``) judges the current state. This preview names what will
 change that judgement or can be fixed already (Refs #3379):
 
-* grace periods in the scan report and exceptions in ``scripts/image_scan_exceptions.json`` that end
-  within ``--days`` days (default 14, the last day included),
+* grace periods in the scan report and exceptions in ``scripts/image_scan_exceptions.json`` and
+  ``scripts/pip_audit_exceptions.json`` that end within ``--days`` days (default 14, the last day
+  included),
 * findings of the app image without a severity that already have a fix: they do not block yet, but
   may as soon as the database rates them,
 * a newer supercronic release than the pin in the ``Dockerfile``, which Dependabot does not know,
@@ -60,6 +61,7 @@ def _load(path: Path, name: str) -> ModuleType:
 
 
 scan_images = _load(ROOT / "scripts" / "scan_images.py", "scan_images_for_preview")
+pip_audit_gate = _load(ROOT / "scripts" / "pip_audit_gate.py", "pip_audit_gate_for_preview")
 
 
 class NotCheckableError(Exception):
@@ -112,6 +114,18 @@ def ending_exceptions(path: Path, today: dt.date, last_day: dt.date) -> list[str
         raise NotCheckableError(str(exc)) from exc
     return sorted(
         f"{entry['expires'].isoformat()} exception ends: {entry['image']} {entry['vulnerability']} {entry['package']}"
+        for entry in entries
+        if entry["expires"] <= last_day
+    )
+
+
+def ending_pip_audit_exceptions(path: Path, today: dt.date, last_day: dt.date) -> list[str]:
+    try:
+        entries = pip_audit_gate.load_exceptions(path, today)
+    except pip_audit_gate.ExceptionsFileError as exc:
+        raise NotCheckableError(str(exc)) from exc
+    return sorted(
+        f"{entry['expires'].isoformat()} exception ends: pip-audit {entry['vulnerability']} {entry['package']}"
         for entry in entries
         if entry["expires"] <= last_day
     )
@@ -248,6 +262,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Deadlines and available updates of the supply chain.")
     parser.add_argument("--report", type=Path, default=DEFAULT_REPORT, help="image-scan-report.json of the last scan")
     parser.add_argument("--exceptions", type=Path, default=scan_images.EXCEPTIONS_FILE)
+    parser.add_argument("--pip-audit-exceptions", type=Path, default=pip_audit_gate.EXCEPTIONS_FILE)
     parser.add_argument("--days", type=int, default=DEFAULT_DAYS, help="length of the preview in days")
     parser.add_argument("--today", type=dt.date.fromisoformat, default=None, help="start of the preview (YYYY-MM-DD)")
     args = parser.parse_args(argv)
@@ -291,6 +306,7 @@ def main(argv: list[str] | None = None) -> int:
         f"Grace periods and exceptions ending by {last_day.isoformat()}",
         grace_periods,
         lambda: ending_exceptions(args.exceptions, today, last_day),
+        lambda: ending_pip_audit_exceptions(args.pip_audit_exceptions, today, last_day),
     )
     if not unusable:
         section("Unrated findings with a fix in the app image", lambda: unrated_app_findings(report))

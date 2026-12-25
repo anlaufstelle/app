@@ -1,0 +1,10 @@
+{
+  "exceptions": [
+    {
+      "vulnerability": "CVE-2026-137940",
+      "package": "pillow",
+      "reason": "pillow 13.0.0 is the latest release and no fixed version is published (as of 2026-12-25). The flaw is an integer overflow in PIL.ImageMath: dividing INT32_MIN by -1, or taking the remainder, ends the process. The application only uses Image, ImageOps and ImageSequence (attachment checks, metadata removal, screenshots) and never ImageMath; no installed package imports it either, so a crafted image does not reach the division.",
+      "expires": "2027-01-15"
+    }
+  ]
+}

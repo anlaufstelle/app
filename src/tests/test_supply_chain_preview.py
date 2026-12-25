@@ -72,13 +72,16 @@ def preview(monkeypatch):
     return module
 
 
-def _run(module, tmp_path, capsys, report=None, exceptions=(), *args):
+def _run(module, tmp_path, capsys, report=None, exceptions=(), *args, pip_audit=()):
     path = tmp_path / "image-scan-report.json"
     if report is not None:
         path.write_text(json.dumps(report))
     exc = tmp_path / "exceptions.json"
     exc.write_text(json.dumps({"exceptions": list(exceptions)}))
-    code = module.main(["--report", str(path), "--exceptions", str(exc), "--today", TODAY, *args])
+    pip_exc = tmp_path / "pip-audit-exceptions.json"
+    pip_exc.write_text(json.dumps({"exceptions": list(pip_audit)}))
+    files = ["--report", str(path), "--exceptions", str(exc), "--pip-audit-exceptions", str(pip_exc)]
+    code = module.main([*files, "--today", TODAY, *args])
     return code, capsys.readouterr().out
 
 
@@ -114,6 +117,18 @@ class TestDeadlines:
     def test_window_is_configurable(self, preview, tmp_path, capsys):
         _, out = _run(preview, tmp_path, capsys, _report(), [_exception("2027-01-15")], "--days", "28")
         assert "2027-01-15 exception ends" in out
+
+    @pytest.mark.parametrize(("end", "listed"), [("2027-01-01", True), ("2027-01-02", False)])
+    def test_pip_audit_exceptions_are_listed_like_those_of_the_scan(self, preview, tmp_path, capsys, end, listed):
+        entry = {"vulnerability": "CVE-2026-3", "package": "pillow", "reason": "r", "expires": end}
+        code, out = _run(preview, tmp_path, capsys, _report(), pip_audit=[entry])
+        assert code == 0
+        assert (f"{end} exception ends: pip-audit CVE-2026-3 pillow" in out) is listed
+
+    def test_unusable_pip_audit_exceptions_are_not_checkable(self, preview, tmp_path, capsys):
+        code, out = _run(preview, tmp_path, capsys, _report(), pip_audit=[{"vulnerability": "CVE-2026-3"}])
+        assert code == 2
+        assert "not checkable: exceptions file" in out
 
 
 class TestUnratedAppFindings:
@@ -324,7 +339,7 @@ class TestSupplyChainCommand:
         commands = [" ".join(call) for call in calls]
         assert "scan_images.py --build-app-image" in commands[0]
         assert f"--source-commit {'c' * 40}" in commands[0]
-        assert "requirements.txt" in commands[1]
+        assert "scripts/pip_audit_gate.py" in commands[1]
         assert "audit-js" in commands[2]
         assert str(tmp_path / "out" / "image-scan-report.json") in commands[3]
 
