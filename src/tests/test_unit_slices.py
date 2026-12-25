@@ -14,6 +14,14 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/ci/test_slices.py"
 
 
+# Largest share of the collected files that may lack a measured duration. Such a file counts one
+# second in the cut; the 404 public files without one on 2026-12-25 took 11 seconds on average.
+# Five percent (about 88 files) hide roughly 15 minutes of test time: 1.2 minutes per job with six
+# slices and two workers, which the budget estimate below still covers. A single new file is far
+# below that; 23 percent, as on that day, is not.
+MAX_UNWEIGHTED_SHARE = 0.05
+
+
 def invoke(*args):
     return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
@@ -239,6 +247,16 @@ def test_workflow_slice_estimates_stay_below_seventy_percent(stage_collection):
     assert workers > 0
     # File weights include both workers' durations; reserve six minutes beyond ideal parallel time.
     assert max(loads) / workers + 6 * 60 < job["timeout-minutes"] * 60 * 0.7
+
+
+def test_few_collected_files_lack_a_measured_duration(stage_collection):
+    """Outdated weights make the cut uneven without any other test noticing (Refs #3121)."""
+    files = {line.split("::")[0] for line in stage_collection.read_text().splitlines()}
+    unweighted = sorted(files - set(json.loads((ROOT / "scripts/ci/test_weights.json").read_text())))
+    assert len(unweighted) <= MAX_UNWEIGHTED_SHARE * len(files), (
+        f"{len(unweighted)} of {len(files)} test files have no duration in scripts/ci/test_weights.json; "
+        f"renew it from a full run (make test-unit-weights): {unweighted[:10]}"
+    )
 
 
 def test_slowest_index_names_the_slice_with_the_highest_weighted_load(tmp_path):
