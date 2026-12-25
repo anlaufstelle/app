@@ -18,6 +18,31 @@ def invoke(*args):
     return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
 
+@pytest.fixture(scope="module")
+def real_collection():
+    """Output of the collection that the slices divide; collected once because it takes long."""
+    command = [sys.executable, "-m", "pytest", "-m", "not e2e", "--ignore=src/tests/e2e"]
+    result = subprocess.run(
+        [*command, "--collect-only", "-q", "-p", "no:cacheprovider"],
+        cwd=ROOT,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    return result.stdout
+
+
+@pytest.fixture
+def stage_collection(real_collection, tmp_path):
+    """The collected tests below src/tests: Stage runs these, the release tooling tests are not exported."""
+    nodes = [line for line in real_collection.splitlines() if line.startswith("src/tests/") and ".py::" in line]
+    assert nodes
+    path = tmp_path / "stage-collection.txt"
+    path.write_text("\n".join(nodes) + "\n")
+    return path
+
+
 def test_weighted_partition_is_complete_disjoint_and_deterministic(tmp_path):
     collection = tmp_path / "collected.txt"
     nodes = [f"src/tests/test_{letter}.py::test_value[{n}]" for letter in "abcdefg" for n in range(3)]
@@ -74,13 +99,13 @@ def test_weights_include_all_duration_phases(tmp_path):
 @pytest.mark.parametrize(
     "status, missing", [("success", False), ("failure", False), ("cancelled", False), ("success", True)]
 )
-def test_coverage_gate_requires_success_and_all_five_files(tmp_path, status, missing):
-    for index in range(1, 6):
+def test_coverage_gate_requires_success_and_all_six_files(tmp_path, status, missing):
+    for index in range(1, 7):
         directory = tmp_path / f"unit-coverage-{index}"
         directory.mkdir()
-        if not (missing and index == 5):
+        if not (missing and index == 6):
             (directory / f".coverage.{index}").write_bytes(b"coverage")
-    result = invoke("--coverage-dir", tmp_path, "--slices", 5, "--test-result", status)
+    result = invoke("--coverage-dir", tmp_path, "--slices", 6, "--test-result", status)
     assert result.returncode == (0 if status == "success" and not missing else 2), result.stderr
 
 
@@ -89,7 +114,7 @@ def test_workflow_combines_coverage_after_all_slices():
 
     jobs = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text())["jobs"]
     indexes = jobs["test"]["strategy"]["matrix"]["slice"]
-    assert indexes == [1, 2, 3, 4, 5]
+    assert indexes == [1, 2, 3, 4, 5, 6]
     assert jobs["test"]["strategy"]["fail-fast"] is False
     assert jobs["test"]["timeout-minutes"] == 35
     combine = jobs["coverage"]
@@ -122,29 +147,10 @@ def test_workflow_combines_coverage_after_all_slices():
     assert "--cov-fail-under=0" in slice_commands
 
 
-def test_real_collection_is_partitioned_exactly_once(tmp_path):
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "pytest",
-            "-m",
-            "not e2e",
-            "--ignore=src/tests/e2e",
-            "--collect-only",
-            "-q",
-            "-p",
-            "no:cacheprovider",
-        ],
-        cwd=ROOT,
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert result.returncode == 0, result.stdout + result.stderr
+def test_real_collection_is_partitioned_exactly_once(tmp_path, real_collection):
     collection = tmp_path / "collection.txt"
-    collection.write_text(result.stdout)
-    nodes = [line for line in result.stdout.splitlines() if ".py::" in line]
+    collection.write_text(real_collection)
+    nodes = [line for line in real_collection.splitlines() if ".py::" in line]
     expected = {node.split("::")[0] for node in nodes}
     import yaml
 
@@ -216,12 +222,12 @@ def test_coverage_gate_does_not_assume_an_omitted_status_is_success(tmp_path):
     assert "did not succeed" in result.stderr
 
 
-def test_workflow_slice_estimates_stay_below_seventy_percent():
+def test_workflow_slice_estimates_stay_below_seventy_percent(stage_collection):
     import yaml
 
     job = yaml.safe_load((ROOT / ".github/workflows/test.yml").read_text())["jobs"]["test"]
     count = len(job["strategy"]["matrix"]["slice"])
-    summary = invoke("--slices", count, "--summary")
+    summary = invoke("--collection", stage_collection, "--slices", count, "--summary")
     assert summary.returncode == 0, summary.stdout + summary.stderr
     loads = [float(value) * 60 for value in re.findall(r"([\d.]+) weighted minutes", summary.stdout)]
     assert len(loads) == count

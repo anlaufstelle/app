@@ -13,17 +13,18 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-24.04  # Moving label switches to Ubuntu 26 on 2026-10-19; upgrade deliberately after v0.99.8.
-    # Five file-based slices use Stage duration weights refreshed on 2026-11-11 (Refs #2646).
+    # Six file-based slices, cut by the measured durations in scripts/ci/test_weights.json (Refs #2646, #3121).
     # Each slice runs two workers (Makefile UNIT_WORKERS); file weights sum all duration phases.
     # Budget estimate: weighted seconds / 2 + six minutes for setup and runner variation.
     # Stage rehearsal 45346865986 took up to 6:42 to start both workers, then
-    # ran out of time with three slices. Spread the same tests across five.
+    # ran out of time with three slices. In run 51857015390 the completed jobs of five slices took
+    # up to 29:23; even cut evenly, five would need about 26 minutes each. Hence six.
     # Stage acceptance requires EACH job in EACH run <=24.5 minutes (70% of 35), including setup.
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        slice: [1, 2, 3, 4, 5]
+        slice: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:18-alpine
