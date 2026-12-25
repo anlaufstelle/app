@@ -3,11 +3,16 @@
 import argparse
 import json
 import math
+import os
 import re
+import shutil
 import subprocess
 import sys
+import threading
+import time
 from collections import Counter
 from pathlib import Path
+from typing import TextIO
 
 ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = Path(__file__).with_name("test_weights.json")
@@ -89,7 +94,80 @@ def validate_coverage(directory: Path, result: str | None, slices: int) -> None:
             raise ValueError(f"Missing coverage artifact for slice {index}: {path}")
 
 
+class Output:
+    """Lines for the visible log and the file. After close() nothing more is written."""
+
+    def __init__(self, log: TextIO) -> None:
+        self.log, self.lock, self.closed = log, threading.Lock(), False
+
+    def write(self, text: str) -> None:
+        with self.lock:
+            if not self.closed:
+                sys.stdout.write(text)
+                sys.stdout.flush()
+                self.log.write(text)
+                # A cancelled job ends this process without notice; what is not on disk then is lost.
+                self.log.flush()
+
+    def close(self) -> None:
+        with self.lock:
+            self.closed = True
+
+
+def prepare_progress(folder: Path) -> tuple[list[str], dict[str, str]]:
+    """Extra pytest options and variables that make the processes note their tests in a fresh folder."""
+    if not (Path(__file__).with_name("slice_progress.py")).is_file():
+        return [], {}
+    if folder.is_dir():
+        shutil.rmtree(folder)
+    folder.mkdir(parents=True)
+    return ["-p", "scripts.ci.slice_progress"], {"UNIT_SLICE_PROGRESS": str(folder.resolve())}
+
+
+def run_logged(command: list[str], args: argparse.Namespace, began: float) -> int:
+    """Run pytest, copy its output into the log and return its exit code; watching it is optional."""
+    options: list[str] = []
+    variables: dict[str, str] = {}
+    trouble = None
+    if args.progress:
+        try:
+            options, variables = prepare_progress(args.progress)
+        except OSError as error:
+            trouble = error
+    with (
+        args.log.open("w") as log,
+        subprocess.Popen(
+            [*command, *options],
+            cwd=ROOT,
+            env={**os.environ, **variables},
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as process,
+    ):
+        if process.stdout is None:
+            raise ValueError("Missing pytest output pipe")
+        output = Output(log)
+        if variables:
+            try:
+                import slice_watch
+
+                stacks_at = None if args.stacks_after is None else began + args.stacks_after
+                slice_watch.start(
+                    args.progress.resolve(), lambda text: output.write(text + "\n"), args.watch_interval, stacks_at
+                )
+            except Exception as error:
+                trouble = error
+        if trouble:
+            output.write(f"test_slices: slice runs without a watcher ({type(trouble).__name__})\n")
+        for line in process.stdout:
+            output.write(line)
+        output.close()
+        return process.wait()
+
+
 def main() -> int:
+    began = time.monotonic()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--slices", type=int, default=3)
     # ``slowest`` runs only the heaviest slice: the Stage smoke run (Refs #3121).
@@ -104,6 +182,9 @@ def main() -> int:
     parser.add_argument("--test-result")
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--log", type=Path)
+    parser.add_argument("--progress", type=Path, help="folder for the last test of each process (needs --log)")
+    parser.add_argument("--watch-interval", type=float, default=30, help="seconds between two lines about the run")
+    parser.add_argument("--stacks-after", type=float, help="seconds after which the stacks are printed once")
     parser.add_argument("pytest_args", nargs=argparse.REMAINDER)
     args = parser.parse_args()
     try:
@@ -153,23 +234,7 @@ def main() -> int:
                 extra = extra[1:]
             command = [sys.executable, "-m", "pytest", *bucket, *SELECTION, *extra]
             if args.log:
-                with (
-                    args.log.open("w") as log,
-                    subprocess.Popen(
-                        command,
-                        cwd=ROOT,
-                        stdout=subprocess.PIPE,
-                        stderr=subprocess.STDOUT,
-                        text=True,
-                    ) as process,
-                ):
-                    if process.stdout is None:
-                        raise ValueError("Missing pytest output pipe")
-                    for line in process.stdout:
-                        sys.stdout.write(line)
-                        sys.stdout.flush()
-                        log.write(line)
-                    return process.wait()
+                return run_logged(command, args, began)
             return subprocess.call(command, cwd=ROOT)
         print("\n".join(bucket))
         return 0

@@ -934,10 +934,12 @@ help:
 UNIT_SLICES ?= 6
 UNIT_WORKERS ?= 2
 UNIT_COVERAGE_DIR ?= unit-coverage
+# Seconds until the stacks of a slice are printed: 90 before the step limit of 30 minutes in test.yml.
+UNIT_STACKS_AFTER ?= 1710
 .PHONY: test-unit-slice test-unit-combine test-unit-weights
 
 test-unit-slice:
-	COVERAGE_FILE=.coverage.$(INDEX) $(PYTHON) scripts/ci/test_slices.py --slices $(UNIT_SLICES) --index $(INDEX) --log unit-durations-$(INDEX).txt --run -- -n $(UNIT_WORKERS) -x --dist worksteal --timeout=600 --timeout-method=thread --durations=0 --durations-min=0 --cov=core --cov-report= --cov-fail-under=0
+	COVERAGE_FILE=.coverage.$(INDEX) $(PYTHON) scripts/ci/test_slices.py --slices $(UNIT_SLICES) --index $(INDEX) --log unit-durations-$(INDEX).txt --progress unit-progress-$(INDEX) --stacks-after $(UNIT_STACKS_AFTER) --run -- -n $(UNIT_WORKERS) -x --dist worksteal --timeout=600 --timeout-method=thread --durations=0 --durations-min=0 --cov=core --cov-report= --cov-fail-under=0
 
 test-unit-combine:
 	$(PYTHON) scripts/ci/test_slices.py --coverage-dir $(UNIT_COVERAGE_DIR) --slices $(UNIT_SLICES) --test-result "$(TEST_RESULT)"

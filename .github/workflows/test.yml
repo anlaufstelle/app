@@ -78,7 +78,11 @@ jobs:
         run: python scripts/verify_test_matrix_drift.py
       # Preserve worksteal and the per-test timeout; enforce 96% only after combine.
       # pyproject.toml also sets fail_under, so slices explicitly override it to zero.
+      # The step ends before the job, because GitHub may drop the whole log of a job that runs into its limit.
+      # On 2026-12-25 the steps before it took 1:28 minutes at most and both uploads four seconds, so 30 minutes
+      # leave about 3:30 of the 35. A slice is expected to need up to 21:30 here (cut above plus 4:25 to start).
       - name: Run unit slice
+        timeout-minutes: 30
         run: make test-unit-slice INDEX=${{ matrix.slice }} UNIT_SLICES=${{ strategy.job-total }} PYTHON=python
         env:
           POSTGRES_HOST: localhost
@@ -98,7 +102,10 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: unit-durations-${{ matrix.slice }}
-          path: unit-durations-${{ matrix.slice }}.txt
+          # The complete log with a line every 30 seconds; the folder holds the last tests, stacks and durations so far.
+          path: |
+            unit-durations-${{ matrix.slice }}.txt
+            unit-progress-${{ matrix.slice }}/
           if-no-files-found: error
           retention-days: 14
 
