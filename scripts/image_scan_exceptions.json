@@ -4,42 +4,42 @@
       "vulnerability": "CVE-2026-124747",
       "image": "clamav/clamav",
       "package": "busybox",
-      "reason": "Alpine package busybox 1.38.0-r9 in the upstream clamav/clamav:stable image (built 2026-12-14); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package contains the wget applet. This container does have outbound access, for signature updates. Its start script /init does not call wget: it runs freshclam, which downloads through libcurl, and clamd; the healthcheck is clamdscan --version (every file of the image searched for a wget call; checked on amd64 of the exact digest, the only published platform). No clamav/clamav:stable build with the fix as of 2026-12-25 (Refs #3379).",
+      "reason": "Alpine package busybox 1.38.0-r9 in the upstream clamav/clamav:stable image (built 2026-12-14); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package contains the wget applet. This container does have outbound access, for signature updates. Its start script /init does not call wget: it runs freshclam, which downloads through libcurl, and clamd; the healthcheck is clamdscan --version, in the demo and dev compose files clamdcheck.sh, which uses nc (every file of the image searched for a wget call; checked on amd64 of the exact digest, the only published platform). No clamav/clamav:stable build with the fix as of 2026-12-26 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "clamav/clamav",
       "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.38.0-r9 in the upstream clamav/clamav:stable image (built 2026-12-14); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the /bin/sh link; Trivy reports it because it is built from the busybox source. This container does have outbound access, for signature updates. Its start script /init does not call wget: it runs freshclam, which downloads through libcurl, and clamd; the healthcheck is clamdscan --version (every file of the image searched for a wget call; checked on amd64 of the exact digest, the only published platform). No clamav/clamav:stable build with the fix as of 2026-12-25 (Refs #3379).",
+      "reason": "Alpine package busybox-binsh 1.38.0-r9 in the upstream clamav/clamav:stable image (built 2026-12-14); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the /bin/sh link; Trivy reports it because it is built from the busybox source. This container does have outbound access, for signature updates. Its start script /init does not call wget: it runs freshclam, which downloads through libcurl, and clamd; the healthcheck is clamdscan --version, in the demo and dev compose files clamdcheck.sh, which uses nc (every file of the image searched for a wget call; checked on amd64 of the exact digest, the only published platform). No clamav/clamav:stable build with the fix as of 2026-12-26 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "clamav/clamav",
       "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.38.0-r9 in the upstream clamav/clamav:stable image (built 2026-12-14); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the TLS helper of wget; Trivy reports it because it is built from the busybox source. This container does have outbound access, for signature updates. Its start script /init does not call wget: it runs freshclam, which downloads through libcurl, and clamd; the healthcheck is clamdscan --version (every file of the image searched for a wget call; checked on amd64 of the exact digest, the only published platform). No clamav/clamav:stable build with the fix as of 2026-12-25 (Refs #3379).",
+      "reason": "Alpine package ssl_client 1.38.0-r9 in the upstream clamav/clamav:stable image (built 2026-12-14); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the TLS helper of wget; Trivy reports it because it is built from the busybox source. This container does have outbound access, for signature updates. Its start script /init does not call wget: it runs freshclam, which downloads through libcurl, and clamd; the healthcheck is clamdscan --version, in the demo and dev compose files clamdcheck.sh, which uses nc (every file of the image searched for a wget call; checked on amd64 of the exact digest, the only published platform). No clamav/clamav:stable build with the fix as of 2026-12-26 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "postgres",
       "package": "busybox",
-      "reason": "Alpine package busybox 1.38.0-r9 in the upstream postgres:18.7-alpine3.25 image (built 2026-12-16); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package contains the wget applet. docker-entrypoint.sh, our init script 01-app-role.sh and the pg_isready healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 of the exact digest). No postgres:18.7-alpine3.25 build with the fix as of 2026-12-25 (Refs #3379).",
+      "reason": "Alpine package busybox 1.38.0-r9 in the upstream postgres:18.7-alpine3.25 image (built 2026-12-16); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package contains the wget applet. docker-entrypoint.sh, our init script 01-app-role.sh and the pg_isready healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 and arm64 of the exact digest). No postgres:18.7-alpine3.25 build with the fix as of 2026-12-26 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "postgres",
       "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.38.0-r9 in the upstream postgres:18.7-alpine3.25 image (built 2026-12-16); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the /bin/sh link; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, our init script 01-app-role.sh and the pg_isready healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 of the exact digest). No postgres:18.7-alpine3.25 build with the fix as of 2026-12-25 (Refs #3379).",
+      "reason": "Alpine package busybox-binsh 1.38.0-r9 in the upstream postgres:18.7-alpine3.25 image (built 2026-12-16); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the /bin/sh link; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, our init script 01-app-role.sh and the pg_isready healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 and arm64 of the exact digest). No postgres:18.7-alpine3.25 build with the fix as of 2026-12-26 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "postgres",
       "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.38.0-r9 in the upstream postgres:18.7-alpine3.25 image (built 2026-12-16); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the TLS helper of wget; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, our init script 01-app-role.sh and the pg_isready healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 of the exact digest). No postgres:18.7-alpine3.25 build with the fix as of 2026-12-25 (Refs #3379).",
+      "reason": "Alpine package ssl_client 1.38.0-r9 in the upstream postgres:18.7-alpine3.25 image (built 2026-12-16); fixed in 1.38.0-r12. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the TLS helper of wget; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, our init script 01-app-role.sh and the pg_isready healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 and arm64 of the exact digest). No postgres:18.7-alpine3.25 build with the fix as of 2026-12-26 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
@@ -47,7 +47,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.13, 1.25.7, 1.26.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.24.13, 1.25.7, 1.26.0-rc.3). Not reachable: the binary contains no function of crypto/tls (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -55,7 +55,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.12, 1.25.6). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.24.12, 1.25.6). Not reachable: the binary contains no function of net/url or net/http (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -63,7 +63,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.24.11, 1.25.5). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.24.11, 1.25.5). Not reachable: the binary contains no function of crypto/x509 (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -71,7 +71,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.10, 1.27.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.26.10, 1.27.3). Not reachable: the binary contains no function of crypto/x509 (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -79,7 +79,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.8, 1.26.1). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.8, 1.26.1). Not reachable: the binary contains no function of net/url (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -87,7 +87,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.11, 1.26.4). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.11, 1.26.4). Not reachable: the binary contains no function of crypto/x509 (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -95,7 +95,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.9, 1.26.2). Not reachable: the binary contains no function of crypto/x509 or crypto/tls (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -103,7 +103,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.9, 1.26.2). Not reachable: the binary contains no function of crypto/x509 (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -111,7 +111,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.9, 1.26.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.9, 1.26.2). Not reachable: the binary contains no function of crypto/tls (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -119,7 +119,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.10, 1.26.3). Not reachable: the binary contains no function of net (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -127,7 +127,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.10, 1.26.3). Not reachable: the binary contains no function of net/http (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -135,7 +135,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of encoding/asn1 (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -143,7 +143,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.10, 1.26.3). Not reachable: the binary contains no function of net/mail (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -151,7 +151,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of net/http or its idna package (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -159,7 +159,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.12, 1.26.5, 1.27.0-rc.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.12, 1.26.5, 1.27.0-rc.2). Not reachable: the binary contains no function of os.Root, the affected part of the os package (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -167,7 +167,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.10, 1.26.3). Not reachable: the flaw only exists on Windows, and the binary contains no function of net (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -175,7 +175,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.10, 1.26.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.10, 1.26.3). Not reachable: the binary contains no function of net/mail (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -183,7 +183,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.11, 1.26.4). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.11, 1.26.4). Not reachable: the binary contains no function of mime (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -191,7 +191,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of net/http (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -199,7 +199,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of html/template (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -207,7 +207,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of encoding/xml (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -215,7 +215,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of net/url (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -223,7 +223,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.25.13, 1.26.6, 1.27.0-rc.3). Not reachable: the binary contains no function of crypto/tls (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -231,7 +231,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.26.9, 1.27.2). Not reachable: the binary contains no function of net/http (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -239,7 +239,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.26.9, 1.27.2). Not reachable: the binary contains no function of net/http (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -247,7 +247,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0), a helper that only runs in the image entrypoint to drop privileges and is no network service; Trivy names fixed Go versions (1.26.9, 1.27.2). The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-07).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); Trivy names fixed Go versions (1.26.9, 1.27.2). Not reachable: the binary contains no function of crypto/tls (checked on amd64 and arm64 of the exact digest). The image entrypoint runs gosu once per container start to drop from root to postgres, with fixed arguments; it is no network service. The gosu release binary is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379, #3461).",
       "expires": "2027-01-15"
     },
     {
@@ -255,7 +255,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is excessive CPU time when net/http converts an overlong Unicode hostname to ASCII. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-25) (Refs #3379).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is excessive CPU time when net/http converts an overlong Unicode hostname to ASCII. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
@@ -263,7 +263,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is excessive memory when mime/multipart and net/http parse crafted Content-Type or Content-Disposition headers. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-25) (Refs #3379).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is excessive memory when mime/multipart and net/http parse crafted Content-Type or Content-Disposition headers. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
@@ -271,7 +271,7 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is memory held by long Content-Disposition headers when multipart forms are parsed. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-25) (Refs #3379).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is memory held by long Content-Disposition headers when multipart forms are parsed. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
@@ -279,70 +279,70 @@
       "image": "postgres",
       "package": "stdlib",
       "target": "/usr/local/bin/gosu",
-      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is that an HTTPS proxy can read HTTPS requests which a net/http client sends after a plain HTTP request to the same host. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-25) (Refs #3379).",
+      "reason": "Go standard library v1.24.6 in /usr/local/bin/gosu (gosu 1.20.0); fixed in Go 1.26.12 and 1.27.5. The finding is that an HTTPS proxy can read HTTPS requests which a net/http client sends after a plain HTTP request to the same host. gosu only drops privileges in the image entrypoint and is no network service; the binary contains no function of net/http or mime/multipart (checked on amd64 and arm64 of the exact digest). It is built with this Go version, so a rebuild of the upstream postgres:18.7-alpine3.25 image does not bring the fix; it needs a gosu release built with a newer Go (1.20 is the latest as of 2026-12-26) (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "redis",
       "package": "busybox",
-      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r34. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package contains the wget applet. docker-entrypoint.sh, the fixed redis-server command and the redis-cli healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-25 still ships busybox 1.37.0-r30 (Refs #3379).",
+      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r34. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package contains the wget applet. docker-entrypoint.sh, the fixed redis-server command and the redis-cli healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-140044",
       "image": "redis",
       "package": "busybox",
-      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No redis:8-alpine build with the fix as of 2026-12-07 (Refs #2931).",
+      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, the busybox binary has no httpd applet, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #2931, #3461).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-38754",
       "image": "redis",
       "package": "busybox",
-      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (image configuration checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-18 still ships busybox 1.37.0-r30 (Refs #3244).",
+      "reason": "Alpine package busybox 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (entrypoint and image configuration checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #3244).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "redis",
       "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r34. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the /bin/sh link; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, the fixed redis-server command and the redis-cli healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-25 still ships busybox 1.37.0-r30 (Refs #3379).",
+      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r34. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the /bin/sh link; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, the fixed redis-server command and the redis-cli healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-140044",
       "image": "redis",
       "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No redis:8-alpine build with the fix as of 2026-12-07 (Refs #2931).",
+      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, the busybox binary has no httpd applet, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #2931, #3461).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-38754",
       "image": "redis",
       "package": "busybox-binsh",
-      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (image configuration checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-18 still ships busybox 1.37.0-r30 (Refs #3244).",
+      "reason": "Alpine package busybox-binsh 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (entrypoint and image configuration checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #3244).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-124747",
       "image": "redis",
       "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r34. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the TLS helper of wget; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, the fixed redis-server command and the redis-cli healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-25 still ships busybox 1.37.0-r30 (Refs #3379).",
+      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r34. CVE-2026-124747 is a heap buffer overflow in the BusyBox wget applet when it resumes an FTP download and the server reports a file size below the resume offset; it needs a wget call that talks to a hostile FTP server or through a hostile network path. This package only holds the TLS helper of wget; Trivy reports it because it is built from the busybox source. docker-entrypoint.sh, the fixed redis-server command and the redis-cli healthcheck do not call wget, and in docker-compose.prod.yml the container is only on the internal network without a route to outside servers (every file of the image searched for a wget call; checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #3379).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-140044",
       "image": "redis",
       "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); Alpine ships 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). No redis:8-alpine build with the fix as of 2026-12-07 (Refs #2931).",
+      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r31. The finding is the BusyBox httpd started by the busybox-extras-openrc service without a document root; neither busybox-extras, its OpenRC service nor OpenRC is installed, the busybox binary has no httpd applet, and the container starts only redis-server through docker-entrypoint.sh (checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #2931, #3461).",
       "expires": "2027-01-15"
     },
     {
       "vulnerability": "CVE-2026-38754",
       "image": "redis",
       "package": "ssl_client",
-      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (image configuration checked on amd64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-18 still ships busybox 1.37.0-r30 (Refs #3244).",
+      "reason": "Alpine package ssl_client 1.37.0-r30 in the upstream redis:8-alpine image (built 2026-12-04); fixed in 1.37.0-r32. CVE-2026-38754 is a denial of service in the BusyBox ash field splitting (ifsbreakup) on crafted input. In this container ash only runs docker-entrypoint.sh with the fixed redis-server command from docker-compose.prod.yml and the healthcheck with a fixed command text; neither receives input from clients, which talk to redis-server only (entrypoint and image configuration checked on amd64 and arm64 of the exact digest). The newer redis:8-alpine digest as of 2026-12-26 still ships busybox 1.37.0-r30 (Refs #3244).",
       "expires": "2027-01-15"
     }
   ]
