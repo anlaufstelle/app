@@ -345,6 +345,8 @@ The largest collective pre-release to date — the configurability milestones M0
 
 ### Unreleased
 
+- **Offline records.** The statement on hidden accounts in v0.99.16 was too broad (#3665). Once a device has stored a newer account list, offline tasks and the conflict view no longer name a hidden account, for example one promoted to system administration. In rare cases the name can still appear: after the server refused the facility’s offline data and a late answer about a person arrives, on a device that has not stored a new copy after the update, in a conflict view that is already open, or in a form kept open after a new sign-in or a sign-out. The author shown on a contact changes only with the next copy of that person. Sync the device while it is online, then reload open offline pages; the [admin guide](admin-guide.md) lists the cases.
+
 ### v0.99.16 (2026-12-26)
 
 - **Shifts, lists and data import.** Timeline, handover and the other parts of a page now rely on one state of the shifts, and pages ask before an unsaved handover note or tally figure would be lost, except on quick exit, sign-out or an expired session. A time window that still has handover notes cannot be deleted; deactivate it instead. Person and case in the event filter are chosen through a search box, and printed lists show all columns. The data import accepts a separate time column, reads the unchanged event list (CSV) and asks for “daylight-saving time” or “standard time” in the repeated hour at the clock change.
