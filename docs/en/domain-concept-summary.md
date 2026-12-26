@@ -345,6 +345,8 @@ The largest collective pre-release to date — the configurability milestones M0
 
 ### Unreleased
 
+### v0.99.16 (2026-12-26)
+
 - **Shifts, lists and data import.** Timeline, handover and the other parts of a page now rely on one state of the shifts, and pages ask before an unsaved handover note or tally figure would be lost, except on quick exit, sign-out or an expired session. A time window that still has handover notes cannot be deleted; deactivate it instead. Person and case in the event filter are chosen through a search box, and printed lists show all columns. The data import accepts a separate time column, reads the unchanged event list (CSV) and asks for “daylight-saving time” or “standard time” in the repeated hour at the clock change.
 - **Offline records.** Offline entries now stay in their facility: moving a user to another facility ends offline access like a role change, and entries not yet transferred are lost. The administration warns beforehand. An entry with a field that is no longer available stays on the device under “Non-transferable” for export. Copies of persons who are no longer available are removed as soon as the server refuses them, unless unsynced changes are waiting.
 - **Accounts, administration and alerts.** A new password no longer undoes a deactivation made at the same time. In the Django admin, deletion requests are view-only, existing settings, quick templates and time filters keep their facility, and several account messages and bulk actions now appear in English. Bulk actions for case responsibility and task assignment have no preselected value. If one check of the breach detection run fails, the others still run and the compliance page shows the failure at once.
@@ -438,6 +440,6 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Quick exit joins the glossary**: a header-bar action (button + keyboard shortcut) on every signed-in page that hides the content, ends the session and opens a neutral page, kept distinct from the separate opt-in privacy screen shown on window or tab switch.
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
-<!-- translation-version: v0.99.15 -->
+<!-- translation-version: v0.99.16 -->
 <!-- source-hash: 167a3addc568db0be1cf5b511ccf2dccb9219990 -->
 <!-- translation-date: 2026-12-10 -->

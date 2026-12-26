@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
+- Keine.
+
+## [0.99.16] - 2026-12-26
+
+### Erforderliche Betreiber-Aktionen
+
 - **Datenschutzdokumente neu erzeugen** (#3255) — Einrichtungen, die Verarbeitungsverzeichnis, Löschkonzept, DSFA oder Informationspflichten für Beschäftigte schon weitergegeben haben, erzeugen sie nach dem Update unter `/gdpr/` neu und geben sie erneut aus.
 - **Abholort der Datenschutzpakete anpassen** (#3366) — `generate_dsgvo_package` legt je Lauf ein neues Verzeichnis `gdpr-package-…` unter `--output-dir` an; Skripte müssen die Dateien dort abholen. Lose Dokumente früherer Läufe direkt im Zielverzeichnis bleiben liegen und veralten: nach dem Update entfernen oder archivieren.
 

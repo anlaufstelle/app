@@ -9,7 +9,7 @@ A backup-code sign-in confirms the existing factor and does not change devices. 
 Anonymous backup-code unlocking uses 5/min per IP and 10/h per normalized username without increasing device throttling; authenticated device throttling remains. Since the addendum of 2026-12-23 (#3365), a backup code unlocks an account only next to a confirmed second factor (TOTP device or passkey); without one, for example after an abandoned first setup, the answer is that of a wrong code. The use of the code, `LOGIN_UNLOCK` and `BACKUP_CODES_USED` are saved together; if one entry fails, the code stays valid and the account locked. Voluntary deactivation removes all backup codes in the same transaction, and `MFA_DISABLED` records their number (`backup_codes_removed`). During a device change the new codes become valid only with the acknowledgement; until then the previous device and its codes stay valid. Admin MFA reset is independent of the bounded session scan. A user-to-session index remains a post-1.0 idea.
 
 <!-- translation-source: docs/adr/015-mfa-totp.md -->
-<!-- translation-version: v0.99.15 -->
+<!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-23 -->
 **Configuration changes.** Sudo protects writes to document types, field templates and their assignments, and committing a CSV import. Application support can open lists, type details and the import preview directly. #2782
 

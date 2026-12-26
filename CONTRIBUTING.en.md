@@ -1080,6 +1080,6 @@ src/
 - **Service layer:** Views delegate logic to services — this makes testing easier and keeps views lean.
 
 <!-- translation-source: CONTRIBUTING.md -->
-<!-- translation-version: v0.99.15 -->
+<!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-22 -->
 <!-- source-hash: 20004b7bc30a02bac873a311383090a0f52834ff -->
