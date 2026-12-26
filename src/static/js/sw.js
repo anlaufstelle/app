@@ -234,7 +234,8 @@ importScripts("/static/js/url-patterns.js");
 // v102 updates task date limits and preserves unsynced creations across rejected edits.
 // Refs #3318: v103 refreshes the unhashed precached styles.css with the event list feed rows.
 // Refs #2080: v104 opens the cache generation of 0.99.16; v103 has shipped with 0.99.15.
-const CACHE_NAME = "anlaufstelle-v104";
+// Refs #3666: v105 opens the cache generation of 0.99.17; v104 has shipped with 0.99.16.
+const CACHE_NAME = "anlaufstelle-v105";
 // Refs #1546: Getrennter Laufzeit-Cache fuer den stale-while-revalidate-Zweig,
 // vom Namen des Precache abgeleitet — so benennt ein CACHE_NAME-Bump
 // automatisch auch den Runtime-Cache neu (alte Generation faellt im activate
