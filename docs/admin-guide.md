@@ -1822,23 +1822,18 @@ fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
-# 4. Web neu starten und warten, bis es gesund ist, danach Cron (DB und Caddy laufen
-#    weiter; bis die Anwendung antwortet, zeigt Caddy eine Fehlerseite). Wird web nicht
-#    gesund, endet der Block hier; weiter mit Ops-Runbook § 1.2, „Schritt 4 endet mit einem Fehler“.
-docker compose "${compose_files[@]}" up -d --wait web || exit 1
-docker compose "${compose_files[@]}" up -d cron || exit 1
+# 4. Stack neu starten (web + cron + caddy, DB bleibt; kurze Downtime)
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 
-# 5. Caddy aus dem neuen Image starten und neu starten, damit eine mit dem Release
-#    geänderte Caddyfile wirkt (sie ist als Einzeldatei eingebunden; ein nicht neu
-#    erstellter Container und caddy reload sehen nach dem Checkout noch die alte
-#    Fassung). Unterbricht den Zugriff für wenige Sekunden.
-docker compose "${compose_files[@]}" up -d caddy || exit 1
+# 5. Caddy neu starten, damit eine mit dem Release geänderte Caddyfile wirkt
+#    (sie ist als Einzeldatei eingebunden; up -d und caddy reload sehen nach
+#    dem Checkout noch die alte Fassung). Unterbricht den Zugriff kurz.
 docker compose "${compose_files[@]}" restart caddy || exit 1
 ```
 
-`cron` ist ein eigener Dienst mit Anwendungscode aus demselben Image. Ein `up -d web` ersetzt ihn nicht: Retention-, Audit- und Statistikjobs liefen weiter mit altem Code gegen die neue Datenbank. Legen Sie das Update deshalb nicht in die Zeitfenster der Nachtjobs (Backup 02:00, Retention 03:00 bis Session-Bereinigung 05:00; Zeitplan: [Ops-Runbook § 3](ops-runbook.md#3-cron-jobs)).
+`cron` ist ein eigener Dienst mit Anwendungscode aus demselben Image. Ein `up -d web caddy` ersetzt ihn nicht: Retention-, Audit- und Statistikjobs liefen weiter mit altem Code gegen die neue Datenbank. Legen Sie das Update deshalb nicht in die Zeitfenster der Nachtjobs (Backup 02:00, Retention 03:00 bis Session-Bereinigung 05:00; Zeitplan: [Ops-Runbook § 3](ops-runbook.md#3-cron-jobs)).
 
-Prüfen Sie anschließend, dass `web`, `cron` und `caddy` dasselbe Image nutzen (`caddy` nicht bei eigenem Image in `compose.override.yml`), führen Sie einen lesenden Wartungs-Smoke aus und prüfen Sie die Logs. Der Block baut den vollständigen Dateisatz selbst auf, damit auch der neu erzeugte `maintenance`-Container eine eingerichtete `compose.override.yml` berücksichtigt:
+Prüfen Sie anschließend, dass `web` und `cron` dasselbe Image laufen, führen Sie einen lesenden Wartungs-Smoke aus und prüfen Sie die Logs. Der Block baut den vollständigen Dateisatz selbst auf, damit auch der neu erzeugte `maintenance`-Container eine eingerichtete `compose.override.yml` berücksichtigt:
 
 ```bash
 cd /opt/anlaufstelle
@@ -1854,9 +1849,9 @@ fi
 # Caddy läuft mit der Caddyfile des Release (keine Ausgabe = gleich; sonst Schritt 5 wiederholen)
 docker compose "${compose_files[@]}" exec -T caddy cat /etc/caddy/Caddyfile | cmp - Caddyfile
 
-# Gleiche Image-ID in allen drei Zeilen
+# Gleiche Image-ID in beiden Zeilen
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
-  $(docker compose "${compose_files[@]}" ps -q web cron caddy)
+  $(docker compose "${compose_files[@]}" ps -q web cron)
 
 # Lesend, mit der Admin-Rolle (ändert nichts)
 docker compose "${compose_files[@]}" run --rm maintenance check_db_roles
@@ -1895,19 +1890,15 @@ compose_files=(-f docker-compose.prod.yml)
 if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
     compose_files=()
 fi
-# 2. web, cron UND caddy neu erzeugen (Reihenfolge wie in 4.2: Wird web nicht
-#    gesund, bleiben cron und caddy, wie sie sind)
-docker compose "${compose_files[@]}" up -d --wait web &&
-    docker compose "${compose_files[@]}" up -d cron &&
-    docker compose "${compose_files[@]}" up -d caddy
+# 2. web, cron UND caddy neu erzeugen
+docker compose "${compose_files[@]}" up -d web cron caddy
 
 # 2b. Caddy neu starten, damit die Caddyfile des zurückgesetzten Repositorys wirkt
 docker compose "${compose_files[@]}" restart caddy
 
-# 3. Gleiche Image-ID für web, cron und caddy prüfen (bei 0.99.16 oder älter
-#    nutzt caddy ein eigenes Image)
+# 3. Gleiche Image-ID für web und cron prüfen
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
-  $(docker compose "${compose_files[@]}" ps -q web cron caddy)
+  $(docker compose "${compose_files[@]}" ps -q web cron)
 
 # Datenbank-Backup der Vorversion einspielen (falls nötig)
 ```

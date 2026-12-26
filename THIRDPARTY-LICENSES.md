@@ -112,7 +112,22 @@ documented here manually. Check the license again when raising a version.
   in the `Dockerfile`, license checked at v0.2.52.
   ([source](https://github.com/aptible/supercronic/blob/v0.2.52/LICENSE.md))
 
-The Go modules compiled into the two programs are not inventoried here.
+The license texts are part of the app image, below `/usr/share/licenses/`:
+`<program>/<module>@<version>/` for the program and every Go module compiled into
+it, with the `NOTICE` file if there is one, and `<program>/go@<version>/` for Go
+itself. List them, or read one of them:
+
+```bash
+docker run --rm --entrypoint find ghcr.io/anlaufstelle/app:vX.Y.Z /usr/share/licenses -type f
+docker run --rm --entrypoint cat ghcr.io/anlaufstelle/app:vX.Y.Z <path>
+```
+
+The build collects them with
+[`scripts/collect-go-licenses.sh`](scripts/collect-go-licenses.sh). It takes the
+modules from the compiled program and stops if one has no license text. Texts of
+code bundled in a module keep their folder; a few of them belong to parts of the
+module that are not compiled into the program. No check compares these licenses
+with the allowlist above.
 
 ## Disallowed Categories
 

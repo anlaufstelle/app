@@ -20,6 +20,10 @@ RUN wget -q -O /tmp/supercronic.tar.gz "https://codeload.github.com/aptible/supe
     && tar -xzf /tmp/supercronic.tar.gz --strip-components=1 \
     && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
         go build -trimpath -ldflags "-X main.Version=${SUPERCRONIC_VERSION}" -o /out/supercronic .
+# License texts of the compiled modules, for the final image. The build stops at a module without one.
+# /src is the source archive with the license of supercronic itself.
+COPY scripts/collect-go-licenses.sh /usr/local/bin/
+RUN sh /usr/local/bin/collect-go-licenses.sh /out/supercronic /out/licenses /src "$SUPERCRONIC_VERSION"
 
 # Stage 2: Compile Caddy, the reverse proxy of the ``caddy`` service (Refs #3593)
 # The vendor image carries the Go standard library and the modules of its release day.
@@ -40,6 +44,9 @@ WORKDIR /src
 COPY deploy/caddy/go.mod deploy/caddy/go.sum deploy/caddy/main.go ./
 RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
         go build -mod=readonly -trimpath -tags nobadger,nomysql,nopgx -ldflags "-s -w" -o /out/caddy .
+# As for supercronic; Caddy itself is one of the modules.
+COPY scripts/collect-go-licenses.sh /usr/local/bin/
+RUN sh /usr/local/bin/collect-go-licenses.sh /out/caddy /out/licenses
 
 # Stage 3: Build Python wheels
 # Base-Images per Digest gepinnt (Refs #1373): der Tag bleibt lesbar, der
@@ -110,6 +117,10 @@ COPY --from=supercronic /out/supercronic /usr/local/bin/supercronic
 
 # Only the ``caddy`` service starts Caddy, about 50 MB, for the same reason in this image (Refs #3593).
 COPY --from=caddy /out/caddy /usr/local/bin/caddy
+
+# License texts of the two programs, of their Go modules and of Go, about 1 MB (Refs #3593).
+COPY --from=supercronic /out/licenses/ /usr/share/licenses/
+COPY --from=caddy /out/licenses/ /usr/share/licenses/
 
 # Copy application code
 COPY src/ ./

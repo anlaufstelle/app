@@ -275,11 +275,15 @@ class TestSupercronicBuild:
         Returns the exit code and the calls of ``tar`` and ``go``; checksum and shell logic are the shipped ones.
         """
         runs = re.findall(r"^RUN (.*?)(?<!\\)$", _supercronic_stage(), re.MULTILINE | re.DOTALL)
-        assert len(runs) == 1, "download, check and build belong into one instruction"
+        build, *later = runs
+        # Only the license texts are collected from the finished program afterwards (Refs #3593).
+        assert [step.split()[:2] for step in later] == [["sh", "/usr/local/bin/collect-go-licenses.sh"]], (
+            "download, check and build belong into one instruction"
+        )
         archive = tmp_path / "supercronic.tar.gz"
-        path = re.search(r"wget -q -O (\S+) ", runs[0])
+        path = re.search(r"wget -q -O (\S+) ", build)
         assert path is not None, "download changed, the stubs no longer apply"
-        script = runs[0].replace("\\\n", " ").replace(path.group(1), str(archive))
+        script = build.replace("\\\n", " ").replace(path.group(1), str(archive))
         tools, log = tmp_path / "bin", tmp_path / "calls.log"
         tools.mkdir()
         log.touch()

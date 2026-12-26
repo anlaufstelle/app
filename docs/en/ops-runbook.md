@@ -201,30 +201,22 @@ fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
-# 4. Start web with the new image and wait until it is healthy, then cron. The
-#    entrypoint runs collectstatic and check --deploy before starting Gunicorn.
-#    Caddy keeps running meanwhile. If web does not become healthy, the block ends here.
-#    Cron has no healthcheck; with --wait, older Compose versions fail on that.
-docker compose "${compose_files[@]}" up -d --wait web || exit 1
-docker compose "${compose_files[@]}" up -d cron || exit 1
+# 4. Start web, cron and Caddy with the new image (all three use the app image).
+#    The entrypoint runs collectstatic and check --deploy before starting Gunicorn.
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 
-# 5. Start Caddy with the new image (it uses the app image) and restart it. The
-#    Caddyfile is mounted as a single file: a container that up -d does not recreate
-#    still sees the old version after the checkout. Without the restart a Caddyfile
-#    changed by the release does not take effect then.
-docker compose "${compose_files[@]}" up -d caddy || exit 1
+# 5. Restart Caddy. The Caddyfile is mounted as a single file: after the
+#    checkout the running container still sees the old version, and up -d only
+#    recreates it when its service definition changes. Without this step a
+#    Caddyfile changed by the release does not take effect.
 docker compose "${compose_files[@]}" restart caddy || exit 1
 ```
 
-**Background jobs and schema:** `cron` is a separate service with application code from the same image; `up -d web` does not replace it, and it would keep running old code and old environment values against the new database. Therefore `cron` is stopped before the migration (step 1) and started again with the new image (step 4). Do not schedule the update into the windows of the night jobs (sidecar schedule: § 3.2; backup 02:00, retention 03:00 through session cleanup 05:00), because a job that is running when the service is stopped can be interrupted.
+**Background jobs and schema:** `cron` is a separate service with application code from the same image; `up -d web caddy` does not replace it, and it would keep running old code and old environment values against the new database. Therefore `cron` is stopped before the migration (step 1) and started again with the new image (step 4). Do not schedule the update into the windows of the night jobs (sidecar schedule: § 3.2; backup 02:00, retention 03:00 through session cleanup 05:00), because a job that is running when the service is stopped can be interrupted.
 
 **Own `command` for `caddy`:** the Compose file sets `entrypoint: ["caddy"]` for `caddy` (Refs #3593). An own `command` in `compose.override.yml` therefore starts with the subcommand, for example `["run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]`. `["caddy", "run", …]` would become `caddy caddy run …`, and the proxy does not start. The Compose file of 0.99.16 and older sets no `entrypoint`: when going back to such a version, `caddy` belongs at the beginning again.
 
-**Expected downtime:** During an app-only update, Caddy keeps running in step 4 and at most shows an error page (502) until the application answers. In step 5 Caddy is replaced and restarted; nothing answers for a few seconds. On a test machine this took about 17 seconds with an error page and 3 seconds without an answer; on other hardware it can take longer. Step 4 itself takes about 30 seconds or more, because the healthcheck of `web` runs every 30 seconds. When updating backend images, the outage starts when the web workers stop in step 2 and includes the service health checks and migrations until step 4 starts the new workers. With 0203 pending, the outage begins when the old workers stop and lasts through the entire backfill and index build until the new version starts. Migrations run beforehand in the one-shot job — the web container only comes up once the schema is ready. With several web replicas, none of them wait on the migrate lock anymore.
-
-**Step 4 ends with an error (`container … is unhealthy`):** `web` did not become healthy; with the delivered healthcheck this is certain after about two minutes at most. The previous Caddy keeps running: the application shows an error page (502), other sites behind the same Caddy stay reachable, `cron` stays stopped. First find the cause at `web` (`docker compose "${compose_files[@]}" logs web`; typical causes: § 12.3). Then fix it and repeat the block from step 4, or go back according to [§ 2](#2-rollback-procedure). If `exit 1` closed the shell, change to `/opt/anlaufstelle` first and run the section “Full Compose file list” of the block again (from `compose_files=(` to `fi`).
-
-**Emergency step if no Caddy is running:** this only concerns those who renew all services in one call (`up -d` without service names, or `web` and `caddy` together) or whose Caddy container is already gone. The call replaces Caddy at once but starts it only when `web` is healthy; until then nothing answers on ports 80 and 443. If it ends with `dependency failed to start`, Caddy does not start by itself later either, even if `web` recovers. `docker compose "${compose_files[@]}" up -d --no-deps caddy` with the full file list starts it without waiting for `web`: other sites answer again, the application shows 502. This does not repair `web`; after that, proceed as for step 4 (find the cause, or § 2). A later update needs no extra step.
+**Expected downtime:** An app-only update normally takes about 3–5 seconds for the Gunicorn restart. When updating backend images, the outage starts when the web workers stop in step 2 and includes the service health checks and migrations until step 4 starts the new workers. With 0203 pending, the outage begins when the old workers stop and lasts through the entire backfill and index build until the new version starts. Migrations run beforehand in the one-shot job — the web container only comes up once the schema is ready. With several web replicas, none of them wait on the migrate lock anymore. Restarting Caddy in step 5 additionally interrupts availability for a few seconds.
 
 > **Ownership normalization (Refs #1085, #1026):** The one-shot job still runs `normalize_db_ownership` after `migrate`. The **DB owner is the admin role** itself; since `migrate` runs as that very role, `REASSIGN OWNED BY current_user TO db_owner` is a **no-op** (`current_user == db_owner`). The app runtime no longer gets its table rights via ownership, but via a DML grant (`ALTER DEFAULT PRIVILEGES … TO app` in the init script, § 9). The step remains as an idempotent safety net; a failure aborts the deploy fail-fast before new web replicas go live.
 
@@ -331,11 +323,8 @@ if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?
     compose_files=()
 fi
 # 2. Recreate web, cron AND caddy (all use the same image; maintenance picks up
-#    the same version on its next call). Order as in § 1.2: if web does not become
-#    healthy, cron and Caddy stay as they are.
-docker compose "${compose_files[@]}" up -d --wait web &&
-    docker compose "${compose_files[@]}" up -d cron &&
-    docker compose "${compose_files[@]}" up -d caddy
+#    the same version on its next call)
+docker compose "${compose_files[@]}" up -d web cron caddy
 
 # 2b. Restart Caddy so that the Caddyfile of the reset repository takes effect
 #     (single-file mount, § 1.2 step 5).
@@ -496,10 +485,8 @@ docker compose "${compose_files[@]}" run --rm -T maintenance verify_audit_chain 
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
-# 5. Start the stack (restore.sh leaves web and cron stopped), order as in § 1.2
-docker compose "${compose_files[@]}" up -d --wait web || exit 1
-docker compose "${compose_files[@]}" up -d cron || exit 1
-docker compose "${compose_files[@]}" up -d caddy || exit 1
+# 5. Start the stack (restore.sh leaves web and cron stopped)
+docker compose "${compose_files[@]}" up -d || exit 1
 
 # 6. Verify
 curl -sf https://$DOMAIN/health/ || exit 1
@@ -1708,9 +1695,7 @@ if grep -Eq '\[ \][[:space:]]+0203_entity_search_indexes' <<< "$migration_state"
 fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance || exit 1
-docker compose "${compose_files[@]}" up -d --wait web || exit 1
-docker compose "${compose_files[@]}" up -d cron || exit 1
-docker compose "${compose_files[@]}" up -d caddy || exit 1
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 docker compose "${compose_files[@]}" restart caddy || exit 1
 
 # Deactivate (remove the same file flag in the recreated web container)
@@ -2282,7 +2267,7 @@ the new tag.
 
 Decision rule: exit 0 without a blocking finding. In the third-party images every finding at or above the threshold (default `high`, `IMAGE_SCAN_LEVEL`) blocks unless a valid exception applies or the finding is in its grace period. Grace period (#2705): a finding below `critical` with a published fix (Trivy reports a fixed version) whose identifier was published after the build of the scanned image (the finding's `PublishedDate` later than `created` of the image config) does not block until 14 days after the publication (`GRACE_DAYS`, valid through that UTC day). Such an image was built before the identifier was published, and a third-party image cannot be patched here; the period gives the upstream maintainer time to rebuild and us time to take over the new digest. During that time the finding is shown as `grace until YYYY-MM-DD` in the summary; after the end of the period it blocks with the suffix `grace period ended YYYY-MM-DD`. No grace period applies to findings at `critical`, findings without a fix or with an unclear fix status, identifiers already published at build time, and findings without a usable publication or build date (missing, without time zone, later than the scan, or a build date before 2000-01-01, `EARLIEST_BUILD_DATE`: `created` is set upstream, reproducible builds often carry a placeholder such as the Unix epoch there, and the summary reports such a date in a line `NOTE build date … likely a placeholder`); they block unless a valid exception applies. A valid exception takes precedence over the grace period. The app image has no grace period. In the app image every finding at or above the threshold with an available fix blocks; a finding without a fix (Trivy reports no fixed version and a no-fix status: `affected`, `will_not_fix`, `fix_deferred`, `end_of_life` or `under_investigation`) does not block but is counted and listed in the `UNFIXED` section; an unclear status (missing, unknown, or `fixed` without a fixed version) blocks and is marked `fix status unknown` in the `BLOCKING` list; the app image has no exceptions. Exit 1 on a blocking finding or an expired exception. Exit 2 if the check is incomplete: exceptions file unusable (see below), app image given without a valid digest, or not given at all in the release workflow (`--require-app-image`), failed local build of the app image, no third-party image in the compose file, failed index lookup or a mandatory platform not published, none of the requested platforms published for an image, Docker, Trivy, database or registry error, unusable output, wrong architecture, no `os-pkgs` result with at least one package (thanks to `--list-all-pkgs`, Trivy lists the packages even without findings), or no Go detection for `supercronic` or `caddy`. The threshold is `high` rather than `moderate` as for `npm audit`, because Trivy adopts the severities of the distributions and the NVD, and base images regularly carry open `MEDIUM` findings without an available fix. Findings with severity `UNKNOWN` are listed as unrated and do not block. Time-limited exceptions live in `scripts/image_scan_exceptions.json` with `vulnerability`, `image` (repository without tag/digest) and `package` (both required, so an entry never covers an id in every image at once), optionally `target` (the affected binary, e.g. `/usr/local/bin/gosu`; required for an entry to cover a finding outside the operating system packages, and it does not cover the same finding in another binary), plus `reason` and `expires` (`YYYY-MM-DD`, valid through that day, at most 90 days after the current UTC date). If `image` or `package` is missing or `expires` lies further ahead, the gate exits with 2; an exception is renewed shortly before it expires with a current reason, not made permanent in advance.
 
-The file `scripts/image_scan_exceptions.json` contains 45 time-limited exceptions for findings at or above `high` in the official third-party images. Of these, 30 concern the Go standard library in `/usr/local/bin/gosu` in the PostgreSQL image. This program drops privileges at startup; it does not contain the faulty parts of the library (checked for amd64 and arm64). Another 6 exceptions concern BusyBox in Redis, 3 for the `httpd` service from `busybox-extras-openrc` and 3 for field splitting in the `ash` shell (CVE-2026-38754). In Redis, `ash` only runs the entrypoint script and the healthcheck with a fixed command text, and clients only reach `redis-server`. PostgreSQL 18.7 on Alpine 3.25 includes the fixes for these two BusyBox findings, for OpenSSL, `libxml2` and Kerberos (CVE-2026-137717 in `krb5-libs`). The ClamAV image on Alpine 3.25 includes the fixes for the same BusyBox findings and OpenSSL. 9 exceptions concern CVE-2026-124747 in BusyBox, 3 each for PostgreSQL, Redis and ClamAV; there is no corrected build of any of the three images (as of 2026-12-26). The flaw is in the `wget` program when it resumes an FTP download. The start commands, start scripts and healthchecks of the three containers do not call `wget`; a search of all files for the name `wget` found no call in operation either. The search covered the PostgreSQL and Redis images for amd64 and arm64 and the ClamAV image, which exists only for amd64. PostgreSQL and Redis also cannot reach outside servers. ClamAV has outbound access and uses it to download its signatures (`freshclam`). Caddy has no exception: it is a program of the app image, compiled with a current Go and raised modules (`deploy/caddy/go.mod`, Refs #3593). There is no fix for the Go module `go-jose` major version 3; the report lists that finding (CVE-2026-116587) under `UNFIXED`. Only Caddy's ACME server passes outside input to the affected code, and no shipped Caddyfile enables it. With an own `acme_server` in the Caddyfile it would be reachable without authentication. The app image has no exception. All of them expire on 2027-01-15. 2027-01-15 is only the deadline of the release gate, not a fix: the third-party images of this state, pinned by digest in `docker-compose.prod.yml`, keep carrying the excepted findings until a later release brings new digests. From 2027-01-16 on, every complete run is red (exit 1; an incomplete one still ends with exit 2) as long as expired entries remain in the file, even if the respective finding no longer occurs – they must be renewed or, once the images are moved and the finding is gone, removed. Renewal happens in the exceptions file: a new `expires` at most 90 days after the current UTC date, `image` and `package` stay mandatory, `reason` states the current situation; entries whose finding is fixed are removed.
+The file `scripts/image_scan_exceptions.json` contains 45 time-limited exceptions for findings at or above `high` in the official third-party images. Of these, 30 concern the Go standard library in `/usr/local/bin/gosu` in the PostgreSQL image. This program drops privileges at startup. Another 6 exceptions concern BusyBox in Redis, 3 for the `httpd` service from `busybox-extras-openrc` and 3 for field splitting in the `ash` shell (CVE-2026-38754). In Redis, `ash` only runs the entrypoint script and the healthcheck with a fixed command text, and clients only reach `redis-server`. PostgreSQL 18.7 on Alpine 3.25 includes the fixes for these two BusyBox findings, for OpenSSL, `libxml2` and Kerberos (CVE-2026-137717 in `krb5-libs`). The ClamAV image on Alpine 3.25 includes the fixes for the same BusyBox findings and OpenSSL. 9 exceptions concern CVE-2026-124747 in BusyBox, 3 each for PostgreSQL, Redis and ClamAV; there is no corrected build of any of the three images (as of 2026-12-25). The flaw is in the `wget` program when it resumes an FTP download. In the amd64 images, the start commands, start scripts and healthchecks of the three containers do not call `wget`; a search of all files for the name `wget` found no call there either. The arm64 images of PostgreSQL and Redis were not searched, so for arm64 this is not shown; the ClamAV image exists only for amd64. PostgreSQL and Redis also cannot reach outside servers. ClamAV has outbound access and uses it to download its signatures (`freshclam`). Caddy has no exception: it is a program of the app image, compiled with a current Go and raised modules (`deploy/caddy/go.mod`, Refs #3593). There is no fix for the Go module `go-jose` major version 3; the report lists that finding (CVE-2026-116587) under `UNFIXED`. Only Caddy's ACME server passes outside input to the affected code, and no shipped Caddyfile enables it. With an own `acme_server` in the Caddyfile it would be reachable without authentication. The app image has no exception. All of them expire on 2027-01-15. 2027-01-15 is only the deadline of the release gate, not a fix: the third-party images of this state, pinned by digest in `docker-compose.prod.yml`, keep carrying the excepted findings until a later release brings new digests. From 2027-01-16 on, every complete run is red (exit 1; an incomplete one still ends with exit 2) as long as expired entries remain in the file, even if the respective finding no longer occurs – they must be renewed or, once the images are moved and the finding is gone, removed. Renewal happens in the exceptions file: a new `expires` at most 90 days after the current UTC date, `image` and `package` stay mandatory, `reason` states the current situation; entries whose finding is fixed are removed.
 
 Reports in the output directory: `image-scan-report.json` (Trivy version, scanner image, database state with its reference, time of the verdict, scan time, grace period in days under `grace_days`, per scan the role `app` or `third-party`, digest, architecture, build date of the image under `image_created`, for the third-party images with a build date before 2000-01-01 the note `build_date_note`, result, findings including their publication date and the applied exception with reason and expiry date, for the third-party images the findings in their grace period under `grace` with the end date `grace_until`, for the app image the findings without a fix under `unfixed`, Go binaries, coverage gaps, platforms not published), `image-scan-summary.txt` as a short version (per scan the line `blocking n, excepted n, grace n (not blocking), unfixed n (not blocking), below threshold n, unrated n`), and Trivy's raw output per scan.
 
@@ -3457,7 +3442,7 @@ EXTERNAL_ORIGIN=https://anlaufstelle.example.de
 - **Format:** scheme (`http`/`https`) + host + optional port. No path, no trailing slash, no query. An invalid value aborts startup, instead of surfacing in an already-sent email.
 - **Derivation:** If `ALLOWED_HOSTS` carries exactly **one** public hostname, `https://<host>` is derived from it (the same pattern as `OTP_WEBAUTHN_RP_ID`) — the normal case of "one domain behind Caddy" does not need the variable.
 - **Loopback doesn't count:** `localhost`, `127.0.0.1`, and `::1` are in `ALLOWED_HOSTS` only so the container healthcheck (`http://localhost:8000/health/`) doesn't get a `DisallowedHost` 400 — the bundled deploy templates therefore list them alongside the domain. They are disregarded for the derivation; they would never be a candidate as the basis of a token link anyway.
-- **Two typical causes if `web` never becomes healthy** (Refs #2077): either the loopback entry is missing from `ALLOWED_HOSTS` — the healthcheck then gets a `DisallowedHost` 400 — or `SECURE_REDIRECT_EXEMPT` is not in effect: otherwise `SECURE_SSL_REDIRECT=True` answers the healthcheck call `http://localhost:8000/health/` with a 301 to `https://`, and the healthcheck client cannot speak TLS locally. `web` then never turns healthy and a new `caddy` container (`condition: service_healthy`) never starts at all. Both halves are set in `settings/prod.py` and the `.env*.example` templates (#2077); on an older, hand-maintained `.env` they must be added. Other causes are a database error or a failed encryption round trip (the health endpoint then answers 503); the `web` logs give details. Quick check inside the container: `python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/health/').status)"` must return `200`, not 301 or 400.
+- **Two typical causes if `web` never becomes healthy** (Refs #2077): either the loopback entry is missing from `ALLOWED_HOSTS` — the healthcheck then gets a `DisallowedHost` 400 — or `SECURE_REDIRECT_EXEMPT` is not in effect: otherwise `SECURE_SSL_REDIRECT=True` answers the healthcheck call `http://localhost:8000/health/` with a 301 to `https://`, and the healthcheck client cannot speak TLS locally. `web` then never turns healthy and `caddy` (`condition: service_healthy`) never starts at all. Both halves are set in `settings/prod.py` and the `.env*.example` templates (#2077); on an older, hand-maintained `.env` they must be added. Other causes are a database error or a failed encryption round trip (the health endpoint then answers 503); the `web` logs give details. Quick check inside the container: `python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/health/').status)"` must return `200`, not 301 or 400.
 - **Fail-closed:** With several public hosts, a pure wildcard config, or only loopback entries, there is no unambiguous answer; prod then does not start, and names `EXTERNAL_ORIGIN` in the abort message. Deliberately no guessing: a wrongly guessed origin makes every token link unusable.
 - **The `ALLOWED_HOSTS` check itself was not tightened** — subdomain patterns remain allowed, they are now simply irrelevant for link construction.
 
@@ -3593,9 +3578,7 @@ docker compose "${compose_files[@]}" exec -T db sh -c \
 
 # 9. Migrations as a one-shot (usually a no-op) + start the stack (web AND cron) + health (§ 1.2/1.3)
 docker compose "${compose_files[@]}" run --rm --entrypoint=/app/docker-migrate.sh maintenance || exit 1
-docker compose "${compose_files[@]}" up -d --wait web || exit 1
-docker compose "${compose_files[@]}" up -d cron || exit 1
-docker compose "${compose_files[@]}" up -d caddy || exit 1
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 curl -sf https://$DOMAIN/health/ | python3 -m json.tool || exit 1
 
 # 10. Maintenance mode off. The working dump contains PLAINTEXT data — delete it
@@ -3631,10 +3614,8 @@ docker volume rm "$pg_volume" && docker volume create "$pg_volume"
 docker run --rm -v "$pg_volume":/to -v "$PWD/upgrade-work":/from alpine \
     tar xzf /from/pgdata-pre-upgrade.tar.gz -C /to
 
-# 3. Start the stack (order as in § 1.2) + health
-docker compose "${compose_files[@]}" up -d --wait web &&
-    docker compose "${compose_files[@]}" up -d cron &&
-    docker compose "${compose_files[@]}" up -d caddy
+# 3. Start the stack + health
+docker compose "${compose_files[@]}" up -d
 ```
 
 ### 13.3 Checks Before the Major Jump
@@ -3669,4 +3650,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-26 -->
-<!-- source-hash: 69e35e8cd0af368b2e259b93c0d12077c423fd31 -->
+<!-- source-hash: c512f3b6edd3cdb69a119ee38f8a1683d62c397f -->

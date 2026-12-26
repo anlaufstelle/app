@@ -8,7 +8,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- **Updates in neuer Reihenfolge ausführen** (#3593) — Caddy wird jetzt bei jedem Update mit ersetzt; deshalb zuerst `web` starten und warten, bis es gesund ist, dann `cron` und zuletzt `caddy`. Wer alles in einem Aufruf erneuert, ist bis dahin gar nicht erreichbar, auch nicht mit einer Fehlerseite, und wird `web` nicht gesund, startet der Proxy nicht; Befehle und Notgriff: [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
 - **Rückweg auf eine Version vor v0.99.17 nur mit deren Compose-Datei** (#3593) — Caddy steckt ab dieser Version im App-Image. Wer zurückgeht, checkt auch das Repository auf den alten Tag aus und erstellt `web`, `cron` und `caddy` neu; nur die Version in der `.env` zurückzusetzen genügt nicht, dann startet kein Proxy ([Ops-Runbook § 2.1](docs/ops-runbook.md#21-image-zuruecksetzen-ohne-db-rollback)).
 - **Gespeicherte Performance-Daten im Fehler-Tracker löschen** (#3442) — Ist `SENTRY_DSN` gesetzt, nach dem Update die im Tracker gespeicherten Performance-Daten (Transaktionen) löschen: Sie sind mit `SENTRY_DSN` ab Werk eingeschaltet, können Seiteninhalte enthalten und können auch bei `SENTRY_TRACES_SAMPLE_RATE=0` angekommen sein. Wer `SENTRY_DSN` nie gesetzt hat, hat keine Performance-Daten gesendet und muss nichts tun.
 
@@ -17,6 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Caddy mit korrigiertem Go** (#3593) — Der Reverse-Proxy wird mit Go 1.27.5 und aktualisierten Modulen selbst gebaut und läuft aus dem App-Image. Damit sind die fünf offenen Go-Lücken (CVE-2026-97044, -97048 bis -97050, -97053) in Caddy geschlossen; Zertifikate und Protokolle bleiben erhalten.
 - **Keine Seiteninhalte im Fehler-Tracker** (#3442) — Mit gesetztem `SENTRY_DSN` enthielten die Performance-Daten auch Inhalte der aufgerufenen Seite; jetzt gehen nur festgelegte technische Angaben hinaus, und `SENTRY_TRACES_SAMPLE_RATE=0` schaltet sie ganz ab. Was mit schon gesendeten Daten zu tun ist, steht unter „Erforderliche Betreiber-Aktionen“.
 - **Upload bei Ausfall des Virenscanners** (#3462) — Fällt der Virenscanner während der Prüfung aus oder liefert er kein eindeutiges Ergebnis, wird die Datei abgelehnt und der Ausfall im Audit-Log vermerkt. Bisher konnte sie als geprüft gespeichert werden; ein Fehler des Scanners erscheint nicht mehr als Virenfund.
+
+### Added
+
+- **Lizenztexte der Go-Programme im App-Image** (#3593) — Das App-Image enthält unter `/usr/share/licenses/` die Lizenztexte von Caddy und supercronic, von deren Go-Modulen und von Go selbst. Wie man sie ansieht, steht in [THIRDPARTY-LICENSES.md](THIRDPARTY-LICENSES.md#go-programs-in-the-app-image).
 
 ### Changed
 

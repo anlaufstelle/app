@@ -1813,23 +1813,18 @@ fi
 docker compose "${compose_files[@]}" run --rm \
     --entrypoint=/app/docker-migrate.sh maintenance || exit 1
 
-# 4. Restart web and wait until it is healthy, then cron (DB and Caddy keep running;
-#    until the application answers, Caddy shows an error page). If web does not become
-#    healthy, the block ends here; continue with ops runbook § 1.2, "Step 4 ends with an error".
-docker compose "${compose_files[@]}" up -d --wait web || exit 1
-docker compose "${compose_files[@]}" up -d cron || exit 1
+# 4. Restart the stack (web + cron + caddy, DB stays up; brief downtime)
+docker compose "${compose_files[@]}" up -d web cron caddy || exit 1
 
-# 5. Start Caddy from the new image and restart it so that a Caddyfile changed by the
-#    release takes effect (it is mounted as a single file; after the checkout, a
-#    container that was not recreated and caddy reload still see the old version).
-#    This interrupts access for a few seconds.
-docker compose "${compose_files[@]}" up -d caddy || exit 1
+# 5. Restart Caddy so that a Caddyfile changed by the release takes effect
+#    (it is mounted as a single file; after the checkout, up -d and caddy reload
+#    still see the old version). This briefly interrupts access.
 docker compose "${compose_files[@]}" restart caddy || exit 1
 ```
 
-`cron` is a separate service with application code from the same image. `up -d web` does not replace it: retention, audit and statistics jobs would keep running old code against the new database. Therefore do not schedule the update into the windows of the night jobs (backup 02:00, retention 03:00 through session cleanup 05:00; schedule: [ops runbook § 3](ops-runbook.md#3-cron-jobs)).
+`cron` is a separate service with application code from the same image. `up -d web caddy` does not replace it: retention, audit and statistics jobs would keep running old code against the new database. Therefore do not schedule the update into the windows of the night jobs (backup 02:00, retention 03:00 through session cleanup 05:00; schedule: [ops runbook § 3](ops-runbook.md#3-cron-jobs)).
 
-Afterwards check that `web`, `cron` and `caddy` use the same image (`caddy` does not with an own image in `compose.override.yml`), run a read-only maintenance smoke test and check the logs. The block builds the complete file set itself, so that the newly created `maintenance` container also honors a configured `compose.override.yml`:
+Afterwards check that `web` and `cron` run the same image, run a read-only maintenance smoke test and check the logs. The block builds the complete file set itself, so that the newly created `maintenance` container also honors a configured `compose.override.yml`:
 
 ```bash
 cd /opt/anlaufstelle
@@ -1845,9 +1840,9 @@ fi
 # Caddy runs with the release's Caddyfile (no output = identical; otherwise repeat step 5)
 docker compose "${compose_files[@]}" exec -T caddy cat /etc/caddy/Caddyfile | cmp - Caddyfile
 
-# Same image ID on all three lines
+# Same image ID on both lines
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
-  $(docker compose "${compose_files[@]}" ps -q web cron caddy)
+  $(docker compose "${compose_files[@]}" ps -q web cron)
 
 # Read-only, with the admin role (changes nothing)
 docker compose "${compose_files[@]}" run --rm maintenance check_db_roles
@@ -1886,19 +1881,15 @@ compose_files=(-f docker-compose.prod.yml)
 if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
     compose_files=()
 fi
-# 2. Recreate web, cron AND caddy (order as in 4.2: if web does not become
-#    healthy, cron and caddy stay as they are)
-docker compose "${compose_files[@]}" up -d --wait web &&
-    docker compose "${compose_files[@]}" up -d cron &&
-    docker compose "${compose_files[@]}" up -d caddy
+# 2. Recreate web, cron AND caddy
+docker compose "${compose_files[@]}" up -d web cron caddy
 
 # 2b. Restart Caddy so that the Caddyfile of the reset repository takes effect
 docker compose "${compose_files[@]}" restart caddy
 
-# 3. Check the same image ID for web, cron and caddy (with 0.99.16 or older caddy
-#    uses an image of its own)
+# 3. Check the same image ID for web and cron
 docker inspect --format '{{.Name}} {{.Config.Image}} {{.Image}}' \
-  $(docker compose "${compose_files[@]}" ps -q web cron caddy)
+  $(docker compose "${compose_files[@]}" ps -q web cron)
 
 # Restore the database backup of the previous version (if necessary)
 ```
@@ -2923,5 +2914,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: a2a0cd68363c06bd77b2ed9f7db529a0015af706 -->
+<!-- source-hash: cae64532baf777c6c5d3ad4fc1eb9a75b1d2aa1e -->
 <!-- translation-date: 2026-12-26 -->
