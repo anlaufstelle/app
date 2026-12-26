@@ -10,10 +10,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
-### Changed
-
-- **Angaben zu verborgenen Konten in Offline-Ansichten berichtigt** (#3665) — Der Eintrag zu v0.99.16 sagte zu viel zu: Ein verborgenes Konto kann offline in seltenen Fällen bis zum nächsten Abgleich oder Neuladen noch erscheinen. Das Admin-Handbuch nennt die Fälle und die Abhilfe: das Gerät mit Netz abgleichen und danach offene Offline-Seiten neu laden.
-
 ## [0.99.16] - 2026-12-26
 
 ### Erforderliche Betreiber-Aktionen
@@ -30,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Einrichtungsgrenze und Löschanträge in der Django-Administration** (#3359) — Bestehende Einstellungen, Schnellvorlagen und Zeitfilter behalten ihre Einrichtung; bisher überschrieb die Wahl einer anderen deren Einstellungen. Löschanträge lassen sich nur noch ansehen; bisher konnte dort aus einer Herabstufung eine Löschung werden oder eine gleichzeitige Entscheidung verloren gehen.
 - **Anmeldewarnungen bei Störungen und an der Zeitgrenze** (#3360) — Scheitert eine Prüfung des Alarmlaufs oder reißt die Datenbankverbindung ab, laufen die übrigen weiter und ihre Warnungen gehen hinaus; danach nennt der Lauf den ersten Fehler, auch wenn die Datenbank wegbleibt. Muss er auf eine Kontoänderung oder einen Protokolleintrag warten, zählt er alle Vorfälle ab ursprünglichem Beginn des Zeitfensters.
 - **Offline-Kopie nicht mehr verfügbarer Personen** (#3358) — Lehnt der Server die Mitnahme einer nicht mehr verfügbaren Person ab, entfernt die Anwendung deren Offline-Kopie sofort, solange keine nicht übertragenen Änderungen zu ihr warten. Widerrufene Personen verschwinden auch bei vollem Gerätespeicher, und eine offene Offline-Akte speichert eine in einem anderen Tab entfernte Person nicht erneut.
-- **Verborgene Konten in Offline-Ansichten** (#3330) — Ein verborgenes Konto, etwa nach der Hochstufung zur Systemadministration, erscheint offline bei Aufgaben und in der Konfliktanzeige nicht mehr, sobald das Gerät eine neuere Kontoliste vom Server gespeichert hat; offene Aufgabenlisten, Aufgabenformulare und Akten übernehmen das nach einem Abgleich. Bekannte Ausnahmen: Trifft nach einer Ablehnung der Einrichtungsdaten (HTTP 401, 404 oder 410) noch die Antwort auf eine frühere Personenanfrage ein, oder verliert ein Gerät ohne neue Kopie seit dem Update bei vollem Speicher oder nicht geladenem Offline-Schlüssel eine seiner Kopien, kann der Name bis zum nächsten erfolgreichen Abgleich wieder erscheinen, höchstens 48 Stunden. Bis zum Neuladen nennen das Konto eine schon geöffnete Konfliktansicht, ein nach einer Neuanmeldung offen gebliebenes Formular samt seiner Akte und ein nach einer Abmeldung offen gebliebenes Aufgabenformular. Ein abgeschaltetes Personenmodul gilt jetzt für alle Tabs. Nach einer Neuanmeldung speichern Offline-Akte, -Aufgabenliste und offline geöffnete Formulare nichts, der Text bleibt bis zur Leerlaufsperre stehen; nach dem Verwerfen holt das Gerät online sofort den Serverstand.
+- **Offline-Ansichten nennen verborgene Konten nicht** (#3330) — Offline-Ansichten und Konfliktanzeige nennen ein verborgenes Konto nicht mehr, auch in offenen Tabs und bei älteren, fehlenden oder späten Kopien; ein abgeschaltetes Personenmodul sperrt alle Tabs. Nach Neuanmeldung speichern Offline-Akte, -Aufgabenliste und Offline-Formulare nichts, der Text bleibt; Verworfenes zeigt online sofort den Serverstand.
 
 ### Added
 
