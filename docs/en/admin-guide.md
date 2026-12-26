@@ -1549,7 +1549,18 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 For field work (e.g. streetwork), Anlaufstelle offers a **secure offline mode** with **client-side** end-to-end encryption of all data cached on the device. Refs #573, #576.
 
-The offline record uses the person’s copy for task assignee names. The separate task creation form and the filter options use the facility copy. When you edit a task, the person’s copy can supply the options if the facility list is missing or empty. Old names may therefore remain visible after a role change. If the assignee matches the server task in the person’s copy, the account ID filter uses the visibility set by the server. For a different assignee or a local-only task, the filter uses the newer valid account list from the person’s copy or the facility copy. If the creation times match or cannot be compared, both lists must include the account. If only one list is valid, that list decides. Without a valid list, the account ID cannot match the task.
+**Account names in offline views** (#3330). The device keeps one shared, encrypted list of the accounts it may name on tasks. Every stored copy of a person or of the facility brings its own account list; the youngest one by server time applies. The task list, the task form, the conflict view and the tasks in the offline record follow this list. When an account becomes hidden, for example through promotion to system administration, they stop naming it as soon as the device has stored a newer list. An existing assignment stays in place without the name. Open task lists, task forms and offline records read the list again after a sync and when the tab is shown again.
+
+The account ID filter finds a task if the server marked the assigned account as visible. If a younger account list does not name the account, there is no match. For an assignment changed on the device and for local-only tasks, the account list alone decides. The list goes with sign-out, after 48 hours, and when the server refuses the facility copy with HTTP 401, 404 or 410. After that the device names no account on tasks until it stores a copy again.
+
+A hidden account can still appear in these cases:
+
+- **Late answer after a refusal:** If the answer to an earlier request for a person arrives after the facility copy was refused, its older account list applies until the next successful sync, for at most 48 hours.
+- **Device without the shared account list:** After the update to v0.99.16, the first newly stored copy creates the list. If a person’s copy is removed earlier, while the device storage is full or the offline key is not loaded, an older copy can name the account again until the next copy is stored, for at most 48 hours.
+- **Open form after a new sign-in:** If someone signs in again in another tab, an open form stays with its text and saves nothing. The task form, and the offline record around an open form, name the account until the page is reloaded.
+- **Author of a contact:** This name in the offline record comes from the person’s copy. It goes only when that copy is renewed.
+
+What helps: sync the device while it is online; a sync starts when the network connection returns. Then reload open offline pages, copying unsaved text first. You can renew a single person on their detail page with “Remove from offline cache” and “Take offline”; changes not yet transferred are kept. If the device storage is full, free some space first.
 
 #### Cryptographic Design
 
@@ -2899,5 +2910,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: 591857f395f15e4b53cc660bb5e0742cec72034d -->
-<!-- translation-date: 2026-12-24 -->
+<!-- source-hash: e4435e1dedb15452a36e747955bc0574e6581b70 -->
+<!-- translation-date: 2026-12-26 -->
