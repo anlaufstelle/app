@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Changed
+
+- **Angaben zu verborgenen Konten in Offline-Ansichten berichtigt** (#3665) — Der Eintrag zu v0.99.16 sagte zu viel zu: Ein verborgenes Konto kann offline in seltenen Fällen bis zum nächsten Abgleich oder Neuladen noch erscheinen. Das Admin-Handbuch nennt die Fälle und die Abhilfe: das Gerät mit Netz abgleichen und danach offene Offline-Seiten neu laden.
+
 ## [0.99.16] - 2026-12-26
 
 ### Erforderliche Betreiber-Aktionen
