@@ -21,7 +21,7 @@ Seed and offline bootstrap use the same runtime constant in `core.demo`. Every a
 The section “Offline task assignments” above, added for #3316, describes separate account lists from the person and facility snapshots. Since v0.99.16 this no longer applies. The device keeps one shared account list as its own encrypted row of the `facility` table (`offline-db.js`, `ROSTER_ROW_KEY`).
 
 - **Writing:** Every stored person or facility snapshot with an `assignable_users` list writes it, unless the stored list is younger by server time. The comparison uses microseconds; at an equal time the list stored last applies. An answer without a readable time can only shorten an existing list. Otherwise two lists are no longer intersected. An HTTP 304 leaves the list unchanged.
-- **Reading:** The offline record, the task list, the task form and the conflict view take assignee names only from this list (`offline-bundles.js`, `_currentRoster`). The task list, the task form and the offline record read it again after a sync and when the tab is shown again; the form keeps its draft.
+- **Reading:** The offline record, the task list, the task form and the conflict view take assignee names only from this list (`offline-bundles.js`, `_currentRoster`). The task list, the task form and the offline record read it again after a sync and when the tab is shown again; the form keeps its draft. The conflict view reads it when it opens.
 - **Account ID filter:** `assigned_to_visible` applies to the assignment delivered by the server. A younger account list can take visibility away but not grant it. For a changed assignment, a missing server value and local-only tasks, the account list decides.
 - **Removal:** The list goes with sign-out, with a facility snapshot refused by HTTP 401, 404 or 410, and after 48 hours. After that nobody can be named on tasks until a snapshot is stored again; older snapshots do not stand in.
 - **Device from a version without the shared list:** Until the first newly stored snapshot, the youngest list of the existing snapshots applies, at an equal time their intersection. Before a person snapshot is removed, the device turns this list into the shared one.
@@ -29,11 +29,12 @@ The section “Offline task assignments” above, added for #3316, describes sep
 Known limits (#3577, #3665):
 
 - If the answer to an earlier person request arrives after a refused facility snapshot, its older list fills the emptied one again until the next younger snapshot, for at most 48 hours.
-- On a device without the shared list, the list cannot be created while the storage is full or the key is not loaded. If the younger person snapshot is removed then, an older snapshot can name a hidden account again until the next snapshot is stored.
-- A form that stays open after a new sign-in does not read the list again. The task form, and the record around an open form, name a hidden account until the page is reloaded.
+- On a device without the shared list, the list cannot be created while the storage is full or the key is not loaded. If the younger person snapshot is removed then, an older snapshot can name a hidden account again until the next snapshot is stored. If the server refuses the facility snapshot while the storage is full, the `sharedRoster` mark is missing as well, and the lists of the person snapshots stay in effect.
+- A conflict view that is already open does not read the list again after a sync and names a hidden account until the page is reloaded (`conflict-resolver.js`, `load`). The conflict overview reads again only after a sync in another tab; after a sync in its own tab, a file exported there can still name the account (`conflict-list.js`, `exportNote`).
+- A form that stays open after a new sign-in does not read the list again. The task form, and the record around an open form, name a hidden account until the page is reloaded; the task form does so after a mere sign-out in another tab as well.
 - The list applies to task assignments. The name of a contact’s author (`created_by_display`) is part of the person snapshot and changes only with it.
 
 <!-- translation-source: docs/adr/022-offline-snapshot-keys.md -->
 <!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-26 -->
-<!-- source-hash: 219697c983c6549fe8d7e6b90800a1c9a7909c52 -->
+<!-- source-hash: c109d04919bc0b3d39b6a70aded620dd63876ba8 -->
