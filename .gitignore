@@ -13,6 +13,12 @@ htmlcov/
 coverage.xml
 coverage.json
 
+# Unit slices (make test-unit-slice): coverage data, log and progress of one slice
+/.coverage.[0-9]*
+/.coverage.slowest
+/unit-durations-*
+/unit-progress-*
+
 # Django
 *.sqlite3
 src/staticfiles/
