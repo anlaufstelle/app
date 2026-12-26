@@ -379,7 +379,7 @@ audit-js:
 # final stage) for the platforms the local builder supports (amd64 mandatory,
 # Refs #3379). Every run downloads the vulnerability database again; one older
 # than 12 hours, a failed build, an invalid APP_IMAGE, a scanner/database/
-# registry error or a coverage gap (OS packages, Go detection for supercronic):
+# registry error or a coverage gap (OS packages, Go detection for supercronic and Caddy):
 # exit 2; a finding at or above IMAGE_SCAN_LEVEL without a valid exception
 # (scripts/image_scan_exceptions.json): exit 1. In the app image a finding
 # without an available fix (no fixed version and a no-fix status) is listed as
@@ -397,7 +397,7 @@ scan-images:
 
 # One command for the whole supply chain (Refs #3379): the full image scan with the app image options
 # above, pip-audit, audit-js and a preview (grace periods and exceptions ending within 14 days, unrated
-# findings with a fix in the app image, newer supercronic and vendor images). Ends with one line per
+# findings with a fix in the app image, newer supercronic, Caddy and vendor images). Ends with one line per
 # part; a red part does not stop the others. ``scan-preview`` repeats only the preview over the last report.
 .PHONY: supply-chain scan-preview
 supply-chain:

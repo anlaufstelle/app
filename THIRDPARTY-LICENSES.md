@@ -99,6 +99,21 @@ Heroicons 2.0.18 and from the earlier 1.x outline set as inline SVG paths, some
 with adapted stroke widths. Both releases carry the same MIT license text and
 copyright notice (Refactoring UI Inc.).
 
+## Go Programs in the App Image
+
+The `Dockerfile` compiles two Go programs from their upstream source into the
+app image. `scripts/check_licenses.py` does not cover them, so they are
+documented here manually. Check the license again when raising a version.
+
+- `caddy` — Apache-2.0, <https://github.com/caddyserver/caddy>; version pinned
+  in `deploy/caddy/go.mod`, license checked at v2.11.9.
+  ([source](https://github.com/caddyserver/caddy/blob/v2.11.9/LICENSE))
+- `supercronic` — MIT, <https://github.com/aptible/supercronic>; version pinned
+  in the `Dockerfile`, license checked at v0.2.52.
+  ([source](https://github.com/aptible/supercronic/blob/v0.2.52/LICENSE.md))
+
+The Go modules compiled into the two programs are not inventoried here.
+
 ## Disallowed Categories
 
 Anything that is **not** on the allowlist fails the CI step. In particular:

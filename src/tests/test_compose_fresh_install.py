@@ -28,9 +28,9 @@ def test_compose_projects_have_distinct_explicit_names() -> None:
     assert _load(DEV_PATH)["name"] == "anlaufstelle-dev"
 
 
-def test_cron_disables_the_inherited_image_healthcheck() -> None:
-    cron = _load(PROD_PATH)["services"]["cron"]
-    assert cron["healthcheck"] == {"disable": True}
+@pytest.mark.parametrize("service", ["cron", "caddy"])
+def test_other_programs_of_the_app_image_disable_its_healthcheck(service: str) -> None:
+    assert _load(PROD_PATH)["services"][service]["healthcheck"] == {"disable": True}
 
 
 @pytest.mark.parametrize(("status", "expected_rc"), [("ok", 0), ("degraded", 0), ("error", 1)])
@@ -340,7 +340,7 @@ def test_compose_app_version_default_matches_published_tag() -> None:
 
     compose_text = PROD_PATH.read_text(encoding="utf-8")
     defaults = re.findall(r"\$\{APP_VERSION:-([^}]+)\}", compose_text)
-    assert defaults == [expected_tag] * 3
+    assert defaults == [expected_tag] * 4
 
 
 def test_prod_compose_explains_registry_lookup_at_each_image_line() -> None:
@@ -350,7 +350,7 @@ def test_prod_compose_explains_registry_lookup_at_each_image_line() -> None:
     image_line_indices = [
         index for index, line in enumerate(lines) if line.strip().startswith("image: ghcr.io/anlaufstelle/app:")
     ]
-    assert len(image_line_indices) == 3, image_line_indices
+    assert len(image_line_indices) == 4, image_line_indices
     for index in image_line_indices:
         preceding_line = lines[index - 1].strip()
         assert preceding_line.startswith("#"), lines[max(0, index - 3) : index]

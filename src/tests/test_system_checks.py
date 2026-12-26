@@ -95,8 +95,8 @@ class TestTrustedProxyCidrsCheck:
     Der Check zieht den Fehler in den Start der Anwendung vor.
 
     Er ist nur dann etwas wert, wenn er **genau das** ablehnt, was Caddy
-    ablehnt. Beide Korpora unten sind am gepinnten Image nachgemessen
-    (``caddy:2-alpine``, v2.11.4, Digest aus ``docker-compose.prod.yml``):
+    ablehnt. Beide Korpora unten sind am damals gepinnten Herstellerimage
+    nachgemessen (``caddy:2-alpine``, v2.11.4; seit #3593 laeuft Caddy aus dem App-Image):
     jeder Wert einmal als ``TRUSTED_PROXY_CIDRS`` in den globalen
     ``servers``-Block gesetzt und mit ``caddy validate --config Caddyfile
     --adapter caddyfile`` geprueft. Caddy parst jeden Eintrag ueber Gos

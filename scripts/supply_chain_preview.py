@@ -9,7 +9,8 @@ change that judgement or can be fixed already (Refs #3379):
   included),
 * findings of the app image without a severity that already have a fix: they do not block yet, but
   may as soon as the database rates them,
-* a newer supercronic release than the pin in the ``Dockerfile``, which Dependabot does not know,
+* newer releases of the programs compiled in the ``Dockerfile``, which Dependabot does not know:
+  supercronic (pin in the ``Dockerfile``) and Caddy (pin in ``deploy/caddy/go.mod``),
 * newer vendor builds of the pinned images, with the Dependabot branch that proposes them. A fully
   specified tag (``18.7-alpine3.25``) never moves to the next version, so its rolling tag
   (``18-alpine``) is compared as well. The branches are read from this clone as of the last
@@ -43,10 +44,13 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_REPORT = Path.home() / ".cache" / "anlaufstelle-image-scan" / "image-scan-report.json"
 DEFAULT_DAYS = 14
 SUPERCRONIC_LATEST_URL = "https://api.github.com/repos/aptible/supercronic/releases/latest"
+CADDY_LATEST_URL = "https://api.github.com/repos/caddyserver/caddy/releases/latest"
+CADDY_GO_MOD = "deploy/caddy/go.mod"
 TIMEOUT_SECONDS = 30
 # Files with digest pins, besides the compose file and the scanner image of scan_images.py.
 DOCKERFILES = ("Dockerfile", "deploy/postgres/Dockerfile")
 SUPERCRONIC_PIN_RE = re.compile(r"^ENV SUPERCRONIC_VERSION=(\S+)$", re.MULTILINE)
+CADDY_PIN_RE = re.compile(r"^require github\.com/caddyserver/caddy/v2 (\S+)$", re.MULTILINE)
 FROM_RE = re.compile(r"^FROM\s+(?:--\S+\s+)*(?P<ref>\S+@sha256:[0-9a-f]{64})", re.MULTILINE)
 FULL_TAG_RE = re.compile(r"^(?P<line>\d+(?:\.\d+)*)\.\d+(?P<variant>-[a-z]+)\d+(?:\.\d+)*$")
 
@@ -140,36 +144,59 @@ def unrated_app_findings(report: dict) -> list[str]:
     ]
 
 
-def pinned_supercronic() -> str:
+def _pin(path: str, pattern: re.Pattern[str], what: str) -> str:
     try:
-        match = SUPERCRONIC_PIN_RE.search((ROOT / "Dockerfile").read_text(encoding="utf-8"))
+        match = pattern.search((ROOT / path).read_text(encoding="utf-8"))
     except OSError as exc:
-        raise NotCheckableError(f"supercronic version in the Dockerfile ({exc})") from exc
+        raise NotCheckableError(f"{what} ({exc})") from exc
     if match is None:
-        raise NotCheckableError("supercronic version in the Dockerfile (no SUPERCRONIC_VERSION)")
+        raise NotCheckableError(f"{what} (no version pinned)")
     return match.group(1)
 
 
-def latest_supercronic() -> str:
-    request = urllib.request.Request(SUPERCRONIC_LATEST_URL, headers={"Accept": "application/vnd.github+json"})  # noqa: S310
+def pinned_supercronic() -> str:
+    return _pin("Dockerfile", SUPERCRONIC_PIN_RE, "supercronic version in the Dockerfile")
+
+
+def pinned_caddy() -> str:
+    return _pin(CADDY_GO_MOD, CADDY_PIN_RE, f"Caddy version in {CADDY_GO_MOD}")
+
+
+def _latest_release(url: str, name: str) -> str:
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})  # noqa: S310
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # noqa: S310
             return str(json.load(response)["tag_name"])
     except (OSError, ValueError, KeyError, TypeError) as exc:  # URLError and timeouts are OSError
-        raise NotCheckableError(f"supercronic releases ({exc})") from exc
+        raise NotCheckableError(f"{name} releases ({exc})") from exc
 
 
-def _version(tag: str) -> tuple[int, ...]:
+def latest_supercronic() -> str:
+    return _latest_release(SUPERCRONIC_LATEST_URL, "supercronic")
+
+
+def latest_caddy() -> str:
+    return _latest_release(CADDY_LATEST_URL, "Caddy")
+
+
+def _version(tag: str, name: str) -> tuple[int, ...]:
     if re.fullmatch(r"v\d+(\.\d+)+", tag) is None:
-        raise NotCheckableError(f"supercronic releases (version {tag!r} is not of the form v1.2.3)")
+        raise NotCheckableError(f"{name} releases (version {tag!r} is not of the form v1.2.3)")
     return tuple(int(part) for part in tag[1:].split("."))
 
 
 def newer_supercronic() -> list[str]:
     pinned, latest = pinned_supercronic(), latest_supercronic()
-    if _version(latest) <= _version(pinned):
+    if _version(latest, "supercronic") <= _version(pinned, "supercronic"):
         return []
     return [f"supercronic {latest} is available, pinned is {pinned}; raise version and checksum in the Dockerfile"]
+
+
+def newer_caddy() -> list[str]:
+    pinned, latest = pinned_caddy(), latest_caddy()
+    if _version(latest, "Caddy") <= _version(pinned, "Caddy"):
+        return []
+    return [f"Caddy {latest} is available, pinned is {pinned}; raise it in {CADDY_GO_MOD} (steps in the Dockerfile)"]
 
 
 def pinned_images() -> list[str]:
@@ -311,6 +338,7 @@ def main(argv: list[str] | None = None) -> int:
     if not unusable:
         section("Unrated findings with a fix in the app image", lambda: unrated_app_findings(report))
     section("supercronic", newer_supercronic)
+    section("Caddy", newer_caddy)
     section("Pinned vendor images", lambda: newer_vendor_images(not_checkable))
     print(f"Preview: {len(notices)} notice(s)" + (f", {len(gaps)} check(s) NOT CHECKABLE" if gaps else ""))
     return 2 if gaps else 0

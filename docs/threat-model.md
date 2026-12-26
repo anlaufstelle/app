@@ -82,6 +82,8 @@ TB4│        ↕ INSTREAM via TCP (internal-Netz)              │
    └─ ClamAV (Datei-Scan, fail-closed) ─────────────────────┘
 ```
 
+Caddy läuft aus dem App-Image, in einem eigenen Container (Refs #3593). Der Dienst startet als root, hat aber nur `NET_BIND_SERVICE`, `no-new-privileges` und ein schreibgeschütztes Dateisystem; er bekommt keine Zugangsdaten und erreicht das Netz `internal` mit Datenbank und Redis nicht. Ein übernommener Caddy-Container enthielte neben Caddy auch Python und den öffentlichen Anwendungscode, aber keine Geheimnisse der Anwendung. Das Programm trägt keine File-Capability; in `web`, `cron` und `maintenance` bringt es deshalb keine zusätzlichen Rechte.
+
 Rate-Limits setzt die Anwendung (`django-ratelimit`), nicht Caddy: das mitgelieferte [`Caddyfile`](../Caddyfile) enthält den Rate-Limit-Block nur auskommentiert, er bräuchte das Plugin `caddy-ratelimit`.
 
 ClamAV hängt außer am `internal`-Netz am eigenen Netz `clamav-egress` (`internal: false`), damit `freshclam` Signaturen per DNS/HTTPS aus dem Internet laden kann; das Netz verbindet keinen weiteren App-Service ([`docker-compose.prod.yml`](../docker-compose.prod.yml)). Der Scanner sieht jeden Upload im Klartext — TB4 hat damit eine zweite, ausgehende Seite (Zeile **I** in der TB4-Tabelle).

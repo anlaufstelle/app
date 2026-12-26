@@ -72,3 +72,7 @@ Die Live-Demo wird unter `demo.anlaufstelle.app` betrieben. Die Domain `anlaufst
 ## Nachtrag 2026-10-06: Abschnittsbezüge und interne Deployment-Dokumentation (Refs #2500)
 
 Die Nummern §163/§247/§928/§1009 des ursprünglichen Texts sind keine stabilen Abschnittsbezüge. Maßgeblich sind `docs/fachkonzept-anlaufstelle.md`, „Produktvision & Positionierung“, „Zielgruppen“ und die Deployment-/Selfhosting-Anforderungen; die konkrete Implementierung steht in `docker-compose.prod.yml` und den Caddy-Dateien. Die begleitende Deployment-Dokumentation heißt `docs/dev/dev-deployment.md` (dev-only) und wird nicht mit dem öffentlichen Release ausgeliefert. Öffentlich gelten [docs/ops-runbook.md](../ops-runbook.md), „Deployment“, und [docs/admin-guide.md](../admin-guide.md), „Erstinstallation“.
+
+## Nachtrag 2026-12-26: Caddy aus dem App-Image (Refs #3593)
+
+Der Dienst `caddy` startet in allen Stacks aus dem App-Image statt aus `caddy:2-alpine`. Das Herstellerimage trug bekannte Lücken der Go-Standardbibliothek, und ein korrigiertes gab es nicht. Caddy wird deshalb in einer eigenen Stufe des `Dockerfile` gebaut, mit aktuellem Go und den in `deploy/caddy/go.mod` festgelegten Modulen. Topologie, Volumes, Ports und Caddy-Dateien bleiben gleich. Ein eigenes Image wurde verworfen: Es bräuchte ein weiteres Paket in der Registry, und sein Digest stünde erst nach der Veröffentlichung fest. Folge: Eine App-Version vor v0.99.17 enthält kein Caddy; ein Rückweg dorthin braucht auch die Compose-Datei des alten Tags.

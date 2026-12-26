@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import io
 import json
 import re
 import subprocess  # noqa: S404
@@ -67,6 +68,7 @@ def preview(monkeypatch):
     pinned |= {rolling: digest for ref, digest in pinned.items() if (rolling := module.rolling_tag(ref))}
     monkeypatch.setattr(module, "tag_digest", lambda ref: pinned[ref])
     monkeypatch.setattr(module, "latest_supercronic", lambda: module.pinned_supercronic())
+    monkeypatch.setattr(module, "latest_caddy", lambda: module.pinned_caddy())
     monkeypatch.setattr(module, "dependabot_branches_with", lambda digest: [])
     module.test_digests = pinned
     return module
@@ -186,6 +188,7 @@ class TestSupercronic:
             code, out = _run(preview, tmp_path, capsys, _report())
             assert code == 2
             assert "not checkable: supercronic version in the Dockerfile" in out
+            assert "not checkable: Caddy version in deploy/caddy/go.mod" in out
 
     def test_network_error_is_not_checkable(self, tmp_path, capsys, monkeypatch):
         module = _load(PREVIEW, "supply_chain_preview_network")
@@ -198,7 +201,34 @@ class TestSupercronic:
         code, out = _run(module, tmp_path, capsys, _report())
         assert code == 2
         assert "not checkable: supercronic releases" in out
-        assert out.splitlines()[-1] == "Preview: 0 notice(s), 1 check(s) NOT CHECKABLE"
+        assert "not checkable: Caddy releases" in out
+        assert out.splitlines()[-1] == "Preview: 0 notice(s), 2 check(s) NOT CHECKABLE"
+
+
+class TestCaddy:
+    @pytest.mark.parametrize(("latest", "newer"), [("v2.11.9", False), ("v2.11.10", True), ("v2.9.0", False)])
+    def test_newer_version_than_the_pin_is_named(self, preview, tmp_path, capsys, monkeypatch, latest, newer):
+        monkeypatch.setattr(preview, "pinned_caddy", lambda: "v2.11.9")
+        monkeypatch.setattr(preview, "latest_caddy", lambda: latest)
+        code, out = _run(preview, tmp_path, capsys, _report())
+        assert code == 0
+        assert (f"Caddy {latest} is available, pinned is v2.11.9" in out) is newer
+
+    def test_pin_is_read_from_the_module_file(self, preview):
+        module_file = (REPO_ROOT / "deploy" / "caddy" / "go.mod").read_text(encoding="utf-8")
+        assert f"\nrequire github.com/caddyserver/caddy/v2 {preview.pinned_caddy()}\n" in module_file
+
+    def test_latest_release_is_asked_at_the_project(self, tmp_path, monkeypatch):
+        module = _load(PREVIEW, "supply_chain_preview_caddy")
+        asked = []
+
+        def answer(request, timeout):
+            asked.append(request.full_url)
+            return io.BytesIO(b'{"tag_name": "v2.11.10"}')
+
+        monkeypatch.setattr(module.urllib.request, "urlopen", answer)
+        assert module.latest_caddy() == "v2.11.10"
+        assert asked == ["https://api.github.com/repos/caddyserver/caddy/releases/latest"]
 
 
 class TestVendorImages:
@@ -211,7 +241,7 @@ class TestVendorImages:
 
     def test_pinned_images_cover_compose_dockerfiles_and_the_scanner(self, preview):
         repositories = {ref.split(":")[0] for ref in preview.pinned_images()}
-        expected = {"postgres", "redis", "clamav/clamav", "caddy", "python", "node", "golang", "aquasec/trivy"}
+        expected = {"postgres", "redis", "clamav/clamav", "python", "node", "golang", "aquasec/trivy"}
         assert repositories == expected
 
     def test_newer_build_names_the_dependabot_state(self, preview, tmp_path, capsys, monkeypatch):
@@ -262,7 +292,7 @@ class TestVendorImages:
         answered = preview.tag_digest
 
         def lookup(ref):
-            if ref.startswith("caddy"):
+            if ref.startswith("clamav/"):
                 raise preview.NotCheckableError("registry timeout")
             return answered(ref)
 

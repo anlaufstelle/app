@@ -17,6 +17,10 @@ Backup codes are purpose-separated 96-bit HMAC prefixes derived from `SECRET_KEY
 
 The endpoint guard recursively walks the active URL resolver at runtime for POST, PUT, PATCH and DELETE, including admin/WebAuthn routes, inherited handlers, form views and functions using `require_POST`/`require_http_methods`. It recognizes common declaration forms (inherited handlers, form views, method filters and project limit wrappers), applying fail-closed checks within those forms. Only effective handler/dispatch bindings with verifiable evidence from `core.utils.ratelimit`, a finite matching blocking limit (`block=True`), or a proven method filter pass. Within recognized declaration forms, shadowed parent dispatches, copied attributes, custom dispatches/instance bindings and dynamic rates without a proven outer limit or method filter fail. Exceptions check URL name, POST method and known target class or function: `logout` (`CustomLogoutView.post`, session termination including quick exit), `admin:logout` (`AdminSite.logout`, admin logout) and `core:client_rename_warning` (`ClientRenameWarningView.post`, read-only warning). Login, password and recovery forms share mutation budgets. Both passkey begin paths use 60/h before parsing (registration per user, authentication per user or IP). Configuration POSTs and password changes use 60/h per user; admin routes use 60/h per URL and user or IP and admin login 5/min per IP plus 10/h per normalized username across mutations. Caddy has no edge rate limit: resource consumption before application checks remains possible. The guard requires review of custom auth-mixin check hooks in `LoginRequiredMixin`, `PermissionRequiredMixin` and `UserPassesTestMixin` that run before throttling. The `logout` and `core:client_rename_warning` exceptions require calling `as_view()` without arguments. It excludes dispatches replaced via `as_view(...)`. The guard checks imported bindings and configured limits, not load capacity, GET-write semantics or later binding changes. Installed Django-admin/Unfold templates are included in markup guards with specific justified exceptions; the CSRF guard also covers package Python. The inline/Alpine guard scans project templates only.
 
+## Reverse proxy from the app image
+
+Caddy runs from the app image in a container of its own (Refs #3593). The service starts as root but holds only `NET_BIND_SERVICE`, with `no-new-privileges` and a read-only file system; it receives no credentials and cannot reach the `internal` network with the database and Redis. A compromised Caddy container would also hold Python and the public application code, but no secrets of the application. The program carries no file capability, so it adds no rights to `web`, `cron` and `maintenance`.
+
 ## Remaining plaintext and standard fields
 
 Person/case/episode/task standard fields are encrypted according to field configuration; all shipped packages enable encryption for these fields. Pseudonyms, titles, goal descriptions, reasons and unencrypted event notes remain plaintext. Online guidance asks users to keep person pseudonyms and case/episode/task titles short, without real names or GDPR Art. 9 data. It is no content validator. Event-only free-text review provides no blanket assurance about sensitive text.
@@ -51,5 +55,5 @@ Quick exit and the opt-in privacy screen apply while the facility has shoulder-s
 
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: 83505af74a3d4a6e999a4a2df48ac55c12e8c57a -->
-<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 9f75c793ec2207c31f56b10d709157d5c979c83b -->
+<!-- translation-date: 2026-12-26 -->

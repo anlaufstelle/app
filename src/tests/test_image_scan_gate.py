@@ -6,8 +6,8 @@ pinned in ``docker-compose.prod.yml``. Every test puts a stub ``docker`` on
 ``PATH``; nothing is pulled or scanned for real.
 
 A check that could not be completed (missing digest, scanner, database or
-registry error, unusable scanner output, missing Go detection for the embedded
-supercronic) exits with code 2 and never looks like a clean result.
+registry error, unusable scanner output, missing Go detection for supercronic or
+Caddy in the app image) exits with code 2 and never looks like a clean result.
 """
 
 from __future__ import annotations
@@ -32,6 +32,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts" / "scan_images.py"
 COMPOSE = REPO_ROOT / "docker-compose.prod.yml"
 APP = "ghcr.io/anlaufstelle/app@sha256:" + "a" * 64
+# Go programs compiled into the app image, each with one of its modules.
+APP_PROGRAMS = {
+    "usr/local/bin/supercronic": "github.com/robfig/cron/v3",
+    "usr/local/bin/caddy": "github.com/caddyserver/caddy/v2",
+}
 TRIVY = "aquasec/trivy@sha256:" + "b" * 64
 PLATFORMS = ("linux/amd64", "linux/arm64")
 # Exceptions may run at most 90 days; fixtures expire well inside that window.
@@ -183,7 +188,7 @@ def _vuln(
 
 
 def _report(
-    ref: str, platform: str, *, vulns=(), go: bool = True, arch: str | None = None, created: str | None = None
+    ref: str, platform: str, *, vulns=(), go=tuple(APP_PROGRAMS), arch: str | None = None, created: str | None = None
 ) -> str:
     results = [
         {
@@ -194,18 +199,19 @@ def _report(
             "Vulnerabilities": list(vulns),
         }
     ]
-    if go and ref == APP:
-        results.append(
+    if ref == APP:
+        results += [
             {
-                "Target": "usr/local/bin/supercronic",
+                "Target": program,
                 "Class": "lang-pkgs",
                 "Type": "gobinary",
                 "Packages": [
-                    {"Name": "github.com/robfig/cron/v3", "Version": "v3.0.1"},
+                    {"Name": APP_PROGRAMS[program], "Version": "v3.0.1"},
                     {"Name": "stdlib", "Version": "v1.24.4"},
                 ],
             }
-        )
+            for program in go
+        ]
     return json.dumps(
         {
             "SchemaVersion": 2,
@@ -301,7 +307,7 @@ class TestCoverage:
         assert result.returncode == 0, result.stdout + result.stderr
         expected = sorted((ref, p) for ref in [APP, *_compose_images()] for p in PLATFORMS)
         assert _scan_calls(calls) == expected
-        assert len(_compose_images()) == 4
+        assert len(_compose_images()) == 3
         assert all(TRIVY in c for c in calls if c[0] == "run"), "every scanner call runs the pinned image"
 
     def test_report_records_tool_db_time_digest_architecture_and_role(self, tmp_path):
@@ -334,13 +340,23 @@ class TestCoverage:
         assert "github.com/robfig/cron/v3@v3.0.1" in go and "stdlib@v1.24.4" in go
         assert "usr/local/bin/supercronic" in (out / "image-scan-summary.txt").read_text()
 
-    def test_missing_go_detection_is_a_visible_coverage_gap(self, tmp_path):
-        scans = {f"{APP}|linux/arm64": _report(APP, "linux/arm64", go=False)}
+    def test_caddy_and_its_go_modules_are_listed(self, tmp_path):
+        result, _, out = _run(tmp_path)
+        assert result.returncode == 0, result.stderr
+        report = json.loads((out / "image-scan-report.json").read_text())
+        app = next(s for s in report["scans"] if s["reference"] == APP)
+        go = app["go_binaries"]["usr/local/bin/caddy"]
+        assert "github.com/caddyserver/caddy/v2@v3.0.1" in go and "stdlib@v1.24.4" in go
+
+    @pytest.mark.parametrize("missing", ["usr/local/bin/supercronic", "usr/local/bin/caddy"])
+    def test_missing_go_detection_is_a_visible_coverage_gap(self, tmp_path, missing):
+        found = [program for program in APP_PROGRAMS if program != missing]
+        scans = {f"{APP}|linux/arm64": _report(APP, "linux/arm64", go=found)}
         result, _, out = _run(tmp_path, scans=scans)
         assert result.returncode == 2
         report = json.loads((out / "image-scan-report.json").read_text())
         gap = next(s for s in report["scans"] if s["reference"] == APP and s["platform"] == "linux/arm64")
-        assert "usr/local/bin/supercronic" in " ".join(gap["coverage_gaps"])
+        assert gap["coverage_gaps"] == [f"/{missing}: no Go binary detected"]
         assert report["result"] == "incomplete"
         assert "COVERAGE GAP" in (out / "image-scan-summary.txt").read_text()
 
@@ -486,7 +502,7 @@ class TestUnfixedFindingsInTheAppImage:
         assert "unfixed 0 (not blocking)" in third
 
     def test_incomplete_scan_with_unfixed_findings_stays_exit_2(self, tmp_path):
-        scans = {f"{APP}|linux/amd64": _report(APP, "linux/amd64", vulns=[_vuln("HIGH", fixed="")], go=False)}
+        scans = {f"{APP}|linux/amd64": _report(APP, "linux/amd64", vulns=[_vuln("HIGH", fixed="")], go=())}
         result, _, out = _run(tmp_path, scans=scans)
         assert result.returncode == 2, result.stdout + result.stderr
         assert json.loads((out / "image-scan-report.json").read_text())["result"] == "incomplete"
@@ -1213,7 +1229,7 @@ def _third_party_ref() -> str:
 
 
 def _other_third_party_ref() -> str:
-    return next(ref for ref in _compose_images() if ref.startswith("caddy"))
+    return next(ref for ref in _compose_images() if ref.startswith("redis"))
 
 
 def _fresh(severity: str = "HIGH", **kwargs) -> dict:

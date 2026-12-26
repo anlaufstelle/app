@@ -2,9 +2,9 @@
 """Vulnerability gate for the app image and the production third-party images.
 
 The dependency gates check the Python and npm lock files. The shipped images
-carry more: Debian packages of the app image, the embedded supercronic binary
-(a Go program with its own modules) and the third-party images of
-``docker-compose.prod.yml`` (PostgreSQL, Redis, ClamAV, Caddy). This script
+carry more: Debian packages of the app image, the programs supercronic and
+Caddy compiled into it (Go, each with its own modules) and the third-party
+images of ``docker-compose.prod.yml`` (PostgreSQL, Redis, ClamAV). This script
 scans all of them with Trivy and decides on the result.
 
 How it scans
@@ -100,9 +100,9 @@ Decision rule
   image not pinned, no third-party image in the compose file, failed index lookup or a
   mandatory platform not published, docker/Trivy, database or registry error,
   unusable scanner output, wrong architecture, no ``os-pkgs`` result with at
-  least one package, or no Go detection for
-  ``/usr/local/bin/supercronic`` in the app image. A coverage gap is never a
-  clean result.
+  least one package, or no Go detection for ``/usr/local/bin/supercronic`` or
+  ``/usr/local/bin/caddy`` in the app image. A coverage gap is never a clean
+  result.
 * Findings with severity ``UNKNOWN`` are listed as unrated and do not block.
 * The summary line of every scan reads ``blocking n, excepted n, grace n (not
   blocking), unfixed n (not blocking), below threshold n, unrated n``; the JSON
@@ -205,7 +205,8 @@ REPORT_JSON = "image-scan-report.json"
 REPORT_TEXT = "image-scan-summary.txt"
 COMMIT_RE = re.compile(r"[0-9a-f]{40}")
 SEVERITIES = ("low", "medium", "high", "critical")
-SUPERCRONIC = "usr/local/bin/supercronic"
+# Go programs compiled in the Dockerfile; a report without one of them is incomplete.
+APP_GO_PROGRAMS = ("usr/local/bin/supercronic", "usr/local/bin/caddy")
 # Trivy ``Status`` values that state there is no fixed version (yet). Only
 # together with an absent or empty ``FixedVersion`` does an app finding count as
 # unfixed; anything else is not trusted and blocks.
@@ -534,11 +535,12 @@ def analyse(raw: str, ref: str, role: str, platform: str) -> dict:
                 }
             )
     if role == "app":
-        supercronic = next((t for t in go_binaries if t.lstrip("/") == SUPERCRONIC), None)
-        if supercronic is None:
-            gaps.append(f"/{SUPERCRONIC}: no Go binary detected")
-        elif not go_binaries[supercronic]:
-            gaps.append(f"/{SUPERCRONIC}: Go binary detected without modules")
+        for program in APP_GO_PROGRAMS:
+            target = next((t for t in go_binaries if t.lstrip("/") == program), None)
+            if target is None:
+                gaps.append(f"/{program}: no Go binary detected")
+            elif not go_binaries[target]:
+                gaps.append(f"/{program}: Go binary detected without modules")
     created = (data["Metadata"].get("ImageConfig") or {}).get("created")
     return {"findings": findings, "go_binaries": go_binaries, "coverage_gaps": gaps, "image_created": created}
 

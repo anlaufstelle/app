@@ -21,7 +21,27 @@ RUN wget -q -O /tmp/supercronic.tar.gz "https://codeload.github.com/aptible/supe
     && CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
         go build -trimpath -ldflags "-X main.Version=${SUPERCRONIC_VERSION}" -o /out/supercronic .
 
-# Stage 2: Build Python wheels
+# Stage 2: Compile Caddy, the reverse proxy of the ``caddy`` service (Refs #3593)
+# The vendor image carries the Go standard library and the modules of its release day.
+# ``deploy/caddy`` is the same small main module the vendor builds its releases from. go.mod
+# names every version, go.sum the checksum of every module; ``-mod=readonly`` stops the build
+# instead of choosing or adding one. Tags and flags are those of the vendor. As a module
+# Caddy shows its version (``caddy version``) and the image scan finds its advisories.
+# The program gets no file capability: every service of this image can start it, and it must
+# not bring a right into one that has none. ``caddy`` gets its right in the compose file.
+# To raise it, in deploy/caddy with the Go version of the stage:
+#   go get github.com/caddyserver/caddy/v2@<version> && go mod tidy
+# Modules raised above the version Caddy asks for (golang.org/x/net, klauspost/compress)
+# stay raised. The ``go`` line in go.mod names the oldest compiler that may build it.
+FROM --platform=${BUILDPLATFORM:-linux} golang:1.27.5-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS caddy
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+COPY deploy/caddy/go.mod deploy/caddy/go.sum deploy/caddy/main.go ./
+RUN CGO_ENABLED=0 GOOS="$TARGETOS" GOARCH="$TARGETARCH" \
+        go build -mod=readonly -trimpath -tags nobadger,nomysql,nopgx -ldflags "-s -w" -o /out/caddy .
+
+# Stage 3: Build Python wheels
 # Base-Images per Digest gepinnt (Refs #1373): der Tag bleibt lesbar, der
 # @sha256 friert die Manifest-Liste (multi-arch) ein — ein umgehaengtes Tag
 # (Index-/Registry-MITM) kann so keinen anderen Inhalt unterschieben.
@@ -34,7 +54,7 @@ COPY requirements.txt .
 # Hier — am Download/Wheel-Bau — sitzt die Integritaetsgarantie der App-Deps.
 RUN pip wheel --no-cache-dir --require-hashes --wheel-dir /build/wheels -r requirements.txt
 
-# Stage 3: Compile Tailwind CSS
+# Stage 4: Compile Tailwind CSS
 FROM node:26-alpine@sha256:233761595746769ebfdb6090f44fc7cdf818ae0ce62d2b37e0367723b9823e36 AS node
 WORKDIR /build
 COPY package.json package-lock.json tailwind.config.js ./
@@ -47,7 +67,7 @@ COPY src/static/js/ src/static/js/
 COPY src/static/css/input.css src/static/css/input.css
 RUN npm ci && npx @tailwindcss/cli -i src/static/css/input.css -o src/static/css/styles.css --minify
 
-# Stage 4: Runtime
+# Stage 5: Runtime
 FROM python:3.15-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928 AS final
 
 # WeasyPrint + libmagic (file-upload magic-bytes validation, Refs #610) system dependencies
@@ -87,6 +107,9 @@ RUN pip install --no-cache-dir --no-index --no-deps /tmp/wheels/* && rm -rf /tmp
 # 16 MB of dead weight, but a second image would cost more in operation and
 # release work than the space is worth (Refs #794).
 COPY --from=supercronic /out/supercronic /usr/local/bin/supercronic
+
+# Only the ``caddy`` service starts Caddy, about 50 MB, for the same reason in this image (Refs #3593).
+COPY --from=caddy /out/caddy /usr/local/bin/caddy
 
 # Copy application code
 COPY src/ ./

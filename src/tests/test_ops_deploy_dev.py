@@ -89,15 +89,15 @@ case "$*" in
     printf '%s\n' \
       'postgres:18-alpine@sha256:db' \
       'clamav/clamav:stable' \
-      'ghcr.io/anlaufstelle/app:main' \
-      'caddy:2-alpine@sha256:caddy'
+      'ghcr.io/anlaufstelle/app:main'
     exit 0
     ;;
   *" config")
     cat <<'YAML'
 services:
   caddy:
-    image: caddy:2-alpine@sha256:caddy
+    image: ghcr.io/anlaufstelle/app:main
+    pull_policy: always
   clamav:
     image: clamav/clamav:stable
   db:
@@ -405,7 +405,7 @@ def test_never_path_pulls_only_third_party_services_before_run(tmp_path: Path) -
     pulls = _pull_calls(log_file)
     assert len(pulls) == 1, pulls
     args = pulls[0].split("|SCV:")[0].split(" pull ", 1)[1].split()
-    assert sorted(args) == ["caddy", "clamav", "db"], pulls[0]
+    assert sorted(args) == ["clamav", "db"], pulls[0]
     pull_index = calls.index(pulls[0])
     run_index = next(i for i, call in enumerate(calls) if " run " in call)
     assert pull_index < run_index
@@ -418,6 +418,7 @@ def test_never_path_does_not_pull_the_app_image(tmp_path: Path) -> None:
     for pull in _pull_calls(log_file):
         assert "web" not in pull.split()
         assert "maintenance" not in pull.split()
+        assert "caddy" not in pull.split()
         assert "anlaufstelle" not in pull
     assert any("--pull never" in call for call in _docker_calls(log_file) if " run " in call)
     assert any("--pull never" in call for call in _docker_calls(log_file) if " up " in call)
@@ -428,9 +429,9 @@ def test_never_path_logs_the_pulled_third_party_images(tmp_path: Path) -> None:
 
     assert result.returncode == 0, result.stderr
     assert "db -> postgres:18-alpine@sha256:db" in result.stdout
-    assert "caddy -> caddy:2-alpine@sha256:caddy" in result.stdout
     assert "clamav -> clamav/clamav:stable" in result.stdout
     assert "web ->" not in result.stdout
+    assert "caddy ->" not in result.stdout
 
 
 def test_never_path_aborts_when_the_third_party_pull_fails(tmp_path: Path) -> None:

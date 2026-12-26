@@ -84,8 +84,8 @@ jobs:
       # scripts/scan_images.py) scans the pushed image under its digest for
       # linux/amd64 and linux/arm64 plus the third-party images of
       # docker-compose.prod.yml. A blocking finding, a scanner, database or
-      # registry error, or a missing Go detection for supercronic fails the job;
-      # the image then stays unsigned. In the app image a finding at or above the
+      # registry error, or a missing Go detection for supercronic or Caddy fails the
+      # job; the image then stays unsigned. In the app image a finding at or above the
       # threshold blocks only with an available fix; one without a fix (no fixed
       # version and a no-fix status) is counted and listed as unfixed and does not
       # block, while an unclear fix status blocks.

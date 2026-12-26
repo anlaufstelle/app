@@ -2806,12 +2806,12 @@ class TestReleaseWorkflowSupplyChain:
             for line in self._PROD_COMPOSE.read_text(encoding="utf-8").splitlines()
             if line.strip().startswith("image: ghcr.io/anlaufstelle/app:")
         ]
-        assert len(image_lines) == 3, (
-            "Prod-Compose muss genau web, maintenance und cron auf das Release-Image setzen (Refs #2061)."
+        assert len(image_lines) == 4, (
+            "Prod-Compose muss genau web, maintenance, cron und caddy auf das Release-Image setzen (Refs #2061, #3593)."
         )
         assert len(set(image_lines)) == 1, (
-            "web, maintenance und cron muessen wortgleich auf dasselbe Image zeigen — sonst migriert maintenance "
-            "gegen anderen Code, als web ausliefert (Refs #2061)."
+            "web, maintenance, cron und caddy muessen wortgleich auf dasselbe Image zeigen — sonst migriert "
+            "maintenance gegen anderen Code, als web ausliefert (Refs #2061)."
         )
         assert "${APP_VERSION" in image_lines[0] and "${APP_IMAGE_DIGEST" in image_lines[0], (
             "Das App-Image muss APP_VERSION und das optionale APP_IMAGE_DIGEST kombinieren (Refs #2061)."
