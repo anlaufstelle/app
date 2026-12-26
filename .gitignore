@@ -15,7 +15,7 @@ coverage.json
 
 # Unit slices (make test-unit-slice): coverage data, log and progress of one slice
 /.coverage.[0-9]*
-/.coverage.slowest
+/.coverage.slowest*
 /unit-durations-*
 /unit-progress-*
 
