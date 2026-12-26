@@ -18,11 +18,22 @@ Zwei Request-Wege, bewusst getrennt:
 * ``django.test.Client`` — fährt über ``BaseHandler._get_response`` und damit
   über ``_before_get_response``, wo der Transaction-Name gesetzt wird. Kein
   Scope-Fork, deshalb ist der Name danach noch am Scope beobachtbar.
+
+Performance data (Refs #3442): the SDK stores the complete template context of
+every rendered page in the span data. The tests at the end open three pages with
+a sample rate of 1.0 and search the whole envelope for the values shown there.
 """
 
+import inspect
+import sys
+from contextlib import contextmanager
+
+import django.shortcuts
 import pytest
 import sentry_sdk
 from django.core.handlers.wsgi import WSGIHandler
+from django.core.signals import request_finished, request_started
+from django.db import close_old_connections
 from django.test import Client, RequestFactory
 from sentry_sdk.integrations.django import DjangoIntegration
 from sentry_sdk.integrations.logging import LoggingIntegration
@@ -30,6 +41,7 @@ from sentry_sdk.transport import Transport
 
 from anlaufstelle.settings._sentry import before_breadcrumb, before_send, before_send_transaction
 from anlaufstelle.urls import InviteConfirmView
+from core.models import Client as Person
 
 INVITE_UID = "MTIzNDU2Nzg5"
 INVITE_TOKEN = "cx1a2b-8f9e0d1c2b3a49586c7d8e9f0a1b2c3d"
@@ -56,9 +68,15 @@ class CapturingTransport(Transport):
         """Alles, was den Prozess verlassen hätte, als ein einziger String."""
         return "".join(envelope.serialize().decode("utf-8", "replace") for envelope in self.envelopes)
 
+    def transactions(self):
+        """Payloads of the performance transactions that would have been sent."""
+        return [
+            item.payload.json for envelope in self.envelopes for item in envelope.items if item.type == "transaction"
+        ]
 
-@pytest.fixture
-def capturing_sentry():
+
+@contextmanager
+def real_sdk(traces_sample_rate):
     """Aktiviert das echte SDK mit unseren Hooks und räumt danach auf.
 
     ``sentry_sdk.init`` setzt einen prozessweiten Client; der vorherige wird im
@@ -81,7 +99,7 @@ def capturing_sentry():
         integrations=[DjangoIntegration(), LoggingIntegration()],
         default_integrations=False,
         include_local_variables=False,
-        traces_sample_rate=0,
+        traces_sample_rate=traces_sample_rate,
     )
     try:
         yield transport
@@ -90,23 +108,67 @@ def capturing_sentry():
         sentry_sdk.get_global_scope().set_client(previous)
 
 
-def run_through_wsgi(path):
+@pytest.fixture
+def capturing_sentry():
+    with real_sdk(traces_sample_rate=0) as transport:
+        yield transport
+
+
+@pytest.fixture
+def capturing_performance_sentry(monkeypatch):
+    """The real SDK with every request sampled.
+
+    The SDK replaces ``django.shortcuts.render``. In production it starts before
+    the views import that name; here the views are already loaded and hold the
+    original function, so their reference is replaced as well.
+    """
+    with real_sdk(traces_sample_rate=1.0) as transport:
+        instrumented = django.shortcuts.render
+        original = inspect.unwrap(instrumented)
+        assert instrumented is not original, "The SDK no longer wraps django.shortcuts.render."
+        for name, module in list(sys.modules.items()):
+            if name.startswith(("core.", "anlaufstelle.")) and vars(module).get("render") is original:
+                monkeypatch.setattr(module, "render", instrumented)
+        yield transport
+
+
+@contextmanager
+def keep_test_connection_open():
+    """Keep the database connection of the test transaction across a WSGI request.
+
+    ``close_old_connections`` runs at the start and end of every request and
+    drops a connection inside an open transaction. Every page would then answer
+    with 500. Django's test client detaches the receiver for the same reason.
+    """
+    signals = (request_started, request_finished)
+    for signal in signals:
+        signal.disconnect(close_old_connections)
+    try:
+        yield
+    finally:
+        for signal in signals:
+            signal.connect(close_old_connections)
+
+
+def run_through_wsgi(path, cookies=None):
     """Fährt *path* durch den von der DjangoIntegration gepatchten WSGIHandler."""
-    environ = RequestFactory().get(path).environ
+    headers = {"cookie": "; ".join(f"{key}={morsel.value}" for key, morsel in cookies.items())} if cookies else None
+    environ = RequestFactory().get(path, headers=headers).environ
     seen = {}
 
     def start_response(status, headers, exc_info=None):
         seen["status"] = status
         return lambda chunk: None
 
-    body = WSGIHandler()(environ, start_response)
-    try:
-        b"".join(body)
-    finally:
-        close = getattr(body, "close", None)
-        if close is not None:
-            close()
-    return seen["status"]
+    with keep_test_connection_open():
+        body = WSGIHandler()(environ, start_response)
+        try:
+            content = b"".join(body).decode("utf-8", "replace")
+        finally:
+            close = getattr(body, "close", None)
+            if close is not None:
+                close()
+    return seen["status"], content
 
 
 @pytest.mark.filterwarnings(SDK_PY314_DEPRECATION)
@@ -124,12 +186,14 @@ def test_error_event_from_token_route_carries_no_token(capturing_sentry, monkeyp
 
     monkeypatch.setattr(InviteConfirmView, "dispatch", boom)
 
-    status = run_through_wsgi(f"/invite/{INVITE_UID}/{INVITE_TOKEN}/")
+    status, _content = run_through_wsgi(f"/invite/{INVITE_UID}/{INVITE_TOKEN}/")
     sentry_sdk.get_client().flush()
 
     assert status.startswith("500")
     payload = capturing_sentry.serialized()
     assert payload, "Das SDK muss den 500er als Event erfasst haben."
+    # The 500 has to come from the view above, not from the test setup.
+    assert '"type":"RuntimeError"' in payload
     assert INVITE_TOKEN not in payload
     # Diagnosewert: die Route bleibt erkennbar.
     assert "invite/<uidb64>/<token>/" in payload
@@ -202,8 +266,77 @@ def test_django_request_logger_is_ignored_by_the_sdk(capturing_sentry):
     """
     from sentry_sdk.integrations.logging import _IGNORED_LOGGERS
 
-    Client(raise_request_exception=False).get(f"/invite/{INVITE_UID}/{INVITE_TOKEN}/nicht-da/")
+    response = Client(raise_request_exception=False).get(f"/invite/{INVITE_UID}/{INVITE_TOKEN}/nicht-da/")
     sentry_sdk.get_client().flush()
 
+    assert response.status_code == 404
     assert "django.request" in _IGNORED_LOGGERS
     assert capturing_sentry.envelopes == []
+
+
+PERSON_NAME = "Kanarienperson"
+PERSON_FIELD_VALUE = "Kanarienbefund"
+SEARCH_TERM = "Kanariensuche"
+BACKUP_CODES = [f"kanariencode-{number:02d}" for number in range(10)]
+
+
+def spans_of_sampled_page(transport, client, path, shown):
+    """Open *path*, check the envelope for the *shown* values and return its spans."""
+    status, content = run_through_wsgi(path, cookies=client.cookies)
+    sentry_sdk.get_client().flush()
+
+    assert status.startswith("200"), f"An error page proves nothing about {path}: {status}"
+    assert [value for value in shown if value not in content] == [], "The page has to show the values under test."
+    spans = [span for transaction in transport.transactions() for span in transaction["spans"]]
+    assert "template.render" in {span["op"] for span in spans}, "The SDK has to report the rendered template."
+
+    payload = transport.serialized()
+    assert [value for value in shown if value in payload] == [], "Page content reached the error tracker."
+    return spans
+
+
+@pytest.mark.filterwarnings(SDK_PY314_DEPRECATION)
+@pytest.mark.usefixtures("_encryption_key")
+@pytest.mark.django_db
+def test_performance_data_of_a_person_page_carries_no_page_content(
+    capturing_performance_sentry, client, facility, staff_user, doc_type_client_profile
+):
+    """Neither the name nor a decrypted field value; technical details remain."""
+    person = Person.objects.create(
+        facility=facility,
+        contact_stage=Person.ContactStage.QUALIFIED,
+        pseudonym=PERSON_NAME,
+        document_type=doc_type_client_profile,
+        data_json={"diagnose": PERSON_FIELD_VALUE},
+        created_by=staff_user,
+    )
+    client.force_login(staff_user)
+
+    spans = spans_of_sampled_page(
+        capturing_performance_sentry, client, f"/clients/{person.pk}/", [PERSON_NAME, PERSON_FIELD_VALUE]
+    )
+
+    assert "core/clients/detail.html" in {span["description"] for span in spans}
+    assert "postgresql" in {span.get("data", {}).get("db.system") for span in spans}
+
+
+@pytest.mark.filterwarnings(SDK_PY314_DEPRECATION)
+@pytest.mark.django_db
+def test_performance_data_of_the_search_carries_no_search_term(
+    capturing_performance_sentry, client, client_qualified, staff_user
+):
+    Person.objects.filter(pk=client_qualified.pk).update(pseudonym=f"{PERSON_NAME} {SEARCH_TERM}")
+    client.force_login(staff_user)
+
+    spans_of_sampled_page(capturing_performance_sentry, client, f"/search/?q={SEARCH_TERM}", [SEARCH_TERM, PERSON_NAME])
+
+
+@pytest.mark.filterwarnings(SDK_PY314_DEPRECATION)
+@pytest.mark.django_db
+def test_performance_data_of_the_backup_code_page_carries_no_code(capturing_performance_sentry, client, staff_user):
+    client.force_login(staff_user)
+    session = client.session
+    session["mfa_backup_codes"] = BACKUP_CODES
+    session.save()
+
+    spans_of_sampled_page(capturing_performance_sentry, client, "/mfa/backup-codes/", BACKUP_CODES)

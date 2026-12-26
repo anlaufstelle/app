@@ -259,7 +259,7 @@ class TestBeforeSendTransactionScrubber:
                 {
                     "op": "http.client",
                     "description": "GET /notify?email=klient@example.org",
-                    "data": {"token": "abcdefghijklmnopqrstuvwxyz012345", "op": "keep"},
+                    "data": {"token": "abcdefghijklmnopqrstuvwxyz012345", "op": "drop", "http.method": "GET"},
                 },
             ],
         }
@@ -271,8 +271,8 @@ class TestBeforeSendTransactionScrubber:
         # Query-Teil einer URL im Freitext ganz weg — der Endpunkt bleibt als
         # Diagnose-Information erhalten, der fremdbestimmte Parameterteil nicht.
         assert span["description"] == "GET /notify"
-        assert span["data"]["token"] != "abcdefghijklmnopqrstuvwxyz012345"
-        assert span["data"]["op"] == "keep"
+        # Refs #3442: unknown keys are dropped now instead of being passed on.
+        assert span["data"] == {"http.method": "GET"}
 
     def test_scrubs_breadcrumbs(self):
         event = {
@@ -291,6 +291,125 @@ class TestBeforeSendTransactionScrubber:
     def test_returns_event_and_tolerates_empty(self):
         assert before_send_transaction({}, None) == {}
         assert before_send_transaction({"type": "transaction"}, {})["type"] == "transaction"
+
+
+class TestPerformanceDataAllowlist:
+    """Performance data only carries known technical details (Refs #3442).
+
+    The SDK stores values under names of its own choice, among them the complete
+    template context. A rule that masks known sensitive names misses all others,
+    so every key that is not listed is dropped together with its value.
+    """
+
+    @pytest.mark.parametrize("field", ["data", "tags"])
+    @pytest.mark.parametrize(
+        ("key", "value"),
+        [
+            ("context", {"q": SEARCH_TERM, "codes": [SEARCH_TERM]}),
+            ("db.params", [SEARCH_TERM]),
+            ("http.query", f"q={SEARCH_TERM}"),
+            ("redis.commands", {"count": 1, "first_ten": [SEARCH_TERM]}),
+            ("redis.key", SEARCH_TERM),
+            ("subprocess.cwd", f"/srv/{SEARCH_TERM}"),
+            ("added.by.a.future.sdk", SEARCH_TERM),
+        ],
+    )
+    def test_unlisted_span_values_are_dropped(self, field, key, value):
+        event = {"type": "transaction", "spans": [{"op": "db", field: {key: value, "db.operation": "SELECT"}}]}
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0][field] == {"db.operation": "SELECT"}
+
+    def test_technical_span_details_stay_readable(self):
+        data = {
+            "db.system": "postgresql",
+            "code.filepath": "core/views/clients.py",
+            "code.function": "get",
+            "code.lineno": 312,
+            "code.namespace": "core.views.clients",
+            "cache.hit": False,
+            "http.response.status_code": 200,
+        }
+        tags = {"http.status_code": "200", "django.middleware_name": "core.middleware.facility_scope"}
+        event = {"type": "transaction", "spans": [{"op": "db", "data": dict(data), "tags": dict(tags)}]}
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0]["data"] == data
+        assert scrubbed["spans"][0]["tags"] == tags
+
+    def test_nested_value_below_a_listed_key_is_dropped(self):
+        """A listed key vouches for a single technical value, not for a structure."""
+        event = {
+            "type": "transaction",
+            "spans": [{"op": "event.django", "data": {"signal": {"q": SEARCH_TERM}, "thread.name": [SEARCH_TERM]}}],
+        }
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0]["data"] == {}
+
+    def test_text_below_a_listed_key_is_still_scrubbed(self):
+        event = {"type": "transaction", "spans": [{"op": "db", "data": {"signal": "klient@example.org"}}]}
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0]["data"] == {"signal": "<email>"}
+
+    @pytest.mark.parametrize("malformed", [SEARCH_TERM, [SEARCH_TERM], None])
+    def test_malformed_span_data_is_dropped(self, malformed):
+        event = {"type": "transaction", "spans": [{"op": "db", "data": malformed}]}
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0]["data"] == {}
+
+    def test_trace_context_and_event_tags_follow_the_same_list(self):
+        """The request itself is the root span: its data sits in the trace context, its tags on the event."""
+        event = {
+            "type": "transaction",
+            "contexts": {
+                "trace": {
+                    "trace_id": "0af7651916cd43dd8448eb211c80319c",
+                    "op": "http.server",
+                    "data": {"context": {"q": SEARCH_TERM}, "thread.name": "MainThread"},
+                }
+            },
+            "tags": {"person": SEARCH_TERM, "http.status_code": "200"},
+        }
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["contexts"]["trace"] == {
+            "trace_id": "0af7651916cd43dd8448eb211c80319c",
+            "op": "http.server",
+            "data": {"thread.name": "MainThread"},
+        }
+        assert scrubbed["tags"] == {"http.status_code": "200"}
+
+    @pytest.mark.parametrize("op", ["cache.get", "db.redis", "subprocess"])
+    def test_description_built_from_keys_or_a_command_line_is_withheld(self, op):
+        event = {"type": "transaction", "spans": [{"op": op, "description": f"GET {SEARCH_TERM}"}]}
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0]["description"] == "[scrubbed]"
+
+    @pytest.mark.parametrize(
+        ("op", "description"),
+        [
+            ("db", 'SELECT "core_client"."id" FROM "core_client" WHERE "core_client"."pseudonym" = %s'),
+            ("template.render", "core/clients/detail.html"),
+            ("subprocess.wait", None),
+        ],
+    )
+    def test_technical_description_stays_readable(self, op, description):
+        event = {"type": "transaction", "spans": [{"op": op, "description": description}]}
+
+        scrubbed = before_send_transaction(event, None)
+
+        assert scrubbed["spans"][0]["description"] == description
 
 
 class TestProdWiresBeforeSend:

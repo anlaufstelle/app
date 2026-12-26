@@ -13,6 +13,8 @@ BEVOR ein Event das Programm verlässt, und werden in ``prod.py`` an
 sentry-sdk 2.x vollständig (client.py prüft ``event["type"] != "transaction"``).
 Deshalb spiegelt ``before_send_transaction`` denselben Request-/Breadcrumb-Scrub
 und ergänzt Span-Beschreibungen sowie den Transaction-Namen (Refs #1500).
+Span data, tags and the trace context pass an allowlist of technical details;
+everything else is dropped, including the template context (Refs #3442).
 
 Bewusst in einem eigenen, gut testbaren Modul (kein Import von ``prod.py``, das
 modulweite Fail-Closed-Guards auslöst).
@@ -112,11 +114,50 @@ _EXACT_SENSITIVE_KEYS: frozenset[str] = frozenset(
 )
 
 # Schlüssel, deren WERT eine URL ist (Refs #2198) — Header (``Referer``,
-# ``HX-Current-Url``) ebenso wie Breadcrumb-/Span-``data`` (``url``, ``uri``).
+# ``HX-Current-Url``) ebenso wie Breadcrumb-``data`` (``url``, ``uri``).
 # Sie matchen bewusst kein Fragment oben: ein pauschales ``[scrubbed]`` nähme
 # die Herkunftsseite und damit den halben Diagnosewert. Stattdessen laufen sie
 # durch ``_mask_url`` — Query weg, Pfad gegen das Route-Schema maskiert.
 _URL_VALUE_KEYS: frozenset[str] = frozenset({"url", "uri", "location", "referer", "referrer", "hx-current-url"})
+
+# The only span data and tags that leave the installation (Refs #3442). The SDK
+# chooses the names under which it stores values, and one of them (``context``)
+# holds everything a template was rendered with: decrypted field values, search
+# terms, backup codes. Masking by sensitive names cannot keep up with that, so a
+# key that is missing here is dropped. Add a key only if its value never depends
+# on page content, user input or a cache key.
+_TECHNICAL_SPAN_KEYS: frozenset[str] = frozenset(
+    {
+        "cache.hit",
+        "cache.item_size",
+        "code.filepath",
+        "code.function",
+        "code.lineno",
+        "code.namespace",
+        "db.driver.name",
+        "db.executemany",
+        "db.operation",
+        "db.system",
+        "django.function_name",
+        "django.middleware_name",
+        "http.method",
+        "http.request.method",
+        "http.response.status_code",
+        "http.status_code",
+        "redis.command",
+        "redis.is_cluster",
+        "redis.transaction",
+        "signal",
+        "status",
+        "thread.id",
+        "thread.name",
+    }
+)
+
+# Span operations whose description consists of cache keys or a complete command
+# line. The other descriptions name a route, a template, a function or
+# parametrised SQL and stay readable after the text scrub (Refs #3442).
+_OPAQUE_DESCRIPTION_OPS: tuple[str, ...] = ("cache.", "db.redis", "subprocess")
 
 # Personen-Schlüssel in Freitext-Logzeilen (Refs #2198, Zweitgutachten LECK 1).
 # ``core/views/errors.py`` protokolliert bei jedem CSRF-403 ``user=<Login>``;
@@ -187,7 +228,7 @@ def _scrub_mapping(value: Any) -> Any:
     Zusätzlich laufen freie String-Leaf-Werte durch den Text-Scrubber
     (Email/Token/Passwort) — sonst rutschte PII durch, die nicht unter einem
     „sensiblen" Schlüssel steht (z. B. eine Notiz mit Email in ``extra`` oder
-    in Breadcrumb-/Span-``data``). Defense-in-Depth, idempotent.
+    in Breadcrumb-``data``). Defense-in-Depth, idempotent.
 
     URL-tragende Schlüssel (``_URL_VALUE_KEYS``) bekommen zusätzlich den
     URL-Maskierer: der Text-Scrub allein ließe den Query-String stehen — und
@@ -351,25 +392,49 @@ def _scrub_logentry(event: dict) -> None:
         logentry["params"] = {} if isinstance(logentry["params"], dict) else []
 
 
-def _scrub_spans(event: dict) -> None:
-    """Scrubbt Span-Beschreibungen und -``data`` in Transaction-Events.
+def _keep_technical_values(values: Any) -> dict:
+    """Reduce span data or tags to the allowlist (Refs #3442).
 
-    Span-``description`` kann z. B. eine ausgehende URL mit Query-String oder
-    (bei ``send_default_pii=False`` zwar geparametrisiertes, aber
-    defense-in-depth zu behandelndes) SQL tragen; ``data``/``tags`` können
-    sensible Schlüssel enthalten.
+    A listed key vouches for one technical value. A mapping or list below it is
+    dropped as well, because its content is as unknown as that of any other key.
+    """
+    if not isinstance(values, dict):
+        return {}
+    return {
+        key: _scrub_text(value)
+        for key, value in values.items()
+        if key in _TECHNICAL_SPAN_KEYS and isinstance(value, (str, int, float))
+    }
+
+
+def _scrub_span(span: dict) -> None:
+    """Scrub the description of a span and reduce its data and tags."""
+    description = span.get("description")
+    if description:
+        opaque = str(span.get("op")).startswith(_OPAQUE_DESCRIPTION_OPS)
+        span["description"] = _SCRUBBED if opaque else _scrub_text(description)
+    for field in ("data", "tags"):
+        if field in span:
+            span[field] = _keep_technical_values(span[field])
+
+
+def _scrub_performance_data(event: dict) -> None:
+    """Scrub all places in which a transaction carries span details (Refs #3442).
+
+    The request is the root span of its transaction. The SDK does not list it
+    under ``spans``: its data sits in ``contexts.trace``, its tags on the event.
     """
     spans = event.get("spans")
-    if not isinstance(spans, list):
-        return
-    for span in spans:
-        if not isinstance(span, dict):
-            continue
-        if "description" in span:
-            span["description"] = _scrub_text(span["description"])
-        for field in ("data", "tags"):
-            if isinstance(span.get(field), dict):
-                span[field] = _scrub_mapping(span[field])
+    if isinstance(spans, list):
+        for span in spans:
+            if isinstance(span, dict):
+                _scrub_span(span)
+    contexts = event.get("contexts")
+    trace = contexts.get("trace") if isinstance(contexts, dict) else None
+    if isinstance(trace, dict):
+        _scrub_span(trace)
+    if "tags" in event:
+        event["tags"] = _keep_technical_values(event["tags"])
 
 
 def _breadcrumb_data_from_record(record: Any) -> dict[str, str]:
@@ -466,13 +531,15 @@ def before_send_transaction(event: dict, hint: dict | None = None) -> dict:
     können Klient*innen-Namen sein) — sowie Spans und Breadcrumbs. Gleiches
     Scrubbing wie ``before_send``, plus Spans und Transaction-Name; niemals
     ``None`` (würde die Transaction verwerfen, hier nicht gewollt).
+
+    Span data and tags are reduced to an allowlist (Refs #3442).
     """
     _scrub_request(event)
     if isinstance(event.get("extra"), dict):
         event["extra"] = _scrub_mapping(event["extra"])
     _scrub_logentry(event)
     _scrub_breadcrumbs(event)
-    _scrub_spans(event)
+    _scrub_performance_data(event)
     _scrub_transaction_name(event)
 
     return event

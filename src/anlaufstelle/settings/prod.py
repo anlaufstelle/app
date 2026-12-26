@@ -39,7 +39,9 @@ _sentry_dsn = os.environ.get("SENTRY_DSN", "")
 if _sentry_dsn:
     sentry_sdk.init(
         dsn=_sentry_dsn,
-        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")),
+        # Refs #3442: Only None switches performance data off. With a numeric 0
+        # the SDK still follows a sentry-trace header that requests sampling.
+        traces_sample_rate=float(os.environ.get("SENTRY_TRACES_SAMPLE_RATE", "0.1")) or None,
         # Refs #2694: Ohne PII-Optionen behält das SDK seinen Standard-Scrubber.
         # Refs #1275: Frame-Locals werden separat deaktiviert; before_send
         # entfernt Request-Body/Cookies und sensible Felder vor dem Versand.

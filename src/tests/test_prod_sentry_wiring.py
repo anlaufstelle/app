@@ -86,6 +86,45 @@ if _calls:
         breadcrumb_hook(crumb, {"log_record": _Record()}) if callable(breadcrumb_hook) else None
     )
 
+    # Refs #3442: one request whose sentry-trace header asks for sampling, sent
+    # through the real SDK with the sample rate from the production settings.
+    from sentry_sdk.integrations.wsgi import SentryWsgiMiddleware
+    from sentry_sdk.transport import Transport
+
+    class _MemoryTransport(Transport):
+        def __init__(self):
+            super().__init__()
+            self.item_types = []
+
+        def capture_envelope(self, envelope):
+            self.item_types += [item.type for item in envelope.items]
+
+    def _app(environ, start_response):
+        start_response("200 OK", [])
+        return [b"ok"]
+
+    transport = _MemoryTransport()
+    # The hook only changes the content of a transaction and needs loaded apps.
+    options = {**kwargs, "dsn": None, "transport": transport, "before_send_transaction": None}
+    with sentry_sdk.Client(**options, default_integrations=False) as client:
+        sentry_sdk.get_global_scope().set_client(client)
+        environ = {
+            "REQUEST_METHOD": "GET",
+            "PATH_INFO": "/",
+            "SERVER_NAME": "example.org",
+            "SERVER_PORT": "443",
+            "wsgi.url_scheme": "https",
+            "HTTP_SENTRY_TRACE": "a" * 32 + "-" + "b" * 16 + "-1",
+        }
+        body = SentryWsgiMiddleware(_app)(environ, lambda *args: None)
+        list(body)
+        getattr(body, "close", lambda: None)()
+        client.flush()
+    ergebnis["traces_sample_rate"] = kwargs["traces_sample_rate"]
+    # Session counting stays on as in production. It sends request counts only, and
+    # only if the SDK finds a release, so it is left out of the comparison.
+    ergebnis["items_for_requested_sampling"] = [kind for kind in transport.item_types if kind != "sessions"]
+
 print(json.dumps(ergebnis, default=repr))
 """.replace("__KLARNAME__", KLARNAME).replace("__EINRICHTUNG__", EINRICHTUNGSNAME)
 
@@ -99,7 +138,7 @@ _VALID_ENV = {
 }
 
 
-def _prod_sentry_init(sentry_dsn):
+def _prod_sentry_init(sentry_dsn, traces_sample_rate="0.1"):
     """Lädt prod.py im Subprozess und gibt die abgefangenen init-kwargs zurück.
 
     Alle Variablen, aus denen das Projekt seine Konfiguration zieht, werden
@@ -124,6 +163,7 @@ def _prod_sentry_init(sentry_dsn):
         "FILE_UPLOAD_TEMP_DIR": "",
         "EXTERNAL_ORIGIN": "",
         "SENTRY_DSN": sentry_dsn,
+        "SENTRY_TRACES_SAMPLE_RATE": traces_sample_rate,
         **_VALID_ENV,
     }
     result = subprocess.run(
@@ -200,3 +240,16 @@ class TestProdSentryVerdrahtung:
         den aus dem DSN-Zweig von prod.py.
         """
         assert _prod_sentry_init("")["init_aufrufe"] == 0
+
+    def test_positive_rate_follows_a_requested_sampling(self, init_kwargs):
+        """Control for the next test: the header alone makes the SDK send performance data."""
+        assert init_kwargs["traces_sample_rate"] == 0.1
+        assert init_kwargs["items_for_requested_sampling"] == ["transaction"]
+
+    def test_rate_zero_sends_no_performance_data_even_on_request(self):
+        """Refs #3442: with a numeric 0 the SDK still follows the ``sentry-trace`` header."""
+        result = _prod_sentry_init("https://public@sentry.example.org/42", traces_sample_rate="0")
+
+        assert result["init_aufrufe"] == 1
+        assert result["items_for_requested_sampling"] == []
+        assert result["traces_sample_rate"] is None

@@ -70,8 +70,6 @@ REVERSE_ALLOWLIST: dict[str, str] = {
     "POSTGRES_PASSWORD": BASELINE,
     "POSTGRES_USER": BASELINE,
     "REDIS_URL": BASELINE,
-    "SENTRY_DSN": BASELINE,
-    "SENTRY_TRACES_SAMPLE_RATE": BASELINE,
     "PROJECT_WEBSITE_URL": "optional project link with a working default; no operator action required",
     "PUBLIC_INSTANCE_NAME": "optional sign-in name with a working default; no operator action required",
     "SOURCE_CODE_URL": BASELINE,

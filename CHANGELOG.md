@@ -8,10 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Erforderliche Betreiber-Aktionen
 
-- Keine.
+- **Gespeicherte Performance-Daten im Fehler-Tracker löschen** (#3442) — Ist `SENTRY_DSN` gesetzt, nach dem Update die im Tracker gespeicherten Performance-Daten (Transaktionen) löschen: Sie sind mit `SENTRY_DSN` ab Werk eingeschaltet, können Seiteninhalte enthalten und können auch bei `SENTRY_TRACES_SAMPLE_RATE=0` angekommen sein. Wer `SENTRY_DSN` nie gesetzt hat, hat keine Performance-Daten gesendet und muss nichts tun.
 
 ### Security
 
+- **Keine Seiteninhalte im Fehler-Tracker** (#3442) — Mit gesetztem `SENTRY_DSN` enthielten die Performance-Daten auch Inhalte der aufgerufenen Seite; jetzt gehen nur festgelegte technische Angaben hinaus, und `SENTRY_TRACES_SAMPLE_RATE=0` schaltet sie ganz ab. Was mit schon gesendeten Daten zu tun ist, steht unter „Erforderliche Betreiber-Aktionen“.
 - **Upload bei Ausfall des Virenscanners** (#3462) — Fällt der Virenscanner während der Prüfung aus oder liefert er kein eindeutiges Ergebnis, wird die Datei abgelehnt und der Ausfall im Audit-Log vermerkt. Bisher konnte sie als geprüft gespeichert werden; ein Fehler des Scanners erscheint nicht mehr als Virenfund.
 
 ### Changed
