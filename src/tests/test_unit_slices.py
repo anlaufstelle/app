@@ -104,6 +104,17 @@ def test_weights_include_all_duration_phases(tmp_path):
     assert json.loads(output.read_text()) == {"src/tests/test_a.py": 2.0, "src/tests/test_b.py": 2.0}
 
 
+def test_weights_of_several_runs_are_their_mean(tmp_path):
+    """The sum would double every file of two runs against a file that only one of them contains (Refs #3663)."""
+    first, second = tmp_path / "run-1.txt", tmp_path / "run-2.txt"
+    first.write_text("1.00s setup src/tests/test_a.py::test_one\n2.00s call src/tests/test_a.py::test_one\n")
+    second.write_text("5.00s call src/tests/test_a.py::test_one\n4.00s call src/tests/test_b.py::test_two\n")
+    output = tmp_path / "weights.json"
+    result = invoke("--durations", first, second, "--output", output)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(output.read_text()) == {"src/tests/test_a.py": 4.0, "src/tests/test_b.py": 4.0}
+
+
 @pytest.mark.parametrize(
     "status, missing", [("success", False), ("failure", False), ("cancelled", False), ("success", True)]
 )
