@@ -104,6 +104,17 @@ def test_weights_include_all_duration_phases(tmp_path):
     assert json.loads(output.read_text()) == {"src/tests/test_a.py": 2.0, "src/tests/test_b.py": 2.0}
 
 
+def test_weights_of_several_runs_are_their_mean(tmp_path):
+    """The sum would double every file of two runs against a file that only one of them contains (Refs #3663)."""
+    first, second = tmp_path / "run-1.txt", tmp_path / "run-2.txt"
+    first.write_text("1.00s setup src/tests/test_a.py::test_one\n2.00s call src/tests/test_a.py::test_one\n")
+    second.write_text("5.00s call src/tests/test_a.py::test_one\n4.00s call src/tests/test_b.py::test_two\n")
+    output = tmp_path / "weights.json"
+    result = invoke("--durations", first, second, "--output", output)
+    assert result.returncode == 0, result.stderr
+    assert json.loads(output.read_text()) == {"src/tests/test_a.py": 4.0, "src/tests/test_b.py": 4.0}
+
+
 @pytest.mark.parametrize(
     "status, missing", [("success", False), ("failure", False), ("cancelled", False), ("success", True)]
 )
@@ -302,11 +313,19 @@ def test_unit_smoke_workflow_runs_only_the_slowest_slice_with_the_setup_of_the_m
     run = smoke["steps"][run_at]
     assert run["run"] == "make test-unit-slice INDEX=slowest PYTHON=python"
     assert run["env"] == {**matrix["steps"][run_at]["env"], "COVERAGE_FILE": ".coverage.slowest"}
+    # A slice that hangs or is cancelled keeps its log here as well: same step limit, same upload.
+    assert run["timeout-minutes"] == matrix["steps"][run_at]["timeout-minutes"] < smoke["timeout-minutes"]
+    matrix_upload = next(step for step in matrix["steps"] if step.get("name") == "Upload slice durations")
+    (upload,) = smoke["steps"][run_at + 1 :]
+    assert upload == json.loads(json.dumps(matrix_upload).replace("${{ matrix.slice }}", "slowest"))
+    assert upload["if"] == "always()"
+    assert upload["with"]["path"].splitlines() == ["unit-durations-slowest.txt", "unit-progress-slowest/"]
     # Without UNIT_SLICES the Makefile default cuts the suite like the matrix of test.yml does.
     recipe = subprocess.run(
         ["make", "-n", "test-unit-slice", "INDEX=slowest"], cwd=ROOT, capture_output=True, text=True, check=True
     ).stdout
     assert f"--slices {len(matrix['strategy']['matrix']['slice'])} --index slowest " in recipe
+    assert "--log unit-durations-slowest.txt --progress unit-progress-slowest " in recipe
 
 
 def test_smoke_workflows_never_carry_a_name_of_the_full_ci():

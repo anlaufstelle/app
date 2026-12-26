@@ -72,16 +72,24 @@ def slowest_index(buckets: list[list[str]], weights: dict[str, float]) -> int:
 
 
 def update_weights(paths: list[Path], output: Path) -> None:
-    weights: Counter[str] = Counter()
+    """Write the seconds per file; a file that several logs contain counts with its mean, not with its sum.
+
+    The seconds stay as measured: the pace of the machine behind each log is not removed.
+    """
+    measured: dict[str, list[float]] = {}
     pattern = re.compile(r"^\s*([\d.]+)s\s+(?:setup|call|teardown)\s+(.+?\.py)::")
     for path in paths:
+        seconds: Counter[str] = Counter()
         for line in path.read_text().splitlines():
             match = pattern.match(line)
             if match:
-                weights[match[2]] += float(match[1])
-    if not weights:
+                seconds[match[2]] += float(match[1])
+        for file, value in seconds.items():
+            measured.setdefault(file, []).append(value)
+    if not measured:
         raise ValueError("No pytest durations found")
-    output.write_text(json.dumps({path: round(value, 6) for path, value in sorted(weights.items())}, indent=2) + "\n")
+    weights = {file: round(sum(values) / len(values), 6) for file, values in sorted(measured.items())}
+    output.write_text(json.dumps(weights, indent=2) + "\n")
 
 
 def validate_coverage(directory: Path, result: str | None, slices: int) -> None:
