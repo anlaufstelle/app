@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Keine.
 
+### Security
+
+- **Upload bei Ausfall des Virenscanners** (#3462) — Fällt der Virenscanner während der Prüfung aus oder liefert er kein eindeutiges Ergebnis, wird die Datei abgelehnt und der Ausfall im Audit-Log vermerkt. Bisher konnte sie als geprüft gespeichert werden; ein Fehler des Scanners erscheint nicht mehr als Virenfund.
+
 ### Changed
 
 - **Angaben zu verborgenen Konten in Offline-Ansichten berichtigt** (#3665) — Der Eintrag zu v0.99.16 sagte zu viel zu: Ein verborgenes Konto kann offline in seltenen Fällen bis zum nächsten Abgleich oder Neuladen noch erscheinen. Das Admin-Handbuch nennt die Fälle und die Abhilfe: das Gerät mit Netz abgleichen und danach offene Offline-Seiten neu laden.

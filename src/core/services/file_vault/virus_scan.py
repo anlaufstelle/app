@@ -1,14 +1,17 @@
 """Virus scanning service (ClamAV, Issue #524).
 
 Prüft hochgeladene Dateien VOR der Verschlüsselung gegen einen ClamAV-Daemon.
-Fail-closed: Ist CLAMAV_ENABLED aktiv, aber der Daemon unerreichbar, wird eine
-klare Exception erzeugt, die der Aufrufer als abgewiesenen Upload behandelt.
+Fail-closed: Ist CLAMAV_ENABLED aktiv, aber der Daemon unerreichbar oder ohne
+eindeutiges Urteil (Refs #3462), wird eine klare Exception erzeugt, die der
+Aufrufer als abgewiesenen Upload behandelt.
 """
 
 from __future__ import annotations
 
 import contextlib
 import logging
+import re
+import struct
 import threading
 from dataclasses import dataclass
 from datetime import UTC
@@ -18,9 +21,15 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-# Chunkgröße beim Streamen der Datei an den Scanner.
-# 64 KiB entspricht dem pyclamd-Default und ist für ClamAV unkritisch.
+# Chunk size for reading the upload into memory. What goes to the scanner is cut
+# into frames of ``_FRAME_SIZE``; 4096 bytes is the default of pyclamd.
 _READ_CHUNK_SIZE = 64 * 1024
+
+# Frame size towards the scanner, the same as pyclamd uses.
+_FRAME_SIZE = 4096
+# A verdict is one short line. The limit ends an answer that never closes its line.
+_MAX_ANSWER_SIZE = 4096
+_FOUND_ANSWER = re.compile(rb"stream: (.+) FOUND\n")
 
 
 class VirusScannerUnavailableError(RuntimeError):
@@ -48,11 +57,53 @@ class ScanResult:
     signature: str | None = None
 
 
+def _request_verdict(connection: Any, data: bytes) -> bytes:
+    """Send ``data`` with ``INSTREAM`` and return the raw answer up to its line end."""
+    connection.sendall(b"nINSTREAM\n")
+    for start in range(0, len(data), _FRAME_SIZE):
+        frame = data[start : start + _FRAME_SIZE]
+        connection.sendall(struct.pack("!L", len(frame)) + frame)
+    connection.sendall(struct.pack("!L", 0))
+
+    answer = b""
+    while not answer.endswith(b"\n") and len(answer) < _MAX_ANSWER_SIZE:
+        part = connection.recv(_MAX_ANSWER_SIZE)
+        if not part:
+            break
+        answer += part
+    return answer
+
+
+def _parse_verdict(answer: bytes) -> dict | None:
+    """Return ``None`` for ``OK`` and the signature for ``FOUND``, raise for anything else.
+
+    The line end belongs to the verdict: without it the answer was cut off.
+    """
+    if answer == b"stream: OK\n":
+        return None
+    if found := _FOUND_ANSWER.fullmatch(answer):
+        return {"stream": ("FOUND", found[1].decode(errors="replace"))}
+    raise ConnectionError(f"no verdict from the scanner: {answer[:200]!r}")
+
+
 def _build_client() -> Any:
     """ClamAV-Client-Instanz bauen (eigene Funktion → in Tests mockbar)."""
     import pyclamd  # Lazy import — pyclamd ist nur aktiv, wenn CLAMAV_ENABLED.
 
-    return pyclamd.ClamdNetworkSocket(
+    class VerdictClient(pyclamd.ClamdNetworkSocket):
+        """Reads the verdict itself (Refs #3462).
+
+        The library returns ``None`` for ``OK`` as well as for a closed
+        connection and an unknown verdict, and strips the line end that tells
+        a complete answer from a cut-off one.
+        """
+
+        def scan_stream(self, stream: bytes) -> dict | None:
+            self._init_socket()
+            with contextlib.closing(self.clamd_socket) as connection:
+                return _parse_verdict(_request_verdict(connection, stream))
+
+    return VerdictClient(
         host=settings.CLAMAV_HOST,
         port=settings.CLAMAV_PORT,
         timeout=settings.CLAMAV_TIMEOUT,
@@ -126,9 +177,10 @@ def scan_file(file_obj: Any) -> ScanResult:
     Bei deaktiviertem Scanner (``CLAMAV_ENABLED=False``) wird ohne ClamAV-
     Kontakt ein sauberes Ergebnis zurückgegeben (Bypass für Dev/Test).
 
-    Bei Verbindungs- oder Timeout-Fehlern wird ``VirusScannerUnavailableError``
-    geworfen — der Aufrufer entscheidet, ob er den Upload ablehnt (default und
-    von ``store_encrypted_file`` so umgesetzt).
+    Bei Verbindungs- oder Timeout-Fehlern und ohne eindeutiges Urteil des
+    Scanners wird ``VirusScannerUnavailableError`` geworfen — der Aufrufer
+    entscheidet, ob er den Upload ablehnt (default und von
+    ``store_encrypted_file`` so umgesetzt).
     """
     if not getattr(settings, "CLAMAV_ENABLED", False):
         return ScanResult(clean=True, infected=False)
@@ -172,8 +224,8 @@ def scan_file(file_obj: Any) -> ScanResult:
         logger.error("ClamAV-Scan fehlgeschlagen: %s", exc)
         raise VirusScannerUnavailableError(f"Virenscan fehlgeschlagen: {exc}") from exc
 
-    # pyclamd liefert None, wenn nichts gefunden wurde, sonst ein dict
-    # {"stream": ("FOUND", "Signature-Name")}.
+    # The client returns None only for an explicit OK, otherwise the finding as
+    # {"stream": ("FOUND", "Signature-Name")}; without a verdict it has raised.
     if result is None:
         return ScanResult(clean=True, infected=False)
 

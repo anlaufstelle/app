@@ -2068,6 +2068,11 @@ keine ClamAV-Instanz erforderlich ist.
 Bei aktivem Scan und nicht erreichbarem Daemon wird jeder Upload mit einer
 `ValidationError` abgewiesen und eine `AuditLog`-Zeile mit
 `Action.SECURITY_VIOLATION` (`reason=virus_scanner_unavailable`) geschrieben.
+Dasselbe gilt, wenn der Daemon während der Prüfung ausfällt, etwa bei einem
+Neustart oder bei Speichermangel: Schließt er die Verbindung ohne Urteil,
+überschreitet er `CLAMAV_TIMEOUT` oder antwortet er mit einem Fehler oder
+unverständlich, bleibt weder eine Datei noch ein Datensatz zurück. Als sauber
+gilt nur ein ausdrückliches `OK`.
 Funde werden mit `reason=virus_detected` und der gemeldeten Signatur geloggt.
 
 ### 7.3 Healthcheck

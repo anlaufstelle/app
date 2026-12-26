@@ -2046,6 +2046,10 @@ no ClamAV instance is required.
 If the scan is active and the daemon is unreachable, every upload is rejected with a
 `ValidationError`, and an `AuditLog` row is written with
 `Action.SECURITY_VIOLATION` (`reason=virus_scanner_unavailable`).
+The same applies if the daemon fails during the scan, for example on a restart or
+when it runs out of memory: if it closes the connection without a verdict, exceeds
+`CLAMAV_TIMEOUT`, or answers with an error or something unintelligible, neither a
+file nor a database record remains. Only an explicit `OK` counts as clean.
 Findings are logged with `reason=virus_detected` and the reported signature.
 
 ### 7.3 Health Check
@@ -3637,4 +3641,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-25 -->
-<!-- source-hash: 074d162c76113114222724c3b3f0dc4e894b9411 -->
+<!-- source-hash: 6c314af031abb04295ffd7fc9c19414f31a72d8f -->

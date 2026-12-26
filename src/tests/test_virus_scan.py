@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import socket
+import socketserver
+import struct
+import threading
+import time
 from io import BytesIO
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
+from django.utils import timezone
 
+from core.models import Attachment, AuditLog, DocumentType, DocumentTypeField, Event, FieldTemplate
 from core.services.file_vault import (
     ScanResult,
     VirusScannerUnavailableError,
@@ -402,3 +410,181 @@ class TestScanDeadline:
                 scan_file(uploaded)
         elapsed = time.monotonic() - start
         assert elapsed < 3, f"scan_file blockierte {elapsed:.1f}s — Deadline nicht erzwungen"
+
+
+class _FakeScannerConnection(socketserver.StreamRequestHandler):
+    """One connection of the scanner: reachability test, ``PING`` or ``INSTREAM``."""
+
+    timeout = 10
+
+    def handle(self):
+        command = self.rfile.readline()
+        if command == b"nPING\n":
+            self.wfile.write(b"PONG\n")
+        elif command == b"nINSTREAM\n":
+            data = b""
+            while size := struct.unpack("!L", self.rfile.read(4))[0]:
+                data += self.rfile.read(size)
+            self.server.received.append(data)
+            for part in self.server.answer:
+                self.wfile.write(part)
+                time.sleep(0.05)
+            if self.server.reset:
+                # Closing without lingering sends a reset instead of a regular end.
+                self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+                self.rfile.close()
+                self.wfile.close()
+                self.connection.close()
+
+
+class _FakeScanner(socketserver.ThreadingTCPServer):
+    """Answers ``PING`` and sends ``answer`` once a file has arrived completely."""
+
+    daemon_threads = True
+
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), _FakeScannerConnection)
+        self.answer = [b"stream: OK\n"]
+        self.reset = False
+        self.received = []
+
+
+@pytest.fixture
+def fake_scanner(settings):
+    with _FakeScanner() as scanner:
+        thread = threading.Thread(target=scanner.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True)
+        thread.start()
+        settings.CLAMAV_ENABLED = True
+        settings.CLAMAV_HOST, settings.CLAMAV_PORT = scanner.server_address
+        settings.CLAMAV_TIMEOUT = 5
+        yield scanner
+        scanner.shutdown()
+        thread.join()
+
+
+# Name -> (answer after the complete file, connection is reset afterwards)
+NO_VERDICT = {
+    "closed without an answer": ([], False),
+    "reset without an answer": ([], True),
+    "empty line": ([b"\n"], False),
+    "cut off before the verdict": ([b"stream: "], False),
+    "cut off after a word that reads OK": ([b"stream: OK"], False),
+    "cut off signature": ([b"stream: Eicar-Test-Signature"], False),
+    "unknown verdict": ([b"stream: MAYBE\n"], False),
+    "unknown verdict ending in OK": ([b"stream: NOT OK\n"], False),
+    "verdict on something else": ([b"other: OK\n"], False),
+    "found without a signature": ([b"stream: FOUND\n"], False),
+    "scanner error": ([b"stream: Can't allocate memory ERROR\n"], False),
+    "size limit": ([b"INSTREAM size limit exceeded. ERROR\n"], False),
+}
+
+
+@pytest.fixture(params=NO_VERDICT.values(), ids=NO_VERDICT.keys())
+def scanner_without_verdict(request, fake_scanner):
+    fake_scanner.answer, fake_scanner.reset = request.param
+    return fake_scanner
+
+
+class TestScannerAnswers:
+    """Only an explicit verdict counts; anything else means "scanner unavailable" (Refs #3462)."""
+
+    def test_missing_verdict_is_unavailable(self, scanner_without_verdict):
+        with pytest.raises(VirusScannerUnavailableError):
+            scan_file(BytesIO(b"content"))
+        # The scanner failed after the reachability check and the whole transfer.
+        assert scanner_without_verdict.received == [b"content"]
+
+    def test_ok_is_clean(self, fake_scanner):
+        assert scan_file(BytesIO(b"content")) == ScanResult(clean=True, infected=False)
+
+    def test_found_is_infected(self, fake_scanner):
+        fake_scanner.answer = [b"stream: Eicar-Test-Signature FOUND\n"]
+        assert scan_file(BytesIO(EICAR)) == ScanResult(clean=False, infected=True, signature="Eicar-Test-Signature")
+
+    def test_verdict_in_two_parts_is_read_completely(self, fake_scanner):
+        fake_scanner.answer = [b"stream: O", b"K\n"]
+        assert scan_file(BytesIO(b"content")).clean is True
+
+    def test_answer_without_an_end_stops_at_the_deadline(self, fake_scanner, settings):
+        """Every byte restarts the socket timeout; only the limit for the whole scan ends this."""
+        settings.CLAMAV_TIMEOUT = 1
+        fake_scanner.answer = [b"s"] * 40
+        with pytest.raises(VirusScannerUnavailableError, match="Zeitlimit"):
+            scan_file(BytesIO(b"content"))
+
+    def test_endless_line_is_unavailable(self, fake_scanner):
+        fake_scanner.answer = [b"s" * 5000, b" FOUND\n"]
+        with pytest.raises(VirusScannerUnavailableError, match="no verdict"):
+            scan_file(BytesIO(b"content"))
+
+    @pytest.mark.parametrize("size", [0, 1, 4095, 4096, 4097, 300_000])
+    def test_scanner_receives_the_whole_file(self, fake_scanner, size):
+        content = (bytes(range(251)) * (size // 251 + 1))[:size]
+        assert scan_file(BytesIO(content)).clean is True
+        assert fake_scanner.received == [content]
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("_encryption_key")
+class TestUploadWithFailingScanner:
+    """The whole upload through the contact form, against a scanner on a real socket (Refs #3462)."""
+
+    @pytest.fixture
+    def upload(self, client, staff_user, facility, settings, tmp_path):
+        settings.MEDIA_ROOT = tmp_path
+        document_type = DocumentType.objects.create(facility=facility, name="Letters")
+        field = FieldTemplate.objects.create(
+            facility=facility, name="Letter", slug="letter", field_type=FieldTemplate.FieldType.FILE
+        )
+        DocumentTypeField.objects.create(document_type=document_type, field_template=field, sort_order=0)
+        client.force_login(staff_user)
+
+        def send():
+            content = b"%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n"
+            return client.post(
+                reverse("core:event_create"),
+                {
+                    "document_type": str(document_type.pk),
+                    "occurred_at": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+                    "letter": SimpleUploadedFile("letter.pdf", content, content_type="application/pdf"),
+                },
+            )
+
+        return send
+
+    @staticmethod
+    def _stored_files(directory):
+        return [path for path in directory.rglob("*") if path.is_file()]
+
+    @staticmethod
+    def _violations():
+        entries = AuditLog.objects.filter(action=AuditLog.Action.SECURITY_VIOLATION)
+        return [entry.detail["reason"] for entry in entries]
+
+    def test_missing_verdict_leaves_nothing_behind(self, upload, scanner_without_verdict, tmp_path):
+        response = upload()
+
+        assert len(scanner_without_verdict.received) == 1
+        assert self._violations() == ["virus_scanner_unavailable"]
+        assert response.status_code == 200
+        assert "Virenscanner ist nicht erreichbar" in response.content.decode()
+        assert not Event.objects.exists()
+        assert not Attachment.objects.exists()
+        assert self._stored_files(tmp_path) == []
+
+    def test_infected_file_leaves_nothing_behind(self, upload, fake_scanner, tmp_path):
+        fake_scanner.answer = [b"stream: Eicar-Test-Signature FOUND\n"]
+        response = upload()
+
+        assert self._violations() == ["virus_detected"]
+        assert "Eicar-Test-Signature" in response.content.decode()
+        assert not Event.objects.exists()
+        assert not Attachment.objects.exists()
+        assert self._stored_files(tmp_path) == []
+
+    def test_clean_file_is_stored(self, upload, fake_scanner, tmp_path):
+        assert upload().status_code == 302
+
+        assert self._violations() == []
+        assert Attachment.objects.get().event == Event.objects.get()
+        assert len(self._stored_files(tmp_path)) == 1
