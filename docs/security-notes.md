@@ -634,7 +634,7 @@ Der Nachweis der aktiven Einstellung erfolgt über die Maintainer-Checkliste #15
 
 Keines der beiden Rulesets enthält eine Pull-Request-Regel (`pull_request`); es gibt auch keine Restrict-updates-Regel (`update`).
 
-Erforderliche Status-Checks in `main-protection` (25, alle aus GitHub Actions): `lint`, `check`, `typecheck`, `lock-check`, `audit`, `licenses`, `translation-versions`, `translations-coverage`; `test (1)`, `test (2)`, `test (3)`, `test (4)`, `test (5)`, `test (6)`, `coverage`; `E2E-Scheibe 1`, `E2E-Scheibe 2`, `E2E-Scheibe 3`, `E2E-Scheibe 4`, `E2E-Scheibe 5`, `E2E-Scheibe 6`, `E2E-Scheibe 7`, `E2E-Scheibe 8`; `Analyze (javascript)`, `Analyze (python)`.
+Erforderliche Status-Checks in `main-protection` (22, alle aus GitHub Actions): `lint`, `check`, `typecheck`, `lock-check`, `audit`, `licenses`, `translation-versions`, `translations-coverage`; `test (1)`, `test (2)`, `test (3)`, `coverage`; `E2E-Scheibe 1`, `E2E-Scheibe 2`, `E2E-Scheibe 3`, `E2E-Scheibe 4`, `E2E-Scheibe 5`, `E2E-Scheibe 6`, `E2E-Scheibe 7`, `E2E-Scheibe 8`; `Analyze (javascript)`, `Analyze (python)`.
 
 Die Check-Namen folgen aus Job-IDs, Job-`name` und Matrix-Schema der ausgelieferten [Lint](../.github/workflows/lint.yml)-, [Test](../.github/workflows/test.yml)-, [E2E](../.github/workflows/e2e.yml)- und [CodeQL](../.github/workflows/codeql.yml)-Workflows. Wird ein Job umbenannt, muss die Liste im Ruleset nachgezogen werden; sonst ist der Pflicht-Check nicht mehr erfüllbar. Der Tag-Workflow `release.yml` liefert `build-and-push` und ist kein Pflicht-Check.
 

@@ -336,7 +336,7 @@ cleanup; direct mutation-runner calls use the same fallback chain.
 | `make test`      | Run unit and integration tests (excluding E2E)                    |
 | `make test-unit-slice INDEX=1` | One of six unit slices weighted by measured file duration, with two workers and coverage without a per-slice threshold; the same split as `test.yml`. Produces `.coverage.1`, `unit-durations-1.txt` (log) and `unit-progress-1/` (last test of each process, durations so far). |
 | `make test-unit-combine TEST_RESULT=success` | Validate and combine all six files under `unit-coverage/unit-coverage-N/.coverage.N`; enforce 96% coverage on the union. `TEST_RESULT` must reflect the actual aggregate status of the six runs. |
-| `make test-unit-weights DURATIONS="unit-durations-1.txt unit-durations-2.txt unit-durations-3.txt unit-durations-4.txt unit-durations-5.txt unit-durations-6.txt"` | Regenerate `scripts/ci/test_weights.json` from complete `--durations=0 --durations-min=0` logs; several runs are averaged per file. `python scripts/ci/test_slices.py --summary` shows files, tests and weight totals. |
+| `make test-unit-weights DURATIONS="unit-durations-1.txt unit-durations-2.txt unit-durations-3.txt unit-durations-4.txt unit-durations-5.txt unit-durations-6.txt"` | Regenerate `scripts/ci/test_weights.json` from complete `--durations=0 --durations-min=0` logs. `python scripts/ci/test_slices.py --summary` shows files, tests and weight totals. |
 | `make test-js`   | Run the Vitest suite (JS, `npm test`) deterministically/non-watch — part of `make ci` (Refs #1932) |
 | `make test-e2e`  | Run end-to-end tests with Playwright                              |
 | `make test-e2e-halves` | E2E in two serial halves (RAM-limited hosts, Refs #1787); the split comes from `scripts/e2e_slice.py` — the same key the CI matrix uses (Refs #1976) |
@@ -1081,5 +1081,5 @@ src/
 
 <!-- translation-source: CONTRIBUTING.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- translation-date: 2026-12-26 -->
-<!-- source-hash: e530a2124531835a553985ed687ac39122b803ce -->
+<!-- translation-date: 2026-12-22 -->
+<!-- source-hash: 20004b7bc30a02bac873a311383090a0f52834ff -->

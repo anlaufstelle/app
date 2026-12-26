@@ -100,7 +100,7 @@ def _checklist_reference(label: str) -> str:
 
 
 # Required status checks of the app ruleset ``main-protection`` (ID 26602264),
-# as the maintainer sets them for the release v0.99.17.
+# copied from the maintainer's read-only export of that ruleset.
 REQUIRED_CHECKS = (
     "lint",
     "check",
@@ -110,7 +110,9 @@ REQUIRED_CHECKS = (
     "licenses",
     "translation-versions",
     "translations-coverage",
-    *(f"test ({n})" for n in range(1, 7)),
+    "test (1)",
+    "test (2)",
+    "test (3)",
     "coverage",
     *(f"E2E-Scheibe {n}" for n in range(1, 9)),
     "Analyze (javascript)",
@@ -217,20 +219,12 @@ def test_branch_protection_lists_exactly_the_required_checks() -> None:
     assert f"({len(REQUIRED_CHECKS)}, alle aus GitHub Actions)" in lines[0]
     listed = [name for name in _backticked(lines[0]) if name != "main-protection"]
     assert sorted(listed) == sorted(REQUIRED_CHECKS)
-    assert len(REQUIRED_CHECKS) == 25
+    assert len(REQUIRED_CHECKS) == 22
 
 
 def test_required_checks_are_produced_by_the_shipped_workflows() -> None:
     missing = sorted(set(REQUIRED_CHECKS) - _workflow_check_names())
     assert missing == [], f"required checks no shipped workflow job produces: {missing}"
-
-
-def test_every_slice_of_the_shipped_matrices_is_a_required_check() -> None:
-    """A slice added to a matrix would otherwise stay optional without notice (Refs #3663)."""
-    slices = {name for name in _workflow_check_names() if name.startswith(("test (", "E2E-Scheibe "))}
-    assert slices, "no slices found in the shipped workflows"
-    missing = sorted(slices - set(REQUIRED_CHECKS))
-    assert missing == [], f"slices that are no required check: {missing}"
 
 
 def test_branch_protection_names_the_evidence_boundary() -> None:

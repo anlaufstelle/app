@@ -50,9 +50,7 @@ jobs:
         run: python scripts/verify_test_matrix_drift.py
       # INDEX=slowest picks the heaviest slice of the cut; UNIT_SLICES keeps the Makefile
       # default, which matches the matrix of test.yml.
-      # The step ends before the job, as in test.yml: a job that runs into its limit may lose its whole log.
       - name: Run the slowest unit slice
-        timeout-minutes: 30
         run: make test-unit-slice INDEX=slowest PYTHON=python
         env:
           POSTGRES_HOST: localhost
@@ -63,9 +61,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: unit-durations-slowest
-          # The complete log; the folder holds the last tests, stacks and durations so far.
-          path: |
-            unit-durations-slowest.txt
-            unit-progress-slowest/
+          path: unit-durations-slowest.txt
           if-no-files-found: error
           retention-days: 14

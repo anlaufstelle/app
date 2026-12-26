@@ -20,25 +20,9 @@ pytestmark = pytest.mark.architecture
 ROOT = Path(__file__).resolve().parents[2]
 GREEN = "def test_green():\n    pass\n"
 RED = "def test_red():\n    assert 1 == 2\n"
-SLOW = "import time\n\n\ndef test_slow():\n    time.sleep(3)\n"
-# Tests that note in a file that they run and then wait in line 5.
 # ctypes.PyDLL keeps the GIL during the call, like C code that never releases it.
-RUNNING = (
-    "import ctypes, pathlib, time\n\ndef test_{0}():\n    pathlib.Path('running-{0}').touch()\n    {1}.sleep(90)\n"
-)
-HANGING = {"hang": RUNNING.format("hang", "ctypes.PyDLL(None)"), "slow": RUNNING.format("slow", "time")}
-# Appended to the watcher of the small tree: the stacks wait until both tests run, for 60 seconds at most.
-STACKS_OF_RUNNING_TESTS = """
-
-_stacks = stacks
-
-
-def stacks(progress):
-    deadline = time.monotonic() + 60
-    while len(list(progress.parent.glob("running-*"))) < 2 and time.monotonic() < deadline:
-        time.sleep(0.1)
-    return _stacks(progress)
-"""
+HANG = "import ctypes\n\n\ndef test_hang():\n    ctypes.PyDLL(None).sleep(90)\n"
+SLOW = "import time\n\n\ndef test_slow():\n    time.sleep(3)\n"
 
 
 @pytest.fixture
@@ -137,9 +121,7 @@ def test_the_durations_are_written_while_the_slice_runs(tree):
 
 @pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="needs /proc")
 def test_the_stacks_of_all_processes_are_printed_even_if_a_test_keeps_the_gil(tree):
-    watch = tree / "scripts/ci/slice_watch.py"
-    watch.write_text(watch.read_text() + STACKS_OF_RUNNING_TESTS)
-    process = start(tree, HANGING, "--stacks-after", "0")
+    process = start(tree, {"hang": HANG, "slow": SLOW.replace("3", "90")}, "--stacks-after", "10")
     log = tree / "log.txt"
     try:
         # The stacks are written in one piece, gw1 before main.
