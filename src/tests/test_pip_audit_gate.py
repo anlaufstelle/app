@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import datetime as dt
 import importlib.util
+import io
 import json
 import re
 import sys
+import tokenize
 from pathlib import Path
 
 import pytest
@@ -223,3 +225,64 @@ class TestCallSites:
             'gate "pip-audit" "$PYTHON" scripts/pip_audit_gate.py'
         ]
         assert not [line for line in lines if re.search(r'^[^#]*(PIP_AUDIT"?|pip-audit) -r', line)]
+
+
+IMAGE_MATH = re.compile(r"ImageMath|_imagingmath")
+# The finding and its alias; an exception may name either one.
+IMAGE_MATH_FINDING = {"CVE-2026-137940", "GHSA-rr9w-vmjp-9cg9"}
+
+
+def _image_math_uses(root: Path) -> list[str]:
+    """Places below ``root`` whose code names Pillow's ``ImageMath`` or its C part; comments and tests do not count."""
+    uses = []
+    for path in sorted(root.rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        if path.is_relative_to(root / "tests") or not IMAGE_MATH.search(source):
+            continue
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type != tokenize.COMMENT and IMAGE_MATH.search(token.string):
+                uses.append(f"{path.relative_to(root)}:{token.start[0]}")
+    return uses
+
+
+def _forbidden_image_math_uses(exceptions: list[dict], root: Path) -> list[str]:
+    """Uses of ``ImageMath`` below ``root`` while its finding is excepted; without the exception none is forbidden."""
+    excepted = any(entry["vulnerability"] in IMAGE_MATH_FINDING for entry in exceptions)
+    return _image_math_uses(root) if excepted else []
+
+
+class TestPillowExceptionStaysUnreachable:
+    """CVE-2026-137940 is excepted because the application never reaches the division in ``ImageMath`` (Refs #3461)."""
+
+    def test_application_does_not_use_image_math_while_the_finding_is_excepted(self):
+        exceptions = json.loads(_load().EXCEPTIONS_FILE.read_text(encoding="utf-8"))["exceptions"]
+        uses = _forbidden_image_math_uses(exceptions, REPO_ROOT / "src")
+        assert not uses, f"ImageMath is used although CVE-2026-137940 is excepted: {uses}"
+
+    @pytest.mark.parametrize(
+        ("vulnerability", "forbidden"),
+        [("CVE-2026-137940", True), ("GHSA-rr9w-vmjp-9cg9", True), (CVE, False)],
+        ids=["identifier", "alias", "other-finding"],
+    )
+    def test_exception_under_identifier_or_alias_forbids_image_math(self, tmp_path, vulnerability, forbidden):
+        (tmp_path / "images.py").write_text("from PIL import ImageMath\n", encoding="utf-8")
+        uses = _forbidden_image_math_uses([_entry(vulnerability=vulnerability)], tmp_path)
+        assert uses == (["images.py:1"] if forbidden else [])
+
+    @pytest.mark.parametrize(
+        ("code", "found"),
+        [
+            ("from PIL import Image, ImageMath", True),
+            ("import PIL.ImageMath as calc", True),
+            ("from PIL.ImageMath import lambda_eval", True),
+            ('importlib.import_module("PIL.ImageMath")', True),
+            ("from PIL import _imagingmath", True),
+            ("from PIL import Image, ImageOps  # never ImageMath", False),
+        ],
+    )
+    def test_every_way_to_reach_image_math_is_found(self, tmp_path, code, found):
+        for name in ("core/services/images.py", "tests/test_images.py"):
+            path = tmp_path / name
+            path.parent.mkdir(parents=True)
+            path.write_text(f"import os\n{code}\n", encoding="utf-8")
+        assert _image_math_uses(tmp_path) == (["core/services/images.py:2"] if found else [])
