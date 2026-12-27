@@ -113,11 +113,11 @@ class TestTemplateCurrentState:
         ("slug", "stamp"),
         [
             ("dpa", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
-            ("dpia", "1.9 (Softwarestand v0.99.16, 2026-12-25)"),
-            ("information-obligations", "1.3 (Softwarestand v0.99.13, 2026-12-06)"),
-            ("deletion-concept", "1.3 (Softwarestand v0.99.16, 2026-12-25)"),
+            ("dpia", "1.10 (Softwarestand v0.99.17, 2026-12-26)"),
+            ("information-obligations", "1.4 (Softwarestand v0.99.17, 2026-12-26)"),
+            ("deletion-concept", "1.4 (Softwarestand v0.99.17, 2026-12-26)"),
             ("employee-information-obligations", "1.5 (Softwarestand v0.99.16, 2026-12-25)"),
-            ("toms", "1.6 (Softwarestand v0.99.15, 2026-12-17)"),
+            ("toms", "1.7 (Softwarestand v0.99.17, 2026-12-26)"),
             ("processing-records", "1.6 (Softwarestand v0.99.16, 2026-12-25)"),
         ],
     )

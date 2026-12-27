@@ -49,12 +49,24 @@ docker compose "${compose_files[@]}" up -d --no-deps web
 
 ### 1.1 Pre-Deploy Checks
 
-```bash
-# Create a current backup
-./scripts/ops/backup.sh
+Run these commands on the current version (v0.99.11 or later) before switching tags. A restore stops at `verify_audit_chain --require-anchor` if any non-empty audit chain lacks an anchor. The first successful run anchors all non-empty chains and logs its success in the system chain. The second checks those anchors and anchors the new entry.
 
-# Verify the backup file (not empty)
-ls -lh backups/daily/
+**From the first check until the backup finishes, do not create a facility or use one for the first time.**
+
+```bash
+cd /opt/anlaufstelle || exit 1
+compose_files=(-f docker-compose.prod.yml)
+[[ ! -f compose.legal.yml ]] || compose_files+=(-f compose.legal.yml)
+[[ ! -f compose.override.yml ]] || compose_files+=(-f compose.override.yml)
+# Let Compose read the complete opt-in list from the environment or .env.
+if [[ -n "${COMPOSE_FILE:-}" ]] || { grep -E '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*=' .env | tail -n1 | grep -qE "^[^=]*=[[:space:]]*[\"']?[^[:space:]\"'#]"; }; then
+    compose_files=()
+fi
+
+docker compose "${compose_files[@]}" run --rm -T maintenance verify_audit_chain || exit 1
+docker compose "${compose_files[@]}" run --rm -T maintenance verify_audit_chain || exit 1
+./scripts/ops/backup.sh || exit 1
+./scripts/ops/backup.sh --verify || exit 1
 
 # Check the changelog for breaking changes
 # Read the release notes (new env vars, changed migrations)
@@ -152,6 +164,7 @@ Refs #802 (C-34): Migrations run as a separate one-shot job **before** the rolli
 ```bash
 cd /opt/anlaufstelle
 
+# Before step 0, check the audit chains, then create and verify the backup (§ 1.1).
 # 0. Choose the target: bring the repository to the release tag of the target
 #    version and set APP_VERSION (together with APP_IMAGE_DIGEST if you pin the
 #    digest) in the .env accordingly; verify digest and signature first (§ 8.4a).
@@ -174,10 +187,14 @@ docker compose "${compose_files[@]}" stop cron || exit 1
 docker compose "${compose_files[@]}" ps --all --format '{{.Name}} {{.Status}}' maintenance
 
 # 2. Pull the app, Caddy and their dependencies before the first maintenance job.
-# When updating backend images, take the backup in § 1.1 and edit the next line.
-# For #2931 on the production stack use backend_updates=(db redis clamav).
-# When updating from 0.99.13, use backend_updates=(db clamav) for #3244 if both services run. Otherwise specify only db.
-# Then refresh the version of de_natural as the admin role (§ 3.6).
+# If the target version brings new images for PostgreSQL, Redis or ClamAV,
+# enter these services in the next line. Leave out services that run externally or are switched off.
+# For target version 0.99.17:
+#   Update from 0.99.11 or 0.99.12: backend_updates=(db redis clamav)
+#   Update from 0.99.13:            backend_updates=(db clamav)
+#   Update from 0.99.14 or 0.99.15: backend_updates=(db)
+# If PostgreSQL then reports a version mismatch for de_natural, refresh it as the admin role
+# (§ 3.6). When updating from 0.99.11 or 0.99.12, only the migration creates de_natural.
 backend_updates=()
 docker compose "${compose_files[@]}" pull --include-deps web cron maintenance caddy || exit 1
 if ((${#backend_updates[@]})); then
@@ -224,7 +241,7 @@ docker compose "${compose_files[@]}" restart caddy || exit 1
 
 **Step 4 ends with an error (`container … is unhealthy`):** `web` did not become healthy; with the delivered healthcheck this is certain after about two minutes at most. The previous Caddy keeps running: the application shows an error page (502), other sites behind the same Caddy stay reachable, `cron` stays stopped. First find the cause at `web` (`docker compose "${compose_files[@]}" logs web`; typical causes: § 12.3). Then fix it and repeat the block from step 4, or go back according to [§ 2](#2-rollback-procedure). If `exit 1` closed the shell, change to `/opt/anlaufstelle` first and run the section “Full Compose file list” of the block again (from `compose_files=(` to `fi`).
 
-**Emergency step if no Caddy is running:** this only concerns those who renew all services in one call (`up -d` without service names, or `web` and `caddy` together) or whose Caddy container is already gone. The call replaces Caddy at once but starts it only when `web` is healthy; until then nothing answers on ports 80 and 443. If it ends with `dependency failed to start`, Caddy does not start by itself later either, even if `web` recovers. `docker compose "${compose_files[@]}" up -d --no-deps caddy` with the full file list starts it without waiting for `web`: other sites answer again, the application shows 502. This does not repair `web`; after that, proceed as for step 4 (find the cause, or § 2). A later update needs no extra step.
+**Emergency step if no Caddy is running:** this only concerns those who renew all services in one call (`up -d` without service names, or `web` and `caddy` together) or whose Caddy container is already gone. The call replaces Caddy at once but starts it only when `web` is healthy; until then nothing answers on ports 80 and 443. If it ends with `dependency failed to start`, Caddy does not start by itself later either, even if `web` recovers. `docker compose "${compose_files[@]}" up -d --no-deps caddy` with the full file list starts it without waiting for `web`: other sites answer again, the application shows 502. This does not repair `web`; after that, proceed as for step 4 (find the cause, or § 2). A later update needs no extra step. In a new shell, first change to `/opt/anlaufstelle` and run the section “Full Compose file list” of the update block again (from `compose_files=(` to `fi`).
 
 > **Ownership normalization (Refs #1085, #1026):** The one-shot job still runs `normalize_db_ownership` after `migrate`. The **DB owner is the admin role** itself; since `migrate` runs as that very role, `REASSIGN OWNED BY current_user TO db_owner` is a **no-op** (`current_user == db_owner`). The app runtime no longer gets its table rights via ownership, but via a DML grant (`ALTER DEFAULT PRIVILEGES … TO app` in the init script, § 9). The step remains as an idempotent safety net; a failure aborts the deploy fail-fast before new web replicas go live.
 
@@ -1754,10 +1771,14 @@ docker compose "${compose_files[@]}" exec -T web sh -c 'touch "$MAINTENANCE_FLAG
 # one-shot, recreate the stack, restart Caddy. Without the one-shot the new code runs against
 # the old schema.
 docker compose "${compose_files[@]}" stop cron || exit 1
-# When updating backend images, take the backup in § 1.1 and edit the next line.
-# For #2931 on the production stack use backend_updates=(db redis clamav).
-# When updating from 0.99.13, use backend_updates=(db clamav) for #3244 if both services run. Otherwise specify only db.
-# Then refresh the version of de_natural as the admin role (§ 3.6).
+# If the target version brings new images for PostgreSQL, Redis or ClamAV, take the backup (§ 1.1) and
+# enter these services in the next line. Leave out services that run externally or are switched off.
+# For target version 0.99.17:
+#   Update from 0.99.11 or 0.99.12: backend_updates=(db redis clamav)
+#   Update from 0.99.13:            backend_updates=(db clamav)
+#   Update from 0.99.14 or 0.99.15: backend_updates=(db)
+# If PostgreSQL then reports a version mismatch for de_natural, refresh it as the admin role
+# (§ 3.6). When updating from 0.99.11 or 0.99.12, only the migration creates de_natural.
 backend_updates=()
 docker compose "${compose_files[@]}" pull --include-deps web cron maintenance caddy || exit 1
 if ((${#backend_updates[@]})); then
@@ -2104,8 +2125,9 @@ A planned replacement uses the signed original saved from the previous volume or
 
 ## 7. ClamAV Virus Scanning
 
-Every file upload into the Encrypted File Vault is scanned against a
+Every file attachment on an event, person or case is scanned against a
 ClamAV daemon **before** encryption (Issue #524).
+CSV import files and uploaded configuration packages are not scanned.
 The production compose file [`docker-compose.prod.yml`](../../docker-compose.prod.yml)
 starts the scanner automatically with:
 
@@ -2132,7 +2154,7 @@ no ClamAV instance is required.
 
 ### 7.2 Fail-Closed
 
-If the scan is active and the daemon is unreachable, every upload is rejected with a
+If the scan is active and the daemon is unreachable, every attachment is rejected with a
 `ValidationError`, and an `AuditLog` row is written with
 `Action.SECURITY_VIOLATION` (`reason=virus_scanner_unavailable`).
 The same applies if the daemon fails during the scan, for example on a restart or
@@ -3734,4 +3756,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-26 -->
-<!-- source-hash: 09c58f97b677719762b73fd3e0632d4a856edff1 -->
+<!-- source-hash: c6cc08588746098a9ed105ef2c755fcc8f14f7ba -->

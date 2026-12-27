@@ -43,12 +43,12 @@ Dieses Handbuch richtet sich an IT-Administratoren sozialer Einrichtungen, die A
 
 - Docker Engine 24 oder neuer und Docker Compose v2 (als Plugin: `docker compose`)
 - `git` und `openssl`
-- Docker wird auch für den unten beschriebenen Container-Generator des Fernet-Schlüssels benötigt; Host-`python3` ist nur für den optionalen Alternativbefehl nötig
+- Docker wird auch für den unten beschriebenen Container-Generator des Fernet-Schlüssels benötigt; der optionale Alternativbefehl braucht stattdessen `python3` auf dem Host
 - Root-/`sudo`-Rechte zum Anlegen des Installationsverzeichnisses und für die Host-Betriebseinrichtung
 - öffentlich erreichbarer Server; DNS-Einträge für `DOMAIN` **und** `www.<DOMAIN>` müssen auf ihn zeigen
 - von außen erreichbare Ports 80 und 443
 
-**Für den laufenden Betrieb zwingend:** `bash` (nicht nur `sh`), `tar`, `gzip`/`gunzip`, `curl` sowie ein installierter und laufender Cron-Dienst für das Host-Backup. Optional sind `jq` für JSON-Auswertung, `mail` für lokale Alarmmails und — je nach Off-Site-Ziel — `rclone`, `aws` oder `scp`.
+**Für den laufenden Betrieb zwingend:** `bash` (nicht nur `sh`), `python3` auf dem Host (für die Sicherung mit `scripts/ops/backup.sh` und die Wiederherstellungsprobe mit `restore-drill.sh`), `tar`, `gzip`/`gunzip`, `curl` sowie ein installierter und laufender Cron-Dienst für das Host-Backup. Optional sind `jq` für JSON-Auswertung, `mail` für lokale Alarmmails und — je nach Off-Site-Ziel — `rclone`, `aws` oder `scp`.
 
 #### Hardware
 
@@ -255,7 +255,7 @@ Alte Schlüssel erst entfernen, wenn Restore- und Datenbeleg vorliegen. Eine sp�
 
 | Name | Default (prod) | Beschreibung |
 |---|---|---|
-| `CLAMAV_ENABLED` | `true` | Aktiviert den Virenscan vor Upload-Verschlüsselung. Fail-closed: Ist der Daemon nicht erreichbar, wird der Upload abgewiesen. `false` ist ausschließlich für Entwicklung und Tests zulässig, nicht für Produktion. |
+| `CLAMAV_ENABLED` | `true` | Aktiviert den Virenscan der Dateianhänge an Ereignis, Person und Fall vor der Verschlüsselung. Fail-closed: Ist der Daemon nicht erreichbar, wird der Anhang abgewiesen. `false` ist ausschließlich für Entwicklung und Tests zulässig, nicht für Produktion. |
 | `CLAMAV_HOST` | `clamav` | Hostname des ClamAV-Daemons (Service-Name im Compose-Netzwerk). Ein externer Scanner wird über `CLAMAV_HOST` und `CLAMAV_PORT` konfiguriert; `CLAMAV_HOST` wird über `.env` durchgereicht. |
 | `CLAMAV_PORT` | `3310` | TCP-Port des clamd-Sockets. |
 | `CLAMAV_TIMEOUT` | `15` | Wall-Clock-Timeout in Sekunden pro Scan-Aufruf; MUSS unter `GUNICORN_TIMEOUT` liegen, sonst killt der Worker-Timeout den Request statt fail-closed abzuweisen. Bei mehreren Dateien zählt die Summe der Fristen (Warnung `core.W006`, [Ops-Runbook § 5.4](ops-runbook.md#54-gunicorn-timeout)). |
@@ -1782,6 +1782,8 @@ Veröffentlichungen erscheinen auf der Release-Seite auch als Pre-Release (so ge
 ### 4.2 Neues Image ziehen und Stack aktualisieren
 
 Migrationen laufen als separater One-Shot-Job **vor** dem Neustart des `web`-Dienstes — dieser führt beim Start selbst keine Migrationen mehr aus (Refs #802). Details siehe die kanonische Quelle [`docs/ops-runbook.md` § 1.2](ops-runbook.md#12-deploy-schritte).
+
+**Neue Images für PostgreSQL, Redis oder ClamAV:** Der Block unten gilt nur, wenn die Zielversion diese Images nicht ändert; er hat keinen eigenen Schritt, der sie vor der Migration wechselt. Ändert sie eines davon, zuerst nach [Ops-Runbook § 1.1](ops-runbook.md#11-pre-deploy-checks) die Audit-Ketten prüfen und ein geprüftes Backup erstellen. Dann [§ 1.2](ops-runbook.md#12-deploy-schritte) folgen und in Schritt 2 die betroffenen Dienste in `backend_updates` eintragen. **Das gilt für ein Update von v0.99.11:** Dort `backend_updates=(db redis clamav)` setzen. Ob sich Images ändern, zeigen nach `git fetch --tags` die `image:`-Zeilen in `git diff <bisheriger Tag> <neuer Tag> -- docker-compose.prod.yml`.
 
 ```bash
 cd /opt/anlaufstelle

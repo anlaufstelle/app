@@ -55,5 +55,5 @@ Quick exit and the opt-in privacy screen apply while the facility has shoulder-s
 
 <!-- translation-source: docs/threat-model.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: 9f75c793ec2207c31f56b10d709157d5c979c83b -->
+<!-- source-hash: bcfd13171c183a5c65ce019dcc1ce4704da125df -->
 <!-- translation-date: 2026-12-26 -->

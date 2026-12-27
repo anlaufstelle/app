@@ -45,12 +45,12 @@ This guide is intended for IT administrators of social service facilities who in
 
 - Docker Engine 24 or newer and Docker Compose v2 (as a plugin: `docker compose`)
 - `git` and `openssl`
-- Docker is also required for the Fernet-key container generator described below; host `python3` is needed only for the optional alternative command
+- Docker is also required for the Fernet-key container generator described below; the optional alternative command needs `python3` on the host instead
 - root/`sudo` rights to create the installation directory and configure host operations
 - a publicly reachable server; DNS records for `DOMAIN` **and** `www.<DOMAIN>` must point to it
 - ports 80 and 443 accessible from the internet
 
-**Mandatory for ongoing operation:** `bash` (not just `sh`), `tar`, `gzip`/`gunzip`, `curl`, and an installed, running cron service for host backups. Optional tools are `jq` for JSON evaluation, `mail` for local alerts, and -- depending on the off-site target -- `rclone`, `aws`, or `scp`.
+**Mandatory for ongoing operation:** `bash` (not just `sh`), `python3` on the host (for backups with `scripts/ops/backup.sh` and the restore drill with `restore-drill.sh`), `tar`, `gzip`/`gunzip`, `curl`, and an installed, running cron service for host backups. Optional tools are `jq` for JSON evaluation, `mail` for local alerts, and -- depending on the off-site target -- `rclone`, `aws`, or `scp`.
 
 #### Hardware
 
@@ -257,7 +257,7 @@ Remove old keys only after restore and data evidence exists. A later rotation fo
 
 | Name | Default (prod) | Description |
 |---|---|---|
-| `CLAMAV_ENABLED` | `true` | Enables virus scanning before upload encryption. Fail-closed: if the daemon is unreachable, the upload is rejected. `false` is permitted only for development and tests, not in production. |
+| `CLAMAV_ENABLED` | `true` | Enables virus scanning of file attachments on events, people and cases before encryption. Fail-closed: if the daemon is unreachable, the attachment is rejected. `false` is permitted only for development and tests, not in production. |
 | `CLAMAV_HOST` | `clamav` | Hostname of the ClamAV daemon (service name in the Compose network). Configure an external scanner through `CLAMAV_HOST` and `CLAMAV_PORT`; `CLAMAV_HOST` is passed through from `.env`. |
 | `CLAMAV_PORT` | `3310` | TCP port of the clamd socket. |
 | `CLAMAV_TIMEOUT` | `15` | Wall-clock timeout in seconds per scan invocation; MUST be below `GUNICORN_TIMEOUT`, otherwise the worker timeout kills the request instead of failing closed. With several files the sum of the deadlines counts (warning `core.W006`, [Ops Runbook § 5.4](ops-runbook.md#54-gunicorn-timeout)). |
@@ -1774,6 +1774,8 @@ Releases also appear on the releases page as pre-releases (marked as such); the 
 
 Migrations run as a separate one-shot job **before** the `web` service is restarted — it no longer runs migrations on startup itself (Refs #802). For details, see the canonical source [`docs/ops-runbook.md` § 1.2](ops-runbook.md#12-deploy-steps).
 
+**New images for PostgreSQL, Redis or ClamAV:** The block below only applies if the target version does not change these images; it has no step of its own that replaces them before the migration. If it changes one of them, check the audit chains, then create and verify the backup as described in [ops runbook § 1.1](ops-runbook.md#11-pre-deploy-checks). Follow [§ 1.2](ops-runbook.md#12-deploy-steps) and enter the affected services in `backend_updates` in step 2. **This applies to an update from version 0.99.11:** set `backend_updates=(db redis clamav)` there. After `git fetch --tags`, the `image:` lines in `git diff <current tag> <new tag> -- docker-compose.prod.yml` show whether images change.
+
 ```bash
 cd /opt/anlaufstelle
 
@@ -2924,5 +2926,5 @@ Person anonymization clears these dynamic fields as well as related titles and g
 
 <!-- translation-source: docs/admin-guide.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: db0bbbf7f8c7b29ede29c0ed63dd188f67694b7e -->
+<!-- source-hash: 4c5d83489e1976d645e2154afc8a87f2e96e7031 -->
 <!-- translation-date: 2026-12-26 -->

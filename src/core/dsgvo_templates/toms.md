@@ -2,7 +2,7 @@
 
 **Verantwortlicher:** {{ facility_name }} — Dokumentationssystem „Anlaufstelle"
 **Erstellt:** {{ date }}
-**Version:** 1.6 (Softwarestand v0.99.15, 2026-12-17)
+**Version:** 1.7 (Softwarestand v0.99.17, 2026-12-26)
 
 ---
 
@@ -148,7 +148,7 @@ berücksichtigen.
 - [x] Audit-Log für sicherheitsrelevante Aktionen
 - [x] Ereignis-Historie für Änderungsnachverfolgung: Jede Fassung wird angehängt und im laufenden Betrieb nicht überschrieben. Der Aufbewahrungslauf redigiert die Werte früherer Fassungen nach `eventhistory_detail_months` — die jüngste Fassung eines nicht gelöschten Ereignisses behält ihre Werte, Fassungen gelöschter Ereignisse und anonymisierter Personen redigiert er ohne Frist — und löscht redigierte Fassungen nach `eventhistory_chronicle_months`; Fassungen unter einem Legal Hold überspringt er. Jede Redaktion hinterlässt einen dauerhaften Nachweis (`EVENT_HISTORY_REDACTED`) im Audit-Log. Bereits erzeugte Sicherungsstände erreicht die Redaktion nicht
 - [x] Benutzer- und Zeitstempel bei allen Datensätzen
-- [x] Malware-Scanning aller Datei-Uploads (ClamAV) vor der Verschlüsselung — fail-closed bei nicht erreichbarem Scanner
+- [x] Malware-Scanning der Dateianhänge an Ereignis, Person und Fall (ClamAV) vor der Verschlüsselung — fail-closed bei nicht erreichbarem Scanner. Dateien des CSV-Imports und hochgeladene Konfigurationspakete werden nicht gescannt
 - [x] Protokollierung der Datei-Vorgänge im AuditLog: Hochladen und Ersetzen (`ATTACHMENT_UPLOAD`, Modus Hinzufügen bzw. Ersetzen), Herunterladen (`DOWNLOAD`), Entfernen und Vernichten (`ATTACHMENT_DELETE`)
 - [x] Optimistic Locking für Client, Case, WorkItem, Settings und Event — verhindert stilles Überschreiben bei parallelen Bearbeitungen
 

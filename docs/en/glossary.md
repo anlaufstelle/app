@@ -26,7 +26,7 @@
 | Betreiber-Empfehlung | Operator recommendation | A recommendation for operating a facility that a package cannot capture (e.g. retention periods, k-threshold, time windows, quick templates, roles). Documented in the respective package guide (`docs/packages-<domain>.md`) rather than in the package itself. |
 | Case | Case | A case — a bracket around related work with a person. Contains episodes, assignments, and optionally outcome goals. |
 | Chronik | Timeline | The chronological sequence of all events documented for a person. The timeline is the primary view of a person in Anlaufstelle. |
-| ClamAV | ClamAV | Open-source malware scanner running as a sidecar service. All file uploads are scanned before being encrypted and stored. Fail-closed: uploads are rejected if ClamAV is unreachable. |
+| ClamAV | ClamAV | Open-source malware scanner running as a sidecar service. File attachments on events, people and cases are scanned before being encrypted and stored; CSV import files and uploaded configuration packages are not. Fail-closed: attachments are rejected if ClamAV is unreachable. |
 | Client | Person | Technical term for a person in the system. Managed under a pseudonym. Has a contact stage that determines their lifecycle in the system. |
 | CSP | Content Security Policy | Browser-level security policy that restricts which sources (scripts, styles, images, frames) the page may load. Anlaufstelle sets the policy centrally in Django via [`django-csp`](https://django-csp.readthedocs.io/) (see [`src/anlaufstelle/settings/base.py`](https://github.com/anlaufstelle/app/blob/main/src/anlaufstelle/settings/base.py)). The global `script-src` does not carry `'unsafe-eval'`; the only exception is `/admin-mgmt/*` via `AdminCSPRelaxMiddleware`. |
 | Dexie.js | Dexie.js | Minimal IndexedDB wrapper used for the secure offline store. Vendored under `src/static/js/dexie.min.js` (Apache-2.0, v4.4.7). |
@@ -189,5 +189,5 @@ An HTTP/network/processing error fetching revocations (including 500/429), or an
 
 <!-- translation-source: docs/glossar.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: 259732fc3465b74d46ba577641ea7bff6d6d15e1 -->
+<!-- source-hash: 9d79c03ed6bf62979fab036e4b0ced5b22a08d49 -->
 <!-- translation-date: 2026-12-26 -->

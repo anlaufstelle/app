@@ -267,7 +267,7 @@
 8. ☐ Login-Seite erscheint, lokale Daten sind gelöscht (in den Browser-Entwicklertools sichtbar).
 
 **Sicherheitsregeln im Hintergrund:**
-- Alle Uploads werden auf Schadcode geprüft (ClamAV).
+- Dateianhänge werden auf Schadcode geprüft (ClamAV), Dateien des CSV-Imports und hochgeladene Konfigurationspakete nicht.
 - Beim Abmelden wird der lokale Speicher des Browsers geleert (`Clear-Site-Data: storage`).
 
 **Erwartung:**

@@ -122,6 +122,8 @@ At login, the 2FA page then offers **Sign in with passkey** -- alternatively, yo
 
 Click **Log out** at the foot of the sidebar (mobile: under **More**). For data protection reasons, you will be automatically signed out after a configured period of inactivity (default: 30 minutes).
 
+Clicking **Log out** deletes all offline data on this device, without asking for confirmation. So sync your entries first, and settle everything under **Awaiting decision** and **Non-transferable** at `/offline/conflicts/`: these entries are not transferred on their own. [Offline Capture](#offline-capture-streetwork) explains what the two lists contain.
+
 ### Quick Exit
 
 The red **Quick exit** button sits on the right side of the desktop header. On a phone, **Leave** sits to the left of the search field. The button stays reachable while scrolling. It is meant for situations where someone is reading along or unexpectedly standing next to you, such as at a reception desk, in a women's shelter, or while documenting in a public place.
@@ -978,7 +980,7 @@ The **Statistics** area has three tabs. They differ by task, protection of the f
 
 ### Import CSV Data
 
-The import wizard for people and events is available only to **application support** and is blocked while the **People** module is turned off. See [Admin Guide § 2.12 "Data import"](admin-guide.md#212-import-wizard) for the complete step-by-step instructions covering file limits, mapping, dry run, commit, and abort.
+The import wizard for people and events is available only to **application support** and is blocked while the **People** module is turned off. See [Admin Guide § 2.12 "Data import"](admin-guide.md#212-import-wizard) for the complete step-by-step instructions covering file limits, mapping, dry run, commit, and abort. Unlike file attachments, the import file is not scanned for viruses.
 
 ### Statistics Dashboard
 
@@ -1229,7 +1231,7 @@ If an event was edited online (by someone else) and offline (by you) at the same
 - **A field of a contact has another type** (#3386) -- If a field can no longer hold the entry from your draft, for example text in a number field, it stays empty in the edit form. Below it you see “This field can no longer hold your earlier entry. It stays in the draft until you enter something here:” with the entry. If you enter nothing, the server does not accept the contact, and it appears under **Non-transferable** with the field name.
 - **A field was missing while you edited** (#3374) -- If a field was not available while you edited the contact offline, its value on the server is kept during the transfer. If you open a refused edit again and the form now offers the field, the line below it reads “The stored value is not known on this device. It is kept if you leave the field empty.” The line appears whether or not a value is stored; what you enter replaces it. To empty such a field, edit the contact online.
 - **Facility or role changed** (#3361) -- If the administration changes the facility or the role of your account, you are signed out everywhere. What you recorded offline and had not transferred by then is lost for good. After the next sign-in, **Non-transferable** shows one row for each of these entries: with time, kind and reason, but without content. Record it again if needed and remove the row with **Discard**.
-- **Another account on the same device** (#3361) -- If another account signs in after a lock, your entries that were not transferred stay on the device, encrypted. The other account can neither read nor send or discard them; at most its counters include them. After your next sign-in they are back and are transferred. If the other account signs out with **Logout** or changes its password on this device, however, that deletes all offline data on the device, yours included.
+- **Another account on the same device** (#3361) -- If another account signs in after a lock, your entries that were not transferred stay on the device, encrypted. The other account can neither read nor send or discard them; at most its counters include them. After your next sign-in they are back and are transferred. If the other account signs out with **Logout** or changes its password on this device, however, that deletes all offline data on the device, yours included. In v0.99.17 one defect is still open (#3397): without logging out first, unsent entries can be saved under the wrong account or be lost, so on shared devices sync your entries and [log out](#signing-out) before someone else takes over.
 - **Written in another facility** (#3361) -- The server saves an entry only in the facility it was written in. If it belongs to another one, it appears under **Non-transferable** with this reason. It may already have arrived there if the transfer was interrupted. You can **export** or **discard** it; **Retry** is not offered.
 - **Task of an unknown facility** (#3361) -- A task recorded offline without a person and without a documentation type can only be assigned through the facility stored with it. If that is missing, the task appears once under **Non-transferable** for a decision: **Save in this facility**, **Export** or **Discard**. It is not saved without your decision.
 
@@ -1517,5 +1519,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: fbd00524bb71e57f51faa70562908f401762dcd9 -->
-<!-- translation-date: 2026-12-24 -->
+<!-- source-hash: 0b6bee187270a8b02bb7ca49e93988e34a4caa58 -->
+<!-- translation-date: 2026-12-26 -->
