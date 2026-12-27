@@ -207,6 +207,8 @@ def test_number_of_active_bans_prints_and_hidden_details_stay_hidden(
         choice = f"hide:{ban_list_fingerprint(user, user.facility, get_active_bans(user.facility, user=user))}"
         address = "core:home" if name == "home" else "core:zeitstrom_ban_details"
         assert client.post(reverse(address), {"ban_details": choice}).status_code == 302
+    elif name == "home":  # The role default starts with the details closed (Refs #3684).
+        assert client.post(reverse("core:home"), {"ban_details": "show"}).status_code == 302
     root, cascade = open_page(client, user, BAN_PAGES[name], {})
     content = find(root, "data-page-content", "")
     if name == "home":

@@ -20,7 +20,7 @@ from urllib.parse import urljoin
 import pytest
 from playwright.sync_api import expect
 
-from ._helpers import SHELL_TIMEOUT_SECONDS, run_child
+from ._helpers import SHELL_TIMEOUT_SECONDS, django_shell, run_child
 from ._selectors import action_in_bar
 
 pytestmark = pytest.mark.e2e
@@ -275,19 +275,70 @@ def test_dashboard_ban_count_toggles_the_personal_block(staff_page, base_url, e2
         staff_page.goto(f"{base_url}/start/")
         toggle = staff_page.locator("#dashboard-ban-kpi-toggle")
         row = staff_page.locator("#dashboard-ban-details").get_by_text(pseudonym, exact=True).first
-        expect(row).to_be_visible()
-        expect(toggle).to_have_attribute("aria-expanded", "true")
-
-        toggle.press("Enter")
+        # Refs #3684: the role default has no ban widget, so the red figure starts closed.
+        expect(staff_page.locator('[data-dashboard-widget="bans"]')).to_have_count(0)
+        expect(toggle).to_be_visible()
         expect(toggle).to_have_attribute("aria-expanded", "false")
-        expect(toggle).to_be_focused()
         expect(row).to_have_count(0)
 
-        toggle.click()
+        toggle.press("Enter")
         expect(toggle).to_have_attribute("aria-expanded", "true")
+        expect(toggle).to_be_focused()
         expect(row).to_be_visible()
+
+        toggle.click()
+        expect(toggle).to_have_attribute("aria-expanded", "false")
+        expect(row).to_have_count(0)
     finally:
         _restore_ban_state(e2e_env, restore)
+
+
+_HIDE_BANS_SHELL = r"""
+from core.models import Event
+bans = Event.objects.filter(facility__name="Hauptstelle", document_type__system_type="ban", is_deleted=False)
+pks = [str(pk) for pk in bans.values_list("pk", flat=True)]
+bans.update(is_deleted=True)
+print("HIDDEN_BANS=" + ",".join(pks))
+"""
+
+_SHOW_BANS_SHELL = r"""
+from core.models import Event
+Event.objects.filter(pk__in="{pks}".split(",")).update(is_deleted=False)
+"""
+
+
+def test_dashboard_ban_figure_follows_bans_on_the_open_page(staff_page, base_url, e2e_env):
+    """Refs #3684: the only notice appears with the first ban and goes with the last, without a reload."""
+    hidden = next(line for line in django_shell(e2e_env, _HIDE_BANS_SHELL) if line.startswith("HIDDEN_BANS="))
+    second_pk = None
+    try:
+        staff_page.goto(f"{base_url}/start/")
+        figure = staff_page.locator("#dashboard-ban-kpi")
+        toggle = staff_page.locator("#dashboard-ban-kpi-toggle")
+        expect(figure).to_be_hidden()
+        expect(toggle).to_have_count(0)
+        staff_page.evaluate("window.startPageStaysOpen = true")
+
+        second_pk = _add_second_ban(e2e_env)
+        expect(toggle).to_be_visible(timeout=30_000)
+        expect(toggle).to_contain_text("Hausverbot aktiv")
+        with staff_page.expect_response(lambda response: "partial=feed" in response.url):
+            staff_page.evaluate("htmx.trigger(document.body, 'zeitstrom-changed')")
+        expect(toggle).to_be_visible()
+        toggle.click()
+        row = staff_page.locator("#dashboard-ban-details").get_by_text("Race-Ban-2", exact=True).first
+        expect(row).to_be_visible()
+
+        _remove_second_ban(e2e_env, second_pk)
+        expect(figure).to_be_hidden(timeout=30_000)
+        expect(row).to_have_count(0)
+        assert staff_page.evaluate("window.startPageStaysOpen")
+    finally:
+        if second_pk is not None:
+            _remove_second_ban(e2e_env, second_pk)
+        pks = hidden.removeprefix("HIDDEN_BANS=")
+        if pks:
+            django_shell(e2e_env, _SHOW_BANS_SHELL.format(pks=pks))
 
 
 @pytest.mark.usefixtures("steady_shift")

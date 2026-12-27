@@ -254,6 +254,32 @@ class TestNavLinkDashboard:
 
 
 @pytest.mark.smoke
+@pytest.mark.parametrize("role_page", ["staff_page", "assistant_page", "authenticated_page"])
+@pytest.mark.parametrize("viewport", [{"width": 1440, "height": 900}, {"width": 390, "height": 844}])
+def test_feed_sits_directly_below_the_tally(request, base_url, role_page, viewport):
+    """Refs #3684: figures, tally and feed open the page as full rows, measured on screen."""
+    page = request.getfixturevalue(role_page)
+    page.set_viewport_size(viewport)
+    page.goto(f"{base_url}/start/")
+    expect(page.get_by_test_id("dashboard-feed")).to_be_visible()
+
+    boxes = page.locator("[data-dashboard-widget]").evaluate_all(
+        """nodes => nodes.map(node => {
+            const box = node.getBoundingClientRect();
+            const {left, right, top, bottom} = box;
+            return {key: node.dataset.dashboardWidget, left, right, top, bottom};
+        })"""
+    )
+    by_position = sorted(boxes, key=lambda box: (box["top"], box["left"]))
+    assert [box["key"] for box in by_position[:3]] == ["metrics", "tally", "feed"]
+    metrics, tally, feed = by_position[:3]
+    assert metrics["bottom"] <= tally["top"]
+    assert 0 <= feed["top"] - tally["bottom"] <= 40
+    assert abs(feed["left"] - tally["left"]) <= 1 and abs(feed["right"] - tally["right"]) <= 1
+    assert all(box["top"] >= feed["bottom"] for box in by_position[3:])
+
+
+@pytest.mark.smoke
 def test_personal_dashboard_after_login_and_reset(browser, base_url):
     context = browser.new_context(locale="de-DE", java_script_enabled=False)
     try:
@@ -265,12 +291,12 @@ def test_personal_dashboard_after_login_and_reset(browser, base_url):
         page.locator('#login-form button[type="submit"]').click()
         expect(page).to_have_url(f"{base_url}/")
         widgets = page.locator("[data-dashboard-widget]")
-        expect(widgets.first).to_have_attribute("data-dashboard-widget", "bans")
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "metrics")
 
         page.get_by_test_id("dashboard-edit-layout").click()
         editor = page.get_by_test_id("dashboard-layout-editor")
         editor.locator('input[name="visible"][value="feed"]').uncheck()
-        editor.locator('input[name="visible"][value="bans"]').uncheck()
+        expect(editor.locator('input[name="visible"][value="bans"]')).not_to_be_checked()
         editor.locator('button[value="up:tally"]').click()
         expect(editor.locator("[data-widget-key]").nth(1)).to_have_attribute("data-widget-key", "tally")
         editor.get_by_role("button", name="Speichern").click()
@@ -283,7 +309,7 @@ def test_personal_dashboard_after_login_and_reset(browser, base_url):
         expect(page.get_by_test_id("dashboard-feed")).to_have_count(0)
         page.get_by_test_id("dashboard-edit-layout").click()
         editor.get_by_role("button", name="Rollenstandard wiederherstellen").click()
-        expect(widgets.first).to_have_attribute("data-dashboard-widget", "bans")
+        expect(widgets.first).to_have_attribute("data-dashboard-widget", "metrics")
         expect(page.get_by_test_id("dashboard-feed")).to_be_visible()
     finally:
         context.close()

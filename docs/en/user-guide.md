@@ -385,7 +385,7 @@ The newest activities come first, split into pages. Clicking the **Description**
 
 If you sign in without a direct link, the overview for your role opens at `/`. In the menu, your overview sits above the Timeline; the logo leads there as well. The address `/start/` shows the same page.
 
-- **Social workers, assistants and application support** open **Home** (`/`). It includes quick actions, the tally, a short feed preview, handover and tasks. Application support can open the administration overview from the **Management** widget.
+- **Social workers, assistants and application support** open **Home** (`/`). By role default it starts with **Key figures**, the **Tally** and, directly below it, the **Feed** with the latest entries; further widgets such as quick templates, handover and tasks follow. Application support can open the administration overview from the **Management** widget.
 - **Managers** open the **Work Center** (`/`).
 - **System administrators** open the **system area** (`/system/`).
 
@@ -397,7 +397,7 @@ The **Day and shift** widget leads to the Timeline, events and activities of a g
 
 To pin a shortcut to the home page, open the details of a saved view or filter. Your home page shows up to ten pinned views. If a view can no longer be used, its shortcut opens the view details, where you can adjust or unpin it.
 
-Expand or collapse the details in the **Facility bans** widget. Changes to visible facility bans bring the updated notice back. You can still open the visible count if you hide the widget.
+Active **facility bans** appear as a red figure at the very front of the **Key figures**; it follows changes while the page is open. A click on the figure expands the details and collapses them again. If you have collapsed them, a change to the visible facility bans brings them back. The **Facility bans** widget shows the details from the start; add it under **Customize dashboard**. Without the **Key figures** and **Facility bans** widgets, the red figure sits above the other widgets.
 
 **Manager** -- title "Lead work center", GDPR workflows, retention, and statistics:
 
@@ -1519,5 +1519,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: 0b6bee187270a8b02bb7ca49e93988e34a4caa58 -->
-<!-- translation-date: 2026-12-26 -->
+<!-- source-hash: 5d22fa3b0ce041ffceedfa20667a3f8c6632578f -->
+<!-- translation-date: 2026-12-27 -->

@@ -1,14 +1,58 @@
 """Personal dashboard preferences are scoped and validated on every request."""
 
+import re
+
 import pytest
 from django.db import DatabaseError, transaction
 from django.urls import reverse
 
 from core.models import PersonalDashboardLayout
-from core.services.dashboard.layout import ROLE_DEFAULTS, dashboard_widgets
+from core.services.dashboard.layout import ROLE_DEFAULTS, dashboard_widgets, widget_catalogue
 from tests.test_rls_functional import as_rls_role, rls_test_role  # noqa: F401
 
 pytestmark = pytest.mark.django_db
+
+# The start page opens with the figures, the tally and the feed (Refs #3684).
+OPERATIONAL_DEFAULTS = {
+    "staff_user": (
+        "metrics",
+        "tally",
+        "feed",
+        "my_tasks",
+        "critical_events",
+        "my_reminders",
+        "quick_templates",
+        "pinned_views",
+        "recently_edited",
+        "handover",
+        "tasks",
+    ),
+    "assistant_user": (
+        "metrics",
+        "tally",
+        "feed",
+        "quick_templates",
+        "critical_events",
+        "my_reminders",
+        "pinned_views",
+        "recently_edited",
+        "handover",
+        "tasks",
+    ),
+    "admin_user": (
+        "metrics",
+        "tally",
+        "feed",
+        "critical_events",
+        "my_reminders",
+        "quick_templates",
+        "pinned_views",
+        "recently_edited",
+        "handover",
+        "tasks",
+        "administration",
+    ),
+}
 
 
 def editor_data(response, *, visible, operation="save"):
@@ -20,25 +64,90 @@ def editor_data(response, *, visible, operation="save"):
     }
 
 
+def _rendered_widgets(client):
+    return re.findall(r'data-dashboard-widget="(\w+)"', client.get(reverse("core:home")).content.decode())
+
+
+@pytest.mark.parametrize("who", OPERATIONAL_DEFAULTS)
+def test_operational_default_starts_with_figures_tally_and_feed(client, request, facility, who):
+    user = request.getfixturevalue(who)
+    client.force_login(user)
+
+    assert dashboard_widgets(user, facility) == OPERATIONAL_DEFAULTS[who]
+    assert _rendered_widgets(client) == list(OPERATIONAL_DEFAULTS[who])
+    rows = {row["key"]: row["visible"] for row in client.get(reverse("core:dashboard_layout")).context["rows"]}
+    assert rows["bans"] is False
+    assert [key for key, visible in rows.items() if visible] == list(OPERATIONAL_DEFAULTS[who])
+
+
+def test_lead_and_system_defaults_have_no_operational_widgets(lead_user, super_admin_user, facility):
+    assert dashboard_widgets(lead_user, facility) == ("deletion_requests", "retention", "statistics", "storage")
+    assert dashboard_widgets(super_admin_user, None) == (
+        "system_health",
+        "system_jobs",
+        "system_organization",
+        "critical_events",
+        "system_audit",
+        "system_counts",
+        "system_roles",
+        "system_facilities",
+    )
+    assert "bans" not in widget_catalogue(lead_user)
+    assert "bans" not in widget_catalogue(super_admin_user)
+
+
+@pytest.mark.parametrize("who", OPERATIONAL_DEFAULTS)
+def test_saved_layout_with_bans_stays_until_the_role_default_is_restored(client, request, facility, who):
+    user = request.getfixturevalue(who)
+    stored = ["bans", "handover", "feed", "metrics", "tally"]
+    preference = PersonalDashboardLayout.objects.create(owner=user, facility=facility, widgets=stored)
+    client.force_login(user)
+
+    assert _rendered_widgets(client) == stored
+    preference.refresh_from_db()
+    assert preference.widgets == stored
+
+    url = reverse("core:dashboard_layout")
+    assert client.post(url, editor_data(client.get(url), visible=stored, operation="reset")).status_code == 302
+    assert _rendered_widgets(client) == list(OPERATIONAL_DEFAULTS[who])
+
+
+@pytest.mark.parametrize("who", OPERATIONAL_DEFAULTS)
+def test_default_order_without_people_and_without_tally_types(client, request, facility, settings_obj, who):
+    """No tally type exists here, so the tally block states that instead of staying blank."""
+    user = request.getfixturevalue(who)
+    settings_obj.feature_clients = False
+    settings_obj.save(update_fields=["feature_clients"])
+    client.force_login(user)
+
+    response = client.get(reverse("core:home"))
+
+    html = response.content.decode()
+    assert not response.context["tally_summary"]["rows"]
+    assert "Für dieses Zeitfenster sind keine Strichlistenaktionen verfügbar." in html
+    assert _rendered_widgets(client) == list(OPERATIONAL_DEFAULTS[who])
+    assert "dashboard-ban-kpi-toggle" not in html
+
+
 def test_personal_layout_order_visibility_and_reset(client, staff_user, assistant_user, facility):
     client.force_login(staff_user)
     url = reverse("core:dashboard_layout")
     opened = client.get(url)
     defaults = dashboard_widgets(staff_user, facility)
-    assert defaults[:4] == ("bans", "metrics", "my_tasks", "tally")
+    assert defaults[:4] == ("metrics", "tally", "feed", "my_tasks")
 
-    moved = client.post(url, editor_data(opened, visible=["metrics", "my_tasks"], operation="down:metrics"))
+    moved = client.post(url, editor_data(opened, visible=["metrics", "tally"], operation="down:metrics"))
     assert moved.status_code == 200
     assert dashboard_widgets(staff_user, facility) == defaults
-    response = client.post(url, editor_data(moved, visible=["metrics", "my_tasks"]))
+    response = client.post(url, editor_data(moved, visible=["metrics", "tally"]))
     assert response.url == reverse("core:home")
-    assert dashboard_widgets(staff_user, facility) == ("my_tasks", "metrics")
-    assert dashboard_widgets(assistant_user, facility)[:4] == ("bans", "tally", "quick_templates", "feed")
+    assert dashboard_widgets(staff_user, facility) == ("tally", "metrics")
+    assert dashboard_widgets(assistant_user, facility)[:4] == ("metrics", "tally", "feed", "quick_templates")
     page = client.get(url)
-    assert [row["key"] for row in page.context["rows"] if row["visible"]] == ["my_tasks", "metrics"]
+    assert [row["key"] for row in page.context["rows"] if row["visible"]] == ["tally", "metrics"]
 
-    assert client.post(url, editor_data(opened, visible=["tally"])).status_code == 409
-    assert dashboard_widgets(staff_user, facility) == ("my_tasks", "metrics")
+    assert client.post(url, editor_data(opened, visible=["feed"])).status_code == 409
+    assert dashboard_widgets(staff_user, facility) == ("tally", "metrics")
     assert client.post(url, editor_data(page, visible=[], operation="reset")).status_code == 302
     assert dashboard_widgets(staff_user, facility) == defaults
 
@@ -61,7 +170,7 @@ def test_layout_scope_and_widget_allowlist(client, admin_user, facility, other_f
     admin_user.save(update_fields=["facility"])
     client.force_login(admin_user)
     assert client.post(url, editor_data(old_editor, visible=[])).status_code == 409
-    assert dashboard_widgets(admin_user, other_facility)[:3] == ("bans", "tally", "quick_templates")
+    assert dashboard_widgets(admin_user, other_facility)[:4] == ("metrics", "tally", "feed", "quick_templates")
     assert PersonalDashboardLayout.objects.for_facility(facility).get(owner=admin_user).widgets == [
         "feed",
         "administration",
@@ -176,9 +285,8 @@ def test_saving_while_people_are_off_preserves_their_template_widget_positions(
 @pytest.mark.parametrize("role", ["staff_user", "assistant_user", "admin_user"])
 def test_ban_widget_follows_the_person_module(request, role, facility, settings_obj):
     """Refs #2796: without the person module the ban widget would stay an empty box."""
-    from core.services.dashboard.layout import widget_catalogue
-
     user = request.getfixturevalue(role)
+    PersonalDashboardLayout.objects.create(owner=user, facility=facility, widgets=["bans", "metrics", "tally"])
     assert "bans" in widget_catalogue(user)
     assert "bans" in dashboard_widgets(user, facility)
     settings_obj.feature_clients = False
@@ -186,7 +294,7 @@ def test_ban_widget_follows_the_person_module(request, role, facility, settings_
     user = type(user).objects.get(pk=user.pk)
     assert "bans" not in widget_catalogue(user)
     assert "bans" not in dashboard_widgets(user, facility)
-    assert "metrics" in dashboard_widgets(user, facility) or "tally" in dashboard_widgets(user, facility)
+    assert dashboard_widgets(user, facility) == ("metrics", "tally")
 
 
 @pytest.mark.parametrize(
@@ -219,16 +327,17 @@ def test_first_save_while_tasks_are_off_keeps_their_default_widgets(client, staf
     editor_url = reverse("core:dashboard_layout")
     editor = client.get(editor_url)
     visible = [row["key"] for row in editor.context["rows"] if row["visible"]]
-    assert visible[:2] == ["bans", "metrics"]
+    assert visible[:2] == ["metrics", "tally"]
     assert not {"my_tasks", "my_reminders", "tasks"}.intersection(visible)
 
     data = editor_data(editor, visible=visible)
-    data["order"][:2] = ["metrics", "bans"]
+    first = data["order"].index("metrics")
+    data["order"][first : first + 2] = ["tally", "metrics"]
     assert client.post(editor_url, data).status_code == 302
 
     _switch_module(settings_obj, "feature_workitems", True)
     defaults = list(ROLE_DEFAULTS[staff_user.Role.STAFF])
-    defaults[:2] = ["metrics", "bans"]
+    defaults[:2] = ["tally", "metrics"]
     assert dashboard_widgets(type(staff_user).objects.get(pk=staff_user.pk), facility) == tuple(defaults)
 
 

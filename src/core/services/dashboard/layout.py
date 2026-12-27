@@ -50,44 +50,43 @@ QUICK_TEMPLATE_WIDGETS = {
     ),
 }
 
+# The operational roles start with the figures, the tally and the feed. Their ban
+# widget is optional: the red figure in "metrics" opens the same details.
 ROLE_DEFAULTS = {
     User.Role.ASSISTANT: (
-        "bans",
+        "metrics",
         "tally",
-        "quick_templates",
         "feed",
+        "quick_templates",
         "critical_events",
         "my_reminders",
         "pinned_views",
         "recently_edited",
         "handover",
         "tasks",
-        "metrics",
     ),
     User.Role.STAFF: (
-        "bans",
         "metrics",
-        "my_tasks",
         "tally",
+        "feed",
+        "my_tasks",
         "critical_events",
         "my_reminders",
         "quick_templates",
         "pinned_views",
         "recently_edited",
-        "feed",
         "handover",
         "tasks",
     ),
     User.Role.FACILITY_ADMIN: (
-        "bans",
         "metrics",
         "tally",
+        "feed",
         "critical_events",
         "my_reminders",
         "quick_templates",
         "pinned_views",
         "recently_edited",
-        "feed",
         "handover",
         "tasks",
         "administration",
@@ -105,9 +104,9 @@ ROLE_DEFAULTS = {
     ),
 }
 OPTIONAL_WIDGETS = {
-    User.Role.ASSISTANT: ("my_tasks", "day_window"),
-    User.Role.STAFF: ("day_window",),
-    User.Role.FACILITY_ADMIN: ("my_tasks", "day_window"),
+    User.Role.ASSISTANT: ("bans", "my_tasks", "day_window"),
+    User.Role.STAFF: ("bans", "day_window"),
+    User.Role.FACILITY_ADMIN: ("bans", "my_tasks", "day_window"),
     User.Role.LEAD: (
         "quick_templates",
         "my_reminders",

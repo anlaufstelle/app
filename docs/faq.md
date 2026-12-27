@@ -215,7 +215,7 @@ Die **Startseite** (`/`, ebenso unter `/start/` erreichbar) öffnet sich nach de
 
 | Rolle | Was die Startseite zeigt |
 |-------|---------------------|
-| **Fachkraft / Assistenz** (`staff`, `assistant`) | Die operative **Startseite** mit Bausteinen wie Hausverbote, Kennzahlen, Strichliste, Schnellvorlagen, kurzer Feed-Vorschau, Übergabe, Aufgaben und Wiedervorlagen |
+| **Fachkraft / Assistenz** (`staff`, `assistant`) | Die operative **Startseite**: zuerst Kennzahlen, Strichliste und eine kurze Feed-Vorschau, danach Bausteine wie Schnellvorlagen, Übergabe, Aufgaben und Wiedervorlagen. Aktive Hausverbote stehen als rote Zahl in den Kennzahlen; der Baustein **Hausverbote** lässt sich einblenden |
 | **Anwendungsbetreuung** (`facility_admin`) | Dieselbe operative Startseite, dazu der Baustein **Verwaltung** (u. a. User ohne MFA und Settings-Warnungen) mit Link zur Verwaltungsübersicht (`/administration/`) |
 | **Leitung** (`lead`) | Die **Arbeitszentrale**: die Karten **Löschanträge**, **Löschvorschläge** und **Statistik**; daneben die Statuszeile **Speicher** mit Belegung und Link zur Seite **Dateien** |
 | **Systemadministration** (`super_admin`) | Weiterleitung auf den **Systembereich** (`/system/`) mit der einrichtungsübergreifenden Sicht |

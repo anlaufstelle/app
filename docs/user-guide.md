@@ -383,7 +383,7 @@ Die neuesten Aktivitäten stehen zuerst, auf Seiten verteilt. Ein Klick auf die 
 
 Bei der Anmeldung ohne direktes Ziel öffnet sich unter `/` die Übersicht Ihrer Rolle. Im Menü finden Sie die Übersicht oberhalb des Zeitstroms; auch das Logo führt dorthin. Die Adresse `/start/` zeigt dieselbe Seite.
 
-- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/`). Dort stehen unter anderem Schnellaktionen, die Strichliste, eine kurze Feed-Vorschau, die Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
+- **Fachkraft, Assistenz und Anwendungsbetreuung** öffnen die **Startseite** (`/`). Im Rollenstandard stehen dort zuerst **Kennzahlen**, **Strichliste** und direkt darunter der **Feed** mit den jüngsten Einträgen; danach folgen weitere Bausteine wie Schnellvorlagen, Übergabe und Aufgaben. Die Anwendungsbetreuung erreicht ihre Verwaltungsübersicht über den Baustein **Verwaltung**.
 - **Leitung** öffnet die **Arbeitszentrale** (`/`).
 - **Systemadministration** öffnet den **Systembereich** (`/system/`).
 
@@ -395,7 +395,7 @@ Der Baustein **Tag und Schicht** führt zu Zeitstrom, Ereignissen und Aktivität
 
 In den Details einer gespeicherten Ansicht oder eines gespeicherten Filters können Sie einen direkten Einstieg auf der Startseite anheften. Die Startseite zeigt bis zu zehn angeheftete Ansichten. Ist eine Ansicht nicht mehr nutzbar, führt ihr Einstieg zu den Details der Ansicht, wo Sie sie anpassen oder lösen können.
 
-Im Baustein **Hausverbote** können Sie die Details auf- und zuklappen. Eine Änderung der sichtbaren Hausverbote blendet den aktualisierten Hinweis wieder ein. Eine sichtbare Anzahl bleibt erreichbar, wenn Sie den Baustein ausblenden.
+Aktive **Hausverbote** stehen als rote Zahl ganz vorn in den **Kennzahlen**; sie folgt Änderungen auch auf der geöffneten Seite. Ein Klick auf die Zahl klappt die Einzelheiten auf und wieder zu. Haben Sie sie zugeklappt, blendet eine Änderung der sichtbaren Hausverbote sie wieder ein. Der Baustein **Hausverbote** zeigt die Einzelheiten von Anfang an; Sie blenden ihn unter **Startseite anpassen** ein. Ohne die Bausteine **Kennzahlen** und **Hausverbote** steht die rote Zahl über den übrigen Bausteinen.
 
 **Leitung** — Titel „Leitungs-Arbeitszentrale", DSGVO-Workflows, Retention und Statistik:
 

@@ -45,6 +45,7 @@ v0.99.17 ist die erste öffentliche Version seit v0.99.11: Wer von dort aktualis
 ### Changed
 
 - **Angaben zu verborgenen Konten in Offline-Ansichten berichtigt** (#3665) — Der Eintrag zu v0.99.16 sagte zu viel zu: Ein verborgenes Konto kann offline in seltenen Fällen bis zum nächsten Abgleich oder Neuladen noch erscheinen. Fälle und Abhilfe nennt das Admin-Handbuch § 2.10.
+- **Startseite beginnt mit Kennzahlen, Strichliste und Feed** (#3684) — Fachkraft, Assistenz und Anwendungsbetreuung öffnen Hausverbote dort über die rote Zahl in den Kennzahlen; der Baustein ist nicht mehr voreingestellt, bleibt aber wählbar. Wer die eigene Startseite angepasst hat, behält sie; **Rollenstandard wiederherstellen** führt zur neuen Reihenfolge.
 
 ### Fixed
 
