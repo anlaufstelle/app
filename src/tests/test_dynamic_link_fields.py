@@ -2,6 +2,7 @@
 
 import csv
 from html import escape
+from html.parser import HTMLParser
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -19,15 +20,72 @@ from core.services.system.export import export_events_csv
 
 URL = 'https://external.example/a?x=1&y="quoted"'
 LEGACY_VALUE = "javascript:legacy()"
+MULTILINE = "Erste Zeile\n    eingerückte Zeile\n\nletzte Zeile"
+LINK_HINT = " (öffnet in neuem Tab)"
+
+
+class _ShownWhitespace(HTMLParser):
+    """Text of each element that shows its whitespace, as the browser displays it.
+
+    ``pair`` stands for the field of the offline view: the matching ``x-if``
+    branch counts with its first element only, ``x-text`` yields the value.
+    """
+
+    def __init__(self, html, pair=None):
+        super().__init__()
+        self.pair = pair or {}
+        self.texts = []
+        self.open = []
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if not self.open:
+            if "whitespace-pre" not in (attrs.get("class") or ""):
+                return
+            self.texts.append("")
+        has_link = bool(self.pair.get("link_href"))
+        inactive = {"pair.link_href": not has_link, "!pair.link_href": has_link}.get(attrs.get("x-if"), False)
+        self.open.append((tag, inactive))
+        if attrs.get("x-text") == "pair.value_fmt":
+            self.handle_data(self.pair["value_fmt"])
+
+    def handle_endtag(self, tag):
+        if self.open:
+            self.open.pop()
+
+    def handle_data(self, data):
+        if self.open and self.open[-1][0] != "template" and not any(inactive for _, inactive in self.open):
+            self.texts[-1] += data
 
 
 @pytest.fixture
 def make_link_type(facility):
-    def make(entity_type, **field_settings):
+    def make(entity_type, field_type="link", **field_settings):
         document_type = DocumentType.objects.create(facility=facility, name="Externe Quelle", entity_type=entity_type)
-        field = FieldTemplate.objects.create(facility=facility, name="Bezugsseite", field_type="link", **field_settings)
+        field = FieldTemplate.objects.create(
+            facility=facility, name="Bezugsseite", field_type=field_type, **field_settings
+        )
         DocumentTypeField.objects.create(document_type=document_type, field_template=field)
         return document_type, field
+
+    return make
+
+
+@pytest.fixture
+def make_record(facility, admin_user, client_identified):
+    def make(kind, document_type, data_json):
+        params = {
+            "facility": facility,
+            "document_type": document_type,
+            "data_json": data_json,
+            "created_by": admin_user,
+        }
+        if kind == "client":
+            return Client.objects.create(pseudonym="Link-Test", **params)
+        if kind == "case":
+            return Case.objects.create(client=client_identified, title="Link-Test", **params)
+        return Event.objects.create(occurred_at=timezone.now(), **params)
 
     return make
 
@@ -35,21 +93,10 @@ def make_link_type(facility):
 @pytest.mark.django_db
 @pytest.mark.parametrize("kind", ["client", "case", "event"])
 def test_detail_links_valid_values_and_escapes_invalid_legacy_data(
-    kind, client, admin_user, client_identified, facility, make_link_type
+    kind, client, admin_user, make_link_type, make_record
 ):
     document_type, field = make_link_type(kind)
-    params = {
-        "facility": facility,
-        "document_type": document_type,
-        "data_json": {field.slug: URL},
-        "created_by": admin_user,
-    }
-    if kind == "client":
-        record = Client.objects.create(pseudonym="Link-Test", **params)
-    elif kind == "case":
-        record = Case.objects.create(client=client_identified, title="Link-Test", **params)
-    else:
-        record = Event.objects.create(occurred_at=timezone.now(), **params)
+    record = make_record(kind, document_type, {field.slug: URL})
 
     client.force_login(admin_user)
     detail_url = reverse(f"core:{kind}_detail", kwargs={"pk": record.pk})
@@ -64,6 +111,40 @@ def test_detail_links_valid_values_and_escapes_invalid_legacy_data(
     html = client.get(detail_url).content.decode()
     assert LEGACY_VALUE in html
     assert f'href="{LEGACY_VALUE}"' not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("kind", ["client", "case", "event"])
+@pytest.mark.parametrize(
+    ("field_type", "value", "shown"),
+    [("link", URL, URL + LINK_HINT), ("textarea", MULTILINE, MULTILINE)],
+    ids=["link", "multiline"],
+)
+def test_detail_shows_values_without_surrounding_whitespace(
+    kind, field_type, value, shown, client, admin_user, make_link_type, make_record
+):
+    document_type, field = make_link_type(kind, field_type=field_type)
+    record = make_record(kind, document_type, {field.slug: value})
+    client.force_login(admin_user)
+    html = client.get(reverse(f"core:{kind}_detail", kwargs={"pk": record.pk})).content.decode()
+    assert [text for text in _ShownWhitespace(html).texts if value in text] == [shown]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("pair", "shown"),
+    [
+        ({"value_fmt": URL, "link_href": URL}, URL + LINK_HINT),
+        ({"value_fmt": MULTILINE, "link_href": ""}, MULTILINE),
+    ],
+    ids=["link", "multiline"],
+)
+def test_offline_view_shows_values_without_surrounding_whitespace(pair, shown, client, admin_user, client_identified):
+    client.force_login(admin_user)
+    response = client.get(reverse("core:offline_client_detail", kwargs={"pk": client_identified.pk}))
+    assert response.status_code == 200
+    texts = _ShownWhitespace(response.content.decode(), pair).texts
+    assert [text for text in texts if pair["value_fmt"] in text] == [shown]
 
 
 @pytest.mark.django_db

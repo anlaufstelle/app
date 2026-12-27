@@ -595,17 +595,19 @@ def _stub_context(display=None):
     return context
 
 
-# Rendered output before the case file got its row card, including the
-# attachment hold status from #3169. Users of the shared partial without
-# the display parameter must keep the same output.
-_SHARED_PARTIAL_SHA256 = "960c222d1741db4d80f97ab9022242062a5b4782e23b93f581142d911e2b6b0d"
+# Rendered output of the shared partial without the display parameter, as its
+# other users get it. Refs #3680: each value directly follows the opening tag
+# of its element; before that, the whitespace of the template was displayed.
+_SHARED_PARTIAL_SHA256 = "2236b7c356219eb0e406be64862dfb454904a290a6cd7f204212f7de7a1b3959"
 
 
 def test_shared_partial_renders_byte_equal_without_the_parameter():
     html = render_to_string("core/partials/dynamic_data_display.html", _stub_context())
 
     assert 'data-testid="dynamic-data-section"' in html and "(Allgemeiner Fall)" in html
-    assert hashlib.sha256(html.encode()).hexdigest() == _SHARED_PARTIAL_SHA256
+    assert hashlib.sha256(html.encode()).hexdigest() == _SHARED_PARTIAL_SHA256, (
+        "The output of the shared partial without the display parameter differs from the pinned one."
+    )
 
 
 def test_row_display_keeps_file_fields_orphans_and_restricted_values():

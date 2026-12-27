@@ -1,6 +1,4 @@
-{% load i18n %}
-<template x-if="pair.link_href">
+{% load i18n %}{# The enclosing element shows whitespace: none around the value, no newline at the end of this file. #}<template x-if="pair.link_href">
     <a :href="pair.link_href" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"
        class="break-all text-accent underline"><span x-text="pair.value_fmt"></span> <span class="text-ink-muted text-xs">({% translate "öffnet in neuem Tab" %})</span></a>
-</template>
-<template x-if="!pair.link_href"><span x-text="pair.value_fmt"></span></template>
+</template><template x-if="!pair.link_href"><span x-text="pair.value_fmt"></span></template>

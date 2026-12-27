@@ -50,6 +50,7 @@ v0.99.17 ist die erste öffentliche Version seit v0.99.11: Wer von dort aktualis
 
 - **Offener Fall schützt die Person vor dem Löschlauf** (#3443) — Abgelaufene Kontakte löscht der Lauf weiter, die Person anonymisiert er erst ohne offenen Fall. Die Löschfristen-Übersicht meldet ruhende offene Fälle jetzt bei beiden Kontaktstufen, denn ein vergessener Fall hält die Person gespeichert.
 - **Kontaktdatum nur noch von 1900 bis 2199** (#3463) — Formular und Import lehnen andere Daten mit einer Meldung ab; der Probelauf nennt die Zeile.
+- **Werte der Zusatzfelder stehen bündig** (#3680) — In Person, Fall und Ereignis standen sie eingerückt mit Leerzeile darüber, in der Offline-Akte bei den Feldern der Person mit Leerzeilen darüber. Umbrüche im Text bleiben dort erhalten; gespeicherte Werte waren nicht betroffen.
 
 ## [0.99.16] - 2026-12-26
 
