@@ -325,7 +325,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 |---------|-------|---------|--------|-----|
 | Aufbewahrung | admin | C | ⚪ | `test_retention_dashboard.py` |
 
-**Voraussetzung:** `retention_identified_days=365`; Person mit `contact_stage=Client.ContactStage.IDENTIFIED` (UI: „Nur Pseudonym“), genau zwei aktive Ereignisse ohne Hold. Dokumentationstyp ohne eigene `retention_days`; `retention_use_k_anonymization=False`.
+**Voraussetzung:** `retention_identified_days=365`; Person mit `contact_stage=Client.ContactStage.IDENTIFIED` (UI: „Nur Pseudonym“), genau zwei aktive Ereignisse ohne Hold, ein offener Fall. Dokumentationstyp ohne eigene `retention_days`; `retention_use_k_anonymization=False`.
 
 **Vorbereitung:** Gezielt `Event.occurred_at` auf vor 366 bzw. vor 364 Tagen setzen. `Client.created_at` beeinflusst diese Frist nicht.
 
@@ -337,10 +337,12 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 1. `python src/manage.py enforce_retention --dry-run --facility "<Einrichtungsname>"` ausführen.
 2. `python src/manage.py enforce_retention --facility "<Einrichtungsname>"` ausführen; Ereignisse und Person prüfen.
 3. Auch das Kontrollereignis gezielt auf vor 366 Tagen setzen und den Live-Aufruf wiederholen.
+4. Den Fall schließen und den Live-Aufruf erneut wiederholen.
 
 **Erwartetes Ergebnis:**
 - Nach Schritt 2 ist nur das ältere Ereignis soft-gelöscht; die Person bleibt wegen des aktiven Kontrollereignisses unverändert.
-- Nach Schritt 3 sind beide Ereignisse soft-gelöscht; erst jetzt wird die Person anonymisiert (Pseudonym `Gelöscht-…`, Notizen redigiert).
+- Nach Schritt 3 sind beide Ereignisse soft-gelöscht; Person und Fall bleiben wegen des offenen Falls unverändert.
+- Nach Schritt 4 wird die Person anonymisiert (Pseudonym `Gelöscht-…`, Notizen redigiert).
 - Die Ereigniszeilen bleiben vorhanden; die Audit-Spur enthält `DELETE` mit Kategorie `client_anonymized`.
 
 **Status:** ☐ Offen
@@ -649,7 +651,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 - `src/core/services/compliance/k_anonymization.py` (`is_k_anonymous`, `k_anonymize_client`; Schwelle aus Einrichtungs-Einstellungen)
 - `src/core/management/commands/enforce_retention.py`
 
-**Voraussetzung:** `retention_use_k_anonymization=True`, `k_anonymity_threshold=5`; mindestens fünf Personen im selben Bucket aus `age_cluster` und `contact_stage`, zusätzlich eine Person in einem Bucket mit weniger als fünf Mitgliedern. Je Person mindestens ein Ereignis, alle bereits soft-gelöscht, kein aktiver Hold.
+**Voraussetzung:** `retention_use_k_anonymization=True`, `k_anonymity_threshold=5`; mindestens fünf Personen im selben Bucket aus `age_cluster` und `contact_stage`, zusätzlich eine Person in einem Bucket mit weniger als fünf Mitgliedern. Je Person mindestens ein Ereignis, alle bereits soft-gelöscht, kein offener Fall, kein aktiver Hold.
 
 **Code-Referenz:** `src/core/retention/anonymization.py` (`anonymize_clients`), `src/core/services/compliance/k_anonymization.py` (`is_k_anonymous`, `k_anonymize_client`).
 
@@ -662,7 +664,7 @@ Lokale `python manage.py <command>`-Beispiele beziehen sich auf eine isolierte E
 **Erwartetes Ergebnis:**
 - Im ausreichend besetzten Bucket: `k_anonymized=True`; Pseudonym und Notizen redigiert, Quasi-Identifikatoren für den Bucket bleiben erhalten.
 - Unterbesetzter Bucket: harte Anonymisierung (`Gelöscht-…`), keine fälschliche k-Anonymitätszusage.
-- Personen mit aktiven Ereignissen oder aktivem Hold werden nicht anonymisiert.
+- Personen mit aktiven Ereignissen, offenem Fall oder aktivem Hold werden nicht anonymisiert.
 - Ereignisinhalte und personenbezogene Nebenbestände bleiben redigiert.
 - Audit: `DELETE` mit Kategorie `client_k_anonymized` bzw. `client_anonymized`; kein erfundener `CLIENT_ANONYMIZED`-Eintrag mit `anonymization_run_id`.
 

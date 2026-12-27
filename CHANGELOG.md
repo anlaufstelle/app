@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **Updates in neuer Reihenfolge ausführen** (#3593) — Caddy wird jetzt bei jedem Update mit ersetzt; deshalb zuerst `web` starten und warten, bis es gesund ist, dann `cron` und zuletzt `caddy`. Wer alles in einem Aufruf erneuert, ist bis dahin gar nicht erreichbar, auch nicht mit einer Fehlerseite, und wird `web` nicht gesund, startet der Proxy nicht; Befehle und Notgriff: [Ops-Runbook § 1.2](docs/ops-runbook.md#12-deploy-schritte).
 - **Rückweg auf eine Version vor v0.99.17 nur mit deren Compose-Datei** (#3593) — Caddy steckt ab dieser Version im App-Image. Wer zurückgeht, checkt auch das Repository auf den alten Tag aus und erstellt `web`, `cron` und `caddy` neu; nur die Version in der `.env` zurückzusetzen genügt nicht, dann startet kein Proxy ([Ops-Runbook § 2.1](docs/ops-runbook.md#21-image-zuruecksetzen-ohne-db-rollback)).
 - **Gespeicherte Performance-Daten im Fehler-Tracker löschen** (#3442) — Ist `SENTRY_DSN` gesetzt, nach dem Update die im Tracker gespeicherten Performance-Daten (Transaktionen) löschen: Sie sind mit `SENTRY_DSN` ab Werk eingeschaltet, können Seiteninhalte enthalten und können auch bei `SENTRY_TRACES_SAMPLE_RATE=0` angekommen sein. Wer `SENTRY_DSN` nie gesetzt hat, hat keine Performance-Daten gesendet und muss nichts tun.
+- **Datenschutzdokumente neu erzeugen** (#3443) — Löschkonzept, DSFA und Informationspflichten nennen jetzt den Schutz durch einen offenen Fall. Einrichtungen, die sie schon weitergegeben haben, erzeugen sie nach dem Update unter `/gdpr/` neu und geben sie erneut aus.
+- **Falsches Kontaktdatum suchen und berichtigen** (#3463) — Ein schon gespeichertes Kontaktdatum wie der `01.01.0001` bleibt nach dem Update bestehen und muss in der Datenbank berichtigt werden. Bis dahin enden Personenseite und Auskunft mit einem Fehler, und der Löschlauf der Einrichtung bricht ab. Suche und Berichtigung: Ops-Runbook § 5.9.
 
 ### Security
 
@@ -25,6 +27,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Angaben zu verborgenen Konten in Offline-Ansichten berichtigt** (#3665) — Der Eintrag zu v0.99.16 sagte zu viel zu: Ein verborgenes Konto kann offline in seltenen Fällen bis zum nächsten Abgleich oder Neuladen noch erscheinen. Das Admin-Handbuch nennt die Fälle und die Abhilfe: das Gerät mit Netz abgleichen und danach offene Offline-Seiten neu laden.
+
+### Fixed
+
+- **Offener Fall schützt die Person vor dem Löschlauf** (#3443) — Sind alle Kontakte einer Person abgelaufen, löscht der Lauf nur noch die Kontakte; er anonymisiert die Person erst, wenn kein Fall mehr offen ist. Die Löschfristen-Übersicht meldet ruhende offene Fälle jetzt bei beiden Kontaktstufen, denn ein vergessener offener Fall hält die Person gespeichert.
+- **Kontaktdatum nur noch von 1900 bis 2199** (#3463) — Kontaktformular und Datenimport lehnen ein Datum außerhalb dieses Bereichs mit einer Meldung ab, der Probelauf nennt die Zeile. Das Kontaktformular nahm bisher auch den 01.01.0001 an und legte damit Personenseite, Auskunft und Löschlauf lahm.
 
 ## [0.99.16] - 2026-12-26
 

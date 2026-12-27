@@ -127,7 +127,8 @@ class TestSperrfolgeDerNaechtlichenTilgung:
 
 @pytest.fixture
 def person_without_live_events(client_identified, case_open, case_event):
-    """Person mit Fall, deren Ereignisse alle geloescht sind — Kandidat der Aufbewahrungslaeufe."""
+    """Person with a closed case whose events are all deleted: an open case would protect it (Refs #3443)."""
+    Case.objects.filter(pk=case_open.pk).update(status=Case.Status.CLOSED, closed_at=timezone.now())
     Event.objects.filter(pk=case_event.pk).update(is_deleted=True)
     return client_identified
 

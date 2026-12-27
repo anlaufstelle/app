@@ -430,22 +430,46 @@ def test_midnight_is_the_one_of_the_active_zone(make_job, event_file, admin_user
     assert "midnight_rows" not in here
 
 
-# Dates at the edge of the calendar, such as the placeholder 01.01.0001.
+# Dates outside 1900 to 2199, such as the placeholder 01.01.0001 or the typing error 0202 (Refs #3463).
 
 
 @pytest.mark.parametrize("clock", ["", "00:00"])
-@pytest.mark.parametrize("moment", ["01.01.0001", "0001-01-01T00:00+14:00", "9999-12-31T23:59-12:00"])
-def test_date_the_pages_could_not_show_is_a_row_error(run, moment, clock):
+@pytest.mark.parametrize(
+    "moment", ["01.01.0001", "0001-01-01T00:00+14:00", "01.05.0202", "9999-12-31T23:59-12:00", "31.12.1899"]
+)
+def test_date_outside_the_calendar_range_is_a_row_error(run, moment, clock):
     result, stored = run((moment, clock), (moment, clock))
 
-    assert _errors(result) == [(2, "Tag", "invalid_datetime"), (3, "Tag", "invalid_datetime")]
+    assert _errors(result) == [(2, "Tag", "date_out_of_range"), (3, "Tag", "date_out_of_range")]
     assert "midnight_rows" not in result
     assert moment not in str(result)
     assert stored == []
 
 
-@pytest.mark.parametrize("moment", ["02.01.0001", "31.12.9999 23:59"])
-def test_the_nearest_accepted_dates_can_be_shown(client, admin_user, client_identified, run, moment):
+def test_dry_run_names_the_row_and_the_accepted_range(make_job, event_file, admin_user):
+    job = make_job(event_file(("01.12.2026", "14:30"), ("01.01.0001", ""), ("01.05.1990", "")))
+
+    result = import_engine.probe_import(job, admin_user, MAPPING)
+
+    assert result["errors"] == [
+        {
+            "row": 3,
+            "column": "Tag",
+            "code": "date_out_of_range",
+            "message": "Das Datum muss zwischen dem 01.01.1900 und dem 31.12.2199 liegen. Bitte das Jahr prüfen.",
+        }
+    ]
+
+
+def test_range_is_checked_in_local_time_with_and_without_a_time_column(run):
+    result, stored = run(("2199-12-31", "23:59"), ("1899-12-31T23:30+00:00", ""), ("2199-12-31T23:30+00:00", ""))
+
+    assert _errors(result) == [(4, "Tag", "date_out_of_range")]
+    assert stored == []
+
+
+@pytest.mark.parametrize("moment", ["01.01.1900", "01.05.1990", "31.12.2199 23:59"])
+def test_the_outermost_accepted_dates_can_be_shown(client, admin_user, client_identified, run, moment):
     result, stored = run((moment, ""))
 
     assert result["errors"] == []

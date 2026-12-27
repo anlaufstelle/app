@@ -76,7 +76,9 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
   Datei-Sofortlöschung bleibt eine Einzelentscheidung (§ 3.2).
 - Hat der Löschlauf alle Ereignisse einer Person gelöscht, anonymisiert derselbe Lauf die
   Person; er wartet nicht auf die Papierkorb-Frist. Von Hand gelöschte Ereignisse zählen dabei
-  nicht. Ohne Ereignis gilt die Inaktivitätsfrist
+  nicht. Ein offener Fall schützt die Person: Der Lauf löscht dann nur ihre fälligen
+  Ereignisse; Person, Fall und Aufgaben bleiben. Ist kein Fall mehr offen, anonymisiert
+  der nächste Lauf die Person ohne weitere Frist. Ohne Ereignis gilt die Inaktivitätsfrist
   von {{ retention_identified_days }} Tagen nur für „Nur Pseudonym“ ohne offene Fälle.
   Der Anker ist der jüngste Zeitpunkt aus Personenänderung (`updated_at`), fachlicher
   Fallaktivität (`last_activity_at`), Aufgabenänderung und Anhangsänderung an Person
@@ -102,7 +104,7 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
 | „Mit Zusatzangaben“, geschlossen | Fallabschluss | min(Stichtag der Stufenfrist, Typ-Stichtag ab Ereignisdatum) | ja | ja / ja | nach Freigabe im Lauf |
 | „Mit Zusatzangaben“, ohne Fall | Ereignisdatum | min(Stufenfrist, Typ-Höchstfrist) | ja | ja / ja | nach Freigabe |
 | „Mit Zusatzangaben“, offen | letzte fachliche Fallaktivität, Fallback Anlage | frühester Stufen-/Typ-Stichtag | ja | ja / ja | nach Freigabe |
-| Person mit Ereignissen | letztes Ereignis gelöscht | abgeleitet | nein | ja / ja | anonymisiert |
+| Person mit Ereignissen | letztes Ereignis gelöscht und kein Fall mehr offen | abgeleitet | nein | ja / ja | anonymisiert |
 | Person „Nur Pseudonym“ ohne Ereignis und ohne offene Fälle | jüngste Personen-, Fallaktivitäts-, Aufgaben- oder Anhangsänderung | Frist „Nur Pseudonym“ | nein | ja / ja | anonymisiert |
 | Person „Nur Pseudonym“ ohne Ereignis mit offenem Fall | — | vom Inaktivitätszweig ausgenommen | — | ja / ja | bleibt erhalten |
 | Person „Mit Zusatzangaben“ ohne Ereignis | — | automatische Fristvollstreckung fehlt; Vorschlagsweg bisher nur für Ereignisse | erforderlich, bisher kein Personen-Vorschlagsweg | ja / ja | bleibt erhalten |

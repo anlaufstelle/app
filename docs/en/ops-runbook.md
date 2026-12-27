@@ -1479,6 +1479,71 @@ message, investigate the SMTP provider or recipient. As a technical emergency
 fallback, the Django admin can create an account without an email address and
 display a one-time initial password.
 
+### 5.9 Correcting a Wrong Contact Date (Refs #3463)
+
+The database can store a contact date at the edge of the calendar, such as the
+placeholder `01.01.0001`, but the application cannot read it. The person page,
+subject access under Art. 15 and lists with this contact then answer with HTTP
+500, and the retention run of the facility aborts.
+
+The contact form and the CSV import accept only dates from 01.01.1900 to
+31.12.2199. A wrong value stored earlier remains after the update and can only
+be corrected in the database. Find the affected contacts, including deleted
+ones:
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U postgres -d "$POSTGRES_DB"' <<'SQL'
+SELECT e.id, e.facility_id, e.client_id, e.is_deleted, e.occurred_at::text AS old_date,
+       ARRAY(SELECT h.target_type FROM core_legalhold h
+        WHERE h.facility_id = e.facility_id AND h.dismissed_at IS NULL
+          AND (h.expires_at IS NULL
+               OR h.expires_at >= (statement_timestamp() AT TIME ZONE 'Europe/Berlin')::date)
+          AND (h.target_type, h.target_id) IN
+              (('Event', e.id), ('Client', e.client_id), ('Case', e.case_id))) AS holds,
+       EXISTS (SELECT 1 FROM core_client c
+         WHERE c.id = e.client_id AND c.processing_restricted) AS processing_restricted
+FROM core_event e
+WHERE e.occurred_at < '1900-01-01 00:00 Europe/Berlin'
+   OR e.occurred_at >= '2200-01-01 00:00 Europe/Berlin';
+SQL
+```
+
+If the query reports `(0 rows)`, there is nothing to do. `holds` lists active
+legal holds on the contact (`Event`), person (`Client`) and case (`Case`).
+**If `holds` differs from `{}` or `processing_restricted = t` (restricted
+processing), do not change the contact using this procedure.** First consult
+management and the team responsible for data protection.
+
+For unprotected contacts, confirm the correct date with the facility and take
+an [immediate backup](#62-immediate-backup-before-a-critical-intervention).
+Prevent concurrent writes. For each contact, copy `<id>` and `<old_date>`
+exactly from the search results and replace the example date with the correct date.
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U postgres -d "$POSTGRES_DB"' <<'SQL'
+UPDATE core_event e SET occurred_at = '2026-12-01 14:30 Europe/Berlin'
+WHERE e.id = '<id>' AND e.occurred_at = '<old_date>'
+  AND (e.occurred_at < '1900-01-01 00:00 Europe/Berlin'
+       OR e.occurred_at >= '2200-01-01 00:00 Europe/Berlin')
+  AND NOT EXISTS (SELECT 1 FROM core_legalhold h
+        WHERE h.facility_id = e.facility_id AND h.dismissed_at IS NULL
+          AND (h.expires_at IS NULL
+               OR h.expires_at >= (statement_timestamp() AT TIME ZONE 'Europe/Berlin')::date)
+          AND (h.target_type, h.target_id) IN
+              (('Event', e.id), ('Client', e.client_id), ('Case', e.case_id)))
+  AND NOT EXISTS (SELECT 1 FROM core_client c
+         WHERE c.id = e.client_id AND c.processing_restricted);
+SQL
+```
+
+Only `UPDATE 1` confirms the correction. `UPDATE 0` means the ID or date no
+longer matched or the contact is protected. Stop and check again.
+
+Repeat the search. Only when it returns `(0 rows)`, start the retention run by hand
+([§ 3.5](#35-manual-execution)). A contact whose correct date lies outside the
+retention period is due immediately. The change does not appear in the audit
+log; record it in your operations log.
+
 ---
 
 ## 6. Emergency Procedures
@@ -3669,4 +3734,4 @@ Check lock-file drift     make deps-check
 <!-- translation-source: docs/ops-runbook.md -->
 <!-- translation-version: v0.99.16 -->
 <!-- translation-date: 2026-12-26 -->
-<!-- source-hash: 69e35e8cd0af368b2e259b93c0d12077c423fd31 -->
+<!-- source-hash: 09c58f97b677719762b73fd3e0632d4a856edff1 -->

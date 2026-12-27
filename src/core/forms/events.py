@@ -38,6 +38,11 @@ from core.forms.fields import AmbiguousWallClock, DstAwareDateTimeField
 from core.forms.mixins import PinnedClientMixin, TailwindFormMixin
 from core.models import Case, DocumentType, FieldTemplate
 from core.modules import module_enabled
+from core.utils.contact_date import (
+    CONTACT_DATE_OUT_OF_RANGE,
+    CONTACT_DATE_OUT_OF_RANGE_MESSAGE,
+    is_supported_contact_date,
+)
 from core.utils.date_input import AppDateTimeInput
 
 
@@ -209,6 +214,14 @@ class EventMetaForm(TailwindFormMixin, PinnedClientMixin, forms.Form):
             client_id,
             missing_error=_("Person existiert nicht."),  # pragma: no mutate
         )
+
+    def clean_occurred_at(self):
+        """Refuse a date outside the calendar range before anything calculates with it (Refs #3463)."""
+        occurred_at = self.cleaned_data["occurred_at"]
+        moment = occurred_at.naive if isinstance(occurred_at, AmbiguousWallClock) else occurred_at
+        if not is_supported_contact_date(moment):
+            raise forms.ValidationError(CONTACT_DATE_OUT_OF_RANGE_MESSAGE, code=CONTACT_DATE_OUT_OF_RANGE)
+        return occurred_at
 
     def clean(self):
         """Refs #2127: die doppelte Stunde des Rueckfalltags aufloesen — oder nachfragen.

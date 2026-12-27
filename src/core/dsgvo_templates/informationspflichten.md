@@ -89,8 +89,8 @@ Den Vorschlag legt der Lauf an. Die manuelle Freigabe braucht zwei verschiedene 
 Abweichend davon kann die Einrichtung die Auto-Freigabe ausdrücklich aktivieren (Opt-in, standardmäßig aus): Nach der konfigurierten maximalen Zahl von Zurückstellungen und Ablauf der Wiedervorlage genehmigt der Lauf den Vorschlag ohne zweite Person. Hold und Art. 18 schützen auch diesen Weg.
 
 Bei anonymen Kontakten und „Nur Pseudonym“ entfernt der Lauf die Inhalte nach
-Fristablauf automatisch. Sind alle Kontakte gelöscht, werden die Angaben zu
-Ihrer Person anonymisiert.
+Fristablauf automatisch. Sind alle Kontakte gelöscht und ist kein Fall mehr
+offen, werden die Angaben zu Ihrer Person anonymisiert.
 
 Ohne Kontakt gilt die Inaktivitätsfrist von {{ retention_identified_days }} Tagen nur für „Nur Pseudonym“ ohne offene Fälle. Maßgeblich ist der jüngste Zeitpunkt aus der letzten Änderung der Personenangaben, der letzten fachlichen Aktivität in einem Fall, der letzten Änderung einer Aufgabe und der letzten Änderung eines Anhangs an Person oder Fall (Anlage, Ersetzung oder Entfernung). Personen „Mit Zusatzangaben“ ohne Ereignis sind von der automatischen Anonymisierung ausgenommen; der Vorschlagsweg unterstützt bisher nur Ereignisse, für diese Personen fehlt eine automatische Fristvollstreckung. Personen „Nur Pseudonym“ ohne Ereignis mit offenem Fall sind vom Inaktivitätszweig ausgenommen. Angaben zu Personen „Mit Zusatzangaben“ ohne Kontakt werden nicht automatisch gelöscht; die Einrichtung prüft sie [Prüfintervall eintragen] und stellt bei Bedarf einen Löschantrag. Aufbewahrungssperre und Art.-18-Sperrvermerk stellen
 die automatische Löschung, Anonymisierung und Historien-Redaktion zurück.

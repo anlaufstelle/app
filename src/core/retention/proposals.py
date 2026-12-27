@@ -24,6 +24,7 @@ from core.models import AuditLog, Case, Client, Event, LegalHold, RetentionPropo
 from core.retention.legal_holds import get_active_hold_target_ids, has_active_hold
 from core.retention.strategies import iter_strategies
 from core.services.audit import audit_retention_decision
+from core.services.case import cases_with_live_client
 from core.services.system.settings import lock_current_settings
 
 logger = logging.getLogger(__name__)
@@ -200,14 +201,12 @@ def build_retention_dashboard_context(facility, user=None):
         settings_obj = None
     now = timezone.now()
     inactivity_days = settings_obj.retention_open_case_inactive_days if settings_obj else 365
+    # Refs #3443: every contact stage, because an open case keeps the person
+    # stored. The case of an anonymized person stays "open" and must not appear.
     for case in (
-        Case.objects.filter(
-            facility=facility,
-            status=Case.Status.OPEN,
-            is_deleted=False,
-            client__contact_stage=Client.ContactStage.QUALIFIED,
-            anonymized_at__isnull=True,
-        )
+        cases_with_live_client()
+        .for_facility(facility)
+        .filter(status=Case.Status.OPEN, anonymized_at__isnull=True)
         .annotate(activity_at=Coalesce("last_activity_at", "created_at"))
         .filter(activity_at__lte=now - timedelta(days=max(1, inactivity_days)))
     ):

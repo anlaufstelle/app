@@ -57,7 +57,7 @@ Die Entscheidung oben formuliert *„Events, Cases, Clients, WorkItems und Audit
 | **Event** | **ja** — `retention_anonymous_days` (90), `retention_identified_days` (365), `retention_qualified_days` (3650), zusaetzlich `DocumentType.retention_days` als Typ-Override | Soft-Delete durch `enforce_retention`; `qualified` nur ueber `RetentionProposal` mit manuelle Freigabe durch zwei verschiedene berechtigte Personen mit „Löschbestätigung“ (Auto-Freigabe nur als Opt-in-Ausnahme, standardmäßig aus) |
 | **Activity** (Zeitstrom) | **ja** — `retention_activities_days` (365) | **Hard**-Delete, kein Soft-Delete |
 | **AuditLog** | **ja** — `auditlog_retention_months` (24, `0` = aus) | `prune_auditlog`; fünf prune-exempte Aktionen plus `EXPORT`-**Berichts-Freigaben** (Zeitraum + herausgegebenes Artefakt, Refs #1770 — Klienten-/DSGVO-Exporte und Bildschirm-Ansichten bleiben der Frist unterworfen), Checkpoint-Tombstone fuer die HMAC-Kette |
-| **Client** | **nein**, zwei *abgeleitete* Ausloeser | (a) `client_trash_days` (30) nach **manuellem** Soft-Delete → `anonymize_eligible_soft_deleted_clients`; (b) `anonymize_clients`, sobald **alle** Events der Person soft-geloescht sind. Beide Wege enden in `anonymize_client` |
+| **Client** | **nein**, zwei *abgeleitete* Ausloeser | (a) `client_trash_days` (30) nach **manuellem** Soft-Delete → `anonymize_eligible_soft_deleted_clients`; (b) `anonymize_clients`, sobald **alle** Events der Person soft-geloescht sind und kein Fall offen ist (Nachtrag 2026-12-26). Beide Wege enden in `anonymize_client` |
 | **Case, Episode, WorkItem, OutcomeGoal, Milestone** | **nein** | Kein eigener Cutoff und kein eigener Cron-Pfad. Sie haengen am **Owner-Lebenszyklus**: ihre Freitexte werden als Teil der Redaktionskaskade von `anonymize_client` getilgt (`_redact_cases_and_episodes`, `_redact_case_goals`, `_redact_workitems`) — seit #1751 inklusive Wirkungszielen und Meilensteinen. Die Zeilen selbst bleiben bestehen, nur die personenbeziehbaren Inhalte fallen |
 
 Konsequenz fuer Betreiber und Auditor: „loeschen" heisst fuer Faelle/Episoden/Aufgaben/Ziele **Redaktion beim Anonymisieren der Person**, nicht Ablauf einer eigenen Frist. Wer fuer diese Entitaeten eine unabhaengige Frist braucht (z. B. „abgeschlossene Faelle nach X Jahren", auch wenn die Person aktiv bleibt), braucht dafuer ein eigenes Feature — es existiert heute nicht.
@@ -110,6 +110,10 @@ Für Sicherungen aus der Zeit vor #2177 dokumentiert die [archivierte Anleitung 
 ## Nachtrag 2026-12-10: Legal Hold sperrt auch das Bearbeiten (Refs #3202)
 
 Präzisiert den Punkt „Legal-Hold als Einfrier-Marker“ der Decision: Ein aktiver Hold hält nicht nur Soft-Delete und Anonymisierung auf, sondern macht die gehaltene Akte schreibgeschützt (seit #3123, `assert_record_unheld` in [`legal_holds.py`](../../src/core/retention/legal_holds.py) und `_locked_case` in [`state_contract.py`](../../src/core/services/case/state_contract.py)). Begründung, Reichweite und das Verhältnis zum schreibgeschützten geschlossenen Fall stehen in [ADR-056](056-schreibschutz-von-akten.md).
+
+## Nachtrag 2026-12-26: Ein offener Fall schützt die Person (Refs #3443)
+
+Hat der Löschlauf alle Ereignisse einer Person gelöscht, anonymisiert er sie nur noch, wenn sie keinen offenen Fall hat. Bis dahin zählte ein offener Fall nur bei Personen ohne Ereignis; die Akte ging im selben Lauf verloren. Die fälligen Ereignisse löscht der Lauf weiterhin, auch die im offenen Fall. Ein Fall im Papierkorb schützt nicht. Ein vergessener offener Fall hält die Person gespeichert; die Löschfristen-Übersicht meldet ruhende offene Fälle deshalb bei beiden Kontaktstufen.
 
 ## References
 

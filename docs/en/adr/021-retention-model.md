@@ -58,6 +58,10 @@ For backups predating #2177, the [archived v0.99.11 guide](https://github.com/an
 
 Clarifies the "legal hold as a freeze marker" point of the decision: an active hold does not only stop soft deletion and anonymization, it makes the held record read-only (since #3123, `assert_record_unheld` in [`legal_holds.py`](../../../src/core/retention/legal_holds.py) and `_locked_case` in [`state_contract.py`](../../../src/core/services/case/state_contract.py)). The rationale, the scope and how it relates to the read-only closed case are in [ADR-056](../../adr/056-schreibschutz-von-akten.md) (German).
 
+## Addendum 2026-12-26: An open case protects the person (Refs #3443)
+
+Once the retention run has deleted all events of a person, it anonymizes the person only if they have no open case. Until then an open case counted only for persons without events; the record was lost in the same run. The run still deletes expired events, including those in the open case. A case in the trash does not protect. A forgotten open case keeps the person stored; the retention overview therefore lists dormant open cases for both contact stages.
+
 ## Evidence
 
 [Retention services](../../../src/core/retention/),
@@ -67,5 +71,5 @@ Clarifies the "legal hold as a freeze marker" point of the decision: an active h
 
 <!-- translation-source: docs/adr/021-retention-modell.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- translation-date: 2026-12-20 -->
-<!-- source-hash: a1ba2c26d775fa64b61375ad8844c0a0373a0f87 -->
+<!-- translation-date: 2026-12-26 -->
+<!-- source-hash: 064056e3986927c76cfb3f39a47e22d527961a6e -->

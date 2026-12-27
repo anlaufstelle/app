@@ -1008,8 +1008,8 @@ class TestRetentionExceptionsAreNamed:
     """Refs #2425: the templates name the exceptions the retention run really has.
 
     ``eventhistory._lock_rows`` locks with ``skip_locked`` and the run skips
-    held or locked events; ``anonymize_clients`` needs at least one event and
-    no active hold; ``carry_deleted_event`` adds each deleted event to its
+    held or locked events; ``anonymize_clients`` needs at least one event, no
+    open case and no active hold; ``carry_deleted_event`` adds each deleted event to its
     month's aggregate, the running month included, and later recomputations
     keep them.
     """
@@ -1042,7 +1042,7 @@ class TestRetentionExceptionsAreNamed:
         )
 
         assert "die Person wird anonymisiert, sobald alle ihre Ereignisse gelöscht sind." not in retention
-        assert "sobald alle Ereignisse gelöscht sind" in retention
+        assert "sobald alle Ereignisse gelöscht sind und kein Fall offen ist" in retention
         assert "ohne Ereignis" in retention
         assert "Hold und Art. 18 stellen zurück" in retention
 
@@ -1054,6 +1054,23 @@ class TestRetentionExceptionsAreNamed:
         assert "Fallaktivität" in content and "Aufgabenänderung" in content and "Anhangsänderung" in content
         assert "Mit Zusatzangaben“ ohne Ereignis sind von der automatischen Anonymisierung ausgenommen" in content
         assert "Hold und Art. 18" in content
+
+    @pytest.mark.parametrize(
+        ("slug", "expected"),
+        [
+            (
+                "deletion-concept",
+                "Ein offener Fall schützt die Person: Der Lauf löscht dann nur ihre fälligen Ereignisse",
+            ),
+            ("deletion-concept", "| Person mit Ereignissen | letztes Ereignis gelöscht und kein Fall mehr offen |"),
+            ("dpia", "Nach Löschung aller Ereignisse, sofern kein Fall offen ist"),
+            ("dpia", "sobald alle Ereignisse der Person gelöscht sind und kein Fall mehr offen ist"),
+            ("information-obligations", "Sind alle Kontakte gelöscht und ist kein Fall mehr offen"),
+        ],
+    )
+    def test_documents_name_the_open_case_as_protection_of_the_person(self, facility, slug, expected):
+        """Refs #3443: the retention run anonymizes nobody who has an open case."""
+        assert expected in _flat(render_document(slug, facility)[0])
 
     def test_deletion_concept_does_not_wait_for_trash_period(self, facility):
         content = _flat(render_document("deletion-concept", facility)[0])

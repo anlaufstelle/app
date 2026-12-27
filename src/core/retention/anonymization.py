@@ -1,6 +1,6 @@
 """Klient-Anonymisierungs-Trigger fuer den Retention-Pfad (#744, #780).
 
-Anonymisiert Klienten, deren Events alle soft-geloescht sind — Bridge
+Anonymisiert Klienten ohne offenen Fall, deren Events alle soft-geloescht sind — Bridge
 zwischen Event-Retention und der eigentlichen Anonymisierungs-Logik in
 :mod:`core.services.client.main` (Hard-Anonymize) bzw.
 :mod:`core.services.compliance.k_anonymization` (K-Anonymize).
@@ -157,6 +157,20 @@ def _k_anonymize_with_cascade(client):
         _delete_owned_attachments_for_client(client, case_ids)
 
 
+def _with_open_case_state(clients):
+    """Annotate whether the person has an open case outside the trash (Refs #3443)."""
+    return clients.annotate(
+        has_open_case=Exists(
+            Case.objects.filter(
+                facility_id=OuterRef("facility_id"),
+                client_id=OuterRef("pk"),
+                status=Case.Status.OPEN,
+                is_deleted=False,
+            )
+        )
+    )
+
+
 def _with_inactivity_state(clients):
     """Read eventless activity without multiplying event rows through joins."""
     cases = Case.objects.filter(facility_id=OuterRef("facility_id"), client_id=OuterRef("pk"))
@@ -165,7 +179,6 @@ def _with_inactivity_state(clients):
         Q(client_id=OuterRef("pk")) | Q(case__client_id=OuterRef("pk"))
     )
     return clients.annotate(
-        has_open_case=Exists(cases.filter(status=Case.Status.OPEN, is_deleted=False)),
         last_case_activity=Subquery(
             cases.filter(last_activity_at__isnull=False).order_by("-last_activity_at").values("last_activity_at")[:1]
         ),
@@ -196,13 +209,14 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
     by a user (``deleted_by`` set) do not count as events here: only the
     retention run (``deleted_by=None``) makes a person eligible through its
     events, so a contact deleted by hand never triggers this bridge
-    (Refs #3029). Without events,
-    only identified clients without open cases qualify. Their inactivity period
-    starts at the latest person, case, task or attachment change. Qualified
-    clients without events are excluded: proposals currently target events only
-    (Refs #2524). Active holds and processing restrictions defer both paths.
-    Already anonymized clients (pseudonym starts with
-    ``Gelöscht-`` or ``k_anonymized=True``) are skipped.
+    (Refs #3029). Without events, only identified clients qualify. Their
+    inactivity period starts at the latest person, case, task or attachment
+    change. Qualified clients without events are excluded: proposals currently
+    target events only (Refs #2524). An open case protects the person on both
+    paths (Refs #3443): the run then only deletes the expired events, and a
+    later run anonymizes the person once no case is open. Active holds and
+    processing restrictions defer both paths. Already anonymized clients
+    (pseudonym starts with ``Gelöscht-`` or ``k_anonymized=True``) are skipped.
 
     Refs #1756: Klienten mit **aktivem Legal Hold** — auf der Person selbst
     oder auf einem ihrer Events — sind ausgeschlossen, ueber denselben Helfer
@@ -256,13 +270,12 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
         else None
     )
     eligible = Q(total_events__gt=0, active_events=0)
-    clients = Client.objects.filter(facility=facility)
+    clients = _with_open_case_state(Client.objects.filter(facility=facility))
     if idle_cutoff is not None:
         clients = _with_inactivity_state(clients)
         eligible |= Q(
             total_events=0,
             contact_stage=Client.ContactStage.IDENTIFIED,
-            has_open_case=False,
             inactivity_anchor__lt=idle_cutoff,
             is_deleted=False,
         )
@@ -276,7 +289,7 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
             total_events=Count("events", filter=Q(events__is_deleted=False) | Q(events__deleted_by__isnull=True)),
             active_events=Count("events", filter=Q(events__is_deleted=False)),
         )
-        .filter(eligible)
+        .filter(eligible, has_open_case=False)
     )
 
     restricted_pks = set(candidates.filter(processing_restricted=True).values_list("pk", flat=True))
@@ -359,14 +372,17 @@ def anonymize_clients(facility, dry_run, *, deferred_ids=None):
             events = locked.events.all()
             if events.filter(is_deleted=False).exists():
                 continue
+            # A case opened or reopened during the run protects the person as well.
+            current = Client.objects.filter(pk=client_pk, facility=facility)
+            if _with_open_case_state(current).filter(has_open_case=True).exists():
+                continue
             # Re-read the same eligibility under Person -> Case -> Event locks.
             if not events.filter(deleted_by__isnull=True).exists() and (
                 current_idle_cutoff is None
-                or not _with_inactivity_state(Client.objects.filter(pk=client_pk, facility=facility))
+                or not _with_inactivity_state(current)
                 .filter(
                     contact_stage=Client.ContactStage.IDENTIFIED,
                     is_deleted=False,
-                    has_open_case=False,
                     inactivity_anchor__lt=current_idle_cutoff,
                 )
                 .exists()

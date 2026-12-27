@@ -1496,6 +1496,71 @@ trotz Erfolgsmeldung ist beim SMTP-Provider beziehungsweise Empfaenger zu
 untersuchen; als technischer Notfall-Fallback kann der Django-Admin ein Konto
 ohne E-Mail mit einmalig angezeigtem Initialpasswort anlegen.
 
+### 5.9 Falsches Kontaktdatum berichtigen (Refs #3463)
+
+Ein Kontaktdatum am Rand des Kalenders, etwa der Platzhalter `01.01.0001`, kann
+die Datenbank speichern, die Anwendung aber nicht lesen. Personenseite,
+Auskunft nach Art. 15 und Listen mit diesem Kontakt antworten dann mit HTTP 500,
+und der Löschlauf der Einrichtung bricht ab.
+
+Kontaktformular und CSV-Import nehmen nur Daten vom 01.01.1900 bis 31.12.2199
+an. Ein vorher gespeicherter falscher Wert bleibt nach dem Update bestehen und
+lässt sich nur in der Datenbank berichtigen. Betroffene Kontakte suchen, auch
+gelöschte:
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U postgres -d "$POSTGRES_DB"' <<'SQL'
+SELECT e.id, e.facility_id, e.client_id, e.is_deleted, e.occurred_at::text AS old_date,
+       ARRAY(SELECT h.target_type FROM core_legalhold h
+        WHERE h.facility_id = e.facility_id AND h.dismissed_at IS NULL
+          AND (h.expires_at IS NULL
+               OR h.expires_at >= (statement_timestamp() AT TIME ZONE 'Europe/Berlin')::date)
+          AND (h.target_type, h.target_id) IN
+              (('Event', e.id), ('Client', e.client_id), ('Case', e.case_id))) AS holds,
+       EXISTS (SELECT 1 FROM core_client c
+         WHERE c.id = e.client_id AND c.processing_restricted) AS processing_restricted
+FROM core_event e
+WHERE e.occurred_at < '1900-01-01 00:00 Europe/Berlin'
+   OR e.occurred_at >= '2200-01-01 00:00 Europe/Berlin';
+SQL
+```
+
+Bei `(0 rows)` ist nichts zu tun. `holds` zeigt aktive Aufbewahrungssperren auf
+Kontakt (`Event`), Person (`Client`) und Fall (`Case`). **Bei `holds` ungleich
+`{}` oder `processing_restricted = t` (Verarbeitung eingeschränkt) den Kontakt
+nicht nach dieser Anleitung ändern.** Zuerst mit der Leitung und der für
+Datenschutz zuständigen Stelle klären.
+
+Für freie Kontakte das richtige Datum mit der Einrichtung klären und ein
+[Sofort-Backup](#62-sofort-backup-vor-kritischem-eingriff) anlegen. Parallele
+Schreibzugriffe ausschließen. Pro Kontakt `<id>` und `<old_date>` exakt aus der
+Suche übernehmen und das Beispieldatum durch das richtige Datum ersetzen.
+
+```bash
+docker compose -f docker-compose.prod.yml exec -T db sh -c 'psql -U postgres -d "$POSTGRES_DB"' <<'SQL'
+UPDATE core_event e SET occurred_at = '2026-12-01 14:30 Europe/Berlin'
+WHERE e.id = '<id>' AND e.occurred_at = '<old_date>'
+  AND (e.occurred_at < '1900-01-01 00:00 Europe/Berlin'
+       OR e.occurred_at >= '2200-01-01 00:00 Europe/Berlin')
+  AND NOT EXISTS (SELECT 1 FROM core_legalhold h
+        WHERE h.facility_id = e.facility_id AND h.dismissed_at IS NULL
+          AND (h.expires_at IS NULL
+               OR h.expires_at >= (statement_timestamp() AT TIME ZONE 'Europe/Berlin')::date)
+          AND (h.target_type, h.target_id) IN
+              (('Event', e.id), ('Client', e.client_id), ('Case', e.case_id)))
+  AND NOT EXISTS (SELECT 1 FROM core_client c
+         WHERE c.id = e.client_id AND c.processing_restricted);
+SQL
+```
+
+Nur bei `UPDATE 1` wurde das Datum berichtigt. Bei `UPDATE 0` passten ID oder
+Datum nicht mehr oder der Kontakt ist geschützt. Anhalten und erneut prüfen.
+
+Die Suche wiederholen. Erst bei `(0 rows)` den Löschlauf von Hand starten
+([§ 3.5](#35-manuelle-ausfuehrung)). Ein Kontakt, dessen richtiges Datum
+außerhalb der Aufbewahrungsfrist liegt, ist damit sofort fällig. Die Änderung
+steht nicht im Audit-Log; im Betriebsprotokoll festhalten.
+
 ---
 
 ## 6. Notfall-Prozeduren

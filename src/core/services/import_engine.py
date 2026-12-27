@@ -49,7 +49,7 @@ import re
 import uuid
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from typing import Any, cast
 
@@ -81,6 +81,11 @@ from core.services.file_vault.policy import (
 from core.services.fk_locks import fk_lock_targets, fk_values_of, lock_fk_targets
 from core.services.system.field_types import get_spec
 from core.utils.clock_change import clock_before_trailing_words, is_skipped, runs_twice, split_pass_name
+from core.utils.contact_date import (
+    CONTACT_DATE_OUT_OF_RANGE,
+    CONTACT_DATE_OUT_OF_RANGE_MESSAGE,
+    is_supported_contact_date,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -150,6 +155,7 @@ ERROR_MESSAGES: dict[str, Any] = {
     "invalid_number": _("Wert ist keine gültige Zahl."),
     "invalid_date": _("Wert ist kein gültiges Datum (erwartet: TT.MM.JJJJ oder JJJJ-MM-TT)."),
     "invalid_datetime": _("Wert ist kein gültiger Zeitpunkt (erwartet: TT.MM.JJJJ [HH:MM])."),
+    CONTACT_DATE_OUT_OF_RANGE: CONTACT_DATE_OUT_OF_RANGE_MESSAGE,
     "dst_ambiguous": _(
         "Diese Uhrzeit gibt es am Tag der Zeitumstellung zweimal. Bitte dahinter „Sommerzeit“ (erste Stunde) "
         "oder „Winterzeit“ (zweite Stunde) ergänzen."
@@ -1020,18 +1026,17 @@ def _resolve_clock_time(moment: datetime, fold: int | None, column: str | None, 
 
 
 def _coerce_occurred_at(values: dict, columns: dict) -> datetime:
-    """The instant of an event row, one that the pages can show (Refs #3353).
+    """The instant of an event row, within the range the pages can show (Refs #3353, #3463).
 
-    At the edge of the calendar, such as the placeholder 01.01.0001, UTC or the
-    local time leaves the years 1 to 9999. The database would store the value,
-    but no page could read it back.
+    At the edge of the calendar, such as the placeholder 01.01.0001, already the
+    conversion between UTC and local time leaves the years 1 to 9999.
     """
     try:
         occurred_at = _join_date_and_time(values, columns)
-        occurred_at.astimezone(UTC)
-        timezone.localtime(occurred_at)
     except (OverflowError, ValueError):
-        raise _CellError("invalid_datetime", columns.get("occurred_at")) from None
+        raise _CellError(CONTACT_DATE_OUT_OF_RANGE, columns.get("occurred_at")) from None
+    if not is_supported_contact_date(occurred_at):
+        raise _CellError(CONTACT_DATE_OUT_OF_RANGE, columns.get("occurred_at"))
     return occurred_at
 
 
