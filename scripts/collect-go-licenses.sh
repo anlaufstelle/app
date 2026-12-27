@@ -12,8 +12,9 @@
 set -eu
 export LC_ALL=C
 
-license='([^/]*-)?(un)?licen[cs]e|copying|aplv[0-9]|[al]?gplv[0-9]'
+license='license|licence|unlicense|copying|mit-license|license-mit|license\.apache-2\.0|aplv2|gplv3'
 notice='notice|copyright|patents|third[-_]?party|attrib'
+text_suffix='(\.(txt|md|rst))?$'
 
 fail() {
     echo "collect-go-licenses: $*" >&2
@@ -25,12 +26,12 @@ collect() { # <source folder> <module>@<version> [<find option>...]
     shift 2
     [ -d "$from" ] || fail "$name is not in the module cache ($from)"
     files=$(cd "$from" && find . "$@" -type f ! -path '*/testdata/*' \
-        | grep -iE "/($license|$notice)[^/]*\$" | grep -vE '\.(go|sh|json|ya?ml|tmpl|j2)$') || true
+        | grep -iE "/($license|$notice)$text_suffix") || true
     while IFS= read -r file; do
         [ -n "$file" ] || continue
         mkdir -p "$target/$name/${file%/*}"
         cp "$from/$file" "$target/$name/$file"
-        if printf '%s\n' "$file" | grep -qiE "^\./($license)[^/]*\$" && grep -q '[[:alpha:]]' "$from/$file"; then
+        if printf '%s\n' "$file" | grep -qiE "^\./($license)$text_suffix" && grep -q '[[:alpha:]]' "$from/$file"; then
             own=yes
         fi
     done <<LIST

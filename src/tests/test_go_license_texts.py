@@ -20,7 +20,9 @@ GO_STUB = """#!/bin/sh
 case "$*" in
     "env GOROOT") echo "$STUB_ROOT/go" ;;
     "env GOMODCACHE") echo "$STUB_ROOT/cache" ;;
-    "version -m "*) [ -f "$3" ] && cat "$STUB_ROOT/buildinfo" ;;
+    "version -m "*)
+        [ -f "$3" ] || { echo "go: cannot read $3" >&2; exit 1; }
+        cat "$STUB_ROOT/buildinfo" ;;
     *) exit 64 ;;
 esac
 """
@@ -98,11 +100,13 @@ class TestCollect:
         }
 
     @pytest.mark.parametrize(
-        "name",
-        ["LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE", "License", "license", "LICENSE-MIT", "MIT-LICENSE.txt"]
-        + ["COPYING", "COPYING.md", "UNLICENSE", "APLv2", "GPLv3"],
+        "stem",
+        ["LICENSE", "LICENCE", "License", "license", "UNLICENSE", "COPYING", "MIT-LICENSE", "LICENSE-MIT"]
+        + ["LICENSE.Apache-2.0", "APLv2", "GPLv3"],
     )
-    def test_spellings_of_a_license_file(self, build: Build, name: str) -> None:
+    @pytest.mark.parametrize("suffix", ["", ".txt", ".md", ".rst"])
+    def test_spellings_of_a_license_file(self, build: Build, stem: str, suffix: str) -> None:
+        name = stem + suffix
         build.compiled("dep\texample.org/second\tv1.0.0\th1:abc=")
         build.write(f"cache/example.org/second@v1.0.0/{name}", "second license")
         result = build.run()
@@ -123,6 +127,8 @@ class TestCollect:
         build.write("cache/example.org/plain@v1.0.0/internal/third party/LICENSE.txt", "bundled license")
         build.write("cache/example.org/plain@v1.0.0/testdata/LICENSE", "test data")
         build.write("cache/example.org/plain@v1.0.0/internal/license.go", "package internal")
+        build.write("cache/example.org/plain@v1.0.0/internal/license_check.py", "import sys")
+        build.write("cache/example.org/plain@v1.0.0/notice.py", "import sys")
         build.write("cache/example.org/plain@v1.0.0/templates/attribute.go.tmpl", "package templates")
         assert build.run().returncode == 0
         plain = {name: text for name, text in build.collected().items() if name.startswith("example.org/plain@")}
@@ -172,6 +178,19 @@ class TestCollect:
 
 class TestStop:
     @pytest.mark.parametrize(
+        "name",
+        ["license_check.py", "LICENSE.csv", "licenses.toml", "license-tool", "tool-LICENSE", "LICENSE.md.py"],
+    )
+    def test_unrelated_file_is_neither_a_license_nor_copied(self, build: Build, name: str) -> None:
+        build.compiled("dep\texample.org/second\tv1.0.0\th1:abc=")
+        path = f"example.org/second@v1.0.0/{name}"
+        build.write(f"cache/{path}", "import sys")
+        result = build.run()
+        assert result.returncode == 1
+        assert "example.org/second@v1.0.0 has no license text" in result.stderr
+        assert path not in build.collected()
+
+    @pytest.mark.parametrize(
         "files",
         [
             {"README.md": "MIT"},
@@ -213,7 +232,9 @@ class TestStop:
 
     def test_program_that_go_cannot_read(self, build: Build) -> None:
         build.program.unlink()
-        assert build.run().returncode != 0
+        result = build.run()
+        assert result.returncode != 0
+        assert f"go: cannot read {build.program}" in result.stderr
         assert not build.licenses.exists()
 
     def test_program_without_modules(self, build: Build) -> None:
