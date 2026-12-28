@@ -52,6 +52,6 @@ The following checks cover the single-column [case file](user-guide.md#case-deta
 4. Repeat with a closed case and a case under legal hold. Check that the links can be read and that unavailable editing actions are absent.
 
 <!-- translation-source: docs/accessibility-audit.md (sections 2.3 and 5) -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- translation-date: 2026-12-12 -->
 <!-- source-hash: d12b68b8bef1e3cdaa0ff459ae00a397c225da7d -->

@@ -37,6 +37,6 @@ If an account moved to another facility, its device could transfer entries of th
 **Allowed reasons for deletion (§ 3):** When the key of an account ends, the unreadable content of work that was not transferred is deleted, but no longer the trace. A notice row without field values and without a reference to a person remains: the time it was noticed, for queue rows also the address and the time of recording. It counts as not transferred, is never sent and disappears only by discarding it, signing out, a password change on this device or the complete wipe. The content is deleted and not kept, so that it cannot become readable again under any later key. Unreadable copies without untransferred work are still removed without a notice; the other ways of deletion remain.
 
 <!-- translation-source: docs/adr/030-offline-sync-orchestration-replay-contract.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- translation-date: 2026-12-24 -->
 <!-- source-hash: e3030412bda731d29314a1a8d4e35d6827a5b941 -->

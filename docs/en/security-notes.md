@@ -51,6 +51,6 @@ Marks contain no source text: only target, field, date, account, timestamp and a
 The **General key figures** and **Example Activity Report** cards apply disclosure protection to their previews and downloads. General key figures uses live counts. The Example Activity Report PDF can include monthly snapshots. Preview and export check the result protected by `prepare_export` before projecting columns. The bar chart receives published categories and counts in report order. Suppressed values remain marked gaps. The browser derives neither totals nor percentages. Successful exports record the published column keys in `report_columns`. The fixed-layout example activity report PDF omits the column list. Residual risks from different populations or combined releases still apply. See the [German disclosure analysis](../security-notes.md#berichtsdarstellung-nach-dem-schutz).
 
 <!-- translation-source: docs/security-notes.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- source-hash: c184a10aa621736fe422891c18700e16e9b29088 -->
 <!-- translation-date: 2026-12-26 -->

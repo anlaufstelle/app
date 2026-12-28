@@ -159,7 +159,7 @@ services:
     # (Refs #2308). ``web`` does not receive APP_VERSION from the .env: the
     # value of this variable only selects the image, /health/ shows the value
     # baked in at build time.
-    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.11}${APP_IMAGE_DIGEST:-}
+    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.17}${APP_IMAGE_DIGEST:-}
     # Container-Runtime-Hardening (Refs #1374): kein Privilege-Escalation,
     # cap_drop ALL (web laeuft als non-root appuser auf :8000, braucht keine
     # Caps). read_only-Root-FS mit definiertem Schreib-Scratch: /tmp
@@ -329,7 +329,7 @@ services:
     # vollstaendige .env und damit Admin-/Bootstrap-Zugangsdaten sehen.
     # Registry-Stand pruefen und lokaler Build-Pfad: siehe Kommentar beim
     # ``web``-Dienst weiter oben.
-    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.11}${APP_IMAGE_DIGEST:-}
+    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.17}${APP_IMAGE_DIGEST:-}
     profiles: ["maintenance"]
     entrypoint: ["python", "manage.py"]
     security_opt:
@@ -389,7 +389,7 @@ services:
     # (except the backup, which stays on the host) — docs/ops-runbook.md § 3.3.
     # Registry-Stand pruefen und lokaler Build-Pfad: siehe Kommentar beim
     # ``web``-Dienst weiter oben.
-    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.11}${APP_IMAGE_DIGEST:-}
+    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.17}${APP_IMAGE_DIGEST:-}
     # Der Image-Entrypoint faehrt collectstatic + gunicorn hoch; hier soll
     # stattdessen nur supercronic laufen (im Image unter /usr/local/bin,
     # sha256-gepinnt gebaut — siehe Dockerfile).
@@ -518,7 +518,7 @@ services:
     logging: *default-logging
     # Caddy is a program of the app image, compiled from deploy/caddy with a current Go (Refs #3593).
     # The image of 0.99.16 and older contains no Caddy: for a rollback check out the compose file of that tag too.
-    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.11}${APP_IMAGE_DIGEST:-}
+    image: ghcr.io/anlaufstelle/app:${APP_VERSION:-v0.99.17}${APP_IMAGE_DIGEST:-}
     # The image starts the application and checks it; this service runs only Caddy. No path in ``entrypoint``:
     # an own Caddy image set in an override file is found as well.
     entrypoint: ["caddy"]

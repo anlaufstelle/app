@@ -70,6 +70,6 @@ Once the retention run has deleted all events of a person, it anonymizes the per
 [the German references](../../adr/021-retention-modell.md#references).
 
 <!-- translation-source: docs/adr/021-retention-modell.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- translation-date: 2026-12-26 -->
 <!-- source-hash: 064056e3986927c76cfb3f39a47e22d527961a6e -->

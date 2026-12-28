@@ -345,6 +345,8 @@ The largest collective pre-release to date — the configurability milestones M0
 
 ### Unreleased
 
+### v0.99.17 (2026-12-28)
+
 - **Retention and person records.** An open case now protects a person from the retention run: the run deletes only the expired contacts and anonymises the person once no case is open. The retention overview reports dormant open cases at both contact stages. Facilities that have already passed on the deletion concept, the impact assessment, the technical and organisational measures or the information notice should generate them again via `/gdpr/`.
 - **Contact dates and uploads.** The contact form and the data import accept contact dates from 1900 to 2199 only. A wrong date that is already stored, such as 0001-01-01, remains and must be [corrected in the database](ops-runbook.md#59-correcting-a-wrong-contact-date-refs-3463). If the virus scanner fails during a check or returns no clear result, the file is rejected and the failure is recorded in the audit log. File attachments on events, people and cases are checked for viruses, files of the CSV import and uploaded configuration packages are not; the documents previously promised more than that.
 - **Updates and rollback.** Caddy is now built with a corrected Go and runs from the app image, which closes five Go vulnerabilities; the image also carries the licence texts of its Go programs. Update in the new order: `web` until it is healthy, then `cron`, then `caddy`. Going back to v0.99.16 or an older version also requires the Compose file of that version. The [operations runbook](ops-runbook.md#12-deploy-steps) has the commands and the emergency step if `web` does not become healthy.
@@ -446,6 +448,6 @@ The largest collective pre-release to date — the configurability milestones M0
 - **Quick exit joins the glossary**: a header-bar action (button + keyboard shortcut) on every signed-in page that hides the content, ends the session and opens a neutral page, kept distinct from the separate opt-in privacy screen shown on window or tab switch.
 
 <!-- translation-source: docs/fachkonzept-anlaufstelle.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- source-hash: c4a101ff6431629a4bcd167b92ade6e3033542ab -->
 <!-- translation-date: 2026-12-26 -->

@@ -7,6 +7,6 @@ Person notes and case, episode and task details use type-bound standard fields. 
 The agreement also covers age groups, contact stages, event documentation, encrypted file attachments, GDPR Art. 9 data where recorded, user and access-log data including IP addresses, and backups. Pseudonymization is intended; the application cannot prevent names in text or attachments.
 
 <!-- translation-source: src/core/dsgvo_templates/av-vertrag.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- source-hash: f61901d8ab23e5651f49ee707eb3610f9e6e7e9e -->
 <!-- translation-date: 2026-10-26 -->

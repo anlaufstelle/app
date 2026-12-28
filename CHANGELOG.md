@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Erforderliche Betreiber-Aktionen
+
+- Keine.
+
+## [0.99.17] - 2026-12-28
+
 v0.99.17 ist die erste öffentliche Version seit v0.99.11: Wer von dort aktualisiert, führt die folgenden Schritte aus; was sich in 0.99.12 bis 0.99.16 (nur Testumgebung) geändert hat, steht im [CHANGELOG](CHANGELOG.md). Aktionen mit „falls“ oder „nur“ in der Überschrift betreffen nicht jede Installation, alle übrigen gelten für alle.
 
 ### Erforderliche Betreiber-Aktionen

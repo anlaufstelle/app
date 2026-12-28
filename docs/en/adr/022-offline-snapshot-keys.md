@@ -35,6 +35,6 @@ Known limits (#3577, #3665):
 - The list applies to task assignments. The name of a contact’s author (`created_by_display`) is part of the person snapshot and changes only with it.
 
 <!-- translation-source: docs/adr/022-offline-snapshot-keys.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- translation-date: 2026-12-26 -->
 <!-- source-hash: c109d04919bc0b3d39b6a70aded620dd63876ba8 -->

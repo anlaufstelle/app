@@ -3754,6 +3754,6 @@ Check lock-file drift     make deps-check
 ```
 
 <!-- translation-source: docs/ops-runbook.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- translation-date: 2026-12-26 -->
 <!-- source-hash: c6cc08588746098a9ed105ef2c755fcc8f14f7ba -->

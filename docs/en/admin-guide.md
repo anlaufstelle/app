@@ -2925,6 +2925,6 @@ All five shipped packages provide person, case, episode and task types with norm
 Person anonymization clears these dynamic fields as well as related titles and goal text. Art. 15 exports include document types, decrypted standard/additional fields and orphaned values; they do not use separate person-note or case/episode/task description columns. The [facility export uses schema v2](facility-export-schema.md). Update, backup, manual text saving and key-ring/restore steps are listed in the [changelog for 0.99.9](../../CHANGELOG.md#0999---2026-11-01).
 
 <!-- translation-source: docs/admin-guide.md -->
-<!-- translation-version: v0.99.16 -->
+<!-- translation-version: v0.99.17 -->
 <!-- source-hash: 4c5d83489e1976d645e2154afc8a87f2e96e7031 -->
 <!-- translation-date: 2026-12-26 -->
