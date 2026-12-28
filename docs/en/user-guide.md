@@ -182,7 +182,7 @@ Invalid calendar dates (such as `2026-02-30`) and values outside the permitted b
 
 The **Timeline** (`/timeline/`) brings contacts, system activities, tasks and facility bans together in a chronological daily feed. Open the [home page for your role](#2a-work-center) at `/`. Older links to `/` with Timeline filters such as date or shift no longer work: when you are signed in and online, you get “Page not found” (404). Save such bookmarks again under `/timeline/`. While setting up or entering the second factor or a password change is still pending, old links (including those with `?view=uebergabe`) first lead there like any page; only afterwards do they answer 404.
 
-On a phone, the main list title sits next to the exit button. On pages with a back link, the link appears in that spot. Use the search button to open the search field. Press **Esc** to close it and return to the button.
+On a phone, the search field sits next to the exit button. The main list title follows in the row below. On pages with a back link, the link appears in that row.
 
 Screenshots: [Timeline on desktop](../screenshots/zeitstrom-en.webp) · [Timeline on mobile](../screenshots/zeitstrom-mobil-en.webp).
 
@@ -1519,5 +1519,5 @@ Phone, email, date and address patterns are detected heuristically and locally o
 
 <!-- translation-source: docs/user-guide.md -->
 <!-- translation-version: v0.99.16 -->
-<!-- source-hash: 5d22fa3b0ce041ffceedfa20667a3f8c6632578f -->
+<!-- source-hash: 5b8058099fe6f3ac12724051a88de9f98e022c9d -->
 <!-- translation-date: 2026-12-27 -->
